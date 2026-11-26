@@ -39,6 +39,8 @@ env/
 # Temporary screenshot captures and inference dumps
 captures/
 runs/
+data/sessions/*.json
+data/sessions/*.jsonl
 crops_shop/
 rbs/crops/
 wgc_test.png
