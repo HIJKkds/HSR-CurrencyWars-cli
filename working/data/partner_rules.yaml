@@ -1,0 +1,532 @@
+# -*- coding: utf-8 -*-
+# Layer ① 奇遇伙伴声明式规则库 (SSOT)
+# 全部条目严格依据 data/partner_variants.json 的官方伙伴变体描述制定；
+# 仅收录确定性高、可直接通过标准原语生效的简洁规则（复杂多步 UI 交互留待 Phase 3 插件）。
+# 主流程（Layer ②/③）严禁硬编码任何中文伙伴名，仅消费下方抽象原语。
+
+schema_version: "1.0"
+type: "partner_rules"
+
+rules:
+  # ==========================================================================
+  # 三月兔 (sanyuetu_1..5)
+  # ==========================================================================
+  - rule_id: "partner_sanyuetu_1"
+    variant_id: "sanyuetu_1"
+    partner_name: "三月兔"
+    display_label: "三月兔·学习星徽"
+    impact_level: "high"
+    decision_notes: "学习最高层级羁绊并穿戴对应星徽：补给优先星徽，偏向高阶主羁绊"
+    override_patch:
+      supply_priority_keywords:
+        "星徽": 55.0
+    behavior_flags:
+      partner_emblem_learner: true
+      prefer_high_tier_single_bond: true
+
+  - rule_id: "partner_sanyuetu_2"
+    variant_id: "sanyuetu_2"
+    partner_name: "三月兔"
+    display_label: "三月兔·买经验+1"
+    impact_level: "high"
+    active_planes: [2, 3]
+    decision_notes: "二/三位面购买经验额外+1点经验：提高买经验权重加速拉高人口"
+    override_patch:
+      buy_exp_weight_mult: 1.35
+    behavior_flags:
+      buy_exp_bonus_per_click: 1
+
+  - rule_id: "partner_sanyuetu_3"
+    variant_id: "sanyuetu_3"
+    partner_name: "三月兔"
+    display_label: "三月兔·记录复制"
+    impact_level: "medium"
+    decision_notes: "记录当前场上角色并提供复制：预留备战席空位承接复制体"
+    behavior_flags:
+      partner_roster_copy: true
+      keep_bench_slots_for_roster_drop: 2
+
+  - rule_id: "partner_sanyuetu_4"
+    variant_id: "sanyuetu_4"
+    partner_name: "三月兔"
+    display_label: "三月兔·自动刷店买卡"
+    impact_level: "high"
+    active_planes: [1]
+    decision_notes: "一位面自动刷新商店购买角色：降低一位面主动付费刷店倾向避免重复花钱"
+    roll_weight_mult: 0.70
+    behavior_flags:
+      auto_shop_assist_plane_1: true
+
+  - rule_id: "partner_sanyuetu_5"
+    variant_id: "sanyuetu_5"
+    partner_name: "三月兔"
+    display_label: "三月兔·叫来汪汪丹"
+    impact_level: "medium"
+    active_planes: [2]
+    decision_notes: "二位面幕后茶歇叫来汪汪丹"
+    behavior_flags:
+      tea_break_summon_wangwangdan: true
+
+  # ==========================================================================
+  # 汪汪丹 (wangwangdan_1..5)
+  # ==========================================================================
+  - rule_id: "partner_wangwangdan_1"
+    variant_id: "wangwangdan_1"
+    partner_name: "汪汪丹"
+    display_label: "汪汪丹·单次败北保底"
+    impact_level: "high"
+    decision_notes: "首次战斗失败变为完美通关：容错更高，可略微倾向投资人口经济"
+    override_patch:
+      buy_exp_weight_mult: 1.15
+    behavior_flags:
+      first_loss_protection: true
+      safe_hp_floor_delta: -5
+
+  - rule_id: "partner_wangwangdan_2"
+    variant_id: "wangwangdan_2"
+    partner_name: "汪汪丹"
+    display_label: "汪汪丹·每位面败北保底"
+    impact_level: "critical"
+    decision_notes: "每个位面首次战斗失败均变为完美通关：大幅提升容错，积极冲人口与吃息"
+    override_patch:
+      buy_exp_weight_mult: 1.25
+    behavior_flags:
+      per_plane_first_loss_protection: true
+      safe_hp_floor_delta: -10
+
+  - rule_id: "partner_wangwangdan_3"
+    variant_id: "wangwangdan_3"
+    partner_name: "汪汪丹"
+    display_label: "汪汪丹·洗敌方词缀"
+    impact_level: "medium"
+    decision_notes: "洗去敌方随机词缀，战斗压力略有降低"
+    behavior_flags:
+      enemy_difficulty_reduced: true
+
+  - rule_id: "partner_wangwangdan_4"
+    variant_id: "wangwangdan_4"
+    partner_name: "汪汪丹"
+    display_label: "汪汪丹·减敌人难度"
+    impact_level: "medium"
+    decision_notes: "降低敌人难度，可稍偏经济升人口节奏"
+    override_patch:
+      buy_exp_weight_mult: 1.10
+    behavior_flags:
+      enemy_difficulty_reduced: true
+
+  - rule_id: "partner_wangwangdan_5"
+    variant_id: "wangwangdan_5"
+    partner_name: "汪汪丹"
+    display_label: "汪汪丹·降敌人星级"
+    impact_level: "medium"
+    decision_notes: "降低敌人星级，战斗压力减轻"
+    override_patch:
+      buy_exp_weight_mult: 1.10
+    behavior_flags:
+      enemy_difficulty_reduced: true
+
+  # ==========================================================================
+  # 杨叔 (yangshu_1..7)
+  # ==========================================================================
+  - rule_id: "partner_yangshu_1"
+    variant_id: "yangshu_1"
+    partner_name: "杨叔"
+    display_label: "杨叔·坍缩奇点"
+    impact_level: "high"
+    decision_notes: "开局获【坍缩奇点】且连胜成长：略提刷牌提质意愿以维系连胜"
+    roll_weight_mult: 1.15
+    behavior_flags:
+      winstreak_priority: true
+      partner_scaling_item: "坍缩奇点"
+
+  - rule_id: "partner_yangshu_2"
+    variant_id: "yangshu_2"
+    partner_name: "杨叔"
+    display_label: "杨叔·黑洞乱流格"
+    impact_level: "medium"
+    decision_notes: "备战席黑洞乱流格将角色变为同费新角色"
+    behavior_flags:
+      bench_mutate_same_cost_slot: true
+
+  - rule_id: "partner_yangshu_3"
+    variant_id: "yangshu_3"
+    partner_name: "杨叔"
+    display_label: "杨叔·人才黑洞(同费)"
+    impact_level: "high"
+    decision_notes: "商店人才黑洞刷新同费用角色：提升刷新商店收益"
+    roll_weight_mult: 1.20
+    behavior_flags:
+      shop_same_cost_portal: true
+
+  - rule_id: "partner_yangshu_4"
+    variant_id: "yangshu_4"
+    partner_name: "杨叔"
+    display_label: "杨叔·人才黑洞格(3/4/5费)"
+    impact_level: "high"
+    decision_notes: "商店人才黑洞格定向刷新 3/4/5 费高费卡：提高升人口与中后期发力节奏"
+    override_patch:
+      buy_exp_weight_mult: 1.20
+    behavior_flags:
+      shop_high_cost_portal: true
+
+  - rule_id: "partner_yangshu_5"
+    variant_id: "yangshu_5"
+    partner_name: "杨叔"
+    display_label: "杨叔·贝洛伯格机器人"
+    impact_level: "medium"
+    decision_notes: "造成最多伤害的角色立即行动：偏向单核主 C 培养"
+    behavior_flags:
+      hypercarry_action_advance: true
+
+  # ==========================================================================
+  # 周天鸽 (zhoutiange_1..4)
+  # ==========================================================================
+  - rule_id: "partner_zhoutiange_1"
+    variant_id: "zhoutiange_1"
+    partner_name: "周天鸽"
+    display_label: "周天鸽·策略提前"
+    impact_level: "medium"
+    decision_notes: "投资策略节点提前到来"
+    behavior_flags:
+      early_strategy_node: true
+
+  - rule_id: "partner_zhoutiange_3"
+    variant_id: "zhoutiange_3"
+    partner_name: "周天鸽"
+    display_label: "周天鸽·奖励节点提前"
+    impact_level: "medium"
+    decision_notes: "后续位面奖励节点提前，经济节奏略提前"
+    override_patch:
+      buy_exp_weight_mult: 1.10
+    behavior_flags:
+      early_reward_node: true
+
+  - rule_id: "partner_zhoutiange_4"
+    variant_id: "zhoutiange_4"
+    partner_name: "周天鸽"
+    display_label: "周天鸽·补给阶段提前"
+    impact_level: "medium"
+    decision_notes: "后续位面补给阶段提前，战力补给更早到来"
+    override_patch:
+      buy_exp_weight_mult: 1.10
+    behavior_flags:
+      early_supply_node: true
+
+  # ==========================================================================
+  # 菇菇兔 (gugutu_2..3)
+  # ==========================================================================
+  - rule_id: "partner_gugutu_2"
+    variant_id: "gugutu_2"
+    partner_name: "菇菇兔"
+    display_label: "菇菇兔·商店故障每4秒刷"
+    impact_level: "critical"
+    decision_notes: "商店每 4 秒自动强制刷新：大幅压低主动花金币刷新倾向，避免浪费经济"
+    roll_weight_mult: 0.15
+    behavior_flags:
+      shop_auto_refresh_4s: true
+      disable_paid_reroll_waste: true
+
+  - rule_id: "partner_gugutu_3"
+    variant_id: "gugutu_3"
+    partner_name: "菇菇兔"
+    display_label: "菇菇兔·首次刷策略升品质"
+    impact_level: "high"
+    decision_notes: "每位面首次刷新投资策略必升更高品质"
+    behavior_flags:
+      strategy_first_reroll_upgrade: true
+
+  # ==========================================================================
+  # 泡泡狼 (paopaolang_2..6)
+  # ==========================================================================
+  - rule_id: "partner_paopaolang_2"
+    variant_id: "paopaolang_2"
+    partner_name: "泡泡狼"
+    display_label: "泡泡狼·强力主角光环"
+    impact_level: "medium"
+    decision_notes: "更容易出现强力主角光环且不提高敌人难度"
+    behavior_flags:
+      boosted_protagonist_halo_pool: true
+
+  - rule_id: "partner_paopaolang_3"
+    variant_id: "paopaolang_3"
+    partner_name: "泡泡狼"
+    display_label: "泡泡狼·狂化变弱化"
+    impact_level: "high"
+    decision_notes: "狂化节点均变为弱化节点：前期战力压力大幅下降，可更积极拉人口"
+    override_patch:
+      buy_exp_weight_mult: 1.15
+    behavior_flags:
+      enemy_nodes_weakened: true
+
+  - rule_id: "partner_paopaolang_4"
+    variant_id: "paopaolang_4"
+    partner_name: "泡泡狼"
+    display_label: "泡泡狼·乱流简易装备"
+    impact_level: "medium"
+    decision_notes: "装备系统骇入产出乱流简易装备"
+    behavior_flags:
+      turbulent_basic_items: true
+
+  - rule_id: "partner_paopaolang_6"
+    variant_id: "paopaolang_6"
+    partner_name: "泡泡狼"
+    display_label: "泡泡狼·敌人变扑满"
+    impact_level: "high"
+    decision_notes: "敌人概率变成扑满带来额外金币收益，提高拉高人口意愿"
+    override_patch:
+      buy_exp_weight_mult: 1.20
+    behavior_flags:
+      extra_trotter_gold_income: true
+
+  # ==========================================================================
+  # 绯绯狐 (feifeihu_1..7)
+  # ==========================================================================
+  - rule_id: "partner_feifeihu_1"
+    variant_id: "feifeihu_1"
+    partner_name: "绯绯狐"
+    display_label: "绯绯狐·一位面补给变星徽"
+    impact_level: "high"
+    active_planes: [1]
+    decision_notes: "一位面补给装备变为星徽：补给优先星徽"
+    override_patch:
+      supply_priority_keywords:
+        "星徽": 65.0
+    behavior_flags:
+      supply_emblem_conversion: true
+
+  - rule_id: "partner_feifeihu_2"
+    variant_id: "feifeihu_2"
+    partner_name: "绯绯狐"
+    display_label: "绯绯狐·一位面补给变2星徽"
+    impact_level: "high"
+    active_planes: [1]
+    decision_notes: "一位面补给装备变为 2 个随机星徽：补给高优选择星徽"
+    override_patch:
+      supply_priority_keywords:
+        "星徽": 75.0
+    behavior_flags:
+      supply_emblem_conversion: true
+
+  - rule_id: "partner_feifeihu_3"
+    variant_id: "feifeihu_3"
+    partner_name: "绯绯狐"
+    display_label: "绯绯狐·二位面补给变星徽"
+    impact_level: "high"
+    active_planes: [2]
+    decision_notes: "二位面补给装备变为星徽：二位面补给优先星徽"
+    override_patch:
+      supply_priority_keywords:
+        "星徽": 65.0
+    behavior_flags:
+      supply_emblem_conversion: true
+
+  - rule_id: "partner_feifeihu_4"
+    variant_id: "feifeihu_4"
+    partner_name: "绯绯狐"
+    display_label: "绯绯狐·补给变2星角色"
+    impact_level: "high"
+    decision_notes: "所有补给变为 2 星角色补给：补给前注意预留备战席空位"
+    behavior_flags:
+      supply_2star_unit_conversion: true
+      keep_bench_slots_before_supply: 2
+
+  - rule_id: "partner_feifeihu_5"
+    variant_id: "feifeihu_5"
+    partner_name: "绯绯狐"
+    display_label: "绯绯狐·补给变3星1费"
+    impact_level: "high"
+    active_planes: [1, 2]
+    decision_notes: "一/二位面补给变为 3 星 1 费角色：补给前预留备战席空位"
+    behavior_flags:
+      supply_3star_1cost_conversion: true
+      keep_bench_slots_before_supply: 2
+
+  - rule_id: "partner_feifeihu_6"
+    variant_id: "feifeihu_6"
+    partner_name: "绯绯狐"
+    display_label: "绯绯狐·一位面补给全4费"
+    impact_level: "high"
+    active_planes: [1]
+    decision_notes: "一位面补给角色全变 4 费：前期即有 4 费强力核，适合拉人口吃息"
+    override_patch:
+      buy_exp_weight_mult: 1.15
+    behavior_flags:
+      supply_4cost_plane1: true
+      keep_bench_slots_before_supply: 2
+
+  - rule_id: "partner_feifeihu_7"
+    variant_id: "feifeihu_7"
+    partner_name: "绯绯狐"
+    display_label: "绯绯狐·二位面补给全5费"
+    impact_level: "critical"
+    active_planes: [2]
+    decision_notes: "二位面补给角色全变 5 费：二位面快速冲高人口承接 5 费核心"
+    override_patch:
+      buy_exp_weight_mult: 1.25
+      target_level_override: 9
+    behavior_flags:
+      supply_5cost_plane2: true
+      keep_bench_slots_before_supply: 2
+
+  # ==========================================================================
+  # 绷带猫 (bengdaimao_1..3)
+  # ==========================================================================
+  - rule_id: "partner_bengdaimao_1"
+    variant_id: "bengdaimao_1"
+    partner_name: "绷带猫"
+    display_label: "绷带猫·首次合装返散件"
+    impact_level: "medium"
+    decision_notes: "首次合成装备返还其中一个简易装备"
+    behavior_flags:
+      first_craft_refund_component: true
+
+  - rule_id: "partner_bengdaimao_2"
+    variant_id: "bengdaimao_2"
+    partner_name: "绷带猫"
+    display_label: "绷带猫·简易装变武装箱"
+    impact_level: "medium"
+    decision_notes: "获得简易装备时转化为简易武装箱"
+    behavior_flags:
+      basic_item_to_chest: true
+
+  - rule_id: "partner_bengdaimao_3"
+    variant_id: "bengdaimao_3"
+    partner_name: "绷带猫"
+    display_label: "绷带猫·补给角色全变装备箱"
+    impact_level: "high"
+    decision_notes: "补给阶段角色改造为装备箱：补给优先识别武装箱/装备箱"
+    override_patch:
+      supply_priority_keywords:
+        "装备箱": 55.0
+        "武装箱": 55.0
+    behavior_flags:
+      supply_units_to_item_chests: true
+
+  # ==========================================================================
+  # 珠珠鱼 (zhuzhuyu_1..5)
+  # ==========================================================================
+  - rule_id: "partner_zhuzhuyu_1"
+    variant_id: "zhuzhuyu_1"
+    partner_name: "珠珠鱼"
+    display_label: "珠珠鱼·3个实习生投影仪"
+    impact_level: "medium"
+    active_planes: [1]
+    decision_notes: "获得实习生投影仪：注意预留备战席槽位"
+    behavior_flags:
+      partner_duplicator_granted: true
+      keep_bench_slots_for_roster_drop: 2
+
+  - rule_id: "partner_zhuzhuyu_2"
+    variant_id: "zhuzhuyu_2"
+    partner_name: "珠珠鱼"
+    display_label: "珠珠鱼·临摹场上获1星复制"
+    impact_level: "medium"
+    decision_notes: "临摹场上角色获 1 星复制：预留备战席空位"
+    behavior_flags:
+      partner_roster_copy: true
+      keep_bench_slots_for_roster_drop: 2
+
+  - rule_id: "partner_zhuzhuyu_3"
+    variant_id: "zhuzhuyu_3"
+    partner_name: "珠珠鱼"
+    display_label: "珠珠鱼·2个员工投影仪"
+    impact_level: "medium"
+    active_planes: [2]
+    decision_notes: "获得员工投影仪：预留备战席槽位"
+    behavior_flags:
+      partner_duplicator_granted: true
+      keep_bench_slots_for_roster_drop: 2
+
+  - rule_id: "partner_zhuzhuyu_4"
+    variant_id: "zhuzhuyu_4"
+    partner_name: "珠珠鱼"
+    display_label: "珠珠鱼·1个完美投影仪"
+    impact_level: "medium"
+    active_planes: [3]
+    decision_notes: "获得完美投影仪：预留备战席槽位"
+    behavior_flags:
+      partner_duplicator_granted: true
+      keep_bench_slots_for_roster_drop: 2
+
+  - rule_id: "partner_zhuzhuyu_5"
+    variant_id: "zhuzhuyu_5"
+    partner_name: "珠珠鱼"
+    display_label: "珠珠鱼·珠珠鱼的宝库"
+    impact_level: "high"
+    decision_notes: "珠珠鱼的宝库提供额外经济资源，适当提高冲人口意愿"
+    override_patch:
+      buy_exp_weight_mult: 1.20
+    behavior_flags:
+      partner_treasure_vault: true
+
+  # ==========================================================================
+  # 其余简洁支援 / 委托 / 策略类伙伴补充（7 条）
+  # ==========================================================================
+  - rule_id: "partner_yangshu_6"
+    variant_id: "yangshu_6"
+    partner_name: "杨叔"
+    display_label: "杨叔·常规机械支援"
+    impact_level: "medium"
+    decision_notes: "指定节点调度机械支援，降低战斗压力"
+    behavior_flags:
+      partner_mech_support: true
+      enemy_difficulty_reduced: true
+
+  - rule_id: "partner_yangshu_7"
+    variant_id: "yangshu_7"
+    partner_name: "杨叔"
+    display_label: "杨叔·高规格机械支援"
+    impact_level: "high"
+    decision_notes: "更高规格机械支援显著提升前期过渡稳定性，适度偏经济拉人口"
+    override_patch:
+      buy_exp_weight_mult: 1.15
+    behavior_flags:
+      partner_mech_support: true
+      enemy_difficulty_reduced: true
+
+  - rule_id: "partner_zhoutiange_2"
+    variant_id: "zhoutiange_2"
+    partner_name: "周天鸽"
+    display_label: "周天鸽·拉条失败补偿"
+    impact_level: "medium"
+    decision_notes: "拉条失败补偿捎回一份礼物"
+    behavior_flags:
+      partner_bonus_gift_drop: true
+
+  - rule_id: "partner_busilang_1"
+    variant_id: "busilang_1"
+    partner_name: "不死狼"
+    display_label: "不死狼·常规委托"
+    impact_level: "medium"
+    decision_notes: "位面开始接取常规委托：略提战力整备意愿以稳定完成委托"
+    behavior_flags:
+      partner_bounty_quest: true
+
+  - rule_id: "partner_busilang_2"
+    variant_id: "busilang_2"
+    partner_name: "不死狼"
+    display_label: "不死狼·高难委托"
+    impact_level: "high"
+    decision_notes: "高难委托战斗压力更高：提高安全血线与刷牌提质倾向"
+    roll_weight_mult: 1.15
+    behavior_flags:
+      partner_bounty_quest: true
+      safe_hp_floor_min: 40
+
+  - rule_id: "partner_paopaolang_1"
+    variant_id: "paopaolang_1"
+    partner_name: "泡泡狼"
+    display_label: "泡泡狼·随机品质策略"
+    impact_level: "medium"
+    decision_notes: "一/二位面幕后茶歇提供随机品质投资策略选择"
+    behavior_flags:
+      partner_extra_strategy_offer: true
+
+  - rule_id: "partner_paopaolang_5"
+    variant_id: "paopaolang_5"
+    partner_name: "泡泡狼"
+    display_label: "泡泡狼·改造投资策略"
+    impact_level: "medium"
+    decision_notes: "骇入系统改造本局投资策略"
+    behavior_flags:
+      partner_hacked_strategies: true

@@ -93,6 +93,20 @@ class ShopRules:
         )
         raw_safe_hp = getattr(rm, "safe_hp_floor", None) if rm is not None else None
         safe_hp_floor = int(raw_safe_hp) if raw_safe_hp is not None else 35
+        amr = getattr(engine, "active_match_rules", None)
+        combat_ov_shop = (getattr(ov, "combat_bidding_overrides", None) or {}) if ov is not None else {}
+        rule_flags_shop = (
+            getattr(amr, "behavior_flags", None)
+            if amr is not None and getattr(amr, "behavior_flags", None)
+            else combat_ov_shop.get("investment_behavior_flags")
+        )
+        if isinstance(rule_flags_shop, dict):
+            raw_delta = rule_flags_shop.get("safe_hp_floor_delta")
+            if isinstance(raw_delta, (int, float)):
+                safe_hp_floor = max(15, safe_hp_floor + int(raw_delta))
+            raw_min_hp = rule_flags_shop.get("safe_hp_floor_min")
+            if isinstance(raw_min_hp, (int, float)):
+                safe_hp_floor = max(safe_hp_floor, int(raw_min_hp))
         reroll_cost = engine.get_effective_reroll_cost()
         exp_mult = engine.get_effective_buy_exp_mult()
         roll_mult = (

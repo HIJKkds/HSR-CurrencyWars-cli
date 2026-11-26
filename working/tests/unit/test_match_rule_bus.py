@@ -436,3 +436,159 @@ def test_arbiter_e2e_compiles_and_dispatches_all_slots() -> None:
     assert "流萤" in pe.reforge_engine.locked_equip_roles
     syn_state = syn.evaluate_board([FieldSlotState(slot_id=0, role_name="真理医生", is_occupied=True)])
     assert syn_state["追击"].total_effective_count == 2
+
+
+# ---------------------------------------------------------------------------
+# 8. Phase 2：奇遇伙伴声明式规则表 + 扩展主角光环规则（溯源校验 & 位面门控）
+# ---------------------------------------------------------------------------
+def test_phase2_partner_and_expanded_halo_rules_traceable_to_official_data() -> None:
+    repo = get_data_repository()
+    partner_variants = (repo.get_json("partner_variants.json", default={}) or {}).get("by_variant_id") or {}
+    partner_rules_yaml = repo.get_partner_rules()
+    partner_rules = partner_rules_yaml.get("rules") or []
+    assert len(partner_rules) >= 35
+
+    for r in partner_rules:
+        vid = r.get("variant_id")
+        assert vid in partner_variants, f"伙伴规则 variant_id 不在官方 partner_variants.json 中: {vid}"
+
+    halo_weights = (repo.get_weights("protagonist_halo") or {}).get("by_title") or {}
+    halo_rules = (repo.get_protagonist_halo_rules() or {}).get("rules") or []
+    assert len(halo_rules) >= 50
+    for r in halo_rules:
+        title = r.get("title")
+        assert title in halo_weights, f"光环规则 title 不在官方 protagonist_halo_weights.json 中: {title}"
+        assert r.get("halo_id") == halo_weights[title]["halo_id"]
+
+
+def test_phase2_partner_rules_plane_gating_and_gugutu_reroll_guard() -> None:
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+
+    # 1) 三月兔·买经验+1 (sanyuetu_2): 仅二/三位面生效
+    GLOBAL_MATCH_STATE.set_partner("三月兔", variant_id="sanyuetu_2", display_label="三月兔·买经验+1")
+    r_p1 = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=90, level=5, stage="1-4")
+    assert "partner_sanyuetu_2" not in r_p1.matched_rule_ids
+    assert r_p1.override_patch.buy_exp_weight_mult is None
+
+    r_p2 = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=90, level=6, stage="2-2")
+    assert "partner_sanyuetu_2" in r_p2.matched_rule_ids
+    assert r_p2.override_patch.buy_exp_weight_mult == pytest.approx(1.35)
+
+    # 叠加主角光环【战场学者】(1.35) -> 二位面平滑叠乘 1.35 * 1.35 = 1.8225
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("银枝", "战场学者")
+    r_combo = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=90, level=6, stage="2-2")
+    assert r_combo.override_patch.buy_exp_weight_mult == pytest.approx(1.35 * 1.35, rel=1e-3)
+
+    # 2) 菇菇兔·商店故障每4秒刷 (gugutu_2): 大幅压低付费刷店意愿防浪费金币
+    GLOBAL_MATCH_STATE.reset_for_new_match(reason="gugutu_test")
+    GLOBAL_MATCH_STATE.set_partner("菇菇兔", variant_id="gugutu_2", display_label="菇菇兔·商店故障每4秒刷")
+    r_gugu = bus.compile(GLOBAL_MATCH_STATE, gold=50, hp=85, level=6, stage="1-5")
+    assert "partner_gugutu_2" in r_gugu.matched_rule_ids
+    assert r_gugu.roll_weight_mult == pytest.approx(0.15)
+    assert r_gugu.behavior_flags.get("shop_auto_refresh_4s") is True
+
+    # 3) 绯绯狐·二位面补给全5费 (feifeihu_7): 一位面休眠，二位面抬高目标等级至 9
+    GLOBAL_MATCH_STATE.reset_for_new_match(reason="feifeihu_test")
+    GLOBAL_MATCH_STATE.set_partner("绯绯狐", variant_id="feifeihu_7", display_label="绯绯狐·二位面补给全5费")
+    r_f1 = bus.compile(GLOBAL_MATCH_STATE, gold=30, hp=90, level=5, stage="1-5")
+    assert "partner_feifeihu_7" not in r_f1.matched_rule_ids
+    r_f2 = bus.compile(GLOBAL_MATCH_STATE, gold=50, hp=80, level=7, stage="2-3")
+    assert "partner_feifeihu_7" in r_f2.matched_rule_ids
+    assert r_f2.override_patch.target_level_override == 9
+
+
+def test_phase2_expanded_halo_preferred_bonds_and_runtime_effects() -> None:
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+
+    # 软偏好羁绊：渐冻寒潮对【持续伤害】加分，但不硬性禁止其他角色
+    ev_dot = bus.evaluate_halo_for_role("渐冻寒潮", "卡芙卡", role_bonds=["持续伤害"])
+    ev_other = bus.evaluate_halo_for_role("渐冻寒潮", "希儿", role_bonds=["量子"])
+    assert ev_dot.allowed is True and ev_dot.score_delta > ev_other.score_delta
+    assert ev_other.allowed is True
+
+    # 守阵者强制前排 + 脆弱杀手提升闪光手榴弹权重 + 社交大师提升刷店倍率
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("砂金", "守阵者")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("黄泉", "脆弱杀手")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("银狼", "社交大师")
+    compiled = bus.compile(GLOBAL_MATCH_STATE, gold=50, hp=85, level=7, stage="2-4")
+
+    assert "砂金" in compiled.force_front_roles
+    assert "砂金" in compiled.override_patch.combat_bidding_overrides.get("force_front_roles", [])
+    assert compiled.item_weight_bonuses.get("闪光手榴弹") == pytest.approx(1.4)
+    assert compiled.roll_weight_mult == pytest.approx(1.25)
+
+
+# ---------------------------------------------------------------------------
+# 9. Phase 2.5：已声明原语全消费闭环（bond_biases / cost_tier_bonuses /
+#    prefer_active_reroll / safe_hp_floor / protect_leftmost_bench_slot / priority_slot_1_carry）
+# ---------------------------------------------------------------------------
+def test_rule_bus_bond_biases_and_cost_tier_bonuses_drive_policy_scoring() -> None:
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+    pe = CurrencyWarPolicyEngine()
+
+    # 概念股环境【反击概念股】-> bond_biases={"反击": 45.0}, preferred_main_bond="反击"
+    GLOBAL_MATCH_STATE.add_investment_environment("反击概念股")
+    compiled = bus.compile(GLOBAL_MATCH_STATE, gold=20, hp=95, level=4, stage="1-2")
+    assert compiled.bond_biases.get("反击", 0.0) >= 40.0
+
+    # 无概念股时与有概念股时对比：反击角色得分显著提高，且空场推导主羁绊优先锁定「反击」
+    counter_role = next(
+        (r for r, bs in pe._char_bonds.items() if "反击" in bs),
+        None,
+    )
+    assert counter_role is not None
+    score_before = pe.calculate_role_score(counter_role)
+
+    pe.apply_active_match_rules(compiled)
+    derived = pe.derive_main_bond([], [])
+    assert derived == "反击"
+    score_after = pe.calculate_role_score(counter_role)
+    assert score_after > score_before + 30.0
+
+    # cost_tier_bonuses 验证：通过 ActiveMatchRules 直接给 1 费卡加权
+    one_cost_role = next((r for r, c in pe._char_costs.items() if c == 1), None)
+    assert one_cost_role is not None
+    pe.apply_active_match_rules(ActiveMatchRules())
+    base_1c = pe.calculate_role_score(one_cost_role)
+    pe.apply_active_match_rules(ActiveMatchRules(cost_tier_bonuses={1: 35.0}))
+    boosted_1c = pe.calculate_role_score(one_cost_role)
+    assert boosted_1c == pytest.approx(base_1c + 35.0, abs=1e-3)
+
+
+def test_protect_leftmost_bench_slot_and_priority_slot_1_carry() -> None:
+    pe = CurrencyWarPolicyEngine()
+    pe.calculate_role_score = lambda rn: 500.0 if rn == "流萤" else 100.0  # type: ignore[method-assign]
+    pe.resolve_role_name = lambda rn: str(rn or "").strip()  # type: ignore[method-assign]
+    pe.is_known_character = lambda rn: bool(rn)  # type: ignore[method-assign]
+
+    # 1) protect_leftmost_bench_slot 保护最左备战席槽位不被自动出售
+    pe.apply_active_match_rules(
+        ActiveMatchRules(behavior_flags={"protect_leftmost_bench_slot": True})
+    )
+    ledger = BoardLedger(policy_engine=pe)
+    # 最左格 x=200 分数更低(100)，右侧格 x=400 分数更高(500) -> 依然跳过最左格，淘汰右侧格
+    ledger.update_bench_slot(1, role_name="佩拉", is_occupied=True, center=(200, 900))
+    ledger.update_bench_slot(2, role_name="流萤", is_occupied=True, center=(400, 900))
+    evict = CombatBidRules.get_eviction_candidate(pe, ledger)
+    assert evict is not None and evict.role_name == "流萤"
+
+    # 2) priority_slot_1_carry（薪火相传）：主 C【流萤】在前排右位 (x=700)，工具人【佩拉】在最左 1 号位 (x=400) -> 自动换至 1 号位
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("佩拉", "薪火相传")
+    compiled_xh = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=85, level=6, stage="2-3")
+    assert compiled_xh.priority_slot_1_carry is True
+    pe.apply_active_match_rules(compiled_xh)
+
+    ledger2 = BoardLedger(policy_engine=pe)
+    ledger2.max_capacity = 2
+    ledger2.current_pop = 2
+    ledger2.round_shop_opened = True
+    ledger2.update_field_slot(0, role_name="佩拉", is_occupied=True, center=(400, 500), row="前排")
+    ledger2.update_field_slot(1, role_name="流萤", is_occupied=True, center=(700, 500), row="前排")
+    ctx = PerceptionContext(resolution=(1920, 1080), detections=[])
+    bid = CombatBidRules.evaluate_combat_action_bidding(pe, ledger2, ctx)
+    assert bid["action_type"] == "unit_row_swap"
+    assert bid["role_name"] == "流萤"
+    assert bid["to_pos"] == (400, 500)
+
+

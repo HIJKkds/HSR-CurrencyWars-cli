@@ -96,9 +96,34 @@ class CombatBidRules:
                 if rs:
                     ov_protected_raw.add(rs)
         ov_protected_std = {engine.resolve_role_name(r) or r for r in ov_protected_raw}
+        rule_flags_ev = (
+            getattr(amr, "behavior_flags", None)
+            if amr is not None and getattr(amr, "behavior_flags", None)
+            else combat_ov.get("investment_behavior_flags")
+        )
+        protect_leftmost = bool(
+            isinstance(rule_flags_ev, dict)
+            and (
+                rule_flags_ev.get("protect_leftmost_bench_slot")
+                or rule_flags_ev.get("leftmost_bench_role_driver")
+            )
+        )
+        leftmost_bench_slot_obj = None
+        if protect_leftmost:
+            occ_with_x = [
+                (extract_slot_center(bs)[0], bs)
+                for bs in bench_slots
+                if extract_slot_center(bs) != (0, 0)
+                and bool(engine._extract_unit_raw_name(bs))
+                and engine._extract_unit_raw_name(bs).strip().lower() != "empty"
+            ]
+            if len(occ_with_x) >= 2:
+                leftmost_bench_slot_obj = min(occ_with_x, key=lambda pair: pair[0])[1]
 
         candidates = []
         for s in bench_slots:
+            if leftmost_bench_slot_obj is not None and s is leftmost_bench_slot_obj:
+                continue
             raw_name = engine._extract_unit_raw_name(s)
             if isinstance(s, dict):
                 is_occ = (not s.get("is_empty", False)) and bool(raw_name)
@@ -657,6 +682,32 @@ class CombatBidRules:
                                 "reason": f"站位修正：将后排专用角色【{misplaced_unit.role_name}】从前排移至后排空位",
                             },
                         )
+
+            # 消费 priority_slot_1_carry 原语（如 1 号位强力增益光环）：确保前排最高分主 C 位于最左 1 号位
+            want_slot1_carry = bool(
+                (amr is not None and getattr(amr, "priority_slot_1_carry", False))
+                or combat_ov.get("priority_slot_1_carry", False)
+            )
+            if want_slot1_carry and len(known_occupied_front) >= 2:
+                slot_1 = min(known_occupied_front, key=lambda f: f.center[0])
+                best_front = max(known_occupied_front, key=lambda f: _eff_role_score(f.role_name))
+                if (
+                    best_front is not slot_1
+                    and _eff_role_score(best_front.role_name) > _eff_role_score(slot_1.role_name) + 1e-4
+                    and engine._drag_allowed("unit_row_swap", best_front.role_name, best_front.center, slot_1.center)
+                ):
+                    return ActionBid(
+                        tier=4.2,
+                        action_type="unit_row_swap",
+                        payload={
+                            "tier": 4,
+                            "from_pos": best_front.center,
+                            "to_pos": slot_1.center,
+                            "role_name": best_front.role_name,
+                            "target_role": slot_1.role_name,
+                            "reason": f"1号位主C优先规则：将前排主C【{best_front.role_name}】换至最左1号位",
+                        },
+                    )
             return None
 
         def _eval_t50(_c: Any) -> Optional[ActionBid]:

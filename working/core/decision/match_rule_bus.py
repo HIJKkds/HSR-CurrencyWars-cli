@@ -43,6 +43,7 @@ from core.state_machine.session_store import (
 logger = logging.getLogger("MatchRuleBus")
 
 _DEFAULT_HALO_RULES_FILENAME = "protagonist_halo_rules.yaml"
+_DEFAULT_PARTNER_RULES_FILENAME = "partner_rules.yaml"
 
 _IMPACT_RANK: Dict[str, int] = {
     "medium": 1,
@@ -133,6 +134,7 @@ class ProtagonistHaloRule:
     required_cost_tiers: Tuple[int, ...] = ()
     preferred_cost_tiers: Tuple[int, ...] = ()
     required_bonds: Tuple[str, ...] = ()
+    preferred_bonds: Tuple[str, ...] = ()
     # 运行时局内原语
     lock_holder_bench_no_sell: bool = False
     block_holder_deploy: bool = False
@@ -185,6 +187,7 @@ class ProtagonistHaloRule:
             required_cost_tiers=_clean_int_tuple(tc.get("required_cost_tiers")),
             preferred_cost_tiers=_clean_int_tuple(tc.get("preferred_cost_tiers")),
             required_bonds=_clean_str_tuple(tc.get("required_bonds")),
+            preferred_bonds=_clean_str_tuple(tc.get("preferred_bonds")),
             lock_holder_bench_no_sell=bool(re_cfg.get("lock_holder_bench_no_sell", False)),
             block_holder_deploy=bool(re_cfg.get("block_holder_deploy", False)),
             holder_pop_cost=_opt_int(re_cfg.get("holder_pop_cost")),
@@ -202,6 +205,66 @@ class ProtagonistHaloRule:
             undroppable_items=_clean_str_tuple(re_cfg.get("undroppable_items")),
             item_weight_bonuses=tuple(bonuses),
             behavior_flags=flags,
+        )
+
+
+@dataclass(frozen=True)
+class PartnerRule:
+    """单条奇遇伙伴声明式原语规则（支持按位面 active_planes 条件生效）"""
+
+    rule_id: str
+    variant_id: str
+    partner_name: str = ""
+    display_label: str = ""
+    impact_level: str = "medium"
+    decision_notes: str = ""
+    plugin: str = ""
+    active_planes: Tuple[int, ...] = ()
+    override_patch: Dict[str, Any] = field(default_factory=dict)
+    roll_weight_mult: Optional[float] = None
+    undroppable_items: Tuple[str, ...] = ()
+    item_weight_bonuses: Tuple[Tuple[str, float], ...] = ()
+    bond_biases: Tuple[Tuple[str, float], ...] = ()
+    behavior_flags: Dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, raw: Dict[str, Any]) -> "PartnerRule":
+        ov = raw.get("override_patch")
+        flags = raw.get("behavior_flags")
+
+        bonuses: List[Tuple[str, float]] = []
+        raw_bonuses = raw.get("item_weight_bonuses")
+        if isinstance(raw_bonuses, dict):
+            for k, v in raw_bonuses.items():
+                ks = str(k or "").strip()
+                fv = _opt_float(v)
+                if ks and fv is not None:
+                    bonuses.append((ks, fv))
+
+        biases: List[Tuple[str, float]] = []
+        raw_biases = raw.get("bond_biases")
+        if isinstance(raw_biases, dict):
+            for k, v in raw_biases.items():
+                ks = str(k or "").strip()
+                fv = _opt_float(v)
+                if ks and fv is not None:
+                    biases.append((ks, fv))
+
+        return cls(
+            rule_id=str(raw.get("rule_id") or "").strip(),
+            variant_id=str(raw.get("variant_id") or "").strip(),
+            partner_name=str(raw.get("partner_name") or "").strip(),
+            display_label=str(raw.get("display_label") or "").strip(),
+            impact_level=str(raw.get("impact_level") or "medium").strip().lower(),
+            decision_notes=str(raw.get("decision_notes") or "").strip(),
+            plugin=str(raw.get("plugin") or "").strip(),
+            active_planes=_clean_int_tuple(raw.get("active_planes")),
+            override_patch=copy.deepcopy(ov) if isinstance(ov, dict) else {},
+            roll_weight_mult=_opt_float(raw.get("roll_weight_mult")),
+            undroppable_items=_clean_str_tuple(raw.get("undroppable_items")),
+            item_weight_bonuses=tuple(bonuses),
+            bond_biases=tuple(biases),
+            behavior_flags=copy.deepcopy(flags) if isinstance(flags, dict) else {},
         )
 
 
@@ -248,6 +311,7 @@ class ActiveMatchRules:
     synergy_clear_roles: FrozenSet[str] = frozenset()
     synergy_double_emblemable_roles: FrozenSet[str] = frozenset()
     bond_biases: Dict[str, float] = field(default_factory=dict)
+    cost_tier_bonuses: Dict[int, float] = field(default_factory=dict)
 
     # 槽 ④ 装备穿戴与拆装锁
     locked_equip_roles: FrozenSet[str] = frozenset()
@@ -353,6 +417,62 @@ class _HaloRuleIndex:
         return self.by_norm.get(norm) if norm else None
 
 
+class _PartnerRuleIndex:
+    """不可变奇遇伙伴规则索引，按 mtime_ns 原子切换（按 variant_id 精准优先）"""
+
+    def __init__(self, rules: Tuple[PartnerRule, ...], mtime_ns: Optional[int]) -> None:
+        self.rules: Tuple[PartnerRule, ...] = rules
+        self.mtime_ns: Optional[int] = mtime_ns
+        self.by_rule_id: Dict[str, PartnerRule] = {}
+        self.by_variant_id: Dict[str, PartnerRule] = {}
+        self.by_label: Dict[str, PartnerRule] = {}
+        self.by_norm_label: Dict[str, PartnerRule] = {}
+        self.by_bare_name: Dict[str, PartnerRule] = {}
+
+        for r in rules:
+            if r.rule_id:
+                self.by_rule_id[r.rule_id] = r
+            if r.variant_id:
+                self.by_variant_id[r.variant_id] = r
+                self.by_variant_id[r.variant_id.casefold()] = r
+            if r.display_label:
+                self.by_label[r.display_label] = r
+                norm = normalize_investment_key(r.display_label)
+                if norm:
+                    self.by_norm_label[norm] = r
+            if not r.variant_id and r.partner_name:
+                self.by_bare_name[r.partner_name] = r
+
+    def match(
+        self,
+        *,
+        variant_id: str = "",
+        partner_name: str = "",
+        display_label: str = "",
+    ) -> Optional[PartnerRule]:
+        vid = str(variant_id or "").strip()
+        if vid:
+            hit = self.by_variant_id.get(vid) or self.by_variant_id.get(vid.casefold()) or self.by_rule_id.get(vid)
+            if hit is not None:
+                return hit
+        lbl = str(display_label or "").strip()
+        if lbl:
+            hit = self.by_label.get(lbl)
+            if hit is not None:
+                return hit
+            norm = normalize_investment_key(lbl)
+            if norm:
+                hit = self.by_norm_label.get(norm)
+                if hit is not None:
+                    return hit
+        pname = str(partner_name or "").strip()
+        if pname:
+            hit = self.by_variant_id.get(pname) or self.by_label.get(pname) or self.by_bare_name.get(pname)
+            if hit is not None:
+                return hit
+        return None
+
+
 def _extract_role_halos(match_state_or_snapshot: Any) -> Tuple[Tuple[str, Tuple[str, ...]], ...]:
     """从 GlobalMatchState 或 MatchStateSnapshot 提取稳定的 (role_name, (halo_ids...)) 绑定表"""
     if match_state_or_snapshot is None:
@@ -420,12 +540,14 @@ class MatchRuleBus:
         *,
         data_dir: Optional[Union[str, Path]] = None,
         halo_rules_filename: str = _DEFAULT_HALO_RULES_FILENAME,
+        partner_rules_filename: str = _DEFAULT_PARTNER_RULES_FILENAME,
         investment_handler: Optional[InvestmentSpecialHandler] = None,
         override_registry: Optional[SpecialOverrideRegistry] = None,
         plugin_registry: Optional[RulePluginRegistry] = None,
     ) -> None:
         self._repo: DataRepository = get_data_repository(data_dir)
         self._halo_filename: str = str(halo_rules_filename or _DEFAULT_HALO_RULES_FILENAME).strip()
+        self._partner_filename: str = str(partner_rules_filename or _DEFAULT_PARTNER_RULES_FILENAME).strip()
         self._investment_handler: InvestmentSpecialHandler = investment_handler or (
             InvestmentSpecialHandler(data_dir=data_dir) if data_dir is not None else get_investment_special_handler()
         )
@@ -435,6 +557,8 @@ class MatchRuleBus:
         self._lock = threading.RLock()
         self._halo_index: Optional[_HaloRuleIndex] = None
         self._halo_rules_version: int = 0
+        self._partner_index: Optional[_PartnerRuleIndex] = None
+        self._partner_rules_version: int = 0
         self._last_cache_key: Optional[Tuple[Any, ...]] = None
         self._last_compiled: Optional[ActiveMatchRules] = None
         self._compile_count: int = 0
@@ -446,10 +570,12 @@ class MatchRuleBus:
             return self._compile_count
 
     @property
-    def rules_version(self) -> Tuple[int, int, int, int]:
+    def rules_version(self) -> Tuple[int, int, int, int, int]:
         self._ensure_fresh_halo_index()
+        self._ensure_fresh_partner_index()
         return (
             int(self._halo_rules_version),
+            int(self._partner_rules_version),
             int(getattr(self._investment_handler, "rules_version", 0) or 0),
             int(getattr(self._override_registry, "rules_version", 0) or 0),
             int(self.plugins.version),
@@ -491,12 +617,51 @@ class MatchRuleBus:
             self._last_cache_key = None
             return self._halo_index
 
+    def _build_partner_index_from_repo(self) -> _PartnerRuleIndex:
+        mtime_ns = self._repo.get_mtime_ns(self._partner_filename)
+        if self._partner_filename == _DEFAULT_PARTNER_RULES_FILENAME and hasattr(self._repo, "get_partner_rules"):
+            raw = self._repo.get_partner_rules()
+        else:
+            raw = self._repo.get_yaml(self._partner_filename, default={})
+        rules: List[PartnerRule] = []
+        if isinstance(raw, dict):
+            raw_rules = raw.get("rules") or []
+            if isinstance(raw_rules, list):
+                for item in raw_rules:
+                    if not isinstance(item, dict):
+                        continue
+                    rid = str(item.get("rule_id") or "").strip()
+                    if not rid or rid.startswith("_"):
+                        continue
+                    try:
+                        rules.append(PartnerRule.from_dict(item))
+                    except Exception as exc:
+                        logger.warning("解析奇遇伙伴规则 %s 失败: %s", rid, exc)
+        return _PartnerRuleIndex(tuple(rules), mtime_ns)
+
+    def _ensure_fresh_partner_index(self) -> _PartnerRuleIndex:
+        cur_mtime = self._repo.get_mtime_ns(self._partner_filename)
+        idx = self._partner_index
+        if idx is not None and idx.mtime_ns == cur_mtime:
+            return idx
+        with self._lock:
+            idx = self._partner_index
+            if idx is not None and idx.mtime_ns == cur_mtime:
+                return idx
+            self._partner_index = self._build_partner_index_from_repo()
+            self._partner_rules_version += 1
+            self._last_cache_key = None
+            return self._partner_index
+
     def reload(self) -> None:
-        """强制失效缓存并热重载主角光环声明式规则表。"""
+        """强制失效缓存并热重载主角光环与奇遇伙伴声明式规则表。"""
         with self._lock:
             self._repo.invalidate(self._halo_filename)
+            self._repo.invalidate(self._partner_filename)
             self._halo_index = self._build_halo_index_from_repo()
+            self._partner_index = self._build_partner_index_from_repo()
             self._halo_rules_version += 1
+            self._partner_rules_version += 1
             self._last_cache_key = None
             self._last_compiled = None
 
@@ -521,6 +686,23 @@ class MatchRuleBus:
 
     def list_halo_rules(self) -> Tuple[ProtagonistHaloRule, ...]:
         return self._ensure_fresh_halo_index().rules
+
+    def match_partner_rule(
+        self,
+        variant_id: str = "",
+        *,
+        partner_name: str = "",
+        display_label: str = "",
+    ) -> Optional[PartnerRule]:
+        idx = self._ensure_fresh_partner_index()
+        return idx.match(
+            variant_id=variant_id,
+            partner_name=partner_name,
+            display_label=display_label,
+        )
+
+    def list_partner_rules(self) -> Tuple[PartnerRule, ...]:
+        return self._ensure_fresh_partner_index().rules
 
     def evaluate_halo_for_role(
         self,
@@ -576,6 +758,11 @@ class MatchRuleBus:
                 else:
                     score_delta += 25.0
                     reasons.append("matched_required_bond")
+            if rule.preferred_bonds:
+                clean_bonds = {str(b).strip() for b in (role_bonds or ()) if str(b).strip()}
+                if any(pb in clean_bonds for pb in rule.preferred_bonds):
+                    score_delta += 20.0
+                    reasons.append("matched_preferred_bond")
 
             if role_cost is not None:
                 c_val = int(role_cost)
@@ -628,6 +815,7 @@ class MatchRuleBus:
     ) -> ActiveMatchRules:
         """编译当前对局已激活的全部规则为不可变 6 槽快照 ActiveMatchRules（带版本脏缓存）。"""
         halo_idx = self._ensure_fresh_halo_index()
+        partner_idx = self._ensure_fresh_partner_index()
         ms = match_state_or_snapshot
 
         ms_match_id = str(getattr(ms, "match_id", "") or "") if ms is not None else ""
@@ -724,6 +912,9 @@ class MatchRuleBus:
         merged_ov.merge_patch(inv_assessment.override_patch)
         merged_flags: Dict[str, Any] = copy.deepcopy(inv_assessment.behavior_flags)
         bond_biases: Dict[str, float] = dict(inv_assessment.bond_biases)
+        cost_tier_bonuses: Dict[int, float] = {
+            int(k): float(v) for k, v in (inv_assessment.cost_tier_bonuses or {}).items()
+        }
         advisories: List[str] = list(inv_assessment.advisories)
         matched_rule_ids: List[str] = list(merged_ov.matched_rule_ids)
 
@@ -838,6 +1029,59 @@ class MatchRuleBus:
                 )
             if h_rule.plugin:
                 pending_plugins.append((h_rule.plugin, h_rule.rule_id, holder_role))
+
+        # ------------------------------------------------------------------
+        # Stage 3.5: 归并当前局内奇遇伙伴声明式规则（支持 active_planes 位面门控）
+        # ------------------------------------------------------------------
+        partner_rule = partner_idx.match(
+            variant_id=p_vid,
+            partner_name=p_name,
+            display_label=p_label,
+        )
+        if partner_rule is not None:
+            st_info_partner = parse_stage_progress(eff_stage)
+            plane_allowed = (
+                not partner_rule.active_planes
+                or st_info_partner is None
+                or st_info_partner.plane in partner_rule.active_planes
+            )
+            if plane_allowed:
+                if partner_rule.rule_id and partner_rule.rule_id not in matched_rule_ids:
+                    matched_rule_ids.append(partner_rule.rule_id)
+                if partner_rule.decision_notes:
+                    tag_lbl = partner_rule.display_label or partner_rule.partner_name or partner_rule.variant_id
+                    advisories.append(f"[{tag_lbl}] {partner_rule.decision_notes}")
+                if partner_rule.behavior_flags:
+                    _deep_merge_behavior_flags(merged_flags, partner_rule.behavior_flags)
+                    if partner_rule.behavior_flags.get("no_interest") is True:
+                        no_interest_active = True
+                if partner_rule.override_patch:
+                    p_ov = partner_rule.override_patch
+                    if p_ov.get("interest_cap_override") is not None:
+                        ic = max(0, int(p_ov["interest_cap_override"]))
+                        explicit_interest_caps.append(ic)
+                        if ic == 0:
+                            no_interest_active = True
+                    if p_ov.get("gold_floor_override") is not None:
+                        explicit_gold_floors.append(max(0, int(p_ov["gold_floor_override"])))
+                    if p_ov.get("reroll_cost_override") is not None:
+                        explicit_reroll_costs.append(max(0, int(p_ov["reroll_cost_override"])))
+                    if p_ov.get("target_level_override") is not None:
+                        explicit_target_levels.append(max(1, int(p_ov["target_level_override"])))
+                    merged_ov.merge_patch(p_ov)
+                if partner_rule.roll_weight_mult is not None:
+                    roll_weight_mult *= float(partner_rule.roll_weight_mult)
+                for item_name in partner_rule.undroppable_items:
+                    undroppable_items.add(item_name)
+                for item_name, bonus_mult in partner_rule.item_weight_bonuses:
+                    item_weight_bonuses[item_name] = round(
+                        item_weight_bonuses.get(item_name, 1.0) * float(bonus_mult),
+                        4,
+                    )
+                for b_name, b_val in partner_rule.bond_biases:
+                    bond_biases[b_name] = round(bond_biases.get(b_name, 0.0) + float(b_val), 4)
+                if partner_rule.plugin:
+                    pending_plugins.append((partner_rule.plugin, partner_rule.rule_id, ""))
 
         # ------------------------------------------------------------------
         # Stage 4: 归并 SpecialOverrideRegistry（用户 YAML / 奇遇伙伴钩子）
@@ -967,6 +1211,12 @@ class MatchRuleBus:
                     bvf = _opt_float(bv)
                     if bks and bvf is not None:
                         bond_biases[bks] = round(bond_biases.get(bks, 0.0) + bvf, 4)
+            if isinstance(patch.get("cost_tier_bonuses"), dict):
+                for ck, cv in patch["cost_tier_bonuses"].items():
+                    cki = _opt_int(ck)
+                    cvf = _opt_float(cv)
+                    if cki is not None and cvf is not None:
+                        cost_tier_bonuses[cki] = round(cost_tier_bonuses.get(cki, 0.0) + cvf, 4)
             if isinstance(patch.get("behavior_flags"), dict):
                 _deep_merge_behavior_flags(merged_flags, patch["behavior_flags"])
                 if patch["behavior_flags"].get("no_interest") is True:
@@ -1032,7 +1282,15 @@ class MatchRuleBus:
             if eff_level >= hard_level_cap:
                 merged_ov.buy_exp_weight_mult = 0.0
 
-        # 6.5 倍率范围钳制
+        # 6.5 倍率范围钳制 & 通用主动刷店/低级慢 D 行为标志自动映射
+        if merged_flags.get("prefer_low_level_slow_roll") is True:
+            if not bool(merged_ov.combat_bidding_overrides.get("disable_shop_open", False)):
+                merged_ov.suppress_reroll_below_target = False
+            if roll_weight_mult <= 1.0:
+                roll_weight_mult = 1.25
+        elif merged_flags.get("prefer_active_reroll") is True and roll_weight_mult == 1.0:
+            roll_weight_mult = 1.25
+
         if merged_ov.buy_exp_weight_mult is not None:
             merged_ov.buy_exp_weight_mult = round(max(0.0, min(5.0, float(merged_ov.buy_exp_weight_mult))), 4)
         roll_weight_mult = round(max(0.0, min(5.0, float(roll_weight_mult))), 4)
@@ -1072,6 +1330,7 @@ class MatchRuleBus:
             synergy_clear_roles=frozenset(synergy_clear_roles),
             synergy_double_emblemable_roles=frozenset(synergy_double_emblemable_roles),
             bond_biases=dict(bond_biases),
+            cost_tier_bonuses=dict(cost_tier_bonuses),
             locked_equip_roles=frozenset(locked_equip_roles),
             undroppable_items=frozenset(undroppable_items),
             item_weight_bonuses=dict(item_weight_bonuses),
@@ -1130,6 +1389,7 @@ def unregister_rule_plugin(plugin_id: str) -> bool:
 __all__ = [
     "HaloTargetEvaluation",
     "ProtagonistHaloRule",
+    "PartnerRule",
     "RulePluginContext",
     "ActiveMatchRules",
     "RulePluginRegistry",

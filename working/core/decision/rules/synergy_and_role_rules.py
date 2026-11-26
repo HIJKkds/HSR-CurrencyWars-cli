@@ -471,6 +471,34 @@ class SynergyAndRoleRules:
                 if extra_cnt > 0:
                     candidates_score[b_name] += extra_cnt * field_w
 
+        # 接入统一规则总线（概念股/星徽套组/羁绊策略的 bond_biases & preferred_main_bond）
+        amr = getattr(engine, "active_match_rules", None)
+        ov = getattr(engine, "special_overrides", None)
+        combat_ov = (getattr(ov, "combat_bidding_overrides", None) or {}) if ov is not None else {}
+        rule_bond_biases = (
+            getattr(amr, "bond_biases", None)
+            if amr is not None and getattr(amr, "bond_biases", None)
+            else combat_ov.get("bond_biases")
+        )
+        if isinstance(rule_bond_biases, dict):
+            for b_name, bias_val in rule_bond_biases.items():
+                if b_name in candidates_score:
+                    try:
+                        bv = float(bias_val)
+                    except (TypeError, ValueError):
+                        continue
+                    if bv > 0.0:
+                        candidates_score[b_name] += bv / 30.0
+        rule_flags = (
+            getattr(amr, "behavior_flags", None)
+            if amr is not None and getattr(amr, "behavior_flags", None)
+            else combat_ov.get("investment_behavior_flags")
+        )
+        if isinstance(rule_flags, dict):
+            pref_mb = str(rule_flags.get("preferred_main_bond") or "").strip()
+            if pref_mb and pref_mb in candidates_score and candidates_score[pref_mb] < 1.5:
+                candidates_score[pref_mb] = max(candidates_score[pref_mb], 1.5)
+
         active_counts = {b: c for b, c in candidates_score.items() if c > 0.0}
         if active_counts:
             max_c = max(active_counts.values())
@@ -585,6 +613,37 @@ class SynergyAndRoleRules:
 
             if engine._is_role_preferred_override(raw_input, resolved):
                 final_score += 200.0
+
+        # 消费统一规则总线的 bond_biases 与 cost_tier_bonuses（概念股/费用体系加权）
+        amr = getattr(engine, "active_match_rules", None)
+        combat_ov = (getattr(ov, "combat_bidding_overrides", None) or {}) if ov is not None else {}
+        rule_bond_biases = (
+            getattr(amr, "bond_biases", None)
+            if amr is not None and getattr(amr, "bond_biases", None)
+            else combat_ov.get("bond_biases")
+        )
+        if isinstance(rule_bond_biases, dict) and bonds:
+            for b in bonds:
+                if b in rule_bond_biases:
+                    try:
+                        final_score += float(rule_bond_biases[b])
+                    except (TypeError, ValueError):
+                        pass
+
+        rule_cost_bonuses = (
+            getattr(amr, "cost_tier_bonuses", None)
+            if amr is not None and getattr(amr, "cost_tier_bonuses", None)
+            else combat_ov.get("cost_tier_bonuses")
+        )
+        if isinstance(rule_cost_bonuses, dict):
+            unit_cost = int(engine._char_costs.get(resolved, 0) or 0)
+            if unit_cost > 0:
+                c_bonus = rule_cost_bonuses.get(unit_cost, rule_cost_bonuses.get(str(unit_cost)))
+                if c_bonus is not None:
+                    try:
+                        final_score += float(c_bonus)
+                    except (TypeError, ValueError):
+                        pass
 
         return round(max(0.0, final_score), 4)
 

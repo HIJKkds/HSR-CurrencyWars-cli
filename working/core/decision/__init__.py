@@ -48,6 +48,7 @@ from core.decision.investment_special_handler import (
 from core.decision.match_rule_bus import (
     HaloTargetEvaluation,
     ProtagonistHaloRule,
+    PartnerRule,
     RulePluginContext,
     ActiveMatchRules,
     RulePluginRegistry,
@@ -85,6 +86,7 @@ __all__ = [
     "normalize_investment_key",
     "HaloTargetEvaluation",
     "ProtagonistHaloRule",
+    "PartnerRule",
     "RulePluginContext",
     "ActiveMatchRules",
     "RulePluginRegistry",

@@ -280,3 +280,280 @@ rules:
     runtime_effects:
       item_weight_bonuses:
         "量产型装甲": 1.4
+
+  # ==========================================================================
+  # 补充声明式主角光环（24 条：站位/刷店/连胜血线/羁绊偏好/装备联动/备战席预留）
+  # ==========================================================================
+  - rule_id: "halo_shouzhenzhe"
+    halo_id: "halo_051"
+    title: "守阵者"
+    impact_level: "high"
+    decision_notes: "在前台时分摊 30% 前台伤害且受致命攻击无行动值惩罚，强制站前排并偏好守护/治疗角色"
+    target_constraints:
+      preferred_bonds: ["守护", "治疗"]
+    runtime_effects:
+      force_holder_row: "前排"
+
+  - rule_id: "halo_tiancai_yishi"
+    halo_id: "halo_050"
+    title: "天才医师"
+    impact_level: "medium"
+    decision_notes: "提供 40% 治疗与护盾强度，优先分配给治疗/守护角色"
+    target_constraints:
+      preferred_bonds: ["治疗", "守护"]
+
+  - rule_id: "halo_shejiao_daren"
+    halo_id: "halo_011"
+    title: "社交达人"
+    impact_level: "high"
+    decision_notes: "每刷新 2 次商店必出同羁绊其他角色，提升刷店收益"
+    runtime_effects:
+      roll_weight_mult: 1.20
+      behavior_flags:
+        prefer_active_reroll: true
+
+  - rule_id: "halo_shejiao_dashi"
+    halo_id: "halo_075"
+    title: "社交大师"
+    impact_level: "high"
+    decision_notes: "每刷新 2 次必出同羁绊角色且同羁绊增伤，显著提升刷店收益"
+    runtime_effects:
+      roll_weight_mult: 1.25
+      behavior_flags:
+        prefer_active_reroll: true
+        prefer_vertical_bond: true
+
+  - rule_id: "halo_weilai_zengyuan"
+    halo_id: "halo_019"
+    title: "未来增援"
+    impact_level: "medium"
+    decision_notes: "商店内概率刷出 2 星该角色，小幅提高刷店倾向"
+    runtime_effects:
+      roll_weight_mult: 1.15
+      behavior_flags:
+        shop_2star_holder_rate_boost: true
+
+  - rule_id: "halo_yiqun_xiaoying"
+    halo_id: "halo_001"
+    title: "蚁群效应"
+    impact_level: "high"
+    decision_notes: "场上每有 1 个 1 费角色提升 45% 强度，优先配给 1 费体系角色"
+    target_constraints:
+      preferred_cost_tiers: [1]
+    runtime_effects:
+      behavior_flags:
+        prefer_1cost_units: true
+
+  - rule_id: "halo_quanjie_gongming"
+    halo_id: "halo_009"
+    title: "全阶共鸣"
+    impact_level: "medium"
+    decision_notes: "上阵同时包含 1/2/3/4/5 费角色时额外获得 35% 幸运一击率"
+    runtime_effects:
+      behavior_flags:
+        prefer_all_cost_tiers_1_to_5: true
+
+  - rule_id: "halo_tiankehan"
+    halo_id: "halo_008"
+    title: "天可汗"
+    impact_level: "medium"
+    decision_notes: "每激活 1 个非独立羁绊全队增幅，该角色双倍受益"
+    runtime_effects:
+      behavior_flags:
+        prefer_multi_synergies: true
+
+  - rule_id: "halo_guanghuan_fushe"
+    halo_id: "halo_006"
+    title: "光环辐射"
+    impact_level: "medium"
+    decision_notes: "为同羁绊提供幸运一击率，5 人以上额外+10%，偏好深羁绊"
+    runtime_effects:
+      behavior_flags:
+        prefer_vertical_bond_5plus: true
+
+  - rule_id: "halo_jiqi_yongzhe"
+    halo_id: "halo_007"
+    title: "集气勇者"
+    impact_level: "medium"
+    decision_notes: "每个同羁绊角色提供 15% 前/后台强度，偏好深羁绊"
+    runtime_effects:
+      behavior_flags:
+        prefer_vertical_bond: true
+
+  - rule_id: "halo_ziwo_kaobei"
+    halo_id: "halo_014"
+    title: "自我拷贝"
+    impact_level: "high"
+    decision_notes: "每进入 N 个新节点获得自身复制（N=费用），预留备战席槽位"
+    runtime_effects:
+      behavior_flags:
+        holder_periodic_self_copy: true
+        keep_bench_slots_for_roster_drop: 1
+
+  - rule_id: "halo_ziwo_kaobei_guozai"
+    halo_id: "halo_074"
+    title: "自我拷贝·过载"
+    impact_level: "high"
+    decision_notes: "周期复制且 30% 概率额外获 1 次，预留 2 个备战席槽位"
+    runtime_effects:
+      behavior_flags:
+        holder_periodic_self_copy: true
+        keep_bench_slots_for_roster_drop: 2
+
+  - rule_id: "halo_linglieren"
+    halo_id: "halo_015"
+    title: "领猎人"
+    impact_level: "high"
+    decision_notes: "完美通关送 2 个同费角色、战败重选光环：低血局避免盲选并保持备战席空位"
+    target_constraints:
+      min_hp_to_pick: 40
+    runtime_effects:
+      behavior_flags:
+        winstreak_priority: true
+        keep_bench_slots_for_roster_drop: 2
+
+  - rule_id: "halo_kuangre_liansheng"
+    halo_id: "halo_022"
+    title: "狂热连胜"
+    impact_level: "high"
+    decision_notes: "完美通关叠层【势不可挡】、否则减半：低血局避免盲选"
+    target_constraints:
+      min_hp_to_pick: 40
+    runtime_effects:
+      behavior_flags:
+        winstreak_priority: true
+
+  - rule_id: "halo_quanqin_dixin"
+    halo_id: "halo_023"
+    title: "全勤底薪"
+    impact_level: "medium"
+    decision_notes: "参与上次战斗进入新节点获 2 金币，保持持有角色上场"
+    runtime_effects:
+      behavior_flags:
+        holder_must_deploy_for_gold: true
+
+  - rule_id: "halo_cuiruo_shashou"
+    halo_id: "halo_027"
+    title: "脆弱杀手"
+    impact_level: "medium"
+    decision_notes: "攻击挂【脆弱】且对【虚弱】增伤，提升【闪光手榴弹】装备权重"
+    runtime_effects:
+      item_weight_bonuses:
+        "闪光手榴弹": 1.4
+
+  - rule_id: "halo_xuruo_lieshou"
+    halo_id: "halo_028"
+    title: "虚弱猎手"
+    impact_level: "medium"
+    decision_notes: "挂【虚弱】且对【脆弱】增伤，提升【追逐星辰】与【行星钻地弹】装备权重"
+    runtime_effects:
+      item_weight_bonuses:
+        "追逐星辰": 1.35
+        "行星钻地弹": 1.35
+
+  - rule_id: "halo_nami_gaijian"
+    halo_id: "halo_024"
+    title: "纳米改件"
+    impact_level: "medium"
+    decision_notes: "进战时 1 件进阶装备临时升为特权装备，优先给持有者配进阶装"
+    runtime_effects:
+      behavior_flags:
+        prefer_advanced_item_on_holder: true
+
+  - rule_id: "halo_kuhai_xingzhe"
+    halo_id: "halo_069"
+    title: "枯海行者"
+    impact_level: "high"
+    decision_notes: "无法恢复能量但获 70% 强度与 35% 增伤，避免优先给依赖回能的角色"
+    runtime_effects:
+      behavior_flags:
+        holder_no_energy_regen: true
+
+  - rule_id: "halo_fengyan_qishi"
+    halo_id: "halo_079"
+    title: "风眼骑士"
+    impact_level: "high"
+    decision_notes: "获 120% 速度增幅但回合开始自扣 60% 生命上限，低血局慎选"
+    target_constraints:
+      min_hp_to_pick: 35
+    runtime_effects:
+      behavior_flags:
+        holder_self_hp_drain: true
+
+  - rule_id: "halo_jiandong_hanchao"
+    halo_id: "halo_035"
+    title: "渐冻寒潮"
+    impact_level: "high"
+    decision_notes: "基于持续伤害累计触发群体冰伤，优先分配给【持续伤害】羁绊角色"
+    target_constraints:
+      preferred_bonds: ["持续伤害"]
+
+  - rule_id: "halo_shanghen_jipozhe"
+    halo_id: "halo_038"
+    title: "伤痕击破者"
+    impact_level: "high"
+    decision_notes: "击破效率+40%且击破叠层增伤，优先分配给【击破】羁绊角色"
+    target_constraints:
+      preferred_bonds: ["击破"]
+
+  - rule_id: "halo_jixing_paiduike"
+    halo_id: "halo_036"
+    title: "疾行派对客"
+    impact_level: "high"
+    decision_notes: "速度+25%且【阿哈时刻】开始获 50 笑点，优先分配给【欢愉】羁绊角色"
+    target_constraints:
+      preferred_bonds: ["欢愉"]
+
+  - rule_id: "halo_zhuiyi_huihuanzhe"
+    halo_id: "halo_037"
+    title: "追忆回唤者"
+    impact_level: "high"
+    decision_notes: "召唤忆灵叠加强度，优先分配给【召唤】羁绊角色"
+    target_constraints:
+      preferred_bonds: ["召唤"]
+
+  - rule_id: "halo_luanpifeng_quanfa"
+    halo_id: "halo_039"
+    title: "乱披风拳法"
+    impact_level: "medium"
+    decision_notes: "普攻获连击率并叠加速度与伤害增幅，优先分配给【连击】体系角色"
+    target_constraints:
+      preferred_bonds: ["连击"]
+
+  - rule_id: "halo_kuzhan_xunbao"
+    halo_id: "halo_077"
+    title: "苦战寻宝"
+    impact_level: "medium"
+    decision_notes: "提供治疗/护盾强度并在遭遇节点额外获得 1 份遭遇奖励，优先配给治疗/守护角色"
+    target_constraints:
+      preferred_bonds: ["治疗", "守护"]
+    runtime_effects:
+      behavior_flags:
+        prefer_higher_encounter_difficulty: true
+
+  - rule_id: "halo_yu_sishen_saipao"
+    halo_id: "halo_017"
+    title: "与死神赛跑"
+    impact_level: "medium"
+    decision_notes: "每损失 10 点小队生命值提高速度与全队减伤增伤"
+    runtime_effects:
+      behavior_flags:
+        low_hp_scaling: true
+
+  - rule_id: "halo_yaoqinghan"
+    halo_id: "halo_025"
+    title: "邀请函"
+    impact_level: "medium"
+    decision_notes: "获得该角色一个随机羁绊星徽"
+    runtime_effects:
+      behavior_flags:
+        random_emblem_granted: true
+
+  - rule_id: "halo_xingshou_shiyan"
+    halo_id: "halo_060"
+    title: "星狩誓言"
+    impact_level: "medium"
+    decision_notes: "同排高星角色提供高额增伤与速度加成"
+    runtime_effects:
+      behavior_flags:
+        prefer_same_row_high_star: true

@@ -164,6 +164,11 @@ class DataRepository:
         data = self.get_yaml("protagonist_halo_rules.yaml", default={})
         return data if isinstance(data, dict) else {}
 
+    def get_partner_rules(self) -> Dict[str, Any]:
+        """读取 data/partner_rules.yaml 奇遇伙伴声明式规则表。"""
+        data = self.get_yaml("partner_rules.yaml", default={})
+        return data if isinstance(data, dict) else {}
+
     def get_ui_keywords(self, section: Optional[str] = None) -> Dict[str, Any]:
         """读取 data/ui_keywords.yaml；指定 section 时返回对应分组字典。"""
         data = self.get_yaml("ui_keywords.yaml", default={})
