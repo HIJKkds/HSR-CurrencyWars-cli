@@ -1,0 +1,496 @@
+{
+  "schema_version": "1.0",
+  "by_variant_id": {
+    "sanyuetu_1": {
+      "partner_name": "三月兔",
+      "display_label": "三月兔·学习星徽",
+      "effect_keywords": [
+        "三月兔",
+        "学习最高层级羁绊",
+        "穿戴对应星徽"
+      ],
+      "decision_profile": "synergy",
+      "notes": "拜师学习中"
+    },
+    "sanyuetu_2": {
+      "partner_name": "三月兔",
+      "display_label": "三月兔·买经验+1",
+      "effect_keywords": [
+        "三月兔",
+        "购买经验",
+        "额外获得1点经验"
+      ],
+      "decision_profile": "economy",
+      "notes": "二/三位面买经验额外+1经验"
+    },
+    "sanyuetu_3": {
+      "partner_name": "三月兔",
+      "display_label": "三月兔·记录复制",
+      "effect_keywords": [
+        "三月兔",
+        "记录当前场上角色",
+        "提供这些角色的复制"
+      ],
+      "decision_profile": "combat",
+      "notes": "幕后茶歇"
+    },
+    "sanyuetu_4": {
+      "partner_name": "三月兔",
+      "display_label": "三月兔·自动刷店买卡",
+      "effect_keywords": [
+        "三月兔",
+        "自动刷新商店",
+        "购买角色"
+      ],
+      "decision_profile": "reroll",
+      "notes": "一位面幕后茶歇"
+    },
+    "sanyuetu_5": {
+      "partner_name": "三月兔",
+      "display_label": "三月兔·叫来汪汪丹",
+      "effect_keywords": [
+        "三月兔",
+        "叫来汪汪丹"
+      ],
+      "decision_profile": "balanced",
+      "notes": "二位面幕后茶歇"
+    },
+    "wangwangdan_1": {
+      "partner_name": "汪汪丹",
+      "display_label": "汪汪丹·单次败北保底",
+      "effect_keywords": [
+        "汪汪丹",
+        "首次失败的战斗变为完美通关"
+      ],
+      "decision_profile": "economy",
+      "notes": "一/二/三位面首次失败变完美通关"
+    },
+    "wangwangdan_2": {
+      "partner_name": "汪汪丹",
+      "display_label": "汪汪丹·每位面败北保底",
+      "effect_keywords": [
+        "汪汪丹",
+        "每个位面的首次战斗失败变为完美通关"
+      ],
+      "decision_profile": "economy",
+      "notes": "每位面首次失败变完美通关"
+    },
+    "wangwangdan_3": {
+      "partner_name": "汪汪丹",
+      "display_label": "汪汪丹·洗敌方词缀",
+      "effect_keywords": [
+        "汪汪丹",
+        "洗去敌方随机一个词缀"
+      ],
+      "decision_profile": "combat",
+      "notes": "一位面幕后茶歇"
+    },
+    "wangwangdan_4": {
+      "partner_name": "汪汪丹",
+      "display_label": "汪汪丹·减敌人难度",
+      "effect_keywords": [
+        "汪汪丹",
+        "减少敌人难度"
+      ],
+      "decision_profile": "combat",
+      "notes": "一位面幕后茶歇"
+    },
+    "wangwangdan_5": {
+      "partner_name": "汪汪丹",
+      "display_label": "汪汪丹·降敌人星级",
+      "effect_keywords": [
+        "汪汪丹",
+        "让敌人星级降低"
+      ],
+      "decision_profile": "combat",
+      "notes": "一位面幕后茶歇"
+    },
+    "jiqimao_1": {
+      "partner_name": "姬奇猫",
+      "display_label": "姬奇猫·品尝咖啡",
+      "effect_keywords": [
+        "姬奇猫",
+        "品尝不同的咖啡",
+        "不同的效果"
+      ],
+      "decision_profile": "balanced",
+      "notes": "一/二位面幕后茶歇"
+    },
+    "jiqimao_2": {
+      "partner_name": "姬奇猫",
+      "display_label": "姬奇猫·特殊咖啡",
+      "effect_keywords": [
+        "姬奇猫",
+        "咖啡似乎有些不一样"
+      ],
+      "decision_profile": "balanced",
+      "notes": "一/二位面幕后茶歇（特殊版）"
+    },
+    "yangshu_1": {
+      "partner_name": "杨叔",
+      "display_label": "杨叔·坍缩奇点",
+      "effect_keywords": [
+        "坍缩奇点",
+        "连胜时可提供属性成长"
+      ],
+      "decision_profile": "combat",
+      "notes": "开局获特殊装备【坍缩奇点】"
+    },
+    "yangshu_2": {
+      "partner_name": "杨叔",
+      "display_label": "杨叔·黑洞乱流格",
+      "effect_keywords": [
+        "黑洞乱流格",
+        "变为相同费用的新角色"
+      ],
+      "decision_profile": "reroll",
+      "notes": "备战席黑洞乱流格"
+    },
+    "yangshu_3": {
+      "partner_name": "杨叔",
+      "display_label": "杨叔·人才黑洞(同费)",
+      "effect_keywords": [
+        "人才黑洞",
+        "刷新一张同费用角色"
+      ],
+      "decision_profile": "reroll",
+      "notes": "商店人才黑洞"
+    },
+    "yangshu_4": {
+      "partner_name": "杨叔",
+      "display_label": "杨叔·人才黑洞格(3/4/5费)",
+      "effect_keywords": [
+        "人才黑洞格",
+        "刷新一张3/4/5费的角色"
+      ],
+      "decision_profile": "economy",
+      "notes": "商店人才黑洞格"
+    },
+    "yangshu_5": {
+      "partner_name": "杨叔",
+      "display_label": "杨叔·贝洛伯格机器人",
+      "effect_keywords": [
+        "贝洛伯格机器人",
+        "造成最多伤害的角色立即行动"
+      ],
+      "decision_profile": "combat",
+      "notes": "机械支援计划"
+    },
+    "yangshu_6": {
+      "partner_name": "杨叔",
+      "display_label": "杨叔·常规机械支援",
+      "effect_keywords": [
+        "杨叔",
+        "指定节点调度机械支援"
+      ],
+      "decision_profile": "combat",
+      "notes": "机械支援计划"
+    },
+    "yangshu_7": {
+      "partner_name": "杨叔",
+      "display_label": "杨叔·高规格机械支援",
+      "effect_keywords": [
+        "杨叔",
+        "更高规格的机械支援"
+      ],
+      "decision_profile": "combat",
+      "notes": "极低概率"
+    },
+    "zhoutiange_1": {
+      "partner_name": "周天鸽",
+      "display_label": "周天鸽·策略提前",
+      "effect_keywords": [
+        "周天鸽",
+        "投资策略节点",
+        "提前到来"
+      ],
+      "decision_profile": "balanced",
+      "notes": "不在超频博弈生效"
+    },
+    "zhoutiange_2": {
+      "partner_name": "周天鸽",
+      "display_label": "周天鸽·拉条失败补偿",
+      "effect_keywords": [
+        "周天鸽鸽了",
+        "拉条失败",
+        "捎回一份礼物"
+      ],
+      "decision_profile": "balanced",
+      "notes": "拉条失败补偿"
+    },
+    "zhoutiange_3": {
+      "partner_name": "周天鸽",
+      "display_label": "周天鸽·奖励节点提前",
+      "effect_keywords": [
+        "周天鸽",
+        "后续位面的奖励节点提前"
+      ],
+      "decision_profile": "economy",
+      "notes": "不在超频博弈生效"
+    },
+    "zhoutiange_4": {
+      "partner_name": "周天鸽",
+      "display_label": "周天鸽·补给阶段提前",
+      "effect_keywords": [
+        "周天鸽",
+        "后续位面的补给阶段提前"
+      ],
+      "decision_profile": "economy",
+      "notes": "不在超频博弈生效"
+    },
+    "gugutu_1": {
+      "partner_name": "菇菇兔",
+      "display_label": "菇菇兔·扮演小动物",
+      "effect_keywords": [
+        "菇菇兔",
+        "扮演其他小动物"
+      ],
+      "decision_profile": "balanced",
+      "notes": "一位面幕后茶歇"
+    },
+    "gugutu_2": {
+      "partner_name": "菇菇兔",
+      "display_label": "菇菇兔·商店故障每4秒刷",
+      "effect_keywords": [
+        "商店故障",
+        "每4秒强制刷新一次"
+      ],
+      "decision_profile": "reroll",
+      "notes": "需注意商店自动刷新防误点"
+    },
+    "gugutu_3": {
+      "partner_name": "菇菇兔",
+      "display_label": "菇菇兔·首次刷策略升品质",
+      "effect_keywords": [
+        "首次刷新投资策略",
+        "更高品质"
+      ],
+      "decision_profile": "economy",
+      "notes": "每位面首次刷策略必升品质"
+    },
+    "busilang_1": {
+      "partner_name": "不死狼",
+      "display_label": "不死狼·常规委托",
+      "effect_keywords": [
+        "不死狼",
+        "接取一项委托"
+      ],
+      "decision_profile": "combat",
+      "notes": "位面开始接委托"
+    },
+    "busilang_2": {
+      "partner_name": "不死狼",
+      "display_label": "不死狼·高难委托",
+      "effect_keywords": [
+        "不死狼",
+        "高难委托"
+      ],
+      "decision_profile": "combat",
+      "notes": "一/二位面幕后茶歇"
+    },
+    "paopaolang_1": {
+      "partner_name": "泡泡狼",
+      "display_label": "泡泡狼·随机品质策略",
+      "effect_keywords": [
+        "泡泡狼",
+        "随机品质的投资策略选择"
+      ],
+      "decision_profile": "balanced",
+      "notes": "一/二位面幕后茶歇"
+    },
+    "paopaolang_2": {
+      "partner_name": "泡泡狼",
+      "display_label": "泡泡狼·强力主角光环",
+      "effect_keywords": [
+        "泡泡狼",
+        "更容易出现强力主角光环"
+      ],
+      "decision_profile": "combat",
+      "notes": "且不提高敌人难度"
+    },
+    "paopaolang_3": {
+      "partner_name": "泡泡狼",
+      "display_label": "泡泡狼·狂化变弱化",
+      "effect_keywords": [
+        "骇入了节点系统",
+        "狂化节点都变成弱化节点"
+      ],
+      "decision_profile": "combat",
+      "notes": "骇入节点"
+    },
+    "paopaolang_4": {
+      "partner_name": "泡泡狼",
+      "display_label": "泡泡狼·乱流简易装备",
+      "effect_keywords": [
+        "骇入了装备系统",
+        "乱流简易装备"
+      ],
+      "decision_profile": "equipment",
+      "notes": "骇入装备"
+    },
+    "paopaolang_5": {
+      "partner_name": "泡泡狼",
+      "display_label": "泡泡狼·改造投资策略",
+      "effect_keywords": [
+        "泡泡狼骇入了系统",
+        "改造了本局的投资策略"
+      ],
+      "decision_profile": "balanced",
+      "notes": "骇入策略"
+    },
+    "paopaolang_6": {
+      "partner_name": "泡泡狼",
+      "display_label": "泡泡狼·敌人变扑满",
+      "effect_keywords": [
+        "泡泡狼",
+        "骇入敌人数据",
+        "概率变成扑满"
+      ],
+      "decision_profile": "economy",
+      "notes": "极低概率"
+    },
+    "feifeihu_1": {
+      "partner_name": "绯绯狐",
+      "display_label": "绯绯狐·一位面补给变星徽",
+      "effect_keywords": [
+        "一位面补给的装备变为星徽"
+      ],
+      "decision_profile": "synergy",
+      "notes": "补给改造"
+    },
+    "feifeihu_2": {
+      "partner_name": "绯绯狐",
+      "display_label": "绯绯狐·一位面补给变2星徽",
+      "effect_keywords": [
+        "一位面补给的装备变为2个随机星徽"
+      ],
+      "decision_profile": "synergy",
+      "notes": "补给改造"
+    },
+    "feifeihu_3": {
+      "partner_name": "绯绯狐",
+      "display_label": "绯绯狐·二位面补给变星徽",
+      "effect_keywords": [
+        "二位面补给的装备变为星徽"
+      ],
+      "decision_profile": "synergy",
+      "notes": "补给改造"
+    },
+    "feifeihu_4": {
+      "partner_name": "绯绯狐",
+      "display_label": "绯绯狐·补给变2星角色",
+      "effect_keywords": [
+        "所有补给变为2星角色补给"
+      ],
+      "decision_profile": "combat",
+      "notes": "补给改造"
+    },
+    "feifeihu_5": {
+      "partner_name": "绯绯狐",
+      "display_label": "绯绯狐·补给变3星1费",
+      "effect_keywords": [
+        "补给变为3星1费角色补给"
+      ],
+      "decision_profile": "combat",
+      "notes": "一/二位面补给改造"
+    },
+    "feifeihu_6": {
+      "partner_name": "绯绯狐",
+      "display_label": "绯绯狐·一位面补给全4费",
+      "effect_keywords": [
+        "一位面补给中角色全变为4费角色"
+      ],
+      "decision_profile": "economy",
+      "notes": "补给改造"
+    },
+    "feifeihu_7": {
+      "partner_name": "绯绯狐",
+      "display_label": "绯绯狐·二位面补给全5费",
+      "effect_keywords": [
+        "二位面补给中角色全变为5费角色"
+      ],
+      "decision_profile": "economy",
+      "notes": "补给改造"
+    },
+    "bengdaimao_1": {
+      "partner_name": "绷带猫",
+      "display_label": "绷带猫·首次合装返散件",
+      "effect_keywords": [
+        "首次合成装备时",
+        "返还其中一个简易装备"
+      ],
+      "decision_profile": "equipment",
+      "notes": "敲敲打打中"
+    },
+    "bengdaimao_2": {
+      "partner_name": "绷带猫",
+      "display_label": "绷带猫·简易装变武装箱",
+      "effect_keywords": [
+        "获得简易装备时",
+        "简易武装箱"
+      ],
+      "decision_profile": "equipment",
+      "notes": "敲敲打打中"
+    },
+    "bengdaimao_3": {
+      "partner_name": "绷带猫",
+      "display_label": "绷带猫·补给角色全变装备箱",
+      "effect_keywords": [
+        "绷带猫",
+        "补给阶段角色改造成了装备箱"
+      ],
+      "decision_profile": "equipment",
+      "notes": "需注意补给阶段弹窗变化"
+    },
+    "zhuzhuyu_1": {
+      "partner_name": "珠珠鱼",
+      "display_label": "珠珠鱼·3个实习生投影仪",
+      "effect_keywords": [
+        "珠珠鱼",
+        "实习生投影仪"
+      ],
+      "decision_profile": "combat",
+      "notes": "一位面幕后茶歇"
+    },
+    "zhuzhuyu_2": {
+      "partner_name": "珠珠鱼",
+      "display_label": "珠珠鱼·临摹场上获1星复制",
+      "effect_keywords": [
+        "珠珠鱼",
+        "临摹场上角色",
+        "1星复制"
+      ],
+      "decision_profile": "combat",
+      "notes": "所有位面幕后茶歇"
+    },
+    "zhuzhuyu_3": {
+      "partner_name": "珠珠鱼",
+      "display_label": "珠珠鱼·2个员工投影仪",
+      "effect_keywords": [
+        "珠珠鱼",
+        "员工投影仪"
+      ],
+      "decision_profile": "combat",
+      "notes": "二位面幕后茶歇"
+    },
+    "zhuzhuyu_4": {
+      "partner_name": "珠珠鱼",
+      "display_label": "珠珠鱼·1个完美投影仪",
+      "effect_keywords": [
+        "珠珠鱼",
+        "完美投影仪"
+      ],
+      "decision_profile": "combat",
+      "notes": "三位面幕后茶歇"
+    },
+    "zhuzhuyu_5": {
+      "partner_name": "珠珠鱼",
+      "display_label": "珠珠鱼·珠珠鱼的宝库",
+      "effect_keywords": [
+        "珠珠鱼的宝库"
+      ],
+      "decision_profile": "economy",
+      "notes": "不在超频博弈生效"
+    }
+  }
+}

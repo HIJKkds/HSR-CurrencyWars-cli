@@ -1,0 +1,1291 @@
+{
+  "schema_version": "1.0",
+  "source": "https://wiki.biligame.com/sr/%E7%AB%9E%E4%BA%89%E5%AF%B9%E6%89%8B%E4%B8%80%E8%A7%88",
+  "fetched_at": "2026-11-22T15:12:02.992940Z",
+  "total_groups": 22,
+  "total_unique_bosses": 22,
+  "competitors": [
+    {
+      "group_name": "凛冬经贸联合体",
+      "bosses": [
+        {
+          "name": "可可利亚",
+          "raw_title": "可可利亚（敌方）",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/f4/57zmqcue6bhg74mr8bhuq8vk77pvdi3.png/40px-%E5%8F%AF%E5%8F%AF%E5%88%A9%E4%BA%9A%EF%BC%88%E6%95%8C%E6%96%B9%EF%BC%89.png"
+        }
+      ],
+      "boss_names": [
+        "可可利亚"
+      ],
+      "elite_enemies": [
+        "银鬃尉官",
+        "守护者之影",
+        "蚕食者之影"
+      ],
+      "normal_enemies": [
+        "银鬃炮手",
+        "银鬃近卫",
+        "银鬃射手",
+        "火焚灾影"
+      ]
+    },
+    {
+      "group_name": "铁盾安保集团",
+      "bosses": [
+        {
+          "name": "杰帕德",
+          "raw_title": "杰帕德",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/13/2zxkngp1isezm45f07zi5uz4pgev3vd.png/40px-%E6%9D%B0%E5%B8%95%E5%BE%B7.png"
+        }
+      ],
+      "boss_names": [
+        "杰帕德"
+      ],
+      "elite_enemies": [
+        "银鬃尉官",
+        "守护者之影",
+        "蚕食者之影"
+      ],
+      "normal_enemies": [
+        "银鬃炮手",
+        "银鬃近卫",
+        "银鬃射手",
+        "火焚灾影"
+      ]
+    },
+    {
+      "group_name": "深穹智械科技",
+      "bosses": [
+        {
+          "name": "史瓦罗",
+          "raw_title": "史瓦罗",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/a/a2/4mh6quccf4c5tplxmld7dse3p8gicya.png/40px-%E5%8F%B2%E7%93%A6%E7%BD%97.png"
+        }
+      ],
+      "boss_names": [
+        "史瓦罗"
+      ],
+      "elite_enemies": [
+        "自动机兵•灰熊",
+        "自动机兵•齿狼",
+        "炽燃徘徊者",
+        "深寒徘徊者"
+      ],
+      "normal_enemies": [
+        "自动机兵•战犬",
+        "自动机兵•蜘蛛",
+        "自动机兵•甲虫"
+      ]
+    },
+    {
+      "group_name": "火线动力机甲",
+      "bosses": [
+        {
+          "name": "「星核猎手」萨姆",
+          "raw_title": "「星核猎手」萨姆",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/7/78/d4sqyckh9s4e1yhzmsv20yf39l20fj6.png/40px-%E3%80%8C%E6%98%9F%E6%A0%B8%E7%8C%8E%E6%89%8B%E3%80%8D%E8%90%A8%E5%A7%86.png"
+        }
+      ],
+      "boss_names": [
+        "「星核猎手」萨姆"
+      ],
+      "elite_enemies": [
+        "炽燃徘徊者",
+        "深寒徘徊者",
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山"
+      ],
+      "normal_enemies": [
+        "自动机兵•战犬",
+        "自动机兵•甲虫",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ]
+    },
+    {
+      "group_name": "冷锋兵器工业",
+      "bosses": [
+        {
+          "name": "云骑骁卫•彦卿",
+          "raw_title": "云骑骁卫•彦卿",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/04/dj8f3gve5m5wo9yhklbhssn5jbs6vu7.png/40px-%E4%BA%91%E9%AA%91%E9%AA%81%E5%8D%AB%E2%80%A2%E5%BD%A6%E5%8D%BF.png"
+        }
+      ],
+      "boss_names": [
+        "云骑骁卫•彦卿"
+      ],
+      "elite_enemies": [
+        "金人司阍",
+        "金人勾魂使",
+        "丰饶灵兽•长右"
+      ],
+      "normal_enemies": [
+        "云骑巡防士卒",
+        "幽府武弁",
+        "入魔机巧•率从狻猊",
+        "入魔机巧•浓云金蟾",
+        "入魔机巧•灯昼龙鱼"
+      ]
+    },
+    {
+      "group_name": "巨鹿生物制药",
+      "bosses": [
+        {
+          "name": "丰饶玄鹿",
+          "raw_title": "丰饶玄鹿",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/62/qfs8www8ebx1bu501zm6qyfyh82zalg.png/40px-%E4%B8%B0%E9%A5%B6%E7%8E%84%E9%B9%BF.png"
+        }
+      ],
+      "boss_names": [
+        "丰饶玄鹿"
+      ],
+      "elite_enemies": [
+        "「药王秘传」炼形者",
+        "丰饶灵兽•长右",
+        "承露天人"
+      ],
+      "normal_enemies": [
+        "魔阴身士卒",
+        "「药王秘传」内丹士",
+        "丰饶灵兽•娄金",
+        "丰饶灵兽•奎木",
+        "「药王秘传」器元士",
+        "魔阴武弁"
+      ]
+    },
+    {
+      "group_name": "造梦兄弟影业",
+      "bosses": [
+        {
+          "name": "昔在、今在、永在的剧目",
+          "raw_title": "昔在、今在、永在的剧目",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e6/oz3gmqtz1qbpznuf26wktn627wd21e0.png/40px-%E6%98%94%E5%9C%A8%E3%80%81%E4%BB%8A%E5%9C%A8%E3%80%81%E6%B0%B8%E5%9C%A8%E7%9A%84%E5%89%A7%E7%9B%AE.png"
+        }
+      ],
+      "boss_names": [
+        "昔在、今在、永在的剧目"
+      ],
+      "elite_enemies": [
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的弹簧荷官",
+        "惊梦剧团的舞鸫假面",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ]
+    },
+    {
+      "group_name": "造梦互动娱乐",
+      "bosses": [
+        {
+          "name": "奇想林中的蕉研组",
+          "raw_title": "奇想林中的蕉研组",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d9/c4yqspd6xrwxiwyl74jw5ew3hhxbcpf.png/40px-%E5%A5%87%E6%83%B3%E6%9E%97%E4%B8%AD%E7%9A%84%E8%95%89%E7%A0%94%E7%BB%84.png"
+        }
+      ],
+      "boss_names": [
+        "奇想林中的蕉研组"
+      ],
+      "elite_enemies": [
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的弹簧荷官",
+        "惊梦剧团的舞鸫假面",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ]
+    },
+    {
+      "group_name": "银甲武装公司",
+      "bosses": [
+        {
+          "name": "银枝",
+          "raw_title": "银枝（敌方）",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/4/4a/nryq8x9ol8mubz24cijjr5jtqlrmoo8.png/40px-%E9%93%B6%E6%9E%9D%EF%BC%88%E6%95%8C%E6%96%B9%EF%BC%89.png"
+        }
+      ],
+      "boss_names": [
+        "银枝"
+      ],
+      "elite_enemies": [
+        "外宇宙之冰",
+        "外宇宙之炎",
+        "守护者之影",
+        "兴风者"
+      ],
+      "normal_enemies": [
+        "虚数织叶者",
+        "虚卒•掠夺者",
+        "虚卒•篡改者",
+        "虚卒•抹消者"
+      ]
+    },
+    {
+      "group_name": "猎星资本",
+      "bosses": [
+        {
+          "name": "「星核猎手」卡芙卡",
+          "raw_title": "「星核猎手」卡芙卡",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d0/098fe8af5r20bnc3mnjeuss3sr3t4ny.png/40px-%E3%80%8C%E6%98%9F%E6%A0%B8%E7%8C%8E%E6%89%8B%E3%80%8D%E5%8D%A1%E8%8A%99%E5%8D%A1.png"
+        }
+      ],
+      "boss_names": [
+        "「星核猎手」卡芙卡"
+      ],
+      "elite_enemies": [
+        "外宇宙之冰",
+        "外宇宙之炎",
+        "守护者之影",
+        "兴风者"
+      ],
+      "normal_enemies": [
+        "虚数织叶者",
+        "虚卒•掠夺者",
+        "虚卒•篡改者",
+        "虚卒•抹消者"
+      ]
+    },
+    {
+      "group_name": "纷争前线军团",
+      "bosses": [
+        {
+          "name": "蛮神，疯王，纷争的化身",
+          "raw_title": "蛮神，疯王，纷争的化身",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/92/3wmtv8044t9jkjbbiubxuwhihxcvsf8.png/40px-%E8%9B%AE%E7%A5%9E%EF%BC%8C%E7%96%AF%E7%8E%8B%EF%BC%8C%E7%BA%B7%E4%BA%89%E7%9A%84%E5%8C%96%E8%BA%AB.png"
+        }
+      ],
+      "boss_names": [
+        "蛮神，疯王，纷争的化身"
+      ],
+      "elite_enemies": [
+        "天谴先锋",
+        "正阳狮鹫",
+        "月夜天马"
+      ],
+      "normal_enemies": [
+        "天谴斗士",
+        "天谴哲人",
+        "天谴歌队",
+        "天谴猎手",
+        "流星铁鹰"
+      ]
+    },
+    {
+      "group_name": "灰手生命科技",
+      "bosses": [
+        {
+          "name": "冥魂渡者，死龙残躯，玻吕刻斯",
+          "raw_title": "冥魂渡者，死龙残躯，玻吕刻斯",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d4/dlpr57q9iz7icu2xng4z2g5bx61r5s1.png/40px-%E5%86%A5%E9%AD%82%E6%B8%A1%E8%80%85%EF%BC%8C%E6%AD%BB%E9%BE%99%E6%AE%8B%E8%BA%AF%EF%BC%8C%E7%8E%BB%E5%90%95%E5%88%BB%E6%96%AF.png"
+        }
+      ],
+      "boss_names": [
+        "冥魂渡者，死龙残躯，玻吕刻斯"
+      ],
+      "elite_enemies": [
+        "天谴先锋",
+        "正阳狮鹫",
+        "月夜天马"
+      ],
+      "normal_enemies": [
+        "天谴斗士",
+        "天谴哲人",
+        "天谴歌队",
+        "天谴猎手",
+        "流星铁鹰"
+      ]
+    },
+    {
+      "group_name": "增熵能源集团",
+      "bosses": [
+        {
+          "name": "至黑之剑，盗火行者",
+          "raw_title": "至黑之剑，盗火行者",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/3/32/e780iqg4lws4c57eoaufpzpwq2xmwm3.png/40px-%E8%87%B3%E9%BB%91%E4%B9%8B%E5%89%91%EF%BC%8C%E7%9B%97%E7%81%AB%E8%A1%8C%E8%80%85.png"
+        }
+      ],
+      "boss_names": [
+        "至黑之剑，盗火行者"
+      ],
+      "elite_enemies": [
+        "正阳狮鹫",
+        "月夜天马",
+        "黑潮蚀魔",
+        "黑潮斗将",
+        "黑日狮鹫"
+      ],
+      "normal_enemies": [
+        "黑潮蚀刃",
+        "黑潮蚀斧",
+        "黑潮参议",
+        "黑潮朽弓"
+      ]
+    },
+    {
+      "group_name": "智识实验室",
+      "bosses": [
+        {
+          "name": "第一位天才，隐德来希，赞达尔",
+          "raw_title": "第一位天才，隐德来希，赞达尔",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/8/87/ov1bp0jklyozy1vhrqpclggrlgyaixm.png/40px-%E7%AC%AC%E4%B8%80%E4%BD%8D%E5%A4%A9%E6%89%8D%EF%BC%8C%E9%9A%90%E5%BE%B7%E6%9D%A5%E5%B8%8C%EF%BC%8C%E8%B5%9E%E8%BE%BE%E5%B0%94.png"
+        }
+      ],
+      "boss_names": [
+        "第一位天才，隐德来希，赞达尔"
+      ],
+      "elite_enemies": [
+        "黑潮蚀魔",
+        "黑日狮鹫",
+        "黑潮斗将",
+        "波涛夫人",
+        "飓风大母"
+      ],
+      "normal_enemies": [
+        "流星铁鹰",
+        "黑潮蚀刃",
+        "黑潮朽弓",
+        "浪花侍女",
+        "泡影稚子"
+      ]
+    },
+    {
+      "group_name": "金血记忆体联盟",
+      "bosses": [
+        {
+          "name": "金血忆灵•裁定忘却之形",
+          "raw_title": "金血忆灵•裁定忘却之形",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/b/b8/nzjk1lwzlvyvzfqw581vav4g5mutltc.png/40px-%E9%87%91%E8%A1%80%E5%BF%86%E7%81%B5%E2%80%A2%E8%A3%81%E5%AE%9A%E5%BF%98%E5%8D%B4%E4%B9%8B%E5%BD%A2.png"
+        }
+      ],
+      "boss_names": [
+        "金血忆灵•裁定忘却之形"
+      ],
+      "elite_enemies": [
+        "黑潮蚀魔",
+        "黑日狮鹫",
+        "黑潮斗将",
+        "金血忆灵•翼蛇形"
+      ],
+      "normal_enemies": [
+        "流星铁鹰",
+        "黑潮蚀刃",
+        "黑潮朽弓",
+        "金血忆灵•雉形",
+        "金血忆灵•犬形"
+      ]
+    },
+    {
+      "group_name": "虫人兵器",
+      "bosses": [
+        {
+          "name": "示死祸源：深魇蝗灾",
+          "raw_title": "示死祸源：深魇蝗灾",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/99/5dtt130zjya7tsjzd94h531u8s5uuhg.png/40px-%E7%A4%BA%E6%AD%BB%E7%A5%B8%E6%BA%90%EF%BC%9A%E6%B7%B1%E9%AD%87%E8%9D%97%E7%81%BE.png"
+        }
+      ],
+      "boss_names": [
+        "示死祸源：深魇蝗灾"
+      ],
+      "elite_enemies": [
+        "炽燃徘徊者",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的圆幕先生",
+        "忆域迷因「我心支离破碎」",
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "幼蛰虫",
+        "次蛰虫",
+        "蚀蛰虫"
+      ]
+    },
+    {
+      "group_name": "火花网络传媒",
+      "bosses": [
+        {
+          "name": "火花大会@Official",
+          "raw_title": "火花大会@Official",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fc/okac2umf2i6zdp2ludlx4jdtz0zxbse.png/40px-%E7%81%AB%E8%8A%B1%E5%A4%A7%E4%BC%9A%40Official.png"
+        }
+      ],
+      "boss_names": [
+        "火花大会@Official"
+      ],
+      "elite_enemies": [
+        "摇滚狂徒",
+        "画板孔雀"
+      ],
+      "normal_enemies": [
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "助手涂鸦•拖稿",
+        "助手涂鸦•赶稿",
+        "助手涂鸦•催稿"
+      ]
+    },
+    {
+      "group_name": "钢铁意志集团",
+      "bosses": [
+        {
+          "name": "合金机铠•帕姆王",
+          "raw_title": "合金机铠•帕姆王",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/97/7e3moee8l9aifnw2n5ophpwi8sjy08a.png/40px-%E5%90%88%E9%87%91%E6%9C%BA%E9%93%A0%E2%80%A2%E5%B8%95%E5%A7%86%E7%8E%8B.png"
+        }
+      ],
+      "boss_names": [
+        "合金机铠•帕姆王"
+      ],
+      "elite_enemies": [
+        "破晓战队•苍翼",
+        "破晓战队•赤焰",
+        "资深员工•组长"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的气泡锂犬",
+        "全自动魔仙棒",
+        "SD民用机铠",
+        "基层员工•外勤",
+        "基层员工•安保"
+      ]
+    },
+    {
+      "group_name": "不死者联盟",
+      "bosses": [
+        {
+          "name": "极乐颠倒•邪愿莲华主",
+          "raw_title": "极乐颠倒•邪愿莲华主",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/64/lmau3rv8q7amp47ndoorm81cbymefmm.png/40px-%E6%9E%81%E4%B9%90%E9%A2%A0%E5%80%92%E2%80%A2%E9%82%AA%E6%84%BF%E8%8E%B2%E5%8D%8E%E4%B8%BB.png"
+        }
+      ],
+      "boss_names": [
+        "极乐颠倒•邪愿莲华主"
+      ],
+      "elite_enemies": [
+        "丰饶灵兽•长右",
+        "承露天人",
+        "乐变化天人"
+      ],
+      "normal_enemies": [
+        "丰饶灵兽•娄金",
+        "丰饶灵兽•奎木",
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "魔法少女急袭剧团"
+      ]
+    },
+    {
+      "group_name": "绘师家族产业",
+      "bosses": [
+        {
+          "name": "始作画者，无量塔绘世",
+          "raw_title": "始作画者，无量塔绘世",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/7/71/e1c649f89t8k9sw0r77buwn6d9fdr3v.png/40px-%E5%A7%8B%E4%BD%9C%E7%94%BB%E8%80%85%EF%BC%8C%E6%97%A0%E9%87%8F%E5%A1%94%E7%BB%98%E4%B8%96.png"
+        }
+      ],
+      "boss_names": [
+        "始作画者，无量塔绘世"
+      ],
+      "elite_enemies": [
+        "摇滚狂徒",
+        "画板孔雀",
+        "吞神子嗣"
+      ],
+      "normal_enemies": [
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "魔法少女急袭剧团"
+      ]
+    },
+    {
+      "group_name": "深渊育种科技",
+      "bosses": [
+        {
+          "name": "堕神之血•亚婆离",
+          "raw_title": "堕神之血•亚婆离",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/5/58/6unn66x1xuor5yx0wxgq1rsl4i91rj0.png/40px-%E5%A0%95%E7%A5%9E%E4%B9%8B%E8%A1%80%E2%80%A2%E4%BA%9A%E5%A9%86%E7%A6%BB.png"
+        }
+      ],
+      "boss_names": [
+        "堕神之血•亚婆离"
+      ],
+      "elite_enemies": [
+        "波涛夫人",
+        "「灯塔」",
+        "渊兽原体"
+      ],
+      "normal_enemies": [
+        "浪花侍女",
+        "泡影稚子",
+        "千星戍卫",
+        "喜剧的残渣"
+      ]
+    },
+    {
+      "group_name": "金筹博弈资本",
+      "bosses": [
+        {
+          "name": "「石心十人」诡弈砂金",
+          "raw_title": "「石心十人」诡弈砂金",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fd/5929vc0hpcjmx2bu53xtv0h34dsic5q.png/40px-%E3%80%8C%E7%9F%B3%E5%BF%83%E5%8D%81%E4%BA%BA%E3%80%8D%E8%AF%A1%E5%BC%88%E7%A0%82%E9%87%91.png"
+        }
+      ],
+      "boss_names": [
+        "「石心十人」诡弈砂金"
+      ],
+      "elite_enemies": [
+        "资深员工•组长",
+        "「灯塔」",
+        "咆哮灵柩"
+      ],
+      "normal_enemies": [
+        "基层员工•外勤",
+        "基层员工•安保",
+        "千星戍卫"
+      ]
+    }
+  ],
+  "by_group_name": {
+    "凛冬经贸联合体": {
+      "group_name": "凛冬经贸联合体",
+      "bosses": [
+        {
+          "name": "可可利亚",
+          "raw_title": "可可利亚（敌方）",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/f4/57zmqcue6bhg74mr8bhuq8vk77pvdi3.png/40px-%E5%8F%AF%E5%8F%AF%E5%88%A9%E4%BA%9A%EF%BC%88%E6%95%8C%E6%96%B9%EF%BC%89.png"
+        }
+      ],
+      "boss_names": [
+        "可可利亚"
+      ],
+      "elite_enemies": [
+        "银鬃尉官",
+        "守护者之影",
+        "蚕食者之影"
+      ],
+      "normal_enemies": [
+        "银鬃炮手",
+        "银鬃近卫",
+        "银鬃射手",
+        "火焚灾影"
+      ]
+    },
+    "铁盾安保集团": {
+      "group_name": "铁盾安保集团",
+      "bosses": [
+        {
+          "name": "杰帕德",
+          "raw_title": "杰帕德",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/13/2zxkngp1isezm45f07zi5uz4pgev3vd.png/40px-%E6%9D%B0%E5%B8%95%E5%BE%B7.png"
+        }
+      ],
+      "boss_names": [
+        "杰帕德"
+      ],
+      "elite_enemies": [
+        "银鬃尉官",
+        "守护者之影",
+        "蚕食者之影"
+      ],
+      "normal_enemies": [
+        "银鬃炮手",
+        "银鬃近卫",
+        "银鬃射手",
+        "火焚灾影"
+      ]
+    },
+    "深穹智械科技": {
+      "group_name": "深穹智械科技",
+      "bosses": [
+        {
+          "name": "史瓦罗",
+          "raw_title": "史瓦罗",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/a/a2/4mh6quccf4c5tplxmld7dse3p8gicya.png/40px-%E5%8F%B2%E7%93%A6%E7%BD%97.png"
+        }
+      ],
+      "boss_names": [
+        "史瓦罗"
+      ],
+      "elite_enemies": [
+        "自动机兵•灰熊",
+        "自动机兵•齿狼",
+        "炽燃徘徊者",
+        "深寒徘徊者"
+      ],
+      "normal_enemies": [
+        "自动机兵•战犬",
+        "自动机兵•蜘蛛",
+        "自动机兵•甲虫"
+      ]
+    },
+    "火线动力机甲": {
+      "group_name": "火线动力机甲",
+      "bosses": [
+        {
+          "name": "「星核猎手」萨姆",
+          "raw_title": "「星核猎手」萨姆",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/7/78/d4sqyckh9s4e1yhzmsv20yf39l20fj6.png/40px-%E3%80%8C%E6%98%9F%E6%A0%B8%E7%8C%8E%E6%89%8B%E3%80%8D%E8%90%A8%E5%A7%86.png"
+        }
+      ],
+      "boss_names": [
+        "「星核猎手」萨姆"
+      ],
+      "elite_enemies": [
+        "炽燃徘徊者",
+        "深寒徘徊者",
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山"
+      ],
+      "normal_enemies": [
+        "自动机兵•战犬",
+        "自动机兵•甲虫",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ]
+    },
+    "冷锋兵器工业": {
+      "group_name": "冷锋兵器工业",
+      "bosses": [
+        {
+          "name": "云骑骁卫•彦卿",
+          "raw_title": "云骑骁卫•彦卿",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/04/dj8f3gve5m5wo9yhklbhssn5jbs6vu7.png/40px-%E4%BA%91%E9%AA%91%E9%AA%81%E5%8D%AB%E2%80%A2%E5%BD%A6%E5%8D%BF.png"
+        }
+      ],
+      "boss_names": [
+        "云骑骁卫•彦卿"
+      ],
+      "elite_enemies": [
+        "金人司阍",
+        "金人勾魂使",
+        "丰饶灵兽•长右"
+      ],
+      "normal_enemies": [
+        "云骑巡防士卒",
+        "幽府武弁",
+        "入魔机巧•率从狻猊",
+        "入魔机巧•浓云金蟾",
+        "入魔机巧•灯昼龙鱼"
+      ]
+    },
+    "巨鹿生物制药": {
+      "group_name": "巨鹿生物制药",
+      "bosses": [
+        {
+          "name": "丰饶玄鹿",
+          "raw_title": "丰饶玄鹿",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/62/qfs8www8ebx1bu501zm6qyfyh82zalg.png/40px-%E4%B8%B0%E9%A5%B6%E7%8E%84%E9%B9%BF.png"
+        }
+      ],
+      "boss_names": [
+        "丰饶玄鹿"
+      ],
+      "elite_enemies": [
+        "「药王秘传」炼形者",
+        "丰饶灵兽•长右",
+        "承露天人"
+      ],
+      "normal_enemies": [
+        "魔阴身士卒",
+        "「药王秘传」内丹士",
+        "丰饶灵兽•娄金",
+        "丰饶灵兽•奎木",
+        "「药王秘传」器元士",
+        "魔阴武弁"
+      ]
+    },
+    "造梦兄弟影业": {
+      "group_name": "造梦兄弟影业",
+      "bosses": [
+        {
+          "name": "昔在、今在、永在的剧目",
+          "raw_title": "昔在、今在、永在的剧目",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e6/oz3gmqtz1qbpznuf26wktn627wd21e0.png/40px-%E6%98%94%E5%9C%A8%E3%80%81%E4%BB%8A%E5%9C%A8%E3%80%81%E6%B0%B8%E5%9C%A8%E7%9A%84%E5%89%A7%E7%9B%AE.png"
+        }
+      ],
+      "boss_names": [
+        "昔在、今在、永在的剧目"
+      ],
+      "elite_enemies": [
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的弹簧荷官",
+        "惊梦剧团的舞鸫假面",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ]
+    },
+    "造梦互动娱乐": {
+      "group_name": "造梦互动娱乐",
+      "bosses": [
+        {
+          "name": "奇想林中的蕉研组",
+          "raw_title": "奇想林中的蕉研组",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d9/c4yqspd6xrwxiwyl74jw5ew3hhxbcpf.png/40px-%E5%A5%87%E6%83%B3%E6%9E%97%E4%B8%AD%E7%9A%84%E8%95%89%E7%A0%94%E7%BB%84.png"
+        }
+      ],
+      "boss_names": [
+        "奇想林中的蕉研组"
+      ],
+      "elite_enemies": [
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的弹簧荷官",
+        "惊梦剧团的舞鸫假面",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ]
+    },
+    "银甲武装公司": {
+      "group_name": "银甲武装公司",
+      "bosses": [
+        {
+          "name": "银枝",
+          "raw_title": "银枝（敌方）",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/4/4a/nryq8x9ol8mubz24cijjr5jtqlrmoo8.png/40px-%E9%93%B6%E6%9E%9D%EF%BC%88%E6%95%8C%E6%96%B9%EF%BC%89.png"
+        }
+      ],
+      "boss_names": [
+        "银枝"
+      ],
+      "elite_enemies": [
+        "外宇宙之冰",
+        "外宇宙之炎",
+        "守护者之影",
+        "兴风者"
+      ],
+      "normal_enemies": [
+        "虚数织叶者",
+        "虚卒•掠夺者",
+        "虚卒•篡改者",
+        "虚卒•抹消者"
+      ]
+    },
+    "猎星资本": {
+      "group_name": "猎星资本",
+      "bosses": [
+        {
+          "name": "「星核猎手」卡芙卡",
+          "raw_title": "「星核猎手」卡芙卡",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d0/098fe8af5r20bnc3mnjeuss3sr3t4ny.png/40px-%E3%80%8C%E6%98%9F%E6%A0%B8%E7%8C%8E%E6%89%8B%E3%80%8D%E5%8D%A1%E8%8A%99%E5%8D%A1.png"
+        }
+      ],
+      "boss_names": [
+        "「星核猎手」卡芙卡"
+      ],
+      "elite_enemies": [
+        "外宇宙之冰",
+        "外宇宙之炎",
+        "守护者之影",
+        "兴风者"
+      ],
+      "normal_enemies": [
+        "虚数织叶者",
+        "虚卒•掠夺者",
+        "虚卒•篡改者",
+        "虚卒•抹消者"
+      ]
+    },
+    "纷争前线军团": {
+      "group_name": "纷争前线军团",
+      "bosses": [
+        {
+          "name": "蛮神，疯王，纷争的化身",
+          "raw_title": "蛮神，疯王，纷争的化身",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/92/3wmtv8044t9jkjbbiubxuwhihxcvsf8.png/40px-%E8%9B%AE%E7%A5%9E%EF%BC%8C%E7%96%AF%E7%8E%8B%EF%BC%8C%E7%BA%B7%E4%BA%89%E7%9A%84%E5%8C%96%E8%BA%AB.png"
+        }
+      ],
+      "boss_names": [
+        "蛮神，疯王，纷争的化身"
+      ],
+      "elite_enemies": [
+        "天谴先锋",
+        "正阳狮鹫",
+        "月夜天马"
+      ],
+      "normal_enemies": [
+        "天谴斗士",
+        "天谴哲人",
+        "天谴歌队",
+        "天谴猎手",
+        "流星铁鹰"
+      ]
+    },
+    "灰手生命科技": {
+      "group_name": "灰手生命科技",
+      "bosses": [
+        {
+          "name": "冥魂渡者，死龙残躯，玻吕刻斯",
+          "raw_title": "冥魂渡者，死龙残躯，玻吕刻斯",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d4/dlpr57q9iz7icu2xng4z2g5bx61r5s1.png/40px-%E5%86%A5%E9%AD%82%E6%B8%A1%E8%80%85%EF%BC%8C%E6%AD%BB%E9%BE%99%E6%AE%8B%E8%BA%AF%EF%BC%8C%E7%8E%BB%E5%90%95%E5%88%BB%E6%96%AF.png"
+        }
+      ],
+      "boss_names": [
+        "冥魂渡者，死龙残躯，玻吕刻斯"
+      ],
+      "elite_enemies": [
+        "天谴先锋",
+        "正阳狮鹫",
+        "月夜天马"
+      ],
+      "normal_enemies": [
+        "天谴斗士",
+        "天谴哲人",
+        "天谴歌队",
+        "天谴猎手",
+        "流星铁鹰"
+      ]
+    },
+    "增熵能源集团": {
+      "group_name": "增熵能源集团",
+      "bosses": [
+        {
+          "name": "至黑之剑，盗火行者",
+          "raw_title": "至黑之剑，盗火行者",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/3/32/e780iqg4lws4c57eoaufpzpwq2xmwm3.png/40px-%E8%87%B3%E9%BB%91%E4%B9%8B%E5%89%91%EF%BC%8C%E7%9B%97%E7%81%AB%E8%A1%8C%E8%80%85.png"
+        }
+      ],
+      "boss_names": [
+        "至黑之剑，盗火行者"
+      ],
+      "elite_enemies": [
+        "正阳狮鹫",
+        "月夜天马",
+        "黑潮蚀魔",
+        "黑潮斗将",
+        "黑日狮鹫"
+      ],
+      "normal_enemies": [
+        "黑潮蚀刃",
+        "黑潮蚀斧",
+        "黑潮参议",
+        "黑潮朽弓"
+      ]
+    },
+    "智识实验室": {
+      "group_name": "智识实验室",
+      "bosses": [
+        {
+          "name": "第一位天才，隐德来希，赞达尔",
+          "raw_title": "第一位天才，隐德来希，赞达尔",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/8/87/ov1bp0jklyozy1vhrqpclggrlgyaixm.png/40px-%E7%AC%AC%E4%B8%80%E4%BD%8D%E5%A4%A9%E6%89%8D%EF%BC%8C%E9%9A%90%E5%BE%B7%E6%9D%A5%E5%B8%8C%EF%BC%8C%E8%B5%9E%E8%BE%BE%E5%B0%94.png"
+        }
+      ],
+      "boss_names": [
+        "第一位天才，隐德来希，赞达尔"
+      ],
+      "elite_enemies": [
+        "黑潮蚀魔",
+        "黑日狮鹫",
+        "黑潮斗将",
+        "波涛夫人",
+        "飓风大母"
+      ],
+      "normal_enemies": [
+        "流星铁鹰",
+        "黑潮蚀刃",
+        "黑潮朽弓",
+        "浪花侍女",
+        "泡影稚子"
+      ]
+    },
+    "金血记忆体联盟": {
+      "group_name": "金血记忆体联盟",
+      "bosses": [
+        {
+          "name": "金血忆灵•裁定忘却之形",
+          "raw_title": "金血忆灵•裁定忘却之形",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/b/b8/nzjk1lwzlvyvzfqw581vav4g5mutltc.png/40px-%E9%87%91%E8%A1%80%E5%BF%86%E7%81%B5%E2%80%A2%E8%A3%81%E5%AE%9A%E5%BF%98%E5%8D%B4%E4%B9%8B%E5%BD%A2.png"
+        }
+      ],
+      "boss_names": [
+        "金血忆灵•裁定忘却之形"
+      ],
+      "elite_enemies": [
+        "黑潮蚀魔",
+        "黑日狮鹫",
+        "黑潮斗将",
+        "金血忆灵•翼蛇形"
+      ],
+      "normal_enemies": [
+        "流星铁鹰",
+        "黑潮蚀刃",
+        "黑潮朽弓",
+        "金血忆灵•雉形",
+        "金血忆灵•犬形"
+      ]
+    },
+    "虫人兵器": {
+      "group_name": "虫人兵器",
+      "bosses": [
+        {
+          "name": "示死祸源：深魇蝗灾",
+          "raw_title": "示死祸源：深魇蝗灾",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/99/5dtt130zjya7tsjzd94h531u8s5uuhg.png/40px-%E7%A4%BA%E6%AD%BB%E7%A5%B8%E6%BA%90%EF%BC%9A%E6%B7%B1%E9%AD%87%E8%9D%97%E7%81%BE.png"
+        }
+      ],
+      "boss_names": [
+        "示死祸源：深魇蝗灾"
+      ],
+      "elite_enemies": [
+        "炽燃徘徊者",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的圆幕先生",
+        "忆域迷因「我心支离破碎」",
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "幼蛰虫",
+        "次蛰虫",
+        "蚀蛰虫"
+      ]
+    },
+    "火花网络传媒": {
+      "group_name": "火花网络传媒",
+      "bosses": [
+        {
+          "name": "火花大会@Official",
+          "raw_title": "火花大会@Official",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fc/okac2umf2i6zdp2ludlx4jdtz0zxbse.png/40px-%E7%81%AB%E8%8A%B1%E5%A4%A7%E4%BC%9A%40Official.png"
+        }
+      ],
+      "boss_names": [
+        "火花大会@Official"
+      ],
+      "elite_enemies": [
+        "摇滚狂徒",
+        "画板孔雀"
+      ],
+      "normal_enemies": [
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "助手涂鸦•拖稿",
+        "助手涂鸦•赶稿",
+        "助手涂鸦•催稿"
+      ]
+    },
+    "钢铁意志集团": {
+      "group_name": "钢铁意志集团",
+      "bosses": [
+        {
+          "name": "合金机铠•帕姆王",
+          "raw_title": "合金机铠•帕姆王",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/97/7e3moee8l9aifnw2n5ophpwi8sjy08a.png/40px-%E5%90%88%E9%87%91%E6%9C%BA%E9%93%A0%E2%80%A2%E5%B8%95%E5%A7%86%E7%8E%8B.png"
+        }
+      ],
+      "boss_names": [
+        "合金机铠•帕姆王"
+      ],
+      "elite_enemies": [
+        "破晓战队•苍翼",
+        "破晓战队•赤焰",
+        "资深员工•组长"
+      ],
+      "normal_enemies": [
+        "惊梦剧团的气泡锂犬",
+        "全自动魔仙棒",
+        "SD民用机铠",
+        "基层员工•外勤",
+        "基层员工•安保"
+      ]
+    },
+    "不死者联盟": {
+      "group_name": "不死者联盟",
+      "bosses": [
+        {
+          "name": "极乐颠倒•邪愿莲华主",
+          "raw_title": "极乐颠倒•邪愿莲华主",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/64/lmau3rv8q7amp47ndoorm81cbymefmm.png/40px-%E6%9E%81%E4%B9%90%E9%A2%A0%E5%80%92%E2%80%A2%E9%82%AA%E6%84%BF%E8%8E%B2%E5%8D%8E%E4%B8%BB.png"
+        }
+      ],
+      "boss_names": [
+        "极乐颠倒•邪愿莲华主"
+      ],
+      "elite_enemies": [
+        "丰饶灵兽•长右",
+        "承露天人",
+        "乐变化天人"
+      ],
+      "normal_enemies": [
+        "丰饶灵兽•娄金",
+        "丰饶灵兽•奎木",
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "魔法少女急袭剧团"
+      ]
+    },
+    "绘师家族产业": {
+      "group_name": "绘师家族产业",
+      "bosses": [
+        {
+          "name": "始作画者，无量塔绘世",
+          "raw_title": "始作画者，无量塔绘世",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/7/71/e1c649f89t8k9sw0r77buwn6d9fdr3v.png/40px-%E5%A7%8B%E4%BD%9C%E7%94%BB%E8%80%85%EF%BC%8C%E6%97%A0%E9%87%8F%E5%A1%94%E7%BB%98%E4%B8%96.png"
+        }
+      ],
+      "boss_names": [
+        "始作画者，无量塔绘世"
+      ],
+      "elite_enemies": [
+        "摇滚狂徒",
+        "画板孔雀",
+        "吞神子嗣"
+      ],
+      "normal_enemies": [
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "魔法少女急袭剧团"
+      ]
+    },
+    "深渊育种科技": {
+      "group_name": "深渊育种科技",
+      "bosses": [
+        {
+          "name": "堕神之血•亚婆离",
+          "raw_title": "堕神之血•亚婆离",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/5/58/6unn66x1xuor5yx0wxgq1rsl4i91rj0.png/40px-%E5%A0%95%E7%A5%9E%E4%B9%8B%E8%A1%80%E2%80%A2%E4%BA%9A%E5%A9%86%E7%A6%BB.png"
+        }
+      ],
+      "boss_names": [
+        "堕神之血•亚婆离"
+      ],
+      "elite_enemies": [
+        "波涛夫人",
+        "「灯塔」",
+        "渊兽原体"
+      ],
+      "normal_enemies": [
+        "浪花侍女",
+        "泡影稚子",
+        "千星戍卫",
+        "喜剧的残渣"
+      ]
+    },
+    "金筹博弈资本": {
+      "group_name": "金筹博弈资本",
+      "bosses": [
+        {
+          "name": "「石心十人」诡弈砂金",
+          "raw_title": "「石心十人」诡弈砂金",
+          "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fd/5929vc0hpcjmx2bu53xtv0h34dsic5q.png/40px-%E3%80%8C%E7%9F%B3%E5%BF%83%E5%8D%81%E4%BA%BA%E3%80%8D%E8%AF%A1%E5%BC%88%E7%A0%82%E9%87%91.png"
+        }
+      ],
+      "boss_names": [
+        "「石心十人」诡弈砂金"
+      ],
+      "elite_enemies": [
+        "资深员工•组长",
+        "「灯塔」",
+        "咆哮灵柩"
+      ],
+      "normal_enemies": [
+        "基层员工•外勤",
+        "基层员工•安保",
+        "千星戍卫"
+      ]
+    }
+  },
+  "by_boss_name": {
+    "可可利亚": {
+      "name": "可可利亚",
+      "raw_title": "可可利亚（敌方）",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/f4/57zmqcue6bhg74mr8bhuq8vk77pvdi3.png/40px-%E5%8F%AF%E5%8F%AF%E5%88%A9%E4%BA%9A%EF%BC%88%E6%95%8C%E6%96%B9%EF%BC%89.png",
+      "groups": [
+        "凛冬经贸联合体"
+      ]
+    },
+    "杰帕德": {
+      "name": "杰帕德",
+      "raw_title": "杰帕德",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/13/2zxkngp1isezm45f07zi5uz4pgev3vd.png/40px-%E6%9D%B0%E5%B8%95%E5%BE%B7.png",
+      "groups": [
+        "铁盾安保集团"
+      ]
+    },
+    "史瓦罗": {
+      "name": "史瓦罗",
+      "raw_title": "史瓦罗",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/a/a2/4mh6quccf4c5tplxmld7dse3p8gicya.png/40px-%E5%8F%B2%E7%93%A6%E7%BD%97.png",
+      "groups": [
+        "深穹智械科技"
+      ]
+    },
+    "「星核猎手」萨姆": {
+      "name": "「星核猎手」萨姆",
+      "raw_title": "「星核猎手」萨姆",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/7/78/d4sqyckh9s4e1yhzmsv20yf39l20fj6.png/40px-%E3%80%8C%E6%98%9F%E6%A0%B8%E7%8C%8E%E6%89%8B%E3%80%8D%E8%90%A8%E5%A7%86.png",
+      "groups": [
+        "火线动力机甲"
+      ]
+    },
+    "云骑骁卫•彦卿": {
+      "name": "云骑骁卫•彦卿",
+      "raw_title": "云骑骁卫•彦卿",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/04/dj8f3gve5m5wo9yhklbhssn5jbs6vu7.png/40px-%E4%BA%91%E9%AA%91%E9%AA%81%E5%8D%AB%E2%80%A2%E5%BD%A6%E5%8D%BF.png",
+      "groups": [
+        "冷锋兵器工业"
+      ]
+    },
+    "丰饶玄鹿": {
+      "name": "丰饶玄鹿",
+      "raw_title": "丰饶玄鹿",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/62/qfs8www8ebx1bu501zm6qyfyh82zalg.png/40px-%E4%B8%B0%E9%A5%B6%E7%8E%84%E9%B9%BF.png",
+      "groups": [
+        "巨鹿生物制药"
+      ]
+    },
+    "昔在、今在、永在的剧目": {
+      "name": "昔在、今在、永在的剧目",
+      "raw_title": "昔在、今在、永在的剧目",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e6/oz3gmqtz1qbpznuf26wktn627wd21e0.png/40px-%E6%98%94%E5%9C%A8%E3%80%81%E4%BB%8A%E5%9C%A8%E3%80%81%E6%B0%B8%E5%9C%A8%E7%9A%84%E5%89%A7%E7%9B%AE.png",
+      "groups": [
+        "造梦兄弟影业"
+      ]
+    },
+    "奇想林中的蕉研组": {
+      "name": "奇想林中的蕉研组",
+      "raw_title": "奇想林中的蕉研组",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d9/c4yqspd6xrwxiwyl74jw5ew3hhxbcpf.png/40px-%E5%A5%87%E6%83%B3%E6%9E%97%E4%B8%AD%E7%9A%84%E8%95%89%E7%A0%94%E7%BB%84.png",
+      "groups": [
+        "造梦互动娱乐"
+      ]
+    },
+    "银枝": {
+      "name": "银枝",
+      "raw_title": "银枝（敌方）",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/4/4a/nryq8x9ol8mubz24cijjr5jtqlrmoo8.png/40px-%E9%93%B6%E6%9E%9D%EF%BC%88%E6%95%8C%E6%96%B9%EF%BC%89.png",
+      "groups": [
+        "银甲武装公司"
+      ]
+    },
+    "「星核猎手」卡芙卡": {
+      "name": "「星核猎手」卡芙卡",
+      "raw_title": "「星核猎手」卡芙卡",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d0/098fe8af5r20bnc3mnjeuss3sr3t4ny.png/40px-%E3%80%8C%E6%98%9F%E6%A0%B8%E7%8C%8E%E6%89%8B%E3%80%8D%E5%8D%A1%E8%8A%99%E5%8D%A1.png",
+      "groups": [
+        "猎星资本"
+      ]
+    },
+    "蛮神，疯王，纷争的化身": {
+      "name": "蛮神，疯王，纷争的化身",
+      "raw_title": "蛮神，疯王，纷争的化身",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/92/3wmtv8044t9jkjbbiubxuwhihxcvsf8.png/40px-%E8%9B%AE%E7%A5%9E%EF%BC%8C%E7%96%AF%E7%8E%8B%EF%BC%8C%E7%BA%B7%E4%BA%89%E7%9A%84%E5%8C%96%E8%BA%AB.png",
+      "groups": [
+        "纷争前线军团"
+      ]
+    },
+    "冥魂渡者，死龙残躯，玻吕刻斯": {
+      "name": "冥魂渡者，死龙残躯，玻吕刻斯",
+      "raw_title": "冥魂渡者，死龙残躯，玻吕刻斯",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d4/dlpr57q9iz7icu2xng4z2g5bx61r5s1.png/40px-%E5%86%A5%E9%AD%82%E6%B8%A1%E8%80%85%EF%BC%8C%E6%AD%BB%E9%BE%99%E6%AE%8B%E8%BA%AF%EF%BC%8C%E7%8E%BB%E5%90%95%E5%88%BB%E6%96%AF.png",
+      "groups": [
+        "灰手生命科技"
+      ]
+    },
+    "至黑之剑，盗火行者": {
+      "name": "至黑之剑，盗火行者",
+      "raw_title": "至黑之剑，盗火行者",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/3/32/e780iqg4lws4c57eoaufpzpwq2xmwm3.png/40px-%E8%87%B3%E9%BB%91%E4%B9%8B%E5%89%91%EF%BC%8C%E7%9B%97%E7%81%AB%E8%A1%8C%E8%80%85.png",
+      "groups": [
+        "增熵能源集团"
+      ]
+    },
+    "第一位天才，隐德来希，赞达尔": {
+      "name": "第一位天才，隐德来希，赞达尔",
+      "raw_title": "第一位天才，隐德来希，赞达尔",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/8/87/ov1bp0jklyozy1vhrqpclggrlgyaixm.png/40px-%E7%AC%AC%E4%B8%80%E4%BD%8D%E5%A4%A9%E6%89%8D%EF%BC%8C%E9%9A%90%E5%BE%B7%E6%9D%A5%E5%B8%8C%EF%BC%8C%E8%B5%9E%E8%BE%BE%E5%B0%94.png",
+      "groups": [
+        "智识实验室"
+      ]
+    },
+    "金血忆灵•裁定忘却之形": {
+      "name": "金血忆灵•裁定忘却之形",
+      "raw_title": "金血忆灵•裁定忘却之形",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/b/b8/nzjk1lwzlvyvzfqw581vav4g5mutltc.png/40px-%E9%87%91%E8%A1%80%E5%BF%86%E7%81%B5%E2%80%A2%E8%A3%81%E5%AE%9A%E5%BF%98%E5%8D%B4%E4%B9%8B%E5%BD%A2.png",
+      "groups": [
+        "金血记忆体联盟"
+      ]
+    },
+    "示死祸源：深魇蝗灾": {
+      "name": "示死祸源：深魇蝗灾",
+      "raw_title": "示死祸源：深魇蝗灾",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/99/5dtt130zjya7tsjzd94h531u8s5uuhg.png/40px-%E7%A4%BA%E6%AD%BB%E7%A5%B8%E6%BA%90%EF%BC%9A%E6%B7%B1%E9%AD%87%E8%9D%97%E7%81%BE.png",
+      "groups": [
+        "虫人兵器"
+      ]
+    },
+    "火花大会@Official": {
+      "name": "火花大会@Official",
+      "raw_title": "火花大会@Official",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fc/okac2umf2i6zdp2ludlx4jdtz0zxbse.png/40px-%E7%81%AB%E8%8A%B1%E5%A4%A7%E4%BC%9A%40Official.png",
+      "groups": [
+        "火花网络传媒"
+      ]
+    },
+    "合金机铠•帕姆王": {
+      "name": "合金机铠•帕姆王",
+      "raw_title": "合金机铠•帕姆王",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/97/7e3moee8l9aifnw2n5ophpwi8sjy08a.png/40px-%E5%90%88%E9%87%91%E6%9C%BA%E9%93%A0%E2%80%A2%E5%B8%95%E5%A7%86%E7%8E%8B.png",
+      "groups": [
+        "钢铁意志集团"
+      ]
+    },
+    "极乐颠倒•邪愿莲华主": {
+      "name": "极乐颠倒•邪愿莲华主",
+      "raw_title": "极乐颠倒•邪愿莲华主",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/64/lmau3rv8q7amp47ndoorm81cbymefmm.png/40px-%E6%9E%81%E4%B9%90%E9%A2%A0%E5%80%92%E2%80%A2%E9%82%AA%E6%84%BF%E8%8E%B2%E5%8D%8E%E4%B8%BB.png",
+      "groups": [
+        "不死者联盟"
+      ]
+    },
+    "始作画者，无量塔绘世": {
+      "name": "始作画者，无量塔绘世",
+      "raw_title": "始作画者，无量塔绘世",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/7/71/e1c649f89t8k9sw0r77buwn6d9fdr3v.png/40px-%E5%A7%8B%E4%BD%9C%E7%94%BB%E8%80%85%EF%BC%8C%E6%97%A0%E9%87%8F%E5%A1%94%E7%BB%98%E4%B8%96.png",
+      "groups": [
+        "绘师家族产业"
+      ]
+    },
+    "堕神之血•亚婆离": {
+      "name": "堕神之血•亚婆离",
+      "raw_title": "堕神之血•亚婆离",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/5/58/6unn66x1xuor5yx0wxgq1rsl4i91rj0.png/40px-%E5%A0%95%E7%A5%9E%E4%B9%8B%E8%A1%80%E2%80%A2%E4%BA%9A%E5%A9%86%E7%A6%BB.png",
+      "groups": [
+        "深渊育种科技"
+      ]
+    },
+    "「石心十人」诡弈砂金": {
+      "name": "「石心十人」诡弈砂金",
+      "raw_title": "「石心十人」诡弈砂金",
+      "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fd/5929vc0hpcjmx2bu53xtv0h34dsic5q.png/40px-%E3%80%8C%E7%9F%B3%E5%BF%83%E5%8D%81%E4%BA%BA%E3%80%8D%E8%AF%A1%E5%BC%88%E7%A0%82%E9%87%91.png",
+      "groups": [
+        "金筹博弈资本"
+      ]
+    }
+  }
+}

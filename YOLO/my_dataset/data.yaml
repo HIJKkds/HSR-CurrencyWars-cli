@@ -1,0 +1,14 @@
+names:
+  0: btn_battle
+  1: btn_refresh
+  2: btn_buy_exp
+  3: num_gold
+  4: num_pop
+  5: slot_front
+  6: slot_bench
+  7: slot_shop
+  8: slot_item
+  9: drop_mineral
+path: A:/StarRailAutoChess/YOLO/my_dataset
+train: train.txt
+val: val.txt

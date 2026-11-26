@@ -1,0 +1,40 @@
+# =============================================================================
+# data/runtime_modifiers_stub.yaml
+#
+# 定义「货币战争」响应式策略修正器 (RuntimePolicyModifiers) 的官方投资环境/策略算子表：
+# - environment_modifiers: 投资环境 (Investment Environments) 运行时算子存根表
+# - strategy_modifiers: 投资策略 (Investment Strategies) 运行时算子存根表
+#
+# 说明：
+# - 本文件仅保留官方投资环境/投资策略的增量扩展存根（不包含任何非官方预设或虚构伙伴）；
+# - 高影响官方投资环境与投资策略的主规则表见 data/high_impact_investment_rules.yaml。
+# =============================================================================
+
+environment_modifiers:
+  _comment: >-
+    投资环境运行时算子存根字典（按官方环境名称/ID索引；以 '_' 开头的键为说明或模式样本，运行时不自动生效）。
+    新赛季新增投资环境时，按以下字段规范添加条目即可自动归约至 RuntimePolicyModifiers。
+  _sample_schema:
+    interest_cap_delta: 0
+    reroll_cost_override: null
+    cost_tier_bonus:
+      1: 0.0
+      2: 0.0
+      3: 0.0
+      4: 0.0
+      5: 0.0
+    bond_bonus: {}
+
+strategy_modifiers:
+  _comment: >-
+    投资策略运行时算子存根字典（按官方策略名称/ID索引；以 '_' 开头的键为说明或模式样本，运行时不自动生效）。
+    新赛季新增投资策略时，按以下字段规范添加条目即可自动归约至 RuntimePolicyModifiers。
+  _sample_schema:
+    buy_exp_weight_mult: 1.0
+    reroll_cost_override: null
+    cost_tier_bonus:
+      1: 0.0
+      2: 0.0
+      3: 0.0
+      4: 0.0
+      5: 0.0

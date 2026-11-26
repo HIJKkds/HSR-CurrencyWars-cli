@@ -1,0 +1,1154 @@
+[
+  {
+    "content_id": 8617,
+    "title": "反击概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8617/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/c562f0384ed2917f4d8eed37b7a68e9d_7199801437328242792.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【反击】角色和初始简易装备，【反击】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8616,
+    "title": "欢愉概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8616/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4c5394bf98614f58fd2e2684295afd12_15805380881225437.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【欢愉】角色和初始简易装备，【欢愉】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8615,
+    "title": "召唤概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8615/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6d59b7e599166f8fc428929dd6981481_7583233255395097654.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【召唤】角色和初始简易装备，【召唤】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8614,
+    "title": "击破概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8614/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6c092beb4dbb3bd3a67953524c72955c_7781791950902432354.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【击破】角色和初始简易装备，【击破】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8613,
+    "title": "连击概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8613/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d70c1cecdad079340653a2bc8b0b4c72_3264630310423280070.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【连击】角色和初始简易装备，【连击】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8612,
+    "title": "群攻概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8612/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d35a86d4ae98ecc80ac2d4c4b88968ad_7580529842508291692.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【群攻】角色和初始简易装备，【群攻】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8611,
+    "title": "持续伤害概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8611/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/66753c879c3b901a66ba02dd11f0a1f8_7436861617864263423.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【持续伤害】角色和初始简易装备，【持续伤害】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8610,
+    "title": "追击概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8610/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/10ce4f308440e2845d80f62ec2ebe837_2051547338827515502.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【追击】角色和初始简易装备，【追击】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8609,
+    "title": "千星商会概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8609/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/197a819df09d24c09911db42bc59203b_6500423010423689249.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【千星商会】角色和初始简易装备，【千星商会】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8608,
+    "title": "开拓银轨概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8608/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/248159afb2302a313f269580727485ad_6047837925591859879.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【开拓银轨】角色和初始简易装备，【开拓银轨】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8607,
+    "title": "幻月游戏概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8607/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e56496fc5e7f914b48c7990335feb922_5266205884728279286.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【幻月游戏】角色和初始简易装备，【幻月游戏】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8606,
+    "title": "奇兽花园概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8606/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/cc78fdf1cecf86faf8fa6903407e7abf_7305747817130128104.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【奇兽花园】角色和初始简易装备，【奇兽花园】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8605,
+    "title": "仙舟舰队概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8605/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/9e06da7a4fa5b4563591739be9f65e8f_8128459142757539385.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【仙舟舰队】角色和初始简易装备，【仙舟舰队】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8604,
+    "title": "能量邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8604/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/dbba486af6582bd2c28953925daec228_8431498583922369651.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【能量星微】。"
+    }
+  },
+  {
+    "content_id": 8603,
+    "title": "反击邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8603/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ef739c50a6e321c77f426ad88e57aca6_1903290813316264191.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【反击星徽】。"
+    }
+  },
+  {
+    "content_id": 8602,
+    "title": "欢愉邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8602/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7221289f894e5de392bcb9a94120c944_5994244096105916087.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【欢愉星微】。"
+    }
+  },
+  {
+    "content_id": 8601,
+    "title": "召唤邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8601/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/640bf18a35b4ef30822b46f3ef7f9d13_2803216486908275013.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【召唤星微】。"
+    }
+  },
+  {
+    "content_id": 8600,
+    "title": "击破邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8600/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/568516e4a85d753ac853be4d7a1599e8_7344181088474489405.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【击破星微】。"
+    }
+  },
+  {
+    "content_id": 8599,
+    "title": "连击邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8599/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ac22b5f4056a15087e11b31fd978ec0e_6981780136163277013.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【连击星微】。"
+    }
+  },
+  {
+    "content_id": 8598,
+    "title": "群攻邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8598/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/fcb950cd982147684a403429893c48dd_5344356202893081685.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【群攻星徽】。"
+    }
+  },
+  {
+    "content_id": 8597,
+    "title": "持续伤害邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8597/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4d13e86b4082f76a346b678e55011995_2839139864206570503.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【持续伤害星徽】"
+    }
+  },
+  {
+    "content_id": 8596,
+    "title": "追击邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8596/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/eb290b9c7055617dfdc635cf7557d8ac_9178761247228115127.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【追击星微】。"
+    }
+  },
+  {
+    "content_id": 8595,
+    "title": "黄金大饭店邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8595/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/816d861b65f141ca3921b36bdf045f68_5490670039222596313.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【黄金大饭店星微】。"
+    }
+  },
+  {
+    "content_id": 8594,
+    "title": "梦境交织邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8594/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7b31a5fd8b0dea87a853a46a2e79b2dd_3332666216510104271.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【梦境交织星徽】。"
+    }
+  },
+  {
+    "content_id": 8593,
+    "title": "小小巨人邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8593/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e2d36bfad8e0e5a02e5864447bed0f8e_1546634819240315771.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【小小巨人星微】。"
+    }
+  },
+  {
+    "content_id": 8592,
+    "title": "星核猎手邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8592/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/31d613d42aaea113e2d790c485ee9261_443673731269814228.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【星核猎手星徽】"
+    }
+  },
+  {
+    "content_id": 8591,
+    "title": "开拓银轨邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8591/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/1b01f41e7772fd2b62448f24fc449fa4_5795187981053434911.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【开拓银轨星微】"
+    }
+  },
+  {
+    "content_id": 8590,
+    "title": "星间旅人邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8590/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e6f6244df67d188eeab58e1053070e76_3851110757688399036.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【星间旅人星徽】。"
+    }
+  },
+  {
+    "content_id": 8589,
+    "title": "幻月游戏邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8589/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0d0b293c83fa6765c38b65775e99e4cd_1618166743778493312.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【幻月游戏星徽】。"
+    }
+  },
+  {
+    "content_id": 8588,
+    "title": "奇兽花园邀请",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8588/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e089048e530c896cd59434439a11259d_6391299152356387203.png",
+      "类型": "投资环境",
+      "介绍": "获得一个【奇兽花园星微】。"
+    }
+  },
+  {
+    "content_id": 8587,
+    "title": "群攻概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8587/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d35a86d4ae98ecc80ac2d4c4b88968ad_8523234492119321414.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【群攻】角色，【群攻】角色的刷新概率提高。"
+    }
+  },
+  {
+    "content_id": 8586,
+    "title": "青梅牛马",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8586/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/2ba4f8caadc8f8307a5b54281c018dd7_5456259559854902517.png",
+      "类型": "投资环境",
+      "介绍": "获得2个【实习生投影仪】。首次同时拥有2个3星1费角色时，获得1个【完美投影仪】。"
+    }
+  },
+  {
+    "content_id": 8585,
+    "title": "光环采购",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8585/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/66454d5270e1fd7ae525647ee0de3de1_7008196563060926911.png",
+      "类型": "投资环境",
+      "介绍": "本局主角光环的刷新价格固定为1金币，并获得6次免费主角光环刷新。"
+    }
+  },
+  {
+    "content_id": 8584,
+    "title": "刷刷刷",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8584/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/21fa9fa7baee4feafb44c12499fde966_7271650669196906546.png",
+      "类型": "投资环境",
+      "介绍": "第一/二/三位面开始时，分别获得2/3/4次商店免费刷新。"
+    }
+  },
+  {
+    "content_id": 8583,
+    "title": "提前登场",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8583/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/83ca853b3851576facefd6c24084eb33_4449636611369613253.png",
+      "类型": "投资环境",
+      "介绍": "主角光环选择环节提前至1-6和2-4节点。"
+    }
+  },
+  {
+    "content_id": 8582,
+    "title": "策略大师",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8582/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/635bb69695ff264f8eab16eb0e359f61_3090881894552747370.png",
+      "类型": "投资环境",
+      "介绍": "获取投资策略时，获得（2*已拥有投资策略数）的金币。在3-5节点额外获得一个投资策略。"
+    }
+  },
+  {
+    "content_id": 8581,
+    "title": "敌后破坏",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8581/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/137df6a97a51719c601f784eb379fd97_7329614439268279903.png",
+      "类型": "投资环境",
+      "介绍": "开局时，使一个已生成的敌人词缀失效。"
+    }
+  },
+  {
+    "content_id": 8580,
+    "title": "进化算法",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8580/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ff30eef2c93c4f7604f01e837f2f8adc_3928575236664434916.png",
+      "类型": "投资环境",
+      "介绍": "进入新节点时，所有场上角色获得4%前后台强度和2%伤害减免，该效果可叠加。"
+    }
+  },
+  {
+    "content_id": 8579,
+    "title": "人才储备",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8579/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d716cbd346a1aa7999d27877ac29629a_216241546915909929.png",
+      "类型": "投资环境",
+      "介绍": "开局补给替换为3个随机3费角色。3费角色升至2/3星时，获得11%/33%速度增幅、22%/66%伤害增幅。"
+    }
+  },
+  {
+    "content_id": 8578,
+    "title": "成功经验",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8578/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/1439d558a392d6fd6eece05d4a7443d4_8528119176453283408.png",
+      "类型": "投资环境",
+      "介绍": "在你升到8级后，进入接下来3个节点时，获得12经验。"
+    }
+  },
+  {
+    "content_id": 8577,
+    "title": "战力飙升",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8577/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0a6d3a5595c342197509d1a1a4061e62_5808630422571337569.png",
+      "类型": "投资环境",
+      "介绍": "获得1个随机2星2费角色，进入新节点时，这位角色永久获得随机属性加成。"
+    }
+  },
+  {
+    "content_id": 8576,
+    "title": "战力提升",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8576/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44e1e01c172f7f9f050b8363cf240803_6120127268591693617.png",
+      "类型": "投资环境",
+      "介绍": "获得1个随机2星1费的输出角色，进入新节点时，这位角色永久获得随机属性加成。"
+    }
+  },
+  {
+    "content_id": 8575,
+    "title": "银·金·彩",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8575/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/974b2434884332c884af820a20155b6e_1371026557450135185.png",
+      "类型": "投资环境",
+      "介绍": "本局在固定节点进行投资策略选择时，左、中、右的选项分别为银金彩品质，并且投资策略刷新次数+2。"
+    }
+  },
+  {
+    "content_id": 8574,
+    "title": "命运礼物",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8574/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0dc646c64647db51763d1acc11199034_5235052660632559175.png",
+      "类型": "投资环境",
+      "介绍": "立刻获得一个【惊喜盒】，倒计时12个节点后礼盒打开，战斗完胜后，倒计时额外减少1点。"
+    }
+  },
+  {
+    "content_id": 8573,
+    "title": "英雄登场",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8573/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/59c11da630e21c9bf474687acc4bb7a9_4509867455555728711.png",
+      "类型": "投资环境",
+      "介绍": "获得1个2星5费角色，19个节点后才能将其上场。战斗完胜后，上场节点额外提前1点。"
+    }
+  },
+  {
+    "content_id": 8572,
+    "title": "蓝钻贵族",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8572/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6f648691b043b96add669cdd4e7512e8_3570370443550247373.png",
+      "类型": "投资环境",
+      "介绍": "开局时拥有【蓝钻】和一个【简易武装箱】。"
+    }
+  },
+  {
+    "content_id": 8571,
+    "title": "红钻贵族",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8571/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/71ae8d2fdcc7b762ca5d581f44053c61_920384549413130360.png",
+      "类型": "投资环境",
+      "介绍": "开局时拥有【红钻】和一个【简易武装箱】。"
+    }
+  },
+  {
+    "content_id": 8570,
+    "title": "尾彩",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8570/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7dfbfc03adbc3173e62749b585eb2776_1650427130049693530.png",
+      "类型": "投资环境",
+      "介绍": "第三个投资策略是棱彩品质。"
+    }
+  },
+  {
+    "content_id": 8569,
+    "title": "头彩",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8569/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7cebd6b487fa6bbb33bf3dfa15641e93_3305622407631162040.png",
+      "类型": "投资环境",
+      "介绍": "第一个投资策略是棱彩品质。"
+    }
+  },
+  {
+    "content_id": 8568,
+    "title": "联席决策",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8568/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44b92ff671b6185145679142eedaa0ba_8097111298945753161.png",
+      "类型": "投资环境",
+      "介绍": "在2-6节点进行一次额外的投资策略三选一。"
+    }
+  },
+  {
+    "content_id": 8567,
+    "title": "人才下沉",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8567/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/760f49c5942c46360cd058dcdc31cf03_9191985313390765852.png",
+      "类型": "投资环境",
+      "介绍": "商店中有概率出现2星角色。"
+    }
+  },
+  {
+    "content_id": 8566,
+    "title": "长线利好",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8566/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/17ddec2a22e3a52ea79a1395b13db2e7_3519039190599509808.png",
+      "类型": "投资环境",
+      "介绍": "花费金币进行30次刷新后，获得20金币，之后在本局游戏中，只需要1金币就能刷新。"
+    }
+  },
+  {
+    "content_id": 8565,
+    "title": "经济严重过热",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8565/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/64f3fd2a0e76f3923945c5ef66b6a16d_6136418715245294545.png",
+      "类型": "投资环境",
+      "介绍": "本局的全部奖励节点替换为超级次元扑满主题！超级次元扑满会掉落超多战利品！！但它们跑得超快！！！"
+    }
+  },
+  {
+    "content_id": 8564,
+    "title": "劳务派遣合同",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8564/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/948c5437ec6ef0c1fe92973799d65e43_1804043160381870383.png",
+      "类型": "投资环境",
+      "介绍": "获得随机星徽，每次进入首领节点时，获得对应羁绊的随机角色。"
+    }
+  },
+  {
+    "content_id": 8563,
+    "title": "战争边疆",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8563/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e5451a157a157a3f1daa784e5d362dcc_6391206299070269485.png",
+      "类型": "投资环境",
+      "介绍": "第三位面的所有战斗节点都替换为遭遇节点。"
+    }
+  },
+  {
+    "content_id": 8562,
+    "title": "粗星佩佩",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8562/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4deffec75c58dc0a5da0c549fdda65fa_2538678502433722760.png",
+      "类型": "投资环境",
+      "介绍": "获得一个穿戴三个随机星微的佩佩，粗心的佩佩有时候会把星微落在你的物品栏。"
+    }
+  },
+  {
+    "content_id": 8561,
+    "title": "三星佩佩",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8561/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/edd4da6e9df5729dd92525690026ddf5_1826893379946273293.png",
+      "类型": "投资环境",
+      "介绍": "获得一个穿戴三个随机星微的佩佩。"
+    }
+  },
+  {
+    "content_id": 8560,
+    "title": "轮岗",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8560/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/23a10c90eec02866e8a6abb0322ca62c_9128170819908137370.png",
+      "类型": "投资环境",
+      "介绍": "备战阶段开始时，使一个随机费用的刷新概率翻倍，每个备战阶段重新随机。"
+    }
+  },
+  {
+    "content_id": 8559,
+    "title": "增发货币",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8559/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6c9838b7f2def0e42cea2942f20e5b5e_5016317939492201844.png",
+      "类型": "投资环境",
+      "介绍": "第一/二/三位面开始时，获得一个6/8/12金币的晶矿。"
+    }
+  },
+  {
+    "content_id": 8558,
+    "title": "深井角斗场",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8558/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e7f533fc3d48187216aa6e04e395b0de_7851906255978870246.png",
+      "类型": "投资环境",
+      "介绍": "本局首次达成5连胜时，获得【财富宝钻】。"
+    }
+  },
+  {
+    "content_id": 8557,
+    "title": "经济过热",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8557/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/addc57e05935542b88315bf93176a525_662526371242107079.png",
+      "类型": "投资环境",
+      "介绍": "本局的全部奖励节点替换为次元扑满主题，次元扑满会掉落更多战利品。"
+    }
+  },
+  {
+    "content_id": 8556,
+    "title": "二手市场",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8556/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/b3aea73348942c43fef7a849ffc5ea3a_4607102092287183356.png",
+      "类型": "投资环境",
+      "介绍": "商店刷新20次后，获得30金币和【员工投影仪】。"
+    }
+  },
+  {
+    "content_id": 8555,
+    "title": "人身意外险",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8555/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4bd406d3cba8fbbc8e27f5ebf479ab5_5435121719215912992.png",
+      "类型": "投资环境",
+      "介绍": "所有首领节点前都加入一个额外补给阶段。"
+    }
+  },
+  {
+    "content_id": 8554,
+    "title": "过剩经费",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8554/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/cd9c1745d6adc3917126adda317d2b6a_3609415353027422205.png",
+      "类型": "投资环境",
+      "介绍": "补给阶段中，角色会携带两件装备。"
+    }
+  },
+  {
+    "content_id": 8553,
+    "title": "人才引进",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8553/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/c5c84c04e484c4b95b67112fcd0f81eb_2376608502358983168.png",
+      "类型": "投资环境",
+      "介绍": "开局拥有1个随机4费角色。"
+    }
+  },
+  {
+    "content_id": 8552,
+    "title": "彩虹时代",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8552/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4b6eab5105618c128f2daa8f46f3075_1993492209391323927.png",
+      "类型": "投资环境",
+      "介绍": "这局的投资策略均为棱彩品质。"
+    }
+  },
+  {
+    "content_id": 8551,
+    "title": "黄金时代",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8551/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d5b65dad6c1331d5dba2c4076c2af70a_8995004974280293202.png",
+      "类型": "投资环境",
+      "介绍": "这局的投资策略均为黄金品质。"
+    }
+  },
+  {
+    "content_id": 8550,
+    "title": "白银时代",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8550/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0426d31ecc15ddb7342644f6643b5599_6835852108986355460.png",
+      "类型": "投资环境",
+      "介绍": "这局的投资策略均为白银品质，因此敌人难度不会由于选择高品质投资策略而提高。"
+    }
+  },
+  {
+    "content_id": 8549,
+    "title": "蓝海",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8549/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4471c4f206d8f406f6c6ddab27e20529_1041264404141440643.png",
+      "类型": "投资环境",
+      "介绍": "进入到一个随机投资环境中，开局额外获得6金币。"
+    }
+  },
+  {
+    "content_id": 8548,
+    "title": "特权阶级",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8548/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/58db4e6acadd91ffed8a3f582365675d_3626214950316595258.png",
+      "类型": "投资环境",
+      "介绍": "第二位面开始时，获得1个特权武装箱。"
+    }
+  },
+  {
+    "content_id": 8547,
+    "title": "火药味",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8547/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/f48f93c612eab431d839b27e18c21e5c_5175011139520177047.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得2个简易武装箱。"
+    }
+  },
+  {
+    "content_id": 8450,
+    "title": "能量概念股",
+    "url": "https://bbs.mihoyo.com/sr/wiki/content/8450/detail?bbs_presentation_style=no_header",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "basic_info": {
+      "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/52c1fb0473f16b601ded34db3b58f524_1680251509300918793.png",
+      "类型": "投资环境",
+      "介绍": "开局时获得【能量】角色和初始简易装备，【能量】角色的刷新概率提高。"
+    }
+  }
+]

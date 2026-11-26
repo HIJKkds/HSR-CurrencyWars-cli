@@ -1,0 +1,790 @@
+# -*- coding: utf-8 -*-
+"""
+core/state_machine/_scorer/state_rules.py - 表驱动状态机评分规则集
+
+将原 evaluate_state 中的超级 if/elif 拆分为可配置信号表 + 独立纯评估函数，
+并通过 DataRepository 读取 data/ui_keywords.yaml 文案词典。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, Optional, Tuple
+
+from core.season.fuzzy_matcher import extract_stage_code
+from core.season.repository import get_data_repository
+from core.state_machine._scorer.types import (
+    FeatureWeightConfig,
+    ScorerResult,
+    _compute_weighted_score,
+    _extract_card_text,
+    _get_cached_all_texts,
+    is_boss_preview_card,
+    is_large_left_partner,
+)
+from core.state_machine.base import StateID
+from core.state_machine.context import PerceptionContext
+
+_DEFAULT_KEYWORDS: Dict[Tuple[str, str], Tuple[str, ...]] = {
+    ("lobby", "start_game_keywords"): (
+        "开始博弈",
+        "进入货币战争",
+        "标准博弈",
+        "超频博弈",
+        "开始游戏",
+        "开启对局",
+        "进入对局",
+    ),
+    ("combat", "battle_start_keywords"): ("出战", "战斗"),
+    ("combat", "battle_in_action_keywords"): ("敌方行动中", "我方行动中", "行动中"),
+    ("encounter", "feature_keywords"): (
+        "遭遇", "难度", "普通", "轻松", "简单", "巡逻", "巡查",
+        "困难", "高难", "极难", "强敌", "死斗", "精英", "首领", "挑战",
+    ),
+    ("encounter", "high_risk_keywords"): ("极难", "困难", "高难", "强敌", "死斗", "精英", "噩梦", "危险", "地狱"),
+    ("encounter", "low_risk_keywords"): ("普通", "简单", "轻松", "巡逻", "巡查", "常规", "低难"),
+    ("settlement", "advance_keywords"): ("下一页", "下页", "继续", "离开", "结算", "完成", "返回"),
+    ("settlement", "confirm_keywords"): ("确认", "确定"),
+    ("three_card_and_modal", "modal_confirm_keywords"): ("确认选择", "确认", "确定", "认选择"),
+}
+
+
+def _ui_kw(section: str, key: str) -> Tuple[str, ...]:
+    """从 DataRepository 只读获取 UI 词典分组词表（带安全兜底）。"""
+    try:
+        sec = get_data_repository().get_ui_keywords(section)
+        vals = sec.get(key) if isinstance(sec, dict) else None
+        if isinstance(vals, (list, tuple)) and vals:
+            return tuple(str(v) for v in vals if str(v).strip())
+    except Exception:
+        pass
+    return _DEFAULT_KEYWORDS.get((section, key), ())
+
+
+@dataclass(frozen=True)
+class StateEvalSpec:
+    """声明式状态评分信号规格（供规则函数查表读取基础门槛与加权参数）。"""
+
+    forbidden_classes: Tuple[str, ...] = ()
+    soft_forbidden_classes: Tuple[str, ...] = ()
+    min_shop_cards: int = 0
+    max_shop_cards: int = 99
+    base_score: float = 0.95
+
+
+STATE_SIGNAL_SPECS: Dict[StateID, StateEvalSpec] = {
+    StateID.LOBBY: StateEvalSpec(
+        forbidden_classes=(
+            "slot_bench",
+            "slot_front",
+            "slot_shop",
+            "slot_item",
+            "num_gold",
+            "num_pop",
+            "btn_refresh",
+            "btn_buy_exp",
+        ),
+        base_score=0.96,
+    ),
+    StateID.BOSS_PREVIEW: StateEvalSpec(
+        forbidden_classes=(
+            "slot_bench",
+            "slot_front",
+            "num_gold",
+            "num_pop",
+            "btn_buy_exp",
+            "btn_refresh",
+        ),
+        base_score=0.98,
+    ),
+    StateID.TEA_BREAK: StateEvalSpec(
+        forbidden_classes=(
+            "slot_front",
+            "slot_bench",
+            "btn_refresh",
+            "btn_buy_exp",
+            "num_pop",
+            "drop_mineral",
+        ),
+        base_score=0.98,
+    ),
+    StateID.ENV_SELECT: StateEvalSpec(
+        soft_forbidden_classes=("slot_bench", "slot_front", "num_gold", "btn_buy_exp"),
+        min_shop_cards=2,
+        max_shop_cards=4,
+        base_score=0.95,
+    ),
+    StateID.STRATEGY_SELECT: StateEvalSpec(
+        soft_forbidden_classes=("slot_bench", "slot_front", "num_gold", "btn_buy_exp"),
+        min_shop_cards=2,
+        max_shop_cards=4,
+        base_score=0.95,
+    ),
+    StateID.SHOP_DECISION: StateEvalSpec(
+        min_shop_cards=0,
+        max_shop_cards=5,
+        base_score=0.95,
+    ),
+    StateID.ENCOUNTER: StateEvalSpec(
+        forbidden_classes=("slot_bench", "slot_front", "num_gold", "num_pop", "btn_buy_exp", "slot_item"),
+        min_shop_cards=2,
+        max_shop_cards=2,
+        base_score=0.96,
+    ),
+    StateID.PROTAGONIST_SELECT: StateEvalSpec(
+        forbidden_classes=("slot_bench", "btn_buy_exp", "num_pop"),
+        min_shop_cards=2,
+        max_shop_cards=2,
+        base_score=0.98,
+    ),
+}
+
+
+@dataclass
+class StateEvalContext:
+    """单次状态评估共享上下文。"""
+
+    ctx: PerceptionContext
+    extra: Dict[str, Any]
+    counts: Dict[str, int]
+    shop_count: int
+    raw_shop_count: int
+    has_valid_shop: bool
+    weights: Optional[FeatureWeightConfig]
+    w_cfg: FeatureWeightConfig
+    zero_res: ScorerResult
+    is_valid_shop_card_fn: Callable[[Dict[str, Any], PerceptionContext, Optional[bool]], bool]
+    stage_schedule_loader: Callable[[], Dict[str, Any]]
+
+
+def _extract_cached_stage_code(ec: StateEvalContext) -> str:
+    stage_code = ec.extra.get("_cached_stage_code")
+    if stage_code is not None:
+        return str(stage_code)
+    resolved = ""
+    for d in ec.ctx.detections:
+        if d.get("class_name") == "num_stage":
+            raw_st = _extract_card_text(d, ec.ctx)
+            parsed = extract_stage_code(raw_st)
+            if parsed:
+                resolved = parsed
+                break
+    if not resolved and ec.extra.get("stage_code"):
+        resolved = extract_stage_code(str(ec.extra.get("stage_code"))) or str(ec.extra.get("stage_code")).strip()
+    ec.extra["_cached_stage_code"] = resolved
+    return resolved
+
+
+def _match_stage_schedule(ec: StateEvalContext, schedule_key: str) -> bool:
+    """公共阶段调度表匹配器：支持 supply_stages / boss_stages / encounter_stages。"""
+    stage_code = _extract_cached_stage_code(ec)
+    if not stage_code:
+        return False
+    try:
+        schedule = ec.stage_schedule_loader() or {}
+    except Exception:
+        schedule = {}
+    stages = set(schedule.get(schedule_key) or ())
+    return stage_code in stages
+
+
+def _get_ctx_screen_wh(ctx: PerceptionContext) -> Tuple[float, float]:
+    res = getattr(ctx, "resolution", (1920, 1080)) if ctx is not None else (1920, 1080)
+    if isinstance(res, (tuple, list)) and len(res) >= 2 and res[0] > 0 and res[1] > 0:
+        return float(res[0]), float(res[1])
+    return 1920.0, 1080.0
+
+
+def _get_boss_preview_cards(ec: StateEvalContext) -> Tuple[Dict[str, Any], ...]:
+    cached = ec.extra.get("_cached_boss_preview_cards")
+    if cached is not None:
+        return cached
+    sw, sh = _get_ctx_screen_wh(ec.ctx)
+    raw = [d for d in ec.ctx.detections if is_boss_preview_card(d, sw, sh)]
+    # 按水平中心 40px 去重
+    unique = []
+    def _cx(det: Dict[str, Any]) -> float:
+        b = det.get("box")
+        if isinstance(b, (list, tuple)) and len(b) >= 4:
+            return (float(b[0]) + float(b[2])) * 0.5
+        c = det.get("center") or (0, 0)
+        return float(c[0]) if isinstance(c, (list, tuple)) and len(c) >= 1 else 0.0
+    for d in sorted(raw, key=_cx):
+        cx = _cx(d)
+        if any(abs(cx - _cx(u)) < 40.0 for u in unique):
+            continue
+        unique.append(d)
+    res = tuple(unique)
+    ec.extra["_cached_boss_preview_cards"] = res
+    return res
+
+
+def _get_non_boss_shop_cards(ec: StateEvalContext) -> Tuple[Dict[str, Any], ...]:
+    cached = ec.extra.get("_cached_non_boss_shop_cards")
+    if cached is not None:
+        return cached
+    sw, sh = _get_ctx_screen_wh(ec.ctx)
+    cards = (
+        ec.ctx.get_unique_cards("slot_shop")
+        if hasattr(ec.ctx, "get_unique_cards")
+        else [d for d in ec.ctx.detections if d.get("class_name") == "slot_shop"]
+    )
+    filtered = tuple(d for d in cards if not is_boss_preview_card(d, sw, sh))
+    ec.extra["_cached_non_boss_shop_cards"] = filtered
+    return filtered
+
+
+def _get_non_boss_shop_count(ec: StateEvalContext) -> int:
+    if "_cached_shop_count" in ec.extra and ec.extra.get("_cached_shop_count_filtered"):
+        return int(ec.extra["_cached_shop_count"])
+    return len(_get_non_boss_shop_cards(ec))
+
+
+def _has_tea_break_partner(ec: StateEvalContext) -> bool:
+    cached = ec.extra.get("_cached_has_tea_break_partner")
+    if cached is not None:
+        return bool(cached)
+    spec = STATE_SIGNAL_SPECS[StateID.TEA_BREAK]
+    if any(ec.counts.get(k, 0) > 0 for k in spec.forbidden_classes):
+        ec.extra["_cached_has_tea_break_partner"] = False
+        return False
+    sw, sh = _get_ctx_screen_wh(ec.ctx)
+    found = any(is_large_left_partner(d, sw, sh) for d in ec.ctx.detections)
+    ec.extra["_cached_has_tea_break_partner"] = found
+    return found
+
+
+def _eval_tea_break(ec: StateEvalContext) -> ScorerResult:
+    spec = STATE_SIGNAL_SPECS[StateID.TEA_BREAK]
+    if not _has_tea_break_partner(ec):
+        return ec.zero_res
+    battle_c = ec.counts.get("btn_battle", 0)
+    if not (0 <= battle_c <= 4):
+        return ec.zero_res
+    return _compute_weighted_score(
+        ec.ctx,
+        ec.extra,
+        ec.weights,
+        ec.w_cfg,
+        spec.base_score,
+        ec.has_valid_shop,
+        ocr_factor=1.0,
+        keyword="tea_break",
+    )
+
+
+def _eval_boss_preview(ec: StateEvalContext) -> ScorerResult:
+    if _has_tea_break_partner(ec):
+        return ec.zero_res
+    spec = STATE_SIGNAL_SPECS[StateID.BOSS_PREVIEW]
+    if any(ec.counts.get(k, 0) > 0 for k in spec.forbidden_classes):
+        return ec.zero_res
+    boss_cards = _get_boss_preview_cards(ec)
+    if not (1 <= len(boss_cards) <= 3):
+        return ec.zero_res
+    return _compute_weighted_score(
+        ec.ctx,
+        ec.extra,
+        ec.weights,
+        ec.w_cfg,
+        spec.base_score,
+        ec.has_valid_shop,
+        ocr_factor=1.0,
+        keyword="boss_preview",
+    )
+
+
+def _eval_settlement(ec: StateEvalContext) -> ScorerResult:
+    if _has_tea_break_partner(ec):
+        return ec.zero_res
+    counts = ec.counts
+    battle_c = counts.get("btn_battle", 0)
+    if not (1 <= battle_c <= 2):
+        return ec.zero_res
+
+    boss_spec = STATE_SIGNAL_SPECS[StateID.BOSS_PREVIEW]
+    if (
+        not any(counts.get(k, 0) > 0 for k in boss_spec.forbidden_classes)
+        and 1 <= len(_get_boss_preview_cards(ec)) <= 3
+    ):
+        return ec.zero_res
+
+    non_boss_shop = _get_non_boss_shop_count(ec)
+    if (
+        counts.get("slot_bench", 0) == 0
+        and counts.get("slot_front", 0) == 0
+        and (non_boss_shop >= 2 or ec.raw_shop_count >= 2)
+        and ec.has_valid_shop
+    ):
+        return ec.zero_res
+
+    has_high_conf_other = (
+        counts.get("slot_bench", 0) >= 3
+        or counts.get("slot_front", 0) >= 3
+        or counts.get("num_gold", 0) >= 1
+        or counts.get("num_pop", 0) >= 1
+        or counts.get("btn_buy_exp", 0) >= 1
+        or counts.get("drop_mineral", 0) >= 1
+    )
+    btn_det = ec.extra.get("_cached_btn_battle")
+    need_btn_det = btn_det is None
+
+    for d in ec.ctx.detections:
+        cname = d.get("class_name", "")
+        if cname == "btn_battle":
+            if need_btn_det:
+                btn_det = d
+                ec.extra["_cached_btn_battle"] = d
+                need_btn_det = False
+                if has_high_conf_other:
+                    break
+            continue
+        if has_high_conf_other:
+            continue
+        if cname == "slot_shop":
+            if ec.is_valid_shop_card_fn(d, ec.ctx, True):
+                has_high_conf_other = True
+                if not need_btn_det:
+                    break
+        elif cname in ("slot_bench", "slot_front", "slot_item"):
+            conf = float(d.get("conf", d.get("confidence", 1.0 if ("similarity" in d or "match" in d) else 0.0)))
+            sim = d.get("similarity")
+            if sim is None:
+                m = d.get("match")
+                if isinstance(m, dict):
+                    sim = m.get("similarity")
+            sim_val = float(sim or 0.0)
+            if sim_val > 1.0:
+                sim_val /= 100.0
+            is_empty = bool(d.get("is_empty", False))
+            if not is_empty and sim_val >= 0.40 and conf >= 0.35:
+                has_high_conf_other = True
+                if not need_btn_det:
+                    break
+        elif cname in ("num_hp", "num_stage", "slot_partner", "btn_auto_battle"):
+            continue
+        else:
+            conf = float(d.get("conf", d.get("confidence", 0.0)))
+            if conf >= 0.35:
+                has_high_conf_other = True
+                if not need_btn_det:
+                    break
+
+    ocr_info = (btn_det.get("ocr") or {}) if btn_det else {}
+    dec = ocr_info.get("decision") or {}
+    raw_txt = str(
+        (btn_det.get("ocr_text") or btn_det.get("text") or ocr_info.get("raw_text") or ocr_info.get("text") or "")
+        if btn_det
+        else ""
+    )
+    clean_no_space = "".join(raw_txt.split())
+
+    combat_kws = _ui_kw("combat", "battle_start_keywords") + _ui_kw("combat", "battle_in_action_keywords")
+    lobby_kws = _ui_kw("lobby", "start_game_keywords")
+    non_settle_kws = ("确认选择", "选择") + combat_kws + lobby_kws
+
+    if (
+        ec.extra.get("is_lobby_screen")
+        or ec.extra.get("is_match_start_screen")
+        or any(k in clean_no_space for k in non_settle_kws if k)
+    ):
+        return ec.zero_res
+
+    if has_high_conf_other:
+        advance_kws = _ui_kw("settlement", "advance_keywords")
+        confirm_kws = _ui_kw("settlement", "confirm_keywords")
+        matched_kw = next((k for k in advance_kws if k and k in clean_no_space), "")
+        if matched_kw:
+            return _compute_weighted_score(
+                ec.ctx,
+                ec.extra,
+                ec.weights,
+                ec.w_cfg,
+                0.95,
+                ec.has_valid_shop,
+                ocr_factor=1.0,
+                keyword=matched_kw,
+            )
+        if any(k in clean_no_space for k in confirm_kws if k) or dec.get("semantic_meaning") == "结算/推进确认":
+            if (
+                not ec.has_valid_shop
+                and counts.get("btn_refresh", 0) == 0
+                and counts.get("slot_bench", 0) < 3
+                and counts.get("slot_front", 0) < 3
+            ):
+                return _compute_weighted_score(
+                    ec.ctx,
+                    ec.extra,
+                    ec.weights,
+                    ec.w_cfg,
+                    0.95,
+                    ec.has_valid_shop,
+                    ocr_factor=0.95,
+                    keyword=clean_no_space or "确认",
+                )
+        return ec.zero_res
+
+    return _compute_weighted_score(
+        ec.ctx,
+        ec.extra,
+        ec.weights,
+        ec.w_cfg,
+        0.95,
+        ec.has_valid_shop,
+        ocr_factor=1.0 if clean_no_space else 0.5,
+        keyword=clean_no_space,
+    )
+
+
+def _eval_lobby(ec: StateEvalContext) -> ScorerResult:
+    if _has_tea_break_partner(ec):
+        return ec.zero_res
+    spec = STATE_SIGNAL_SPECS[StateID.LOBBY]
+    if any(ec.counts.get(k, 0) > 0 for k in spec.forbidden_classes):
+        return ec.zero_res
+    if _get_boss_preview_cards(ec):
+        return ec.zero_res
+    if ec.extra.get("is_lobby_screen") or ec.extra.get("is_match_start_screen"):
+        return _compute_weighted_score(
+            ec.ctx,
+            ec.extra,
+            ec.weights,
+            ec.w_cfg,
+            spec.base_score,
+            ec.has_valid_shop,
+            ocr_factor=1.0,
+            keyword="开始游戏",
+        )
+    if ec.counts.get("btn_battle", 0) >= 1:
+        exclude_kws = (
+            _ui_kw("settlement", "advance_keywords")
+            + _ui_kw("combat", "battle_start_keywords")
+            + _ui_kw("combat", "battle_in_action_keywords")
+            + ("确认选择",)
+        )
+        lobby_kws = _ui_kw("lobby", "start_game_keywords")
+        for btn_det in ec.ctx.detections:
+            if btn_det.get("class_name") != "btn_battle":
+                continue
+            raw_txt = _extract_card_text(btn_det, ec.ctx)
+            clean_no_space = "".join(str(raw_txt or "").split())
+            if not clean_no_space or any(ex in clean_no_space for ex in exclude_kws if ex):
+                continue
+            matched_lobby = next((k for k in lobby_kws if k and k in clean_no_space), "")
+            if matched_lobby:
+                return _compute_weighted_score(
+                    ec.ctx,
+                    ec.extra,
+                    ec.weights,
+                    ec.w_cfg,
+                    spec.base_score,
+                    ec.has_valid_shop,
+                    ocr_factor=1.0,
+                    keyword=matched_lobby,
+                )
+    return ec.zero_res
+
+
+def _eval_env_select(ec: StateEvalContext) -> ScorerResult:
+    spec = STATE_SIGNAL_SPECS[StateID.ENV_SELECT]
+    forb_hits = sum(1 for k in spec.soft_forbidden_classes if ec.counts.get(k, 0) != 0)
+    shop_cnt = _get_non_boss_shop_count(ec)
+    if ec.counts.get("btn_refresh", 0) > 1 or not (spec.min_shop_cards <= shop_cnt <= spec.max_shop_cards):
+        return ec.zero_res
+    if not ec.has_valid_shop:
+        return ec.zero_res
+    if forb_hits > 0:
+        if float(getattr(ec.w_cfg, "w_exclusion", 1.0)) >= 1.0:
+            return ec.zero_res
+        return _compute_weighted_score(
+            ec.ctx,
+            ec.extra,
+            ec.weights,
+            ec.w_cfg,
+            spec.base_score,
+            ec.has_valid_shop,
+            ocr_factor=1.0,
+            soft_exclusions=forb_hits,
+        )
+    return _compute_weighted_score(
+        ec.ctx,
+        ec.extra,
+        ec.weights,
+        ec.w_cfg,
+        spec.base_score,
+        ec.has_valid_shop,
+        ocr_factor=1.0,
+    )
+
+
+def _eval_strategy_select(ec: StateEvalContext) -> ScorerResult:
+    spec = STATE_SIGNAL_SPECS[StateID.STRATEGY_SELECT]
+    forb_hits = sum(1 for k in spec.soft_forbidden_classes if ec.counts.get(k, 0) != 0)
+    ref_c = ec.counts.get("btn_refresh", 0)
+    shop_cnt = _get_non_boss_shop_count(ec)
+    if not (spec.min_shop_cards <= shop_cnt <= spec.max_shop_cards) or ref_c > 4:
+        return ec.zero_res
+    if not ec.has_valid_shop:
+        return ec.zero_res
+
+    node_flag = ec.extra.get("_node_in_strat_flow")
+    if node_flag is not None:
+        in_strat_flow = bool(node_flag)
+    else:
+        in_strat_flow = bool(ec.extra.get("in_strat_flow"))
+        if not in_strat_flow:
+            try:
+                from core.state_machine.nodes.three_card_selector import _get_refresh_state
+                in_strat_flow = bool(_get_refresh_state().get("in_strat_flow"))
+            except Exception:
+                in_strat_flow = False
+
+    if in_strat_flow:
+        base_s = 0.96
+    else:
+        base_s = spec.base_score if ref_c >= 2 else 0.90
+
+    if forb_hits > 0:
+        if float(getattr(ec.w_cfg, "w_exclusion", 1.0)) >= 1.0:
+            return ec.zero_res
+        return _compute_weighted_score(
+            ec.ctx,
+            ec.extra,
+            ec.weights,
+            ec.w_cfg,
+            base_s,
+            ec.has_valid_shop,
+            ocr_factor=1.0,
+            soft_exclusions=forb_hits,
+        )
+    return _compute_weighted_score(
+        ec.ctx,
+        ec.extra,
+        ec.weights,
+        ec.w_cfg,
+        base_s,
+        ec.has_valid_shop,
+        ocr_factor=1.0,
+    )
+
+
+def _eval_shop_decision(ec: StateEvalContext) -> ScorerResult:
+    spec = STATE_SIGNAL_SPECS[StateID.SHOP_DECISION]
+    bench_c = ec.counts.get("slot_bench", 0)
+    ref_c = ec.counts.get("btn_refresh", 0)
+    buy_exp_c = ec.counts.get("btn_buy_exp", 0)
+    shop_cnt = _get_non_boss_shop_count(ec)
+    has_prep = (
+        bench_c >= 5
+        and (ec.counts.get("num_gold", 0) >= 1 or buy_exp_c >= 1)
+        and ec.counts.get("btn_battle", 0) >= 1
+    )
+    if not has_prep or ref_c != 1 or not (1 <= shop_cnt <= 5 or buy_exp_c >= 1):
+        return ec.zero_res
+    return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, spec.base_score, ec.has_valid_shop)
+
+
+def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
+    if _has_tea_break_partner(ec):
+        return ec.zero_res
+    counts = ec.counts
+    bench_c = counts.get("slot_bench", 0)
+    front_c = counts.get("slot_front", 0)
+    ref_c = counts.get("btn_refresh", 0)
+    special_shop_c = counts.get("slot_special_shop", 0)
+    battle_c = counts.get("btn_battle", 0)
+    if ref_c != 0:
+        return ec.zero_res
+    has_prep_bg = (
+        (bench_c >= 4 or (bench_c >= 2 and front_c >= 2))
+        and (counts.get("num_gold", 0) >= 1 or counts.get("btn_buy_exp", 0) >= 1)
+        and battle_c >= 1
+    )
+    has_modal_confirm = battle_c >= 2
+    if not has_modal_confirm and battle_c >= 1:
+        modal_kws = _ui_kw("three_card_and_modal", "modal_confirm_keywords")
+        for d in ec.ctx.detections:
+            if d.get("class_name") in ("btn_battle", "btn_confirm"):
+                btxt = "".join(str(_extract_card_text(d, ec.ctx) or "").split())
+                if any(kw in btxt for kw in modal_kws if kw):
+                    has_modal_confirm = True
+                    break
+    if special_shop_c >= 1 and (1 <= ec.raw_shop_count <= 5 or 1 <= ec.shop_count <= 5):
+        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.97, ec.has_valid_shop)
+    # 无 slot_special_shop 时，必须具备整备背景 (has_prep_bg) 或双按钮弹窗且卡牌内容有效 (battle_c>=2 & has_valid_shop)，
+    # 防止无刷新的单确认键投资环境 (ENV_SELECT) 或含空 OCR 假卡的结算层 (SETTLEMENT) 被误判劫持。
+    if (2 <= ec.shop_count <= 5 or 2 <= ec.raw_shop_count <= 5) and (
+        has_prep_bg or (has_modal_confirm and battle_c >= 2 and ec.has_valid_shop)
+    ):
+        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.96, ec.has_valid_shop)
+    return ec.zero_res
+
+
+def _eval_supply(ec: StateEvalContext) -> ScorerResult:
+    counts = ec.counts
+    if counts.get("slot_bench", 0) >= 4 or counts.get("slot_front", 0) >= 4 or counts.get("num_pop", 0) > 0:
+        return ec.zero_res
+    item_c = counts.get("slot_item", 0)
+    is_stage_supply = _match_stage_schedule(ec, "supply_stages")
+    if 0 <= ec.raw_shop_count <= 5 and 1 <= item_c <= 10:
+        base_s = 0.98 if is_stage_supply else 0.96
+        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, base_s, ec.has_valid_shop)
+    if ec.raw_shop_count >= 5:
+        base_s = 0.97 if is_stage_supply else 0.94
+        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, base_s, ec.has_valid_shop)
+    return ec.zero_res
+
+
+def _eval_armament_box(ec: StateEvalContext) -> ScorerResult:
+    return ec.zero_res
+
+
+def _eval_combat(ec: StateEvalContext) -> ScorerResult:
+    counts = ec.counts
+    if _get_non_boss_shop_count(ec) >= 2 or (
+        counts.get("btn_refresh", 0) >= 1 and counts.get("btn_buy_exp", 0) >= 1
+    ):
+        return ec.zero_res
+    has_board = (
+        counts.get("slot_bench", 0) >= 4
+        and (
+            counts.get("slot_front", 0) >= 4
+            or (
+                counts.get("slot_front", 0) >= 2
+                and (
+                    counts.get("num_gold", 0) >= 1
+                    or counts.get("num_pop", 0) >= 1
+                    or counts.get("btn_buy_exp", 0) >= 1
+                )
+            )
+        )
+        and counts.get("btn_battle", 0) >= 1
+    )
+    if not has_board:
+        return ec.zero_res
+    return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.95, ec.has_valid_shop)
+
+
+def _eval_encounter(ec: StateEvalContext) -> ScorerResult:
+    spec = STATE_SIGNAL_SPECS[StateID.ENCOUNTER]
+    if any(ec.counts.get(k, 0) > 0 for k in spec.forbidden_classes):
+        return ec.zero_res
+    non_boss_cards = _get_non_boss_shop_cards(ec)
+    if len(non_boss_cards) != 2:
+        return ec.zero_res
+    if not ec.has_valid_shop:
+        return ec.zero_res
+    is_stage_encounter = _match_stage_schedule(ec, "encounter_stages")
+    if is_stage_encounter:
+        base_s = 0.97
+    else:
+        # 非遭遇阶段节点时：若卡面未出现遭遇特征词，且在环境/策略匹配器取得高匹配度，则不劫持 2 卡三选一
+        enc_kws = (
+            _ui_kw("encounter", "feature_keywords")
+            + _ui_kw("encounter", "high_risk_keywords")
+            + _ui_kw("encounter", "low_risk_keywords")
+        )
+        card_texts = [_extract_card_text(c, ec.ctx) for c in non_boss_cards]
+        combined_txt = " ".join(card_texts)
+        has_enc_kw = any(kw and kw in combined_txt for kw in enc_kws)
+        if not has_enc_kw:
+            try:
+                from core.season.manager import get_season_manager
+                from core.settings import GLOBAL_SETTINGS
+                mgr = get_season_manager()
+                env_m = getattr(mgr, "environment_matcher", None)
+                strat_m = getattr(mgr, "strategy_matcher", None)
+                min_conf = float(getattr(GLOBAL_SETTINGS.strategy, "dual_pool_min_conf", 0.70) or 0.70)
+                high_env_or_strat = False
+                for c, txt in zip(non_boss_cards, card_texts):
+                    if not txt:
+                        continue
+                    tokens = ec.ctx.get_tokens_in_box(c.get("box", [])) if hasattr(ec.ctx, "get_tokens_in_box") else None
+                    if env_m is not None:
+                        _ei, ec_conf = env_m.match(txt, tokens=tokens)
+                        if float(ec_conf) >= min_conf:
+                            high_env_or_strat = True
+                            break
+                    if strat_m is not None:
+                        _si, sc_conf = strat_m.match(txt, tokens=tokens)
+                        if float(sc_conf) >= min_conf:
+                            high_env_or_strat = True
+                            break
+                if high_env_or_strat:
+                    return ec.zero_res
+            except Exception:
+                pass
+        base_s = spec.base_score
+    return _compute_weighted_score(
+        ec.ctx,
+        ec.extra,
+        ec.weights,
+        ec.w_cfg,
+        base_s,
+        ec.has_valid_shop,
+        ocr_factor=1.0,
+    )
+
+
+def _eval_protagonist_select(ec: StateEvalContext) -> ScorerResult:
+    spec = STATE_SIGNAL_SPECS[StateID.PROTAGONIST_SELECT]
+    if any(ec.counts.get(k, 0) > 0 for k in spec.forbidden_classes):
+        return ec.zero_res
+    shop_cnt = _get_non_boss_shop_count(ec)
+    ref_c = ec.counts.get("btn_refresh", 0)
+    has_real_protag_layout = (
+        shop_cnt == 2
+        and 0 <= ref_c <= 2
+        and ec.counts.get("slot_front", 0) >= 1
+        and ec.counts.get("num_gold", 0) >= 1
+        and ec.counts.get("btn_battle", 0) >= 1
+    )
+    if has_real_protag_layout:
+        is_boss_stage = _match_stage_schedule(ec, "boss_stages")
+        base_s = 0.99 if is_boss_stage else spec.base_score
+        return _compute_weighted_score(
+            ec.ctx,
+            ec.extra,
+            ec.weights,
+            ec.w_cfg,
+            base_s,
+            ec.has_valid_shop,
+            ocr_factor=1.0,
+            keyword="主角光环",
+        )
+    return ec.zero_res
+
+
+StateRuleFn = Callable[[StateEvalContext], ScorerResult]
+
+STATE_RULE_DISPATCH: Dict[StateID, StateRuleFn] = {
+    StateID.SETTLEMENT: _eval_settlement,
+    StateID.TEA_BREAK: _eval_tea_break,
+    StateID.LOBBY: _eval_lobby,
+    StateID.BOSS_PREVIEW: _eval_boss_preview,
+    StateID.ENV_SELECT: _eval_env_select,
+    StateID.STRATEGY_SELECT: _eval_strategy_select,
+    StateID.SHOP_DECISION: _eval_shop_decision,
+    StateID.SPECIAL_MULTI_SELECT: _eval_special_multi_select,
+    StateID.SUPPLY: _eval_supply,
+    StateID.ARMAMENT_BOX: _eval_armament_box,
+    StateID.COMBAT: _eval_combat,
+    StateID.ENCOUNTER: _eval_encounter,
+    StateID.PROTAGONIST_SELECT: _eval_protagonist_select,
+}
+
+
+def evaluate_state_from_table(state_id: StateID, ec: StateEvalContext) -> ScorerResult:
+    """按表驱动分发表执行指定状态的评估函数。"""
+    rule_fn = STATE_RULE_DISPATCH.get(state_id)
+    if rule_fn is None:
+        return ec.zero_res
+    return rule_fn(ec)
+
+
+__all__ = [
+    "StateEvalContext",
+    "StateEvalSpec",
+    "STATE_SIGNAL_SPECS",
+    "STATE_RULE_DISPATCH",
+    "evaluate_state_from_table",
+]

@@ -1,0 +1,27 @@
+{
+  "_comment": "用户账号角色练度档案 (User Account Profile)。用于货币战争过渡主C选择与阵容权重修正：owned (bool, 是否拥有该角色，未拥有角色作为过渡C时应用 default_unowned_transition_multiplier=0.35，高费功能辅助则保留 0.90)、eidolon (int, 星魂等级 0-6，>=2 星魂额外 +0.15 乘区)、signature_lightcone (bool, 是否拥有专属光锥，为 true 时额外 +0.10 乘区)、investment_score (float, 练度/遗器投入评分 0.5-2.0，最终乘区上限封顶 2.0)。",
+  "_characters_note": "characters 字段由玩家手动配置或账号识别扫描器自动写入真实角色条目（键名为 data/characters.json 中的标准角色名）；以下示例条目仅作格式模板演示。",
+  "schema_version": "1.0",
+  "default_unowned_transition_multiplier": 0.35,
+  "default_owned_multiplier": 1.0,
+  "characters": {
+    "__template_owned_carry__": {
+      "owned": true,
+      "eidolon": 2,
+      "signature_lightcone": true,
+      "investment_score": 1.3
+    },
+    "__template_unowned_transition__": {
+      "owned": false,
+      "eidolon": 0,
+      "signature_lightcone": false,
+      "investment_score": 0.5
+    },
+    "__template_owned_support__": {
+      "owned": true,
+      "eidolon": 0,
+      "signature_lightcone": false,
+      "investment_score": 1.0
+    }
+  }
+}

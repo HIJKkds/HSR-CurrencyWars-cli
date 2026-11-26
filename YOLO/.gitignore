@@ -1,0 +1,58 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.cache
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE & Editors
+.idea/
+.vscode/
+.agents/
+*.swp
+*.swo
+
+# Large archives and packages
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+
+# Datasets raw images & temporary caches
+my_dataset/images/
+my_dataset/unannotated_images/
+my_dataset/labels.cache
+
+# Checkpoints & training logs (keep only production inference weights)
+weights/
+runs-*/
+runs_*/
+*.pt
+*.pth
+
+# Ignore everything under runs/ except production best.onnx & best.pt
+runs/*
+!runs/my_model/
+runs/my_model/*
+!runs/my_model/weights/
+runs/my_model/weights/*
+!runs/my_model/weights/best.onnx
+!runs/my_model/weights/best.pt
+
+# Keep core ONNX inference models for DeepMetric & RapidOCR
+!deep_metric/models/*.onnx
+!rapid_ocr/models/*.onnx
+
+# Logs
+*.log
+
+# OS generated files
+Thumbs.db
+desktop.ini
+.DS_Store

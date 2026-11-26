@@ -1,0 +1,358 @@
+# -*- coding: utf-8 -*-
+"""
+core/perception/_recognizer/yolo_runtime.py - YOLO 目标检测运行时、设备调度与静态帧判定
+"""
+from __future__ import annotations
+
+from contextlib import nullcontext
+import logging
+from pathlib import Path
+import time
+from typing import Any, Dict, Iterator, Optional, Tuple
+
+import cv2
+import numpy as np
+
+from core.settings import GLOBAL_SETTINGS
+
+logger = logging.getLogger("LiveGameRecognizer")
+
+CLASS_NAMES: Dict[int, str] = {
+    0: "btn_battle",
+    1: "btn_refresh",
+    2: "btn_buy_exp",
+    3: "num_gold",
+    4: "num_pop",
+    5: "slot_front",
+    6: "slot_bench",
+    7: "slot_shop",
+    8: "slot_item",
+    9: "drop_mineral",
+    10: "num_hp",
+    11: "num_stage",
+    12: "slot_partner",
+    13: "btn_auto_battle",
+    14: "slot_special_shop",
+}
+
+CLASS_CN_NAMES: Dict[int, str] = {
+    0: "战斗/确认按钮",
+    1: "刷新商店按钮",
+    2: "购买经验按钮",
+    3: "金币数值区",
+    4: "人口/等级区",
+    5: "上场角色卡槽",
+    6: "备战席卡槽",
+    7: "商店多选卡牌",
+    8: "装备物品槽",
+    9: "矿物掉落物",
+    10: "生命值数值栏",
+    11: "阶段数数值栏",
+    12: "奇遇伙伴栏",
+    13: "自动战斗检测栏",
+    14: "特殊商店栏",
+}
+
+OCR_ENABLED_CLASSES = {
+    "btn_battle",
+    "num_gold",
+    "num_pop",
+    "num_hp",
+    "num_stage",
+    "slot_partner",
+    "slot_shop",
+    "slot_special_shop",
+}
+SHOP_CARD_CLASSES = {"slot_shop"}                  # 商店大图 -> 对应 gallery/characters
+BOARD_UNIT_CLASSES = {"slot_front", "slot_bench"}  # 场上/备战席小图 -> 对应 gallery/characters_low
+CHARACTER_SLOT_CLASSES = SHOP_CARD_CLASSES | BOARD_UNIT_CLASSES
+ITEM_SLOT_CLASSES = {"slot_item"}                  # 装备图标 -> 对应 gallery/items
+
+
+class YoloRuntime:
+    """YOLO 模型加载、取框推理、设备切换与静态帧检测器（无状态/操作 owner）"""
+
+    @staticmethod
+    def has_cuda() -> bool:
+        try:
+            import torch
+            return bool(torch.cuda.is_available())
+        except Exception:
+            return False
+
+    @classmethod
+    def resolve_device_str(cls, device_arg: Optional[str]) -> str:
+        raw = device_arg
+        if raw is None:
+            vision_cfg = getattr(GLOBAL_SETTINGS, "vision", None)
+            dm_cfg = getattr(GLOBAL_SETTINGS, "deep_metric", None)
+            raw = (
+                getattr(vision_cfg, "device", None)
+                or getattr(dm_cfg, "device", None)
+                or getattr(GLOBAL_SETTINGS, "device", None)
+            )
+        if raw is None or str(raw).strip().lower() == "auto":
+            return "cuda:0" if cls.has_cuda() else "cpu"
+        dev_str = str(raw).strip()
+        if dev_str.lower() == "cuda":
+            return "cuda:0" if cls.has_cuda() else "cpu"
+        return dev_str
+
+    @staticmethod
+    def resolve_backbone_name(raw_name: str) -> str:
+        low = str(raw_name or "").lower()
+        return "dinov2" if "dino" in low else "mobilenet_v3"
+
+    @staticmethod
+    def resolve_prefer_onnx(owner: Any) -> bool:
+        """正确解析 prefer_onnx，严格尊重显式 False 而不被 deep_metric.prefer_onnx 覆盖"""
+        explicit = getattr(owner, "_explicit_prefer_onnx", None)
+        if explicit is not None:
+            return bool(getattr(owner, "prefer_onnx", explicit))
+        inst_pref = getattr(owner, "prefer_onnx", None)
+        if inst_pref is not None:
+            return bool(inst_pref)
+        vision_cfg = getattr(GLOBAL_SETTINGS, "vision", None)
+        v_pref = getattr(vision_cfg, "prefer_onnx", None)
+        if v_pref is not None:
+            return bool(v_pref)
+        dm_cfg = getattr(GLOBAL_SETTINGS, "deep_metric", None)
+        return bool(getattr(dm_cfg, "prefer_onnx", False))
+
+    @classmethod
+    def init_model(cls, owner: Any) -> None:
+        try:
+            from ultralytics import YOLO
+        except ImportError as exc:
+            raise RuntimeError(f"未能导入 ultralytics: {exc}") from exc
+
+        onnx_weights = owner.yolo_weights.with_suffix(".onnx")
+        prefer_onnx = cls.resolve_prefer_onnx(owner)
+        if str(owner.device).lower() == "cpu" and onnx_weights.exists() and prefer_onnx:
+            try:
+                owner.yolo_model = YOLO(str(onnx_weights))
+                owner._yolo_loaded_from_weights = True
+                return
+            except Exception as exc:
+                logger.warning(f"CPU 优先加载 ONNX YOLO 模型失败，回退默认权重链路: {exc}")
+
+        candidates = (owner.yolo_weights, onnx_weights) if prefer_onnx else (owner.yolo_weights,)
+        for p in candidates:
+            if p.exists():
+                owner.yolo_model = YOLO(str(p))
+                owner._yolo_loaded_from_weights = True
+                return
+        logger.warning(f"YOLO 权重文件不存在: {owner.yolo_weights}")
+
+    @classmethod
+    def switch_device(cls, owner: Any, device: str, cpu_threads: int = 4) -> None:
+        dev_str = str(device or "cpu").strip()
+        if dev_str.lower().startswith("cuda"):
+            target_device = (dev_str if ":" in dev_str else "cuda:0") if cls.has_cuda() else "cpu"
+        else:
+            target_device = "cpu"
+
+        owner.cpu_threads = max(1, int(cpu_threads))
+        prev_device = getattr(owner, "device", "cpu")
+        owner.device = target_device
+
+        if (
+            getattr(owner, "_yolo_loaded_from_weights", False)
+            and prev_device != target_device
+            and cls.resolve_prefer_onnx(owner)
+            and owner.yolo_weights.with_suffix(".onnx").exists()
+        ):
+            cls.init_model(owner)
+
+        if getattr(owner, "metric_engine", None) is not None and hasattr(owner.metric_engine, "switch_device"):
+            owner.metric_engine.switch_device(owner.device, cpu_threads=owner.cpu_threads)
+
+        if getattr(owner, "ocr_engine", None) is not None and hasattr(owner.ocr_engine, "configure_runtime"):
+            owner.ocr_engine.configure_runtime(device=owner.device, intra_op_num_threads=owner.cpu_threads)
+
+        logger.info(f"LiveGameRecognizer 设备已切换 -> device={owner.device}, cpu_threads={owner.cpu_threads}")
+
+    @staticmethod
+    def init_capture(owner: Any) -> None:
+        try:
+            from core.infra.capture import get_shared_capture
+            owner.capturer = get_shared_capture()
+        except Exception:
+            owner.capturer = None
+
+    @staticmethod
+    def inference_ctx():
+        try:
+            import torch
+            if hasattr(torch, "inference_mode"):
+                return torch.inference_mode()
+        except Exception:
+            pass
+        return nullcontext()
+
+    @classmethod
+    def iter_yolo_boxes(cls, owner: Any, frame: np.ndarray, h: int, w: int) -> Iterator[Tuple[int, float, Tuple[int, int, int, int], str]]:
+        """唯一的 YOLO 取框逻辑：recognize() 与 count_detections() 共用，保证框集合完全一致"""
+        infer_conf = min(owner.conf_thresh, owner.btn_battle_conf)
+        infer_kwargs: Dict[str, Any] = {
+            "conf": infer_conf,
+            "iou": owner.iou_thresh,
+            "device": owner.device,
+            "verbose": False,
+        }
+        yolo_imgsz = getattr(owner, "yolo_imgsz", None)
+        if yolo_imgsz is not None:
+            infer_kwargs["imgsz"] = int(yolo_imgsz)
+
+        with cls.inference_ctx():
+            try:
+                yolo_out = owner.yolo_model(frame, **infer_kwargs)
+            except TypeError:
+                infer_kwargs.pop("imgsz", None)
+                yolo_out = owner.yolo_model(frame, **infer_kwargs)
+
+        if not (yolo_out and hasattr(yolo_out[0], "boxes") and yolo_out[0].boxes is not None):
+            return
+
+        boxes_obj = yolo_out[0].boxes
+        cls_arr = getattr(boxes_obj, "cls", None)
+        conf_arr = getattr(boxes_obj, "conf", None)
+        xyxy_arr = getattr(boxes_obj, "xyxy", None)
+
+        if cls_arr is not None and conf_arr is not None and xyxy_arr is not None:
+            try:
+                cls_np = cls_arr.detach().cpu().numpy() if hasattr(cls_arr, "detach") else np.asarray(cls_arr)
+                conf_np = conf_arr.detach().cpu().numpy() if hasattr(conf_arr, "detach") else np.asarray(conf_arr)
+                xyxy_np = xyxy_arr.detach().cpu().numpy() if hasattr(xyxy_arr, "detach") else np.asarray(xyxy_arr)
+                if cls_np.ndim == 1 and conf_np.ndim == 1 and xyxy_np.ndim == 2 and len(cls_np) == len(conf_np) == len(xyxy_np):
+                    for cid_v, conf_v, raw_box in zip(cls_np, conf_np, xyxy_np):
+                        cid = int(cid_v)
+                        conf = float(conf_v)
+                        cname = CLASS_NAMES.get(cid, f"class_{cid}")
+                        min_conf = owner.btn_battle_conf if cname == "btn_battle" else owner.conf_thresh
+                        if conf < min_conf:
+                            continue
+                        x1 = max(0, min(w - 1, int(round(float(raw_box[0])))))
+                        y1 = max(0, min(h - 1, int(round(float(raw_box[1])))))
+                        x2 = max(x1 + 1, min(w, int(round(float(raw_box[2])))))
+                        y2 = max(y1 + 1, min(h, int(round(float(raw_box[3])))))
+                        yield cid, conf, (x1, y1, x2, y2), cname
+                    return
+            except Exception:
+                pass
+
+        for box in boxes_obj:
+            cid = int(box.cls[0].item() if hasattr(box.cls[0], "item") else box.cls[0])
+            conf = float(box.conf[0].item() if hasattr(box.conf[0], "item") else box.conf[0])
+            cname = CLASS_NAMES.get(cid, f"class_{cid}")
+            min_conf = owner.btn_battle_conf if cname == "btn_battle" else owner.conf_thresh
+            if conf < min_conf:
+                continue
+            raw_box = box.xyxy[0].tolist() if hasattr(box.xyxy[0], "tolist") else list(box.xyxy[0])
+            x1 = max(0, min(w - 1, int(round(float(raw_box[0])))))
+            y1 = max(0, min(h - 1, int(round(float(raw_box[1])))))
+            x2 = max(x1 + 1, min(w, int(round(float(raw_box[2])))))
+            y2 = max(y1 + 1, min(h, int(round(float(raw_box[3])))))
+            yield cid, conf, (x1, y1, x2, y2), cname
+
+    @classmethod
+    def count_detections(cls, owner: Any, frame: Optional[np.ndarray]) -> int:
+        if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0 or frame.ndim != 3:
+            return 0
+        if getattr(owner, "yolo_model", None) is None:
+            return 0
+        h, w = frame.shape[:2]
+        return sum(1 for _ in cls.iter_yolo_boxes(owner, frame, h, w))
+
+    @staticmethod
+    def downsample_gray_thumb(frame: np.ndarray, ensure_own: bool = False) -> np.ndarray:
+        small = frame[::16, ::16] if (frame.shape[0] >= 16 and frame.shape[1] >= 16) else frame
+        if small.ndim == 3:
+            if small.shape[2] == 4:
+                return cv2.cvtColor(small, cv2.COLOR_BGRA2GRAY)
+            return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        return small.copy() if (ensure_own and not small.flags["OWNDATA"]) else small
+
+    @classmethod
+    def is_static_frame(cls, owner: Any, frame: np.ndarray, diff_thresh: float = 0.6) -> bool:
+        """Pruning 3A (B 类预留通道): 使用 16x 降采样灰度 MAD 判断当前帧是否完全静止。"""
+        if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0:
+            return False
+        gray = cls.downsample_gray_thumb(frame, ensure_own=False)
+        lock = owner._get_cache_lock()
+        with lock:
+            prev = getattr(owner, "_last_frame_gray_thumb", None)
+            if prev is None or prev.shape != gray.shape:
+                owner._last_frame_gray_thumb = gray.copy() if not gray.flags["OWNDATA"] else gray
+                return False
+            mad = float(cv2.mean(cv2.absdiff(gray, prev))[0])
+            if mad <= float(diff_thresh):
+                return True
+            owner._last_frame_gray_thumb = gray.copy() if not gray.flags["OWNDATA"] else gray
+            return False
+
+    @staticmethod
+    def capture_frame(
+        owner: Any,
+        prefer_game: bool = True,
+        custom_image: Optional[str] = None,
+        allow_desktop_fallback: bool = True,
+    ) -> Tuple[Optional[np.ndarray], str, float]:
+        start = time.perf_counter()
+
+        def cost() -> float:
+            return max(0.0, (time.perf_counter() - start) * 1000.0)
+
+        if custom_image:
+            p = Path(custom_image)
+            if p.exists():
+                data = np.fromfile(str(p), dtype=np.uint8)
+                if data.size > 0:
+                    mat = cv2.imdecode(data, cv2.IMREAD_COLOR)
+                    if mat is not None:
+                        return mat, f"file:{p.name}", cost()
+            return None, "file_not_found", cost()
+
+        if prefer_game and getattr(owner, "capturer", None) is not None:
+            try:
+                mat = owner.capturer.capture_single_frame(timeout=2.0)
+                if mat is not None:
+                    title = getattr(owner.capturer, "matched_title", None) or ""
+                    return mat, f"game_window:{title}", cost()
+            except Exception:
+                pass
+
+        if prefer_game and not allow_desktop_fallback:
+            return None, "game_window_not_found", cost()
+
+        if allow_desktop_fallback:
+            try:
+                from PIL import ImageGrab
+                pil_img = ImageGrab.grab()
+                mat = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+                if mat is not None and mat.size > 0:
+                    return mat, "desktop_gdi", cost()
+            except Exception:
+                pass
+
+        return None, "capture_error", cost()
+
+    @staticmethod
+    def release(owner: Any) -> None:
+        owner.yolo_model = None
+        owner.metric_engine = None
+        owner.ocr_engine = None
+        owner.capturer = None
+        logger.info("视觉感知套件资源已释放。")
+
+
+__all__ = [
+    "CLASS_NAMES",
+    "CLASS_CN_NAMES",
+    "OCR_ENABLED_CLASSES",
+    "SHOP_CARD_CLASSES",
+    "BOARD_UNIT_CLASSES",
+    "CHARACTER_SLOT_CLASSES",
+    "ITEM_SLOT_CLASSES",
+    "YoloRuntime",
+]

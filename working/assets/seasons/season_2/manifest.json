@@ -1,0 +1,18 @@
+{
+  "season_id": "season_2",
+  "season_name": "S2_入画奇航",
+  "version": "4.7.0",
+  "data_ssot": "data/",
+  "base_resolution": [
+    1920,
+    1080
+  ],
+  "hyperparams": {
+    "standard_interest_floor": 50,
+    "standard_buy_exp_threshold": 54,
+    "standard_reroll_threshold": 52,
+    "overclock_reroll_threshold": 10,
+    "eviction_utility_min_gain": 15.0,
+    "backbone_type": "dinov2"
+  }
+}

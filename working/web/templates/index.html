@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>崩坏星穹铁道 - 货币战争助手</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <!-- Header -->
+    <header class="bg-slate-900 border-b border-slate-800 py-4 px-6 sticky top-0 z-50 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <i class="fa-solid fa-sack-dollar text-yellow-500 text-3xl animate-pulse"></i>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide">崩坏：星穹铁道</h1>
+                    <p class="text-xs text-slate-400">货币战争 · 实时决策策略助手</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4 bg-slate-950 p-2 rounded-lg border border-slate-800">
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full" id="capture-status-dot" style="background-color: #ef4444;"></span>
+                    <span class="text-sm font-medium text-slate-300" id="capture-status-text">WGC 自动捕获已停用</span>
+                </div>
+                <button id="btn-toggle-capture" class="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-bold py-1.5 px-4 rounded text-xs transition duration-200 shadow">
+                    开启自动捕获
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Column 1: Board Control & Shop Setup -->
+        <div class="flex flex-col gap-8 lg:col-span-1">
+            
+            <!-- Board Panel -->
+            <section class="bg-slate-900 rounded-xl p-6 border border-slate-800 shadow-lg">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-2">
+                    <h2 class="text-lg font-bold flex items-center gap-2 text-indigo-400">
+                        <i class="fa-solid fa-users"></i> 我的阵容 (上阵角色)
+                    </h2>
+                    <button id="btn-clear-board" class="text-red-400 hover:text-red-300 text-xs font-semibold">
+                        <i class="fa-solid fa-trash-can"></i> 清空
+                    </button>
+                </div>
+                
+                <!-- Active Board Characters List -->
+                <div class="flex flex-wrap gap-2 min-h-[80px] p-3 bg-slate-950 rounded-lg border border-slate-800 mb-4" id="board-container">
+                    <!-- Dynamic Badges -->
+                </div>
+                
+                <!-- Add Character Input -->
+                <div class="relative">
+                    <label class="block text-xs font-semibold text-slate-400 mb-1">手动添加角色：</label>
+                    <div class="flex gap-2">
+                        <select id="select-add-char" class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+                            <!-- Options filled dynamically -->
+                        </select>
+                        <button id="btn-add-char" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded text-sm transition">
+                            上阵
+                        </button>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Shop Panel -->
+            <section class="bg-slate-900 rounded-xl p-6 border border-slate-800 shadow-lg">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-2">
+                    <h2 class="text-lg font-bold flex items-center gap-2 text-indigo-400">
+                        <i class="fa-solid fa-store"></i> 商店卡池 (5个插槽)
+                    </h2>
+                    <span class="text-xs text-slate-400" id="shop-mode-badge">手动模拟</span>
+                </div>
+                
+                <!-- Shop Grid -->
+                <div class="flex flex-col gap-4">
+                    <template id="shop-row-template">
+                        <div class="flex flex-col sm:flex-row items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-3 gap-2">
+                            <span class="text-sm font-semibold text-indigo-300 slot-label">插槽 1</span>
+                            
+                            <select class="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-sm text-slate-100 focus:outline-none focus:border-indigo-500 w-full sm:w-44 select-shop-char">
+                                <option value="-">- 空 -</option>
+                            </select>
+                            
+                            <button class="bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-1 px-3 rounded text-xs transition duration-150 btn-learn-portrait hidden" title="将当前屏幕截图在此插槽的内容保存为该角色的头像模板">
+                                学习头像
+                            </button>
+                        </div>
+                    </template>
+                    <div id="shop-rows-container" class="flex flex-col gap-3">
+                        <!-- Cloned template slots -->
+                    </div>
+                </div>
+            </section>
+        </div>
+        
+        <!-- Column 2: Live Recommendations & Action Plan -->
+        <div class="flex flex-col gap-8 lg:col-span-2">
+            
+            <!-- Recommendations Section -->
+            <section class="bg-slate-900 rounded-xl p-6 border border-slate-800 shadow-lg">
+                <h2 class="text-lg font-bold mb-4 border-b border-slate-800 pb-2 text-indigo-400 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-line text-emerald-500"></i> 购买与穿戴策略建议
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- Character Shop Priorities -->
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-400 mb-3 flex items-center gap-1.5">
+                            <i class="fa-solid fa-cart-shopping text-indigo-400"></i> 商店角色买入推荐
+                        </h3>
+                        <div class="flex flex-col gap-3" id="shop-rec-container">
+                            <!-- Fill dynamically -->
+                        </div>
+                    </div>
+                    
+                    <!-- Equipment Recommendations -->
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-400 mb-3 flex items-center gap-1.5">
+                            <i class="fa-solid fa-shield-halved text-yellow-500"></i> 装备穿戴推荐 (阵营/流派/本命)
+                        </h3>
+                        <div class="flex flex-col gap-3" id="equip-rec-container">
+                            <!-- Fill dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Active Bonds Dashboard -->
+            <section class="bg-slate-900 rounded-xl p-6 border border-slate-800 shadow-lg">
+                <h2 class="text-lg font-bold mb-4 border-b border-slate-800 pb-2 text-indigo-400 flex items-center gap-2">
+                    <i class="fa-solid fa-gem text-amber-500"></i> 已激活羁绊与进度状态
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="bonds-container">
+                    <!-- Dynamic progress card -->
+                </div>
+            </section>
+            
+            <!-- DB Catalog Panel -->
+            <section class="bg-slate-900 rounded-xl p-6 border border-slate-800 shadow-lg">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-800 pb-2">
+                    <h2 class="text-lg font-bold text-indigo-400 flex items-center gap-2">
+                        <i class="fa-solid fa-book-open"></i> 货币战争图鉴百科
+                    </h2>
+                    
+                    <div class="flex gap-2">
+                        <button class="tab-btn bg-slate-800 text-slate-300 font-semibold px-3 py-1 text-xs rounded shadow" data-tab="tab-chars">角色表</button>
+                        <button class="tab-btn bg-slate-800 text-slate-300 font-semibold px-3 py-1 text-xs rounded shadow" data-tab="tab-bonds">羁绊表</button>
+                        <button class="tab-btn bg-slate-800 text-slate-300 font-semibold px-3 py-1 text-xs rounded shadow" data-tab="tab-equips">装备表</button>
+                    </div>
+                </div>
+                
+                <!-- Tab Chars -->
+                <div id="tab-chars" class="tab-content">
+                    <div class="mb-3">
+                        <input type="text" id="search-chars" placeholder="搜索角色名称..." class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-100 focus:outline-none">
+                    </div>
+                    <div class="max-h-[300px] overflow-y-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-950 text-slate-400 font-bold border-b border-slate-800">
+                                    <th class="p-2">编号</th>
+                                    <th class="p-2">名称</th>
+                                    <th class="p-2">所需费用</th>
+                                    <th class="p-2">单人羁绊</th>
+                                    <th class="p-2">通用/多人羁绊</th>
+                                </tr>
+                            </thead>
+                            <tbody id="db-chars-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Tab Bonds -->
+                <div id="tab-bonds" class="tab-content hidden">
+                    <div class="mb-3">
+                        <input type="text" id="search-bonds" placeholder="搜索羁绊名称..." class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-100 focus:outline-none">
+                    </div>
+                    <div class="max-h-[300px] overflow-y-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-950 text-slate-400 font-bold border-b border-slate-800">
+                                    <th class="p-2">编号</th>
+                                    <th class="p-2">类型</th>
+                                    <th class="p-2">名称</th>
+                                    <th class="p-2">角色数</th>
+                                    <th class="p-2">所含角色列表</th>
+                                </tr>
+                            </thead>
+                            <tbody id="db-bonds-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Tab Equips -->
+                <div id="tab-equips" class="tab-content hidden">
+                    <div class="mb-3">
+                        <input type="text" id="search-equips" placeholder="搜索装备名称/类别..." class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs text-slate-100 focus:outline-none">
+                    </div>
+                    <div class="max-h-[300px] overflow-y-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-950 text-slate-400 font-bold border-b border-slate-800">
+                                    <th class="p-2">装备名称</th>
+                                    <th class="p-2">类别</th>
+                                    <th class="p-2">数值机制属性描述</th>
+                                    <th class="p-2">来源/合成途径</th>
+                                </tr>
+                            </thead>
+                            <tbody id="db-equips-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Load Frontend Script -->
+    <script src="/static/app.js"></script>
+</body>
+</html>

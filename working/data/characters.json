@@ -1,0 +1,2693 @@
+[
+  {
+    "aliases": [
+      "星神阿哈",
+      "阿哈"
+    ],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 5,
+    "costs": [
+      4,
+      5,
+      7
+    ],
+    "game_id": "151112",
+    "heal_or_shield_display": "Healer",
+    "id": "C01",
+    "multi_bonds": [
+      {
+        "id": "M05",
+        "name": "欢愉"
+      }
+    ],
+    "name": "星神★阿哈",
+    "position": "前排",
+    "recommended_items": [
+      "胜利之旗",
+      "武器大师",
+      "追逐星辰",
+      "行星钻地弹",
+      "碎星斩舰刀",
+      "星航履"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": {
+      "id": "S06",
+      "name": "幻乐之主"
+    },
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "110702",
+    "heal_or_shield_display": "Healer",
+    "id": "C02",
+    "multi_bonds": [
+      {
+        "id": "M13",
+        "name": "星间旅人"
+      },
+      {
+        "id": "M04",
+        "name": "反击"
+      }
+    ],
+    "name": "克拉拉",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "幻造巨铠",
+      "火力风暴潮",
+      "斩首行动",
+      "碎星斩舰刀",
+      "杀红眼"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": {
+      "id": "S05",
+      "name": "机心巧匠"
+    },
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 110,
+    "charge_type": [],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "121402",
+    "heal_or_shield_display": "Healer",
+    "id": "C03",
+    "multi_bonds": [
+      {
+        "id": "M20",
+        "name": "仙舟舰队"
+      },
+      {
+        "id": "M06",
+        "name": "击破"
+      }
+    ],
+    "name": "雪衣",
+    "position": "前排",
+    "recommended_items": [
+      "虫洞掘进钻头",
+      "火力风暴潮",
+      "星航履",
+      "斩首行动",
+      "碎星斩舰刀",
+      "高周波电锯"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 90,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "604202",
+    "heal_or_shield_display": "Healer",
+    "id": "C04",
+    "multi_bonds": [
+      {
+        "id": "M19",
+        "name": "开拓银轨"
+      }
+    ],
+    "name": "帕姆王",
+    "position": "后排",
+    "recommended_items": [
+      "火力风暴潮",
+      "反卫星狙击枪",
+      "光速螺旋桨",
+      "天基轨道炮",
+      "反重力皮靴",
+      "行星钻地弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "150402",
+    "heal_or_shield_display": "Healer",
+    "id": "C05",
+    "multi_bonds": [
+      {
+        "id": "M01",
+        "name": "幻月游戏"
+      },
+      {
+        "id": "M09",
+        "name": "追击"
+      }
+    ],
+    "name": "不死途",
+    "position": "后排",
+    "recommended_items": [
+      "火力风暴潮",
+      "反卫星狙击枪",
+      "光速螺旋桨",
+      "天基轨道炮",
+      "反重力皮靴",
+      "行星钻地弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": {
+      "id": "S01",
+      "name": "巡海游侠"
+    },
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "100502",
+    "heal_or_shield_display": "Healer",
+    "id": "C06",
+    "multi_bonds": [
+      {
+        "id": "M16",
+        "name": "星核猎手"
+      },
+      {
+        "id": "M08",
+        "name": "持续伤害"
+      }
+    ],
+    "name": "卡芙卡",
+    "position": "前排",
+    "recommended_items": [
+      "星航履",
+      "火力风暴潮",
+      "行星钻地弹",
+      "碎星斩舰刀",
+      "杀红眼",
+      "斩首行动"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar"
+    ],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "131402",
+    "heal_or_shield_display": "Healer",
+    "id": "C07",
+    "multi_bonds": [
+      {
+        "id": "M18",
+        "name": "千星商会"
+      },
+      {
+        "id": "M07",
+        "name": "群攻"
+      }
+    ],
+    "name": "翡翠",
+    "position": "后排",
+    "recommended_items": [
+      "反卫星狙击枪",
+      "杀红眼",
+      "天基轨道炮",
+      "火力风暴潮",
+      "行星钻地弹",
+      "追逐星辰"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": {
+      "id": "S03",
+      "name": "黑市主理人"
+    },
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "Speed"
+    ],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "140802",
+    "heal_or_shield_display": "Healer",
+    "id": "C08",
+    "multi_bonds": [
+      {
+        "id": "M15",
+        "name": "黄金大饭店"
+      }
+    ],
+    "name": "白厄",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "热血沸腾拳",
+      "反螺旋舞步",
+      "幻造巨铠",
+      "永动机",
+      "战场进化手册"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": {
+      "id": "S02",
+      "name": "盗火行者"
+    },
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [
+      "丹恒饮月"
+    ],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "121302",
+    "heal_or_shield_display": "Healer",
+    "id": "C09",
+    "multi_bonds": [
+      {
+        "id": "M19",
+        "name": "开拓银轨"
+      },
+      {
+        "id": "M17",
+        "name": "云上五骁"
+      }
+    ],
+    "name": "丹恒·饮月",
+    "position": "前排",
+    "recommended_items": [
+      "高周波电锯",
+      "动能激发剑",
+      "斩首行动",
+      "蓄能帆",
+      "火力风暴潮",
+      "星航履"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": {
+      "id": "S04",
+      "name": "双龙吟"
+    },
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "140202",
+    "heal_or_shield_display": "Healer",
+    "id": "C10",
+    "multi_bonds": [
+      {
+        "id": "M21",
+        "name": "奇兽花园"
+      },
+      {
+        "id": "M10",
+        "name": "连击"
+      }
+    ],
+    "name": "阿格莱雅",
+    "position": "前排",
+    "recommended_items": [
+      "反重力皮靴",
+      "反螺旋舞步",
+      "火力风暴潮",
+      "高周波电锯",
+      "永动机",
+      "物质分解液"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [
+      "丹恒腾荒"
+    ],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "game_id": "141402",
+    "heal_or_shield_display": "Healer",
+    "id": "C11",
+    "multi_bonds": [],
+    "name": "丹恒·腾荒",
+    "position": "后排",
+    "recommended_items": [
+      "光能盾牌",
+      "痛觉阻断芯片",
+      "绝对热量",
+      "武器大师",
+      "胜利之旗",
+      "掩体生成枪"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": {
+      "id": "S04",
+      "name": "双龙吟"
+    },
+    "status": "active",
+    "tags": [
+      "护盾"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "110302",
+    "heal_or_shield_display": "Healer",
+    "id": "C12",
+    "multi_bonds": [
+      {
+        "id": "M11",
+        "name": "少女乐队"
+      },
+      {
+        "id": "M08",
+        "name": "持续伤害"
+      }
+    ],
+    "name": "希露瓦",
+    "position": "前排",
+    "recommended_items": [
+      "星航履",
+      "光速螺旋桨",
+      "反重力皮靴",
+      "斩首行动",
+      "碎星斩舰刀",
+      "火力风暴潮"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "Speed"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "121502",
+    "heal_or_shield_display": "Healer",
+    "id": "C13",
+    "multi_bonds": [
+      {
+        "id": "M20",
+        "name": "仙舟舰队"
+      },
+      {
+        "id": "M10",
+        "name": "连击"
+      }
+    ],
+    "name": "寒鸦",
+    "position": "后排",
+    "recommended_items": [
+      "星航履",
+      "胜利之旗",
+      "武器大师",
+      "流星飞翼",
+      "反重力皮靴",
+      "永动机"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [
+      "砂金戏浪"
+    ],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "151302",
+    "heal_or_shield_display": "Healer",
+    "id": "C14",
+    "multi_bonds": [
+      {
+        "id": "M18",
+        "name": "千星商会"
+      },
+      {
+        "id": "M05",
+        "name": "欢愉"
+      }
+    ],
+    "name": "砂金·戏浪",
+    "position": "前排",
+    "recommended_items": [
+      "高周波电锯",
+      "火力风暴潮",
+      "未唱名面具",
+      "碎星斩舰刀",
+      "星航履",
+      "斩首行动"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [
+      "千冶刃"
+    ],
+    "base_score": 120,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "150702",
+    "heal_or_shield_display": "Healer",
+    "id": "C15",
+    "multi_bonds": [
+      {
+        "id": "M01",
+        "name": "幻月游戏"
+      },
+      {
+        "id": "M16",
+        "name": "星核猎手"
+      },
+      {
+        "id": "M07",
+        "name": "群攻"
+      }
+    ],
+    "name": "千冶·刃",
+    "position": "前后排",
+    "recommended_items": [
+      "武器大师",
+      "胜利之旗",
+      "行星钻地弹",
+      "高周波电锯",
+      "碎星斩舰刀",
+      "火力风暴潮"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [
+      "姬子启行"
+    ],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "151002",
+    "heal_or_shield_display": "Healer",
+    "id": "C16",
+    "multi_bonds": [
+      {
+        "id": "M19",
+        "name": "开拓银轨"
+      },
+      {
+        "id": "M02",
+        "name": "能量"
+      }
+    ],
+    "name": "姬子·启行",
+    "position": "前排",
+    "recommended_items": [
+      "高周波电锯",
+      "反螺旋舞步",
+      "火力风暴潮",
+      "碎星斩舰刀",
+      "星航履",
+      "冷笑话引擎"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 120,
+    "charge_type": [
+      "MaxSP"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "140302",
+    "heal_or_shield_display": "Healer",
+    "id": "C17",
+    "multi_bonds": [
+      {
+        "id": "M12",
+        "name": "小小巨人"
+      },
+      {
+        "id": "M09",
+        "name": "追击"
+      }
+    ],
+    "name": "缇宝",
+    "position": "前后排",
+    "recommended_items": [
+      "武器大师",
+      "胜利之旗",
+      "热血沸腾拳",
+      "高周波电锯",
+      "行星钻地弹",
+      "闪光手榴弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助",
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 125,
+    "charge_type": [
+      "MaxSP"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "141502",
+    "heal_or_shield_display": "Healer",
+    "id": "C18",
+    "multi_bonds": [
+      {
+        "id": "M15",
+        "name": "黄金大饭店"
+      },
+      {
+        "id": "M03",
+        "name": "召唤"
+      }
+    ],
+    "name": "昔涟",
+    "position": "前排",
+    "recommended_items": [
+      "永动机",
+      "武器大师",
+      "胜利之旗",
+      "信心注入器",
+      "流星飞翼",
+      "闪光手榴弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "Speed",
+      "EnergyBar"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "121702",
+    "heal_or_shield_display": "Healer",
+    "id": "C19",
+    "multi_bonds": [
+      {
+        "id": "M12",
+        "name": "小小巨人"
+      },
+      {
+        "id": "M02",
+        "name": "能量"
+      },
+      {
+        "id": "M23",
+        "name": "治疗"
+      }
+    ],
+    "name": "藿藿",
+    "position": "后排",
+    "recommended_items": [
+      "生命之环",
+      "痛觉阻断芯片",
+      "绝对热量",
+      "掩体生成枪",
+      "电磁弹射器",
+      "信心注入器"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 120,
+    "charge_type": [
+      "MaxSP",
+      "Speed",
+      "EnergyBar"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "140902",
+    "heal_or_shield_display": "Healer",
+    "id": "C20",
+    "multi_bonds": [
+      {
+        "id": "M21",
+        "name": "奇兽花园"
+      },
+      {
+        "id": "M03",
+        "name": "召唤"
+      },
+      {
+        "id": "M23",
+        "name": "治疗"
+      }
+    ],
+    "name": "风堇",
+    "position": "前后排",
+    "recommended_items": [
+      "生命之环",
+      "痛觉阻断芯片",
+      "流星飞翼",
+      "光速螺旋桨",
+      "绝对热量",
+      "武器大师"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗",
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "130402",
+    "heal_or_shield_display": "Healer",
+    "id": "C21",
+    "multi_bonds": [
+      {
+        "id": "M13",
+        "name": "星间旅人"
+      },
+      {
+        "id": "M09",
+        "name": "追击"
+      },
+      {
+        "id": "M22",
+        "name": "守护"
+      }
+    ],
+    "name": "砂金",
+    "position": "前后排",
+    "recommended_items": [
+      "光能盾牌",
+      "很硬的甲",
+      "痛觉阻断芯片",
+      "未唱名面具",
+      "武器大师",
+      "闪光手榴弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "护盾",
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "EnergyBar",
+      "MaxHP",
+      "Speed"
+    ],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "120502",
+    "heal_or_shield_display": "Healer",
+    "id": "C22",
+    "multi_bonds": [
+      {
+        "id": "M17",
+        "name": "云上五骁"
+      },
+      {
+        "id": "M04",
+        "name": "反击"
+      }
+    ],
+    "name": "刃",
+    "position": "前后排",
+    "recommended_items": [
+      "幻造巨铠",
+      "热血沸腾拳",
+      "碎星斩舰刀",
+      "杀红眼",
+      "战场进化手册",
+      "斩首行动"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "game_id": "130802",
+    "heal_or_shield_display": "Healer",
+    "id": "C23",
+    "multi_bonds": [
+      {
+        "id": "M14",
+        "name": "梦境交织"
+      },
+      {
+        "id": "M07",
+        "name": "群攻"
+      }
+    ],
+    "name": "黄泉",
+    "position": "前排",
+    "recommended_items": [
+      "斩首行动",
+      "永动机",
+      "冷笑话引擎",
+      "碎星斩舰刀",
+      "战场进化手册",
+      "杀红眼"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [
+      "开拓者·欢愉",
+      "开拓者欢愉"
+    ],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "800902",
+    "heal_or_shield_display": "Healer",
+    "id": "C24",
+    "multi_bonds": [
+      {
+        "id": "M19",
+        "name": "开拓银轨"
+      },
+      {
+        "id": "M16",
+        "name": "星核猎手"
+      },
+      {
+        "id": "M02",
+        "name": "能量"
+      }
+    ],
+    "name": "开拓者",
+    "position": "前后排",
+    "recommended_items": [
+      "武器大师",
+      "胜利之旗",
+      "斩首行动",
+      "高周波电锯",
+      "追逐星辰",
+      "杀红眼"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [
+      "银狼lv.999",
+      "银狼lv999"
+    ],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "150602",
+    "heal_or_shield_display": "Healer",
+    "id": "C25",
+    "multi_bonds": [
+      {
+        "id": "M01",
+        "name": "幻月游戏"
+      },
+      {
+        "id": "M16",
+        "name": "星核猎手"
+      },
+      {
+        "id": "M05",
+        "name": "欢愉"
+      }
+    ],
+    "name": "银狼LV.999",
+    "position": "前排",
+    "recommended_items": [
+      "火力风暴潮",
+      "高周波电锯",
+      "未唱名面具",
+      "碎星斩舰刀",
+      "光速螺旋桨",
+      "杀红眼"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "Speed"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "132102",
+    "heal_or_shield_display": "Healer",
+    "id": "C26",
+    "multi_bonds": [
+      {
+        "id": "M14",
+        "name": "梦境交织"
+      },
+      {
+        "id": "M06",
+        "name": "击破"
+      }
+    ],
+    "name": "大丽花",
+    "position": "前后排",
+    "recommended_items": [
+      "追逐星辰",
+      "武器大师",
+      "反重力皮靴",
+      "虫洞掘进钻头",
+      "行星钻地弹",
+      "电磁弹射器"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "Speed"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "150202",
+    "heal_or_shield_display": "Healer",
+    "id": "C27",
+    "multi_bonds": [
+      {
+        "id": "M18",
+        "name": "千星商会"
+      },
+      {
+        "id": "M05",
+        "name": "欢愉"
+      }
+    ],
+    "name": "爻光",
+    "position": "后排",
+    "recommended_items": [
+      "星航履",
+      "永动机",
+      "反重力皮靴",
+      "行星钻地弹",
+      "蓄能帆",
+      "武器大师"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxHP"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "140702",
+    "heal_or_shield_display": "Healer",
+    "id": "C28",
+    "multi_bonds": [
+      {
+        "id": "M15",
+        "name": "黄金大饭店"
+      },
+      {
+        "id": "M03",
+        "name": "召唤"
+      }
+    ],
+    "name": "遐蝶",
+    "position": "前后排",
+    "recommended_items": [
+      "杀红眼",
+      "热血沸腾拳",
+      "未唱名面具",
+      "碎星斩舰刀",
+      "高周波电锯",
+      "斩首行动"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "EnergyBar",
+      "MaxSP"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "120802",
+    "heal_or_shield_display": "Healer",
+    "id": "C29",
+    "multi_bonds": [
+      {
+        "id": "M12",
+        "name": "小小巨人"
+      },
+      {
+        "id": "M04",
+        "name": "反击"
+      },
+      {
+        "id": "M22",
+        "name": "守护"
+      }
+    ],
+    "name": "符玄",
+    "position": "后排",
+    "recommended_items": [
+      "生命之环",
+      "很硬的甲",
+      "武器大师",
+      "胜利之旗",
+      "痛觉阻断芯片",
+      "绝对热量"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "Speed",
+      "EnergyBar"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "131702",
+    "heal_or_shield_display": "Healer",
+    "id": "C30",
+    "multi_bonds": [
+      {
+        "id": "M11",
+        "name": "少女乐队"
+      },
+      {
+        "id": "M06",
+        "name": "击破"
+      }
+    ],
+    "name": "乱破",
+    "position": "后排",
+    "recommended_items": [
+      "虫洞掘进钻头",
+      "天基轨道炮",
+      "光速螺旋桨",
+      "反重力皮靴",
+      "反螺旋舞步",
+      "斩首行动"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "Speed",
+      "EnergyBar"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "121202",
+    "heal_or_shield_display": "Healer",
+    "id": "C31",
+    "multi_bonds": [
+      {
+        "id": "M17",
+        "name": "云上五骁"
+      },
+      {
+        "id": "M10",
+        "name": "连击"
+      }
+    ],
+    "name": "镜流",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "反螺旋舞步",
+      "热血沸腾拳",
+      "火力风暴潮",
+      "斩首行动",
+      "碎星斩舰刀"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "121802",
+    "heal_or_shield_display": "Healer",
+    "id": "C32",
+    "multi_bonds": [
+      {
+        "id": "M20",
+        "name": "仙舟舰队"
+      },
+      {
+        "id": "M08",
+        "name": "持续伤害"
+      }
+    ],
+    "name": "椒丘",
+    "position": "前排",
+    "recommended_items": [
+      "生命之环",
+      "闪光手榴弹",
+      "绝对热量",
+      "行星钻地弹",
+      "很硬的甲",
+      "掩体生成枪"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助",
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "122002",
+    "heal_or_shield_display": "Healer",
+    "id": "C33",
+    "multi_bonds": [
+      {
+        "id": "M20",
+        "name": "仙舟舰队"
+      },
+      {
+        "id": "M09",
+        "name": "追击"
+      }
+    ],
+    "name": "飞霄",
+    "position": "前排",
+    "recommended_items": [
+      "永动机",
+      "斩首行动",
+      "火力风暴潮",
+      "高周波电锯",
+      "冷笑话引擎",
+      "反螺旋舞步"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 105,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "140602",
+    "heal_or_shield_display": "Healer",
+    "id": "C34",
+    "multi_bonds": [
+      {
+        "id": "M21",
+        "name": "奇兽花园"
+      },
+      {
+        "id": "M07",
+        "name": "群攻"
+      }
+    ],
+    "name": "赛飞儿",
+    "position": "后排",
+    "recommended_items": [
+      "物质分解液",
+      "流星飞翼",
+      "反重力皮靴",
+      "胜利之旗",
+      "武器大师",
+      "闪光手榴弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "game_id": "120302",
+    "heal_or_shield_display": "Healer",
+    "id": "C35",
+    "multi_bonds": [
+      {
+        "id": "M13",
+        "name": "星间旅人"
+      },
+      {
+        "id": "M23",
+        "name": "治疗"
+      }
+    ],
+    "name": "罗刹",
+    "position": "前后排",
+    "recommended_items": [
+      "生命之环",
+      "痛觉阻断芯片",
+      "绝对热量",
+      "掩体生成枪",
+      "很硬的甲",
+      "胜利之旗"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [
+      "知更鸟晴歌"
+    ],
+    "base_score": 105,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "151202",
+    "heal_or_shield_display": "Healer",
+    "id": "C36",
+    "multi_bonds": [
+      {
+        "id": "M18",
+        "name": "千星商会"
+      },
+      {
+        "id": "M03",
+        "name": "召唤"
+      },
+      {
+        "id": "M02",
+        "name": "能量"
+      }
+    ],
+    "name": "知更鸟·晴歌",
+    "position": "前后排",
+    "recommended_items": [
+      "永动机",
+      "武器大师",
+      "胜利之旗",
+      "信心注入器",
+      "流星飞翼",
+      "闪光手榴弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "121102",
+    "heal_or_shield_display": "Healer",
+    "id": "C37",
+    "multi_bonds": [
+      {
+        "id": "M17",
+        "name": "云上五骁"
+      },
+      {
+        "id": "M10",
+        "name": "连击"
+      },
+      {
+        "id": "M23",
+        "name": "治疗"
+      }
+    ],
+    "name": "白露",
+    "position": "后排",
+    "recommended_items": [
+      "生命之环",
+      "很硬的甲",
+      "武器大师",
+      "胜利之旗",
+      "痛觉阻断芯片",
+      "绝对热量"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "150502",
+    "heal_or_shield_display": "Healer",
+    "id": "C38",
+    "multi_bonds": [
+      {
+        "id": "M01",
+        "name": "幻月游戏"
+      },
+      {
+        "id": "M02",
+        "name": "能量"
+      }
+    ],
+    "name": "绯英",
+    "position": "前后排",
+    "recommended_items": [
+      "永动机",
+      "冷笑话引擎",
+      "火力风暴潮",
+      "反重力皮靴",
+      "碎星斩舰刀",
+      "高周波电锯"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 105,
+    "charge_type": [],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "130602",
+    "heal_or_shield_display": "Healer",
+    "id": "C39",
+    "multi_bonds": [
+      {
+        "id": "M12",
+        "name": "小小巨人"
+      },
+      {
+        "id": "M14",
+        "name": "梦境交织"
+      },
+      {
+        "id": "M05",
+        "name": "欢愉"
+      }
+    ],
+    "name": "花火",
+    "position": "前排",
+    "recommended_items": [
+      "信心注入器",
+      "武器大师",
+      "星航履",
+      "胜利之旗",
+      "蓄能帆",
+      "流星飞翼"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "131002",
+    "heal_or_shield_display": "Healer",
+    "id": "C40",
+    "multi_bonds": [
+      {
+        "id": "M16",
+        "name": "星核猎手"
+      },
+      {
+        "id": "M06",
+        "name": "击破"
+      }
+    ],
+    "name": "流萤",
+    "position": "前排",
+    "recommended_items": [
+      "光速螺旋桨",
+      "星航履",
+      "反重力皮靴",
+      "虫洞掘进钻头",
+      "碎星斩舰刀",
+      "反螺旋舞步"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "141002",
+    "heal_or_shield_display": "Healer",
+    "id": "C41",
+    "multi_bonds": [
+      {
+        "id": "M21",
+        "name": "奇兽花园"
+      },
+      {
+        "id": "M08",
+        "name": "持续伤害"
+      }
+    ],
+    "name": "海瑟音",
+    "position": "前后排",
+    "recommended_items": [
+      "斩首行动",
+      "碎星斩舰刀",
+      "蓄能帆",
+      "杀红眼",
+      "永动机",
+      "反螺旋舞步"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxHP",
+      "EnergyBar"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "140402",
+    "heal_or_shield_display": "Healer",
+    "id": "C42",
+    "multi_bonds": [
+      {
+        "id": "M21",
+        "name": "奇兽花园"
+      },
+      {
+        "id": "M15",
+        "name": "黄金大饭店"
+      },
+      {
+        "id": "M04",
+        "name": "反击"
+      }
+    ],
+    "name": "万敌",
+    "position": "前后排",
+    "recommended_items": [
+      "幻造巨铠",
+      "热血沸腾拳",
+      "高周波电锯",
+      "碎星斩舰刀",
+      "斩首行动",
+      "绝对热量"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "130902",
+    "heal_or_shield_display": "Healer",
+    "id": "C43",
+    "multi_bonds": [
+      {
+        "id": "M11",
+        "name": "少女乐队"
+      },
+      {
+        "id": "M09",
+        "name": "追击"
+      }
+    ],
+    "name": "知更鸟",
+    "position": "前排",
+    "recommended_items": [
+      "信心注入器",
+      "武器大师",
+      "胜利之旗",
+      "流星飞翼",
+      "永动机",
+      "电磁弹射器"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "131302",
+    "heal_or_shield_display": "Healer",
+    "id": "C44",
+    "multi_bonds": [
+      {
+        "id": "M01",
+        "name": "幻月游戏"
+      },
+      {
+        "id": "M19",
+        "name": "开拓银轨"
+      },
+      {
+        "id": "M10",
+        "name": "连击"
+      }
+    ],
+    "name": "星期日",
+    "position": "前后排",
+    "recommended_items": [
+      "武器大师",
+      "胜利之旗",
+      "星航履",
+      "流星飞翼",
+      "绝对热量",
+      "信心注入器"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "122102",
+    "heal_or_shield_display": "Healer",
+    "id": "C45",
+    "multi_bonds": [
+      {
+        "id": "M20",
+        "name": "仙舟舰队"
+      },
+      {
+        "id": "M04",
+        "name": "反击"
+      }
+    ],
+    "name": "云璃",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "永动机",
+      "幻造巨铠",
+      "火力风暴潮",
+      "碎星斩舰刀",
+      "杀红眼"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "110502",
+    "heal_or_shield_display": "Healer",
+    "id": "C46",
+    "multi_bonds": [
+      {
+        "id": "M13",
+        "name": "星间旅人"
+      },
+      {
+        "id": "M08",
+        "name": "持续伤害"
+      },
+      {
+        "id": "M23",
+        "name": "治疗"
+      }
+    ],
+    "name": "娜塔莎",
+    "position": "后排",
+    "recommended_items": [
+      "生命之环",
+      "痛觉阻断芯片",
+      "绝对热量",
+      "掩体生成枪",
+      "信心注入器",
+      "胜利之旗"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗",
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "game_id": "140102",
+    "heal_or_shield_display": "Healer",
+    "id": "C47",
+    "multi_bonds": [
+      {
+        "id": "M13",
+        "name": "星间旅人"
+      },
+      {
+        "id": "M07",
+        "name": "群攻"
+      }
+    ],
+    "name": "大黑塔",
+    "position": "前排",
+    "recommended_items": [
+      "高周波电锯",
+      "星航履",
+      "火力风暴潮",
+      "杀红眼",
+      "碎星斩舰刀",
+      "冷笑话引擎"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [
+      "三月七·巡猎",
+      "三月七巡猎"
+    ],
+    "base_score": 100,
+    "charge_type": [
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "122402",
+    "heal_or_shield_display": "Healer",
+    "id": "C48",
+    "multi_bonds": [
+      {
+        "id": "M19",
+        "name": "开拓银轨"
+      },
+      {
+        "id": "M09",
+        "name": "追击"
+      }
+    ],
+    "name": "三月七",
+    "position": "后排",
+    "recommended_items": [
+      "反卫星狙击枪",
+      "天基轨道炮",
+      "斩首行动",
+      "武器大师",
+      "战场进化手册",
+      "掩体生成枪"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助",
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "121002",
+    "heal_or_shield_display": "Healer",
+    "id": "C49",
+    "multi_bonds": [
+      {
+        "id": "M20",
+        "name": "仙舟舰队"
+      },
+      {
+        "id": "M08",
+        "name": "持续伤害"
+      }
+    ],
+    "name": "桂乃芬",
+    "position": "前后排",
+    "recommended_items": [
+      "星航履",
+      "追逐星辰",
+      "武器大师",
+      "斩首行动",
+      "杀红眼",
+      "行星钻地弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助",
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "150302",
+    "heal_or_shield_display": "Healer",
+    "id": "C50",
+    "multi_bonds": [
+      {
+        "id": "M01",
+        "name": "幻月游戏"
+      },
+      {
+        "id": "M18",
+        "name": "千星商会"
+      },
+      {
+        "id": "M22",
+        "name": "守护"
+      }
+    ],
+    "name": "真珠",
+    "position": "后排",
+    "recommended_items": [
+      "生命之环",
+      "很硬的甲",
+      "武器大师",
+      "胜利之旗",
+      "痛觉阻断芯片",
+      "绝对热量"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "150102",
+    "heal_or_shield_display": "Healer",
+    "id": "C51",
+    "multi_bonds": [
+      {
+        "id": "M01",
+        "name": "幻月游戏"
+      },
+      {
+        "id": "M11",
+        "name": "少女乐队"
+      },
+      {
+        "id": "M05",
+        "name": "欢愉"
+      }
+    ],
+    "name": "火花",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "动能激发剑",
+      "碎星斩舰刀",
+      "杀红眼",
+      "星航履",
+      "斩首行动"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "Speed",
+      "MaxSP",
+      "EnergyBar"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "122202",
+    "heal_or_shield_display": "Healer",
+    "id": "C52",
+    "multi_bonds": [
+      {
+        "id": "M20",
+        "name": "仙舟舰队"
+      },
+      {
+        "id": "M07",
+        "name": "群攻"
+      },
+      {
+        "id": "M23",
+        "name": "治疗"
+      }
+    ],
+    "name": "灵砂",
+    "position": "前后排",
+    "recommended_items": [
+      "生命之环",
+      "掩体生成枪",
+      "绝对热量",
+      "痛觉阻断芯片",
+      "反螺旋舞步",
+      "闪光手榴弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "治疗",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "140502",
+    "heal_or_shield_display": "Healer",
+    "id": "C53",
+    "multi_bonds": [
+      {
+        "id": "M21",
+        "name": "奇兽花园"
+      },
+      {
+        "id": "M10",
+        "name": "连击"
+      }
+    ],
+    "name": "那刻夏",
+    "position": "前排",
+    "recommended_items": [
+      "高周波电锯",
+      "反螺旋舞步",
+      "火力风暴潮",
+      "战场进化手册",
+      "反重力皮靴",
+      "物质分解液"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "100402",
+    "heal_or_shield_display": "Healer",
+    "id": "C54",
+    "multi_bonds": [
+      {
+        "id": "M19",
+        "name": "开拓银轨"
+      },
+      {
+        "id": "M07",
+        "name": "群攻"
+      }
+    ],
+    "name": "瓦尔特",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "蓄能帆",
+      "永动机",
+      "星航履",
+      "碎星斩舰刀",
+      "冷笑话引擎"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "131502",
+    "heal_or_shield_display": "Healer",
+    "id": "C55",
+    "multi_bonds": [
+      {
+        "id": "M13",
+        "name": "星间旅人"
+      },
+      {
+        "id": "M06",
+        "name": "击破"
+      }
+    ],
+    "name": "波提欧",
+    "position": "前排",
+    "recommended_items": [
+      "虫洞掘进钻头",
+      "反重力皮靴",
+      "斩首行动",
+      "碎星斩舰刀",
+      "行星钻地弹",
+      "反螺旋舞步"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "111202",
+    "heal_or_shield_display": "Healer",
+    "id": "C56",
+    "multi_bonds": [
+      {
+        "id": "M18",
+        "name": "千星商会"
+      },
+      {
+        "id": "M09",
+        "name": "追击"
+      }
+    ],
+    "name": "托帕&账账",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "火力风暴潮",
+      "碎星斩舰刀",
+      "电磁弹射器",
+      "斩首行动",
+      "追逐星辰"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 105,
+    "charge_type": [
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "141202",
+    "heal_or_shield_display": "Healer",
+    "id": "C57",
+    "multi_bonds": [
+      {
+        "id": "M12",
+        "name": "小小巨人"
+      },
+      {
+        "id": "M10",
+        "name": "连击"
+      }
+    ],
+    "name": "刻律德菈",
+    "position": "后排",
+    "recommended_items": [
+      "信心注入器",
+      "武器大师",
+      "星航履",
+      "反重力皮靴",
+      "电磁弹射器",
+      "胜利之旗"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "MaxSP",
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "120402",
+    "heal_or_shield_display": "Healer",
+    "id": "C58",
+    "multi_bonds": [
+      {
+        "id": "M17",
+        "name": "云上五骁"
+      },
+      {
+        "id": "M03",
+        "name": "召唤"
+      }
+    ],
+    "name": "景元",
+    "position": "前后排",
+    "recommended_items": [
+      "高周波电锯",
+      "星航履",
+      "斩首行动",
+      "碎星斩舰刀",
+      "反重力皮靴",
+      "战场进化手册"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "122502",
+    "heal_or_shield_display": "Healer",
+    "id": "C59",
+    "multi_bonds": [
+      {
+        "id": "M13",
+        "name": "星间旅人"
+      },
+      {
+        "id": "M06",
+        "name": "击破"
+      }
+    ],
+    "name": "忘归人",
+    "position": "前后排",
+    "recommended_items": [
+      "虫洞掘进钻头",
+      "行星钻地弹",
+      "胜利之旗",
+      "武器大师",
+      "追逐星辰",
+      "闪光手榴弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "EnergyBar",
+      "MaxHP"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "141302",
+    "heal_or_shield_display": "Healer",
+    "id": "C60",
+    "multi_bonds": [
+      {
+        "id": "M21",
+        "name": "奇兽花园"
+      },
+      {
+        "id": "M14",
+        "name": "梦境交织"
+      },
+      {
+        "id": "M03",
+        "name": "召唤"
+      }
+    ],
+    "name": "长夜月",
+    "position": "前后排",
+    "recommended_items": [
+      "追逐星辰",
+      "热血沸腾拳",
+      "高周波电锯",
+      "碎星斩舰刀",
+      "斩首行动",
+      "行星钻地弹"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  },
+  {
+    "aliases": [],
+    "base_score": 100,
+    "charge_type": [
+      "EnergyBar",
+      "Speed"
+    ],
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "game_id": "130702",
+    "heal_or_shield_display": "Healer",
+    "id": "C61",
+    "multi_bonds": [
+      {
+        "id": "M14",
+        "name": "梦境交织"
+      },
+      {
+        "id": "M08",
+        "name": "持续伤害"
+      }
+    ],
+    "name": "黑天鹅",
+    "position": "后排",
+    "recommended_items": [
+      "光速螺旋桨",
+      "斩首行动",
+      "杀红眼",
+      "物质分解液",
+      "反重力皮靴",
+      "天基轨道炮"
+    ],
+    "season": [
+      "S2"
+    ],
+    "single_bond": null,
+    "status": "active",
+    "tags": [
+      "输出",
+      "辅助"
+    ]
+  }
+]

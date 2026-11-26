@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""
+core/state_machine/nodes/modals/__init__.py - 特殊多选弹窗插件包注册与导出
+"""
+from __future__ import annotations
+
+from core.state_machine.nodes.modals.base import (
+    SpecialModalContext,
+    SpecialModalHandler,
+    SpecialModalRegistry,
+    click_safe_exit,
+    det_center,
+    extract_equipment_from_ocr,
+    extract_role_from_ocr,
+    find_modal_confirm_button,
+    fuzzy_match_score,
+    get_special_modal_ui_keywords,
+    load_modal_config,
+    resolve_role_name,
+    score_equipment_option,
+)
+from core.state_machine.nodes.modals.chimera_garden import (
+    ChimeraGardenHandler,
+    find_confirm_selection_btn,
+    match_chimera_garden_cards,
+)
+from core.state_machine.nodes.modals.danheng_bond_select import (
+    DanhengBondSelectHandler,
+    match_danheng_bond_cards,
+    resolve_present_twin_targets,
+)
+from core.state_machine.nodes.modals.dreamweave import (
+    DreamweaveHandler,
+    collect_dreamweave_roles_and_weights,
+)
+from core.state_machine.nodes.modals.equipment_choice import EquipmentChoiceHandler
+from core.state_machine.nodes.modals.galaxy_ranger import GalaxyRangerHandler
+from core.state_machine.nodes.modals.train_shop import (
+    TrainShopHandler,
+    extract_dynamic_price_from_ocr,
+    read_trailblaze_power,
+)
+from core.state_machine.nodes.modals.unknown_modal import (
+    ForceExitHandler,
+    IgnoredPanelHandler,
+    UnknownModalHandler,
+    save_unknown_modal_sample,
+)
+
+
+def build_default_modal_registry() -> SpecialModalRegistry:
+    """构建默认特殊多选弹窗插件注册表（按优先级升序调度）。"""
+    reg = SpecialModalRegistry()
+    reg.register(ForceExitHandler())
+    reg.register(IgnoredPanelHandler())
+    reg.register(TrainShopHandler())
+    reg.register(DanhengBondSelectHandler())
+    reg.register(ChimeraGardenHandler())
+    reg.register(DreamweaveHandler())
+    reg.register(GalaxyRangerHandler())
+    reg.register(EquipmentChoiceHandler())
+    reg.register(UnknownModalHandler())
+    return reg
+
+
+__all__ = [
+    "SpecialModalContext",
+    "SpecialModalHandler",
+    "SpecialModalRegistry",
+    "build_default_modal_registry",
+    "ForceExitHandler",
+    "IgnoredPanelHandler",
+    "TrainShopHandler",
+    "DanhengBondSelectHandler",
+    "ChimeraGardenHandler",
+    "DreamweaveHandler",
+    "GalaxyRangerHandler",
+    "EquipmentChoiceHandler",
+    "UnknownModalHandler",
+    "click_safe_exit",
+    "collect_dreamweave_roles_and_weights",
+    "det_center",
+    "extract_dynamic_price_from_ocr",
+    "extract_equipment_from_ocr",
+    "extract_role_from_ocr",
+    "find_confirm_selection_btn",
+    "find_modal_confirm_button",
+    "fuzzy_match_score",
+    "get_special_modal_ui_keywords",
+    "load_modal_config",
+    "match_chimera_garden_cards",
+    "match_danheng_bond_cards",
+    "read_trailblaze_power",
+    "resolve_present_twin_targets",
+    "resolve_role_name",
+    "save_unknown_modal_sample",
+    "score_equipment_option",
+]

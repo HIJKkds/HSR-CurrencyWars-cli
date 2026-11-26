@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0",
+  "_todo_reminder": "【待用户补充】幕间茶歇（幕后茶歇）选项权重配置：请将实机遇到的真实选项名称/关键字填入 by_option（运行时自动跳过 TODO_ 占位项），或直接在 Web 配置台 /studio 的「幕间茶歇选项」页签可视化增改。",
+  "confirm_x_ratio": 0.85,
+  "zero_btn_fallback_frames": 3,
+  "return_base_weight": 10.0,
+  "default_option_weight": 50.0,
+  "return_keywords": [
+    "返回",
+    "离开",
+    "不了",
+    "算了",
+    "跳过"
+  ],
+  "confirm_keywords": [
+    "确定",
+    "确认"
+  ],
+  "advance_keywords": [
+    "点击空白处继续",
+    "点击继续",
+    "空白处继续",
+    "继续"
+  ],
+  "by_option": {
+    "TODO_增益选项示例1": {
+      "weight": 80.0,
+      "aliases": [],
+      "partner": "",
+      "stage_weights": {
+        "1-": 85.0,
+        "2-": 80.0,
+        "3-": 75.0
+      },
+      "state_rules": {
+        "low_hp_threshold": 50,
+        "low_hp_bonus": 0.0,
+        "high_gold_threshold": 40,
+        "high_gold_bonus": 0.0,
+        "low_gold_threshold": 15,
+        "low_gold_bonus": 0.0,
+        "preferred_bonds": [],
+        "preferred_bond_bonus": 15.0
+      },
+      "description": "",
+      "notes": "待替换为真实幕间茶歇选项名或关键字；支持按当前对局 hp / gold / stage / 主副羁绊 / partner 动态调权"
+    }
+  }
+}

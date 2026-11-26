@@ -1,0 +1,4532 @@
+# =============================================================================
+# data/high_impact_investment_rules.yaml
+# Layer ① 纯数据配置表：高影响投资环境（62/72）与高影响投资策略（189/304）规则库
+#
+# 数据源红线：100% 严格源自官方百科收录数据：
+#   - data/sr_wiki_investment_environments.json
+#   - data/sr_wiki_investment_strategies.json
+# 每条规则均携带原始 content_id、title、source_type 与 official_description，
+# 支持自动化单测逐条回溯校验（零编造、零硬编码）。
+# =============================================================================
+schema_version: '1.0'
+source_files:
+  environments: data/sr_wiki_investment_environments.json
+  strategies: data/sr_wiki_investment_strategies.json
+summary:
+  official_environments_total: 72
+  official_strategies_total: 304
+  selected_environments_count: 62
+  selected_strategies_count: 189
+  selected_total: 251
+  by_category:
+    board_and_positioning: 23
+    bond_and_roster_bias: 94
+    cost_tier_and_star: 32
+    economy_and_interest: 19
+    equipment_and_emblem: 32
+    reroll_and_leveling: 30
+    special_economy_or_streak: 21
+  by_impact_level:
+    critical: 56
+    high: 160
+    medium: 35
+categories:
+  economy_and_interest:
+    label: 经济/利息/卖血与金币门槛
+    description: 直接改写利息上限、零利息买断、保底金币线、零消费奖励、延后巨额返现、装备变现或生命/金币互换等经济决策树。
+  reroll_and_leveling:
+    label: 刷店/升级人口与经验节奏
+    description: 改写刷店费用、提供高频/限时免费刷新、锁死等级上限、卖血买经验、买经验折扣、刷新送经验或禁用商店等运营节奏机制。
+  bond_and_roster_bias:
+    label: 概念股/星徽/羁绊锁定与阵容倾向
+    description: 通过概念股概率提升、定向星徽/星徽套组、专属羁绊联动、多羁绊阈值奖励、4人口羁绊上限或零羁绊独狼机制重塑阵容方向。
+  cost_tier_and_star:
+    label: 费用段倾向/低费追三四星与升星机制
+    description: 强制或大幅放大特定费用段（1/2/3/4/5费）价值、提供定向全同费商店、商店直出2星、首次买牌升2星或追3/4星收益。
+  board_and_positioning:
+    label: 站位/前后排人数/备战席与场上锁定约束
+    description: 约束前后排人数或1号位站位、强制备战席留空/满席、对备战席最左/最右槽位施加突变或定价机制，或上场后永久锁死不可售卖。
+  equipment_and_emblem:
+    label: 装备合成/散件/拆装与补给机制
+    description: 改变装备合成与穿戴约束（如2件相同进阶合特权、恰好2件送第3件、3件变特权、物品栏每回合随机化、空仓拿经验、售卖拆装、避免重复装备等）。
+  special_economy_or_streak:
+    label: 连胜连败/完胜无伤/遭遇节点与特殊节奏
+    description: 放大连胜/完胜/无伤/剩余行动值收益、改写遭遇节点难度与双倍奖励、提供免死翻盘保底或改变奖励节点扑满节奏。
+rules:
+- rule_id: env_8617_concept_counter
+  content_id: 8617
+  title: 反击概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【反击】角色和初始简易装备，【反击】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      反击星徽: 65.0
+      反击: 35.0
+  bond_biases:
+    反击: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 反击
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【反击】高刷出概率，优先围绕【反击】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8616_concept_elation
+  content_id: 8616
+  title: 欢愉概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【欢愉】角色和初始简易装备，【欢愉】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      欢愉星徽: 65.0
+      欢愉: 35.0
+  bond_biases:
+    欢愉: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 欢愉
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【欢愉】高刷出概率，优先围绕【欢愉】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8615_concept_summon
+  content_id: 8615
+  title: 召唤概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【召唤】角色和初始简易装备，【召唤】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      召唤星徽: 65.0
+      召唤: 35.0
+  bond_biases:
+    召唤: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 召唤
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【召唤】高刷出概率，优先围绕【召唤】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8614_concept_break
+  content_id: 8614
+  title: 击破概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【击破】角色和初始简易装备，【击破】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      击破星徽: 65.0
+      击破: 35.0
+  bond_biases:
+    击破: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 击破
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【击破】高刷出概率，优先围绕【击破】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8613_concept_combo
+  content_id: 8613
+  title: 连击概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【连击】角色和初始简易装备，【连击】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      连击星徽: 65.0
+      连击: 35.0
+  bond_biases:
+    连击: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 连击
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【连击】高刷出概率，优先围绕【连击】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8612_concept_aoe
+  content_id: 8612
+  title: 群攻概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【群攻】角色和初始简易装备，【群攻】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      群攻星徽: 65.0
+      群攻: 35.0
+  bond_biases:
+    群攻: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 群攻
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【群攻】高刷出概率，优先围绕【群攻】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8611_concept_dot
+  content_id: 8611
+  title: 持续伤害概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【持续伤害】角色和初始简易装备，【持续伤害】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      持续伤害星徽: 65.0
+      持续伤害: 35.0
+  bond_biases:
+    持续伤害: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 持续伤害
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【持续伤害】高刷出概率，优先围绕【持续伤害】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8610_concept_followup
+  content_id: 8610
+  title: 追击概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【追击】角色和初始简易装备，【追击】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      追击星徽: 65.0
+      追击: 35.0
+  bond_biases:
+    追击: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 追击
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【追击】高刷出概率，优先围绕【追击】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8609_concept_ipc
+  content_id: 8609
+  title: 千星商会概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【千星商会】角色和初始简易装备，【千星商会】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      千星商会星徽: 65.0
+      千星商会: 35.0
+  bond_biases:
+    千星商会: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 千星商会
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【千星商会】高刷出概率，优先围绕【千星商会】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8608_concept_express
+  content_id: 8608
+  title: 开拓银轨概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【开拓银轨】角色和初始简易装备，【开拓银轨】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      开拓银轨星徽: 65.0
+      开拓银轨: 35.0
+  bond_biases:
+    开拓银轨: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 开拓银轨
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【开拓银轨】高刷出概率，优先围绕【开拓银轨】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8607_concept_moon
+  content_id: 8607
+  title: 幻月游戏概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【幻月游戏】角色和初始简易装备，【幻月游戏】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      幻月游戏星徽: 65.0
+      幻月游戏: 35.0
+  bond_biases:
+    幻月游戏: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 幻月游戏
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【幻月游戏】高刷出概率，优先围绕【幻月游戏】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8606_concept_chimera
+  content_id: 8606
+  title: 奇兽花园概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【奇兽花园】角色和初始简易装备，【奇兽花园】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      奇兽花园星徽: 65.0
+      奇兽花园: 35.0
+  bond_biases:
+    奇兽花园: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 奇兽花园
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【奇兽花园】高刷出概率，优先围绕【奇兽花园】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8605_concept_xianzhou
+  content_id: 8605
+  title: 仙舟舰队概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【仙舟舰队】角色和初始简易装备，【仙舟舰队】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      仙舟舰队星徽: 65.0
+      仙舟舰队: 35.0
+  bond_biases:
+    仙舟舰队: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 仙舟舰队
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【仙舟舰队】高刷出概率，优先围绕【仙舟舰队】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8587_concept_aoe_alt
+  content_id: 8587
+  title: 群攻概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【群攻】角色，【群攻】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      群攻星徽: 65.0
+      群攻: 35.0
+  bond_biases:
+    群攻: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 群攻
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【群攻】高刷出概率，优先围绕【群攻】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8450_concept_energy
+  content_id: 8450
+  title: 能量概念股
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 开局时获得【能量】角色和初始简易装备，【能量】角色的刷新概率提高。
+  override_patch:
+    supply_priority_keywords:
+      能量星徽: 65.0
+      能量: 35.0
+  bond_biases:
+    能量: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 能量
+    shop_bond_rate_boosted: true
+  decision_notes: 开局锁定【能量】高刷出概率，优先围绕【能量】建立主羁绊并在商店与补给阶段优先抓取对应体系角色与星徽。
+- rule_id: env_8604_invite_energy
+  content_id: 8604
+  title: 能量邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【能量星微】。
+  override_patch:
+    supply_priority_keywords:
+      能量星徽: 55.0
+      能量: 30.0
+  bond_biases:
+    能量: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 能量
+    starting_emblem_granted: true
+  decision_notes: 开局自带【能量】星徽（+1羁绊阶梯），可提前凑出高阶【能量】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8603_invite_counter
+  content_id: 8603
+  title: 反击邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【反击星徽】。
+  override_patch:
+    supply_priority_keywords:
+      反击星徽: 55.0
+      反击: 30.0
+  bond_biases:
+    反击: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 反击
+    starting_emblem_granted: true
+  decision_notes: 开局自带【反击】星徽（+1羁绊阶梯），可提前凑出高阶【反击】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8602_invite_elation
+  content_id: 8602
+  title: 欢愉邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【欢愉星微】。
+  override_patch:
+    supply_priority_keywords:
+      欢愉星徽: 55.0
+      欢愉: 30.0
+  bond_biases:
+    欢愉: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 欢愉
+    starting_emblem_granted: true
+  decision_notes: 开局自带【欢愉】星徽（+1羁绊阶梯），可提前凑出高阶【欢愉】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8601_invite_summon
+  content_id: 8601
+  title: 召唤邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【召唤星微】。
+  override_patch:
+    supply_priority_keywords:
+      召唤星徽: 55.0
+      召唤: 30.0
+  bond_biases:
+    召唤: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 召唤
+    starting_emblem_granted: true
+  decision_notes: 开局自带【召唤】星徽（+1羁绊阶梯），可提前凑出高阶【召唤】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8600_invite_break
+  content_id: 8600
+  title: 击破邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【击破星微】。
+  override_patch:
+    supply_priority_keywords:
+      击破星徽: 55.0
+      击破: 30.0
+  bond_biases:
+    击破: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 击破
+    starting_emblem_granted: true
+  decision_notes: 开局自带【击破】星徽（+1羁绊阶梯），可提前凑出高阶【击破】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8599_invite_combo
+  content_id: 8599
+  title: 连击邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【连击星微】。
+  override_patch:
+    supply_priority_keywords:
+      连击星徽: 55.0
+      连击: 30.0
+  bond_biases:
+    连击: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 连击
+    starting_emblem_granted: true
+  decision_notes: 开局自带【连击】星徽（+1羁绊阶梯），可提前凑出高阶【连击】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8598_invite_aoe
+  content_id: 8598
+  title: 群攻邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【群攻星徽】。
+  override_patch:
+    supply_priority_keywords:
+      群攻星徽: 55.0
+      群攻: 30.0
+  bond_biases:
+    群攻: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 群攻
+    starting_emblem_granted: true
+  decision_notes: 开局自带【群攻】星徽（+1羁绊阶梯），可提前凑出高阶【群攻】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8597_invite_dot
+  content_id: 8597
+  title: 持续伤害邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【持续伤害星徽】
+  override_patch:
+    supply_priority_keywords:
+      持续伤害星徽: 55.0
+      持续伤害: 30.0
+  bond_biases:
+    持续伤害: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 持续伤害
+    starting_emblem_granted: true
+  decision_notes: 开局自带【持续伤害】星徽（+1羁绊阶梯），可提前凑出高阶【持续伤害】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8596_invite_followup
+  content_id: 8596
+  title: 追击邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【追击星微】。
+  override_patch:
+    supply_priority_keywords:
+      追击星徽: 55.0
+      追击: 30.0
+  bond_biases:
+    追击: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 追击
+    starting_emblem_granted: true
+  decision_notes: 开局自带【追击】星徽（+1羁绊阶梯），可提前凑出高阶【追击】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8595_invite_hotel
+  content_id: 8595
+  title: 黄金大饭店邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【黄金大饭店星微】。
+  override_patch:
+    supply_priority_keywords:
+      黄金大饭店星徽: 55.0
+      黄金大饭店: 30.0
+  bond_biases:
+    黄金大饭店: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 黄金大饭店
+    starting_emblem_granted: true
+  decision_notes: 开局自带【黄金大饭店】星徽（+1羁绊阶梯），可提前凑出高阶【黄金大饭店】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8594_invite_dreamweave
+  content_id: 8594
+  title: 梦境交织邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【梦境交织星徽】。
+  override_patch:
+    supply_priority_keywords:
+      梦境交织星徽: 55.0
+      梦境交织: 30.0
+  bond_biases:
+    梦境交织: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 梦境交织
+    starting_emblem_granted: true
+  decision_notes: 开局自带【梦境交织】星徽（+1羁绊阶梯），可提前凑出高阶【梦境交织】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8593_invite_little_giant
+  content_id: 8593
+  title: 小小巨人邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【小小巨人星微】。
+  override_patch:
+    supply_priority_keywords:
+      小小巨人星徽: 55.0
+      小小巨人: 30.0
+  bond_biases:
+    小小巨人: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 小小巨人
+    starting_emblem_granted: true
+  decision_notes: 开局自带【小小巨人】星徽（+1羁绊阶梯），可提前凑出高阶【小小巨人】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8592_invite_stellaron_hunter
+  content_id: 8592
+  title: 星核猎手邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【星核猎手星徽】
+  override_patch:
+    supply_priority_keywords:
+      星核猎手星徽: 55.0
+      星核猎手: 30.0
+  bond_biases:
+    星核猎手: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 星核猎手
+    starting_emblem_granted: true
+  decision_notes: 开局自带【星核猎手】星徽（+1羁绊阶梯），可提前凑出高阶【星核猎手】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8591_invite_express
+  content_id: 8591
+  title: 开拓银轨邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【开拓银轨星微】
+  override_patch:
+    supply_priority_keywords:
+      开拓银轨星徽: 55.0
+      开拓银轨: 30.0
+  bond_biases:
+    开拓银轨: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 开拓银轨
+    starting_emblem_granted: true
+  decision_notes: 开局自带【开拓银轨】星徽（+1羁绊阶梯），可提前凑出高阶【开拓银轨】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8590_invite_traveler
+  content_id: 8590
+  title: 星间旅人邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【星间旅人星徽】。
+  override_patch:
+    supply_priority_keywords:
+      星间旅人星徽: 55.0
+      星间旅人: 30.0
+  bond_biases:
+    星间旅人: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 星间旅人
+    starting_emblem_granted: true
+  decision_notes: 开局自带【星间旅人】星徽（+1羁绊阶梯），可提前凑出高阶【星间旅人】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8589_invite_moon
+  content_id: 8589
+  title: 幻月游戏邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【幻月游戏星徽】。
+  override_patch:
+    supply_priority_keywords:
+      幻月游戏星徽: 55.0
+      幻月游戏: 30.0
+  bond_biases:
+    幻月游戏: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 幻月游戏
+    starting_emblem_granted: true
+  decision_notes: 开局自带【幻月游戏】星徽（+1羁绊阶梯），可提前凑出高阶【幻月游戏】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8588_invite_chimera
+  content_id: 8588
+  title: 奇兽花园邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【奇兽花园星微】。
+  override_patch:
+    supply_priority_keywords:
+      奇兽花园星徽: 55.0
+      奇兽花园: 30.0
+  bond_biases:
+    奇兽花园: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 奇兽花园
+    starting_emblem_granted: true
+  decision_notes: 开局自带【奇兽花园】星徽（+1羁绊阶梯），可提前凑出高阶【奇兽花园】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
+- rule_id: env_8582_strategy_master
+  content_id: 8582
+  title: 策略大师
+  source_type: environment
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 获取投资策略时，获得（2*已拥有投资策略数）的金币。在3-5节点额外获得一个投资策略。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    extra_strategy_scales_gold: true
+    extra_strategy_node: 3-5
+  decision_notes: 拥有越多投资策略获金越多且3-5额外给策略，优先选取期货/再议类衍生投资策略。
+- rule_id: env_8559_extra_currency
+  content_id: 8559
+  title: 增发货币
+  source_type: environment
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 第一/二/三位面开始时，获得一个6/8/12金币的晶矿。
+  override_patch:
+    buy_exp_weight_mult: 1.15
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    plane_start_gold_influx:
+    - 6
+    - 8
+    - 12
+  decision_notes: 每位面开局注入6/8/12金币，可更快吃满50金利息并提速升人口节奏。
+- rule_id: env_8585_halo_procurement
+  content_id: 8585
+  title: 光环采购
+  source_type: environment
+  category: reroll_and_leveling
+  impact_level: medium
+  official_description: 本局主角光环的刷新价格固定为1金币，并获得6次免费主角光环刷新。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    halo_refresh_cost: 1
+    free_halo_refreshes: 6
+  decision_notes: 主角光环刷新固定1金且送6次免费刷新，光环选择节点应积极刷新追求顶配光环。
+- rule_id: env_8584_reroll_spree
+  content_id: 8584
+  title: 刷刷刷
+  source_type: environment
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 第一/二/三位面开始时，分别获得2/3/4次商店免费刷新。
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    plane_start_free_refreshes:
+    - 2
+    - 3
+    - 4
+    consume_free_refreshes_first: true
+  decision_notes: 第一/二/三位面开局送2/3/4次免费刷新，进入新位面后优先打完免费刷新补强质量再存利息。
+- rule_id: env_8578_success_experience
+  content_id: 8578
+  title: 成功经验
+  source_type: environment
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 在你升到8级后，进入接下来3个节点时，获得12经验。
+  override_patch:
+    target_level_override: 8
+    buy_exp_weight_mult: 1.35
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    level_milestone_target: 8
+    post_level8_free_exp: 36
+  decision_notes: 升到8级后连续3节点共送36经验直通9级，前期优先拉8人口以尽快触发经验雪球。
+- rule_id: env_8566_long_term_bullish
+  content_id: 8566
+  title: 长线利好
+  source_type: environment
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 花费金币进行30次刷新后，获得20金币，之后在本局游戏中，只需要1金币就能刷新。
+  override_patch:
+    gold_floor_override: 30
+    reroll_cost_override: 1
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    paid_reroll_milestone: 30
+    post_milestone_reroll_cost: 1
+    prefer_active_reroll: true
+  decision_notes: 付费刷新满30次后返20金且永久1金刷新，可适度压低保底金币积极刷店加速解锁1金刷店。
+- rule_id: env_8560_job_rotation
+  content_id: 8560
+  title: 轮岗
+  source_type: environment
+  category: reroll_and_leveling
+  impact_level: medium
+  official_description: 备战阶段开始时，使一个随机费用的刷新概率翻倍，每个备战阶段重新随机。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    random_cost_tier_double_odds_each_round: true
+  decision_notes: 每回合随机1个费用段刷出概率翻倍，当目标体系主力费用段翻倍时集中刷店。
+- rule_id: env_8556_secondhand_market
+  content_id: 8556
+  title: 二手市场
+  source_type: environment
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 商店刷新20次后，获得30金币和【员工投影仪】。
+  override_patch:
+    gold_floor_override: 30
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reroll_milestone_target: 20
+    prefer_active_reroll: true
+  decision_notes: 商店刷新满20次立返30金币+员工投影仪，中前期应积极利用多余经济刷店尽早吃下返利。
+- rule_id: env_8564_labor_dispatch
+  content_id: 8564
+  title: 劳务派遣合同
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得随机星徽，每次进入首领节点时，获得对应羁绊的随机角色。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    starting_emblem_granted: true
+    boss_node_grants_emblem_unit: true
+    keep_bench_slot_for_boss_drop: true
+  decision_notes: 开局给随机星徽且每次首领节点赠送对应羁绊角色，应顺应获赠星徽定阵并在首领节点前保留备战空位。
+- rule_id: env_8561_three_star_peppy
+  content_id: 8561
+  title: 三星佩佩
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个穿戴三个随机星微的佩佩。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protect_peppy_entity: true
+    multi_emblem_anchor_count: 3
+  decision_notes: 开局携带3个随机星徽的佩佩，务必保护佩佩在场并围绕其3个羁绊拼凑多羁绊联动阵容。
+- rule_id: env_8586_childhood_workhorse
+  content_id: 8586
+  title: 青梅牛马
+  source_type: environment
+  category: cost_tier_and_star
+  impact_level: critical
+  official_description: 获得2个【实习生投影仪】。首次同时拥有2个3星1费角色时，获得1个【完美投影仪】。
+  override_patch:
+    target_level_override: 5
+    buy_exp_weight_mult: 0.75
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 45.0
+  behavior_flags:
+    target_three_star_1cost_count: 2
+    prefer_low_level_slow_roll: true
+  decision_notes: 开局送2个实习生投影仪，首次同时拥有2个3星1费角色奖励完美投影仪；前期压级追两个1费三星收益极高。
+- rule_id: env_8579_talent_reserve
+  content_id: 8579
+  title: 人才储备
+  source_type: environment
+  category: cost_tier_and_star
+  impact_level: critical
+  official_description: 开局补给替换为3个随机3费角色。3费角色升至2/3星时，获得11%/33%速度增幅、22%/66%伤害增幅。
+  override_patch:
+    target_level_override: 7
+    buy_exp_weight_mult: 1.05
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    3: 45.0
+  behavior_flags:
+    prefer_three_cost_carry: true
+    chase_three_star_cost_tiers:
+    - 3
+  decision_notes: 开局给3个3费角色且3费升2/3星获巨额攻速增伤，优先在7-8级围绕3费核心追三星。
+- rule_id: env_8577_power_surge
+  content_id: 8577
+  title: 战力飙升
+  source_type: environment
+  category: cost_tier_and_star
+  impact_level: medium
+  official_description: 获得1个随机2星2费角色，进入新节点时，这位角色永久获得随机属性加成。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    2: 20.0
+  behavior_flags:
+    protect_scaling_starter_unit: true
+    starter_unit_cost: 2
+  decision_notes: 开局获得每节点永久成长的2星2费角色，切勿轻易售卖或替换，优先围绕其羁绊连胜过渡。
+- rule_id: env_8576_power_boost
+  content_id: 8576
+  title: 战力提升
+  source_type: environment
+  category: cost_tier_and_star
+  impact_level: medium
+  official_description: 获得1个随机2星1费的输出角色，进入新节点时，这位角色永久获得随机属性加成。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 20.0
+  behavior_flags:
+    protect_scaling_starter_unit: true
+    starter_unit_cost: 1
+  decision_notes: 开局获得每节点永久成长的2星1费输出角色，锁定该输出位并优先追3星吃满成长收益。
+- rule_id: env_8567_talent_sinking
+  content_id: 8567
+  title: 人才下沉
+  source_type: environment
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 商店中有概率出现2星角色。
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 15.0
+    2: 20.0
+    3: 20.0
+  behavior_flags:
+    shop_rolls_two_star_units: true
+    prefer_active_reroll: true
+  decision_notes: 商店直接有概率刷出2星角色，大幅降低合成3星难度，中后期可提高刷店频率积极追3星。
+- rule_id: env_8553_talent_import
+  content_id: 8553
+  title: 人才引进
+  source_type: environment
+  category: cost_tier_and_star
+  impact_level: medium
+  official_description: 开局拥有1个随机4费角色。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 25.0
+  behavior_flags:
+    protect_early_four_cost: true
+  decision_notes: 开局即拥有1个4费角色，应保护该高费核心不被低分误卖并优先围绕其羁绊定阵。
+- rule_id: env_8580_evolution_algo
+  content_id: 8580
+  title: 进化算法
+  source_type: environment
+  category: board_and_positioning
+  impact_level: high
+  official_description: 进入新节点时，所有场上角色获得4%前后台强度和2%伤害减免，该效果可叠加。
+  override_patch:
+    combat_bidding_overrides:
+      disable_field_low_score_sell: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    field_units_stack_permanent_stats: true
+    avoid_frequent_board_churn: true
+  decision_notes: 每进入新节点场上全部角色永久叠加4%强度与2%减伤，应尽早定型核心阵容并禁止频繁低分换人。
+- rule_id: env_8572_blue_diamond_noble
+  content_id: 8572
+  title: 蓝钻贵族
+  source_type: environment
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 开局时拥有【蓝钻】和一个【简易武装箱】。
+  override_patch:
+    supply_priority_keywords:
+      红钻: 55.0
+      蓝钻: 50.0
+      星徽: 45.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    starting_diamond: blue
+  decision_notes: 开局拥有蓝钻与简易武装箱，补给阶段优先合成高价值星徽或钻类特权装。
+- rule_id: env_8571_red_diamond_noble
+  content_id: 8571
+  title: 红钻贵族
+  source_type: environment
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 开局时拥有【红钻】和一个【简易武装箱】。
+  override_patch:
+    supply_priority_keywords:
+      红钻: 65.0
+      蓝钻: 55.0
+      财富宝钻: 75.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    starting_diamond: red
+  decision_notes: 开局拥有红钻与简易武装箱，补给与合成优先冲刺财富宝钻（+1人口）或核心钻装。
+- rule_id: env_8562_careless_peppy
+  content_id: 8562
+  title: 粗星佩佩
+  source_type: environment
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得一个穿戴三个随机星微的佩佩，粗心的佩佩有时候会把星微落在你的物品栏。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protect_peppy_entity: true
+    periodic_emblem_drops: true
+    multi_emblem_anchor_count: 3
+  decision_notes: 3星徽佩佩且周期性掉落星徽到物品栏，务必保留物品栏空位、及时给主力穿戴星徽并动态拓展高阶羁绊。
+- rule_id: env_8555_accident_insurance
+  content_id: 8555
+  title: 人身意外险
+  source_type: environment
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 所有首领节点前都加入一个额外补给阶段。
+  override_patch:
+    supply_priority_keywords:
+      星徽: 45.0
+      进阶装备: 40.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    extra_supply_before_boss: true
+  decision_notes: 所有首领节点前额外增加补给阶段，整局装备与角色补给充足，可更注重合成核心神装。
+- rule_id: env_8554_surplus_budget
+  content_id: 8554
+  title: 过剩经费
+  source_type: environment
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 补给阶段中，角色会携带两件装备。
+  override_patch:
+    supply_priority_keywords:
+      进阶装备: 55.0
+      星徽: 55.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    supply_units_carry_two_items: true
+    high_equipment_density: true
+  decision_notes: 补给阶段角色携带两件装备，选秀/补给应大幅提高装备配方优先级，快速做出多套满装。
+- rule_id: env_8583_early_debut
+  content_id: 8583
+  title: 提前登场
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 主角光环选择环节提前至1-6和2-4节点。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protagonist_halo_nodes:
+    - 1-6
+    - 2-4
+  decision_notes: 主角光环选择提前至1-6和2-4，需在1-5前尽早确定核心主C方向以匹配光环。
+- rule_id: env_8575_silver_gold_prismatic
+  content_id: 8575
+  title: 银·金·彩
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 本局在固定节点进行投资策略选择时，左、中、右的选项分别为银金彩品质，并且投资策略刷新次数+2。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    strategy_modal_fixed_tiers:
+    - silver
+    - gold
+    - prismatic
+    extra_strategy_refreshes: 2
+  decision_notes: 固定策略选择左银中金右彩且刷新+2，策略三选一优先评估右侧棱彩位并善用额外刷新。
+- rule_id: env_8574_gift_of_fate
+  content_id: 8574
+  title: 命运礼物
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 立刻获得一个【惊喜盒】，倒计时12个节点后礼盒打开，战斗完胜后，倒计时额外减少1点。
+  override_patch:
+    buy_exp_weight_mult: 1.15
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    perfect_win_accelerates_countdown: true
+    winstreak_priority: true
+  decision_notes: 惊喜盒12节点倒计时，战斗完胜额外-1倒计时；前期拉战力追求完胜提早开盒拿高额资源。
+- rule_id: env_8573_hero_arrives
+  content_id: 8573
+  title: 英雄登场
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 获得1个2星5费角色，19个节点后才能将其上场。战斗完胜后，上场节点额外提前1点。
+  override_patch:
+    buy_exp_weight_mult: 1.15
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    locked_bench_five_cost: true
+    perfect_win_accelerates_countdown: true
+    winstreak_priority: true
+  decision_notes: 备战席锁定1个2星5费（19节点解锁，完胜-1），禁止误卖且前中期应尽量保完胜提早解锁5费大核。
+- rule_id: env_8565_severe_overheat
+  content_id: 8565
+  title: 经济严重过热
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 本局的全部奖励节点替换为超级次元扑满主题！超级次元扑满会掉落超多战利品！！但它们跑得超快！！！
+  override_patch:
+    buy_exp_weight_mult: 1.1
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reward_nodes_are_super_trotters: true
+    prioritize_burst_dps_for_reward_nodes: true
+  decision_notes: 所有奖励节点变为逃跑极快的超级次元扑满，切忌空城摆烂，奖励节点前必须拉满爆发输出与前排装。
+- rule_id: env_8563_war_frontier
+  content_id: 8563
+  title: 战争边疆
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 第三位面的所有战斗节点都替换为遭遇节点。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    plane3_all_encounters: true
+    safe_hp_floor_min: 40
+  decision_notes: 第三位面全部战斗变为可自选难度的遭遇节点，中后期需保留充足血量与战力按自身强度阶梯挑遭遇难度。
+- rule_id: env_8558_deep_well_arena
+  content_id: 8558
+  title: 深井角斗场
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: critical
+  official_description: 本局首次达成5连胜时，获得【财富宝钻】。
+  override_patch:
+    gold_floor_override: 20
+    buy_exp_weight_mult: 1.25
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    five_winstreak_grants_crown: true
+    winstreak_priority: true
+  decision_notes: 首次5连胜即奖励【财富宝钻】（+1人口），开局务必果断升人口合装备保5连胜，切勿贪50金断连胜。
+- rule_id: env_8557_overheat
+  content_id: 8557
+  title: 经济过热
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 本局的全部奖励节点替换为次元扑满主题，次元扑满会掉落更多战利品。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reward_nodes_are_trotters: true
+    prioritize_burst_dps_for_reward_nodes: true
+  decision_notes: 全部奖励节点变为次元扑满，奖励节点前保持合理输出战力以击杀全部扑满拿满战利品。
+- rule_id: strat_8518_emblem_set_shield
+  content_id: 8518
+  title: 守护星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【守护星徽】，和1个【真珠】，以及1个【生命之环】。
+  override_patch:
+    role_score_bonuses:
+      真珠: 25.0
+    supply_priority_keywords:
+      守护星徽: 60.0
+      生命之环: 35.0
+  bond_biases:
+    守护: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 守护
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【守护星徽】+【真珠】+【生命之环】，直接向【守护】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8517_emblem_set_heal
+  content_id: 8517
+  title: 治疗星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【治疗星徽】，和1个【灵砂】，以及1个【生命之环】。
+  override_patch:
+    role_score_bonuses:
+      灵砂: 25.0
+    supply_priority_keywords:
+      治疗星徽: 60.0
+      生命之环: 35.0
+  bond_biases:
+    治疗: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 治疗
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【治疗星徽】+【灵砂】+【生命之环】，直接向【治疗】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8516_emblem_set_energy
+  content_id: 8516
+  title: 能量星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【能量星徽】，和1个【绯英】以及1个【永动机】。
+  override_patch:
+    role_score_bonuses:
+      绯英: 25.0
+    supply_priority_keywords:
+      能量星徽: 60.0
+      永动机: 35.0
+  bond_biases:
+    能量: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 能量
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【能量星徽】+【绯英】+【永动机】，直接向【能量】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8515_emblem_set_counter
+  content_id: 8515
+  title: 反击星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【反击星徽】，和1个【云璃】，以及1个【高周波电锯】。
+  override_patch:
+    role_score_bonuses:
+      云璃: 25.0
+    supply_priority_keywords:
+      反击星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    反击: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 反击
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【反击星徽】+【云璃】+【高周波电锯】，直接向【反击】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8514_emblem_set_elation
+  content_id: 8514
+  title: 欢愉星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【欢愉星徽】，和1个【火花】，以及1个【高周波电锯】。
+  override_patch:
+    role_score_bonuses:
+      火花: 25.0
+    supply_priority_keywords:
+      欢愉星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    欢愉: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 欢愉
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【欢愉星徽】+【火花】+【高周波电锯】，直接向【欢愉】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8513_emblem_set_summon
+  content_id: 8513
+  title: 召唤星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【召唤星徽】，和1个【景元】，以及1个【高周波电锯】。出现位面
+  override_patch:
+    role_score_bonuses:
+      景元: 25.0
+    supply_priority_keywords:
+      召唤星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    召唤: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 召唤
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【召唤星徽】+【景元】+【高周波电锯】，直接向【召唤】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8512_emblem_set_break
+  content_id: 8512
+  title: 击破星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【击破星徽】，和1个【忘归人】，以及1个【虫洞掘进钻头】。
+  override_patch:
+    role_score_bonuses:
+      忘归人: 25.0
+    supply_priority_keywords:
+      击破星徽: 60.0
+      虫洞掘进钻头: 35.0
+  bond_biases:
+    击破: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 击破
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【击破星徽】+【忘归人】+【虫洞掘进钻头】，直接向【击破】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8511_emblem_set_combo
+  content_id: 8511
+  title: 连击星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【连击星徽】，和1个【那刻夏】，以及1个【高周波电锯】。
+  override_patch:
+    role_score_bonuses:
+      那刻夏: 25.0
+    supply_priority_keywords:
+      连击星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    连击: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 连击
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【连击星徽】+【那刻夏】+【高周波电锯】，直接向【连击】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8510_emblem_set_aoe
+  content_id: 8510
+  title: 群攻星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【群攻星徽】，和1个【瓦尔特】，以及1个【高周波电锯】。
+  override_patch:
+    role_score_bonuses:
+      瓦尔特: 25.0
+    supply_priority_keywords:
+      群攻星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    群攻: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 群攻
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【群攻星徽】+【瓦尔特】+【高周波电锯】，直接向【群攻】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8509_emblem_set_dot
+  content_id: 8509
+  title: 持续伤害星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【持续伤害星徽】，和1个【桂乃芬】，以及1个【星航履】。
+  override_patch:
+    role_score_bonuses:
+      桂乃芬: 25.0
+    supply_priority_keywords:
+      持续伤害星徽: 60.0
+      星航履: 35.0
+  bond_biases:
+    持续伤害: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 持续伤害
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【持续伤害星徽】+【桂乃芬】+【星航履】，直接向【持续伤害】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8508_emblem_set_followup
+  content_id: 8508
+  title: 追击星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【追击星徽】，和1个【托帕&账账】，以及1个【反卫星狙击枪】。
+  override_patch:
+    role_score_bonuses:
+      托帕&账账: 25.0
+    supply_priority_keywords:
+      追击星徽: 60.0
+      反卫星狙击枪: 35.0
+  bond_biases:
+    追击: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 追击
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【追击星徽】+【托帕&账账】+【反卫星狙击枪】，直接向【追击】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8507_emblem_set_hotel
+  content_id: 8507
+  title: 黄金大饭店星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【黄金大饭店星徽】，和1个【万敌】，以及1个【反重力皮靴】。
+  override_patch:
+    role_score_bonuses:
+      万敌: 25.0
+    supply_priority_keywords:
+      黄金大饭店星徽: 60.0
+      反重力皮靴: 35.0
+  bond_biases:
+    黄金大饭店: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 黄金大饭店
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【黄金大饭店星徽】+【万敌】+【反重力皮靴】，直接向【黄金大饭店】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8506_emblem_set_dreamweave
+  content_id: 8506
+  title: 梦境交织星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【梦境交织星徽】，和1个【黑天鹅】，以及1个【光速螺旋桨】。
+  override_patch:
+    role_score_bonuses:
+      黑天鹅: 25.0
+    supply_priority_keywords:
+      梦境交织星徽: 60.0
+      光速螺旋桨: 35.0
+  bond_biases:
+    梦境交织: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 梦境交织
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【梦境交织星徽】+【黑天鹅】+【光速螺旋桨】，直接向【梦境交织】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8505_emblem_set_little_giant
+  content_id: 8505
+  title: 小小巨人星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【小小巨人星徽】，和1个【刻律德拉】，以及1个【信心注入器】。
+  override_patch:
+    role_score_bonuses:
+      刻律德菈: 25.0
+    supply_priority_keywords:
+      小小巨人星徽: 60.0
+      信心注入器: 35.0
+  bond_biases:
+    小小巨人: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 小小巨人
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【小小巨人星徽】+【刻律德菈】+【信心注入器】，直接向【小小巨人】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8504_emblem_set_stellaron_hunter
+  content_id: 8504
+  title: 星核猎手星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【星核猎手星徽】，和1个【流萤】，以及1个【虫洞掘进钻头】。
+  override_patch:
+    role_score_bonuses:
+      流萤: 25.0
+    supply_priority_keywords:
+      星核猎手星徽: 60.0
+      虫洞掘进钻头: 35.0
+  bond_biases:
+    星核猎手: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 星核猎手
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【星核猎手星徽】+【流萤】+【虫洞掘进钻头】，直接向【星核猎手】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8503_emblem_set_express
+  content_id: 8503
+  title: 开拓银轨星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【开拓银轨星徽】，和1个【瓦尔特】，以及1个【高周波电锯】。
+  override_patch:
+    role_score_bonuses:
+      瓦尔特: 25.0
+    supply_priority_keywords:
+      开拓银轨星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    开拓银轨: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 开拓银轨
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【开拓银轨星徽】+【瓦尔特】+【高周波电锯】，直接向【开拓银轨】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8502_emblem_set_traveler
+  content_id: 8502
+  title: 星间旅人星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【星间旅人星徽】，和1个【忘归人】，以及1个【虫洞掘进钻头】。
+  override_patch:
+    role_score_bonuses:
+      忘归人: 25.0
+    supply_priority_keywords:
+      星间旅人星徽: 60.0
+      虫洞掘进钻头: 35.0
+  bond_biases:
+    星间旅人: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 星间旅人
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【星间旅人星徽】+【忘归人】+【虫洞掘进钻头】，直接向【星间旅人】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8501_emblem_set_moon
+  content_id: 8501
+  title: 幻月游戏星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【幻月游戏星徽】，和1个【火花】，以及1个【高周波电锯】。
+  override_patch:
+    role_score_bonuses:
+      火花: 25.0
+    supply_priority_keywords:
+      幻月游戏星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    幻月游戏: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 幻月游戏
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【幻月游戏星徽】+【火花】+【高周波电锯】，直接向【幻月游戏】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8500_emblem_set_chimera
+  content_id: 8500
+  title: 奇兽花园星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【奇兽花园星徽】，和1个【那刻夏】，以及1个【高周波电锯】。
+  override_patch:
+    role_score_bonuses:
+      那刻夏: 25.0
+    supply_priority_keywords:
+      奇兽花园星徽: 60.0
+      高周波电锯: 35.0
+  bond_biases:
+    奇兽花园: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 奇兽花园
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【奇兽花园星徽】+【那刻夏】+【高周波电锯】，直接向【奇兽花园】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8499_emblem_set_xianzhou
+  content_id: 8499
+  title: 仙舟舰队星徽套组
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【仙舟舰队星徽】，和1个【桂乃芬】，以及1个【星航履】。
+  override_patch:
+    role_score_bonuses:
+      桂乃芬: 25.0
+    supply_priority_keywords:
+      仙舟舰队星徽: 60.0
+      星航履: 35.0
+  bond_biases:
+    仙舟舰队: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 仙舟舰队
+    emblem_bundle_granted: true
+  decision_notes: 棱彩套组直给【仙舟舰队星徽】+【桂乃芬】+【星航履】，直接向【仙舟舰队】大羁绊定阵并及时佩戴星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8378_emblem_shield
+  content_id: 8378
+  title: 守护星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【守护星徽】，和1个【真珠】。
+  override_patch:
+    role_score_bonuses:
+      真珠: 20.0
+    supply_priority_keywords:
+      守护星徽: 55.0
+  bond_biases:
+    守护: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 守护
+    emblem_granted: true
+  decision_notes: 金色策略直给【守护星徽】与【真珠】，强化【守护】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8377_emblem_heal
+  content_id: 8377
+  title: 治疗星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【治疗星徽】，和1个【灵砂】。
+  override_patch:
+    role_score_bonuses:
+      灵砂: 20.0
+    supply_priority_keywords:
+      治疗星徽: 55.0
+  bond_biases:
+    治疗: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 治疗
+    emblem_granted: true
+  decision_notes: 金色策略直给【治疗星徽】与【灵砂】，强化【治疗】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8376_emblem_energy
+  content_id: 8376
+  title: 能量星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【能量星徽】，和1个【绯英】。
+  override_patch:
+    role_score_bonuses:
+      绯英: 20.0
+    supply_priority_keywords:
+      能量星徽: 55.0
+  bond_biases:
+    能量: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 能量
+    emblem_granted: true
+  decision_notes: 金色策略直给【能量星徽】与【绯英】，强化【能量】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8375_emblem_counter
+  content_id: 8375
+  title: 反击星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【反击星徽】，和1个【云璃】。
+  override_patch:
+    role_score_bonuses:
+      云璃: 20.0
+    supply_priority_keywords:
+      反击星徽: 55.0
+  bond_biases:
+    反击: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 反击
+    emblem_granted: true
+  decision_notes: 金色策略直给【反击星徽】与【云璃】，强化【反击】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8374_emblem_elation
+  content_id: 8374
+  title: 欢愉星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【欢愉星徽】，和1个【火花】。
+  override_patch:
+    role_score_bonuses:
+      火花: 20.0
+    supply_priority_keywords:
+      欢愉星徽: 55.0
+  bond_biases:
+    欢愉: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 欢愉
+    emblem_granted: true
+  decision_notes: 金色策略直给【欢愉星徽】与【火花】，强化【欢愉】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8373_emblem_summon
+  content_id: 8373
+  title: 召唤星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【召唤星徽】，和1个【景元】。
+  override_patch:
+    role_score_bonuses:
+      景元: 20.0
+    supply_priority_keywords:
+      召唤星徽: 55.0
+  bond_biases:
+    召唤: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 召唤
+    emblem_granted: true
+  decision_notes: 金色策略直给【召唤星徽】与【景元】，强化【召唤】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8372_emblem_break
+  content_id: 8372
+  title: 击破星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【击破星徽】，和1个【忘归人】。
+  override_patch:
+    role_score_bonuses:
+      忘归人: 20.0
+    supply_priority_keywords:
+      击破星徽: 55.0
+  bond_biases:
+    击破: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 击破
+    emblem_granted: true
+  decision_notes: 金色策略直给【击破星徽】与【忘归人】，强化【击破】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8371_emblem_combo
+  content_id: 8371
+  title: 连击星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【连击星徽】，和1个【那刻夏】。
+  override_patch:
+    role_score_bonuses:
+      那刻夏: 20.0
+    supply_priority_keywords:
+      连击星徽: 55.0
+  bond_biases:
+    连击: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 连击
+    emblem_granted: true
+  decision_notes: 金色策略直给【连击星徽】与【那刻夏】，强化【连击】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8370_emblem_aoe
+  content_id: 8370
+  title: 群攻星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【群攻星徽】，和1个【瓦尔特】。
+  override_patch:
+    role_score_bonuses:
+      瓦尔特: 20.0
+    supply_priority_keywords:
+      群攻星徽: 55.0
+  bond_biases:
+    群攻: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 群攻
+    emblem_granted: true
+  decision_notes: 金色策略直给【群攻星徽】与【瓦尔特】，强化【群攻】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8369_emblem_dot
+  content_id: 8369
+  title: 持续伤害星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【持续伤害星徽】，和1个【桂乃芬】。
+  override_patch:
+    role_score_bonuses:
+      桂乃芬: 20.0
+    supply_priority_keywords:
+      持续伤害星徽: 55.0
+  bond_biases:
+    持续伤害: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 持续伤害
+    emblem_granted: true
+  decision_notes: 金色策略直给【持续伤害星徽】与【桂乃芬】，强化【持续伤害】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8368_emblem_followup
+  content_id: 8368
+  title: 追击星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【追击星徽】，和1个【托帕&账账】。
+  override_patch:
+    role_score_bonuses:
+      托帕&账账: 20.0
+    supply_priority_keywords:
+      追击星徽: 55.0
+  bond_biases:
+    追击: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 追击
+    emblem_granted: true
+  decision_notes: 金色策略直给【追击星徽】与【托帕&账账】，强化【追击】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8367_emblem_hotel
+  content_id: 8367
+  title: 黄金大饭店星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【黄金大饭店星徽】，和1个【万敌】。
+  override_patch:
+    role_score_bonuses:
+      万敌: 20.0
+    supply_priority_keywords:
+      黄金大饭店星徽: 55.0
+  bond_biases:
+    黄金大饭店: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 黄金大饭店
+    emblem_granted: true
+  decision_notes: 金色策略直给【黄金大饭店星徽】与【万敌】，强化【黄金大饭店】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8366_emblem_dreamweave
+  content_id: 8366
+  title: 梦境交织星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【梦境交织星徽】，和1个【黑天鹅】。
+  override_patch:
+    role_score_bonuses:
+      黑天鹅: 20.0
+    supply_priority_keywords:
+      梦境交织星徽: 55.0
+  bond_biases:
+    梦境交织: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 梦境交织
+    emblem_granted: true
+  decision_notes: 金色策略直给【梦境交织星徽】与【黑天鹅】，强化【梦境交织】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8365_emblem_little_giant
+  content_id: 8365
+  title: 小小巨人星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【小小巨人星徽】，和1个【刻律德菈】。
+  override_patch:
+    role_score_bonuses:
+      刻律德菈: 20.0
+    supply_priority_keywords:
+      小小巨人星徽: 55.0
+  bond_biases:
+    小小巨人: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 小小巨人
+    emblem_granted: true
+  decision_notes: 金色策略直给【小小巨人星徽】与【刻律德菈】，强化【小小巨人】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8364_emblem_stellaron_hunter
+  content_id: 8364
+  title: 星核猎手星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【星核猎手星徽】，和1个【流萤】。
+  override_patch:
+    role_score_bonuses:
+      流萤: 20.0
+    supply_priority_keywords:
+      星核猎手星徽: 55.0
+  bond_biases:
+    星核猎手: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 星核猎手
+    emblem_granted: true
+  decision_notes: 金色策略直给【星核猎手星徽】与【流萤】，强化【星核猎手】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8363_emblem_express
+  content_id: 8363
+  title: 开拓银轨星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【开拓银轨星徽】，和1个【瓦尔特】。
+  override_patch:
+    role_score_bonuses:
+      瓦尔特: 20.0
+    supply_priority_keywords:
+      开拓银轨星徽: 55.0
+  bond_biases:
+    开拓银轨: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 开拓银轨
+    emblem_granted: true
+  decision_notes: 金色策略直给【开拓银轨星徽】与【瓦尔特】，强化【开拓银轨】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8362_emblem_traveler
+  content_id: 8362
+  title: 星间旅人星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【星间旅人星徽】，和1个【忘归人】。
+  override_patch:
+    role_score_bonuses:
+      忘归人: 20.0
+    supply_priority_keywords:
+      星间旅人星徽: 55.0
+  bond_biases:
+    星间旅人: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 星间旅人
+    emblem_granted: true
+  decision_notes: 金色策略直给【星间旅人星徽】与【忘归人】，强化【星间旅人】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8361_emblem_moon
+  content_id: 8361
+  title: 幻月游戏星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【幻月游戏星徽】，和1个【火花】。
+  override_patch:
+    role_score_bonuses:
+      火花: 20.0
+    supply_priority_keywords:
+      幻月游戏星徽: 55.0
+  bond_biases:
+    幻月游戏: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 幻月游戏
+    emblem_granted: true
+  decision_notes: 金色策略直给【幻月游戏星徽】与【火花】，强化【幻月游戏】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8360_emblem_chimera
+  content_id: 8360
+  title: 奇兽花园星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【奇兽花园星徽】，和1个【那刻夏】。
+  override_patch:
+    role_score_bonuses:
+      那刻夏: 20.0
+    supply_priority_keywords:
+      奇兽花园星徽: 55.0
+  bond_biases:
+    奇兽花园: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 奇兽花园
+    emblem_granted: true
+  decision_notes: 金色策略直给【奇兽花园星徽】与【那刻夏】，强化【奇兽花园】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8359_emblem_xianzhou
+  content_id: 8359
+  title: 仙舟舰队星徽
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【仙舟舰队星徽】，和1个【桂乃芬】。
+  override_patch:
+    role_score_bonuses:
+      桂乃芬: 20.0
+    supply_priority_keywords:
+      仙舟舰队星徽: 55.0
+  bond_biases:
+    仙舟舰队: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 仙舟舰队
+    emblem_granted: true
+  decision_notes: 金色策略直给【仙舟舰队星徽】与【桂乃芬】，强化【仙舟舰队】体系成型速度并提高体系角色抓取权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8543_shared_elation
+  content_id: 8543
+  title: 独乐乐不如众乐乐
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 阿哈装备可以由角色穿戴，这些装备的售价提高2金币。获得3个随机欢愉角色。
+  override_patch:
+    role_score_bonuses:
+      星神★阿哈: 35.0
+  bond_biases:
+    欢愉: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 欢愉
+    aha_items_equippable: true
+    aha_item_sell_bonus_gold: 2
+  decision_notes: 阿哈装备可给角色穿戴且售价+2金并送3欢愉角色，直接围绕【欢愉】体系建队并充分利用阿哈装备。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8542_network_ascension
+  content_id: 8542
+  title: 人脉进阶
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个随机星徽。在一场战斗中激活2个非独立羁绊后，获得一份奖励。此后，每次达成目标，下一次领取奖励所需激活的羁绊数量增加，奖励也更加丰厚。当前激活数量/下层奖励所需：0/1
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_wide_synergies: true
+    reward_scales_with_active_bonds: true
+  decision_notes: 单场激活越来越多非独立羁绊即可领取递增奖励，应多拼小羁绊与双羁绊挂件刷满阶段奖励。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8540_network_plus
+  content_id: 8540
+  title: 人脉网络+
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: medium
+  official_description: 获得3个随机星徽、1个【冶金炉】和4金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_emblem_synergy_pivot: true
+    random_emblems_granted: 3
+  decision_notes: 获得3个随机星徽与冶金炉，应立刻盘点星徽组合重构主副大羁绊方向。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8539_network
+  content_id: 8539
+  title: 人脉网络
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: medium
+  official_description: 获得3个随机星徽和4金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_emblem_synergy_pivot: true
+    random_emblems_granted: 3
+  decision_notes: 获得3个随机星徽，应顺应星徽组合快速转阵冲刺高阶羁绊。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8526_diversified_team
+  content_id: 8526
+  title: 多元化团队
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: critical
+  official_description: 获得2个【财富宝钻】，你的羁绊最多只能激活到4人口对应的效果。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.2
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 20.0
+    5: 35.0
+  behavior_flags:
+    bond_cap_units: 4
+    prefer_wide_synergies: true
+    avoid_vertical_bond_above_4: true
+  decision_notes: 硬约束：获得2个财富宝钻但所有羁绊上限锁死在4人口！严禁强追6/8/10纵向大羁绊，必须转高费多拼凑阵容。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8445_peppy_arrives
+  content_id: 8445
+  title: 佩佩驾到
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个携带着3个永久附着星徽的【佩佩】。获得8金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protect_peppy_entity: true
+    multi_emblem_anchor_count: 3
+  decision_notes: 获得携带3个永久星徽的佩佩，务必保护佩佩在场并以其3星徽为核心凑多羁绊。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8409_never_underestimate_bonds
+  content_id: 8409
+  title: 不要小看我们的羁绊
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: critical
+  official_description: 当你激活8个羁绊并完成一场战斗后，进入节点时获得5个随机星徽。
+  override_patch:
+    buy_exp_weight_mult: 1.25
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    synergy_quest_target_count: 8
+    prefer_wide_synergies: true
+  decision_notes: 核心任务：凑出8个已激活羁绊并完成1场战斗即可获5个随机星徽！应积极升人口并临时拼凑多羁绊完成任务。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8394_power_of_bonds
+  content_id: 8394
+  title: 羁绊的力量
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 每有一个已激活的非独立羁绊，小队就会获得5%伤害增幅和3%伤害减免。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_wide_synergies: true
+  decision_notes: 每激活1个非独立羁绊全队+5%增伤与+3%减伤，布阵优先多开羁绊数量而非单堆无羁绊白板。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8339_team_power_silver
+  content_id: 8339
+  title: 团队力量·银
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: medium
+  official_description: 每有一个已激活的非独立羁绊，小队就会获得3%前/后台强度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_wide_synergies: true
+  decision_notes: 每激活1个非独立羁绊全队+3%前后台强度，优先补齐副羁绊挂件。
+  rarity: 银色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8266_team_power_gold
+  content_id: 8266
+  title: 团队力量·金
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 每有一个已激活的羁绊，小队就会获得6%前/后台强度和4%生命增幅。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_wide_synergies: true
+  decision_notes: 每激活1个羁绊全队+6%前后台强度与+4%生命，高收益鼓励多开羁绊拼多多体系。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8257_lone_wolf
+  content_id: 8257
+  title: 独狼
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: critical
+  official_description: 若角色不具有已激活的非独立羁绊，使其获得120%前/后台强度和36%伤害减免。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 25.0
+    5: 40.0
+  behavior_flags:
+    zero_synergy_solo_carry: true
+    avoid_non_unique_synergies: true
+  decision_notes: 反羁绊核心机制：不激活非独立羁绊的角色获+120%前后台强度与36%减伤！优先混搭单卡强力高费与独立羁绊，故意拆散主羁绊。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8254_aha_delighted
+  content_id: 8254
+  title: 阿哈大悦
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 【欢愉】羁绊激活时，阿哈获得40%伤害增幅。将阿哈的装备模板替换为N选1模板。获得1个【简易武装箱】。
+  override_patch:
+    preferred_roles:
+    - 星神★阿哈
+    role_score_bonuses:
+      星神★阿哈: 40.0
+  bond_biases:
+    欢愉: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 欢愉
+    aha_n_choose_1_equipment: true
+  decision_notes: 强化【欢愉】体系核心阿哈（+40%增伤+N选1装备模板），优先激活欢愉并抓取星神★阿哈。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8253_stronger_each_hit
+  content_id: 8253
+  title: 愈挫愈烈
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 【反击王】每受到1次攻击，反伤倍率提高5%，持续至战斗结束，可叠加99层。
+  override_patch: {}
+  bond_biases:
+    反击: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 反击
+  decision_notes: 【反击王】受击叠反伤倍率至99层，强烈锁定【反击】体系并强化前排承伤续航。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8252_partner_mobilization
+  content_id: 8252
+  title: 伙伴总动员
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个可爱的佩佩，你的小队中每有1个非角色成员，【召唤】羁绊的【召唤力】提高1点。获得12经验。
+  override_patch: {}
+  bond_biases:
+    召唤: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 召唤
+    protect_peppy_entity: true
+    prefer_non_character_allies: true
+  decision_notes: 送佩佩且每个非角色成员提升【召唤力】+1，围绕【召唤】建队并保留佩佩等非角色单位。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8251_encore_ult
+  content_id: 8251
+  title: 终结加演
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 【能量】羁绊的激活终结技效果可额外触发1次。获得【光能电池】和5金币。
+  override_patch:
+    supply_priority_keywords:
+      光能电池: 45.0
+      永动机: 45.0
+  bond_biases:
+    能量: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 能量
+  decision_notes: 【能量】羁绊终结技效果额外触发1次，强力锁向【能量】大羁绊并优先回能装。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8250_full_speed_trailblaze_plus
+  content_id: 8250
+  title: 全速开拓+
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 现在以及每个位面开始时，获得80【开拓力】，列车造成240%原伤害。
+  override_patch: {}
+  bond_biases:
+    开拓银轨: 45.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 开拓银轨
+  decision_notes: 每位面送80开拓力且列车240%伤害，强力锁定【开拓银轨】主羁绊。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8249_full_speed_trailblaze
+  content_id: 8249
+  title: 全速开拓
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 现在以及每个位面开始时，获得60【开拓力】，列车造成200%原伤害。
+  override_patch: {}
+  bond_biases:
+    开拓银轨: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 开拓银轨
+  decision_notes: 每位面送60开拓力且列车200%伤害，强烈偏向【开拓银轨】主羁绊。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8248_moon_assembly
+  content_id: 8248
+  title: 幻月集结
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: critical
+  official_description: 获得【幻月游戏】一半的成员，进入3个新节点后，获得另一半成员和【简易武装箱】。
+  override_patch: {}
+  bond_biases:
+    幻月游戏: 55.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 幻月游戏
+    keep_bench_slots_for_roster_drop: 3
+  decision_notes: 直接分两批送齐全部【幻月游戏】成员，几乎必转【幻月游戏】体系且3节点后需预留备战空位。
+  rarity: 金色
+  source_planes: 位面[2].位面[3]
+- rule_id: strat_8247_fleet_refit
+  content_id: 8247
+  title: 舰装焕新
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 【仙舟舰队】有50%概率将简易装备临时升级为特权装备，获得1个【简易武装箱】.
+  override_patch: {}
+  bond_biases:
+    仙舟舰队: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 仙舟舰队
+    prefer_simple_items_on_bond_units: true
+  decision_notes: 【仙舟舰队】50%概率将简易装备临时升为特权装备，偏向【仙舟舰队】并可给体系单位分散穿戴单件简易散件。
+  rarity: 金色
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8246_chimera_growth
+  content_id: 8246
+  title: 奇美成长记
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 商店升级时，获得2点【奇美能量】和6金币。获得1个【那刻夏】和1个【奇美拉投影仪】.
+  override_patch:
+    role_score_bonuses:
+      那刻夏: 25.0
+    buy_exp_weight_mult: 1.3
+  bond_biases:
+    奇兽花园: 40.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 奇兽花园
+    level_up_grants_chimera_and_gold: true
+  decision_notes: 商店升级即送2奇美能量+6金币并赠那刻夏与奇美拉投影仪，绑定【奇兽花园】并显著提高升人口频率。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8494_equipment_liquidation_plus
+  content_id: 8494
+  title: 装备变现+
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: high
+  official_description: '可以出售装备。立刻获得3个【简易武装箱】，每个位面开始时，获得1个随机简易装备。
+
+    可出售简易装备、进阶装备、特权装备、星徽和财富宝钻。'
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    allow_equipment_selling: true
+  decision_notes: 解锁装备出售变现（含散件/进阶/特权/星徽/宝钻），多余无用装备可及时售卖换取关键利息或D牌资金。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8493_equipment_liquidation
+  content_id: 8493
+  title: 装备变现
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: high
+  official_description: '可以出售装备。立刻获得2个【简易武装箱】，每个位面开始时，获得1个随机简易装备。
+
+    可出售简易装备、进阶装备、特权装备、星徽和财富宝钻。'
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    allow_equipment_selling: true
+  decision_notes: 解锁装备出售变现，冗余装备可折现冲刺利息门槛或关键人口。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8489_tanuki_finance
+  content_id: 8489
+  title: 狸财经狸
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: high
+  official_description: '获得1个【狸狸】，它带着初始资金20【金币】来帮你理财，每回合获得利息+2金币。当你的金币少于20时，从狸狸那里取出10金币存款。进入第三位面首领节点时，取出所有存款。
+
+    一个月内花光十个亿，你就可以继承狸的财产！。'
+  override_patch:
+    gold_floor_override: 20
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protect_tanuki_entity: true
+    min_gold_to_avoid_withdrawal: 20
+  decision_notes: 狸狸初始20金每回合复利+2金，若自身金币<20会被迫取款；保持自身金币>=20让狸狸复利滚到三位面首领取出。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8487_unequal_exchange
+  content_id: 8487
+  title: 不等价交换
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 交换你的小队生命值和金币。
+  override_patch:
+    gold_floor_override: 20
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    hp_gold_swapped: true
+    hp_survival_priority_threshold: 40
+  decision_notes: 小队生命值与金币互换！若交换后高金低血必须立刻放弃存息全速提战力保命；若低金高血则稳健重建经济。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[21,位面[3]
+- rule_id: strat_8486_loot_and_extract
+  content_id: 8486
+  title: 搜打撤
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 每当你进入新节点时，获得1次免费刷新。通关下一个首领节点后，获得等同于场上和备战席所有角色价值的金币。
+  override_patch:
+    combat_bidding_overrides:
+      disable_field_low_score_sell: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    free_refresh_every_node: 1
+    boss_payout_equals_roster_value: true
+    hoard_high_value_units_until_boss: true
+  decision_notes: 每节点送1次免费刷新，通关下个首领后返还场上+备战席全部角色等值金币！打完下个首领前尽量把余钱换成高费卡塞满备战席套利。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8481_ipc_insurance
+  content_id: 8481
+  title: 星际和平保险
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: high
+  official_description: 获得等同于你已损失生命数量的金币。战斗后恢复10点小队生命值。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    post_combat_hp_heal: 10
+    safe_hp_floor_delta: -10
+  decision_notes: 已损生命转金币且每次战斗后回10血，续航极强，可适当降低安全血线以更贪经济与升人口。
+  rarity: 棱彩
+  source_planes: 位面[3]
+- rule_id: strat_8474_resolution_entertainment_planet
+  content_id: 8474
+  title: 决议：娱乐星球
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 你受到的伤害加倍，进入战斗时，若拥有180枚金币，将本局游戏剩余的非首领节点替换为奖励节点。获得50金币。
+  override_patch:
+    gold_floor_override: 180
+    buy_exp_weight_mult: 0.4
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    gold_milestone_target: 180
+    non_interest_gold_target: 180
+    double_damage_taken: true
+    safe_hp_floor_min: 50
+  decision_notes: 终极攒钱局：开局+50金但承伤翻倍，凑满180金进战即把剩余非首领节点全变奖励节点！高血量下全力憋钱冲180金，低血量需防暴毙。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8460_ample_capital_plus
+  content_id: 8460
+  title: 本金充裕+
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 获得45金币。每次进入新节点时，若拥有超过50金币，每额外10金币就会获得1次免费刷新(最多3次)。
+  override_patch:
+    gold_floor_override: 80
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    non_interest_gold_target: 80
+    surplus_gold_free_refreshes_cap: 3
+  decision_notes: 超过50金后每多10金每节点送1次免费刷新（最多3次，80金吃满），将经济保底线抬升至80金币！
+  rarity: 棱彩
+  source_planes: 位面[3]
+- rule_id: strat_8459_ample_capital
+  content_id: 8459
+  title: 本金充裕
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 获得26金币。每次进入新节点时，若拥有超过50金币，每额外10金币就会获得1次免费刷新(最多3次）。
+  override_patch:
+    gold_floor_override: 80
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    non_interest_gold_target: 80
+    surplus_gold_free_refreshes_cap: 3
+  decision_notes: 超过50金后每多10金每节点送1次免费刷新（80金吃满3次），将保底线抬升至80金币。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8458_buyout_system
+  content_id: 8458
+  title: 买断制
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 你不再获得利息。即刻获得15金币。每次进入新节点时，获得4经验。
+  override_patch:
+    interest_cap_override: 0
+    gold_floor_override: 0
+    buy_exp_weight_mult: 1.3
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    no_interest: true
+    passive_exp_per_node: 4
+  decision_notes: 硬规则：不再获得任何利息且每节点送4经验！严禁存钱吃息，每回合把多余金币全部转化为人口与场上即时战力。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8457_interest_rate_hike
+  content_id: 8457
+  title: 利息上调
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 获得25金币。你的最大利息提升至10金币。
+  override_patch:
+    interest_cap_override: 100
+    gold_floor_override: 100
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    interest_cap_gold: 100
+  decision_notes: 最大利息升至10金（对应100金币档），前期在安全血量下全力储蓄至100金吃满每回合10金高额复利。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8451_open_source_and_thrift
+  content_id: 8451
+  title: 开源节流
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 获得10金币，利息上限提升至9。进入新节点时，如果上个节点你没有花费金币，则可获得最大利息的金币数。
+  override_patch:
+    interest_cap_override: 90
+    gold_floor_override: 90
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    interest_cap_gold: 90
+    zero_spend_turn_reward: max_interest_9g
+  decision_notes: 利息上限升至9金，且若上节点未花费金币直接领满9金最大利息！非关键回合严格执行零消费空过白嫖9金。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8426_overissued_currency
+  content_id: 8426
+  title: 超发货币
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 失去你现在所有的金币，并在5个节点后，获得该金币数+70的总金币。
+  override_patch:
+    gold_floor_override: 0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    gold_locked_for_nodes: 5
+    delayed_gold_windfall: 70
+  decision_notes: 当前金币清零并于5节点后返还原金币+70金，未来5节点依靠既有战力稳血度过，返款后直接起飞拉人口搜卡。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8399_regular_welfare
+  content_id: 8399
+  title: 定期福利
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 立刻获得4个金币，并且在每次进入新节点时，获得2金币。
+  override_patch:
+    buy_exp_weight_mult: 1.1
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    passive_gold_per_node: 2
+  decision_notes: 每进入新节点稳定+2金币，可持续加快吃满利息与升级人口的运营曲线。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8332_insurance
+  content_id: 8332
+  title: 保险
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 每损失20点小队生命值，获得5金币和1个随机简易装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    hp_loss_compensation_step: 20
+    safe_hp_floor_delta: -5
+  decision_notes: 每损失20血返5金+1简易装备，降低了连败/卖血过渡的惩罚成本。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8282_final_payment
+  content_id: 8282
+  title: 尾款交付
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 进入最后一个补给阶段后，获得30金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    final_supply_gold_bonus: 30
+  decision_notes: 进入最后一次补给后必得30金币，中后期D牌与拉人口不必过度畏缩保留余钱。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8281_deposit_return
+  content_id: 8281
+  title: 存款回报
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: critical
+  official_description: 每次进入新节点时，如果在上个节点没有花费金币，则获得2次免费刷新。
+  override_patch:
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    zero_spend_turn_reward: free_refreshes_2
+  decision_notes: 上节点零消费则下节点白送2次免费刷新（等价4金），过渡回合尽量忍住不花钱以触发零消费红利。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8480_scale_control
+  content_id: 8480
+  title: 控制规模
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 最大等级变为7级，获得【财富宝钻】和32金币。
+  override_patch:
+    target_level_override: 7
+    suppress_reroll_below_target: false
+    buy_exp_weight_mult: 0.5
+  bond_biases: {}
+  cost_tier_bonuses:
+    2: 25.0
+    3: 35.0
+  behavior_flags:
+    max_level_cap: 7
+    prefer_active_reroll: true
+  decision_notes: 硬上限：最大等级锁死7级并送财富宝钻+32金！升到7级后彻底禁用买经验，全部经济投入追2/3费三星阵容。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8469_struggle_protocol
+  content_id: 8469
+  title: 奋斗协议
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 购买经验值消耗6点小队生命值而非金币。首领战斗结束时回复50点小队生命值。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.6
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    buy_exp_costs_hp: 6
+    buy_exp_hp_min_safe: 28
+    boss_heal_hp: 50
+  decision_notes: 买经验改为消耗6点生命而非金币且首领战后回50血！高血量时可免费卖血狂拉9人口并留住全额金币吃利息，低血量(<28)强制停手防暴毙。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8468_efficient_decision
+  content_id: 8468
+  title: 高效决策
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 获得9999次免费刷新，但是只持续50s。持续时间结束时，移除你所有的免费刷新。
+  override_patch:
+    reroll_cost_override: 0
+    suppress_reroll_below_target: false
+    buy_exp_weight_mult: 0.2
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    timed_infinite_free_refreshes_sec: 50
+    prefer_active_reroll: true
+    consume_free_refreshes_first: true
+  decision_notes: 限时50秒9999次免费刷新！立刻暂停买经验，在50秒内高速连续刷店搜满核心高星卡牌。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8467_gold_digger
+  content_id: 8467
+  title: 淘金客
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 你每次消耗金币刷新商店，都会获得2经验值。
+  override_patch:
+    suppress_reroll_below_target: false
+    buy_exp_weight_mult: 0.65
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    paid_reroll_grants_exp: 2
+    prefer_active_reroll: true
+  decision_notes: 每次花钱刷新附赠2点经验，刷店兼具提质量与升人口双重收益，大幅提高主动刷店占比并降低纯买经验权重。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8464_promotion_slot
+  content_id: 8464
+  title: 晋升名额
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 购买经验时，使商店中的一个随机角色变为高1费的另一个随机角色。
+  override_patch:
+    buy_exp_weight_mult: 1.35
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    buy_exp_upgrades_shop_card: true
+  decision_notes: 每次买经验都会把商店1张随机牌升1费，优先先买经验再检查商店抓提前刷出的高费核心。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8461_rising_step_by_step
+  content_id: 8461
+  title: 节节高升
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 在你每次升级时获得1个2星角色和1金币。这个角色的费用是你的等级减4（最小值：1费）。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.5
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    level_up_grants_two_star_unit: true
+    keep_bench_slot_before_levelup: 1
+  decision_notes: 每次升级赠送1个(等级-4)费的2星角色+1金（8级送2星4费、9级送2星5费），全力速升人口并在升级前留空备战格。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8453_probabilistic_event
+  content_id: 8453
+  title: 概率事件
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 刷新时有50%概率获得一次免费刷新。
+  override_patch:
+    reroll_cost_override: 1
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reroll_free_proc_chance: 0.5
+    prefer_active_reroll: true
+  decision_notes: 刷新50%概率返1次免费刷新，期望刷店成本减半至约1金，显著利好赌狗与中后期大搜追星。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8452_corporate_spy
+  content_id: 8452
+  title: 商业间谍
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 购买经验的花费减1，升级时刷新商店，并偷取其中最贵的3个角色。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.75
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    buy_exp_cost_discount: 1
+    level_up_steals_top3_shop_units: true
+    keep_bench_slot_before_levelup: 3
+  decision_notes: 买经验费用-1且每次升级刷新商店并白拿最贵的3个角色！极度强力速升引擎，升级前务必留出3个备战席空位。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8439_hands_off_keyboard
+  content_id: 8439
+  title: 双手狸开键盘！
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 获得【Gemi狸】，它会帮你进行商店和战斗操作！进入新节点时，它会免费刷新商店2次，自动购买你场上拥有的角色。每买到1个角色，【Gemi狸】还会使我方全体获得1%幸运一击率。当前提高次数:0
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    auto_shop_helper_active: true
+    keep_core_units_fielded_for_autobuy: true
+    keep_bench_slot_for_autobuy: 2
+  decision_notes: Gemi狸每节点免费刷2次并自动买下场上已有角色且叠幸运一击，确保场上只留想追星的核心角色并留足买牌余钱与备战位。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8422_mass_layoff
+  content_id: 8422
+  title: 大裁员
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 出售场上和备战席的所有角色，获得双倍价格的金币。获得9次免费刷新。
+  override_patch:
+    reroll_cost_override: 0
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    board_wiped_rebuild_immediately: true
+    free_refreshes_granted: 9
+    consume_free_refreshes_first: true
+  decision_notes: 全场与备战席双倍售价清空并送9次免费刷新，必须当回合立刻用完免费刷新重建完整战斗阵容防掉血。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8420_market_chaos
+  content_id: 8420
+  title: 市场混乱
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 在奖励节点的备战阶段，你的商店每4秒进行一次强制刷新，持续7次。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reward_node_auto_refresh_4s: true
+    avoid_manual_reroll_in_reward_node: true
+  decision_notes: 奖励节点备战阶段商店每4秒自动强制刷新7次，奖励节点禁止手动花钱刷店，专注眼疾手快抓牌。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8419_fixed_wealth_plus
+  content_id: 8419
+  title: 固定理财+
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: medium
+  official_description: 现在以及每个位面开始时，获得6经验值和3次免费刷新。
+  override_patch:
+    buy_exp_weight_mult: 1.15
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    plane_start_exp: 6
+    plane_start_free_refreshes_flat: 3
+    consume_free_refreshes_first: true
+  decision_notes: 现在及每位面开始送6经验+3次免费刷新，兼顾提速升级与免费提质量。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8418_fixed_wealth
+  content_id: 8418
+  title: 固定理财
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: medium
+  official_description: 现在以及每个位面开始时，获得4经验值和2次免费刷新。
+  override_patch:
+    buy_exp_weight_mult: 1.1
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    plane_start_exp: 4
+    plane_start_free_refreshes_flat: 2
+    consume_free_refreshes_first: true
+  decision_notes: 现在及每位面开始送4经验+2次免费刷新，稳健加速运营节奏。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8401_gas_station
+  content_id: 8401
+  title: 加油站
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 现在及每次进入新节点时获得1次免费刷新，立刻获得8金币。
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    free_refresh_every_node: 1
+    consume_free_refreshes_first: true
+  decision_notes: 每进入新节点必送1次免费刷新，每回合进入商店优先白嫖完免费刷新。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8357_refresh_chain_plus
+  content_id: 8357
+  title: 刷新连锁+
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 刷新【主角光环】效果时，获得1次用于商店的免费刷新。获得6次免费主角光环刷新。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    halo_refresh_grants_shop_refresh: true
+    free_halo_refreshes: 6
+    consume_free_refreshes_first: true
+  decision_notes: 刷新主角光环即送1次免费商店刷新（附带6次免费光环刷新），务必打满免费光环刷新联动赚取免费D牌。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8356_refresh_chain
+  content_id: 8356
+  title: 刷新连锁
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 刷新【主角光环】效果时，获得1次用于商店的免费刷新。获得3次免费主角光环刷新。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    halo_refresh_grants_shop_refresh: true
+    free_halo_refreshes: 3
+    consume_free_refreshes_first: true
+  decision_notes: 刷新主角光环即送免费商店刷新（附带3次免费光环刷新），光环阶段打完免费次数赚取商店白嫖刷新。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8355_recast_show
+  content_id: 8355
+  title: 换角开演
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: medium
+  official_description: 获得1次更换主角的机会，并获得10次免费主角光环刷新。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    free_halo_refreshes: 10
+    can_reselect_protagonist: true
+  decision_notes: 获得重选主角与10次免费光环刷新，可顺应中期已成型的主羁绊重新定向最优主角与光环。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8349_truce_token
+  content_id: 8349
+  title: 免战牌
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 进入战斗节点时，直接跳过战斗并进入下一个节点，可生效2次。获得30点经验。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.35
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    skip_next_combats: 2
+    instant_exp_granted: 30
+  decision_notes: 直接跳过2场战斗并获30经验！2回合零掉血安全发育窗口，全力存息速升8/9人口。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8331_diamond_merchant
+  content_id: 8331
+  title: 钻石商人
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 升到9级时，获得【财富宝钻】。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.4
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    level_milestone_target: 9
+    level9_grants_crown: true
+  decision_notes: 升到9级直接奖励【财富宝钻】（+1人口），强烈偏向速9运营路线。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8319_joy_of_growth
+  content_id: 8319
+  title: 成长的快乐
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 升到8级后，你购买经验所需的金币降低1金币。立刻获得4经验。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.4
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    level_milestone_target: 8
+    post_level8_exp_discount: 1
+  decision_notes: 升到8级后买经验降价1金币，优先速8后借折扣低成本冲9/10级。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8309_combine_like_terms
+  content_id: 8309
+  title: 合并同类项
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 刷新商店时，若刷新的角色中出现2个相同的角色，获得1金币。获得4次免费刷新。
+  override_patch:
+    reroll_cost_override: 1
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reroll_duplicate_rebate_gold: 1
+    free_refreshes_granted: 4
+    prefer_active_reroll: true
+  decision_notes: 刷新出现2个相同角色返1金币并送4次免费刷新，显著降低D牌净成本，利好低费/中费追星。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8300_lying_flat
+  content_id: 8300
+  title: 躺平
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 你无法在商店购买角色和刷新，持续3个节点。在此之后，获得20金币。
+  override_patch:
+    combat_bidding_overrides:
+      disable_shop_open: true
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    disable_shop_for_nodes: 3
+    delayed_gold_windfall: 20
+  decision_notes: 硬约束：未来3个节点无法在商店买牌和刷新（随后得20金）！3节点内禁止无效点开商店，专注调整既有站位、装备与升级人口。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8297_growth_fund
+  content_id: 8297
+  title: 成长基金
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: critical
+  official_description: 在你到达9级时，提供36金币。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.5
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    level_milestone_target: 9
+    level9_gold_payout: 36
+  decision_notes: 到达9级立刻发放36金币巨额返现！强烈导向速9策略，8级切勿过度D牌浪费经济。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8277_free_lunch
+  content_id: 8277
+  title: 免费午餐
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 获得11次免费刷新。
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    free_refreshes_granted: 11
+    consume_free_refreshes_first: true
+  decision_notes: 直接获得11次免费刷新，在不伤利息的前提下集中刷店追关键二/三星核心。
+  rarity: 银色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8545_ftl_promotion
+  content_id: 8545
+  title: 超光速提拔
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: critical
+  official_description: 战斗开始时：1个随机的1费角色在这场战斗中升为4星，并获得5%前/后台强度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 45.0
+  behavior_flags:
+    combat_promotes_random_1cost_to_4star: true
+    keep_focused_1cost_carry: true
+  decision_notes: 战斗开始时随机将场上1个1费角色临时升至4星！务必上阵强力1费主C且尽量减少场上多余1费挂件以防稀释4星目标。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8497_batch_expansion
+  content_id: 8497
+  title: 分批扩招
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得3个随机4费角色。进入2个新节点后，再获得3个4费角色。进入首领节点时，再获得3个4费角色。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 35.0
+  behavior_flags:
+    periodic_4cost_drops: 3
+    keep_bench_slots_for_roster_drop: 3
+  decision_notes: 分三批共送9个随机4费角色，留足备战席空位并直接转向4费主力为核心追二/三星。
+  rarity: 棱彩
+  source_planes: 位面[3]
+- rule_id: strat_8495_backbone_relay
+  content_id: 8495
+  title: 中坚接力
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 立即随机获得1个3费角色。进入新节点时，再随机获得1个3费角色。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    3: 30.0
+  behavior_flags:
+    node_grants_random_3cost: true
+    keep_bench_slots_for_roster_drop: 1
+  decision_notes: 每进入新节点稳定送1个随机3费角色，既可围绕3费追星也可稳定折现补经济，每回合留1备战空位。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8488_focus_on_present
+  content_id: 8488
+  title: 着眼当下
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: critical
+  official_description: 你购买的下一个1/2/3/4/5费角色变成2星，随后，将其从商店中移除。立即获得5金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    next_buy_each_cost_becomes_2star_and_removed: true
+    avoid_buying_fodder_first: true
+  decision_notes: 关键买牌约束：下一次购买的各费用(1-5费)角色直接升2星但随即从商店移除！切勿先买打工挂件浪费名额，且已被移除的卡不再强追3星。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8477_value_investing_prismatic
+  content_id: 8477
+  title: 价值投资·彩
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得1个随机的2星2费角色。每次进入新节点时，获得1星的该角色，补给后额外获得2个，持续至本局游戏结束。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    2: 35.0
+  behavior_flags:
+    guaranteed_recurring_unit_copies: true
+    recurring_unit_cost: 2
+    protect_scaling_starter_unit: true
+  decision_notes: 锁定1个2星2费角色每节点持续送1星、补给后额外送2个，必保该2费C位直追3/4星，禁止提前售卖。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8465_corp_curated
+  content_id: 8465
+  title: 公司严选
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 现在及每个位面开始时，开启一个由5个独特4费角色组成的商店，并获得3金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 35.0
+  behavior_flags:
+    plane_start_all_4cost_shop: true
+    reserve_gold_before_plane_start: 16
+  decision_notes: 现在及每位面开始开启全4费专属商店，进入新位面前预留12-16金币直接抓取核心4费。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8446_volley_of_arrows
+  content_id: 8446
+  title: 万箭齐发
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: medium
+  official_description: 战斗开始时，发射风箭攻击随机敌方目标，箭矢数量等同于小队总星数+8，每根风箭造成等同于1,600%基础伤害的风属性伤害。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    scales_with_total_squad_stars: true
+  decision_notes: 开局风箭数量等于小队总星数+8，适当偏向高人口铺场与全员提星放大开局爆发。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8432_mass_recruitment
+  content_id: 8432
+  title: 大扩招
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 扣除你的金币，每损失4金币，获得一个随机4费角色，最多扣除40金币。获得1个【完美投影仪】和10金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 40.0
+  behavior_flags:
+    four_cost_pivot_spike: true
+  decision_notes: 金币折换大量4费角色+完美投影仪，立刻盘点高数量4费角色定阵主C冲刺3星4费。
+  rarity: 金色
+  source_planes: 位面[3]
+- rule_id: strat_8416_star_shift
+  content_id: 8416
+  title: 星变
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 战斗开始时，使一个随机1费角色变为3星。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 35.0
+  behavior_flags:
+    combat_promotes_random_1cost_to_3star: true
+    keep_focused_1cost_carry: true
+  decision_notes: 战斗开始随机将1个1费变为3星，场上聚焦配置强力1费输出并精简多余低价值1费避免随机歪掉。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8410_star_suppression
+  content_id: 8410
+  title: 星级压制
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: medium
+  official_description: 我方小队获得10%速度增幅，攻击星级低于自身的敌人后，额外造成1次等同于原伤害20%的真实伤害。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_higher_star_carries: true
+  decision_notes: 攻击星级低于自身的敌人附带20%真伤，优先提升核心输出位星级而非铺1星高费。
+  rarity: 金色
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8408_market_vitality
+  content_id: 8408
+  title: 市场活力
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 商店中有概率出现2星的1费或2费角色，出现概率随等级提升。当前概率：0%
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 20.0
+    2: 25.0
+  behavior_flags:
+    shop_rolls_two_star_low_cost: true
+    prefer_active_reroll: true
+  decision_notes: 商店随等级提升有概率直出2星1/2费，极大降低1/2费追3星成本并便于快速补2星稳血。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8402_value_investing_gold
+  content_id: 8402
+  title: 价值投资·金
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得1个随机的2星1费角色。每次进入新节点时，获得1星的该角色，补给后额外获得2个，持续至本局游戏结束。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 35.0
+  behavior_flags:
+    guaranteed_recurring_unit_copies: true
+    recurring_unit_cost: 1
+    protect_scaling_starter_unit: true
+  decision_notes: 锁定1个2星1费每节点持续送拷贝，保护该1费主C直到追出3/4星且无需额外花钱搜它。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8400_twin_primes
+  content_id: 8400
+  title: 孪生素数
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得本投资策略后，首次购买1/2/3/4/5费角色时，获得2/3/5/7/11点经验值。
+  override_patch:
+    buy_exp_weight_mult: 1.15
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    first_buy_each_cost_grants_exp:
+      1: 2
+      2: 3
+      3: 5
+      4: 7
+      5: 11
+  decision_notes: 首次购买1/2/3/4/5费各返2/3/5/7/11点经验（合计28经验）！即使非体系卡也应各买一张吃满首次买牌经验再原价/微损卖出。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8423_four_cost_promotion
+  content_id: 8423
+  title: 四费晋升
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 你购买的下1个4费角色将立刻升到2星。获得12金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 35.0
+  behavior_flags:
+    next_4cost_buy_becomes_2star: true
+    avoid_buying_fodder_4cost_first: true
+  decision_notes: 下一次购买的4费角色立刻升2星！严禁随手买打工4费，务必等到目标阵容核心4费主C出现再出手。
+  rarity: 金色
+  source_planes: 位面[3]
+- rule_id: strat_8354_new_hire_report
+  content_id: 8354
+  title: 新人报到
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: medium
+  official_description: 每次战斗结束后，获得1个2费角色或1费角色。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 15.0
+    2: 15.0
+  behavior_flags:
+    post_combat_grants_low_cost_unit: true
+    keep_bench_slots_for_roster_drop: 1
+  decision_notes: 每战结束送1个1/2费角色，持续补强经济与低费对子追星。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8343_grassroots_contribution
+  content_id: 8343
+  title: 基层贡献
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 你的场上每有一个1费角色，我方小队获得6%速度增幅和4%伤害减免。3星1费改为提供3倍。
+  override_patch:
+    target_level_override: 5
+    buy_exp_weight_mult: 0.8
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 45.0
+  behavior_flags:
+    prefer_low_level_slow_roll: true
+    chase_three_star_cost_tiers:
+    - 1
+  decision_notes: 场上每个1费提供6%速度与4%减伤（3星1费提供3倍！），强力1费赌狗策略，前期压级追多个3星1费。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8325_intern_training
+  content_id: 8325
+  title: 实习生培养计划
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得1个【实习生投影仪】。进入4个新节点后，再获得2个【实习生投影仪】。我方1费角色的前/后台强度提高8%。
+  override_patch:
+    target_level_override: 5
+    buy_exp_weight_mult: 0.85
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 35.0
+  behavior_flags:
+    prefer_low_level_slow_roll: true
+    chase_three_star_cost_tiers:
+    - 1
+  decision_notes: 共送3个实习生投影仪且1费强度+8%，明显导向1费主C追3星打法。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8322_star_resonance
+  content_id: 8322
+  title: 星星相印
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 每次合成3星角色时，获得5金币。立刻获得1个【员工投影仪】。
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 20.0
+    2: 20.0
+    3: 20.0
+  behavior_flags:
+    three_star_craft_gold_rebate: 5
+    prefer_active_reroll: true
+  decision_notes: 每次合成3星角色返5金币并送1投影仪，鼓励在商店留对子追多三星滚雪球。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8308_all_promoted
+  content_id: 8308
+  title: 全员晋升
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 场上的所有角色会永久升级成比自身高1费的随机角色（最大5费）。获得3个【拆装扳手】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    board_transformed_higher_cost: true
+    reevaluate_main_bond_and_items: true
+  decision_notes: 场上所有角色永久随机升1费并送3拆装扳手，触发后立刻重算主羁绊、重排站位并用扳手重配核心装备。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8302_market_intervention
+  content_id: 8302
+  title: 市场干预
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: critical
+  official_description: 下一次和每4次商店刷新都将是全3费角色。获得5次刷新。
+  override_patch:
+    target_level_override: 7
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    3: 50.0
+  behavior_flags:
+    every_4th_refresh_all_3cost: true
+    chase_three_star_cost_tiers:
+    - 3
+    prefer_active_reroll: true
+  decision_notes: 下一次及每4次刷新必出全3费商店并送5次刷新！极强3费主C追三星引擎，卡好4次节奏留足金币买3费。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8291_economies_of_scale
+  content_id: 8291
+  title: 规模效应
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 首次拥有8个一样的角色时，获得1个【完美投影仪】。
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 20.0
+    2: 25.0
+    3: 20.0
+  behavior_flags:
+    eight_copies_grants_perfect_duplicator: true
+    chase_three_star_cost_tiers:
+    - 1
+    - 2
+    - 3
+  decision_notes: 首次凑齐8张同名卡立送【完美投影仪】，可集中追1个低中费到8张触发奖励（甚至留完美投影仪给5费追星）。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8290_rebate_plus
+  content_id: 8290
+  title: 返利+
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 每购买3个5费角色，获得3金币。立刻获得6金币。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.35
+  bond_biases: {}
+  cost_tier_bonuses:
+    5: 40.0
+  behavior_flags:
+    five_cost_rebate_per_3: 3
+  decision_notes: 每买3张5费返3金并送6金，相当于5费降价1金，强烈偏向速9九五至尊阵容。
+  rarity: 银色
+  source_planes: 位面[3]
+- rule_id: strat_8289_rebate
+  content_id: 8289
+  title: 返利
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 每购买3个5费角色，获得3金币。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.3
+  bond_biases: {}
+  cost_tier_bonuses:
+    5: 35.0
+  behavior_flags:
+    five_cost_rebate_per_3: 3
+  decision_notes: 每买3张5费返3金，利好速9后高频搜购高费五费卡。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8271_high_end_talent
+  content_id: 8271
+  title: 高端人才投资
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: critical
+  official_description: 每次进入新节点时，获得2点经验值。我方5费角色的前/后台强度和伤害增幅各提高15%。
+  override_patch:
+    target_level_override: 9
+    buy_exp_weight_mult: 1.4
+    suppress_reroll_below_target: true
+  bond_biases: {}
+  cost_tier_bonuses:
+    5: 50.0
+  behavior_flags:
+    passive_exp_per_node: 2
+    five_cost_carry_buff: true
+  decision_notes: 每节点+2经验且5费前后台强度与增伤各+15%！标准速9九五核心策略，全力保经济冲9人口。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8260_three_three_three
+  content_id: 8260
+  title: 三三三
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: critical
+  official_description: 3星/3费/穿戴3件装备的角色，获得10%速度增幅和25%前/后台强度，满足不同条件的效果可叠加。
+  override_patch:
+    target_level_override: 7
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses:
+    3: 45.0
+  behavior_flags:
+    chase_three_star_cost_tiers:
+    - 3
+    prefer_full_3_item_carries: true
+  decision_notes: 3星/3费/穿戴3件装备各自叠加+10%速与+25%强度！围绕3费主C追3星并集中堆满3件套装备可吃满3重加成。
+  rarity: 金色
+  source_planes: 位面[2].位面[3]
+- rule_id: strat_8258_middle_class
+  content_id: 8258
+  title: 中产阶级
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 我方小队里每有1位2星角色，使小队获得5%伤害减免和15%前/后台强度。额外获得3金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_two_star_board_density: true
+    avoid_one_star_filler: true
+  decision_notes: 场上每有1位2星角色全队+5%减伤与+15%强度，优先全员升2星铺场，尽量避免上阵1星白板挂件。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8492_tanuki_shuffle
+  content_id: 8492
+  title: 大变活狸
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: medium
+  official_description: 你最右边的3个【狸狸】重新随机星徽，获得2个【星徽秘典】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    rightmost_tanuki_emblem_reroll: 3
+    protect_tanuki_entity: true
+  decision_notes: 最右侧3个狸狸重随星徽并送2本星徽秘典，注意把想洗星徽的狸狸摆在最右侧3格。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8491_tanuki_morning
+  content_id: 8491
+  title: 狸狸的早晨
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 获得7个【狸狸】，进入新节点时，随机给这些狸狸员工穿戴2个随机星徽。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protect_tanuki_entity: true
+    tanuki_emblem_army: true
+  decision_notes: 获得7个每节点随机佩戴2个星徽的狸狸，注意备战与上阵槽位分配并围绕狸狸星徽动态调羁绊。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8482_buyer_specialist_prismatic
+  content_id: 8482
+  title: 采购专员·彩
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 每5次刷新，商店会刷出5张费用相同的角色，费用为你备战席最左侧角色的费用。当前刷新次数：0
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    leftmost_bench_role_driver: shop_cost_match
+    leftmost_bench_trigger_refreshes: 5
+    protect_leftmost_bench_slot: true
+    prefer_active_reroll: true
+  decision_notes: 硬站位约束：每5次刷新全店变为与【备战席最左侧1号位】同费用的角色！务必在最左侧备战格锁定放置目标费用（如4/5费或主C费用）并禁止误卖。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8455_passive_income
+  content_id: 8455
+  title: 被动收入
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 每次进入新节点时获得经验，数值等同于你备战席最左侧角色的基础费用。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    leftmost_bench_role_driver: node_exp_by_cost
+    protect_leftmost_bench_slot: true
+  decision_notes: 硬站位约束：每进入新节点获得等同于【备战席最左侧角色费用】的经验！务必将最高费（4/5费）卡常驻在备战席最左格并锁定禁卖。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8448_groups_of_three_and_five
+  content_id: 8448
+  title: 三五成群
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 后台角色数量达到3名/5名及以上时，你的小队获得5%/30%速度增幅和15%/65%前/后台强度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    min_backline_units: 5
+    backline_threshold_tiers:
+    - 3
+    - 5
+  decision_notes: 硬布阵约束：后台达到3/5名角色时全队+5%/30%速与+15%/65%强度！优先调整前后台比例凑满至少3名（中后期必凑5名）后台角色。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8447_logistics_overdrive
+  content_id: 8447
+  title: 后勤超响应
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 角色的后台强度提高，其数值等同于后台总星数×12%。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    backline_star_scaling: true
+    prefer_backline_investment: true
+  decision_notes: 后台强度提升=后台总星数×12%，优先铺满后台角色并提升后台单位星级。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8428_abundant_talent
+  content_id: 8428
+  title: 人才济济
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 节点开始时，如果备战席角色大于等于8名，则获得3经验。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    min_bench_count_target: 8
+    avoid_bench_eviction_above_floor: true
+  decision_notes: 硬备战席约束：节点开始时备战席>=8名角色获+3经验！非必要禁止清理备战席，宁可用1费卡填满至8格吃满经验。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8427_talent_void
+  content_id: 8427
+  title: 人才空洞
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 节点开始时，如果备战席角色小于等于4名，则获得3经验。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    max_bench_count_target: 4
+    trim_bench_before_transition: true
+  decision_notes: 硬备战席约束：节点开始时备战席<=4名角色获+3经验！每回合进战前及时清理多余打工牌，将备战席严格压在4人以内。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8413_buyer_specialist_gold
+  content_id: 8413
+  title: 采购专员·金
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 每7次刷新，商店会刷出5张费用相同的角色，费用为你备战席最左侧角色的费用。当前刷新次数：0
+  override_patch:
+    suppress_reroll_below_target: false
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    leftmost_bench_role_driver: shop_cost_match
+    leftmost_bench_trigger_refreshes: 7
+    protect_leftmost_bench_slot: true
+    prefer_active_reroll: true
+  decision_notes: 硬站位约束：每7次刷新全店变为与【备战席最左侧角色】同费用的角色！最左格必须锁定放置目标核心费用卡。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8398_cost_of_expansion
+  content_id: 8398
+  title: 扩张的代价
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 团队规模上限提高2，我方小队获得4%伤害减免。战斗失败时，受到的小队生命值伤害变为2倍。
+  override_patch:
+    buy_exp_weight_mult: 1.15
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    team_size_bonus: 2
+    double_damage_taken: true
+    safe_hp_floor_min: 50
+  decision_notes: 团队规模上限直接+2但战败掉血翻倍！必须立刻上满新增的2个出战人口并拉高战力避免吃双倍掉血。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8397_chaotic_stew_plus
+  content_id: 8397
+  title: 乱成一锅粥+
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 每次进入新节点时，处在备战席最左侧6个位置的角色变为随机的同费用角色。立刻获得7次免费刷新和14金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    leftmost_bench_mutate_slots: 6
+    keep_preserved_units_right_bench: true
+    free_refreshes_granted: 7
+  decision_notes: 硬槽位约束：每节点备战席最左侧6格会随机变为同费角色！要保留的体系卡务必放到最右侧备战格，不需要的高费卡可放左侧6格白嫖变卡。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8396_chaotic_stew
+  content_id: 8396
+  title: 乱成一锅粥
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 每次进入新节点时，处在备战席最左侧6个位置的角色变为随机的同费用角色。立刻获得5次免费刷新和10金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    leftmost_bench_mutate_slots: 6
+    keep_preserved_units_right_bench: true
+    free_refreshes_granted: 5
+  decision_notes: 硬槽位约束：每节点备战席最左侧6格随机变为同费角色！保留卡移至最右侧，打工高费卡置入左6格白嫖转换。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8340_cheer_squad
+  content_id: 8340
+  title: 应援团
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 进入战斗时，如果后排至少有4个角色，我方小队速度增幅提高15%。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    min_backline_units: 4
+  decision_notes: 硬布阵阈值：后排至少4名角色时全队速度+15%，排兵布阵优先满足后排>=4人。
+  rarity: 银色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8314_atmosphere_group_plus
+  content_id: 8314
+  title: 气氛组+
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: medium
+  official_description: 战斗结束时，每有2名伤害统计中造成伤害为0的角色，获得1经验。获得8经验。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    zero_damage_units_grant_exp: true
+  decision_notes: 战斗结算每2名0伤害角色+1经验，中前期上阵纯辅助/奶盾后台角色可顺带白嫖经验。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8313_atmosphere_group
+  content_id: 8313
+  title: 气氛组
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: medium
+  official_description: 战斗结束时，每有2名伤害统计中造成伤害为0的角色，获得1经验。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    zero_damage_units_grant_exp: true
+  decision_notes: 战斗结算每2名0伤害角色+1经验，利好携带纯功能辅助位过渡。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8301_talent_turnover
+  content_id: 8301
+  title: 公司人才流动
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 每次进入新节点时，处在备战席最右侧3个位置的角色变为随机的同费用角色。获得2金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    rightmost_bench_mutate_slots: 3
+    keep_preserved_units_left_bench: true
+  decision_notes: 硬槽位约束：每节点备战席最右侧3格随机变为同费角色！保留卡务必放在左侧备战格，不需要的同费卡塞到最右3格免费转化。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8299_save_workstations
+  content_id: 8299
+  title: 节省工位
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 在接下来3个节点只有3个备战席位置。随后，获得3件简易装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    max_bench_count_target: 3
+    bench_cap_nodes: 3
+  decision_notes: 硬备战席上限：未来3节点仅剩3个备战席位置！暂停囤积多路对子，只保留最核心的1-3张关键牌。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8286_hope_of_the_team
+  content_id: 8286
+  title: 全队的希望
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 处在前台1号位的我方角色获得15%伤害增幅和15%生命增幅。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    front_slot_1_carry_boost: true
+  decision_notes: 硬站位偏好：前台1号位角色+15%增伤与+15%生命，务必把核心前排主C或主坦置于前台1号位。
+  rarity: 银色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8270_lifetime_employment
+  content_id: 8270
+  title: 终身雇佣
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: critical
+  official_description: 前台或后台角色参与战斗后，无法再移回备战席或出售。每个节点开始时，我方小队生命增幅和前/后台强度各提高5%，可累积。
+  override_patch:
+    combat_bidding_overrides:
+      disable_field_low_score_sell: true
+      disable_actions:
+      - role_replacement_sell
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    field_lock_permanent: true
+    avoid_frequent_board_churn: true
+  decision_notes: 极端硬约束：角色参战后永久锁死在场，无法下场或售卖！严禁触发场上低分售卖/替换动作，上阵任何角色前必须慎重选定终局可用体系卡。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8268_eidolon_sublimation
+  content_id: 8268
+  title: 星魂升华
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 本局游戏中，我方前台角色的星魂提高1阶
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    front_row_eidolon_plus_1: true
+    prefer_carry_in_front_row: true
+  decision_notes: 前台角色星魂全部+1阶，可前后排通用的核心输出/关键质变星魂角色优先安排在前台。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8262_tongue_twister
+  content_id: 8262
+  title: 绕口令
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 进入战斗时，前台一号位角色及其忆灵获得等同于后台一号位角色30%后台强度的前台强度，后台一号位角色及其忆灵获得等同于前台一号位角色30%前台强度的后台强度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    slot_1_front_back_strength_share: true
+  decision_notes: 前台1号位与后台1号位互享30%前后台强度，务必将最高面板前台C与后台C分别放在前后排1号位。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8255_human_wave
+  content_id: 8255
+  title: 人海战术
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 我方小队的前/后台强度提高15%。战斗中，我方小队在场的角色与忆灵数量之和大于8时，我方小队的前/后台强度提高25%。
+  override_patch:
+    buy_exp_weight_mult: 1.2
+  bond_biases:
+    召唤: 25.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    min_total_entities_on_board: 9
+  decision_notes: 在场角色+忆灵之和>8时全队额外+25%强度，优先拉高人口或搭配【召唤】忆灵体系轻松跨越8单位门槛。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8536_fusion_summon
+  content_id: 8536
+  title: 融合召唤
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 给角色穿戴2件相同进阶装备时，它们会合成为对应的特权装备。获得1个【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_duplicate_advanced_items: true
+    same_pair_fuses_to_privilege: true
+  decision_notes: 核心配装改写：同一角色穿戴2件相同进阶装备直接融合为特权装备！故意合成成对相同进阶装并集中给主C穿戴触发融合。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8535_stand_out
+  content_id: 8535
+  title: 脱颖而出
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 穿戴3件装备的角色在进入战斗时，会将其中随机一件变为特权装备，持续到战斗结束。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_full_3_item_carries: true
+  decision_notes: 穿戴满3件装备的角色进战时随机1件升级为特权装备！务必集中资源先给核心堆满3件套，切忌分散各装1-2件。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8534_decompose_all
+  content_id: 8534
+  title: 分解万物
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 获得一个【物质分解液】，本局游戏中，你的所有进阶装备变成【物质分解液】。它将额外造成3次伤害，对普通/精英及首领敌人分别造成2%/1%生命上限百分比的真实伤害，并使我方小队获得4%伤害减免。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    all_advanced_items_become_decomposer: true
+    ignore_specific_advanced_recipes: true
+  decision_notes: 所有进阶装备全部转化为【物质分解液】（真伤+减伤），合成任意进阶装即生效，优先给高频多段/群攻核心堆满分解液。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8533_take_them_all_prismatic
+  content_id: 8533
+  title: 全都要·彩
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 本局游戏中，补给阶段的可选项减少2个。补给阶段选择后，额外获得所有未选择的角色及装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    supply_grants_all_unpicked: true
+    keep_bench_slots_before_supply: 3
+  decision_notes: 补给阶段选项-2但选中后额外获得所有未选角色与装备，进补给前留足备战与物品栏空位，优先考虑剩余全包收益。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8530_exclusive_endorsement
+  content_id: 8530
+  title: 独家代言
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 从3件进阶装备中选择一件获取。本局游戏中，你获得组成该装备的简易装备时，改为获得该进阶装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    endorsed_components_upgrade_to_full_item: true
+  decision_notes: 获得指定进阶装备的任一散件时直接升级为完整进阶装备！补给与武装箱疯狂抓取对应散件可1件顶2件批量量产神装。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8529_onboarding_gift
+  content_id: 8529
+  title: 入职礼包
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 进入战斗时：携带了2件装备的至多4个角色会获得一件处在推荐列表中的随机进阶装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    equip_exactly_two_items: true
+    max_two_item_beneficiaries: 4
+  decision_notes: 关键配装改写：至多4名恰好携带2件装备的角色进战自动白嫖第3件推荐进阶装！切勿过早给主力塞满3件，优先把4个主力各配2件装。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8527_lifelong_learning
+  content_id: 8527
+  title: 终身学习
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 现在以及每个位面开始时，获得【星徽秘典】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    plane_start_emblem_tome: true
+  decision_notes: 现在及每位面开始送【星徽秘典】，可大胆规划高人口顶配大羁绊。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8524_arsenal_update_prismatic
+  content_id: 8524
+  title: 公司军火更新·彩
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 每次进入新节点时，物品栏里的装备变为同品质的其他装备。获得1件随机特权装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    inventory_items_reroll_each_node: true
+    equip_wanted_items_before_transition: true
+  decision_notes: 每进入新节点物品栏内装备随机变为同品质其他装备！想要的装备务必当回合立刻穿到角色身上锁定，不想要的留物品栏白嫖重铸。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8522_customized_service
+  content_id: 8522
+  title: 客制化服务
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 【随便骰子】会为你的角色随机出其推荐列表中的装备。获得3个【幸运星】。
+  override_patch:
+    supply_priority_keywords:
+      随便骰子: 80.0
+      幸运星: 55.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    thief_gloves_rolls_recommended: true
+  decision_notes: 【随便骰子】必定随出角色推荐装备列表中的神装，立刻将幸运星与随便骰子提升至最高合成优先级。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8490_dragon_tiger_tanuki
+  content_id: 8490
+  title: 龙虎兄弟狸
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: '获得【狸小龙】和【狸小虎】和2个【简易武装箱】，它们都穿着【随便骰子】，进入新节点时，它们的装备和我方角色穿戴的装备每有一件相同，就使你获得4金币。
+
+    同名装备只计算1次，你的【随便骰子】本身一定能和狸狸的【随便骰子】配对！。'
+  override_patch:
+    supply_priority_keywords:
+      随便骰子: 85.0
+      幸运星: 60.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protect_tanuki_entity: true
+    match_tanuki_items_for_gold: 4
+  decision_notes: 狸小龙与狸小虎穿【随便骰子】，每节点我方角色每有1件同名装备+4金（我方穿随便骰子必配对），优先合成随便骰子并对齐其装备刷金。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8470_temp_worker_contract
+  content_id: 8470
+  title: 临时工合约
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 获得8个【员工投影仪】，进入下个节点时，所有未使用的【员工投影仪】都会消失。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    consume_duplicators_immediately: true
+    temp_duplicators_count: 8
+  decision_notes: 紧急单回合约束：获得的8个员工投影仪在进入下个节点时会全部消失！必须在当前整备阶段立刻用光全部8个投影仪追出高星核心。
+  rarity: 棱彩
+  source_planes: 位面[3]
+- rule_id: strat_8436_take_them_all_gold
+  content_id: 8436
+  title: 全都要·金
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 本局游戏中，补给阶段的可选项减少2个。下2个补给阶段选择后，额外获得所有未选择的角色及装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    supply_grants_all_unpicked: true
+    keep_bench_slots_before_supply: 3
+  decision_notes: 下2个补给阶段额外获得全部未选角色及装备，补给前务必留足备战席与物品栏空间。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8425_empty_warehouse_plus
+  content_id: 8425
+  title: 空仓+
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 获得1件随机的简易装备和10经验值。进入新节点时，如果物品栏和备战席没有任何装备（消耗品除外），则获得2经验值。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    keep_item_bar_empty: true
+    empty_item_bar_exp_reward: 2
+  decision_notes: 硬物品栏约束：进入新节点时物品栏与备战席无非消耗品装备即+2经验！每回合进战前务必将所有散件/成装全部穿到场上角色身上。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8424_empty_warehouse
+  content_id: 8424
+  title: 空仓
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 获得1件随机的简易装备。进入新节点时，如果物品栏和备战席没有任何装备（消耗品除外），则获得2经验值。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    keep_item_bar_empty: true
+    empty_item_bar_exp_reward: 2
+  decision_notes: 硬物品栏约束：每节点清光物品栏非消耗品装备即稳定+2经验，严禁囤积散件在物品栏过回合。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8385_upgrade_boiler
+  content_id: 8385
+  title: 升级锅炉
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 对简易装备使用冶金炉会使其变为随机进阶装备，获得2个【冶金炉】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reforge_simple_to_advanced: true
+  decision_notes: 重铸规则改写：对简易装备使用冶金炉直接变成随机进阶装备！务必把2个冶金炉优先砸在单件简易散件上赚取双倍装备价值。
+  rarity: 金色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8384_recycling_plan_plus
+  content_id: 8384
+  title: 回收计划+
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 出售角色时，会将进阶装备拆分成简易装备。获得1件进阶装备，并在4个节点后获得1件随机简易装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    disassemble_on_sell: true
+  decision_notes: 售卖机制改写：出售角色时会将进阶装备拆回简易散件！既可用于重拆不合用的进阶装重做神装，也需注意不要误卖已成型的神装打工仔。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8383_recycling_plan
+  content_id: 8383
+  title: 回收计划
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 出售角色时，会将进阶装备拆分成简易装备。获得1件进阶装备，并在5个节点后获得1件随机简易装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    disassemble_on_sell: true
+  decision_notes: 出售角色时将进阶装备拆分成简易散件，可主动通过买打工仔穿装再售卖的方式拆装重铸核心神装。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8382_arsenal_update_gold
+  content_id: 8382
+  title: 公司军火更新·金
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 每次进入新节点时，你物品栏里的装备变为同品质的其他装备。获得2件随机简易装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    inventory_items_reroll_each_node: true
+    equip_wanted_items_before_transition: true
+  decision_notes: 每进入新节点物品栏装备同品质随机变化，想要保留的装备当回合穿戴锁定，不合用的散件留包内免费洗牌。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8337_take_them_all_silver
+  content_id: 8337
+  title: 全都要·银
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 本局游戏中，补给阶段的可选项减少2个。下1个补给阶段选择后，额外获得所有未选择的角色及装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    supply_grants_all_unpicked: true
+    keep_bench_slots_before_supply: 3
+  decision_notes: 下1个补给阶段额外获得全部未选角色与装备，补给前留空备战格与物品栏。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8333_free_market
+  content_id: 8333
+  title: 自由市场
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 每当你将要获得一件简易装备时，改为获得1个【简易武装箱】。获得1个随机的简易装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    simple_items_become_selectable_boxes: true
+  decision_notes: 所有随机简易装备全部改为自选【简易武装箱】，可按主C最优推荐表精准定向合成全套毕业神装。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8328_arsenal_update_silver
+  content_id: 8328
+  title: 公司军火更新·银
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 每次进入新节点时，你物品栏里的装备变为同品质的其他装备。获得1件随机简易装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    inventory_items_reroll_each_node: true
+    equip_wanted_items_before_transition: true
+  decision_notes: 每节点物品栏装备同品质随机洗牌，有用装备当回合穿戴锁定，废件留包内重随。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8298_force_refresh
+  content_id: 8298
+  title: 武力刷新
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 合成装备时，获得2次刷新。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    craft_item_grants_refreshes: 2
+    slam_items_early: true
+  decision_notes: 每次合成装备赠送2次免费刷新，切勿长期囤散件，尽早合成可用进阶装换取大量免费D牌次数。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8284_salvage_talent_pool_plus
+  content_id: 8284
+  title: 打捞人才库+
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 每次进入补给阶段后，随机获得一个未被选择的角色及其携带的装备。获得1个随机简易装备和4金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    extra_supply_drop_after_pick: true
+    keep_bench_slots_before_supply: 1
+  decision_notes: 每次补给后随机再送1个未选角色及装备，补给前保留至少1个备战席空位。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8283_salvage_talent_pool
+  content_id: 8283
+  title: 打捞人才库
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 每次进入补给阶段后，随机获得一个未被选择的角色及其携带的装备。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    extra_supply_drop_after_pick: true
+    keep_bench_slots_before_supply: 1
+  decision_notes: 每次补给后额外获赠1个未选角色及装备，补给前保留备战空位。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8267_diamonds_are_forever
+  content_id: 8267
+  title: 钻石恒永久
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得1个【红钻】，角色每携带1件钻石或由钻石合成的装备，在进入新节点时会永久获得3%伤害增幅。
+  override_patch:
+    supply_priority_keywords:
+      红钻: 70.0
+      蓝钻: 65.0
+      财富宝钻: 80.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    diamond_item_stacking_carry: true
+  decision_notes: 携带钻石或钻类合成装的角色每节点永久+3%增伤，务必把红钻/钻装尽早给终局主C穿戴并保护该主C不被替换。
+  rarity: 金色
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8264_ootd_gold
+  content_id: 8264
+  title: OOTD·金
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 我方小队每穿戴一件不同的装备，获得3%生命提高，6%前/后台强度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    avoid_duplicate_items: true
+    unique_item_count_scaling: true
+  decision_notes: 防重装约束：小队每穿戴1件【不同】的装备全队+3%生命与+6%强度！合成装备时尽量避开重复成品，最大化装备种类数。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8244_good_luck_comes
+  content_id: 8244
+  title: 好运来
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: critical
+  official_description: 合成与获得进阶装备时，改为获得一个【好运令牌】。获得1件随机简易装备和3金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    advanced_items_become_lucky_tokens: true
+  decision_notes: 合成与获得进阶装备全部改为获得【好运令牌】，彻底改变传统进阶装合成路线，需及时使用好运令牌转化战力。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8528_peppy_cameo
+  content_id: 8528
+  title: 佩佩客串
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 佩佩闪亮登场！每完美通关一个战斗节点，佩佩就会穿戴一件进阶装备，进入5个节点后，阿兰接走佩佩们并留下所有装备。
+  override_patch:
+    buy_exp_weight_mult: 1.15
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    perfect_win_grants_advanced_items_for_5_nodes: true
+    winstreak_priority: true
+  decision_notes: 未来5节点每完美通关1战佩佩即多带1件进阶装离开时全留给你！立刻拉强即时战力冲刺连续完胜赚满装备。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8479_ace_up_sleeve
+  content_id: 8479
+  title: 藏一手
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: critical
+  official_description: 我方小队生命值将降低至0时，免疫这次伤害并将生命值变为40点，并获得30点经验和80金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    cheat_death_available: true
+    safe_hp_floor_delta: -15
+  decision_notes: 拥有1次免死并回血40+送30经验+80金币的史诗翻盘保底！可大胆压低安全血线贪经济冲高位面大核。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8475_great_conquest
+  content_id: 8475
+  title: 伟大征服
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: critical
+  official_description: 连胜奖励变为3倍，敌人难度+N，N为你的当前连胜数。获得12经验。
+  override_patch:
+    gold_floor_override: 20
+    buy_exp_weight_mult: 1.25
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    winstreak_gold_mult: 3
+    winstreak_increases_enemy_difficulty: true
+    winstreak_priority: true
+  decision_notes: 连胜奖励翻至3倍但敌人随连胜变强，务必持续升级人口、即时合装保持碾压战力滚动3倍连胜暴利。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8471_armed_incursion
+  content_id: 8471
+  title: 武装突入
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 遭遇节点的奖励变为2倍。获得2个【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    encounter_reward_mult: 2
+    prefer_higher_encounter_difficulty: true
+  decision_notes: 遭遇节点奖励翻倍，战力达标时在遭遇选择界面优先挑战高收益难度阶梯。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8430_cost_control
+  content_id: 8430
+  title: 成本控制
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 战斗结束时，你每剩余10行动值，就会在结算时回复1点小队生命值。最多获得8小队生命值。立即获得8金币、15点小队生命值和15点生命上限。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    fast_clear_heals_hp: true
+    safe_hp_floor_delta: -5
+  decision_notes: 战斗每剩10行动值回1血（最多8血），保持高爆发清场可获得稳定续航。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8429_surplus_value
+  content_id: 8429
+  title: 剩余价值
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 战斗结束时，你每剩余30行动值，就会在结算时获得1金币。最多获得4金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    fast_clear_grants_gold_cap: 4
+    winstreak_priority: true
+  decision_notes: 战斗每剩30行动值+1金币（最多4金），前期适度压战力打速胜可每回合稳定印钞。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8417_stubborn
+  content_id: 8417
+  title: 嘴硬
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 战斗失败时，受到的小队生命值伤害提高5点，但能维持原来的连胜数。获得6金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    winstreak_preserved_on_loss: true
+    loss_extra_hp_damage: 5
+    safe_hp_floor_min: 40
+  decision_notes: 战败额外多扣5血但保留原连胜数，经济不断档但容错下降，需提高安全血线防连续失误暴毙。
+  rarity: 金色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8321_free_upgrade
+  content_id: 8321
+  title: 免费升舱
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 本场对局中，你的遭遇奖励提高1级（遭遇4也能获得额外奖励）。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    encounter_reward_tier_plus: 1
+    prefer_higher_encounter_difficulty: true
+  decision_notes: 遭遇奖励全面提高1档（遭遇4也有额外奖励），遭遇节点性价比飙升，战力充足时积极选高档遭遇。
+  rarity: 银色
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8320_diode
+  content_id: 8320
+  title: 二极管
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 本场对局中，你的遭遇节点只有最低和最高两个难度；获得10小队生命值和生命上限，获得6金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    encounter_only_min_or_max: true
+  decision_notes: 遭遇节点仅剩最低与最高两档难度，需严格依据当前战力与血量做两极风险决策。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8318_lucky_dog
+  content_id: 8318
+  title: 招财狗
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 获得一个佩佩。战斗胜利后，若未损失小队生命值，则每有一个佩佩就会为你提供1金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    protect_peppy_entity: true
+    lossless_win_grants_gold_per_peppy: 1
+    winstreak_priority: true
+  decision_notes: 保护佩佩并力争无掉血胜利以每回合稳定收租，若拥有多个佩佩收益倍增。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8310_flawless_clear
+  content_id: 8310
+  title: 无伤通关
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 战斗结束时，若此次战斗中没有角色陷入过无法战斗状态，获得1金币。立即获得1个【生命之花】。
+  override_patch: {}
+  bond_biases:
+    守护: 15.0
+    治疗: 15.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    no_death_win_grants_gold: 1
+  decision_notes: 全员存活通关每场+1金币，适当提高前排护盾/治疗角色优先级保证零阵亡。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8294_sustain_war_with_war
+  content_id: 8294
+  title: 以战养战
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 在遭遇节点战斗后，获得1个【简易武装箱】。获得6金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    encounter_grants_armament_box: true
+    prefer_higher_encounter_difficulty: true
+  decision_notes: 遭遇战后额外获赠【简易武装箱】，显著提升遭遇节点装备收益。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8285_victory_upon_victory
+  content_id: 8285
+  title: 胜利，还是胜利
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 使当前连胜数变为4。获得4金币。
+  override_patch:
+    gold_floor_override: 20
+    buy_exp_weight_mult: 1.2
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    instant_winstreak: 4
+    winstreak_priority: true
+  decision_notes: 直接空降4连胜起点，当回合必须拉强即时战力守住高连胜利息流。
+  rarity: 银色
+  source_planes: 位面[1]

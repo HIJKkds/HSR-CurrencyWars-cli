@@ -1,0 +1,282 @@
+# -*- coding: utf-8 -*-
+# Layer ① 主角光环声明式规则库 (SSOT)
+# 全部条目严格依据官方 BWIKI《主角光环一览》描述（与 data/protagonist_halo_weights.json 保持一致）
+# 主流程（Layer ②/③）严禁硬编码任何中文光环名，仅消费下方抽象原语。
+
+schema_version: "1.0"
+type: "protagonist_halo_rules"
+
+rules:
+  # ==========================================================================
+  # Critical 级主角光环（15 条）：改变核心经济/人口/禁卖禁上/羁绊/装备/选人规则
+  # ==========================================================================
+  - rule_id: "halo_biguan"
+    halo_id: "halo_065"
+    title: "闭关"
+    impact_level: "critical"
+    decision_notes: "持有角色退回备战席不可出售，同名角色不可上阵；严禁拖给特殊星级角色"
+    target_constraints:
+      avoid_special_entity: true
+    runtime_effects:
+      lock_holder_bench_no_sell: true
+      block_holder_deploy: true
+
+  - rule_id: "halo_gaoao_juren"
+    halo_id: "halo_020"
+    title: "高傲巨人"
+    impact_level: "critical"
+    decision_notes: "持有角色造成 200% 伤害，但上阵占用 2 点团队规模"
+    runtime_effects:
+      holder_pop_cost: 2
+
+  - rule_id: "halo_gongsheng_zhanyi"
+    halo_id: "halo_026"
+    title: "共生战衣"
+    impact_level: "critical"
+    decision_notes: "持有角色自动穿满不可修改、不可脱下的推荐装备，禁止继续拖装或使用拆装扳手"
+    runtime_effects:
+      lock_holder_equipment: true
+
+  - rule_id: "halo_daoju_shoucangjia"
+    halo_id: "halo_031"
+    title: "刀具收藏家"
+    impact_level: "critical"
+    decision_notes: "持有不可脱下的【碎星斩舰刀改件】，全队【折叠小刀】提升前台强度"
+    runtime_effects:
+      undroppable_items: ["碎星斩舰刀改件"]
+      item_weight_bonuses:
+        "折叠小刀": 1.8
+
+  - rule_id: "halo_qiangpao_shoucangjia"
+    halo_id: "halo_032"
+    title: "枪炮收藏家"
+    impact_level: "critical"
+    decision_notes: "持有不可脱下的【天基轨道炮改件】，全队【和平手枪】提升后台强度"
+    runtime_effects:
+      undroppable_items: ["天基轨道炮改件"]
+      item_weight_bonuses:
+        "和平手枪": 1.8
+
+  - rule_id: "halo_zhanjidian_jiangchi"
+    halo_id: "halo_033"
+    title: "战技点奖池"
+    impact_level: "critical"
+    decision_notes: "持有不可脱下的【战技点奖券】改件，禁止拆装扳手尝试卸下"
+    runtime_effects:
+      undroppable_items: ["战技点奖券"]
+
+  - rule_id: "halo_xuelv_shoucangjia"
+    halo_id: "halo_067"
+    title: "靴履收藏家"
+    impact_level: "critical"
+    decision_notes: "持有不可脱下的【反重力皮靴改件】，全队【轮滑鞋】提升速度增幅"
+    runtime_effects:
+      undroppable_items: ["反重力皮靴改件"]
+      item_weight_bonuses:
+        "轮滑鞋": 1.8
+
+  - rule_id: "halo_fuweng_mengpao"
+    halo_id: "halo_064"
+    title: "富翁的梦泡"
+    impact_level: "critical"
+    decision_notes: "利息上限提升至 8 金 (80G)，满息线同步提高（受零息环境压制）"
+    runtime_effects:
+      interest_cap_override: 80
+
+  - rule_id: "halo_tunjin_yongzhe"
+    halo_id: "halo_018"
+    title: "囤金勇者"
+    impact_level: "critical"
+    decision_notes: "吃满 60 金币前/后台强度加成，健康血量下维持 60G 保底（危血/终局自动退让）"
+    runtime_effects:
+      gold_floor_override: 60
+
+  - rule_id: "halo_lianjinshu"
+    halo_id: "halo_021"
+    title: "炼金术"
+    impact_level: "critical"
+    decision_notes: "立即扣除 20 金币、3 个节点后返还 40 金币；低金币或低血量时禁止盲选"
+    target_constraints:
+      min_gold_to_pick: 20
+      min_hp_to_pick: 35
+
+  - rule_id: "halo_xinhuo_xiangchuan"
+    halo_id: "halo_053"
+    title: "薪火相传"
+    impact_level: "critical"
+    decision_notes: "持有角色熄火仅造成 1 点伤害，严禁拖给主 C；并提示主 C 站前后台 1 号位"
+    target_constraints:
+      avoid_main_carry: true
+    runtime_effects:
+      priority_slot_1_carry: true
+
+  - rule_id: "halo_yizhi_chuancheng"
+    halo_id: "halo_063"
+    title: "意志传承"
+    impact_level: "critical"
+    decision_notes: "持有角色变为更高 1 费的新角色，严禁拖给主 C 或 5 费角色"
+    target_constraints:
+      avoid_main_carry: true
+      max_cost_tier: 4
+
+  - rule_id: "halo_jiushizhu"
+    halo_id: "halo_080"
+    title: "救世主"
+    impact_level: "critical"
+    decision_notes: "持有角色失去自身全部原生羁绊计数（获得前台已激活非独立羁绊效果但不计入人数）"
+    runtime_effects:
+      clear_holder_synergies: true
+
+  - rule_id: "halo_mingding_zhujue"
+    halo_id: "halo_081"
+    title: "命定主角"
+    impact_level: "critical"
+    decision_notes: "持有角色所有可获取星徽的原生羁绊均提供 2 个羁绊计数"
+    runtime_effects:
+      holder_emblemable_synergy_mult: 2
+
+  - rule_id: "halo_tizuiyang"
+    halo_id: "halo_073"
+    title: "替罪羊"
+    impact_level: "critical"
+    decision_notes: "战败时直接出售该角色抵消失败，严禁拖给主 C"
+    target_constraints:
+      avoid_main_carry: true
+
+  # ==========================================================================
+  # High 级核心经济 / 限定生效 / 站位与散件偏好主角光环（16 条）
+  # ==========================================================================
+  - rule_id: "halo_lianxie_zhuiji"
+    halo_id: "halo_059"
+    title: "连携追击"
+    impact_level: "high"
+    decision_notes: "仅限【追击】羁绊角色生效，严禁拖给非追击角色"
+    target_constraints:
+      required_bonds: ["追击"]
+
+  - rule_id: "halo_siwei_kuangchao"
+    halo_id: "halo_071"
+    title: "四维狂潮"
+    impact_level: "high"
+    decision_notes: "仅限 4 费角色生效，每节点获得四费聘用书"
+    target_constraints:
+      required_cost_tiers: [4]
+
+  - rule_id: "halo_wumian_zhiwang"
+    halo_id: "halo_005"
+    title: "五冕之王"
+    impact_level: "high"
+    decision_notes: "5 费角色享受 2 倍幸运一击率与幸运一击伤害"
+    target_constraints:
+      preferred_cost_tiers: [5]
+
+  - rule_id: "halo_yishun_tiba"
+    halo_id: "halo_002"
+    title: "一瞬提拔"
+    impact_level: "high"
+    decision_notes: "仅限 1 费角色生效（战前临时升 1 星）"
+    target_constraints:
+      required_cost_tiers: [1]
+
+  - rule_id: "halo_shuangshu_yueqian"
+    halo_id: "halo_003"
+    title: "双数跃迁"
+    impact_level: "high"
+    decision_notes: "仅限 2 费角色生效（战前临时升至 3 星）"
+    target_constraints:
+      required_cost_tiers: [2]
+
+  - rule_id: "halo_shuangshu_chengzhen"
+    halo_id: "halo_062"
+    title: "双数成阵"
+    impact_level: "high"
+    decision_notes: "仅限 2 费角色生效"
+    target_constraints:
+      required_cost_tiers: [2]
+
+  - rule_id: "halo_sanxiang_guanjun"
+    halo_id: "halo_004"
+    title: "三项冠军"
+    impact_level: "high"
+    decision_notes: "3 费 / 3 星 / 3 装备角色收益翻倍，优先分配给 3 费主力"
+    target_constraints:
+      preferred_cost_tiers: [3]
+
+  - rule_id: "halo_shuaxin_shijie"
+    halo_id: "halo_010"
+    title: "刷新视界"
+    impact_level: "high"
+    decision_notes: "刷新商店永久提升全队前/后台强度，提高刷店权重"
+    runtime_effects:
+      roll_weight_mult: 1.35
+      behavior_flags:
+        prefer_active_reroll: true
+
+  - rule_id: "halo_shuaxin_shijie_jinjie"
+    halo_id: "halo_016"
+    title: "刷新视界·进阶"
+    impact_level: "high"
+    decision_notes: "刷新商店永久提升全队 1.5% 前/后台强度，显著提高刷店权重"
+    runtime_effects:
+      roll_weight_mult: 1.45
+      behavior_flags:
+        prefer_active_reroll: true
+
+  - rule_id: "halo_zhanchang_xuezhe"
+    halo_id: "halo_012"
+    title: "战场学者"
+    impact_level: "high"
+    decision_notes: "商店等级越高全队强度越高，提高买经验权重"
+    runtime_effects:
+      buy_exp_weight_mult: 1.35
+
+  - rule_id: "halo_zhanchang_xuezhe_jingying"
+    halo_id: "halo_013"
+    title: "战场学者·精英"
+    impact_level: "high"
+    decision_notes: "每节点提供 4 经验且商店等级加成全队强度，显著提高买经验权重"
+    runtime_effects:
+      buy_exp_weight_mult: 1.45
+
+  - rule_id: "halo_qiantai_zhuanjia"
+    halo_id: "halo_044"
+    title: "前台专家"
+    impact_level: "high"
+    decision_notes: "持有角色前台强度大幅放大，强制站前排"
+    runtime_effects:
+      force_holder_row: "前排"
+
+  - rule_id: "halo_houtai_zhuanjia"
+    halo_id: "halo_045"
+    title: "后台专家"
+    impact_level: "high"
+    decision_notes: "持有角色后台强度大幅放大，强制站后排"
+    runtime_effects:
+      force_holder_row: "后排"
+
+  - rule_id: "halo_huatuan_jincu"
+    halo_id: "halo_046"
+    title: "花团锦簇"
+    impact_level: "high"
+    decision_notes: "每携带一个【生命之花】额外提高生命增幅"
+    runtime_effects:
+      item_weight_bonuses:
+        "生命之花": 1.4
+
+  - rule_id: "halo_rulu_tianyi"
+    halo_id: "halo_047"
+    title: "如履添翼"
+    impact_level: "high"
+    decision_notes: "每携带一个【轮滑鞋】额外提高速度增幅"
+    runtime_effects:
+      item_weight_bonuses:
+        "轮滑鞋": 1.4
+
+  - rule_id: "halo_zhongjia_huwei"
+    halo_id: "halo_049"
+    title: "重甲护卫"
+    impact_level: "high"
+    decision_notes: "每携带一个【量产型装甲】提高全队伤害减免"
+    runtime_effects:
+      item_weight_bonuses:
+        "量产型装甲": 1.4

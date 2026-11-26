@@ -1,0 +1,192 @@
+{
+  "schema_version": "1.0",
+  "_schema_comment": "特殊多选状态 (StateID.SPECIAL_MULTI_SELECT) 总内容与权重知识库（空头文件，待录入真实数据）",
+  "_field_spec": {
+    "train_shop.trigger_keywords": "列车商店识别触发词（配合 4~5 个 slot_shop）",
+    "train_shop.by_title": "列车商店商品表：key 为商品名称/标题，字段含 price (开拓力定价，无需 OCR 读取定价)、weight (购买优先级权重)、aliases (OCR 别名列表)、description、notes",
+    "equipment_overrides.by_title": "装备选择类（装备箱/特权赋予卡/好运令牌）可选额外权重覆盖，默认联动 equipment_weights.json 与场上主 C 需求",
+    "ignored_panels.keywords": "直接点击左下角安全空位退出的面板特征词（如翡翠黑市等）"
+  },
+  "train_shop": {
+    "trigger_keywords": [
+      "列车",
+      "瓦尔特",
+      "三月七",
+      "星期日",
+      "姬子启行",
+      "启行"
+    ],
+    "by_title": {
+      "*开拓者名字*": {
+        "price": 50,
+        "weight": 100.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "*星穹列车*": {
+        "price": 0,
+        "weight": 120.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "三月七": {
+        "price": 15,
+        "weight": 100.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "前台强度Ⅰ": {
+        "price": 15,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "前台强度Ⅱ": {
+        "price": 30,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "前台强度Ⅲ": {
+        "price": 50,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "后台强度Ⅰ": {
+        "price": 15,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "后台强度Ⅱ": {
+        "price": 30,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "后台强度Ⅲ": {
+        "price": 50,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "姬子 启行": {
+        "price": 75,
+        "weight": 100.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "幸运一击率Ⅰ": {
+        "price": 15,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "幸运一击率Ⅱ": {
+        "price": 30,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "幸运一击率Ⅲ": {
+        "price": 50,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "星期日": {
+        "price": 35,
+        "weight": 103.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "瓦尔特": {
+        "price": 15,
+        "weight": 100.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "速度增幅Ⅰ": {
+        "price": 15,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "速度增幅Ⅱ": {
+        "price": 30,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "速度增幅Ⅲ": {
+        "price": 50,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      },
+      "*通配符*": {
+        "price": 0,
+        "weight": 80.0,
+        "aliases": [],
+        "description": "",
+        "notes": ""
+      }
+    }
+  },
+  "equipment_overrides": {
+    "by_title": {}
+  },
+  "ignored_panels": {
+    "keywords": [
+      "翡翠",
+      "黑市",
+      "翡翠黑市"
+    ]
+  },
+  "danheng_bond_select": {
+    "_todo_reminder": "丹恒·饮月/丹恒·腾荒上场后触发的 4 选 1 羁绊弹窗配置",
+    "candidate_bonds": [
+      "TODO_丹恒羁绊1",
+      "TODO_丹恒羁绊2",
+      "TODO_丹恒羁绊3",
+      "TODO_丹恒羁绊4"
+    ],
+    "by_bond": {
+      "TODO_丹恒羁绊1": {
+        "notes": "待替换为真实羁绊名",
+        "weight": 85
+      },
+      "TODO_丹恒羁绊2": {
+        "notes": "待替换为真实羁绊名",
+        "weight": 80
+      },
+      "TODO_丹恒羁绊3": {
+        "notes": "待替换为真实羁绊名",
+        "weight": 75
+      },
+      "TODO_丹恒羁绊4": {
+        "notes": "待替换为真实羁绊名",
+        "weight": 70
+      }
+    }
+  }
+}

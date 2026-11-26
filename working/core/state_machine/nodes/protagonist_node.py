@@ -1,0 +1,714 @@
+# -*- coding: utf-8 -*-
+"""
+core/state_machine/nodes/protagonist_node.py - 主角光环选择独立状态节点 (StateID.PROTAGONIST_SELECT)
+
+实机交互与决策规范（详见 docs/new_states_design_plan.md）：
+1. 界面特征：2 个 slot_shop（左右光环卡）+ 2 个 btn_refresh（左右独立刷新，消耗金币）+
+   多个 slot_front（最上方 y 最小为固定主角位，确认前不锁定可替换）+ num_gold + btn_battle，无 slot_bench；
+2. 刷新决策：
+   - 2 个 btn_refresh 按水平 x 坐标一一配对左右 2 张光环卡；
+   - 空库或两张光环均未命中知识库时，禁止花金币盲刷，直接进入兜底选角确认；
+   - 停止刷新条件（逻辑或 OR）：任一光环「命中当前场上/目标阵容适配角色」或「自身打分权重 >= 满意阈值」；
+   - 未满足停止条件时，读取 num_gold 并调用全局 check_gold_intention(extra_weight=+0.20)（遵守保底金币门槛），
+     通过则保留高分卡、点击分数较低那张卡对应的 btn_refresh；
+3. 主角拖拽与光环确认：
+   - 命中「当前场上 slot_front 已拥有适配角色」严格优先于纯高权重光环（多名命中时拖 score 最高者）；
+   - 若靠光环权重高胜出（或仅命中未上场的目标阵容角色），在当前场上全部已拥有 slot_front 角色中
+     （含主角位现有角色，排除星神★阿哈等特殊实体）按 calculate_role_score 排序拖动第 2 高者（仅 1 人时兜底第 1 高）；
+   - 先完成光环刷新 -> 若最上方主角位 slot_front 还不是目标角色则拖拽就位 -> 点选目标光环 slot_shop 再点 btn_battle 确认。
+"""
+from __future__ import annotations
+
+import logging
+import re
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+
+from core.decision.board_ledger import BoardLedger
+from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+from core.decision.economy_willingness import check_gold_intention
+from core.decision.mechanics.traits import get_trait_registry
+from core.infra.action import ActionExecutor
+from core.season.fuzzy_matcher import ProtagonistHaloMatcher
+from core.season.repository import get_data_repository
+from core.settings import extract_slot_center, extract_slot_role_name
+from core.state_machine.base import ActionResult, BaseStateNode, StateID
+from core.state_machine.context import PerceptionContext
+from core.state_machine.nodes.shared_helpers import (
+    _drag_safe,
+    _extract_slot_ocr_if_needed,
+    _get_card_ocr_text,
+)
+from core.state_machine.subtasks import (
+    _click_card_and_confirm,
+    click_target,
+    extract_detection_ocr_text,
+    find_confirm_target,
+    get_ctx_resolution,
+)
+
+logger = logging.getLogger("StateNodes.Protagonist")
+
+_RE_INT = re.compile(r"\d+")
+_DEFAULT_SATISFACTORY_WEIGHT = 80.0
+_DEFAULT_GOLD_WILLINGNESS_EXTRA_WEIGHT = 0.20
+
+
+def _det_center(det: Dict[str, Any]) -> Tuple[int, int]:
+    c = extract_slot_center(det)
+    if c and c != (0, 0):
+        return int(c[0]), int(c[1])
+    b = det.get("box")
+    if isinstance(b, (list, tuple)) and len(b) >= 4 and float(b[2]) > float(b[0]):
+        return int(round((float(b[0]) + float(b[2])) * 0.5)), int(round((float(b[1]) + float(b[3])) * 0.5))
+    return (0, 0)
+
+
+def _get_empty_placeholders() -> Tuple[str, ...]:
+    try:
+        kw = get_data_repository().get_ui_keywords("protagonist")
+        vals = kw.get("empty_placeholders") if isinstance(kw, dict) else None
+        if isinstance(vals, (list, tuple)) and vals:
+            return tuple(str(v).strip().lower() for v in vals if str(v).strip())
+    except Exception:
+        pass
+    return ("empty", "空", "unknown")
+
+
+def _is_special_protagonist_excluded(role_name: str, det: Optional[Dict[str, Any]] = None) -> bool:
+    clean = (role_name or "").strip()
+    if not clean or clean.lower() in _get_empty_placeholders():
+        return True
+    try:
+        if get_trait_registry().is_special_entity(clean, flag=bool((det or {}).get("is_special", False))):
+            return True
+    except Exception:
+        pass
+    return False
+
+
+class ProtagonistSelectStateNode(BaseStateNode):
+    """主角光环选择独立状态节点 (StateID.PROTAGONIST_SELECT)"""
+
+    state_id = getattr(StateID, "PROTAGONIST_SELECT", StateID.UNKNOWN)
+
+    def __init__(
+        self,
+        policy_engine: Optional[CurrencyWarPolicyEngine] = None,
+        board_ledger: Optional[BoardLedger] = None,
+        session_store: Optional[Any] = None,
+        refresh_tracker: Optional[Any] = None,
+        halo_matcher: Optional[ProtagonistHaloMatcher] = None,
+        satisfactory_weight: Optional[float] = None,
+        gold_willingness_extra_weight: float = _DEFAULT_GOLD_WILLINGNESS_EXTRA_WEIGHT,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self.policy_engine = policy_engine or CurrencyWarPolicyEngine()
+        self.board_ledger = board_ledger
+        self.session_store = session_store
+        self.refresh_tracker = refresh_tracker
+        self.halo_matcher = halo_matcher or ProtagonistHaloMatcher()
+        self.satisfactory_weight: float = (
+            float(satisfactory_weight)
+            if satisfactory_weight is not None
+            else float(getattr(self.halo_matcher, "default_satisfactory_weight", _DEFAULT_SATISFACTORY_WEIGHT))
+        )
+        self.gold_willingness_extra_weight = float(gold_willingness_extra_weight)
+
+    def _resolve_role_name(self, raw_name: str) -> str:
+        clean = str(raw_name or "").strip()
+        if not clean or clean.lower() in _get_empty_placeholders():
+            return ""
+        if self.policy_engine is not None and hasattr(self.policy_engine, "resolve_role_name"):
+            try:
+                resolved = self.policy_engine.resolve_role_name(clean)
+                if resolved:
+                    return str(resolved).strip()
+            except Exception:
+                pass
+        return clean
+
+    def _score_role(self, role_name: str) -> float:
+        if not role_name:
+            return 0.0
+        if self.policy_engine is not None and hasattr(self.policy_engine, "calculate_role_score"):
+            try:
+                return float(self.policy_engine.calculate_role_score(role_name))
+            except Exception:
+                pass
+        return 100.0
+
+    def _read_current_gold(self, ctx: PerceptionContext) -> int:
+        dets = getattr(ctx, "detections", []) or []
+        for d in dets:
+            if d.get("class_name") == "num_gold":
+                txt = extract_detection_ocr_text(d, ctx)
+                m = _RE_INT.search(str(txt or ""))
+                if m:
+                    try:
+                        return int(m.group(0))
+                    except ValueError:
+                        pass
+                val = d.get("gold")
+                if val is None:
+                    val = d.get("extracted_value")
+                if val is not None:
+                    try:
+                        return int(val)
+                    except (TypeError, ValueError):
+                        pass
+        extra = getattr(ctx, "extra_info", None) or {}
+        if extra.get("current_gold") is not None:
+            try:
+                return int(extra["current_gold"])
+            except (TypeError, ValueError):
+                pass
+        if self.board_ledger is not None:
+            return int(getattr(self.board_ledger, "current_gold", 0) or 0)
+        return 0
+
+    def _get_target_lineup_roles(self) -> Set[str]:
+        """收集当前目标阵容 / 主羁绊期望角色集合"""
+        roles: Set[str] = set()
+        pe = self.policy_engine
+        if pe is None:
+            return roles
+        try:
+            main_bond = getattr(pe, "main_bond", None)
+            if main_bond and hasattr(pe, "get_bond_characters"):
+                for r in pe.get_bond_characters(main_bond) or []:
+                    rn = self._resolve_role_name(r)
+                    if rn:
+                        roles.add(rn)
+            for attr in ("wishlist_roles", "target_roles", "core_carry_roles"):
+                for r in getattr(pe, attr, None) or []:
+                    rn = self._resolve_role_name(r)
+                    if rn:
+                        roles.add(rn)
+        except Exception:
+            pass
+        return roles
+
+    def _pair_refresh_buttons(
+        self,
+        shop_cards: List[Dict[str, Any]],
+        refresh_btns: List[Dict[str, Any]],
+    ) -> Dict[int, Optional[Dict[str, Any]]]:
+        """按水平中心 x 坐标将左右 2 个 btn_refresh 分别配对到 2 张 slot_shop 光环卡"""
+        mapping: Dict[int, Optional[Dict[str, Any]]] = {i: None for i in range(len(shop_cards))}
+        if not shop_cards or not refresh_btns:
+            return mapping
+        card_order = sorted(range(len(shop_cards)), key=lambda i: _det_center(shop_cards[i])[0])
+        btn_order = sorted(refresh_btns, key=lambda b: _det_center(b)[0])
+        if len(card_order) == len(btn_order):
+            for idx, btn in zip(card_order, btn_order):
+                mapping[idx] = btn
+            return mapping
+        # 数量不等时按最近水平距离配对
+        for idx in card_order:
+            cx = _det_center(shop_cards[idx])[0]
+            best_btn = min(btn_order, key=lambda b: abs(_det_center(b)[0] - cx))
+            mapping[idx] = best_btn
+        return mapping
+
+    def _get_role_cost(self, role_name: str) -> Optional[int]:
+        pe = self.policy_engine
+        if pe is None or not role_name:
+            return None
+        try:
+            char_costs = getattr(pe, "_char_costs", None)
+            if isinstance(char_costs, dict):
+                std = self._resolve_role_name(role_name) or role_name
+                if std in char_costs:
+                    return int(char_costs[std])
+                if role_name in char_costs:
+                    return int(char_costs[role_name])
+        except Exception:
+            pass
+        return None
+
+    def _get_role_bonds(self, role_name: str) -> List[str]:
+        pe = self.policy_engine
+        if pe is None or not role_name:
+            return []
+        try:
+            if hasattr(pe, "get_character_bonds"):
+                return list(pe.get_character_bonds(role_name) or [])
+        except Exception:
+            pass
+        return []
+
+    def _read_current_hp(self, ctx: PerceptionContext) -> Optional[int]:
+        ctx_extra = getattr(ctx, "extra_info", None)
+        if isinstance(ctx_extra, dict) and ctx_extra.get("hp") is not None:
+            try:
+                return int(ctx_extra["hp"])
+            except (TypeError, ValueError):
+                pass
+        ctx_hp = getattr(ctx, "hp", None)
+        if ctx_hp is not None:
+            try:
+                return int(ctx_hp)
+            except (TypeError, ValueError):
+                pass
+        try:
+            from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+            ms_hp = getattr(GLOBAL_MATCH_STATE, "hp", None)
+            if ms_hp is not None:
+                return int(ms_hp)
+        except Exception:
+            pass
+        return None
+
+    def _evaluate_halo_card(
+        self,
+        card: Dict[str, Any],
+        ctx: PerceptionContext,
+        field_roles_set: Set[str],
+        target_roles_set: Set[str],
+        *,
+        field_units: Optional[List[Dict[str, Any]]] = None,
+        main_carry_role: str = "",
+        current_gold: Optional[int] = None,
+        current_hp: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """识别单张光环卡 OCR，查库并接入 MatchRuleBus 评估角色适配命中、约束防呆与光环权重"""
+        raw_text = _get_card_ocr_text(card, ctx)
+        matched_entry: Optional[Dict[str, Any]] = None
+        match_score = 0.0
+        if raw_text and self.halo_matcher is not None and getattr(self.halo_matcher, "entries", None):
+            matched_entry, match_score = self.halo_matcher.match(raw_text)
+
+        title = ""
+        halo_id = ""
+        base_weight = 0.0
+        suitable_roles: List[str] = []
+        suitable_bonds: List[str] = []
+        if matched_entry:
+            title = str(matched_entry.get("title") or "").strip()
+            halo_id = str(matched_entry.get("halo_id") or matched_entry.get("content_id") or title).strip()
+            try:
+                base_weight = float(matched_entry.get("weight", 0.0) or 0.0)
+            except (TypeError, ValueError):
+                base_weight = 0.0
+            for r in matched_entry.get("suitable_roles") or []:
+                rn = self._resolve_role_name(r)
+                if rn and rn not in suitable_roles:
+                    suitable_roles.append(rn)
+            suitable_bonds = [str(b).strip() for b in (matched_entry.get("suitable_bonds") or []) if str(b).strip()]
+
+        # 接入 MatchRuleBus ⑥ 号光环选人防呆槽（零硬编码中文光环名）
+        rule_blocked = False
+        avoid_main_carry = False
+        rule_score_delta = 0.0
+        legal_field_roles: Set[str] = set(field_roles_set)
+        role_eval_deltas: Dict[str, float] = {}
+        halo_lookup_token = title or halo_id
+        if halo_lookup_token:
+            try:
+                from core.decision.match_rule_bus import get_match_rule_bus
+
+                bus = get_match_rule_bus()
+                global_ev = bus.evaluate_halo_for_role(
+                    halo_lookup_token,
+                    "",
+                    gold=current_gold,
+                    hp=current_hp,
+                )
+                avoid_main_carry = bool(global_ev.avoid_main_carry)
+                if not global_ev.allowed:
+                    rule_blocked = True
+                    rule_score_delta += global_ev.score_delta
+
+                units_for_eval = field_units or []
+                if units_for_eval:
+                    allowed_roles: Set[str] = set()
+                    best_unit_delta: Optional[float] = None
+                    for u in units_for_eval:
+                        rn = u["role_name"]
+                        u_ev = bus.evaluate_halo_for_role(
+                            halo_lookup_token,
+                            rn,
+                            role_cost=self._get_role_cost(rn),
+                            role_bonds=self._get_role_bonds(rn),
+                            is_main_carry=(bool(main_carry_role) and rn == main_carry_role),
+                            is_special_entity=_is_special_protagonist_excluded(rn, u.get("det")),
+                            gold=current_gold,
+                            hp=current_hp,
+                        )
+                        role_eval_deltas[rn] = float(u_ev.score_delta)
+                        if u_ev.avoid_main_carry:
+                            avoid_main_carry = True
+                        if u_ev.allowed:
+                            allowed_roles.add(rn)
+                            if best_unit_delta is None or u_ev.score_delta > best_unit_delta:
+                                best_unit_delta = float(u_ev.score_delta)
+                    legal_field_roles = allowed_roles
+                    if not allowed_roles:
+                        rule_blocked = True
+                        rule_score_delta -= 150.0
+                    elif best_unit_delta is not None and best_unit_delta > 0.0:
+                        rule_score_delta += best_unit_delta
+            except Exception as exc:
+                logger.debug("MatchRuleBus 光环防呆评估失败: %s", exc)
+
+        # 命中当前场上已拥有且合规的适配角色（仅限当前画面 slot_front）
+        matched_field_roles = [r for r in suitable_roles if r in field_roles_set and r in legal_field_roles]
+        matched_target_roles = [r for r in suitable_roles if r in target_roles_set]
+
+        # 羁绊辅助加分（用于区分同梯度非角色命中光环）
+        bond_bonus = 0.0
+        main_bond = getattr(self.policy_engine, "main_bond", None) if self.policy_engine else None
+        if main_bond and main_bond in suitable_bonds:
+            bond_bonus = 10.0
+
+        eff_weight = base_weight + bond_bonus + rule_score_delta
+        satisfactory = (
+            not rule_blocked
+            and (bool(matched_field_roles) or (base_weight >= self.satisfactory_weight))
+        )
+
+        # 若命中多名场上适配角色，按 calculate_role_score 选权重最高者
+        best_matched_field_role: Optional[str] = None
+        best_matched_field_role_score = 0.0
+        if matched_field_roles:
+            best_matched_field_role = max(matched_field_roles, key=self._score_role)
+            best_matched_field_role_score = self._score_role(best_matched_field_role)
+
+        return {
+            "card": card,
+            "raw_text": raw_text,
+            "matched": matched_entry is not None,
+            "match_score": match_score,
+            "title": title or (raw_text[:16] if raw_text else "未知光环"),
+            "halo_id": halo_id or title or (raw_text[:16] if raw_text else "未知光环"),
+            "base_weight": base_weight,
+            "effective_weight": eff_weight,
+            "matched_field_roles": matched_field_roles,
+            "matched_target_roles": matched_target_roles,
+            "best_matched_field_role": best_matched_field_role,
+            "best_matched_field_role_score": best_matched_field_role_score,
+            "satisfactory": satisfactory,
+            "rule_blocked": rule_blocked,
+            "avoid_main_carry": avoid_main_carry,
+            "legal_field_roles": legal_field_roles,
+            "role_eval_deltas": role_eval_deltas,
+            "center": _det_center(card),
+        }
+
+    def _choose_second_highest_field_role(
+        self,
+        field_units: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """以光环高权重判定时：在当前场上全部已拥有 slot_front 角色（含主角位现有角色）中
+        按 calculate_role_score 排序取第 2 高者；仅 1 人时兜底取第 1 高。"""
+        # 按角色名去重保留最高分条目（若同角色多槽，优先保留已在主角位的，避免无意义拖拽）
+        unique_by_role: Dict[str, Dict[str, Any]] = {}
+        for u in field_units:
+            rn = u["role_name"]
+            if rn not in unique_by_role or u["is_protagonist_slot"]:
+                unique_by_role[rn] = u
+
+        ranked = sorted(
+            unique_by_role.values(),
+            key=lambda x: (x["score"], 1 if x["is_protagonist_slot"] else 0, -x["center"][0]),
+            reverse=True,
+        )
+        if not ranked:
+            return None
+        if len(ranked) >= 2:
+            return ranked[1]
+        return ranked[0]
+
+    def _record_session_event(self, event_type: str, payload: Dict[str, Any], ctx: PerceptionContext) -> None:
+        if self.session_store is None or not hasattr(self.session_store, "record_event"):
+            return
+        rnd = getattr(ctx, "round_num", None)
+        if rnd is None and self.board_ledger is not None:
+            rnd = getattr(self.board_ledger, "round_num", 1)
+        try:
+            self.session_store.record_event(event_type, payload, round_num=int(rnd or 1))
+        except Exception as exc:
+            logger.debug("记录 %s 事件失败: %s", event_type, exc)
+
+    def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
+        dets = getattr(ctx, "detections", []) or []
+        shop_cards = [d for d in dets if d.get("class_name") == "slot_shop"]
+        refresh_btns = [d for d in dets if d.get("class_name") == "btn_refresh"]
+        front_slots = [d for d in dets if d.get("class_name") == "slot_front"]
+        confirm_btn = find_confirm_target(ctx)
+
+        if not shop_cards:
+            return ActionResult(success=False, action_type="protagonist_no_cards", message="主角光环选择界面未检出 slot_shop")
+
+        # 先按需对 2 张光环卡提取 OCR 文本
+        _extract_slot_ocr_if_needed(shop_cards, ctx)
+
+        # 1. 定位最上方固定主角位 slot_front（y 坐标最小），并解析当前场上全部已拥有 slot_front 角色
+        protagonist_slot: Optional[Dict[str, Any]] = None
+        protagonist_slot_role = ""
+        field_units: List[Dict[str, Any]] = []
+        if front_slots:
+            protagonist_slot = min(front_slots, key=lambda d: _det_center(d)[1])
+            for fs in front_slots:
+                is_protag = fs is protagonist_slot
+                raw_rn = extract_slot_role_name(fs)
+                rn = self._resolve_role_name(raw_rn)
+                if _is_special_protagonist_excluded(rn, fs):
+                    continue
+                if is_protag:
+                    protagonist_slot_role = rn
+                field_units.append({
+                    "det": fs,
+                    "role_name": rn,
+                    "score": self._score_role(rn),
+                    "center": _det_center(fs),
+                    "is_protagonist_slot": is_protag,
+                })
+
+        # 同步推导主羁绊（基于当前场上槽位）
+        if self.policy_engine is not None and field_units:
+            try:
+                self.policy_engine.derive_main_bond([u["role_name"] for u in field_units], [])
+            except Exception:
+                pass
+
+        field_roles_set = {u["role_name"] for u in field_units}
+        target_roles_set = self._get_target_lineup_roles()
+        main_carry_role = ""
+        if field_units:
+            main_carry_role = max(field_units, key=lambda u: (u["score"], -u["center"][0]))["role_name"]
+        current_gold_for_eval = self._read_current_gold(ctx)
+        current_hp_for_eval = self._read_current_hp(ctx)
+
+        # 2. 评估 2 张光环卡（含 MatchRuleBus ⑥ 号光环选人防呆槽）
+        evals = [
+            self._evaluate_halo_card(
+                card,
+                ctx,
+                field_roles_set,
+                target_roles_set,
+                field_units=field_units,
+                main_carry_role=main_carry_role,
+                current_gold=current_gold_for_eval,
+                current_hp=current_hp_for_eval,
+            )
+            for card in shop_cards
+        ]
+        refresh_map = self._pair_refresh_buttons(shop_cards, refresh_btns)
+
+        # 3. 刷新决策（空库或两张均未匹配到数据时禁止花金币盲刷）
+        halo_db_nonempty = bool(self.halo_matcher is not None and getattr(self.halo_matcher, "entries", None))
+        any_matched_in_db = any(e["matched"] for e in evals)
+        any_satisfactory = any(e["satisfactory"] for e in evals)
+
+        if halo_db_nonempty and any_matched_in_db and not any_satisfactory and refresh_btns:
+            current_gold = self._read_current_gold(ctx)
+            pe = self.policy_engine
+            min_gold_ov = (
+                pe.get_effective_gold_floor()
+                if (pe is not None and hasattr(pe, "get_effective_gold_floor"))
+                else None
+            )
+            int_cap_ov = (
+                pe.get_effective_interest_cap()
+                if (
+                    pe is not None
+                    and hasattr(pe, "get_effective_interest_cap")
+                    and (
+                        getattr(pe, "runtime_modifiers", None) is not None
+                        or getattr(getattr(pe, "special_overrides", None), "interest_cap_override", None) is not None
+                    )
+                )
+                else None
+            )
+            live_hp = None
+            live_stage = None
+            live_max_pop = None
+            ctx_extra = getattr(ctx, "extra_info", None)
+            if isinstance(ctx_extra, dict):
+                live_hp = ctx_extra.get("hp")
+                live_stage = ctx_extra.get("stage_code") or ctx_extra.get("stage") or ctx_extra.get("_cached_stage_code")
+            try:
+                from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+                if live_hp is None:
+                    live_hp = getattr(GLOBAL_MATCH_STATE, "hp", None)
+                if not live_stage:
+                    live_stage = getattr(GLOBAL_MATCH_STATE, "stage", None)
+                live_max_pop = getattr(GLOBAL_MATCH_STATE, "max_pop", None)
+            except Exception:
+                pass
+            if live_max_pop is None and self.board_ledger is not None:
+                live_max_pop = getattr(self.board_ledger, "max_capacity", None)
+
+            wants_refresh = check_gold_intention(
+                current_gold,
+                field_units=[u["role_name"] for u in field_units],
+                main_bond=getattr(pe, "main_bond", None),
+                get_character_bonds=getattr(pe, "get_character_bonds", None),
+                extra_weight=self.gold_willingness_extra_weight,
+                min_gold_override=min_gold_ov,
+                interest_cap_override=int_cap_ov,
+                hp=live_hp,
+                stage=live_stage,
+                max_pop=live_max_pop,
+                intent="roll",
+            )
+            if wants_refresh:
+                # 保留更高分那张兜底，只刷当前分数较低那张光环卡对应的 btn_refresh
+                weak_idx = min(
+                    range(len(evals)),
+                    key=lambda i: (
+                        1 if evals[i]["matched_field_roles"] else 0,
+                        evals[i]["effective_weight"],
+                        evals[i]["base_weight"],
+                    ),
+                )
+                target_refresh_btn = refresh_map.get(weak_idx) or refresh_btns[0]
+                if click_target(executor, target_refresh_btn, ctx=ctx):
+                    self._record_session_event(
+                        "protagonist_rerolled",
+                        {
+                            "refreshed_card_idx": weak_idx,
+                            "refreshed_title": evals[weak_idx]["title"],
+                            "gold": current_gold,
+                        },
+                        ctx,
+                    )
+                    return ActionResult(
+                        success=True,
+                        action_type="protagonist_rerolled",
+                        message=(
+                            f"未出现满意主角光环(当前金币={current_gold}, 意愿通过)，"
+                            f"刷新弱卡[{weak_idx}]【{evals[weak_idx]['title']}】"
+                        ),
+                    )
+                return ActionResult(
+                    success=False,
+                    action_type="protagonist_refresh_failed",
+                    message="主角光环刷新按钮坐标无效或点击失败",
+                )
+
+        # 4. 确定胜出光环与目标主角角色
+        # 规则 1：命中「当前场上 slot_front 已拥有且合规适配角色」严格优先于纯高权重光环
+        role_hit_evals = [e for e in evals if e["matched_field_roles"] and not e.get("rule_blocked", False)]
+        selection_mode = "weight"
+        target_role_entry: Optional[Dict[str, Any]] = None
+
+        if role_hit_evals:
+            selection_mode = "role_match"
+            winner_eval = max(
+                role_hit_evals,
+                key=lambda e: (e["best_matched_field_role_score"], e["effective_weight"], -e["center"][0]),
+            )
+            desired_role_name = winner_eval["best_matched_field_role"]
+            # 若目标角色已在主角位优先绑定主角位条目，否则取非主角位条目执行拖拽
+            same_role_units = [u for u in field_units if u["role_name"] == desired_role_name]
+            target_role_entry = next((u for u in same_role_units if u["is_protagonist_slot"]), None) or (
+                same_role_units[0] if same_role_units else None
+            )
+        else:
+            # 规则 2：以光环权重高判定（严守规则防呆，优先非 rule_blocked 卡）
+            winner_eval = max(
+                evals,
+                key=lambda e: (
+                    0 if e.get("rule_blocked", False) else 1,
+                    1 if e["matched_target_roles"] else 0,
+                    e["effective_weight"],
+                    e["base_weight"],
+                    -e["center"][0],
+                ),
+            )
+            legal_roles: Set[str] = set(winner_eval.get("legal_field_roles") or ())
+            role_deltas: Dict[str, float] = dict(winner_eval.get("role_eval_deltas") or {})
+            legal_units = [u for u in field_units if u["role_name"] in legal_roles] if legal_roles else []
+            has_rule_constraint = bool(
+                winner_eval.get("avoid_main_carry", False)
+                or (legal_units and len(legal_units) < len(field_units))
+                or any(d > 0.0 for d in role_deltas.values())
+            )
+            if has_rule_constraint and legal_units:
+                # 存在规则约束（如避开主 C、限定羁绊或限定费用）：在全部合法角色中择优选择
+                unique_legal: Dict[str, Dict[str, Any]] = {}
+                for u in legal_units:
+                    rn = u["role_name"]
+                    if rn not in unique_legal or u["is_protagonist_slot"]:
+                        unique_legal[rn] = u
+                target_role_entry = max(
+                    unique_legal.values(),
+                    key=lambda u: (
+                        role_deltas.get(u["role_name"], 0.0),
+                        u["score"],
+                        1 if u["is_protagonist_slot"] else 0,
+                        -u["center"][0],
+                    ),
+                )
+            else:
+                target_role_entry = self._choose_second_highest_field_role(field_units)
+
+        # 5. 若最上方主角位 slot_front 还不是目标主角角色，则先拖拽目标角色至主角位，下帧确认就位
+        if (
+            protagonist_slot is not None
+            and target_role_entry is not None
+            and not target_role_entry["is_protagonist_slot"]
+            and target_role_entry["role_name"] != protagonist_slot_role
+        ):
+            from_pt = target_role_entry["center"]
+            to_pt = _det_center(protagonist_slot)
+            cap_w, cap_h = get_ctx_resolution(ctx)
+            if _drag_safe(executor, from_pt, to_pt, cap_w, cap_h):
+                return ActionResult(
+                    success=True,
+                    action_type="protagonist_role_placed",
+                    message=(
+                        f"已将目标主角【{target_role_entry['role_name']}】({selection_mode}) "
+                        f"拖至最上方主角位，等待下帧确认选定光环【{winner_eval['title']}】"
+                    ),
+                )
+            return ActionResult(
+                success=False,
+                action_type="protagonist_drag_failed",
+                message=f"拖拽角色【{target_role_entry['role_name']}】至主角位坐标非法",
+            )
+
+        # 6. 主角已就位 -> 点选胜出光环 slot_shop 并点击确认按钮 btn_battle
+        if not _click_card_and_confirm(executor, winner_eval["card"], confirm_btn, ctx=ctx):
+            return ActionResult(
+                success=False,
+                action_type="protagonist_click_failed",
+                message=f"主角光环【{winner_eval['title']}】或确认按钮点击失败",
+            )
+
+        chosen_role = target_role_entry["role_name"] if target_role_entry else protagonist_slot_role
+        chosen_halo_id = str(winner_eval.get("halo_id") or winner_eval["title"])
+        if chosen_role:
+            try:
+                from core.state_machine.match_state import GLOBAL_MATCH_STATE
+                GLOBAL_MATCH_STATE.assign_protagonist_halo(chosen_role, chosen_halo_id)
+            except Exception:
+                pass
+        self._record_session_event(
+            "protagonist_selected",
+            {
+                "selected_halo": winner_eval["title"],
+                "halo_id": chosen_halo_id,
+                "selected_role": chosen_role,
+                "mode": selection_mode,
+                "weight": winner_eval["base_weight"],
+            },
+            ctx,
+        )
+        return ActionResult(
+            success=True,
+            action_type="protagonist_selected",
+            message=(
+                f"已选定主角光环【{winner_eval['title']}】"
+                f"(模式={selection_mode}, 主角={chosen_role or '当前主角位'}) 并确认"
+            ),
+        )
+
+
+__all__ = ["ProtagonistSelectStateNode"]

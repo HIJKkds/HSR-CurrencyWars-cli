@@ -1,0 +1,18 @@
+[package]
+name = "currency-war-desktop"
+version = "1.0.0"
+description = "货币战争桌面端控制台 (Tauri v2)"
+edition = "2021"
+
+[lib]
+name = "currency_war_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

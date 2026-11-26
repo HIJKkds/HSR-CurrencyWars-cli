@@ -1,0 +1,70 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE & Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Temporary screenshot captures and inference dumps
+captures/
+runs/
+crops_shop/
+rbs/crops/
+wgc_test.png
+test_capture.png
+starrail_memory_captured.png
+*.log
+*.bak
+
+# Temporary Office lock files
+~$*.xlsx
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+*.coverage.*
+
+# OS generated files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Tauri v2 desktop build artifacts
+desktop/node_modules/
+desktop/dist/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+
+

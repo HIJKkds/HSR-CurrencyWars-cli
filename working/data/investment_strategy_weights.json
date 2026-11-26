@@ -1,0 +1,3056 @@
+{
+  "schema_version": "1.0",
+  "season": "season_2",
+  "export_time": "2026-11-21T04:36:42.836818Z",
+  "total_count": 304,
+  "tier_summary": {
+    "T0": 0,
+    "T1": 113,
+    "T2": 115,
+    "T3": 76,
+    "T4": 0,
+    "未评级": 0
+  },
+  "by_title": {
+    "战术义眼": {
+      "content_id": 8546,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "我方小队消灭普通/精英及首领敌人时，恢复25%/75%能量。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1e5d7c1d59ba4c840e8d5af9f2406dd6_969853975510860150.png",
+      "notes": ""
+    },
+    "超光速提拔": {
+      "content_id": 8545,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "战斗开始时：1个随机的1费角色在这场战斗中升为4星，并获得5%前/后台强度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c01a822eb45359eef4b09019e118befd_5585323529709364631.png",
+      "notes": ""
+    },
+    "幸运之子": {
+      "content_id": 8544,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "我方小队幸运一击率提高25%。进入战斗时，我方小队中幸运一击率达到100%的角色，自身与忆灵幸运一击伤害提高60%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/86c28a67cfde38e863a5c25b59cc6948_2036666360665010328.png",
+      "notes": ""
+    },
+    "独乐乐不如众乐乐": {
+      "content_id": 8543,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "阿哈装备可以由角色穿戴，这些装备的售价提高2金币。获得3个随机欢愉角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/dfc27f46f83ca4cb7bfb053bed9ec034_6897890828320858474.png",
+      "notes": ""
+    },
+    "人脉进阶": {
+      "content_id": 8542,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得1个随机星徽。在一场战斗中激活2个非独立羁绊后，获得一份奖励。此后，每次达成目标，下一次领取奖励所需激活的羁绊数量增加，奖励也更加丰厚。当前激活数量/下层奖励所需：0/1",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/a2403e7605af8feb87468958a8f6bcce_5360096970000875951.png",
+      "notes": ""
+    },
+    "扩编筹备": {
+      "content_id": 8541,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "获得1个随机星徽。进入3个新节点后，获得1个【财富宝钻】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/f12ba6ddb1cca6833c5f61c160b26a08_381243957996221194.png",
+      "notes": ""
+    },
+    "人脉网络+": {
+      "content_id": 8540,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "获得3个随机星徽、1个【冶金炉】和4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bf3211c8348d5e0f0dec4a7f8a9c3023_4590069950598837069.png",
+      "notes": ""
+    },
+    "人脉网络": {
+      "content_id": 8539,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得3个随机星徽和4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bf3211c8348d5e0f0dec4a7f8a9c3023_5744536955915582381.png",
+      "notes": ""
+    },
+    "跨界礼包": {
+      "content_id": 8538,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【红钻】、3件随机简易装备和5金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/b6b21af20cb49558a4c84c8d949485a3_5798390043364279398.png",
+      "notes": ""
+    },
+    "环保大使叽米": {
+      "content_id": 8537,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "获得超稀有的叽米！！获得超多【金垃圾袋】！!",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/f0cfd145953b18744878a85118680feb_8849713875236750351.png",
+      "notes": ""
+    },
+    "融合召唤": {
+      "content_id": 8536,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "给角色穿戴2件相同进阶装备时，它们会合成为对应的特权装备。获得1个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/22a8c54c0d0b51bd80528e159fbe055b_8630185040531954359.png",
+      "notes": ""
+    },
+    "脱颖而出": {
+      "content_id": 8535,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "穿戴3件装备的角色在进入战斗时，会将其中随机一件变为特权装备，持续到战斗结束。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/28a6d0c52bfcaf82c44c9b59f1c2adc9_4025698425913606671.png",
+      "notes": ""
+    },
+    "分解万物": {
+      "content_id": 8534,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "获得一个【物质分解液】，本局游戏中，你的所有进阶装备变成【物质分解液】。它将额外造成3次伤害，对普通/精英及首领敌人分别造成2%/1%生命上限百分比的真实伤害，并使我方小队获得4%伤害减免。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/d44ee0453970f9450c90bb7b750d5a73_666437029147625868.png",
+      "notes": ""
+    },
+    "全都要·彩": {
+      "content_id": 8533,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "本局游戏中，补给阶段的可选项减少2个。补给阶段选择后，额外获得所有未选择的角色及装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/437c4ff27af7c3e00c39e835bd051b9c_5185492780298681399.png",
+      "notes": ""
+    },
+    "好运令牌·彩": {
+      "content_id": 8532,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "获得1个【好运令牌】。每累计进入4个节点后，获得1个【好运令牌】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/9a322bc10275c2233f320712995650dd_165826753420093206.png",
+      "notes": ""
+    },
+    "精密拆装·彩": {
+      "content_id": 8531,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【精密拆装扳手】和1个【随便骰子·特权】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/5a22291141ae3cf132ea5e9e1aa293fc_3468062799919759093.png",
+      "notes": ""
+    },
+    "独家代言": {
+      "content_id": 8530,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "从3件进阶装备中选择一件获取。本局游戏中，你获得组成该装备的简易装备时，改为获得该进阶装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/739995c95efe43730755b83f485ce33f_1840560154584950548.png",
+      "notes": ""
+    },
+    "入职礼包": {
+      "content_id": 8529,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "进入战斗时：携带了2件装备的至多4个角色会获得一件处在推荐列表中的随机进阶装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c9d84c222a55e5cdaa09271df3f9e276_2763712259279729100.png",
+      "notes": ""
+    },
+    "佩佩客串": {
+      "content_id": 8528,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2]",
+      "description": "佩佩闪亮登场！每完美通关一个战斗节点，佩佩就会穿戴一件进阶装备，进入5个节点后，阿兰接走佩佩们并留下所有装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/260e32550cb73560636c806c5e30a479_2350860061643589165.png",
+      "notes": ""
+    },
+    "终身学习": {
+      "content_id": 8527,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "现在以及每个位面开始时，获得【星徽秘典】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/827311e94b4560969fb0ba6917e48303_2810116316106863500.png",
+      "notes": ""
+    },
+    "多元化团队": {
+      "content_id": 8526,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "获得2个【财富宝钻】，你的羁绊最多只能激活到4人口对应的效果。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/ea49117a3bc578d62b2e34d60c38eabd_3860548357337104777.png",
+      "notes": ""
+    },
+    "手枪发烧友": {
+      "content_id": 8525,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "获得5个【和平手枪】。【和平手枪】提供5%幸运一击率。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/6206cd5c828614cbc63ee001901a474d_1229722160369818033.png",
+      "notes": ""
+    },
+    "公司军火更新·彩": {
+      "content_id": 8524,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2]",
+      "description": "每次进入新节点时，物品栏里的装备变为同品质的其他装备。获得1件随机特权装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/f4840a09dd76517338d4810d57641d37_3871603811949567075.png",
+      "notes": ""
+    },
+    "军备供应链": {
+      "content_id": 8523,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2]",
+      "description": "获得1个【简易武装箱】，接下来5个节点开始时，获得1个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/81d54eda650e42ca98a10939469bec4a_5401287947909638138.png",
+      "notes": ""
+    },
+    "客制化服务": {
+      "content_id": 8522,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "【随便骰子】会为你的角色随机出其推荐列表中的装备。获得3个【幸运星】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1a4cadbd1777ec7589c7727ea19f2193_6318299902975722463.png",
+      "notes": ""
+    },
+    "复印件": {
+      "content_id": 8521,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "获得一个已经拥有的星徽的复制，获得24点经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bc60d56377c6dfcb13e2aa7103f0ccd9_5128935870925010058.png",
+      "notes": ""
+    },
+    "财富就是力量": {
+      "content_id": 8520,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "获得1个【财富宝钻】，该装备额外提供30%前/后台强度和20%速度增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/366bcfd6b99c2401522082b96e4db6c3_5415846922356045017.png",
+      "notes": ""
+    },
+    "优势火力论": {
+      "content_id": 8519,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "获得1个【特权赋予卡】和1个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/68de3a16f999b7404107f64c06d65661_5645322609196564455.png",
+      "notes": ""
+    },
+    "守护星徽套组": {
+      "content_id": 8518,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【守护星徽】，和1个【真珠】，以及1个【生命之环】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/48c56e38f7554904441961a737afada4_9211595727242781216.png",
+      "notes": ""
+    },
+    "治疗星徽套组": {
+      "content_id": 8517,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【治疗星徽】，和1个【灵砂】，以及1个【生命之环】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/94df55d747e20fad026f027c01733546_532279188461701497.png",
+      "notes": ""
+    },
+    "能量星徽套组": {
+      "content_id": 8516,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【能量星徽】，和1个【绯英】以及1个【永动机】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/7f49d30df0d7e0f61738f150dcb49b7a_4477566619791978346.png",
+      "notes": ""
+    },
+    "反击星徽套组": {
+      "content_id": 8515,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【反击星徽】，和1个【云璃】，以及1个【高周波电锯】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/9a86faf6cfa2ba93e10d39e7c8b19a86_3129321991990831790.png",
+      "notes": ""
+    },
+    "欢愉星徽套组": {
+      "content_id": 8514,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【欢愉星徽】，和1个【火花】，以及1个【高周波电锯】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/192d8cef893510a7c660426f3ac67794_2583179009994249008.png",
+      "notes": ""
+    },
+    "召唤星徽套组": {
+      "content_id": 8513,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【召唤星徽】，和1个【景元】，以及1个【高周波电锯】。出现位面",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/84976b650d3fd7ae875a565d9593b9df_5739800351744448871.png",
+      "notes": ""
+    },
+    "击破星徽套组": {
+      "content_id": 8512,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【击破星徽】，和1个【忘归人】，以及1个【虫洞掘进钻头】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/23ab077b8bebcf5d260758b81b680307_7685587528203746684.png",
+      "notes": ""
+    },
+    "连击星徽套组": {
+      "content_id": 8511,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【连击星徽】，和1个【那刻夏】，以及1个【高周波电锯】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/d8e1d08f24df249fb4d4211a25a0640f_1485020656143697590.png",
+      "notes": ""
+    },
+    "群攻星徽套组": {
+      "content_id": 8510,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【群攻星徽】，和1个【瓦尔特】，以及1个【高周波电锯】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/52b75c480faafff36ccf5519db38060a_4018650462701223413.png",
+      "notes": ""
+    },
+    "持续伤害星徽套组": {
+      "content_id": 8509,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【持续伤害星徽】，和1个【桂乃芬】，以及1个【星航履】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/ede2809a5241a525008e2ef39285ed0c_3579002301455645617.png",
+      "notes": ""
+    },
+    "追击星徽套组": {
+      "content_id": 8508,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【追击星徽】，和1个【托帕&账账】，以及1个【反卫星狙击枪】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/05a72fc6071730853c0ec055c4de30a5_6532134256878610510.png",
+      "notes": ""
+    },
+    "黄金大饭店星徽套组": {
+      "content_id": 8507,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【黄金大饭店星徽】，和1个【万敌】，以及1个【反重力皮靴】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/361b05948a9193aa355649d14969c112_821837567366148014.png",
+      "notes": ""
+    },
+    "梦境交织星徽套组": {
+      "content_id": 8506,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【梦境交织星徽】，和1个【黑天鹅】，以及1个【光速螺旋桨】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5c7cdb12b9a82bf990dde325e5b72677_7595285033720009040.png",
+      "notes": ""
+    },
+    "小小巨人星徽套组": {
+      "content_id": 8505,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【小小巨人星徽】，和1个【刻律德拉】，以及1个【信心注入器】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/0c49f75796e120f3eaf1feac9fc70433_5495259544990224692.png",
+      "notes": ""
+    },
+    "星核猎手星徽套组": {
+      "content_id": 8504,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【星核猎手星徽】，和1个【流萤】，以及1个【虫洞掘进钻头】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/787b21f196ac91a6cdc89e728fe6178a_6592979819927518387.png",
+      "notes": ""
+    },
+    "开拓银轨星徽套组": {
+      "content_id": 8503,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【开拓银轨星徽】，和1个【瓦尔特】，以及1个【高周波电锯】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/71687ae6dcc4d6e39255fc3f839c68e6_7082906436159441142.png",
+      "notes": ""
+    },
+    "星间旅人星徽套组": {
+      "content_id": 8502,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【星间旅人星徽】，和1个【忘归人】，以及1个【虫洞掘进钻头】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/47e5773b37705b712259886c4ae987a3_8971973489683627370.png",
+      "notes": ""
+    },
+    "幻月游戏星徽套组": {
+      "content_id": 8501,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【幻月游戏星徽】，和1个【火花】，以及1个【高周波电锯】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/9b31a38c7c2b4da55986f2f54656d9a7_850819178319097828.png",
+      "notes": ""
+    },
+    "奇兽花园星徽套组": {
+      "content_id": 8500,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【奇兽花园星徽】，和1个【那刻夏】，以及1个【高周波电锯】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/2bc9be93e8bef5fc735512daaf0ed12e_225887147370501384.png",
+      "notes": ""
+    },
+    "仙舟舰队星徽套组": {
+      "content_id": 8499,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【仙舟舰队星徽】，和1个【桂乃芬】，以及1个【星航履】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/54ad6c4d4fefcb30c7326b5b388ef3b0_7566119270666272037.png",
+      "notes": ""
+    },
+    "星徽大使叽米": {
+      "content_id": 8498,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "超稀有的叽米登场！爆出超多星徽！！",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/4bd46878303b5e8f2f619f57e4565d8a_7770787024026429902.png",
+      "notes": ""
+    },
+    "分批扩招": {
+      "content_id": 8497,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[3]",
+      "description": "获得3个随机4费角色。进入2个新节点后，再获得3个4费角色。进入首领节点时，再获得3个4费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/edc19ef58a7a64fa2e9f8c86cb0c49c9_3414725264881772438.png",
+      "notes": ""
+    },
+    "再议一次·彩": {
+      "content_id": 8496,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "获得1个【简易武装箱】和3金币。进入4个新节点后，进行一次不能刷新的棱彩投资策略选择。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/292375a1d6c8653a3e87764be5b39721_2060179707579850175.png",
+      "notes": ""
+    },
+    "中坚接力": {
+      "content_id": 8495,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "立即随机获得1个3费角色。进入新节点时，再随机获得1个3费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/3bc2b87907ca43c11e050bbfc088afc8_8906649120650540035.png",
+      "notes": ""
+    },
+    "装备变现+": {
+      "content_id": 8494,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "可以出售装备。立刻获得3个【简易武装箱】，每个位面开始时，获得1个随机简易装备。\n可出售简易装备、进阶装备、特权装备、星徽和财富宝钻。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5f1ee016726faff4e43bc122a54fc55f_1497958530936150271.png",
+      "notes": ""
+    },
+    "装备变现": {
+      "content_id": 8493,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "可以出售装备。立刻获得2个【简易武装箱】，每个位面开始时，获得1个随机简易装备。\n可出售简易装备、进阶装备、特权装备、星徽和财富宝钻。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5f1ee016726faff4e43bc122a54fc55f_2199496329524768784.png",
+      "notes": ""
+    },
+    "大变活狸": {
+      "content_id": 8492,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "你最右边的3个【狸狸】重新随机星徽，获得2个【星徽秘典】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7b4f9168b4e63a5cdc07f52facf50a91_5036839136157082637.png",
+      "notes": ""
+    },
+    "狸狸的早晨": {
+      "content_id": 8491,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得7个【狸狸】，进入新节点时，随机给这些狸狸员工穿戴2个随机星徽。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7da5ebd0f184301238cc313101bf3151_5853967039493068125.png",
+      "notes": ""
+    },
+    "龙虎兄弟狸": {
+      "content_id": 8490,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得【狸小龙】和【狸小虎】和2个【简易武装箱】，它们都穿着【随便骰子】，进入新节点时，它们的装备和我方角色穿戴的装备每有一件相同，就使你获得4金币。\n同名装备只计算1次，你的【随便骰子】本身一定能和狸狸的【随便骰子】配对！。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/980171c51d7607880ff66ba9f463bd87_6990132739834753591.png",
+      "notes": ""
+    },
+    "狸财经狸": {
+      "content_id": 8489,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得1个【狸狸】，它带着初始资金20【金币】来帮你理财，每回合获得利息+2金币。当你的金币少于20时，从狸狸那里取出10金币存款。进入第三位面首领节点时，取出所有存款。\n一个月内花光十个亿，你就可以继承狸的财产！。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c3bb22f0ed9e00a11fab25ad23a8f070_3453239979978225448.png",
+      "notes": ""
+    },
+    "着眼当下": {
+      "content_id": 8488,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "你购买的下一个1/2/3/4/5费角色变成2星，随后，将其从商店中移除。立即获得5金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/6ef7eeb9ac6cb62765a4617bec1177b4_1930467649025493643.png",
+      "notes": ""
+    },
+    "不等价交换": {
+      "content_id": 8487,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[21,位面[3]",
+      "description": "交换你的小队生命值和金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c1993c6cedd08e70486d89065a29d7cf_947949408105960055.png",
+      "notes": ""
+    },
+    "搜打撤": {
+      "content_id": 8486,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "每当你进入新节点时，获得1次免费刷新。通关下一个首领节点后，获得等同于场上和备战席所有角色价值的金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/bb760643f7eb08d4b4197263fe5eb7da_1427219140881405157.png",
+      "notes": ""
+    },
+    "远见": {
+      "content_id": 8485,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得一个随机黄金投资策略和15金币。后续的投资策略节点改为获得随机1个棱彩投资策略（无法刷新），并且不增加敌人难度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/a921e6f5e21c7e4d757f5b6e5b7c1a57_4526147608044934533.png",
+      "notes": ""
+    },
+    "武器批发商": {
+      "content_id": 8484,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2]",
+      "description": "下个首领节点后，获得所有类型的简易装备各1个。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7f4e24f93ee0b944a741f304981dd921_7883004501698619526.png",
+      "notes": ""
+    },
+    "金币大使叽米": {
+      "content_id": 8483,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "超稀有的叽米登场！爆出超多金币！！",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/62385fa4d29d4223e52f9d620d7674ea_8733266373686261616.png",
+      "notes": ""
+    },
+    "采购专员·彩": {
+      "content_id": 8482,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "每5次刷新，商店会刷出5张费用相同的角色，费用为你备战席最左侧角色的费用。当前刷新次数：0",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/047af829d7c803e6ced44e0137f865a2_1423441035270240638.png",
+      "notes": ""
+    },
+    "星际和平保险": {
+      "content_id": 8481,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[3]",
+      "description": "获得等同于你已损失生命数量的金币。战斗后恢复10点小队生命值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/ad54bda040bf9526e26f481ad4f33f90_2406144914224039840.png",
+      "notes": ""
+    },
+    "控制规模": {
+      "content_id": 8480,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "最大等级变为7级，获得【财富宝钻】和32金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/b209b3babb408d1cbe3dda7276ac179e_6643033981510587989.png",
+      "notes": ""
+    },
+    "藏一手": {
+      "content_id": 8479,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "我方小队生命值将降低至0时，免疫这次伤害并将生命值变为40点，并获得30点经验和80金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/df7110602401da37de9ce413b381c867_3468749875543615089.png",
+      "notes": ""
+    },
+    "节假日礼盒": {
+      "content_id": 8478,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[3]",
+      "description": "获得随机的大笔奖励。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/3da6e7850361c26f44751afe6b008d4f_1632798157242692942.png",
+      "notes": ""
+    },
+    "价值投资·彩": {
+      "content_id": 8477,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得1个随机的2星2费角色。每次进入新节点时，获得1星的该角色，补给后额外获得2个，持续至本局游戏结束。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/9e5b5b2f480a370f732d4c04e890d162_3035743179558117569.png",
+      "notes": ""
+    },
+    "孪生姵姵": {
+      "content_id": 8476,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "获得一个婉，它看起来和你的佩佩一模一样！",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/f6e836e66574ee543b9a29f372c1a7ce_4258506527935296672.png",
+      "notes": ""
+    },
+    "伟大征服": {
+      "content_id": 8475,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "连胜奖励变为3倍，敌人难度+N，N为你的当前连胜数。获得12经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c1bea329d96495a35209a4258c70e544_3280966279350538920.png",
+      "notes": ""
+    },
+    "决议：娱乐星球": {
+      "content_id": 8474,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "你受到的伤害加倍，进入战斗时，若拥有180枚金币，将本局游戏剩余的非首领节点替换为奖励节点。获得50金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7561ccad4a2e090e2142691ef93aeba9_2832646547907794672.png",
+      "notes": ""
+    },
+    "黄金投资": {
+      "content_id": 8473,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2]",
+      "description": "立刻进行一次黄金品质投资策略三选一，选择有3次刷新机会。3个节点后，再获得一个。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/0140962cd995c08ddd4d6e623852241a_6442521788697097231.png",
+      "notes": ""
+    },
+    "黄晶矿工": {
+      "content_id": 8472,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "开启晶矿时，有50%概率获得一个低一档的晶矿，有极低概率获得棱彩晶矿。立刻获得一个黄金晶矿。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/a60316dac844ec72e9fbc49a96d630cb_396002883905995905.png",
+      "notes": ""
+    },
+    "武装突入": {
+      "content_id": 8471,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "遭遇节点的奖励变为2倍。获得2个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/6925d214bdc89f18c906adcea2f3398f_4803638963526655131.png",
+      "notes": ""
+    },
+    "临时工合约": {
+      "content_id": 8470,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[3]",
+      "description": "获得8个【员工投影仪】，进入下个节点时，所有未使用的【员工投影仪】都会消失。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5a205b4276e8f08ad43c012954175e03_2192894150458926202.png",
+      "notes": ""
+    },
+    "奋斗协议": {
+      "content_id": 8469,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "购买经验值消耗6点小队生命值而非金币。首领战斗结束时回复50点小队生命值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/0d085fd4562b47591d64843f739d7bc4_6510836200051635653.png",
+      "notes": ""
+    },
+    "高效决策": {
+      "content_id": 8468,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "获得9999次免费刷新，但是只持续50s。持续时间结束时，移除你所有的免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/631c84fa434df98d89bea7d753e7919c_1060670719058087522.png",
+      "notes": ""
+    },
+    "淘金客": {
+      "content_id": 8467,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2]",
+      "description": "你每次消耗金币刷新商店，都会获得2经验值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/a5ac13506fa0f5192c94259735155b11_8980503576210673019.png",
+      "notes": ""
+    },
+    "爆晶矿·彩": {
+      "content_id": 8466,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "我方小队消灭敌方目标时，有45%概率获得一个战利品晶矿。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/094cae50666f40a3dcfeab7b09d8a03c_4169098622799202736.png",
+      "notes": ""
+    },
+    "公司严选": {
+      "content_id": 8465,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "现在及每个位面开始时，开启一个由5个独特4费角色组成的商店，并获得3金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/99c741e6825e36e357a0e429ce56f6dc_7340099447664923433.png",
+      "notes": ""
+    },
+    "晋升名额": {
+      "content_id": 8464,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "购买经验时，使商店中的一个随机角色变为高1费的另一个随机角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/f7b577589be9b1caec1c82b515cbbe33_8557098820363937494.png",
+      "notes": ""
+    },
+    "彩虹矿+": {
+      "content_id": 8463,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "在下个奖励节点额外获取一个棱彩晶矿，里面装满了丰厚的战利品。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/46e76359cdc851511996c44a05c643ec_1771980790465176684.png",
+      "notes": ""
+    },
+    "彩虹矿": {
+      "content_id": 8462,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "在下个奖励节点额外获取一个棱彩晶矿，里面装满了丰厚的战利品。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/46e76359cdc851511996c44a05c643ec_1493200836228972863.png",
+      "notes": ""
+    },
+    "节节高升": {
+      "content_id": 8461,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "在你每次升级时获得1个2星角色和1金币。这个角色的费用是你的等级减4（最小值：1费）。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/989aef8e0a3f9f43d629e692ced6ab65_3732949071231552646.png",
+      "notes": ""
+    },
+    "本金充裕+": {
+      "content_id": 8460,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[3]",
+      "description": "获得45金币。每次进入新节点时，若拥有超过50金币，每额外10金币就会获得1次免费刷新(最多3次)。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/1bf2bd826189bafb4f2343d80f48b01a_6069096839589218526.png",
+      "notes": ""
+    },
+    "本金充裕": {
+      "content_id": 8459,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "获得26金币。每次进入新节点时，若拥有超过50金币，每额外10金币就会获得1次免费刷新(最多3次）。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/1bf2bd826189bafb4f2343d80f48b01a_2420455714354901170.png",
+      "notes": ""
+    },
+    "买断制": {
+      "content_id": 8458,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "你不再获得利息。即刻获得15金币。每次进入新节点时，获得4经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/4e8fc1a166104cc97a434757b0a9046c_4874865881867906840.png",
+      "notes": ""
+    },
+    "利息上调": {
+      "content_id": 8457,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得25金币。你的最大利息提升至10金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/8c50cfd4be2f29a32c09aa1ab3f59135_4920292480483634841.png",
+      "notes": ""
+    },
+    "及时雨": {
+      "content_id": 8456,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[3]",
+      "description": "获得3个随机2星4费角色和1个【完美投影仪】，获得4次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7b79a85053248ebf8699e3f89bcbe92a_8897408804374110850.png",
+      "notes": ""
+    },
+    "被动收入": {
+      "content_id": 8455,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "每次进入新节点时获得经验，数值等同于你备战席最左侧角色的基础费用。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/75bfcf1b8d3aebb98ccda382cff63274_5999440218739445166.png",
+      "notes": ""
+    },
+    "天降救兵": {
+      "content_id": 8454,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得一个随机3星1费角色，获得1个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/080f4d90ecfd317fb84d3a72a7d7caa0_6613621941896012456.png",
+      "notes": ""
+    },
+    "概率事件": {
+      "content_id": 8453,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2]",
+      "description": "刷新时有50%概率获得一次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c5feca62221f8ccaf73e673a8d4758c6_240873748466597239.png",
+      "notes": ""
+    },
+    "商业间谍": {
+      "content_id": 8452,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "购买经验的花费减1，升级时刷新商店，并偷取其中最贵的3个角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/df73d985b541ea91a3e6b896dadd7a74_238523021993224549.png",
+      "notes": ""
+    },
+    "开源节流": {
+      "content_id": 8451,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得10金币，利息上限提升至9。进入新节点时，如果上个节点你没有花费金币，则可获得最大利息的金币数。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/e8d97c1b61e750b25d21fac1aafbc080_6209715398228634136.png",
+      "notes": ""
+    },
+    "更快，更幸运": {
+      "content_id": 8449,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "进入战斗时，速度最高的角色及其忆灵速度增幅提高8%，幸运一击率提高12%。每经过20行动值，在另一名我方角色上重复此效果。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/54150b9f23b422db43cafe447f46b624_5190759797873918121.png",
+      "notes": ""
+    },
+    "三五成群": {
+      "content_id": 8448,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "后台角色数量达到3名/5名及以上时，你的小队获得5%/30%速度增幅和15%/65%前/后台强度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/96aa887df9d2d661f3bfb235f3c09ace_5826408089611907813.png",
+      "notes": ""
+    },
+    "后勤超响应": {
+      "content_id": 8447,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "角色的后台强度提高，其数值等同于后台总星数×12%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c566a6655f59e2a1a2f3832d10e78480_2501236132768577948.png",
+      "notes": ""
+    },
+    "万箭齐发": {
+      "content_id": 8446,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "战斗开始时，发射风箭攻击随机敌方目标，箭矢数量等同于小队总星数+8，每根风箭造成等同于1,600%基础伤害的风属性伤害。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/9e7c1711024a0871113254b020c2a5c8_2879832762175113260.png",
+      "notes": ""
+    },
+    "佩佩驾到": {
+      "content_id": 8445,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "获得1个携带着3个永久附着星徽的【佩佩】。获得8金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bad611e8f2cc4815a9822bc0529b4d10_7603824969717187224.png",
+      "notes": ""
+    },
+    "榜样的力量·彩": {
+      "content_id": 8444,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高70%。其他队员施放攻击后，对攻击目标造成等同于【榜样]累计伤害1%的真实伤害。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/b715eeee9f6b7b9c9b547b2901726ea3_5577565913487801950.png",
+      "notes": ""
+    },
+    "战术义眼++": {
+      "content_id": 8443,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[3]",
+      "description": "我方小队消灭普通/精英及首领敌人时，恢复25%/75%能量。获得1个【进阶武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1e5d7c1d59ba4c840e8d5af9f2406dd6_2129076284833800245.png",
+      "notes": ""
+    },
+    "战术义眼+": {
+      "content_id": 8442,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "我方小队消灭普通/精英及首领敌人时恢复25%/75%能量。获得1个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1e5d7c1d59ba4c840e8d5af9f2406dd6_6465710046882935260.png",
+      "notes": ""
+    },
+    "双手狸开键盘！": {
+      "content_id": 8439,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "获得【Gemi狸】，它会帮你进行商店和战斗操作！进入新节点时，它会免费刷新商店2次，自动购买你场上拥有的角色。每买到1个角色，【Gemi狸】还会使我方全体获得1%幸运一击率。当前提高次数:0",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/eadc9dca65ccb05fe3283d341097f02a_8536653251996872460.png",
+      "notes": ""
+    },
+    "狸职手续": {
+      "content_id": 8438,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2]",
+      "description": "获得3个穿着1件简易装备的【狸狸】，每2个节点，随机1个【狸狸】会狸开并留下装备。\n狸职狸会使不是狸职狸的狸也狸职。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/6c78d8d9767d887fe34ff4510ee40328_3368917780166637139.png",
+      "notes": ""
+    },
+    "广聚天下英才": {
+      "content_id": 8437,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得所有2费角色各一个。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/7c19292e0a4ed9a28a9c3f8e91d00a8e_4438173732557101526.png",
+      "notes": ""
+    },
+    "全都要·金": {
+      "content_id": 8436,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "本局游戏中，补给阶段的可选项减少2个。下2个补给阶段选择后，额外获得所有未选择的角色及装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cb076354461b43e1e85af46c41d58226_3092846846817719878.png",
+      "notes": ""
+    },
+    "专家招募+": {
+      "content_id": 8435,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[3]",
+      "description": "获得2个5费聘用书，获得12金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f4111b18c3311c4c4f5689964c4c79f4_7335224192478957968.png",
+      "notes": ""
+    },
+    "专家招募": {
+      "content_id": 8434,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得2个5费聘用书，获得4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f4111b18c3311c4c4f5689964c4c79f4_8315559445291887736.png",
+      "notes": ""
+    },
+    "白银投资": {
+      "content_id": 8433,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2]",
+      "description": "立刻进行一次白银投资策略三选一，选择有3次刷新机会。3个节点后，再获得一个。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f5bf852c7959a0d77e68134ff8ba8fc9_2096190490616367967.png",
+      "notes": ""
+    },
+    "大扩招": {
+      "content_id": 8432,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[3]",
+      "description": "扣除你的金币，每损失4金币，获得一个随机4费角色，最多扣除40金币。获得1个【完美投影仪】和10金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/423607046658c2d8f355372e1ead954c_4596980976103508342.png",
+      "notes": ""
+    },
+    "五百强": {
+      "content_id": 8431,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "首次有我方队员在战斗中达到500前台或后台强度时，获得30金币。立即获得【折叠小刀】、【和平手枪】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f73a1a24f24db2a67b6e43a08bd2f1aa_3895456663195990326.png",
+      "notes": ""
+    },
+    "成本控制": {
+      "content_id": 8430,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "战斗结束时，你每剩余10行动值，就会在结算时回复1点小队生命值。最多获得8小队生命值。立即获得8金币、15点小队生命值和15点生命上限。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/2fa38cd81e5e9a1b827342a14efdd613_1878732379891882673.png",
+      "notes": ""
+    },
+    "剩余价值": {
+      "content_id": 8429,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "战斗结束时，你每剩余30行动值，就会在结算时获得1金币。最多获得4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cd887e9c4cc683996fede80d7196f54f_1400547100791943248.png",
+      "notes": ""
+    },
+    "人才济济": {
+      "content_id": 8428,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "节点开始时，如果备战席角色大于等于8名，则获得3经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/52981765ae2fffb115448dda3342ca1b_2731846707518613642.png",
+      "notes": ""
+    },
+    "人才空洞": {
+      "content_id": 8427,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "节点开始时，如果备战席角色小于等于4名，则获得3经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/bd644df633d8f76289ea0de3ae23951b_5279594460897435290.png",
+      "notes": ""
+    },
+    "超发货币": {
+      "content_id": 8426,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "失去你现在所有的金币，并在5个节点后，获得该金币数+70的总金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/36b2f6c1a4e8f83eb02f7f5decbefe71_7950705204437576584.png",
+      "notes": ""
+    },
+    "空仓+": {
+      "content_id": 8425,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得1件随机的简易装备和10经验值。进入新节点时，如果物品栏和备战席没有任何装备（消耗品除外），则获得2经验值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/4a258233a7dc00eb0c204ba8c77411bb_2528513791754101194.png",
+      "notes": ""
+    },
+    "空仓": {
+      "content_id": 8424,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "获得1件随机的简易装备。进入新节点时，如果物品栏和备战席没有任何装备（消耗品除外），则获得2经验值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/4a258233a7dc00eb0c204ba8c77411bb_206929943567049252.png",
+      "notes": ""
+    },
+    "四费晋升": {
+      "content_id": 8423,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[3]",
+      "description": "你购买的下1个4费角色将立刻升到2星。获得12金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/b603a881b0fd67d08d9a33a8d42d74e1_8941083995199096070.png",
+      "notes": ""
+    },
+    "大裁员": {
+      "content_id": 8422,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "出售场上和备战席的所有角色，获得双倍价格的金币。获得9次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/a1b716280988bfa5b794b0f909cb97c6_3845146386589131209.png",
+      "notes": ""
+    },
+    "爆晶矿·金": {
+      "content_id": 8421,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "我方小队消灭敌方目标时，有30%概率获得一个战利品晶矿。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/219fadfbfca0a6be59d40bc16b93c1ae_5580301806631429555.png",
+      "notes": ""
+    },
+    "市场混乱": {
+      "content_id": 8420,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "在奖励节点的备战阶段，你的商店每4秒进行一次强制刷新，持续7次。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/c503b475177b31437ffb841a4131075e_7145665519572399722.png",
+      "notes": ""
+    },
+    "固定理财+": {
+      "content_id": 8419,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "现在以及每个位面开始时，获得6经验值和3次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cf116fbbc17cba60eee3330019b7dc64_3883246993510225674.png",
+      "notes": ""
+    },
+    "固定理财": {
+      "content_id": 8418,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "现在以及每个位面开始时，获得4经验值和2次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cf116fbbc17cba60eee3330019b7dc64_5202943620855094311.png",
+      "notes": ""
+    },
+    "嘴硬": {
+      "content_id": 8417,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2]",
+      "description": "战斗失败时，受到的小队生命值伤害提高5点，但能维持原来的连胜数。获得6金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/560323e05739676021cf4d8f7b39cf63_2672592918758914074.png",
+      "notes": ""
+    },
+    "星变": {
+      "content_id": 8416,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "战斗开始时，使一个随机1费角色变为3星。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/dc49ece45983d0ee17741c3b81bf598a_146376573705728697.png",
+      "notes": ""
+    },
+    "长期主义+": {
+      "content_id": 8415,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[3]",
+      "description": "现在及接下来3次进入新节点时，每次获得9金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca2b1fc166ec536db79473bf12ae5780_1085606188919517908.png",
+      "notes": ""
+    },
+    "长期主义": {
+      "content_id": 8414,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "现在及接下来3次进入新节点时，每次获得7金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca2b1fc166ec536db79473bf12ae5780_1727002831855488951.png",
+      "notes": ""
+    },
+    "采购专员·金": {
+      "content_id": 8413,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "每7次刷新，商店会刷出5张费用相同的角色，费用为你备战席最左侧角色的费用。当前刷新次数：0",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/d5f6a3205cd1ac10769d24898080337b_1597109198735073228.png",
+      "notes": ""
+    },
+    "彩虹期货+": {
+      "content_id": 8412,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "4个节点后，进行一次不能刷新的棱彩投资策略三选一。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/031d6b48b12e761a74b4a876d483f5b7_4076571954123693773.png",
+      "notes": ""
+    },
+    "彩虹期货": {
+      "content_id": 8411,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "5个节点后，进行一次不能刷新的棱彩投资策略三选一。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/031d6b48b12e761a74b4a876d483f5b7_4004982698605146414.png",
+      "notes": ""
+    },
+    "星级压制": {
+      "content_id": 8410,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "我方小队获得10%速度增幅，攻击星级低于自身的敌人后，额外造成1次等同于原伤害20%的真实伤害。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/9c1eac1491c07107aaf7df8e05f3e9fd_4128430131177532908.png",
+      "notes": ""
+    },
+    "不要小看我们的羁绊": {
+      "content_id": 8409,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "当你激活8个羁绊并完成一场战斗后，进入节点时获得5个随机星徽。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f3aa366943fa6d4bc1ac721117709f2b_2624824359296817202.png",
+      "notes": ""
+    },
+    "市场活力": {
+      "content_id": 8408,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "商店中有概率出现2星的1费或2费角色，出现概率随等级提升。当前概率：0%",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/7cd43234ec8b677fc49c80ee6825216b_1942320120384033683.png",
+      "notes": ""
+    },
+    "延迟收益": {
+      "content_id": 8407,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "在战斗开始60行动值后，我方小队伤害增幅提高40%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/171521d9d348925385b37d175a16aa7e_8974011993203559265.png",
+      "notes": ""
+    },
+    "小复制+": {
+      "content_id": 8406,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得2个【员工投影仪】。获得13金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/bcde6b63ccc6ae1945fa5335a5f0485e_4229744504518260155.png",
+      "notes": ""
+    },
+    "小复制": {
+      "content_id": 8405,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "获得2个【员工投影仪】。获得7金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/bcde6b63ccc6ae1945fa5335a5f0485e_4843156401040752156.png",
+      "notes": ""
+    },
+    "枪在手+": {
+      "content_id": 8404,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "立刻获得2件随机简易装备，首领战后，获得1件随机简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0d1b7c4aa951007a7dbc667997b9c138_6226901202852077526.png",
+      "notes": ""
+    },
+    "枪在手": {
+      "content_id": 8403,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "立刻获得1件随机简易装备，首领战后，获得1件随机简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0d1b7c4aa951007a7dbc667997b9c138_5867763302895334935.png",
+      "notes": ""
+    },
+    "价值投资·金": {
+      "content_id": 8402,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "获得1个随机的2星1费角色。每次进入新节点时，获得1星的该角色，补给后额外获得2个，持续至本局游戏结束。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/1fe28390ce1ad1f57fe922b634cb63a9_5670506507389779736.png",
+      "notes": ""
+    },
+    "加油站": {
+      "content_id": 8401,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "现在及每次进入新节点时获得1次免费刷新，立刻获得8金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/656a501458b55d9f2f2065be5e74a593_5519478815672075273.png",
+      "notes": ""
+    },
+    "孪生素数": {
+      "content_id": 8400,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得本投资策略后，首次购买1/2/3/4/5费角色时，获得2/3/5/7/11点经验值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/289b2e71ee0e5191249172885e74055b_2906728529654289332.png",
+      "notes": ""
+    },
+    "定期福利": {
+      "content_id": 8399,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "立刻获得4个金币，并且在每次进入新节点时，获得2金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/01a50950a20cf3850c12dc69aa7e3bba_887943297227912679.png",
+      "notes": ""
+    },
+    "扩张的代价": {
+      "content_id": 8398,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "团队规模上限提高2，我方小队获得4%伤害减免。战斗失败时，受到的小队生命值伤害变为2倍。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/3266a9268f564fdb20ffc9dc11418e24_5416282651628512729.png",
+      "notes": ""
+    },
+    "乱成一锅粥+": {
+      "content_id": 8397,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2]",
+      "description": "每次进入新节点时，处在备战席最左侧6个位置的角色变为随机的同费用角色。立刻获得7次免费刷新和14金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/cc080a6bbee5d875c14a591f77096dd4_5922060143848916848.png",
+      "notes": ""
+    },
+    "乱成一锅粥": {
+      "content_id": 8396,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "每次进入新节点时，处在备战席最左侧6个位置的角色变为随机的同费用角色。立刻获得5次免费刷新和10金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/b7e09855b55cabe1c3c2bb25abdf90cb_6012190930923514128.png",
+      "notes": ""
+    },
+    "定点爆破": {
+      "content_id": 8395,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "每个波次开始时，【重锤】立即对当前生命值最高的敌人造成999,999%基础伤害，最多对首领敌人造成50%生命上限的伤害。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/27281cde66efb57f066926edfb9b5e45_7030646213297885124.png",
+      "notes": ""
+    },
+    "羁绊的力量": {
+      "content_id": 8394,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "每有一个已激活的非独立羁绊，小队就会获得5%伤害增幅和3%伤害减免。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/eb1c00972beb5492d0c8c620d47ba01d_5289215591729000743.png",
+      "notes": ""
+    },
+    "幸运闪避EX": {
+      "content_id": 8393,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2].位面[3]",
+      "description": "我方小队获得25%幸运一击率，受到敌人攻击时，有等同于30%幸运一击率的概率使受到的伤害变为1。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/8aa63bc30c00142626dee4f15390057d_6218389056931328157.png",
+      "notes": ""
+    },
+    "攻防一体": {
+      "content_id": 8392,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "我方小队获得33%伤害减免，战斗中获得等同于伤害减免的伤害增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c67756a0fcf785c19663be63965d043f_4902179476425551383.png",
+      "notes": ""
+    },
+    "野蛮成长": {
+      "content_id": 8391,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[2],位面[3]",
+      "description": "战斗开始时，随机两名前台角色获得100%前台强度提高，随机两名后台角色获得100%后台强度提高。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/e0675c6e5c13acc8a3c3213f6119744b_4203307143681916640.png",
+      "notes": ""
+    },
+    "打通上下游·彩": {
+      "content_id": 8390,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "source": "位面[1]",
+      "description": "我方小队获得15%前/后台强度，每次进入新节点时，该加成提高4%。当前进入节点数:0",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/5e9e977f3d3dc18130af82cbeed51abd_1904729665083637665.png",
+      "notes": ""
+    },
+    "这么大的钻石": {
+      "content_id": 8389,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "佩佩携带【财富宝钻】出现，这么大的钻石，送给你！",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/366f49dc54631d2beb85830058ef4c65_9159511087798682245.png",
+      "notes": ""
+    },
+    "全武行": {
+      "content_id": 8388,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2]",
+      "description": "获得1个【武器大师】，【武器大师】额外提供5%幸运一击率，5%幸运一击伤害，5%速度增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/c2a67a3d27265859675f3c519cd81f07_7721684303153496202.png",
+      "notes": ""
+    },
+    "秘密典籍+": {
+      "content_id": 8387,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "获得1个【星徽秘典】，获得8金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca63038684729697aa25fbbb033375de_8488400364055833451.png",
+      "notes": ""
+    },
+    "秘密典籍": {
+      "content_id": 8386,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "获得1个【星徽秘典】，获得4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca63038684729697aa25fbbb033375de_1769252655029459842.png",
+      "notes": ""
+    },
+    "升级锅炉": {
+      "content_id": 8385,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2]",
+      "description": "对简易装备使用冶金炉会使其变为随机进阶装备，获得2个【冶金炉】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/e712235c2bbe29e74931616a0ddf4ed9_4149224493935281244.png",
+      "notes": ""
+    },
+    "回收计划+": {
+      "content_id": 8384,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "出售角色时，会将进阶装备拆分成简易装备。获得1件进阶装备，并在4个节点后获得1件随机简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/98bed7ea5520ff922d55a39f82b32c2b_1089607324196380631.png",
+      "notes": ""
+    },
+    "回收计划": {
+      "content_id": 8383,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "出售角色时，会将进阶装备拆分成简易装备。获得1件进阶装备，并在5个节点后获得1件随机简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/98bed7ea5520ff922d55a39f82b32c2b_5246690641549518118.png",
+      "notes": ""
+    },
+    "公司军火更新·金": {
+      "content_id": 8382,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "每次进入新节点时，你物品栏里的装备变为同品质的其他装备。获得2件随机简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/01962c78922863da91e15a26f1fcd3a1_7329940355720063651.png",
+      "notes": ""
+    },
+    "和平手枪祝福": {
+      "content_id": 8381,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【和平手枪】。我方小队获得30%后台强度和15初始能量。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f20f31671eb87561414e451f5b0cdd48_1885406300797325220.png",
+      "notes": ""
+    },
+    "折叠小刀祝福": {
+      "content_id": 8380,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【折叠小刀】。我方小队获得30%前台强度和5%伤害增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/4529b2fa0cd9533814a7bdcabb66c330_3182346158358244189.png",
+      "notes": ""
+    },
+    "幸运星祝福": {
+      "content_id": 8379,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【幸运星】。我方小队获得15%幸运一击率和5%速度增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0ce47d23687a4b604338ddb6bcd7b1c6_8764239030215002998.png",
+      "notes": ""
+    },
+    "守护星徽": {
+      "content_id": 8378,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【守护星徽】，和1个【真珠】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ec12f645fe433d4b641b0665d03d6b15_4998693151276048497.png",
+      "notes": ""
+    },
+    "治疗星徽": {
+      "content_id": 8377,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【治疗星徽】，和1个【灵砂】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/b729867be82c130bdcfbd485db88b57c_8840477031844305783.png",
+      "notes": ""
+    },
+    "能量星徽": {
+      "content_id": 8376,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【能量星徽】，和1个【绯英】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/846ad65ad9db2c947aba036ebfbbe5e3_189140521540313791.png",
+      "notes": ""
+    },
+    "反击星徽": {
+      "content_id": 8375,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【反击星徽】，和1个【云璃】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/fe91e99725deaecc91594e1b320052fb_2059998288398734162.png",
+      "notes": ""
+    },
+    "欢愉星徽": {
+      "content_id": 8374,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【欢愉星徽】，和1个【火花】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0c56167646078a4d2d98cd1621de5ce9_1551459001276320019.png",
+      "notes": ""
+    },
+    "召唤星徽": {
+      "content_id": 8373,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【召唤星徽】，和1个【景元】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/44d2a5f34326118771492ac1860071f5_3550678581253560343.png",
+      "notes": ""
+    },
+    "击破星徽": {
+      "content_id": 8372,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【击破星徽】，和1个【忘归人】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/68d5ec22eadd1b14e99d947160c1a079_3786669597201317578.png",
+      "notes": ""
+    },
+    "连击星徽": {
+      "content_id": 8371,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【连击星徽】，和1个【那刻夏】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/a3ba9c3bee08edca3c476cf84303631d_7285532883077121930.png",
+      "notes": ""
+    },
+    "群攻星徽": {
+      "content_id": 8370,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【群攻星徽】，和1个【瓦尔特】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/352046df16ffe9e2444d4ff5c0ea422b_3807451451291762973.png",
+      "notes": ""
+    },
+    "持续伤害星徽": {
+      "content_id": 8369,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【持续伤害星徽】，和1个【桂乃芬】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/6e86f4e6205ef57750ff9dc2ca78cc60_7177855308714013871.png",
+      "notes": ""
+    },
+    "追击星徽": {
+      "content_id": 8368,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【追击星徽】，和1个【托帕&账账】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f423215aabede855a12ecea93e8aaee4_8820033225327608908.png",
+      "notes": ""
+    },
+    "黄金大饭店星徽": {
+      "content_id": 8367,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【黄金大饭店星徽】，和1个【万敌】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cb86a10f5c4f8edbcd97d3dbd0c8b6ab_3061800318571627755.png",
+      "notes": ""
+    },
+    "梦境交织星徽": {
+      "content_id": 8366,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "获得1个【梦境交织星徽】，和1个【黑天鹅】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/2775edf69fc4c6d0e44311fdf8cbad28_3930100619846099724.png",
+      "notes": ""
+    },
+    "小小巨人星徽": {
+      "content_id": 8365,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【小小巨人星徽】，和1个【刻律德菈】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/89b629168dffe15f00fea752595c8a8b_5666753894972539255.png",
+      "notes": ""
+    },
+    "星核猎手星徽": {
+      "content_id": 8364,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【星核猎手星徽】，和1个【流萤】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/008a5aa0caf0e7f914e0b0584f3cfd53_248482731710584359.png",
+      "notes": ""
+    },
+    "开拓银轨星徽": {
+      "content_id": 8363,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【开拓银轨星徽】，和1个【瓦尔特】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/b44a96e90d048ba54c5cb080f849368f_4640493200682875573.png",
+      "notes": ""
+    },
+    "星间旅人星徽": {
+      "content_id": 8362,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【星间旅人星徽】，和1个【忘归人】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/95f4f9b3e28e76a03ccde6ba0f55b8de_7716018434128170599.png",
+      "notes": ""
+    },
+    "幻月游戏星徽": {
+      "content_id": 8361,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【幻月游戏星徽】，和1个【火花】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/7afe983dd9f98efcd32d2605481aed33_2879993353023448314.png",
+      "notes": ""
+    },
+    "奇兽花园星徽": {
+      "content_id": 8360,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【奇兽花园星徽】，和1个【那刻夏】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/90fb1546b461359cad2820756b761850_4323254820143558881.png",
+      "notes": ""
+    },
+    "仙舟舰队星徽": {
+      "content_id": 8359,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【仙舟舰队星徽】，和1个【桂乃芬】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ee21fadef2be6813a062af05a738e5b5_3065477976521890827.png",
+      "notes": ""
+    },
+    "再议一次·金": {
+      "content_id": 8358,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得1个【简易武装箱】。进入5个新节点后，进行一次不能刷新的黄金投资策略选择。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/c492026bcf985ba45fbcf2824065e0d5_5401233125290797444.png",
+      "notes": ""
+    },
+    "刷新连锁+": {
+      "content_id": 8357,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "刷新【主角光环】效果时，获得1次用于商店的免费刷新。获得6次免费主角光环刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/568df3ced80827bee5d0c0608025455b_2503420857947999174.png",
+      "notes": ""
+    },
+    "刷新连锁": {
+      "content_id": 8356,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "刷新【主角光环】效果时，获得1次用于商店的免费刷新。获得3次免费主角光环刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/568df3ced80827bee5d0c0608025455b_3048404263982729465.png",
+      "notes": ""
+    },
+    "换角开演": {
+      "content_id": 8355,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得1次更换主角的机会，并获得10次免费主角光环刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/168485843a3f6e7a30a66d7129257e59_3701888695602794.png",
+      "notes": ""
+    },
+    "新人报到": {
+      "content_id": 8354,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "每次战斗结束后，获得1个2费角色或1费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/58dc3a3eeff9da7f1bce5326ebdf8702_488243389821653260.png",
+      "notes": ""
+    },
+    "人才大礼包++": {
+      "content_id": 8353,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[3]",
+      "description": "发放26金币的角色，一定有1名5费角色!",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/41a25099b26a4446fa0ac3a70147b035_7210099759323656899.png",
+      "notes": ""
+    },
+    "人才大礼包+": {
+      "content_id": 8352,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "发放18金币的角色，一定有1名4费角色！",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/41a25099b26a4446fa0ac3a70147b035_2026529223647570127.png",
+      "notes": ""
+    },
+    "人才大礼包": {
+      "content_id": 8351,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "发放12金币的角色，一定有1名3费角色！",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/41a25099b26a4446fa0ac3a70147b035_5409932678071633206.png",
+      "notes": ""
+    },
+    "双星馈赠": {
+      "content_id": 8350,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "随机获得2个【星徽】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/405f650a56019810256f84dd802fefbd_5999764503452913822.png",
+      "notes": ""
+    },
+    "免战牌": {
+      "content_id": 8349,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "进入战斗节点时，直接跳过战斗并进入下一个节点，可生效2次。获得30点经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4bc40e1d41d74100b0178e470a55a7c7_8324885704269849853.png",
+      "notes": ""
+    },
+    "幸运喷雾": {
+      "content_id": 8348,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "我方小队的幸运一击伤害提高25%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0ba4d032ddcdeb3d6afae3cf05de423a_2072773788236075553.png",
+      "notes": ""
+    },
+    "难度修改器": {
+      "content_id": 8347,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "遭遇和首领节点的敌人难度降低4，最多降低至0。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9dd0f89fca07e6487e9ae7b2cac5714f_3759247570952391624.png",
+      "notes": ""
+    },
+    "简单模式": {
+      "content_id": 8346,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "敌人难度降低3，最多降低至0。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/15ae0a9edc38b9891d2d564e04576140_8660342878814490153.png",
+      "notes": ""
+    },
+    "当头一棒": {
+      "content_id": 8345,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]位面[2],位面[3]",
+      "description": "每个波次开始时，对生命上限最高的敌方目标造成1，000%基础伤害，并使其陷入【脆弱】：受到的伤害提高30%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/44f7420322bed251790b43f8b6709b25_3489960499153365282.png",
+      "notes": ""
+    },
+    "榜样的力量·银": {
+      "content_id": 8344,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高25%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/e30dfb64c5ace09f78b935bd5c61e5fc_887692767869566326.png",
+      "notes": ""
+    },
+    "基层贡献": {
+      "content_id": 8343,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "你的场上每有一个1费角色，我方小队获得6%速度增幅和4%伤害减免。3星1费改为提供3倍。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2fd6d7c926fc9b82763429189c745aab_6611340880476375315.png",
+      "notes": ""
+    },
+    "完美开局": {
+      "content_id": 8342,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "战斗中，关卡进度小于50%时，我方小队前/后台强度提高40%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1844e3e95fd528f0202b8c3a7dc3eb07_6531342809107736355.png",
+      "notes": ""
+    },
+    "正能量": {
+      "content_id": 8341,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "进入战斗时，我方小队恢复等同于能量上限20%的能量。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a45b29e8ba310388ba45ab03b1ec4f21_5621412970875520939.png",
+      "notes": ""
+    },
+    "应援团": {
+      "content_id": 8340,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "进入战斗时，如果后排至少有4个角色，我方小队速度增幅提高15%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/28aa948f06038d280ecbb9fa90f73e3e_5585547819850946958.png",
+      "notes": ""
+    },
+    "团队力量·银": {
+      "content_id": 8339,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "每有一个已激活的非独立羁绊，小队就会获得3%前/后台强度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3e594b85510d0969f9d33bddb0745305_7352593813226834483.png",
+      "notes": ""
+    },
+    "无害垃圾": {
+      "content_id": 8338,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "获得一个【垃圾袋】并获得8金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9516536a6fbe98ebd1f25ae15db1ebcc_2927140119717183363.png",
+      "notes": ""
+    },
+    "全都要·银": {
+      "content_id": 8337,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "本局游戏中，补给阶段的可选项减少2个。下1个补给阶段选择后，额外获得所有未选择的角色及装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/39924939120fcd9602c17ee22a4b1f35_5607350047204452784.png",
+      "notes": ""
+    },
+    "好运令牌·银": {
+      "content_id": 8336,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "进入6个节点后，获得1个【好运令牌】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4b4f6723bfe7fb6e2e399868e39f8867_7561284755339644370.png",
+      "notes": ""
+    },
+    "精密拆装·银": {
+      "content_id": 8335,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【精密拆装扳手】。获得1个随机简易武装。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/bcb2f17d9958868623e8d57169b67701_7478178244679352749.png",
+      "notes": ""
+    },
+    "先亏后盈": {
+      "content_id": 8334,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "损失10点小队生命值，3个节点后获得2个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2d07418acdb2af7efdd7405969c01661_4298877167626825295.png",
+      "notes": ""
+    },
+    "自由市场": {
+      "content_id": 8333,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "每当你将要获得一件简易装备时，改为获得1个【简易武装箱】。获得1个随机的简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d31ec67ff79747d28c65b77c89e0e66c_5539807595317048861.png",
+      "notes": ""
+    },
+    "保险": {
+      "content_id": 8332,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "每损失20点小队生命值，获得5金币和1个随机简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cdfea5ab1335605734da70b485780651_3459235141712001940.png",
+      "notes": ""
+    },
+    "钻石商人": {
+      "content_id": 8331,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "升到9级时，获得【财富宝钻】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/128c0abb1ec4eada391cd53f7707f008_3000424528570133487.png",
+      "notes": ""
+    },
+    "赌神・银": {
+      "content_id": 8330,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "获得一个【随便骰子】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/60e2551cd789ae1d8f9456d6e4bcfa76_4781246142307289586.png",
+      "notes": ""
+    },
+    "许诺特权": {
+      "content_id": 8329,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "在进入7个节点后，获得1个【特权武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/34fdf2aed14bdf1ab87845eef8d8cd3b_353945926101522251.png",
+      "notes": ""
+    },
+    "公司军火更新·银": {
+      "content_id": 8328,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "每次进入新节点时，你物品栏里的装备变为同品质的其他装备。获得1件随机简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/361b8067c91cf5cbb41f036e25844bb4_7449116141987184261.png",
+      "notes": ""
+    },
+    "买彩票+": {
+      "content_id": 8327,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "获得1个随机星徽和1个【冶金炉】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3547427412569fea01c1a837200c4082_5392862704007612625.png",
+      "notes": ""
+    },
+    "买彩票": {
+      "content_id": 8326,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得1个随机星徽。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3547427412569fea01c1a837200c4082_8627534759435731423.png",
+      "notes": ""
+    },
+    "实习生培养计划": {
+      "content_id": 8325,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "获得1个【实习生投影仪】。进入4个新节点后，再获得2个【实习生投影仪】。我方1费角色的前/后台强度提高8%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/62832a57b754318c3afae009c8f8c9ed_4649367417721278604.png",
+      "notes": ""
+    },
+    "投资升级": {
+      "content_id": 8324,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "你的下一个投资策略品质提高1级。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/aca6abce836de3eabad6416ed0f67c1c_6078574226814018044.png",
+      "notes": ""
+    },
+    "片场解散": {
+      "content_id": 8323,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "你的主角们主角光环全部失效，并获得等同次数的更换主角机会。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/fadc34a5b36df81e25afe595c8756167_7579835152813118055.png",
+      "notes": ""
+    },
+    "星星相印": {
+      "content_id": 8322,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "每次合成3星角色时，获得5金币。立刻获得1个【员工投影仪】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/7d00a645a687e84d92eeee28ef72cee4_6107689406521894702.png",
+      "notes": ""
+    },
+    "免费升舱": {
+      "content_id": 8321,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "本场对局中，你的遭遇奖励提高1级（遭遇4也能获得额外奖励）。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/c8d8d2eef88092109407edc99297b000_1762841333208537895.png",
+      "notes": ""
+    },
+    "二极管": {
+      "content_id": 8320,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "本场对局中，你的遭遇节点只有最低和最高两个难度；获得10小队生命值和生命上限，获得6金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/01ea5eb42ba86d4ac44c185927d84289_7145663971772848683.png",
+      "notes": ""
+    },
+    "成长的快乐": {
+      "content_id": 8319,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "升到8级后，你购买经验所需的金币降低1金币。立刻获得4经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/50c40822d94419a6fb13b07717cd586f_6702883800821085007.png",
+      "notes": ""
+    },
+    "招财狗": {
+      "content_id": 8318,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得一个佩佩。战斗胜利后，若未损失小队生命值，则每有一个佩佩就会为你提供1金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/20592d3af6daf4e6ed7d22d3953d5c3f_2263361434030938548.png",
+      "notes": ""
+    },
+    "溜佩佩+": {
+      "content_id": 8317,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "获得15金币，什么都没带的佩佩会在你的后排逛街，让小队获得1%前/后台强度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cfeed391b7015ca337196f982316446a_4811532450616073103.png",
+      "notes": ""
+    },
+    "溜佩佩": {
+      "content_id": 8316,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得9金币，什么都没带的佩佩会在你的后排逛街，让小队获得1%前/后台强度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cfeed391b7015ca337196f982316446a_4519971443125103396.png",
+      "notes": ""
+    },
+    "健康充值": {
+      "content_id": 8315,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "获得30点小队生命和30点小队生命上限。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/7844d8f0ef136e4b308e8cbc72e89b1a_462896930777227409.png",
+      "notes": ""
+    },
+    "气氛组+": {
+      "content_id": 8314,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "战斗结束时，每有2名伤害统计中造成伤害为0的角色，获得1经验。获得8经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d8ac348ded51a8625fd47ee1d92d60ca_6684269566972799956.png",
+      "notes": ""
+    },
+    "气氛组": {
+      "content_id": 8313,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "战斗结束时，每有2名伤害统计中造成伤害为0的角色，获得1经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d8ac348ded51a8625fd47ee1d92d60ca_5890347045292296.png",
+      "notes": ""
+    },
+    "招聘资金+": {
+      "content_id": 8312,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[3]",
+      "description": "获得2张4费聘用书，获得5金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/77dea511c7facf57e11538c1bfa2dbb5_3052469339285412040.png",
+      "notes": ""
+    },
+    "招聘资金": {
+      "content_id": 8311,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得2张3费聘用书，获得4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/5b75b9712a34951505ca7dc7add34e11_8783049379321606030.png",
+      "notes": ""
+    },
+    "无伤通关": {
+      "content_id": 8310,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "战斗结束时，若此次战斗中没有角色陷入过无法战斗状态，获得1金币。立即获得1个【生命之花】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2fa568271ce5f9db764fb5d19cae8483_5094726891900454822.png",
+      "notes": ""
+    },
+    "合并同类项": {
+      "content_id": 8309,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "刷新商店时，若刷新的角色中出现2个相同的角色，获得1金币。获得4次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a3980c5c8e08b9e26877c8190de013c2_2099528223283596072.png",
+      "notes": ""
+    },
+    "全员晋升": {
+      "content_id": 8308,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "场上的所有角色会永久升级成比自身高1费的随机角色（最大5费）。获得3个【拆装扳手】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/f3deefd7141fdbd88f26133491c6215b_511841762086732027.png",
+      "notes": ""
+    },
+    "爆晶矿・银": {
+      "content_id": 8307,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "我方小队消灭敌方目标时，有20%概率获得一个战利品晶矿。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a6c0b26616e51f572fdfb07aad73bd63_312535228003295039.png",
+      "notes": ""
+    },
+    "武装支援+": {
+      "content_id": 8306,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[3]",
+      "description": "获得1件随机简易装备和1个随机4费角色，获得6金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/e98e131fcf1bd14bbfdb8829ba3d5865_1474618733150528114.png",
+      "notes": ""
+    },
+    "武装支援": {
+      "content_id": 8305,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "获得1件随机简易装备和2个随机3费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/e98e131fcf1bd14bbfdb8829ba3d5865_952897760024831291.png",
+      "notes": ""
+    },
+    "扩充团队": {
+      "content_id": 8304,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得2个1费角色，2个2费角色和1个3费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/fcc97f85e92cdbdd3850c6c0634b67da_1880420378603154804.png",
+      "notes": ""
+    },
+    "恢复生机": {
+      "content_id": 8303,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[3]",
+      "description": "最终首领战结束时，回复40点小队生命值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/eb4cd0d97480a960e49f21d1a1b1127b_148427803099410793.png",
+      "notes": ""
+    },
+    "市场干预": {
+      "content_id": 8302,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "下一次和每4次商店刷新都将是全3费角色。获得5次刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/c8d7781bf36ec3cd399996bcb5b8593e_6173814620876339351.png",
+      "notes": ""
+    },
+    "公司人才流动": {
+      "content_id": 8301,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "每次进入新节点时，处在备战席最右侧3个位置的角色变为随机的同费用角色。获得2金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a6f6abada4d168634126e0c747fe18f7_6670406351810946490.png",
+      "notes": ""
+    },
+    "躺平": {
+      "content_id": 8300,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "你无法在商店购买角色和刷新，持续3个节点。在此之后，获得20金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9887aad09050ef5c67d0bc1faba7caea_5086340210673694012.png",
+      "notes": ""
+    },
+    "节省工位": {
+      "content_id": 8299,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "在接下来3个节点只有3个备战席位置。随后，获得3件简易装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9887aad09050ef5c67d0bc1faba7caea_7751796957181525827.png",
+      "notes": ""
+    },
+    "武力刷新": {
+      "content_id": 8298,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "合成装备时，获得2次刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/6d719c5e04e8868332779fbeccb5c92d_6499334865054698859.png",
+      "notes": ""
+    },
+    "成长基金": {
+      "content_id": 8297,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "在你到达9级时，提供36金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ed03b647f2b10db337addd2b50f99cb1_4189276420403969152.png",
+      "notes": ""
+    },
+    "人才激励+": {
+      "content_id": 8296,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "获得1个【员工投影仪】，3个节点后，获得1个【员工投影仪】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a3c0aba74f539f4679b3eab146e5ccec_5123665615942812675.png",
+      "notes": ""
+    },
+    "人才激励": {
+      "content_id": 8295,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得1个【员工投影仪】，4个节点后，获得1个【员工投影仪】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a3c0aba74f539f4679b3eab146e5ccec_8611927855829229605.png",
+      "notes": ""
+    },
+    "以战养战": {
+      "content_id": 8294,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "在遭遇节点战斗后，获得1个【简易武装箱】。获得6金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9f7caab7d16f8e33874fa57d3c45e8fc_870860071256237101.png",
+      "notes": ""
+    },
+    "军火贸易+": {
+      "content_id": 8293,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "获得1个【简易武装箱】，获得8金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1298228ba46f007b211568b0ff2dae02_6467424716017735969.png",
+      "notes": ""
+    },
+    "军火贸易": {
+      "content_id": 8292,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得1个【简易武装箱】，获得4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1298228ba46f007b211568b0ff2dae02_1042773604286881019.png",
+      "notes": ""
+    },
+    "规模效应": {
+      "content_id": 8291,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "首次拥有8个一样的角色时，获得1个【完美投影仪】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/aad09a1b27cc84ac2524ae9032d392fe_4312770911373547761.png",
+      "notes": ""
+    },
+    "返利+": {
+      "content_id": 8290,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[3]",
+      "description": "每购买3个5费角色，获得3金币。立刻获得6金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ddb7c2fd504b9d41c3ded545511f2192_4652194685493214572.png",
+      "notes": ""
+    },
+    "返利": {
+      "content_id": 8289,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "每购买3个5费角色，获得3金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ddb7c2fd504b9d41c3ded545511f2192_1049554413335195744.png",
+      "notes": ""
+    },
+    "黄金期货+": {
+      "content_id": 8288,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "4个节点后，进行一次不能刷新的黄金投资策略三选一。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1941b2a7fbc6315ca37c0f1477099c86_7873956064208322305.png",
+      "notes": ""
+    },
+    "黄金期货": {
+      "content_id": 8287,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "5个节点后，进行一次不能刷新的黄金投资策略三选一。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1941b2a7fbc6315ca37c0f1477099c86_5999374612519728388.png",
+      "notes": ""
+    },
+    "全队的希望": {
+      "content_id": 8286,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "处在前台1号位的我方角色获得15%伤害增幅和15%生命增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4f459303a1cf5e0705271c2b230bf913_5576709002785133986.png",
+      "notes": ""
+    },
+    "胜利，还是胜利": {
+      "content_id": 8285,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "使当前连胜数变为4。获得4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/6abcf0030863a91a327388cc471e0f9c_6407181728872811362.png",
+      "notes": ""
+    },
+    "打捞人才库+": {
+      "content_id": 8284,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "每次进入补给阶段后，随机获得一个未被选择的角色及其携带的装备。获得1个随机简易装备和4金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ee893d5f1f4f33276b2e41dfeca10fd3_8788911661420664198.png",
+      "notes": ""
+    },
+    "打捞人才库": {
+      "content_id": 8283,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "每次进入补给阶段后，随机获得一个未被选择的角色及其携带的装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ee893d5f1f4f33276b2e41dfeca10fd3_8694443397723048780.png",
+      "notes": ""
+    },
+    "尾款交付": {
+      "content_id": 8282,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1],位面[2]",
+      "description": "进入最后一个补给阶段后，获得30金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/19a8e25f30f6f5324664ba8901ca2bd0_7089791078210022155.png",
+      "notes": ""
+    },
+    "存款回报": {
+      "content_id": 8281,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "每次进入新节点时，如果在上个节点没有花费金币，则获得2次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3fceec644bcc2efb112adf9a29a62738_2668617646667782691.png",
+      "notes": ""
+    },
+    "四费援军": {
+      "content_id": 8280,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[3]",
+      "description": "获得4个随机4费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/77dea511c7facf57e11538c1bfa2dbb5_2661985786375734059.png",
+      "notes": ""
+    },
+    "三费援军": {
+      "content_id": 8279,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "获得4个随机3费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0b261ebf5fd9983ec579806e85ca3276_6129903233988076239.png",
+      "notes": ""
+    },
+    "二费援军": {
+      "content_id": 8278,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得4个随机2费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a95469c110408d162eb34671ec2fe4a5_5995616062936158852.png",
+      "notes": ""
+    },
+    "免费午餐": {
+      "content_id": 8277,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2],位面[3]",
+      "description": "获得11次免费刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/04aec60ea483d1787d5c7bd227a0d833_3770811103994419534.png",
+      "notes": ""
+    },
+    "经验到账": {
+      "content_id": 8276,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "获得10经验值。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/726eb932c916f62a00e7fac53579b19e_2062651908364659089.png",
+      "notes": ""
+    },
+    "特战资金+": {
+      "content_id": 8275,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[2]",
+      "description": "进入首领节点时，获得11枚金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/38f33f76eda51d8c84361b8f6cb00fce_8498883628157059205.png",
+      "notes": ""
+    },
+    "特战资金": {
+      "content_id": 8274,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "source": "位面[1]",
+      "description": "进入首领节点时，获得7枚金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/38f33f76eda51d8c84361b8f6cb00fce_3702842318804132992.png",
+      "notes": ""
+    },
+    "退化": {
+      "content_id": 8273,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2]",
+      "description": "使最右侧的敌人词缀失效，并使敌人难度-5。获得8金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a2c794767e88ed12da54cdcc7cda5360_6874747305201675459.png",
+      "notes": ""
+    },
+    "超额幸运": {
+      "content_id": 8272,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "我方小队幸运一击率提高12%。战斗中超过100%的幸运一击率，每超出1%转化为3%的幸运一击伤害。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2061d98a2d79ffcb742c7911be75006b_4727007948268002638.png",
+      "notes": ""
+    },
+    "高端人才投资": {
+      "content_id": 8271,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "每次进入新节点时，获得2点经验值。我方5费角色的前/后台强度和伤害增幅各提高15%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/09abd5a6849c289153723e7b508b1a20_3148415452853192255.png",
+      "notes": ""
+    },
+    "终身雇佣": {
+      "content_id": 8270,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "前台或后台角色参与战斗后，无法再移回备战席或出售。每个节点开始时，我方小队生命增幅和前/后台强度各提高5%，可累积。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ebe16261f5ad788a741ab9caa8d024f3_444358035571251060.png",
+      "notes": ""
+    },
+    "爆仓": {
+      "content_id": 8269,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2]",
+      "description": "我方小队攻击敌方目标后，若其生命值百分比少于16%，将其【斩杀】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/88570f74250f17f0650b8adf519a5383_8789031785844772976.png",
+      "notes": ""
+    },
+    "星魂升华": {
+      "content_id": 8268,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "本局游戏中，我方前台角色的星魂提高1阶",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/b89d9fedf65da36c10d9b3e975f1045f_320323863406887787.png",
+      "notes": ""
+    },
+    "钻石恒永久": {
+      "content_id": 8267,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "获得1个【红钻】，角色每携带1件钻石或由钻石合成的装备，在进入新节点时会永久获得3%伤害增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/b283d7053262995111130f573c04016f_2591689366554572255.png",
+      "notes": ""
+    },
+    "团队力量·金": {
+      "content_id": 8266,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "每有一个已激活的羁绊，小队就会获得6%前/后台强度和4%生命增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/21c937d73ab9bb5da3e8d30a8af5eb23_4438247129152370708.png",
+      "notes": ""
+    },
+    "打人就打脸·金": {
+      "content_id": 8265,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "我方小队幸运一击率提高10%，造成幸运一击伤害后使受击目标陷入【脆弱】：受到的伤害提高30%，持续1回合。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/adb3c666ba65431a52f2b8414a600854_1574640492092529722.png",
+      "notes": ""
+    },
+    "OOTD·金": {
+      "content_id": 8264,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "我方小队每穿戴一件不同的装备，获得3%生命提高，6%前/后台强度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/b3a98b4cd02a793a0a8f846dd5fdba9f_248156569753337702.png",
+      "notes": ""
+    },
+    "榜样的力量·金": {
+      "content_id": 8263,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高40%。其他队员前/后台强度提高10%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4e41ad8a13657ae0fe0779930e49f415_7182525602503192233.png",
+      "notes": ""
+    },
+    "绕口令": {
+      "content_id": 8262,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "进入战斗时，前台一号位角色及其忆灵获得等同于后台一号位角色30%后台强度的前台强度，后台一号位角色及其忆灵获得等同于前台一号位角色30%前台强度的后台强度。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/f1e97d172e484a02e9eaae00a25bfece_9115162181137800987.png",
+      "notes": ""
+    },
+    "创伤小组": {
+      "content_id": 8261,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "我方小队伤害增幅提高15%，进入战斗时，生命上限降低30%，受到致命攻击时，行动值惩罚减少20点。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/085ce691ee2fe984196fe6f5b8d2403b_8853842631224498459.png",
+      "notes": ""
+    },
+    "三三三": {
+      "content_id": 8260,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2].位面[3]",
+      "description": "3星/3费/穿戴3件装备的角色，获得10%速度增幅和25%前/后台强度，满足不同条件的效果可叠加。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/24936032dbfa296ea01ebd255a4efdc0_2442927581208365070.png",
+      "notes": ""
+    },
+    "前段发力": {
+      "content_id": 8259,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "我方小队在进入战斗时行动提前40%，前/后台强度提高60%，每经过1行动值，降低1%，最多降低至0。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/bb8ea132d3f113bfa5103884f192003a_2199313839506117904.png",
+      "notes": ""
+    },
+    "中产阶级": {
+      "content_id": 8258,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "我方小队里每有1位2星角色，使小队获得5%伤害减免和15%前/后台强度。额外获得3金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/38deb747fc237652683094a4ee4d657c_6685855427918706735.png",
+      "notes": ""
+    },
+    "独狼": {
+      "content_id": 8257,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "若角色不具有已激活的非独立羁绊，使其获得120%前/后台强度和36%伤害减免。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1877dbbd2654b8760359dde176f0d8aa_1589154846773835608.png",
+      "notes": ""
+    },
+    "打通上下游·金": {
+      "content_id": 8256,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "我方小队速度增幅提高10%。每个节点开始时，速度增幅额外提高1%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/163e0d171e23cb53e3dcf5e1e24a8044_8207256172630066478.png",
+      "notes": ""
+    },
+    "人海战术": {
+      "content_id": 8255,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "我方小队的前/后台强度提高15%。战斗中，我方小队在场的角色与忆灵数量之和大于8时，我方小队的前/后台强度提高25%。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/356af3f3071f84bd7f8b4d0868009c67_5302797965069265589.png",
+      "notes": ""
+    },
+    "阿哈大悦": {
+      "content_id": 8254,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "【欢愉】羁绊激活时，阿哈获得40%伤害增幅。将阿哈的装备模板替换为N选1模板。获得1个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ca292595ac93e425984fd2942c3e6b3a_8467461059453840642.png",
+      "notes": ""
+    },
+    "愈挫愈烈": {
+      "content_id": 8253,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "【反击王】每受到1次攻击，反伤倍率提高5%，持续至战斗结束，可叠加99层。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/5e28b3bd2a9dcec579e94958065601ed_6007956587746697440.png",
+      "notes": ""
+    },
+    "伙伴总动员": {
+      "content_id": 8252,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个可爱的佩佩，你的小队中每有1个非角色成员，【召唤】羁绊的【召唤力】提高1点。获得12经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/57132c95f41aba562c03cd97dcdbe637_4857609921018481628.png",
+      "notes": ""
+    },
+    "终结加演": {
+      "content_id": 8251,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "【能量】羁绊的激活终结技效果可额外触发1次。获得【光能电池】和5金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cbe93c09ed56e6bc9766651b4acddafd_2101469528603880822.png",
+      "notes": ""
+    },
+    "全速开拓+": {
+      "content_id": 8250,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "现在以及每个位面开始时，获得80【开拓力】，列车造成240%原伤害。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0df9193da152df9a20aa1bcb8df298b3_2210661285123898805.png",
+      "notes": ""
+    },
+    "全速开拓": {
+      "content_id": 8249,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "现在以及每个位面开始时，获得60【开拓力】，列车造成200%原伤害。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0df9193da152df9a20aa1bcb8df298b3_3386726900306881907.png",
+      "notes": ""
+    },
+    "幻月集结": {
+      "content_id": 8248,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2].位面[3]",
+      "description": "获得【幻月游戏】一半的成员，进入3个新节点后，获得另一半成员和【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0559167cd559882ec3800b3eb3358d4f_639755236046865325.png",
+      "notes": ""
+    },
+    "舰装焕新": {
+      "content_id": 8247,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2].位面[3]",
+      "description": "【仙舟舰队】有50%概率将简易装备临时升级为特权装备，获得1个【简易武装箱】.",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/dae863d75abd8359092235739907a049_8861450095185067895.png",
+      "notes": ""
+    },
+    "奇美成长记": {
+      "content_id": 8246,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1]",
+      "description": "商店升级时，获得2点【奇美能量】和6金币。获得1个【那刻夏】和1个【奇美拉投影仪】.",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0a140c19640adc097ac8c6b43ecad02c_7100121385839954813.png",
+      "notes": ""
+    },
+    "黄金垃圾": {
+      "content_id": 8245,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2]",
+      "description": "获得一个【金垃圾袋】，它提供大量属性和15金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/f77a306adee692fbc432bfb1a3e674cc_1636027276184728447.png",
+      "notes": ""
+    },
+    "好运来": {
+      "content_id": 8244,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[2],位面[3]",
+      "description": "合成与获得进阶装备时，改为获得一个【好运令牌】。获得1件随机简易装备和3金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/66760b990a11f5eef97be9749636568d_467807794023307459.png",
+      "notes": ""
+    },
+    "好运令牌·金": {
+      "content_id": 8243,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【好运令牌】和3金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/818640f3eccc1afa7626efce007c4227_6181165244524026163.png",
+      "notes": ""
+    },
+    "精密拆装·金": {
+      "content_id": 8242,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【精密拆装扳手】，1个【冶金炉】和2个随机简易武装。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d678fdd62da4553dd5d0cdb8e3998dbe_4020015517374502741.png",
+      "notes": ""
+    },
+    "蓝钻闪耀": {
+      "content_id": 8239,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【蓝钻】。进入3个节点后，获得【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/166aedf572135d8d7558b6b17569bad4_2292541115298067332.png",
+      "notes": ""
+    },
+    "红钻闪耀": {
+      "content_id": 8238,
+      "tier": "T2",
+      "weight": 60,
+      "rarity": "黄金",
+      "source": "位面[1],位面[2],位面[3]",
+      "description": "获得1个【红钻】。进入3个节点后，获得【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cb0ee69b6fce349dcbd709af2c2716d1_4643548983285408303.png",
+      "notes": ""
+    }
+  }
+}

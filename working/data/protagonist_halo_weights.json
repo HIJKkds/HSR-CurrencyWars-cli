@@ -1,0 +1,746 @@
+{
+  "schema_version": "1.0",
+  "type": "protagonist_halos",
+  "default_satisfactory_weight": 80.0,
+  "total_count": 82,
+  "by_title": {
+    "蚁群效应": {
+      "halo_id": "halo_001",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "场上每有1个1费角色，该角色的前/后台强度提高45%，3星1费提供2份加成。",
+      "notes": ""
+    },
+    "一瞬提拔": {
+      "halo_id": "halo_002",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色若是1费角色，在进入战斗前临时提升1星，最高可升至4星。",
+      "notes": ""
+    },
+    "双数跃迁": {
+      "halo_id": "halo_003",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色若是2费角色，在进入战斗前临时升至3星。该角色通过合成升至3星时，重选主角光环。",
+      "notes": ""
+    },
+    "三项冠军": {
+      "halo_id": "halo_004",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色若是3星/3费/穿戴3件装备的角色，每满足一条获得10%伤害增幅和8%幸运一击伤害，满足全三项时效果翻倍。",
+      "notes": ""
+    },
+    "五冕之王": {
+      "halo_id": "halo_005",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得30%幸运一击率与幸运一击伤害，若是5费角色，获得2倍。",
+      "notes": ""
+    },
+    "光环辐射": {
+      "halo_id": "halo_006",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色为所有同羁绊角色提供20%幸运一击率，若该羁绊至少有5人，额外获得10%。",
+      "notes": ""
+    },
+    "集气勇者": {
+      "halo_id": "halo_007",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "每个与该角色同羁绊的角色，都会为当前角色提供15%前/后台强度。",
+      "notes": ""
+    },
+    "天可汗": {
+      "halo_id": "halo_008",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得20%前后台强度。小队每激活1个非独立羁绊，全队就会获得3%前后台强度，该角色额外获得2倍。",
+      "notes": ""
+    },
+    "全阶共鸣": {
+      "halo_id": "halo_009",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色的前/后台强度提高70%。当上阵角色中同时包含1/2/3/4/5费角色时，该角色获得35%幸运一击率。",
+      "notes": ""
+    },
+    "刷新视界": {
+      "halo_id": "halo_010",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "进入新节点时，该角色若参与上次战斗，获得1次免费刷新。刷新时，我方小队前/后台强度提高1%。",
+      "notes": "仅第一位面出现"
+    },
+    "社交达人": {
+      "halo_id": "halo_011",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "每刷新2次商店，必定出现1个与该角色任一羁绊相同的其他角色。",
+      "notes": ""
+    },
+    "战场学者": {
+      "halo_id": "halo_012",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "进入新节点时，该角色若参与上次战斗，获得2经验。商店等级每有1级，我方小队的前/后台强度提高6%。",
+      "notes": "仅第一位面出现"
+    },
+    "战场学者·精英": {
+      "halo_id": "halo_013",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "进入新节点时，该角色若参与上次战斗，获得4经验。商店等级每有1级，我方小队的前/后台强度提高6%。",
+      "notes": "仅第二、三位面出现"
+    },
+    "自我拷贝": {
+      "halo_id": "halo_014",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "每进入N个新节点后，获得自身的一个复制，N等同于自身的费用。",
+      "notes": "仅第一位面出现"
+    },
+    "领猎人": {
+      "halo_id": "halo_015",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "完美通关时，获得该角色的2个随机同费角色。战斗失败以后，重选主角光环。",
+      "notes": ""
+    },
+    "刷新视界·进阶": {
+      "halo_id": "halo_016",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "进入新节点时，该角色若参与上次战斗，获得1次免费刷新。刷新时，我方小队前/后台强度提高1.5%。",
+      "notes": "仅第二、三位面出现"
+    },
+    "与死神赛跑": {
+      "halo_id": "halo_017",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "每损失10点小队生命值，该角色获得8%速度增幅，并使我方小队获得4%伤害减免和伤害增幅。",
+      "notes": ""
+    },
+    "囤金勇者": {
+      "halo_id": "halo_018",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "你每拥有1金币，该角色获得2%前/后台强度（最多计入60金币）。该角色获得20%伤害增幅。",
+      "notes": ""
+    },
+    "未来增援": {
+      "halo_id": "halo_019",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "商店内概率刷出2星的该角色。",
+      "notes": ""
+    },
+    "高傲巨人": {
+      "halo_id": "halo_020",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色造成200%原伤害，上阵该角色占用2团队规模。",
+      "notes": ""
+    },
+    "炼金术": {
+      "halo_id": "halo_021",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "立即扣除20金币。3个节点后，获得40金币，且该角色获得80%前/后台强度。",
+      "notes": ""
+    },
+    "狂热连胜": {
+      "halo_id": "halo_022",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "完美通关时，该角色获得1层【势不可挡】：提高25%前/后台强度和5%速度增幅。否则，层数减半。",
+      "notes": ""
+    },
+    "全勤底薪": {
+      "halo_id": "halo_023",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "进入新节点时，该角色若参与上次战斗，获得2金币。",
+      "notes": ""
+    },
+    "纳米改件": {
+      "halo_id": "halo_024",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "进入战斗时，该角色的一件进阶装备临时升级为特权装备。",
+      "notes": ""
+    },
+    "邀请函": {
+      "halo_id": "halo_025",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得该角色一个随机羁绊的星徽。",
+      "notes": ""
+    },
+    "共生战衣": {
+      "halo_id": "halo_026",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色卸下所有装备，并穿满不可修改、不可脱下的推荐装备。",
+      "notes": ""
+    },
+    "脆弱杀手": {
+      "halo_id": "halo_027",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色的攻击使敌人陷入【脆弱】，受到的伤害提高40%。我方小队攻击【虚弱】敌人时的伤害增幅提高20%。可通过【闪光手榴弹】获取【虚弱】。",
+      "notes": ""
+    },
+    "虚弱猎手": {
+      "halo_id": "halo_028",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色在场时，敌人陷入【虚弱】，造成的伤害降低7%*该角色费用，且使【脆弱】的敌人受到的伤害提高7%*该角色费用。可通过【追逐星辰】、【行星钻地弹】获取【脆弱】。",
+      "notes": ""
+    },
+    "信心激励": {
+      "halo_id": "halo_029",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色对我方目标施放技能后，使其前台强度提高70%，获得20%伤害减免，持续2回合。",
+      "notes": ""
+    },
+    "飞速进场": {
+      "halo_id": "halo_030",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色在战斗开始时激活终结技，并为我方小队提供15%伤害增幅。",
+      "notes": ""
+    },
+    "刀具收藏家": {
+      "halo_id": "halo_031",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得不可脱下的【碎星斩舰刀改件】，全队每个【折叠小刀】装备，使该角色获得10%前台强度。",
+      "notes": ""
+    },
+    "枪炮收藏家": {
+      "halo_id": "halo_032",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得不可脱下的【天基轨道炮改件】，全队每个【和平手枪】装备，使该角色获得10%后台强度。",
+      "notes": ""
+    },
+    "战技点奖池": {
+      "halo_id": "halo_033",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得不可脱下的【战技点奖券】改件，消耗战技点时可以抽奖获得随机效果。",
+      "notes": ""
+    },
+    "终结火铳": {
+      "halo_id": "halo_034",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色施放终结技后，发射5个火球，每次施放额外发射1个火球。每个【火球】对随机敌方单体造成等同于该角色500%攻击力的火属性伤害。",
+      "notes": ""
+    },
+    "渐冻寒潮": {
+      "halo_id": "halo_035",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "计入该角色造成的持续伤害，累计值达1,000%基础伤害时，【渐冻寒潮】造成等同于600%基础伤害的冰属性伤害，由全体敌方目标分摊。【渐冻寒潮】触发后，后续触发所需累计值提高500%基础伤害，并额外造成300%基础伤害。",
+      "notes": ""
+    },
+    "疾行派对客": {
+      "halo_id": "halo_036",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得25%速度增幅，【阿哈时刻】开始时获得50笑点。",
+      "notes": ""
+    },
+    "追忆回唤者": {
+      "halo_id": "halo_037",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得50%前/后台强度，战斗中每召唤一次忆灵，该角色及其忆灵额外获得20%前/后台强度。",
+      "notes": ""
+    },
+    "伤痕击破者": {
+      "halo_id": "halo_038",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色的击破效率提高40%，触发击破效果时获得4%击破伤害增幅，可叠加20层。",
+      "notes": ""
+    },
+    "乱披风拳法": {
+      "halo_id": "halo_039",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色普攻时获得10%【连击率】，且在普攻后获得8%速度增幅和伤害增幅，可叠加99层。自动战斗时，该角色会优先施放普攻。",
+      "notes": ""
+    },
+    "毒药专家": {
+      "halo_id": "halo_040",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色使敌人陷入负面状态时，也使其陷入【解构】：受到伤害后，额外受到1次等同于该伤害32%的真实伤害。",
+      "notes": ""
+    },
+    "天选幸运儿": {
+      "halo_id": "halo_041",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得45%幸运一击率。",
+      "notes": ""
+    },
+    "涡轮增压": {
+      "halo_id": "halo_042",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得20%速度增幅。战斗中，该角色每有100速度，前/后台强度提高6%。",
+      "notes": ""
+    },
+    "遇强则强": {
+      "halo_id": "halo_043",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "每有10敌人难度，该角色的前/后台强度提高5%；达到60/120/160敌人难度时，该加成翻倍。",
+      "notes": ""
+    },
+    "前台专家": {
+      "halo_id": "halo_044",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得40%前台强度。战斗中，前台强度额外提高，等同于原前台强度提高百分比的40%。",
+      "notes": ""
+    },
+    "后台专家": {
+      "halo_id": "halo_045",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得40%后台强度。战斗中，后台强度额外提高，等同于原后台强度提高百分比的40%。",
+      "notes": ""
+    },
+    "花团锦簇": {
+      "halo_id": "halo_046",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得40%生命增幅，每携带一个【生命之花】装备，额外提高15%。",
+      "notes": ""
+    },
+    "如履添翼": {
+      "halo_id": "halo_047",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得30%速度增幅，每携带一个【轮滑鞋】装备，额外提高10%。",
+      "notes": ""
+    },
+    "终结精英": {
+      "halo_id": "halo_048",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得30%伤害增幅和50%终结技伤害增幅。",
+      "notes": ""
+    },
+    "重甲护卫": {
+      "halo_id": "halo_049",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "小队获得15%伤害减免，该角色每携带一个【量产型装甲】装备，小队获得6%伤害减免。",
+      "notes": ""
+    },
+    "天才医师": {
+      "halo_id": "halo_050",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得40%治疗强度和护盾强度，我方小队获得20%生命增幅。",
+      "notes": ""
+    },
+    "守阵者": {
+      "halo_id": "halo_051",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得20%治疗强度和护盾强度，在前台时分摊30%前台角色受到的伤害，受到致命攻击时，不会受到行动值惩罚。",
+      "notes": ""
+    },
+    "速度专家": {
+      "halo_id": "halo_052",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得20%速度增幅，且速度增幅额外提高，等同于原速度增幅提高百分比的40%。",
+      "notes": ""
+    },
+    "薪火相传": {
+      "halo_id": "halo_053",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色熄火，造成的攻击只能造成1点伤害。战斗中，该角色每有1点金币价值，前后台1号位获得10%前/后台强度。真实伤害不会被降低。",
+      "notes": ""
+    },
+    "强化激素": {
+      "halo_id": "halo_054",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色使我方角色行动提前后，所有行动提前的角色获得40%伤害增幅。",
+      "notes": ""
+    },
+    "普攻精英": {
+      "halo_id": "halo_055",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得30%伤害增幅和50%普攻伤害增幅。",
+      "notes": ""
+    },
+    "战技精英": {
+      "halo_id": "halo_056",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得30%伤害增幅和50%战技伤害增幅。",
+      "notes": ""
+    },
+    "收割者": {
+      "halo_id": "halo_057",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色攻击敌方目标后，若其生命值百分比少于12%，将其【斩杀】。获得12%伤害增幅。",
+      "notes": ""
+    },
+    "从师": {
+      "halo_id": "halo_058",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得羁绊【从师】：①受益于师父的非独立羁绊效果。",
+      "notes": ""
+    },
+    "连携追击": {
+      "halo_id": "halo_059",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得羁绊【连携追击】。仅限【追击】角色生效：①行动后有15%概率使行动提前100%。②累积的【KO】值变为原值的200%。",
+      "notes": ""
+    },
+    "星狩誓言": {
+      "halo_id": "halo_060",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得羁绊【星狩誓言】：①同排其他角色为该角色提供5%伤害增幅和速度增幅，2/3/4星角色提供2/4/8倍加成。②全场角色都能为该角色提供加成。",
+      "notes": ""
+    },
+    "黑洞引力": {
+      "halo_id": "halo_061",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色施放终结技后，使战斗结束的倒计时延后10行动值，单场战斗最多触发3次。",
+      "notes": ""
+    },
+    "双数成阵": {
+      "halo_id": "halo_062",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色若是2费角色，获得30%伤害增幅，场上每个2费角色星级使该角色获得20%前/后台强度。",
+      "notes": ""
+    },
+    "意志传承": {
+      "halo_id": "halo_063",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色变为更高1费的同星级角色，主角光环改为这名新角色拥有。",
+      "notes": ""
+    },
+    "富翁的梦泡": {
+      "halo_id": "halo_064",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "利息上限提升至8金币。每赚1利息，有15%概率获得1次免费刷新。每有1金币，该角色的前/后台强度提高1%。",
+      "notes": ""
+    },
+    "闭关": {
+      "halo_id": "halo_065",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色暂时离场，在进入一定数量节点后，获得三星版本的该角色。角色费用越高，所需时间越长。该角色将退回备战席，不可出售，同名角色不可上阵。此光环对特殊星级角色不生效。",
+      "notes": ""
+    },
+    "弑君王储": {
+      "halo_id": "halo_066",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得35%幸运一击伤害，在遭遇/首领节点，额外获得35%幸运一击伤害。",
+      "notes": ""
+    },
+    "靴履收藏家": {
+      "halo_id": "halo_067",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得不可脱下的【反重力皮靴改件】，全队每个【轮滑鞋】装备，使该角色获得5%速度增幅。",
+      "notes": ""
+    },
+    "逐日": {
+      "halo_id": "halo_068",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色每行动7次，行动提前100%。",
+      "notes": ""
+    },
+    "枯海行者": {
+      "halo_id": "halo_069",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色无法恢复能量，获得70%前/后台强度和35%伤害增幅。",
+      "notes": ""
+    },
+    "心灵激励师": {
+      "halo_id": "halo_070",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得20%速度增幅。该角色行动后，使我方小队的伤害增幅提高3%，可叠加99层。",
+      "notes": ""
+    },
+    "四维狂潮": {
+      "halo_id": "halo_071",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "获得羁绊【四维狂潮】。仅限4费角色生效：①获得15%伤害增幅、速度增幅、前/后台强度、幸运一击率、幸运一击伤害。②每个节点获得1个【四费聘用书】。",
+      "notes": ""
+    },
+    "闪耀蓝星": {
+      "halo_id": "halo_072",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "所有主角获得【闪耀蓝星】：获得15%前/后台强度和5%速度增幅。进入新节点时，【闪耀蓝星】持有者为另一角色提供【闪耀蓝星】。每个【闪耀蓝星】持有者使该角色额外获得1层加成。",
+      "notes": ""
+    },
+    "替罪羊": {
+      "halo_id": "halo_073",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色在你战斗失败时被出售，该场战斗视为胜利，重选主角光环。",
+      "notes": ""
+    },
+    "自我拷贝·过载": {
+      "halo_id": "halo_074",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "每进入N个新节点后，获得自身的一个复制，N等同于自身的费用。获得该角色时有30%概率额外获得1次。",
+      "notes": "仅第二、三位面出现"
+    },
+    "社交大师": {
+      "halo_id": "halo_075",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "每刷新2次商店，必定出现1个与该角色任一羁绊相同的其他角色。场上每个同羁绊角色使该角色的伤害增幅提高7%。",
+      "notes": ""
+    },
+    "幸运勇者": {
+      "halo_id": "halo_076",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得20%幸运一击率。战斗中，获得等同于幸运一击率的幸运一击伤害。",
+      "notes": ""
+    },
+    "苦战寻宝": {
+      "halo_id": "halo_077",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得20%治疗强度和护盾强度，遭遇节点中额外获得1份遭遇奖励。",
+      "notes": ""
+    },
+    "灵魂打击者": {
+      "halo_id": "halo_078",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色造成伤害后，额外造成1次等同于原伤害50%的真实伤害。",
+      "notes": ""
+    },
+    "风眼骑士": {
+      "halo_id": "halo_079",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色获得120%速度增幅。该角色在回合开始时，受到等同于生命上限60%的固定数值风属性附加伤害。",
+      "notes": ""
+    },
+    "救世主": {
+      "halo_id": "halo_080",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色失去所有羁绊，成为【救世主】：①获得所有前台角色已激活的非独立羁绊效果，该效果不会影响羁绊效果激活的人数。",
+      "notes": ""
+    },
+    "命定主角": {
+      "halo_id": "halo_081",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色的羁绊提供2个羁绊计数。仅对可获取星徽的羁绊生效",
+      "notes": ""
+    },
+    "仰卧起坐": {
+      "halo_id": "halo_082",
+      "tier": "T2",
+      "weight": 65.0,
+      "suitable_roles": [],
+      "suitable_bonds": [],
+      "description": "该角色的生命值降低至生命上限的30%以下时，同时触发以下效果：①回复全部生命值。②激活终结技。③获得1个额外回合。④伤害增幅提高30%，可叠加。该效果每场战斗最多触发3次。",
+      "notes": ""
+    }
+  }
+}

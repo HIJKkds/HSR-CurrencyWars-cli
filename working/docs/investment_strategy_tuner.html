@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星穹铁道《货币战争》投资策略权重与 T 度分级工作台</title>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --panel: #131722;
+      --card-base: #181d2a;
+      --border: #262c3d;
+      --text: #e2e8f0;
+      --text-muted: #8e9bb0;
+      --primary: #38bdf8;
+      --accent: #a855f7;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+
+      /* 稀有度色彩系统 */
+      --prismatic-glow: rgba(168, 85, 247, 0.4);
+      --prismatic-border: rgba(192, 132, 252, 0.55);
+      --gold-glow: rgba(245, 158, 11, 0.35);
+      --gold-border: rgba(251, 191, 36, 0.55);
+      --silver-glow: rgba(148, 163, 184, 0.25);
+      --silver-border: rgba(203, 213, 225, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+      min-height: 100vh;
+    }
+
+    .container { max-width: 1680px; margin: 0 auto; }
+
+    /* 顶部导航与操作栏 */
+    header {
+      background: linear-gradient(135deg, #181d2a 0%, #0f131c 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header-title-box h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-title-box p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .btn-primary:hover { background: #0369a1; box-shadow: 0 0 12px rgba(56, 189, 248, 0.4); }
+    .btn-success { background: #15803d; color: #fff; border-color: #4ade80; }
+    .btn-success:hover { background: #166534; box-shadow: 0 0 12px rgba(74, 222, 128, 0.4); }
+    .btn-secondary { background: #1e293b; color: var(--text); border-color: #334155; }
+    .btn-secondary:hover { background: #334155; }
+    .btn-warning { background: #b45309; color: #fff; border-color: #f59e0b; }
+    .btn-warning:hover { background: #92400e; }
+
+    .autosave-pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 统计指示条 */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .stat-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .stat-num { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    .stat-lbl { font-size: 11.5px; color: var(--text-muted); }
+
+    /* 控制与筛选工具栏 */
+    .toolbar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .filter-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .search-box {
+      position: relative;
+      min-width: 260px;
+    }
+    .search-box input {
+      width: 100%;
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px 8px 32px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-box input:focus { border-color: var(--primary); }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    .filter-btn-group {
+      display: flex;
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .filter-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .filter-btn:hover { color: #fff; }
+    .filter-btn.active {
+      background: #252e42;
+      color: #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+    .filter-btn.active.prismatic { background: linear-gradient(135deg, #7e22ce, #0284c7); color: #fff; }
+    .filter-btn.active.gold { background: linear-gradient(135deg, #d97706, #b45309); color: #fff; }
+    .filter-btn.active.silver { background: linear-gradient(135deg, #475569, #334155); color: #fff; }
+
+    .view-switch {
+      display: flex;
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .view-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .view-btn.active {
+      background: #38bdf8;
+      color: #0b0d13;
+      font-weight: 700;
+    }
+
+    /* ================================================================= */
+    /* 视图 1：卡牌网格视图 (Card Grid View)                            */
+    /* ================================================================= */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 16px;
+    }
+
+    .strategy-card {
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+    .strategy-card:hover {
+      transform: translateY(-3px);
+    }
+
+    /* 棱彩品质背景与光效 */
+    .card-prismatic {
+      background: linear-gradient(135deg, rgba(88, 28, 135, 0.45) 0%, rgba(126, 34, 206, 0.35) 50%, rgba(6, 182, 212, 0.3) 100%);
+      border: 1px solid var(--prismatic-border);
+      box-shadow: 0 4px 18px -2px rgba(168, 85, 247, 0.15);
+    }
+    .card-prismatic:hover {
+      border-color: rgba(216, 180, 254, 0.85);
+      box-shadow: 0 8px 30px -2px rgba(168, 85, 247, 0.35);
+    }
+
+    /* 黄金品质背景与光效 */
+    .card-gold {
+      background: linear-gradient(135deg, rgba(120, 53, 15, 0.45) 0%, rgba(180, 83, 9, 0.35) 50%, rgba(245, 158, 11, 0.22) 100%);
+      border: 1px solid var(--gold-border);
+      box-shadow: 0 4px 18px -2px rgba(245, 158, 11, 0.15);
+    }
+    .card-gold:hover {
+      border-color: rgba(252, 211, 77, 0.85);
+      box-shadow: 0 8px 30px -2px rgba(245, 158, 11, 0.35);
+    }
+
+    /* 白银品质背景与光效 */
+    .card-silver {
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.55) 0%, rgba(51, 65, 100, 0.45) 50%, rgba(100, 116, 139, 0.25) 100%);
+      border: 1px solid var(--silver-border);
+      box-shadow: 0 4px 18px -2px rgba(148, 163, 184, 0.12);
+    }
+    .card-silver:hover {
+      border-color: rgba(226, 232, 240, 0.85);
+      box-shadow: 0 8px 30px -2px rgba(148, 163, 184, 0.3);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .card-icon-box {
+      width: 52px;
+      height: 52px;
+      min-width: 52px;
+      border-radius: 8px;
+      background: #0f1118;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+    .card-icon {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .card-icon-fallback {
+      font-size: 20px;
+      display: none;
+    }
+
+    .card-title-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .badge-rarity {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 4px;
+    }
+    .badge-prismatic { background: rgba(168, 85, 247, 0.25); color: #c084fc; border: 1px solid #c084fc; }
+    .badge-gold { background: rgba(245, 158, 11, 0.25); color: #fde047; border: 1px solid #facc15; }
+    .badge-silver { background: rgba(148, 163, 184, 0.25); color: #cbd5e1; border: 1px solid #94a3b8; }
+    .badge-plane {
+      background: rgba(0, 0, 0, 0.35);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .card-body {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin-bottom: 14px;
+      background: rgba(10, 14, 22, 0.4);
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      flex: 1;
+      word-break: break-word;
+    }
+
+    /* 卡片底部操作与 T 度按钮 */
+    .card-footer {
+      background: rgba(10, 14, 22, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tier-button-group {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .tier-btn {
+      flex: 1;
+      padding: 5px 0;
+      text-align: center;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #94a3b8;
+      transition: all 0.15s;
+    }
+    .tier-btn:hover { border-color: #64748b; color: #fff; }
+    
+    .tier-btn.active.t0 { background: #ef4444; color: #fff; border-color: #f87171; box-shadow: 0 0 8px rgba(239, 68, 68, 0.5); }
+    .tier-btn.active.t1 { background: #f97316; color: #fff; border-color: #fb923c; box-shadow: 0 0 8px rgba(249, 115, 22, 0.5); }
+    .tier-btn.active.t2 { background: #a855f7; color: #fff; border-color: #c084fc; box-shadow: 0 0 8px rgba(168, 85, 247, 0.5); }
+    .tier-btn.active.t3 { background: #0ea5e9; color: #fff; border-color: #38bdf8; box-shadow: 0 0 8px rgba(14, 165, 233, 0.5); }
+    .tier-btn.active.t4 { background: #64748b; color: #fff; border-color: #94a3b8; }
+    .tier-btn.active.tun { background: #334155; color: #cbd5e1; border-color: #64748b; }
+
+    .weight-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .weight-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .weight-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .weight-input {
+      width: 64px;
+      background: #090c12;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 6px;
+      text-align: center;
+      color: #38bdf8;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+    .weight-input:focus { border-color: #38bdf8; }
+    .weight-stepper {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      border-radius: 4px;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .weight-stepper:hover { background: #334155; color: #fff; }
+
+    /* ================================================================= */
+    /* 视图 2：可编辑权重赋值表格 (Table View)                          */
+    /* ================================================================= */
+    .table-container {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    th, td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: #0d1017;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    tr:hover { background-color: rgba(255, 255, 255, 0.03); }
+
+    .tbl-prismatic { background: rgba(168, 85, 247, 0.05); }
+    .tbl-gold { background: rgba(245, 158, 11, 0.05); }
+    .tbl-silver { background: rgba(148, 163, 184, 0.03); }
+
+    .tbl-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      background: #090c12;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      object-fit: cover;
+    }
+    .tbl-title { font-weight: 700; color: #fff; font-size: 14px; }
+    .tbl-desc { color: #94a3b8; font-size: 12.5px; max-width: 480px; line-height: 1.45; }
+
+    .tbl-select-tier {
+      background: #0d1017;
+      border: 1px solid #334155;
+      color: #fff;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      outline: none;
+    }
+    .tbl-notes-input {
+      background: #0d1017;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      width: 100%;
+      min-width: 140px;
+    }
+
+    /* ================================================================= */
+    /* 视图 3：T 度看板视图 (Tier Board View)                           */
+    /* ================================================================= */
+    .tier-board {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .tier-row {
+      display: flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 110px;
+    }
+    .tier-header {
+      width: 110px;
+      min-width: 110px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 26px;
+      padding: 10px;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+    .tier-desc-lbl { font-size: 11px; font-weight: 600; opacity: 0.85; margin-top: 2px; }
+
+    .tier-t0-hdr { background: linear-gradient(135deg, #ef4444, #991b1b); color: #fff; }
+    .tier-t1-hdr { background: linear-gradient(135deg, #f97316, #c2410c); color: #fff; }
+    .tier-t2-hdr { background: linear-gradient(135deg, #a855f7, #6b21a8); color: #fff; }
+    .tier-t3-hdr { background: linear-gradient(135deg, #0ea5e9, #0369a1); color: #fff; }
+    .tier-t4-hdr { background: linear-gradient(135deg, #64748b, #334155); color: #fff; }
+    .tier-tun-hdr { background: linear-gradient(135deg, #1e293b, #0f172a); color: #94a3b8; }
+
+    .tier-cards-container {
+      flex: 1;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: #0d1017;
+    }
+    .tier-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #181d2a;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tier-chip:hover { transform: scale(1.04); border-color: var(--primary); }
+    .tier-chip-thumb { width: 24px; height: 24px; border-radius: 4px; object-fit: cover; }
+    .tier-chip-title { font-size: 12.5px; font-weight: 600; color: #fff; }
+    .tier-chip-weight { font-size: 11px; color: #38bdf8; font-weight: 700; background: rgba(56, 189, 248, 0.15); padding: 1px 4px; border-radius: 4px; }
+
+    /* 浮动提示 Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      display: none;
+      z-index: 1000;
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 模态弹窗 */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 20px;
+    }
+    .modal-content {
+      background: #131722;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 800px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    textarea.json-preview {
+      width: 100%;
+      height: 380px;
+      background: #090c12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: #38bdf8;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12px;
+      padding: 12px;
+      outline: none;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 头部区域 -->
+    <header>
+      <div class="header-title-box">
+        <h1>🎯 星穹铁道《货币战争》投资策略权重与 T 度分级工作台</h1>
+        <p id="header-subtitle">收录全部 <span id="header-total-count">-</span> 项投资策略 · 属性流光框 · 实时 T 度赋予 · 自动与手动保存 JSON</p>
+      </div>
+      <div class="header-actions">
+        <div class="autosave-pill" id="autosave-status">
+          <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#4ade80;"></span>
+          自动保存就绪
+        </div>
+        <button class="btn btn-primary" onclick="exportJsonFile()">
+          💾 导出保存 JSON
+        </button>
+        <button class="btn btn-secondary" onclick="openJsonModal()">
+          👁️ 预览/复制 JSON
+        </button>
+        <button class="btn btn-secondary" onclick="document.getElementById('import-file-input').click()">
+          📥 导入配置 JSON
+        </button>
+        <input type="file" id="import-file-input" style="display:none;" accept=".json" onchange="importJsonFile(event)">
+        <button class="btn btn-secondary" onclick="applyPresetRarityWeights()" title="根据品质快速设置基准权重">
+          ⚡ 品质基准预设
+        </button>
+        <button class="btn btn-warning" onclick="resetAllWeights()">
+          ♻️ 重置
+        </button>
+      </div>
+    </header>
+
+    <!-- 统计指示条 -->
+    <div class="stats-bar" id="stats-bar">
+      <!-- 动态渲染 -->
+    </div>
+
+    <!-- 工具与筛选栏 -->
+    <div class="toolbar">
+      <div class="filter-group">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="搜索策略名称、效果关键词 (如 大黑塔/镜流/金币)..." oninput="onFilterChange()">
+        </div>
+
+        <!-- 品质筛选 -->
+        <div class="filter-btn-group" id="rarity-filters">
+          <button class="filter-btn active" onclick="setRarityFilter('ALL')">全部品质</button>
+          <button class="filter-btn prismatic" onclick="setRarityFilter('棱彩')">💎 棱彩</button>
+          <button class="filter-btn gold" onclick="setRarityFilter('黄金')">👑 黄金</button>
+          <button class="filter-btn silver" onclick="setRarityFilter('白银')">🪙 白银</button>
+        </div>
+
+        <!-- T 度筛选 -->
+        <div class="filter-btn-group" id="tier-filters">
+          <button class="filter-btn active" onclick="setTierFilter('ALL')">全部 T 度</button>
+          <button class="filter-btn" onclick="setTierFilter('T0')">T0</button>
+          <button class="filter-btn" onclick="setTierFilter('T1')">T1</button>
+          <button class="filter-btn" onclick="setTierFilter('T2')">T2</button>
+          <button class="filter-btn" onclick="setTierFilter('T3')">T3</button>
+          <button class="filter-btn" onclick="setTierFilter('T4')">T4</button>
+          <button class="filter-btn" onclick="setTierFilter('未评级')">未评级</button>
+        </div>
+      </div>
+
+      <!-- 视图切换 -->
+      <div class="view-switch">
+        <button class="view-btn active" id="btn-view-cards" onclick="switchView('cards')">
+          🃏 卡牌视图
+        </button>
+        <button class="view-btn" id="btn-view-table" onclick="switchView('table')">
+          📊 表格视图
+        </button>
+        <button class="view-btn" id="btn-view-tierboard" onclick="switchView('tierboard')">
+          🏆 T度看板
+        </button>
+      </div>
+    </div>
+
+    <!-- 视图容器 -->
+    <main>
+      <!-- 1. 卡牌视图 -->
+      <div id="view-cards-container" class="card-grid"></div>
+
+      <!-- 2. 表格视图 -->
+      <div id="view-table-container" class="table-container" style="display:none;"></div>
+
+      <!-- 3. T度看板视图 -->
+      <div id="view-tierboard-container" class="tier-board" style="display:none;"></div>
+    </main>
+  </div>
+
+  <!-- Toast 提示条 -->
+  <div id="toast"></div>
+
+  <!-- JSON 预览与复制模态弹窗 -->
+  <div class="modal-overlay" id="json-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="color:#fff; font-size:16px;">📋 投资策略通用权重 JSON 预览</h3>
+        <button onclick="closeJsonModal()" style="background:transparent; border:none; color:#94a3b8; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
+          此 JSON 结构包含 <code>by_title</code> 快速索引字典与 <code>strategies</code> 完整详情数组，可直接用于状态机决策或策略评估：
+        </p>
+        <textarea id="json-textarea" class="json-preview" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeJsonModal()">关闭</button>
+        <button class="btn btn-primary" onclick="copyJsonText()">复制到剪贴板</button>
+        <button class="btn btn-success" onclick="exportJsonFile()">下载文件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 嵌入原始数据 -->
+  <script id="raw-strategy-data" type="application/json">
+    [{"id": 8546, "title": "战术义眼", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1e5d7c1d59ba4c840e8d5af9f2406dd6_969853975510860150.png", "desc": "我方小队消灭普通/精英及首领敌人时，恢复25%/75%能量。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8545, "title": "超光速提拔", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c01a822eb45359eef4b09019e118befd_5585323529709364631.png", "desc": "战斗开始时：1个随机的1费角色在这场战斗中升为4星，并获得5%前/后台强度。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8544, "title": "幸运之子", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/86c28a67cfde38e863a5c25b59cc6948_2036666360665010328.png", "desc": "我方小队幸运一击率提高25%。进入战斗时，我方小队中幸运一击率达到100%的角色，自身与忆灵幸运一击伤害提高60%。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8543, "title": "独乐乐不如众乐乐", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/dfc27f46f83ca4cb7bfb053bed9ec034_6897890828320858474.png", "desc": "阿哈装备可以由角色穿戴，这些装备的售价提高2金币。获得3个随机欢愉角色。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8542, "title": "人脉进阶", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/a2403e7605af8feb87468958a8f6bcce_5360096970000875951.png", "desc": "获得1个随机星徽。在一场战斗中激活2个非独立羁绊后，获得一份奖励。此后，每次达成目标，下一次领取奖励所需激活的羁绊数量增加，奖励也更加丰厚。当前激活数量/下层奖励所需：0/1", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8541, "title": "扩编筹备", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/f12ba6ddb1cca6833c5f61c160b26a08_381243957996221194.png", "desc": "获得1个随机星徽。进入3个新节点后，获得1个【财富宝钻】。", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8540, "title": "人脉网络+", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bf3211c8348d5e0f0dec4a7f8a9c3023_4590069950598837069.png", "desc": "获得3个随机星徽、1个【冶金炉】和4金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8539, "title": "人脉网络", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bf3211c8348d5e0f0dec4a7f8a9c3023_5744536955915582381.png", "desc": "获得3个随机星徽和4金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8538, "title": "跨界礼包", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/b6b21af20cb49558a4c84c8d949485a3_5798390043364279398.png", "desc": "获得1个【红钻】、3件随机简易装备和5金币。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8537, "title": "环保大使叽米", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/f0cfd145953b18744878a85118680feb_8849713875236750351.png", "desc": "获得超稀有的叽米！！获得超多【金垃圾袋】！!", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8536, "title": "融合召唤", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/22a8c54c0d0b51bd80528e159fbe055b_8630185040531954359.png", "desc": "给角色穿戴2件相同进阶装备时，它们会合成为对应的特权装备。获得1个【简易武装箱】。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8535, "title": "脱颖而出", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/28a6d0c52bfcaf82c44c9b59f1c2adc9_4025698425913606671.png", "desc": "穿戴3件装备的角色在进入战斗时，会将其中随机一件变为特权装备，持续到战斗结束。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8534, "title": "分解万物", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/d44ee0453970f9450c90bb7b750d5a73_666437029147625868.png", "desc": "获得一个【物质分解液】，本局游戏中，你的所有进阶装备变成【物质分解液】。它将额外造成3次伤害，对普通/精英及首领敌人分别造成2%/1%生命上限百分比的真实伤害，并使我方小队获得4%伤害减免。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8533, "title": "全都要·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/437c4ff27af7c3e00c39e835bd051b9c_5185492780298681399.png", "desc": "本局游戏中，补给阶段的可选项减少2个。补给阶段选择后，额外获得所有未选择的角色及装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8532, "title": "好运令牌·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/9a322bc10275c2233f320712995650dd_165826753420093206.png", "desc": "获得1个【好运令牌】。每累计进入4个节点后，获得1个【好运令牌】。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8531, "title": "精密拆装·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/5a22291141ae3cf132ea5e9e1aa293fc_3468062799919759093.png", "desc": "获得1个【精密拆装扳手】和1个【随便骰子·特权】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8530, "title": "独家代言", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/739995c95efe43730755b83f485ce33f_1840560154584950548.png", "desc": "从3件进阶装备中选择一件获取。本局游戏中，你获得组成该装备的简易装备时，改为获得该进阶装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8529, "title": "入职礼包", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c9d84c222a55e5cdaa09271df3f9e276_2763712259279729100.png", "desc": "进入战斗时：携带了2件装备的至多4个角色会获得一件处在推荐列表中的随机进阶装备。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8528, "title": "佩佩客串", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/260e32550cb73560636c806c5e30a479_2350860061643589165.png", "desc": "佩佩闪亮登场！每完美通关一个战斗节点，佩佩就会穿戴一件进阶装备，进入5个节点后，阿兰接走佩佩们并留下所有装备。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8527, "title": "终身学习", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/827311e94b4560969fb0ba6917e48303_2810116316106863500.png", "desc": "现在以及每个位面开始时，获得【星徽秘典】。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8526, "title": "多元化团队", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/ea49117a3bc578d62b2e34d60c38eabd_3860548357337104777.png", "desc": "获得2个【财富宝钻】，你的羁绊最多只能激活到4人口对应的效果。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8525, "title": "手枪发烧友", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/6206cd5c828614cbc63ee001901a474d_1229722160369818033.png", "desc": "获得5个【和平手枪】。【和平手枪】提供5%幸运一击率。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8524, "title": "公司军火更新·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/f4840a09dd76517338d4810d57641d37_3871603811949567075.png", "desc": "每次进入新节点时，物品栏里的装备变为同品质的其他装备。获得1件随机特权装备。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8523, "title": "军备供应链", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/81d54eda650e42ca98a10939469bec4a_5401287947909638138.png", "desc": "获得1个【简易武装箱】，接下来5个节点开始时，获得1个【简易武装箱】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8522, "title": "客制化服务", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1a4cadbd1777ec7589c7727ea19f2193_6318299902975722463.png", "desc": "【随便骰子】会为你的角色随机出其推荐列表中的装备。获得3个【幸运星】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8521, "title": "复印件", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bc60d56377c6dfcb13e2aa7103f0ccd9_5128935870925010058.png", "desc": "获得一个已经拥有的星徽的复制，获得24点经验。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8520, "title": "财富就是力量", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/366bcfd6b99c2401522082b96e4db6c3_5415846922356045017.png", "desc": "获得1个【财富宝钻】，该装备额外提供30%前/后台强度和20%速度增幅。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8519, "title": "优势火力论", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/68de3a16f999b7404107f64c06d65661_5645322609196564455.png", "desc": "获得1个【特权赋予卡】和1个【简易武装箱】。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8518, "title": "守护星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/48c56e38f7554904441961a737afada4_9211595727242781216.png", "desc": "获得1个【守护星徽】，和1个【真珠】，以及1个【生命之环】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8517, "title": "治疗星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/94df55d747e20fad026f027c01733546_532279188461701497.png", "desc": "获得1个【治疗星徽】，和1个【灵砂】，以及1个【生命之环】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8516, "title": "能量星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/7f49d30df0d7e0f61738f150dcb49b7a_4477566619791978346.png", "desc": "获得1个【能量星徽】，和1个【绯英】以及1个【永动机】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8515, "title": "反击星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/9a86faf6cfa2ba93e10d39e7c8b19a86_3129321991990831790.png", "desc": "获得1个【反击星徽】，和1个【云璃】，以及1个【高周波电锯】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8514, "title": "欢愉星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/192d8cef893510a7c660426f3ac67794_2583179009994249008.png", "desc": "获得1个【欢愉星徽】，和1个【火花】，以及1个【高周波电锯】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8513, "title": "召唤星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/84976b650d3fd7ae875a565d9593b9df_5739800351744448871.png", "desc": "获得1个【召唤星徽】，和1个【景元】，以及1个【高周波电锯】。出现位面", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8512, "title": "击破星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/23ab077b8bebcf5d260758b81b680307_7685587528203746684.png", "desc": "获得1个【击破星徽】，和1个【忘归人】，以及1个【虫洞掘进钻头】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8511, "title": "连击星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/d8e1d08f24df249fb4d4211a25a0640f_1485020656143697590.png", "desc": "获得1个【连击星徽】，和1个【那刻夏】，以及1个【高周波电锯】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8510, "title": "群攻星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/52b75c480faafff36ccf5519db38060a_4018650462701223413.png", "desc": "获得1个【群攻星徽】，和1个【瓦尔特】，以及1个【高周波电锯】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8509, "title": "持续伤害星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/ede2809a5241a525008e2ef39285ed0c_3579002301455645617.png", "desc": "获得1个【持续伤害星徽】，和1个【桂乃芬】，以及1个【星航履】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8508, "title": "追击星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/05a72fc6071730853c0ec055c4de30a5_6532134256878610510.png", "desc": "获得1个【追击星徽】，和1个【托帕&账账】，以及1个【反卫星狙击枪】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8507, "title": "黄金大饭店星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/361b05948a9193aa355649d14969c112_821837567366148014.png", "desc": "获得1个【黄金大饭店星徽】，和1个【万敌】，以及1个【反重力皮靴】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8506, "title": "梦境交织星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5c7cdb12b9a82bf990dde325e5b72677_7595285033720009040.png", "desc": "获得1个【梦境交织星徽】，和1个【黑天鹅】，以及1个【光速螺旋桨】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8505, "title": "小小巨人星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/0c49f75796e120f3eaf1feac9fc70433_5495259544990224692.png", "desc": "获得1个【小小巨人星徽】，和1个【刻律德拉】，以及1个【信心注入器】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8504, "title": "星核猎手星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/787b21f196ac91a6cdc89e728fe6178a_6592979819927518387.png", "desc": "获得1个【星核猎手星徽】，和1个【流萤】，以及1个【虫洞掘进钻头】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8503, "title": "开拓银轨星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/71687ae6dcc4d6e39255fc3f839c68e6_7082906436159441142.png", "desc": "获得1个【开拓银轨星徽】，和1个【瓦尔特】，以及1个【高周波电锯】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8502, "title": "星间旅人星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/47e5773b37705b712259886c4ae987a3_8971973489683627370.png", "desc": "获得1个【星间旅人星徽】，和1个【忘归人】，以及1个【虫洞掘进钻头】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8501, "title": "幻月游戏星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/9b31a38c7c2b4da55986f2f54656d9a7_850819178319097828.png", "desc": "获得1个【幻月游戏星徽】，和1个【火花】，以及1个【高周波电锯】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8500, "title": "奇兽花园星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/2bc9be93e8bef5fc735512daaf0ed12e_225887147370501384.png", "desc": "获得1个【奇兽花园星徽】，和1个【那刻夏】，以及1个【高周波电锯】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8499, "title": "仙舟舰队星徽套组", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/54ad6c4d4fefcb30c7326b5b388ef3b0_7566119270666272037.png", "desc": "获得1个【仙舟舰队星徽】，和1个【桂乃芬】，以及1个【星航履】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8498, "title": "星徽大使叽米", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/4bd46878303b5e8f2f619f57e4565d8a_7770787024026429902.png", "desc": "超稀有的叽米登场！爆出超多星徽！！", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8497, "title": "分批扩招", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/edc19ef58a7a64fa2e9f8c86cb0c49c9_3414725264881772438.png", "desc": "获得3个随机4费角色。进入2个新节点后，再获得3个4费角色。进入首领节点时，再获得3个4费角色。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8496, "title": "再议一次·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/292375a1d6c8653a3e87764be5b39721_2060179707579850175.png", "desc": "获得1个【简易武装箱】和3金币。进入4个新节点后，进行一次不能刷新的棱彩投资策略选择。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8495, "title": "中坚接力", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/3bc2b87907ca43c11e050bbfc088afc8_8906649120650540035.png", "desc": "立即随机获得1个3费角色。进入新节点时，再随机获得1个3费角色。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8494, "title": "装备变现+", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5f1ee016726faff4e43bc122a54fc55f_1497958530936150271.png", "desc": "可以出售装备。立刻获得3个【简易武装箱】，每个位面开始时，获得1个随机简易装备。\n可出售简易装备、进阶装备、特权装备、星徽和财富宝钻。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8493, "title": "装备变现", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5f1ee016726faff4e43bc122a54fc55f_2199496329524768784.png", "desc": "可以出售装备。立刻获得2个【简易武装箱】，每个位面开始时，获得1个随机简易装备。\n可出售简易装备、进阶装备、特权装备、星徽和财富宝钻。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8492, "title": "大变活狸", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7b4f9168b4e63a5cdc07f52facf50a91_5036839136157082637.png", "desc": "你最右边的3个【狸狸】重新随机星徽，获得2个【星徽秘典】。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8491, "title": "狸狸的早晨", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7da5ebd0f184301238cc313101bf3151_5853967039493068125.png", "desc": "获得7个【狸狸】，进入新节点时，随机给这些狸狸员工穿戴2个随机星徽。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8490, "title": "龙虎兄弟狸", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/980171c51d7607880ff66ba9f463bd87_6990132739834753591.png", "desc": "获得【狸小龙】和【狸小虎】和2个【简易武装箱】，它们都穿着【随便骰子】，进入新节点时，它们的装备和我方角色穿戴的装备每有一件相同，就使你获得4金币。\n同名装备只计算1次，你的【随便骰子】本身一定能和狸狸的【随便骰子】配对！。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8489, "title": "狸财经狸", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c3bb22f0ed9e00a11fab25ad23a8f070_3453239979978225448.png", "desc": "获得1个【狸狸】，它带着初始资金20【金币】来帮你理财，每回合获得利息+2金币。当你的金币少于20时，从狸狸那里取出10金币存款。进入第三位面首领节点时，取出所有存款。\n一个月内花光十个亿，你就可以继承狸的财产！。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8488, "title": "着眼当下", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/6ef7eeb9ac6cb62765a4617bec1177b4_1930467649025493643.png", "desc": "你购买的下一个1/2/3/4/5费角色变成2星，随后，将其从商店中移除。立即获得5金币。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8487, "title": "不等价交换", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c1993c6cedd08e70486d89065a29d7cf_947949408105960055.png", "desc": "交换你的小队生命值和金币。", "source": "位面[1],位面[21,位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8486, "title": "搜打撤", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/bb760643f7eb08d4b4197263fe5eb7da_1427219140881405157.png", "desc": "每当你进入新节点时，获得1次免费刷新。通关下一个首领节点后，获得等同于场上和备战席所有角色价值的金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8485, "title": "远见", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/a921e6f5e21c7e4d757f5b6e5b7c1a57_4526147608044934533.png", "desc": "获得一个随机黄金投资策略和15金币。后续的投资策略节点改为获得随机1个棱彩投资策略（无法刷新），并且不增加敌人难度。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8484, "title": "武器批发商", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7f4e24f93ee0b944a741f304981dd921_7883004501698619526.png", "desc": "下个首领节点后，获得所有类型的简易装备各1个。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8483, "title": "金币大使叽米", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/62385fa4d29d4223e52f9d620d7674ea_8733266373686261616.png", "desc": "超稀有的叽米登场！爆出超多金币！！", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8482, "title": "采购专员·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/047af829d7c803e6ced44e0137f865a2_1423441035270240638.png", "desc": "每5次刷新，商店会刷出5张费用相同的角色，费用为你备战席最左侧角色的费用。当前刷新次数：0", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8481, "title": "星际和平保险", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/ad54bda040bf9526e26f481ad4f33f90_2406144914224039840.png", "desc": "获得等同于你已损失生命数量的金币。战斗后恢复10点小队生命值。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8480, "title": "控制规模", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/b209b3babb408d1cbe3dda7276ac179e_6643033981510587989.png", "desc": "最大等级变为7级，获得【财富宝钻】和32金币。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8479, "title": "藏一手", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/df7110602401da37de9ce413b381c867_3468749875543615089.png", "desc": "我方小队生命值将降低至0时，免疫这次伤害并将生命值变为40点，并获得30点经验和80金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8478, "title": "节假日礼盒", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/3da6e7850361c26f44751afe6b008d4f_1632798157242692942.png", "desc": "获得随机的大笔奖励。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8477, "title": "价值投资·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/9e5b5b2f480a370f732d4c04e890d162_3035743179558117569.png", "desc": "获得1个随机的2星2费角色。每次进入新节点时，获得1星的该角色，补给后额外获得2个，持续至本局游戏结束。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8476, "title": "孪生姵姵", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/f6e836e66574ee543b9a29f372c1a7ce_4258506527935296672.png", "desc": "获得一个婉，它看起来和你的佩佩一模一样！", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8475, "title": "伟大征服", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c1bea329d96495a35209a4258c70e544_3280966279350538920.png", "desc": "连胜奖励变为3倍，敌人难度+N，N为你的当前连胜数。获得12经验。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8474, "title": "决议：娱乐星球", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7561ccad4a2e090e2142691ef93aeba9_2832646547907794672.png", "desc": "你受到的伤害加倍，进入战斗时，若拥有180枚金币，将本局游戏剩余的非首领节点替换为奖励节点。获得50金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8473, "title": "黄金投资", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/0140962cd995c08ddd4d6e623852241a_6442521788697097231.png", "desc": "立刻进行一次黄金品质投资策略三选一，选择有3次刷新机会。3个节点后，再获得一个。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8472, "title": "黄晶矿工", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/a60316dac844ec72e9fbc49a96d630cb_396002883905995905.png", "desc": "开启晶矿时，有50%概率获得一个低一档的晶矿，有极低概率获得棱彩晶矿。立刻获得一个黄金晶矿。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8471, "title": "武装突入", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/6925d214bdc89f18c906adcea2f3398f_4803638963526655131.png", "desc": "遭遇节点的奖励变为2倍。获得2个【简易武装箱】。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8470, "title": "临时工合约", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/5a205b4276e8f08ad43c012954175e03_2192894150458926202.png", "desc": "获得8个【员工投影仪】，进入下个节点时，所有未使用的【员工投影仪】都会消失。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8469, "title": "奋斗协议", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/0d085fd4562b47591d64843f739d7bc4_6510836200051635653.png", "desc": "购买经验值消耗6点小队生命值而非金币。首领战斗结束时回复50点小队生命值。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8468, "title": "高效决策", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/631c84fa434df98d89bea7d753e7919c_1060670719058087522.png", "desc": "获得9999次免费刷新，但是只持续50s。持续时间结束时，移除你所有的免费刷新。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8467, "title": "淘金客", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/a5ac13506fa0f5192c94259735155b11_8980503576210673019.png", "desc": "你每次消耗金币刷新商店，都会获得2经验值。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8466, "title": "爆晶矿·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/094cae50666f40a3dcfeab7b09d8a03c_4169098622799202736.png", "desc": "我方小队消灭敌方目标时，有45%概率获得一个战利品晶矿。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8465, "title": "公司严选", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/99c741e6825e36e357a0e429ce56f6dc_7340099447664923433.png", "desc": "现在及每个位面开始时，开启一个由5个独特4费角色组成的商店，并获得3金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8464, "title": "晋升名额", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/f7b577589be9b1caec1c82b515cbbe33_8557098820363937494.png", "desc": "购买经验时，使商店中的一个随机角色变为高1费的另一个随机角色。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8463, "title": "彩虹矿+", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/46e76359cdc851511996c44a05c643ec_1771980790465176684.png", "desc": "在下个奖励节点额外获取一个棱彩晶矿，里面装满了丰厚的战利品。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8462, "title": "彩虹矿", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/46e76359cdc851511996c44a05c643ec_1493200836228972863.png", "desc": "在下个奖励节点额外获取一个棱彩晶矿，里面装满了丰厚的战利品。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8461, "title": "节节高升", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/989aef8e0a3f9f43d629e692ced6ab65_3732949071231552646.png", "desc": "在你每次升级时获得1个2星角色和1金币。这个角色的费用是你的等级减4（最小值：1费）。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8460, "title": "本金充裕+", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/1bf2bd826189bafb4f2343d80f48b01a_6069096839589218526.png", "desc": "获得45金币。每次进入新节点时，若拥有超过50金币，每额外10金币就会获得1次免费刷新(最多3次)。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8459, "title": "本金充裕", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/1bf2bd826189bafb4f2343d80f48b01a_2420455714354901170.png", "desc": "获得26金币。每次进入新节点时，若拥有超过50金币，每额外10金币就会获得1次免费刷新(最多3次）。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8458, "title": "买断制", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/4e8fc1a166104cc97a434757b0a9046c_4874865881867906840.png", "desc": "你不再获得利息。即刻获得15金币。每次进入新节点时，获得4经验。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8457, "title": "利息上调", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/8c50cfd4be2f29a32c09aa1ab3f59135_4920292480483634841.png", "desc": "获得25金币。你的最大利息提升至10金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8456, "title": "及时雨", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/7b79a85053248ebf8699e3f89bcbe92a_8897408804374110850.png", "desc": "获得3个随机2星4费角色和1个【完美投影仪】，获得4次免费刷新。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8455, "title": "被动收入", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/75bfcf1b8d3aebb98ccda382cff63274_5999440218739445166.png", "desc": "每次进入新节点时获得经验，数值等同于你备战席最左侧角色的基础费用。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8454, "title": "天降救兵", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/080f4d90ecfd317fb84d3a72a7d7caa0_6613621941896012456.png", "desc": "获得一个随机3星1费角色，获得1个【简易武装箱】。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8453, "title": "概率事件", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/c5feca62221f8ccaf73e673a8d4758c6_240873748466597239.png", "desc": "刷新时有50%概率获得一次免费刷新。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8452, "title": "商业间谍", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/df73d985b541ea91a3e6b896dadd7a74_238523021993224549.png", "desc": "购买经验的花费减1，升级时刷新商店，并偷取其中最贵的3个角色。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8451, "title": "开源节流", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/02/378307503/e8d97c1b61e750b25d21fac1aafbc080_6209715398228634136.png", "desc": "获得10金币，利息上限提升至9。进入新节点时，如果上个节点你没有花费金币，则可获得最大利息的金币数。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8449, "title": "更快，更幸运", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/54150b9f23b422db43cafe447f46b624_5190759797873918121.png", "desc": "进入战斗时，速度最高的角色及其忆灵速度增幅提高8%，幸运一击率提高12%。每经过20行动值，在另一名我方角色上重复此效果。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8448, "title": "三五成群", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/96aa887df9d2d661f3bfb235f3c09ace_5826408089611907813.png", "desc": "后台角色数量达到3名/5名及以上时，你的小队获得5%/30%速度增幅和15%/65%前/后台强度。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8447, "title": "后勤超响应", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c566a6655f59e2a1a2f3832d10e78480_2501236132768577948.png", "desc": "角色的后台强度提高，其数值等同于后台总星数×12%。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8446, "title": "万箭齐发", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/9e7c1711024a0871113254b020c2a5c8_2879832762175113260.png", "desc": "战斗开始时，发射风箭攻击随机敌方目标，箭矢数量等同于小队总星数+8，每根风箭造成等同于1,600%基础伤害的风属性伤害。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8445, "title": "佩佩驾到", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/bad611e8f2cc4815a9822bc0529b4d10_7603824969717187224.png", "desc": "获得1个携带着3个永久附着星徽的【佩佩】。获得8金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8444, "title": "榜样的力量·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/b715eeee9f6b7b9c9b547b2901726ea3_5577565913487801950.png", "desc": "战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高70%。其他队员施放攻击后，对攻击目标造成等同于【榜样]累计伤害1%的真实伤害。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8443, "title": "战术义眼++", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1e5d7c1d59ba4c840e8d5af9f2406dd6_2129076284833800245.png", "desc": "我方小队消灭普通/精英及首领敌人时，恢复25%/75%能量。获得1个【进阶武装箱】。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8442, "title": "战术义眼+", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/1e5d7c1d59ba4c840e8d5af9f2406dd6_6465710046882935260.png", "desc": "我方小队消灭普通/精英及首领敌人时恢复25%/75%能量。获得1个【简易武装箱】。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8439, "title": "双手狸开键盘！", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/eadc9dca65ccb05fe3283d341097f02a_8536653251996872460.png", "desc": "获得【Gemi狸】，它会帮你进行商店和战斗操作！进入新节点时，它会免费刷新商店2次，自动购买你场上拥有的角色。每买到1个角色，【Gemi狸】还会使我方全体获得1%幸运一击率。当前提高次数:0", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8438, "title": "狸职手续", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/6c78d8d9767d887fe34ff4510ee40328_3368917780166637139.png", "desc": "获得3个穿着1件简易装备的【狸狸】，每2个节点，随机1个【狸狸】会狸开并留下装备。\n狸职狸会使不是狸职狸的狸也狸职。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8437, "title": "广聚天下英才", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/7c19292e0a4ed9a28a9c3f8e91d00a8e_4438173732557101526.png", "desc": "获得所有2费角色各一个。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8436, "title": "全都要·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cb076354461b43e1e85af46c41d58226_3092846846817719878.png", "desc": "本局游戏中，补给阶段的可选项减少2个。下2个补给阶段选择后，额外获得所有未选择的角色及装备。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8435, "title": "专家招募+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f4111b18c3311c4c4f5689964c4c79f4_7335224192478957968.png", "desc": "获得2个5费聘用书，获得12金币。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8434, "title": "专家招募", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f4111b18c3311c4c4f5689964c4c79f4_8315559445291887736.png", "desc": "获得2个5费聘用书，获得4金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8433, "title": "白银投资", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f5bf852c7959a0d77e68134ff8ba8fc9_2096190490616367967.png", "desc": "立刻进行一次白银投资策略三选一，选择有3次刷新机会。3个节点后，再获得一个。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8432, "title": "大扩招", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/423607046658c2d8f355372e1ead954c_4596980976103508342.png", "desc": "扣除你的金币，每损失4金币，获得一个随机4费角色，最多扣除40金币。获得1个【完美投影仪】和10金币。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8431, "title": "五百强", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f73a1a24f24db2a67b6e43a08bd2f1aa_3895456663195990326.png", "desc": "首次有我方队员在战斗中达到500前台或后台强度时，获得30金币。立即获得【折叠小刀】、【和平手枪】。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8430, "title": "成本控制", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/2fa38cd81e5e9a1b827342a14efdd613_1878732379891882673.png", "desc": "战斗结束时，你每剩余10行动值，就会在结算时回复1点小队生命值。最多获得8小队生命值。立即获得8金币、15点小队生命值和15点生命上限。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8429, "title": "剩余价值", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cd887e9c4cc683996fede80d7196f54f_1400547100791943248.png", "desc": "战斗结束时，你每剩余30行动值，就会在结算时获得1金币。最多获得4金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8428, "title": "人才济济", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/52981765ae2fffb115448dda3342ca1b_2731846707518613642.png", "desc": "节点开始时，如果备战席角色大于等于8名，则获得3经验。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8427, "title": "人才空洞", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/bd644df633d8f76289ea0de3ae23951b_5279594460897435290.png", "desc": "节点开始时，如果备战席角色小于等于4名，则获得3经验。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8426, "title": "超发货币", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/36b2f6c1a4e8f83eb02f7f5decbefe71_7950705204437576584.png", "desc": "失去你现在所有的金币，并在5个节点后，获得该金币数+70的总金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8425, "title": "空仓+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/4a258233a7dc00eb0c204ba8c77411bb_2528513791754101194.png", "desc": "获得1件随机的简易装备和10经验值。进入新节点时，如果物品栏和备战席没有任何装备（消耗品除外），则获得2经验值。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8424, "title": "空仓", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/4a258233a7dc00eb0c204ba8c77411bb_206929943567049252.png", "desc": "获得1件随机的简易装备。进入新节点时，如果物品栏和备战席没有任何装备（消耗品除外），则获得2经验值。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8423, "title": "四费晋升", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/b603a881b0fd67d08d9a33a8d42d74e1_8941083995199096070.png", "desc": "你购买的下1个4费角色将立刻升到2星。获得12金币。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8422, "title": "大裁员", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/a1b716280988bfa5b794b0f909cb97c6_3845146386589131209.png", "desc": "出售场上和备战席的所有角色，获得双倍价格的金币。获得9次免费刷新。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8421, "title": "爆晶矿·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/219fadfbfca0a6be59d40bc16b93c1ae_5580301806631429555.png", "desc": "我方小队消灭敌方目标时，有30%概率获得一个战利品晶矿。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8420, "title": "市场混乱", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/c503b475177b31437ffb841a4131075e_7145665519572399722.png", "desc": "在奖励节点的备战阶段，你的商店每4秒进行一次强制刷新，持续7次。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8419, "title": "固定理财+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cf116fbbc17cba60eee3330019b7dc64_3883246993510225674.png", "desc": "现在以及每个位面开始时，获得6经验值和3次免费刷新。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8418, "title": "固定理财", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cf116fbbc17cba60eee3330019b7dc64_5202943620855094311.png", "desc": "现在以及每个位面开始时，获得4经验值和2次免费刷新。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8417, "title": "嘴硬", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/560323e05739676021cf4d8f7b39cf63_2672592918758914074.png", "desc": "战斗失败时，受到的小队生命值伤害提高5点，但能维持原来的连胜数。获得6金币。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8416, "title": "星变", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/dc49ece45983d0ee17741c3b81bf598a_146376573705728697.png", "desc": "战斗开始时，使一个随机1费角色变为3星。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8415, "title": "长期主义+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca2b1fc166ec536db79473bf12ae5780_1085606188919517908.png", "desc": "现在及接下来3次进入新节点时，每次获得9金币。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8414, "title": "长期主义", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca2b1fc166ec536db79473bf12ae5780_1727002831855488951.png", "desc": "现在及接下来3次进入新节点时，每次获得7金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8413, "title": "采购专员·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/d5f6a3205cd1ac10769d24898080337b_1597109198735073228.png", "desc": "每7次刷新，商店会刷出5张费用相同的角色，费用为你备战席最左侧角色的费用。当前刷新次数：0", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8412, "title": "彩虹期货+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/031d6b48b12e761a74b4a876d483f5b7_4076571954123693773.png", "desc": "4个节点后，进行一次不能刷新的棱彩投资策略三选一。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8411, "title": "彩虹期货", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/031d6b48b12e761a74b4a876d483f5b7_4004982698605146414.png", "desc": "5个节点后，进行一次不能刷新的棱彩投资策略三选一。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8410, "title": "星级压制", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/9c1eac1491c07107aaf7df8e05f3e9fd_4128430131177532908.png", "desc": "我方小队获得10%速度增幅，攻击星级低于自身的敌人后，额外造成1次等同于原伤害20%的真实伤害。", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8409, "title": "不要小看我们的羁绊", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f3aa366943fa6d4bc1ac721117709f2b_2624824359296817202.png", "desc": "当你激活8个羁绊并完成一场战斗后，进入节点时获得5个随机星徽。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8408, "title": "市场活力", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/7cd43234ec8b677fc49c80ee6825216b_1942320120384033683.png", "desc": "商店中有概率出现2星的1费或2费角色，出现概率随等级提升。当前概率：0%", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8407, "title": "延迟收益", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/171521d9d348925385b37d175a16aa7e_8974011993203559265.png", "desc": "在战斗开始60行动值后，我方小队伤害增幅提高40%。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8406, "title": "小复制+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/bcde6b63ccc6ae1945fa5335a5f0485e_4229744504518260155.png", "desc": "获得2个【员工投影仪】。获得13金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8405, "title": "小复制", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/bcde6b63ccc6ae1945fa5335a5f0485e_4843156401040752156.png", "desc": "获得2个【员工投影仪】。获得7金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8404, "title": "枪在手+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0d1b7c4aa951007a7dbc667997b9c138_6226901202852077526.png", "desc": "立刻获得2件随机简易装备，首领战后，获得1件随机简易装备。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8403, "title": "枪在手", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0d1b7c4aa951007a7dbc667997b9c138_5867763302895334935.png", "desc": "立刻获得1件随机简易装备，首领战后，获得1件随机简易装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8402, "title": "价值投资·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/1fe28390ce1ad1f57fe922b634cb63a9_5670506507389779736.png", "desc": "获得1个随机的2星1费角色。每次进入新节点时，获得1星的该角色，补给后额外获得2个，持续至本局游戏结束。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8401, "title": "加油站", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/656a501458b55d9f2f2065be5e74a593_5519478815672075273.png", "desc": "现在及每次进入新节点时获得1次免费刷新，立刻获得8金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8400, "title": "孪生素数", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/289b2e71ee0e5191249172885e74055b_2906728529654289332.png", "desc": "获得本投资策略后，首次购买1/2/3/4/5费角色时，获得2/3/5/7/11点经验值。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8399, "title": "定期福利", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/01a50950a20cf3850c12dc69aa7e3bba_887943297227912679.png", "desc": "立刻获得4个金币，并且在每次进入新节点时，获得2金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8398, "title": "扩张的代价", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/3266a9268f564fdb20ffc9dc11418e24_5416282651628512729.png", "desc": "团队规模上限提高2，我方小队获得4%伤害减免。战斗失败时，受到的小队生命值伤害变为2倍。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8397, "title": "乱成一锅粥+", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/cc080a6bbee5d875c14a591f77096dd4_5922060143848916848.png", "desc": "每次进入新节点时，处在备战席最左侧6个位置的角色变为随机的同费用角色。立刻获得7次免费刷新和14金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8396, "title": "乱成一锅粥", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/b7e09855b55cabe1c3c2bb25abdf90cb_6012190930923514128.png", "desc": "每次进入新节点时，处在备战席最左侧6个位置的角色变为随机的同费用角色。立刻获得5次免费刷新和10金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8395, "title": "定点爆破", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/27281cde66efb57f066926edfb9b5e45_7030646213297885124.png", "desc": "每个波次开始时，【重锤】立即对当前生命值最高的敌人造成999,999%基础伤害，最多对首领敌人造成50%生命上限的伤害。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8394, "title": "羁绊的力量", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/eb1c00972beb5492d0c8c620d47ba01d_5289215591729000743.png", "desc": "每有一个已激活的非独立羁绊，小队就会获得5%伤害增幅和3%伤害减免。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8393, "title": "幸运闪避EX", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/8aa63bc30c00142626dee4f15390057d_6218389056931328157.png", "desc": "我方小队获得25%幸运一击率，受到敌人攻击时，有等同于30%幸运一击率的概率使受到的伤害变为1。", "source": "位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8392, "title": "攻防一体", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/c67756a0fcf785c19663be63965d043f_4902179476425551383.png", "desc": "我方小队获得33%伤害减免，战斗中获得等同于伤害减免的伤害增幅。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8391, "title": "野蛮成长", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/e0675c6e5c13acc8a3c3213f6119744b_4203307143681916640.png", "desc": "战斗开始时，随机两名前台角色获得100%前台强度提高，随机两名后台角色获得100%后台强度提高。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8390, "title": "打通上下游·彩", "rarity": "棱彩", "raw_rarity": "棱彩", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/03/378307503/5e9e977f3d3dc18130af82cbeed51abd_1904729665083637665.png", "desc": "我方小队获得15%前/后台强度，每次进入新节点时，该加成提高4%。当前进入节点数:0", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8389, "title": "这么大的钻石", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/366f49dc54631d2beb85830058ef4c65_9159511087798682245.png", "desc": "佩佩携带【财富宝钻】出现，这么大的钻石，送给你！", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8388, "title": "全武行", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/c2a67a3d27265859675f3c519cd81f07_7721684303153496202.png", "desc": "获得1个【武器大师】，【武器大师】额外提供5%幸运一击率，5%幸运一击伤害，5%速度增幅。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8387, "title": "秘密典籍+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca63038684729697aa25fbbb033375de_8488400364055833451.png", "desc": "获得1个【星徽秘典】，获得8金币。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8386, "title": "秘密典籍", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ca63038684729697aa25fbbb033375de_1769252655029459842.png", "desc": "获得1个【星徽秘典】，获得4金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8385, "title": "升级锅炉", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/e712235c2bbe29e74931616a0ddf4ed9_4149224493935281244.png", "desc": "对简易装备使用冶金炉会使其变为随机进阶装备，获得2个【冶金炉】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8384, "title": "回收计划+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/98bed7ea5520ff922d55a39f82b32c2b_1089607324196380631.png", "desc": "出售角色时，会将进阶装备拆分成简易装备。获得1件进阶装备，并在4个节点后获得1件随机简易装备。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8383, "title": "回收计划", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/98bed7ea5520ff922d55a39f82b32c2b_5246690641549518118.png", "desc": "出售角色时，会将进阶装备拆分成简易装备。获得1件进阶装备，并在5个节点后获得1件随机简易装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8382, "title": "公司军火更新·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/01962c78922863da91e15a26f1fcd3a1_7329940355720063651.png", "desc": "每次进入新节点时，你物品栏里的装备变为同品质的其他装备。获得2件随机简易装备。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8381, "title": "和平手枪祝福", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f20f31671eb87561414e451f5b0cdd48_1885406300797325220.png", "desc": "获得1个【和平手枪】。我方小队获得30%后台强度和15初始能量。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8380, "title": "折叠小刀祝福", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/4529b2fa0cd9533814a7bdcabb66c330_3182346158358244189.png", "desc": "获得1个【折叠小刀】。我方小队获得30%前台强度和5%伤害增幅。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8379, "title": "幸运星祝福", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0ce47d23687a4b604338ddb6bcd7b1c6_8764239030215002998.png", "desc": "获得1个【幸运星】。我方小队获得15%幸运一击率和5%速度增幅。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8378, "title": "守护星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ec12f645fe433d4b641b0665d03d6b15_4998693151276048497.png", "desc": "获得1个【守护星徽】，和1个【真珠】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8377, "title": "治疗星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/b729867be82c130bdcfbd485db88b57c_8840477031844305783.png", "desc": "获得1个【治疗星徽】，和1个【灵砂】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8376, "title": "能量星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/846ad65ad9db2c947aba036ebfbbe5e3_189140521540313791.png", "desc": "获得1个【能量星徽】，和1个【绯英】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8375, "title": "反击星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/fe91e99725deaecc91594e1b320052fb_2059998288398734162.png", "desc": "获得1个【反击星徽】，和1个【云璃】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8374, "title": "欢愉星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/0c56167646078a4d2d98cd1621de5ce9_1551459001276320019.png", "desc": "获得1个【欢愉星徽】，和1个【火花】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8373, "title": "召唤星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/44d2a5f34326118771492ac1860071f5_3550678581253560343.png", "desc": "获得1个【召唤星徽】，和1个【景元】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8372, "title": "击破星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/68d5ec22eadd1b14e99d947160c1a079_3786669597201317578.png", "desc": "获得1个【击破星徽】，和1个【忘归人】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8371, "title": "连击星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/a3ba9c3bee08edca3c476cf84303631d_7285532883077121930.png", "desc": "获得1个【连击星徽】，和1个【那刻夏】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8370, "title": "群攻星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/352046df16ffe9e2444d4ff5c0ea422b_3807451451291762973.png", "desc": "获得1个【群攻星徽】，和1个【瓦尔特】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8369, "title": "持续伤害星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/6e86f4e6205ef57750ff9dc2ca78cc60_7177855308714013871.png", "desc": "获得1个【持续伤害星徽】，和1个【桂乃芬】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8368, "title": "追击星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/f423215aabede855a12ecea93e8aaee4_8820033225327608908.png", "desc": "获得1个【追击星徽】，和1个【托帕&账账】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8367, "title": "黄金大饭店星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cb86a10f5c4f8edbcd97d3dbd0c8b6ab_3061800318571627755.png", "desc": "获得1个【黄金大饭店星徽】，和1个【万敌】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8366, "title": "梦境交织星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/2775edf69fc4c6d0e44311fdf8cbad28_3930100619846099724.png", "desc": "获得1个【梦境交织星徽】，和1个【黑天鹅】。", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8365, "title": "小小巨人星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/89b629168dffe15f00fea752595c8a8b_5666753894972539255.png", "desc": "获得1个【小小巨人星徽】，和1个【刻律德菈】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8364, "title": "星核猎手星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/008a5aa0caf0e7f914e0b0584f3cfd53_248482731710584359.png", "desc": "获得1个【星核猎手星徽】，和1个【流萤】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8363, "title": "开拓银轨星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/b44a96e90d048ba54c5cb080f849368f_4640493200682875573.png", "desc": "获得1个【开拓银轨星徽】，和1个【瓦尔特】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8362, "title": "星间旅人星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/95f4f9b3e28e76a03ccde6ba0f55b8de_7716018434128170599.png", "desc": "获得1个【星间旅人星徽】，和1个【忘归人】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8361, "title": "幻月游戏星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/7afe983dd9f98efcd32d2605481aed33_2879993353023448314.png", "desc": "获得1个【幻月游戏星徽】，和1个【火花】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8360, "title": "奇兽花园星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/90fb1546b461359cad2820756b761850_4323254820143558881.png", "desc": "获得1个【奇兽花园星徽】，和1个【那刻夏】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8359, "title": "仙舟舰队星徽", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/ee21fadef2be6813a062af05a738e5b5_3065477976521890827.png", "desc": "获得1个【仙舟舰队星徽】，和1个【桂乃芬】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8358, "title": "再议一次·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/c492026bcf985ba45fbcf2824065e0d5_5401233125290797444.png", "desc": "获得1个【简易武装箱】。进入5个新节点后，进行一次不能刷新的黄金投资策略选择。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8357, "title": "刷新连锁+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/568df3ced80827bee5d0c0608025455b_2503420857947999174.png", "desc": "刷新【主角光环】效果时，获得1次用于商店的免费刷新。获得6次免费主角光环刷新。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8356, "title": "刷新连锁", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/568df3ced80827bee5d0c0608025455b_3048404263982729465.png", "desc": "刷新【主角光环】效果时，获得1次用于商店的免费刷新。获得3次免费主角光环刷新。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8355, "title": "换角开演", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/168485843a3f6e7a30a66d7129257e59_3701888695602794.png", "desc": "获得1次更换主角的机会，并获得10次免费主角光环刷新。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8354, "title": "新人报到", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/58dc3a3eeff9da7f1bce5326ebdf8702_488243389821653260.png", "desc": "每次战斗结束后，获得1个2费角色或1费角色。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8353, "title": "人才大礼包++", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/41a25099b26a4446fa0ac3a70147b035_7210099759323656899.png", "desc": "发放26金币的角色，一定有1名5费角色!", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8352, "title": "人才大礼包+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/41a25099b26a4446fa0ac3a70147b035_2026529223647570127.png", "desc": "发放18金币的角色，一定有1名4费角色！", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8351, "title": "人才大礼包", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/41a25099b26a4446fa0ac3a70147b035_5409932678071633206.png", "desc": "发放12金币的角色，一定有1名3费角色！", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8350, "title": "双星馈赠", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/405f650a56019810256f84dd802fefbd_5999764503452913822.png", "desc": "随机获得2个【星徽】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8349, "title": "免战牌", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4bc40e1d41d74100b0178e470a55a7c7_8324885704269849853.png", "desc": "进入战斗节点时，直接跳过战斗并进入下一个节点，可生效2次。获得30点经验。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8348, "title": "幸运喷雾", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0ba4d032ddcdeb3d6afae3cf05de423a_2072773788236075553.png", "desc": "我方小队的幸运一击伤害提高25%。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8347, "title": "难度修改器", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9dd0f89fca07e6487e9ae7b2cac5714f_3759247570952391624.png", "desc": "遭遇和首领节点的敌人难度降低4，最多降低至0。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8346, "title": "简单模式", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/15ae0a9edc38b9891d2d564e04576140_8660342878814490153.png", "desc": "敌人难度降低3，最多降低至0。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8345, "title": "当头一棒", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/44f7420322bed251790b43f8b6709b25_3489960499153365282.png", "desc": "每个波次开始时，对生命上限最高的敌方目标造成1，000%基础伤害，并使其陷入【脆弱】：受到的伤害提高30%。", "source": "位面[1]位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8344, "title": "榜样的力量·银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/e30dfb64c5ace09f78b935bd5c61e5fc_887692767869566326.png", "desc": "战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高25%。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8343, "title": "基层贡献", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2fd6d7c926fc9b82763429189c745aab_6611340880476375315.png", "desc": "你的场上每有一个1费角色，我方小队获得6%速度增幅和4%伤害减免。3星1费改为提供3倍。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8342, "title": "完美开局", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1844e3e95fd528f0202b8c3a7dc3eb07_6531342809107736355.png", "desc": "战斗中，关卡进度小于50%时，我方小队前/后台强度提高40%。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8341, "title": "正能量", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a45b29e8ba310388ba45ab03b1ec4f21_5621412970875520939.png", "desc": "进入战斗时，我方小队恢复等同于能量上限20%的能量。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8340, "title": "应援团", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/28aa948f06038d280ecbb9fa90f73e3e_5585547819850946958.png", "desc": "进入战斗时，如果后排至少有4个角色，我方小队速度增幅提高15%。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8339, "title": "团队力量·银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3e594b85510d0969f9d33bddb0745305_7352593813226834483.png", "desc": "每有一个已激活的非独立羁绊，小队就会获得3%前/后台强度。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8338, "title": "无害垃圾", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9516536a6fbe98ebd1f25ae15db1ebcc_2927140119717183363.png", "desc": "获得一个【垃圾袋】并获得8金币。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8337, "title": "全都要·银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/39924939120fcd9602c17ee22a4b1f35_5607350047204452784.png", "desc": "本局游戏中，补给阶段的可选项减少2个。下1个补给阶段选择后，额外获得所有未选择的角色及装备。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8336, "title": "好运令牌·银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4b4f6723bfe7fb6e2e399868e39f8867_7561284755339644370.png", "desc": "进入6个节点后，获得1个【好运令牌】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8335, "title": "精密拆装·银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/bcb2f17d9958868623e8d57169b67701_7478178244679352749.png", "desc": "获得1个【精密拆装扳手】。获得1个随机简易武装。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8334, "title": "先亏后盈", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2d07418acdb2af7efdd7405969c01661_4298877167626825295.png", "desc": "损失10点小队生命值，3个节点后获得2个【简易武装箱】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8333, "title": "自由市场", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d31ec67ff79747d28c65b77c89e0e66c_5539807595317048861.png", "desc": "每当你将要获得一件简易装备时，改为获得1个【简易武装箱】。获得1个随机的简易装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8332, "title": "保险", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cdfea5ab1335605734da70b485780651_3459235141712001940.png", "desc": "每损失20点小队生命值，获得5金币和1个随机简易装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8331, "title": "钻石商人", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/128c0abb1ec4eada391cd53f7707f008_3000424528570133487.png", "desc": "升到9级时，获得【财富宝钻】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8330, "title": "赌神・银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/60e2551cd789ae1d8f9456d6e4bcfa76_4781246142307289586.png", "desc": "获得一个【随便骰子】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8329, "title": "许诺特权", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/34fdf2aed14bdf1ab87845eef8d8cd3b_353945926101522251.png", "desc": "在进入7个节点后，获得1个【特权武装箱】。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8328, "title": "公司军火更新·银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/361b8067c91cf5cbb41f036e25844bb4_7449116141987184261.png", "desc": "每次进入新节点时，你物品栏里的装备变为同品质的其他装备。获得1件随机简易装备。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8327, "title": "买彩票+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3547427412569fea01c1a837200c4082_5392862704007612625.png", "desc": "获得1个随机星徽和1个【冶金炉】。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8326, "title": "买彩票", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3547427412569fea01c1a837200c4082_8627534759435731423.png", "desc": "获得1个随机星徽。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8325, "title": "实习生培养计划", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/62832a57b754318c3afae009c8f8c9ed_4649367417721278604.png", "desc": "获得1个【实习生投影仪】。进入4个新节点后，再获得2个【实习生投影仪】。我方1费角色的前/后台强度提高8%。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8324, "title": "投资升级", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/aca6abce836de3eabad6416ed0f67c1c_6078574226814018044.png", "desc": "你的下一个投资策略品质提高1级。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8323, "title": "片场解散", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/fadc34a5b36df81e25afe595c8756167_7579835152813118055.png", "desc": "你的主角们主角光环全部失效，并获得等同次数的更换主角机会。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8322, "title": "星星相印", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/7d00a645a687e84d92eeee28ef72cee4_6107689406521894702.png", "desc": "每次合成3星角色时，获得5金币。立刻获得1个【员工投影仪】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8321, "title": "免费升舱", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/c8d8d2eef88092109407edc99297b000_1762841333208537895.png", "desc": "本场对局中，你的遭遇奖励提高1级（遭遇4也能获得额外奖励）。", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8320, "title": "二极管", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/01ea5eb42ba86d4ac44c185927d84289_7145663971772848683.png", "desc": "本场对局中，你的遭遇节点只有最低和最高两个难度；获得10小队生命值和生命上限，获得6金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8319, "title": "成长的快乐", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/50c40822d94419a6fb13b07717cd586f_6702883800821085007.png", "desc": "升到8级后，你购买经验所需的金币降低1金币。立刻获得4经验。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8318, "title": "招财狗", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/20592d3af6daf4e6ed7d22d3953d5c3f_2263361434030938548.png", "desc": "获得一个佩佩。战斗胜利后，若未损失小队生命值，则每有一个佩佩就会为你提供1金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8317, "title": "溜佩佩+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cfeed391b7015ca337196f982316446a_4811532450616073103.png", "desc": "获得15金币，什么都没带的佩佩会在你的后排逛街，让小队获得1%前/后台强度。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8316, "title": "溜佩佩", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cfeed391b7015ca337196f982316446a_4519971443125103396.png", "desc": "获得9金币，什么都没带的佩佩会在你的后排逛街，让小队获得1%前/后台强度。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8315, "title": "健康充值", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/7844d8f0ef136e4b308e8cbc72e89b1a_462896930777227409.png", "desc": "获得30点小队生命和30点小队生命上限。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8314, "title": "气氛组+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d8ac348ded51a8625fd47ee1d92d60ca_6684269566972799956.png", "desc": "战斗结束时，每有2名伤害统计中造成伤害为0的角色，获得1经验。获得8经验。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8313, "title": "气氛组", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d8ac348ded51a8625fd47ee1d92d60ca_5890347045292296.png", "desc": "战斗结束时，每有2名伤害统计中造成伤害为0的角色，获得1经验。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8312, "title": "招聘资金+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/77dea511c7facf57e11538c1bfa2dbb5_3052469339285412040.png", "desc": "获得2张4费聘用书，获得5金币。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8311, "title": "招聘资金", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/5b75b9712a34951505ca7dc7add34e11_8783049379321606030.png", "desc": "获得2张3费聘用书，获得4金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8310, "title": "无伤通关", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2fa568271ce5f9db764fb5d19cae8483_5094726891900454822.png", "desc": "战斗结束时，若此次战斗中没有角色陷入过无法战斗状态，获得1金币。立即获得1个【生命之花】。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8309, "title": "合并同类项", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a3980c5c8e08b9e26877c8190de013c2_2099528223283596072.png", "desc": "刷新商店时，若刷新的角色中出现2个相同的角色，获得1金币。获得4次免费刷新。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8308, "title": "全员晋升", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/f3deefd7141fdbd88f26133491c6215b_511841762086732027.png", "desc": "场上的所有角色会永久升级成比自身高1费的随机角色（最大5费）。获得3个【拆装扳手】。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8307, "title": "爆晶矿・银", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a6c0b26616e51f572fdfb07aad73bd63_312535228003295039.png", "desc": "我方小队消灭敌方目标时，有20%概率获得一个战利品晶矿。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8306, "title": "武装支援+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/e98e131fcf1bd14bbfdb8829ba3d5865_1474618733150528114.png", "desc": "获得1件随机简易装备和1个随机4费角色，获得6金币。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8305, "title": "武装支援", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/e98e131fcf1bd14bbfdb8829ba3d5865_952897760024831291.png", "desc": "获得1件随机简易装备和2个随机3费角色。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8304, "title": "扩充团队", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/fcc97f85e92cdbdd3850c6c0634b67da_1880420378603154804.png", "desc": "获得2个1费角色，2个2费角色和1个3费角色。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8303, "title": "恢复生机", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/eb4cd0d97480a960e49f21d1a1b1127b_148427803099410793.png", "desc": "最终首领战结束时，回复40点小队生命值。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8302, "title": "市场干预", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/c8d7781bf36ec3cd399996bcb5b8593e_6173814620876339351.png", "desc": "下一次和每4次商店刷新都将是全3费角色。获得5次刷新。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8301, "title": "公司人才流动", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a6f6abada4d168634126e0c747fe18f7_6670406351810946490.png", "desc": "每次进入新节点时，处在备战席最右侧3个位置的角色变为随机的同费用角色。获得2金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8300, "title": "躺平", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9887aad09050ef5c67d0bc1faba7caea_5086340210673694012.png", "desc": "你无法在商店购买角色和刷新，持续3个节点。在此之后，获得20金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8299, "title": "节省工位", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9887aad09050ef5c67d0bc1faba7caea_7751796957181525827.png", "desc": "在接下来3个节点只有3个备战席位置。随后，获得3件简易装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8298, "title": "武力刷新", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/6d719c5e04e8868332779fbeccb5c92d_6499334865054698859.png", "desc": "合成装备时，获得2次刷新。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8297, "title": "成长基金", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ed03b647f2b10db337addd2b50f99cb1_4189276420403969152.png", "desc": "在你到达9级时，提供36金币。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8296, "title": "人才激励+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a3c0aba74f539f4679b3eab146e5ccec_5123665615942812675.png", "desc": "获得1个【员工投影仪】，3个节点后，获得1个【员工投影仪】。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8295, "title": "人才激励", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a3c0aba74f539f4679b3eab146e5ccec_8611927855829229605.png", "desc": "获得1个【员工投影仪】，4个节点后，获得1个【员工投影仪】。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8294, "title": "以战养战", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/9f7caab7d16f8e33874fa57d3c45e8fc_870860071256237101.png", "desc": "在遭遇节点战斗后，获得1个【简易武装箱】。获得6金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8293, "title": "军火贸易+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1298228ba46f007b211568b0ff2dae02_6467424716017735969.png", "desc": "获得1个【简易武装箱】，获得8金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8292, "title": "军火贸易", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1298228ba46f007b211568b0ff2dae02_1042773604286881019.png", "desc": "获得1个【简易武装箱】，获得4金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8291, "title": "规模效应", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/aad09a1b27cc84ac2524ae9032d392fe_4312770911373547761.png", "desc": "首次拥有8个一样的角色时，获得1个【完美投影仪】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8290, "title": "返利+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ddb7c2fd504b9d41c3ded545511f2192_4652194685493214572.png", "desc": "每购买3个5费角色，获得3金币。立刻获得6金币。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8289, "title": "返利", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ddb7c2fd504b9d41c3ded545511f2192_1049554413335195744.png", "desc": "每购买3个5费角色，获得3金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8288, "title": "黄金期货+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1941b2a7fbc6315ca37c0f1477099c86_7873956064208322305.png", "desc": "4个节点后，进行一次不能刷新的黄金投资策略三选一。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8287, "title": "黄金期货", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1941b2a7fbc6315ca37c0f1477099c86_5999374612519728388.png", "desc": "5个节点后，进行一次不能刷新的黄金投资策略三选一。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8286, "title": "全队的希望", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4f459303a1cf5e0705271c2b230bf913_5576709002785133986.png", "desc": "处在前台1号位的我方角色获得15%伤害增幅和15%生命增幅。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8285, "title": "胜利，还是胜利", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/6abcf0030863a91a327388cc471e0f9c_6407181728872811362.png", "desc": "使当前连胜数变为4。获得4金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8284, "title": "打捞人才库+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ee893d5f1f4f33276b2e41dfeca10fd3_8788911661420664198.png", "desc": "每次进入补给阶段后，随机获得一个未被选择的角色及其携带的装备。获得1个随机简易装备和4金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8283, "title": "打捞人才库", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ee893d5f1f4f33276b2e41dfeca10fd3_8694443397723048780.png", "desc": "每次进入补给阶段后，随机获得一个未被选择的角色及其携带的装备。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8282, "title": "尾款交付", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/19a8e25f30f6f5324664ba8901ca2bd0_7089791078210022155.png", "desc": "进入最后一个补给阶段后，获得30金币。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8281, "title": "存款回报", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/3fceec644bcc2efb112adf9a29a62738_2668617646667782691.png", "desc": "每次进入新节点时，如果在上个节点没有花费金币，则获得2次免费刷新。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8280, "title": "四费援军", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/77dea511c7facf57e11538c1bfa2dbb5_2661985786375734059.png", "desc": "获得4个随机4费角色。", "source": "位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8279, "title": "三费援军", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0b261ebf5fd9983ec579806e85ca3276_6129903233988076239.png", "desc": "获得4个随机3费角色。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8278, "title": "二费援军", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a95469c110408d162eb34671ec2fe4a5_5995616062936158852.png", "desc": "获得4个随机2费角色。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8277, "title": "免费午餐", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/04aec60ea483d1787d5c7bd227a0d833_3770811103994419534.png", "desc": "获得11次免费刷新。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8276, "title": "经验到账", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/726eb932c916f62a00e7fac53579b19e_2062651908364659089.png", "desc": "获得10经验值。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8275, "title": "特战资金+", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/38f33f76eda51d8c84361b8f6cb00fce_8498883628157059205.png", "desc": "进入首领节点时，获得11枚金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8274, "title": "特战资金", "rarity": "白银", "raw_rarity": "银色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/38f33f76eda51d8c84361b8f6cb00fce_3702842318804132992.png", "desc": "进入首领节点时，获得7枚金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8273, "title": "退化", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/a2c794767e88ed12da54cdcc7cda5360_6874747305201675459.png", "desc": "使最右侧的敌人词缀失效，并使敌人难度-5。获得8金币。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8272, "title": "超额幸运", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/2061d98a2d79ffcb742c7911be75006b_4727007948268002638.png", "desc": "我方小队幸运一击率提高12%。战斗中超过100%的幸运一击率，每超出1%转化为3%的幸运一击伤害。", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8271, "title": "高端人才投资", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/09abd5a6849c289153723e7b508b1a20_3148415452853192255.png", "desc": "每次进入新节点时，获得2点经验值。我方5费角色的前/后台强度和伤害增幅各提高15%。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8270, "title": "终身雇佣", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ebe16261f5ad788a741ab9caa8d024f3_444358035571251060.png", "desc": "前台或后台角色参与战斗后，无法再移回备战席或出售。每个节点开始时，我方小队生命增幅和前/后台强度各提高5%，可累积。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8269, "title": "爆仓", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/88570f74250f17f0650b8adf519a5383_8789031785844772976.png", "desc": "我方小队攻击敌方目标后，若其生命值百分比少于16%，将其【斩杀】。", "source": "位面[1],位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8268, "title": "星魂升华", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/b89d9fedf65da36c10d9b3e975f1045f_320323863406887787.png", "desc": "本局游戏中，我方前台角色的星魂提高1阶", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8267, "title": "钻石恒永久", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/b283d7053262995111130f573c04016f_2591689366554572255.png", "desc": "获得1个【红钻】，角色每携带1件钻石或由钻石合成的装备，在进入新节点时会永久获得3%伤害增幅。", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8266, "title": "团队力量·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/21c937d73ab9bb5da3e8d30a8af5eb23_4438247129152370708.png", "desc": "每有一个已激活的羁绊，小队就会获得6%前/后台强度和4%生命增幅。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8265, "title": "打人就打脸·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/adb3c666ba65431a52f2b8414a600854_1574640492092529722.png", "desc": "我方小队幸运一击率提高10%，造成幸运一击伤害后使受击目标陷入【脆弱】：受到的伤害提高30%，持续1回合。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8264, "title": "OOTD·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/b3a98b4cd02a793a0a8f846dd5fdba9f_248156569753337702.png", "desc": "我方小队每穿戴一件不同的装备，获得3%生命提高，6%前/后台强度。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8263, "title": "榜样的力量·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/4e41ad8a13657ae0fe0779930e49f415_7182525602503192233.png", "desc": "战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高40%。其他队员前/后台强度提高10%。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8262, "title": "绕口令", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/f1e97d172e484a02e9eaae00a25bfece_9115162181137800987.png", "desc": "进入战斗时，前台一号位角色及其忆灵获得等同于后台一号位角色30%后台强度的前台强度，后台一号位角色及其忆灵获得等同于前台一号位角色30%前台强度的后台强度。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8261, "title": "创伤小组", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/085ce691ee2fe984196fe6f5b8d2403b_8853842631224498459.png", "desc": "我方小队伤害增幅提高15%，进入战斗时，生命上限降低30%，受到致命攻击时，行动值惩罚减少20点。", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8260, "title": "三三三", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/24936032dbfa296ea01ebd255a4efdc0_2442927581208365070.png", "desc": "3星/3费/穿戴3件装备的角色，获得10%速度增幅和25%前/后台强度，满足不同条件的效果可叠加。", "source": "位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8259, "title": "前段发力", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/bb8ea132d3f113bfa5103884f192003a_2199313839506117904.png", "desc": "我方小队在进入战斗时行动提前40%，前/后台强度提高60%，每经过1行动值，降低1%，最多降低至0。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8258, "title": "中产阶级", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/38deb747fc237652683094a4ee4d657c_6685855427918706735.png", "desc": "我方小队里每有1位2星角色，使小队获得5%伤害减免和15%前/后台强度。额外获得3金币。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8257, "title": "独狼", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/1877dbbd2654b8760359dde176f0d8aa_1589154846773835608.png", "desc": "若角色不具有已激活的非独立羁绊，使其获得120%前/后台强度和36%伤害减免。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8256, "title": "打通上下游·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/163e0d171e23cb53e3dcf5e1e24a8044_8207256172630066478.png", "desc": "我方小队速度增幅提高10%。每个节点开始时，速度增幅额外提高1%。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8255, "title": "人海战术", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/356af3f3071f84bd7f8b4d0868009c67_5302797965069265589.png", "desc": "我方小队的前/后台强度提高15%。战斗中，我方小队在场的角色与忆灵数量之和大于8时，我方小队的前/后台强度提高25%。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8254, "title": "阿哈大悦", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/ca292595ac93e425984fd2942c3e6b3a_8467461059453840642.png", "desc": "【欢愉】羁绊激活时，阿哈获得40%伤害增幅。将阿哈的装备模板替换为N选1模板。获得1个【简易武装箱】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8253, "title": "愈挫愈烈", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/5e28b3bd2a9dcec579e94958065601ed_6007956587746697440.png", "desc": "【反击王】每受到1次攻击，反伤倍率提高5%，持续至战斗结束，可叠加99层。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8252, "title": "伙伴总动员", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/57132c95f41aba562c03cd97dcdbe637_4857609921018481628.png", "desc": "获得1个可爱的佩佩，你的小队中每有1个非角色成员，【召唤】羁绊的【召唤力】提高1点。获得12经验。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8251, "title": "终结加演", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/cbe93c09ed56e6bc9766651b4acddafd_2101469528603880822.png", "desc": "【能量】羁绊的激活终结技效果可额外触发1次。获得【光能电池】和5金币。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8250, "title": "全速开拓+", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0df9193da152df9a20aa1bcb8df298b3_2210661285123898805.png", "desc": "现在以及每个位面开始时，获得80【开拓力】，列车造成240%原伤害。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8249, "title": "全速开拓", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0df9193da152df9a20aa1bcb8df298b3_3386726900306881907.png", "desc": "现在以及每个位面开始时，获得60【开拓力】，列车造成200%原伤害。", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8248, "title": "幻月集结", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0559167cd559882ec3800b3eb3358d4f_639755236046865325.png", "desc": "获得【幻月游戏】一半的成员，进入3个新节点后，获得另一半成员和【简易武装箱】。", "source": "位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8247, "title": "舰装焕新", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/dae863d75abd8359092235739907a049_8861450095185067895.png", "desc": "【仙舟舰队】有50%概率将简易装备临时升级为特权装备，获得1个【简易武装箱】.", "source": "位面[1],位面[2].位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8246, "title": "奇美成长记", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/0a140c19640adc097ac8c6b43ecad02c_7100121385839954813.png", "desc": "商店升级时，获得2点【奇美能量】和6金币。获得1个【那刻夏】和1个【奇美拉投影仪】.", "source": "位面[1]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8245, "title": "黄金垃圾", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/f77a306adee692fbc432bfb1a3e674cc_1636027276184728447.png", "desc": "获得一个【金垃圾袋】，它提供大量属性和15金币。", "source": "位面[2]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8244, "title": "好运来", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/66760b990a11f5eef97be9749636568d_467807794023307459.png", "desc": "合成与获得进阶装备时，改为获得一个【好运令牌】。获得1件随机简易装备和3金币。", "source": "位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8243, "title": "好运令牌·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/818640f3eccc1afa7626efce007c4227_6181165244524026163.png", "desc": "获得1个【好运令牌】和3金币。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8242, "title": "精密拆装·金", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/08/378307503/d678fdd62da4553dd5d0cdb8e3998dbe_4020015517374502741.png", "desc": "获得1个【精密拆装扳手】，1个【冶金炉】和2个随机简易武装。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8239, "title": "蓝钻闪耀", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/166aedf572135d8d7558b6b17569bad4_2292541115298067332.png", "desc": "获得1个【蓝钻】。进入3个节点后，获得【简易武装箱】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}, {"id": 8238, "title": "红钻闪耀", "rarity": "黄金", "raw_rarity": "金色", "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/04/378307503/cb0ee69b6fce349dcbd709af2c2716d1_4643548983285408303.png", "desc": "获得1个【红钻】。进入3个节点后，获得【简易武装箱】。", "source": "位面[1],位面[2],位面[3]", "tier": "未评级", "weight": 50, "notes": ""}]
+  </script>
+
+  <script>
+    // =================================================================
+    // 状态管理与初始化
+    // =================================================================
+    const STORAGE_KEY = "sr_investment_strategies_weights_v1";
+    let strategies = [];
+    let currentFilter = {
+      search: "",
+      rarity: "ALL",
+      tier: "ALL",
+      plane: "ALL",
+      viewMode: "cards"
+    };
+    let autoSaveTimer = null;
+
+    function normalizeRarity(raw) {
+      const r = (raw || "").trim();
+      if (r === "金色" || r === "黄金") return "黄金";
+      if (r === "银色" || r === "白银") return "白银";
+      if (r === "棱彩") return "棱彩";
+      return "白银";
+    }
+
+    function normalizeRawStrategies(rawList, weightsObj) {
+      const byTitle = (weightsObj && weightsObj.by_title) ? weightsObj.by_title : {};
+      return rawList.map(item => {
+        const title = (item.title || "").trim();
+        const info = item.basic_info || {};
+        const rawRarity = (item.raw_rarity || info["稀有度"] || item.rarity || "").trim();
+        const rarity = item.rarity ? normalizeRarity(item.rarity) : normalizeRarity(rawRarity);
+        const wEntry = byTitle[title] || {};
+        return {
+          id: item.content_id !== undefined ? item.content_id : (item.id || 0),
+          title,
+          rarity: wEntry.rarity ? normalizeRarity(wEntry.rarity) : rarity,
+          raw_rarity: rawRarity,
+          icon: wEntry.icon || item.icon || info["图标"] || "",
+          desc: wEntry.description || item.desc || (info["介绍"] || "").trim(),
+          source: wEntry.source || item.source || (info["来源"] || "").trim() || "全位面",
+          tier: wEntry.tier || item.tier || "未评级",
+          weight: (wEntry.weight !== undefined) ? wEntry.weight : (item.weight !== undefined ? item.weight : 50),
+          notes: wEntry.notes !== undefined ? wEntry.notes : (item.notes || "")
+        };
+      });
+    }
+
+    // 初始化载入（优先从服务端 /api/strategies 拉取，失败时降级使用内嵌 S2 常量）
+    async function initData() {
+      let initialList = null;
+      let loadedFromServer = false;
+      try {
+        if (window.location.protocol.startsWith("http")) {
+          const resp = await fetch("/api/strategies", { cache: "no-store" });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data && data.success && Array.isArray(data.raw_strategies) && data.raw_strategies.length > 0) {
+              initialList = normalizeRawStrategies(data.raw_strategies, data.weights || null);
+              loadedFromServer = true;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("拉取 /api/strategies 失败，降级使用内嵌数据:", e);
+      }
+
+      if (!initialList) {
+        const rawText = document.getElementById("raw-strategy-data").textContent;
+        initialList = JSON.parse(rawText);
+      }
+
+      // 尝试从 localStorage 恢复用户之前的编辑
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const savedData = JSON.parse(saved);
+          const savedMap = {};
+          if (savedData.strategies && Array.isArray(savedData.strategies)) {
+            savedData.strategies.forEach(s => { savedMap[s.title] = s; });
+          } else if (savedData.by_title) {
+            Object.keys(savedData.by_title).forEach(t => { savedMap[t] = savedData.by_title[t]; });
+          }
+
+          initialList.forEach(item => {
+            if (savedMap[item.title]) {
+              const sm = savedMap[item.title];
+              item.tier = sm.tier || item.tier;
+              item.weight = (sm.weight !== undefined) ? sm.weight : item.weight;
+              item.notes = sm.notes !== undefined ? sm.notes : item.notes;
+            }
+          });
+          showToast(loadedFromServer ? "🌐 已同步服务端最新策略并恢复本地缓存！" : "已自动从本地缓存恢复上次的权重配置！");
+        } catch (e) {
+          console.error("恢复缓存失败:", e);
+        }
+      } else if (loadedFromServer) {
+        showToast(`🌐 已从服务端加载 ${initialList.length} 项最新投资策略`);
+      }
+
+      strategies = initialList;
+      renderStats();
+      renderCurrentView();
+    }
+
+    // =================================================================
+    // 自动保存与手动导出机制
+    // =================================================================
+    function triggerAutoSave() {
+      const pill = document.getElementById("autosave-status");
+      pill.innerHTML = `<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#f59e0b;"></span> 正在保存...`;
+
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        const payload = generateExportPayload();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        const now = new Date();
+        const timeStr = now.toTimeString().split(" ")[0];
+        pill.innerHTML = `<span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#4ade80;"></span> 已自动保存 (${timeStr})`;
+        renderStats();
+      }, 300);
+    }
+
+    function generateExportPayload() {
+      const byTitle = {};
+      const tierCounts = { T0: 0, T1: 0, T2: 0, T3: 0, T4: 0, 未评级: 0 };
+
+      strategies.forEach(s => {
+        byTitle[s.title] = {
+          content_id: s.id,
+          tier: s.tier,
+          weight: parseInt(s.weight) || 0,
+          rarity: s.rarity,
+          source: s.source,
+          description: s.desc,
+          icon: s.icon,
+          notes: s.notes || ""
+        };
+        if (tierCounts[s.tier] !== undefined) {
+          tierCounts[s.tier]++;
+        } else {
+          tierCounts["未评级"]++;
+        }
+      });
+
+      return {
+        schema_version: "1.0",
+        export_time: new Date().toISOString(),
+        total_count: strategies.length,
+        tier_summary: tierCounts,
+        by_title: byTitle,
+        strategies: strategies.map(s => ({
+          content_id: s.id,
+          title: s.title,
+          rarity: s.rarity,
+          tier: s.tier,
+          weight: parseInt(s.weight) || 0,
+          source: s.source,
+          icon: s.icon,
+          description: s.desc,
+          notes: s.notes || ""
+        }))
+      };
+    }
+
+    function exportJsonFile() {
+      const payload = generateExportPayload();
+
+      // 若处于 Web 服务环境，优先尝试直接持久化保存至服务端 data/ 目录
+      if (window.location.protocol.startsWith("http")) {
+        fetch("/api/save_strategy_weights", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }).then(res => res.json()).then(data => {
+          if (data && data.success) {
+            showToast("💾 已直接同步持久化保存至 data/ 目录！");
+          }
+        }).catch(() => {});
+      }
+
+      // 同时触发浏览器本地下载
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "investment_strategy_weights.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("🎉 已成功导出 investment_strategy_weights.json！");
+    }
+
+    function openJsonModal() {
+      const payload = generateExportPayload();
+      document.getElementById("json-textarea").value = JSON.stringify(payload, null, 2);
+      document.getElementById("json-modal").style.display = "flex";
+    }
+
+    function closeJsonModal() {
+      document.getElementById("json-modal").style.display = "none";
+    }
+
+    function copyJsonText() {
+      const textarea = document.getElementById("json-textarea");
+      textarea.select();
+      navigator.clipboard.writeText(textarea.value).then(() => {
+        showToast("📋 JSON 文本已复制到剪贴板！");
+      });
+    }
+
+    function importJsonFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          const map = {};
+          if (imported.strategies && Array.isArray(imported.strategies)) {
+            imported.strategies.forEach(s => { map[s.title] = s; });
+          } else if (imported.by_title) {
+            Object.keys(imported.by_title).forEach(t => { map[t] = imported.by_title[t]; });
+          }
+
+          let matched = 0;
+          strategies.forEach(s => {
+            if (map[s.title]) {
+              s.tier = map[s.title].tier || s.tier;
+              s.weight = (map[s.title].weight !== undefined) ? map[s.title].weight : s.weight;
+              s.notes = map[s.title].notes || "";
+              matched++;
+            }
+          });
+
+          triggerAutoSave();
+          renderStats();
+          renderCurrentView();
+          showToast(`成功导入并更新了 ${matched} 项投资策略配置！`);
+        } catch (err) {
+          alert("导入失败：JSON 格式不合法！" + err);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function applyPresetRarityWeights() {
+      if (!confirm("是否将全部策略根据品质一键填充基准分级？\n- 棱彩: T1 (80分)\n- 黄金: T2 (60分)\n- 白银: T3 (40分)")) return;
+      strategies.forEach(s => {
+        if (s.rarity === "棱彩") { s.tier = "T1"; s.weight = 80; }
+        else if (s.rarity === "黄金") { s.tier = "T2"; s.weight = 60; }
+        else if (s.rarity === "白银") { s.tier = "T3"; s.weight = 40; }
+      });
+      triggerAutoSave();
+      renderStats();
+      renderCurrentView();
+      showToast("已应用品质基准预设权重！");
+    }
+
+    function resetAllWeights() {
+      if (!confirm("确定要重置所有投资策略的权重与 T 度为初始未评级状态吗？")) return;
+      strategies.forEach(s => {
+        s.tier = "未评级";
+        s.weight = 50;
+        s.notes = "";
+      });
+      triggerAutoSave();
+      renderStats();
+      renderCurrentView();
+      showToast("所有配置已重置为默认值。");
+    }
+
+    // =================================================================
+    // 渲染逻辑：统计条
+    // =================================================================
+    function renderStats() {
+      const statsBox = document.getElementById("stats-bar");
+      const total = strategies.length;
+      const prismaticCount = strategies.filter(s => s.rarity === "棱彩").length;
+      const goldCount = strategies.filter(s => s.rarity === "黄金").length;
+      const silverCount = strategies.filter(s => s.rarity === "白银").length;
+      const t0Count = strategies.filter(s => s.tier === "T0").length;
+      const t1Count = strategies.filter(s => s.tier === "T1").length;
+      const t2Count = strategies.filter(s => s.tier === "T2").length;
+      const t3Count = strategies.filter(s => s.tier === "T3").length;
+      const t4Count = strategies.filter(s => s.tier === "T4").length;
+      const unranked = strategies.filter(s => s.tier === "未评级").length;
+      const ranked = total - unranked;
+      const pct = total > 0 ? Math.round((ranked / total) * 100) : 0;
+
+      const headerTotal = document.getElementById("header-total-count");
+      if (headerTotal) headerTotal.textContent = String(total);
+
+      const rarityBtns = document.querySelectorAll("#rarity-filters .filter-btn");
+      if (rarityBtns.length >= 4) {
+        rarityBtns[0].textContent = `全部品质 (${total})`;
+        rarityBtns[1].textContent = `💎 棱彩 (${prismaticCount})`;
+        rarityBtns[2].textContent = `👑 黄金 (${goldCount})`;
+        rarityBtns[3].textContent = `🪙 白银 (${silverCount})`;
+      }
+
+      statsBox.innerHTML = `
+        <div class="stat-card" onclick="setTierFilter('ALL')">
+          <div class="stat-lbl">全部策略</div>
+          <div class="stat-num" style="color:var(--primary);">${total}</div>
+        </div>
+        <div class="stat-card" onclick="setRarityFilter('棱彩')">
+          <div class="stat-lbl">💎 棱彩策略</div>
+          <div class="stat-num" style="color:#c084fc;">${prismaticCount}</div>
+        </div>
+        <div class="stat-card" onclick="setRarityFilter('黄金')">
+          <div class="stat-lbl">👑 黄金策略</div>
+          <div class="stat-num" style="color:#fbbf24;">${goldCount}</div>
+        </div>
+        <div class="stat-card" onclick="setRarityFilter('白银')">
+          <div class="stat-lbl">🪙 白银策略</div>
+          <div class="stat-num" style="color:#cbd5e1;">${silverCount}</div>
+        </div>
+        <div class="stat-card" onclick="setTierFilter('T0')">
+          <div class="stat-lbl">🔥 T0 (极高优)</div>
+          <div class="stat-num" style="color:#ef4444;">${t0Count}</div>
+        </div>
+        <div class="stat-card" onclick="setTierFilter('T1')">
+          <div class="stat-lbl">⭐ T1 (强势)</div>
+          <div class="stat-num" style="color:#f97316;">${t1Count}</div>
+        </div>
+        <div class="stat-card" onclick="setTierFilter('T2')">
+          <div class="stat-lbl">✨ T2 (常规)</div>
+          <div class="stat-num" style="color:#a855f7;">${t2Count}</div>
+        </div>
+        <div class="stat-card" onclick="setTierFilter('T3')">
+          <div class="stat-lbl">⚡ T3 (过渡)</div>
+          <div class="stat-num" style="color:#0ea5e9;">${t3Count}</div>
+        </div>
+        <div class="stat-card" onclick="setTierFilter('T4')">
+          <div class="stat-lbl">🚫 T4 (禁用)</div>
+          <div class="stat-num" style="color:#64748b;">${t4Count}</div>
+        </div>
+        <div class="stat-card" onclick="setTierFilter('未评级')">
+          <div class="stat-lbl">待定 / 进度</div>
+          <div class="stat-num" style="color:#38bdf8;">${pct}%</div>
+        </div>
+      `;
+    }
+
+    // =================================================================
+    // 渲染逻辑：视图切换与过滤
+    // =================================================================
+    function getFilteredStrategies() {
+      return strategies.filter(item => {
+        // 搜索关键词
+        if (currentFilter.search) {
+          const q = currentFilter.search.toLowerCase();
+          const matchTitle = item.title.toLowerCase().includes(q);
+          const matchDesc = item.desc.toLowerCase().includes(q);
+          if (!matchTitle && !matchDesc) return false;
+        }
+        // 品质
+        if (currentFilter.rarity !== "ALL" && item.rarity !== currentFilter.rarity) {
+          return false;
+        }
+        // T度
+        if (currentFilter.tier !== "ALL" && item.tier !== currentFilter.tier) {
+          return false;
+        }
+        return true;
+      });
+    }
+
+    function switchView(mode) {
+      currentFilter.viewMode = mode;
+      document.getElementById("btn-view-cards").classList.toggle("active", mode === "cards");
+      document.getElementById("btn-view-table").classList.toggle("active", mode === "table");
+      document.getElementById("btn-view-tierboard").classList.toggle("active", mode === "tierboard");
+
+      document.getElementById("view-cards-container").style.display = mode === "cards" ? "grid" : "none";
+      document.getElementById("view-table-container").style.display = mode === "table" ? "block" : "none";
+      document.getElementById("view-tierboard-container").style.display = mode === "tierboard" ? "flex" : "none";
+
+      renderCurrentView();
+    }
+
+    function renderCurrentView() {
+      if (currentFilter.viewMode === "cards") renderCards();
+      else if (currentFilter.viewMode === "table") renderTable();
+      else if (currentFilter.viewMode === "tierboard") renderTierBoard();
+    }
+
+    function onFilterChange() {
+      currentFilter.search = document.getElementById("search-input").value.trim();
+      renderCurrentView();
+    }
+
+    function setRarityFilter(r) {
+      currentFilter.rarity = r;
+      const btns = document.querySelectorAll("#rarity-filters .filter-btn");
+      btns.forEach(b => b.classList.remove("active"));
+      if (r === "ALL") btns[0].classList.add("active");
+      else if (r === "棱彩") btns[1].classList.add("active");
+      else if (r === "黄金") btns[2].classList.add("active");
+      else if (r === "白银") btns[3].classList.add("active");
+      renderCurrentView();
+    }
+
+    function setTierFilter(t) {
+      currentFilter.tier = t;
+      const btns = document.querySelectorAll("#tier-filters .filter-btn");
+      btns.forEach(b => {
+        b.classList.toggle("active", b.innerText.includes(t) || (t === "ALL" && b.innerText.includes("全部")));
+      });
+      renderCurrentView();
+    }
+
+    // =================================================================
+    // 视图 1：卡牌渲染 (Card View)
+    // =================================================================
+    function renderCards() {
+      const container = document.getElementById("view-cards-container");
+      const list = getFilteredStrategies();
+
+      if (list.length === 0) {
+        container.innerHTML = `<div style="grid-column:1/-1; padding:50px; text-align:center; color:var(--text-muted); font-size:16px;">
+          🔍 没有找到符合当前筛选条件的投资策略
+        </div>`;
+        return;
+      }
+
+      container.innerHTML = list.map((item, idx) => {
+        const rarityClass = item.rarity === "棱彩" ? "card-prismatic" : (item.rarity === "黄金" ? "card-gold" : "card-silver");
+        const rarityBadgeClass = item.rarity === "棱彩" ? "badge-prismatic" : (item.rarity === "黄金" ? "badge-gold" : "badge-silver");
+
+        return `
+          <div class="strategy-card ${rarityClass}" id="card-${item.id}">
+            <div>
+              <div class="card-header">
+                <div class="card-icon-box">
+                  <img src="${item.icon}" class="card-icon" loading="lazy" 
+                       onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                  <div class="card-icon-fallback">${item.rarity === '棱彩' ? '💎' : (item.rarity === '黄金' ? '👑' : '🪙')}</div>
+                </div>
+                <div class="card-title-meta">
+                  <div class="card-title-row">
+                    <span class="card-title" title="${item.title}">${item.title}</span>
+                  </div>
+                  <div class="card-meta-row">
+                    <span class="badge-rarity ${rarityBadgeClass}">${item.rarity}</span>
+                    <span class="badge-plane">${item.source}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-body">
+                ${item.desc}
+              </div>
+            </div>
+
+            <div class="card-footer">
+              <div class="tier-button-group">
+                <button class="tier-btn t0 ${item.tier === 'T0' ? 'active' : ''}" onclick="setCardTier(${item.id}, 'T0')">T0</button>
+                <button class="tier-btn t1 ${item.tier === 'T1' ? 'active' : ''}" onclick="setCardTier(${item.id}, 'T1')">T1</button>
+                <button class="tier-btn t2 ${item.tier === 'T2' ? 'active' : ''}" onclick="setCardTier(${item.id}, 'T2')">T2</button>
+                <button class="tier-btn t3 ${item.tier === 'T3' ? 'active' : ''}" onclick="setCardTier(${item.id}, 'T3')">T3</button>
+                <button class="tier-btn t4 ${item.tier === 'T4' ? 'active' : ''}" onclick="setCardTier(${item.id}, 'T4')">T4</button>
+                <button class="tier-btn tun ${item.tier === '未评级' ? 'active' : ''}" onclick="setCardTier(${item.id}, '未评级')">未定</button>
+              </div>
+
+              <div class="weight-row">
+                <span class="weight-label">决策权重分 (0~100):</span>
+                <div class="weight-control">
+                  <button class="weight-stepper" onclick="stepCardWeight(${item.id}, -5)">-</button>
+                  <input type="number" class="weight-input" min="0" max="100" value="${item.weight}" 
+                         onchange="onCardWeightChange(${item.id}, this.value)">
+                  <button class="weight-stepper" onclick="stepCardWeight(${item.id}, 5)">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =================================================================
+    // 视图 2：表格渲染 (Table View)
+    // =================================================================
+    function renderTable() {
+      const container = document.getElementById("view-table-container");
+      const list = getFilteredStrategies();
+
+      if (list.length === 0) {
+        container.innerHTML = `<div style="padding:40px; text-align:center; color:var(--text-muted);">
+          🔍 没有匹配的记录
+        </div>`;
+        return;
+      }
+
+      const rows = list.map((item, idx) => {
+        const trClass = item.rarity === "棱彩" ? "tbl-prismatic" : (item.rarity === "黄金" ? "tbl-gold" : "tbl-silver");
+        const rarityBadgeClass = item.rarity === "棱彩" ? "badge-prismatic" : (item.rarity === "黄金" ? "badge-gold" : "badge-silver");
+
+        return `
+          <tr class="${trClass}">
+            <td style="color:var(--text-muted); font-size:12px;">#${idx + 1}</td>
+            <td>
+              <img src="${item.icon}" class="tbl-thumb" loading="lazy" onerror="this.src='';">
+            </td>
+            <td>
+              <div class="tbl-title">${item.title}</div>
+              <div style="font-size:11px; color:var(--text-muted);">ID: ${item.id}</div>
+            </td>
+            <td><span class="badge-rarity ${rarityBadgeClass}">${item.rarity}</span></td>
+            <td><span class="badge-plane">${item.source}</span></td>
+            <td>
+              <select class="tbl-select-tier" onchange="setCardTier(${item.id}, this.value)">
+                <option value="T0" ${item.tier === 'T0' ? 'selected' : ''}>T0 (极高)</option>
+                <option value="T1" ${item.tier === 'T1' ? 'selected' : ''}>T1 (强势)</option>
+                <option value="T2" ${item.tier === 'T2' ? 'selected' : ''}>T2 (常规)</option>
+                <option value="T3" ${item.tier === 'T3' ? 'selected' : ''}>T3 (过渡)</option>
+                <option value="T4" ${item.tier === 'T4' ? 'selected' : ''}>T4 (禁用)</option>
+                <option value="未评级" ${item.tier === '未评级' ? 'selected' : ''}>未评级</option>
+              </select>
+            </td>
+            <td>
+              <div class="weight-control">
+                <button class="weight-stepper" onclick="stepCardWeight(${item.id}, -5)">-</button>
+                <input type="number" class="weight-input" min="0" max="100" value="${item.weight}" 
+                       onchange="onCardWeightChange(${item.id}, this.value)">
+                <button class="weight-stepper" onclick="stepCardWeight(${item.id}, 5)">+</button>
+              </div>
+            </td>
+            <td><div class="tbl-desc">${item.desc}</div></td>
+            <td>
+              <input type="text" class="tbl-notes-input" placeholder="输入适用羁绊/备注..." value="${item.notes || ''}" 
+                     onchange="onCardNotesChange(${item.id}, this.value)">
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th style="width:50px;">序号</th>
+              <th style="width:56px;">图标</th>
+              <th style="width:160px;">决策名称</th>
+              <th style="width:80px;">品质</th>
+              <th style="width:90px;">来源位面</th>
+              <th style="width:120px;">T度等级</th>
+              <th style="width:140px;">权重数值 (0~100)</th>
+              <th>效果文字内容</th>
+              <th style="width:180px;">自定标签/备注</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // =================================================================
+    // 视图 3：T 度看板渲染 (Tier Board View)
+    // =================================================================
+    function renderTierBoard() {
+      const container = document.getElementById("view-tierboard-container");
+      const list = getFilteredStrategies();
+
+      const tiers = [
+        { key: "T0", title: "T0", sub: "版本神级", hdrClass: "tier-t0-hdr" },
+        { key: "T1", title: "T1", sub: "强势优选", hdrClass: "tier-t1-hdr" },
+        { key: "T2", title: "T2", sub: "稳定过渡", hdrClass: "tier-t2-hdr" },
+        { key: "T3", title: "T3", sub: "备选拼图", hdrClass: "tier-t3-hdr" },
+        { key: "T4", title: "T4", sub: "陷阱避开", hdrClass: "tier-t4-hdr" },
+        { key: "未评级", title: "未评级", sub: "待评策略", hdrClass: "tier-tun-hdr" },
+      ];
+
+      container.innerHTML = tiers.map(t => {
+        const cardsInTier = list.filter(s => s.tier === t.key);
+        const chipsHtml = cardsInTier.map(c => {
+          const rarityBorder = c.rarity === '棱彩' ? '#c084fc' : (c.rarity === '黄金' ? '#f59e0b' : '#94a3b8');
+          return `
+            <div class="tier-chip" style="border-left: 3px solid ${rarityBorder};" 
+                 onclick="promptEditCard(${c.id})" title="${c.title} (${c.rarity})&#10;${c.desc}">
+              <img src="${c.icon}" class="tier-chip-thumb" onerror="this.style.display='none';">
+              <span class="tier-chip-title">${c.title}</span>
+              <span class="tier-chip-weight">${c.weight}分</span>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="tier-row">
+            <div class="tier-header ${t.hdrClass}">
+              <div>${t.title}</div>
+              <div class="tier-desc-lbl">${t.sub} (${cardsInTier.length})</div>
+            </div>
+            <div class="tier-cards-container">
+              ${chipsHtml.length > 0 ? chipsHtml : '<span style="color:#475569; font-size:12px;">(本梯队暂无卡牌)</span>'}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =================================================================
+    // 交互操作处理器
+    // =================================================================
+    function setCardTier(id, newTier) {
+      const item = strategies.find(s => s.id === id);
+      if (!item) return;
+
+      item.tier = newTier;
+
+      // 联动设置建议初始权重
+      if (newTier === "T0" && item.weight < 90) item.weight = 100;
+      else if (newTier === "T1" && (item.weight < 70 || item.weight > 89)) item.weight = 80;
+      else if (newTier === "T2" && (item.weight < 50 || item.weight > 69)) item.weight = 60;
+      else if (newTier === "T3" && (item.weight < 30 || item.weight > 49)) item.weight = 40;
+      else if (newTier === "T4" && item.weight > 29) item.weight = 10;
+      else if (newTier === "未评级") item.weight = 50;
+
+      triggerAutoSave();
+      renderStats();
+      renderCurrentView();
+    }
+
+    function onCardWeightChange(id, val) {
+      const item = strategies.find(s => s.id === id);
+      if (!item) return;
+      let w = parseInt(val) || 0;
+      w = Math.max(0, Math.min(100, w));
+      item.weight = w;
+      triggerAutoSave();
+      renderCurrentView();
+    }
+
+    function stepCardWeight(id, delta) {
+      const item = strategies.find(s => s.id === id);
+      if (!item) return;
+      let w = (parseInt(item.weight) || 0) + delta;
+      w = Math.max(0, Math.min(100, w));
+      item.weight = w;
+      triggerAutoSave();
+      renderCurrentView();
+    }
+
+    function onCardNotesChange(id, val) {
+      const item = strategies.find(s => s.id === id);
+      if (!item) return;
+      item.notes = val.trim();
+      triggerAutoSave();
+    }
+
+    function promptEditCard(id) {
+      const item = strategies.find(s => s.id === id);
+      if (!item) return;
+      const newTier = prompt(`【${item.title}】(${item.rarity})\n当前T度: ${item.tier} | 权重: ${item.weight}\n请输入新的T度 (T0/T1/T2/T3/T4/未评级):`, item.tier);
+      if (newTier && ["T0","T1","T2","T3","T4","未评级"].includes(newTier.trim().toUpperCase())) {
+        setCardTier(id, newTier.trim().toUpperCase());
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.innerText = msg;
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2500);
+    }
+
+    // 页面加载完成后启动
+    window.addEventListener("DOMContentLoaded", initData);
+  </script>
+</body>
+</html>

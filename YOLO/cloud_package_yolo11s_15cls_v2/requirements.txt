@@ -1,0 +1,15 @@
+# 核心深度学习依赖
+torch>=2.0.0
+torchvision>=0.15.0
+
+# 视觉与算法框架
+ultralytics>=8.3.0
+opencv-python>=4.8.0
+pillow>=10.0.0
+pyyaml>=6.0
+numpy>=1.24.0
+
+# 模型导出与推理加速
+onnx>=1.15.0
+onnxruntime>=1.17.0
+onnxslim>=0.2.0

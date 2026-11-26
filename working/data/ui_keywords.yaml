@@ -1,0 +1,251 @@
+# =============================================================================
+# data/ui_keywords.yaml - 全工程唯一 UI 文案与 OCR 关键字词典 (SSOT)
+#
+# 说明:
+# - 按状态机模块 / 通用守护模块分组管理中文 OCR 关键字、按钮文案、弹窗标题与特征词；
+# - 通过 core.season.repository.get_data_repository().get_ui_keywords(section) 只读获取；
+# - 严格保留 B 类未完成预留功能的 TODO_ 占位过滤契合点。
+# =============================================================================
+schema_version: "1.0"
+
+lobby:
+  start_game_keywords:
+    - "开始博弈"
+    - "进入货币战争"
+    - "标准博弈"
+    - "超频博弈"
+    - "开始游戏"
+    - "开启对局"
+    - "进入对局"
+
+combat:
+  protagonist_entry_keywords:
+    - "主角选择"
+  battle_start_keywords:
+    - "出战"
+    - "战斗"
+  battle_in_action_keywords:
+    - "敌方行动中"
+    - "我方行动中"
+    - "行动中"
+
+encounter:
+  feature_keywords:
+    - "遭遇"
+    - "难度"
+    - "普通"
+    - "轻松"
+    - "简单"
+    - "巡逻"
+    - "巡查"
+    - "困难"
+    - "高难"
+    - "极难"
+    - "强敌"
+    - "死斗"
+    - "精英"
+    - "首领"
+    - "挑战"
+  high_risk_keywords:
+    - "极难"
+    - "困难"
+    - "高难"
+    - "强敌"
+    - "死斗"
+    - "精英"
+    - "噩梦"
+    - "危险"
+    - "地狱"
+  low_risk_keywords:
+    - "普通"
+    - "简单"
+    - "轻松"
+    - "巡逻"
+    - "巡查"
+    - "常规"
+    - "低难"
+
+settlement:
+  advance_keywords:
+    - "下一页"
+    - "下页"
+    - "继续"
+    - "离开"
+    - "结算"
+    - "完成"
+    - "返回"
+  confirm_keywords:
+    - "确认"
+    - "确定"
+  telemetry_keywords:
+    - "胜利"
+    - "战败"
+    - "通关"
+    - "结算"
+  full_match_end_keywords:
+    - "结束对局"
+    - "返回大厅"
+    - "重新开始"
+    - "退出"
+  defeat_keywords:
+    - "战败"
+  # B 类预留：待新一代 YOLO 识别「幕后茶歇/幕间茶歇」融入状态 0 (SETTLEMENT)
+  tea_break_reserved_keywords:
+    - "幕间茶歇"
+    - "幕后茶歇"
+
+tea_break:
+  title_keywords:
+    - "幕间茶歇"
+    - "幕后茶歇"
+  advance_keywords:
+    - "点击空白处继续"
+    - "点击继续"
+    - "空白处继续"
+    - "继续"
+  return_keywords:
+    - "返回"
+    - "离开"
+    - "不了"
+    - "算了"
+    - "跳过"
+  confirm_keywords:
+    - "确定"
+    - "确认"
+
+protagonist:
+  entry_keywords:
+    - "主角选择"
+    - "主角光环"
+  empty_placeholders:
+    - "empty"
+    - "空"
+    - "unknown"
+
+special_multi_select:
+  bg_battle_exclude_keywords:
+    - "出战"
+    - "主角选择"
+    - "幕间茶歇"
+    - "幕后茶歇"
+    - "行动中"
+  modal_confirm_keywords:
+    - "确认选择"
+    - "确认"
+    - "确定"
+    - "选择"
+    - "领取"
+    - "认选择"
+  modal_forbidden_keywords:
+    - "出战"
+    - "战斗"
+    - "敌方行动中"
+    - "我方行动中"
+    - "行动中"
+  ignored_panels:
+    keywords:
+      - "翡翠"
+      - "黑市"
+      - "翡翠黑市"
+  train_shop:
+    trigger_keywords:
+      - "星穹列车"
+      - "列车"
+      - "瓦尔特"
+      - "三月七"
+      - "星期日"
+      - "姬子启行"
+      - "姬子"
+      - "丹恒"
+      - "帕姆"
+      - "启行"
+      - "开拓"
+    price_keywords:
+      - "消耗"
+      - "售价"
+      - "价格"
+      - "开拓力"
+      - "点"
+  dreamweave:
+    emblem_keywords:
+      - "梦境交织星徽"
+      - "梦境交织"
+    default_roles:
+      - "黑天鹅"
+      - "长夜月"
+      - "花火"
+      - "大丽花"
+      - "黄泉"
+  galaxy_ranger:
+    bond_name: "巡海游侠"
+    excluded_roles:
+      - "不死途"
+    trigger_keywords:
+      - "巡海游侠"
+      - "任命"
+      - "不死途"
+  # =========================================================================
+  # 【B 类未完成预留占位提醒】丹恒·饮月 & 丹恒·腾荒 双生 4 选 1 羁绊弹窗
+  # - 以下 4 个 TODO_ 占位羁绊名等待实机截图确认真实羁绊名后填入
+  #   data/special_multi_select_weights.json 的 danheng_bond_select 节；
+  # - 运行时匹配逻辑严格保留 `startswith("TODO_")` 过滤机制：在真实羁绊名
+  #   填入前自动跳过不误触发，填表即自动激活。
+  # =========================================================================
+  danheng_bond_select:
+    todo_prefix: "TODO_"
+    title_keywords:
+      - "丹恒"
+      - "双生"
+      - "羁绊"
+      - "选择"
+    target_roles:
+      - "丹恒·饮月"
+      - "丹恒·腾荒"
+    placeholder_bonds:
+      - "TODO_丹恒羁绊1"
+      - "TODO_丹恒羁绊2"
+      - "TODO_丹恒羁绊3"
+      - "TODO_丹恒羁绊4"
+  # 【B 类未完成预留占位提醒】奇美拉花园子状态配置
+  # - 真实奇美拉名称、别名与阶段权重写入 data/chimera_garden_weights.json；
+  # - 运行时保留 `TODO_` 前缀自动过滤机制。
+  chimera_garden:
+    todo_prefix: "TODO_"
+    trigger_keywords:
+      - "奇美拉"
+      - "奇美拉花园"
+    confirm_button_keywords:
+      - "确认选择"
+
+three_card_and_modal:
+  modal_confirm_keywords:
+    - "确认选择"
+    - "确认"
+    - "确定"
+    - "认选择"
+  modal_forbidden_keywords:
+    - "出战"
+    - "战斗"
+    - "敌方行动中"
+    - "我方行动中"
+    - "行动中"
+  empty_slot_keywords:
+    - "empty"
+    - "空"
+    - "unknown"
+    - "none"
+    - "null"
+  emblem_suffix: "星徽"
+
+non_character_labels:
+  - "jb"
+  - "金币"
+  - "empty"
+  - "empty1"
+  - "empty2"
+  - "empty3"
+  - "empty4"
+  - "empty5"
+  - "空"
+  - "limao"
+  - "unknown"

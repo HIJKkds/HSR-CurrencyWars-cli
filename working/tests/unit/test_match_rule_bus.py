@@ -1,0 +1,438 @@
+# -*- coding: utf-8 -*-
+"""
+tests/unit/test_match_rule_bus.py - 统一局内规则编译总线 (MatchRuleBus) 6 大扩展槽全链路单元测试
+"""
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List
+from unittest.mock import MagicMock
+
+import pytest
+
+from core.decision.board_ledger import BenchSlotState, BoardLedger, FieldSlotState
+from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+from core.decision.dynamic_synergy_engine import DynamicSynergyEngine
+from core.decision.equipment_engine import EquipmentManager
+from core.decision.equipment_reforge_engine import EquipmentReforgeEngine, ReforgeActionType
+from core.decision.match_rule_bus import (
+    ActiveMatchRules,
+    MatchRuleBus,
+    RulePluginContext,
+    get_match_rule_bus,
+    reset_match_rule_bus,
+)
+from core.decision.mechanics.ledger_models import count_effective_population
+from core.decision.rules.combat_bid_rules import CombatBidRules
+from core.decision.special_overrides import SpecialOverrideRegistry
+from core.season.dynamic_schema import (
+    StaticChampionData,
+    StaticSynergyDefinition,
+    SynergyTierDefinition,
+    SynergyTierQuality,
+)
+from core.season.fuzzy_matcher import ProtagonistHaloMatcher
+from core.season.repository import get_data_repository
+from core.state_machine.arbiter import StarStateMachine
+from core.state_machine.context import PerceptionContext
+from core.state_machine.match_state import GLOBAL_MATCH_STATE
+from core.state_machine.nodes.protagonist_node import ProtagonistSelectStateNode
+
+
+@pytest.fixture(autouse=True)
+def _reset_singletons():
+    GLOBAL_MATCH_STATE.reset_for_new_match(reason="unit_test_rule_bus_setup")
+    reset_match_rule_bus()
+    yield
+    GLOBAL_MATCH_STATE.reset_for_new_match(reason="unit_test_rule_bus_teardown")
+    reset_match_rule_bus()
+
+
+# ---------------------------------------------------------------------------
+# 1. Layer ① 数据仓储 + 总线编译、脏缓存与冲突归并
+# ---------------------------------------------------------------------------
+def test_repository_loads_protagonist_halo_rules_yaml() -> None:
+    repo = get_data_repository()
+    data = repo.get_protagonist_halo_rules()
+    assert isinstance(data, dict)
+    rules = data.get("rules") or []
+    assert len(rules) >= 25
+    titles = {r.get("title") for r in rules if isinstance(r, dict)}
+    for critical_title in (
+        "闭关",
+        "高傲巨人",
+        "共生战衣",
+        "刀具收藏家",
+        "枪炮收藏家",
+        "战技点奖池",
+        "靴履收藏家",
+        "富翁的梦泡",
+        "囤金勇者",
+        "炼金术",
+        "薪火相传",
+        "意志传承",
+        "救世主",
+        "命定主角",
+        "替罪羊",
+    ):
+        assert critical_title in titles, f"缺少 Critical 主角光环规则: {critical_title}"
+
+
+def test_bus_compile_dirty_cache_and_conflict_resolution() -> None:
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+    # 场景 A：富翁的梦泡 (80G) 单独激活 -> interest_cap == 80
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("银枝", "富翁的梦泡")
+    r1 = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=85, level=6, stage="2-2")
+    assert r1.override_patch.interest_cap_override == 80
+    assert bus.compile_count == 1
+
+    # 相同状态再次编译 -> 命中脏缓存，compile_count 不变
+    r1_cached = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=85, level=6, stage="2-2")
+    assert r1_cached is r1
+    assert bus.compile_count == 1
+
+    # 场景 B：叠加零息策略【买断制】(interest_cap=0, no_interest=True) -> 0 永远压过 80
+    GLOBAL_MATCH_STATE.add_investment_strategy("买断制")
+    r2 = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=85, level=6, stage="2-2")
+    assert r2.override_patch.interest_cap_override == 0
+    assert bus.compile_count == 2
+
+    # 场景 C：囤金勇者 (60G) 在健康血量保持 60G，濒死 (hp=12) 自动解除至 0G
+    GLOBAL_MATCH_STATE.reset_for_new_match(reason="hoard_test")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("镜流", "囤金勇者")
+    r_healthy = bus.compile(GLOBAL_MATCH_STATE, gold=65, hp=80, level=7, stage="2-4")
+    assert r_healthy.override_patch.gold_floor_override == 60
+
+    r_crit = bus.compile(GLOBAL_MATCH_STATE, gold=65, hp=12, level=7, stage="2-4")
+    assert r_crit.override_patch.gold_floor_override == 0
+    assert r_crit.behavior_flags.get("survival_gold_floor_released") is True
+
+    # 3-7 终局即使满血也强制解除囤金底线
+    r_final = bus.compile(GLOBAL_MATCH_STATE, gold=65, hp=95, level=9, stage="3-7")
+    assert r_final.override_patch.gold_floor_override == 0
+
+
+# ---------------------------------------------------------------------------
+# 2. 命名插件注册表验证（仅在规则命中时触发）
+# ---------------------------------------------------------------------------
+def test_rule_plugin_registry_triggers_only_when_active() -> None:
+    calls: List[RulePluginContext] = []
+
+    def _custom_plugin(pctx: RulePluginContext) -> Dict[str, Any]:
+        calls.append(pctx)
+        return {
+            "roll_weight_mult": 1.6,
+            "locked_bench_roles": ["流萤"],
+            "advisories": ["custom_plugin_fired"],
+        }
+
+    with tempfile.TemporaryDirectory() as tmp:
+        yaml_path = Path(tmp) / "custom_halo_rules.yaml"
+        yaml_path.write_text(
+            """
+schema_version: "1.0"
+rules:
+  - rule_id: "halo_test_plugin"
+    halo_id: "halo_999"
+    title: "测试插件光环"
+    impact_level: "high"
+    plugin: "test_custom_hook"
+    runtime_effects: {}
+""",
+            encoding="utf-8",
+        )
+        bus = MatchRuleBus(
+            data_dir=tmp,
+            halo_rules_filename="custom_halo_rules.yaml",
+            override_registry=SpecialOverrideRegistry(),
+        )
+        bus.register_plugin("test_custom_hook", _custom_plugin)
+
+        # 未激活该光环 -> 插件零调用
+        r_idle = bus.compile(GLOBAL_MATCH_STATE, gold=30, hp=90, level=5, stage="1-5")
+        assert len(calls) == 0
+        assert r_idle.roll_weight_mult == 1.0
+
+        # 激活该光环 -> 插件自动触发并归并补丁
+        GLOBAL_MATCH_STATE.assign_protagonist_halo("银枝", "halo_999")
+        r_active = bus.compile(GLOBAL_MATCH_STATE, gold=30, hp=90, level=5, stage="1-5")
+        assert len(calls) == 1
+        assert calls[0].holder_role == "银枝"
+        assert r_active.roll_weight_mult == pytest.approx(1.6)
+        assert "流萤" in r_active.locked_bench_roles
+        assert "plugin:test_custom_hook" in r_active.matched_rule_ids
+
+
+# ---------------------------------------------------------------------------
+# 3. 槽 ② 人口槽（高傲巨人=2）+ 禁卖/禁上槽（闭关）
+# ---------------------------------------------------------------------------
+def test_slot_population_and_lock_bench_block_deploy() -> None:
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("饮月", "高傲巨人")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("银枝", "闭关")
+    active = bus.compile(GLOBAL_MATCH_STATE, gold=30, hp=80, level=5, stage="2-1")
+
+    assert active.unit_pop_costs.get("饮月") == 2
+    assert "银枝" in active.locked_bench_roles
+    assert "银枝" in active.blocked_deploy_roles
+
+    # 人口槽：饮月 + 希儿 场上占 2 + 1 = 3 人口
+    slots = [
+        FieldSlotState(slot_id=0, role_name="饮月", is_occupied=True, center=(400, 500)),
+        FieldSlotState(slot_id=1, role_name="希儿", is_occupied=True, center=(600, 500)),
+    ]
+    assert count_effective_population(slots, unit_pop_costs=active.unit_pop_costs) == 3
+
+    # 禁卖槽 & 禁上槽验证
+    pe = CurrencyWarPolicyEngine()
+    pe.apply_active_match_rules(active)
+    ledger = BoardLedger(policy_engine=pe)
+    ledger.max_capacity = 3
+    ledger.update_field_slot(0, role_name="希儿", is_occupied=True, center=(400, 500), row="前排")
+    ledger.update_field_slot(1, role_name="", is_occupied=False, center=(600, 500), row="前排")
+    ledger.update_bench_slot(1, role_name="银枝", is_occupied=True, center=(300, 900))
+    ledger.update_bench_slot(2, role_name="饮月", is_occupied=True, center=(450, 900))
+    ledger.set_rule_overrides(
+        unit_pop_costs=active.unit_pop_costs,
+        locked_bench_roles=active.locked_bench_roles,
+        blocked_deploy_roles=active.blocked_deploy_roles,
+    )
+    assert ledger.current_pop == 1
+
+    # 闭关中的银枝绝不会被选为出售淘汰目标，且 record_shop_sell 硬拦截
+    evict = CombatBidRules.get_eviction_candidate(pe, ledger)
+    assert evict is not None and evict.role_name == "饮月"
+    assert ledger.record_shop_sell("银枝", from_pos=(300, 900)) is False
+
+    # 当容量为 2 时（当前已占 1），备战席银枝因闭关禁上、饮月因占 2 人口 (1+2 > 2) 均不可部署
+    ledger.max_capacity = 2
+    ledger.round_shop_opened = True
+    ctx = PerceptionContext(resolution=(1920, 1080), detections=[])
+    bid = CombatBidRules.evaluate_combat_action_bidding(pe, ledger, ctx)
+    assert bid["action_type"] != "unit_deployment"
+
+    # 升到 3 人口后 (1+2 <= 3)，饮月允许部署，但闭关银枝依然被禁上
+    ledger.max_capacity = 3
+    bid_ok = CombatBidRules.evaluate_combat_action_bidding(pe, ledger, ctx)
+    assert bid_ok["action_type"] == "unit_deployment"
+    assert bid_ok["role_name"] == "饮月"
+
+
+# ---------------------------------------------------------------------------
+# 4. 槽 ③ 动态羁绊槽（救世主清空原羁绊 / 命定主角可转职羁绊双倍计数）
+# ---------------------------------------------------------------------------
+def test_slot_dynamic_synergy_clear_and_double_emblemable() -> None:
+    bonds = {
+        "追击": StaticSynergyDefinition(
+            synergy_id="b_zj",
+            name="追击",
+            breakpoints=[2, 4],
+            tier_definitions={
+                1: SynergyTierDefinition(tier_level=1, required_count=2, quality=SynergyTierQuality.BRONZE),
+                2: SynergyTierDefinition(tier_level=2, required_count=4, quality=SynergyTierQuality.SILVER),
+            },
+        ),
+        "独行": StaticSynergyDefinition(
+            synergy_id="b_dx",
+            name="独行",
+            breakpoints=[1],
+            tier_definitions={
+                1: SynergyTierDefinition(tier_level=1, required_count=1, quality=SynergyTierQuality.GOLD),
+            },
+        ),
+    }
+    champs = {
+        "真理医生": StaticChampionData(char_id="c1", name="真理医生", cost=4, bonds=["追击", "独行"]),
+        "托帕": StaticChampionData(char_id="c2", name="托帕", cost=4, bonds=["追击"]),
+    }
+    # 仅「追击」有星徽可转职，「独行」无星徽
+    syn_engine = DynamicSynergyEngine(
+        static_bonds=bonds,
+        static_champions=champs,
+        equip_emblem_map={"追击星徽": "追击"},
+    )
+    field_slots = [
+        FieldSlotState(slot_id=0, role_name="真理医生", is_occupied=True),
+        FieldSlotState(slot_id=1, role_name="托帕", is_occupied=True),
+    ]
+
+    # 基线：追击=2，独行=1
+    base = syn_engine.evaluate_board(field_slots)
+    assert base["追击"].total_effective_count == 2
+    assert base["独行"].total_effective_count == 1
+
+    # 救世主挂载给真理医生 -> 扣除真理医生原生羁绊（追击=1，独行=0）
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("真理医生", "救世主")
+    r_savior = bus.compile(GLOBAL_MATCH_STATE)
+    syn_engine.set_rule_overrides(
+        clear_roles=r_savior.synergy_clear_roles,
+        double_emblemable_roles=r_savior.synergy_double_emblemable_roles,
+    )
+    res_savior = syn_engine.evaluate_board(field_slots)
+    assert res_savior["追击"].total_effective_count == 1
+    assert res_savior["独行"].total_effective_count == 0
+
+    # 命定主角挂载给真理医生 -> 可转职羁绊【追击】额外 +1（总计 3），不可转职【独行】维持 1
+    GLOBAL_MATCH_STATE.reset_for_new_match(reason="destined_test")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("真理医生", "命定主角")
+    r_destined = bus.compile(GLOBAL_MATCH_STATE)
+    syn_engine.set_rule_overrides(
+        clear_roles=r_destined.synergy_clear_roles,
+        double_emblemable_roles=r_destined.synergy_double_emblemable_roles,
+    )
+    res_destined = syn_engine.evaluate_board(field_slots)
+    assert res_destined["追击"].total_effective_count == 3
+    assert res_destined["独行"].total_effective_count == 1
+
+
+# ---------------------------------------------------------------------------
+# 5. 槽 ④ 装备与拆装锁槽（共生战衣 + 刀具收藏家）
+# ---------------------------------------------------------------------------
+def test_slot_equipment_lock_undroppable_and_weight_bonus() -> None:
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("流萤", "共生战衣")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("黄泉", "刀具收藏家")
+    active = bus.compile(GLOBAL_MATCH_STATE)
+
+    em = EquipmentManager()
+    base_knife_score = em.calculate_item_score("折叠小刀")
+    em.set_rule_overrides(
+        locked_equip_roles=active.locked_equip_roles,
+        undroppable_items=active.undroppable_items,
+        item_weight_bonuses=active.item_weight_bonuses,
+    )
+
+    # 共生战衣：即使 slot.equipped_items 为空，is_slot_full_non_basic 也直接返回 True
+    slot_firefly = FieldSlotState(slot_id=0, role_name="流萤", is_occupied=True, equipped_items=[])
+    assert em.is_slot_full_non_basic(slot_firefly) is True
+    # 刀具收藏家：折叠小刀权重乘以 1.8
+    assert em.calculate_item_score("折叠小刀") == pytest.approx(base_knife_score * 1.8)
+
+    # 拆装扳手绝不尝试拆共生战衣持有者，也不尝试拆【碎星斩舰刀改件】
+    reforge = EquipmentReforgeEngine(item_recipes={"碎星斩舰刀": ("折叠小刀", "折叠小刀")})
+    reforge.set_rule_overrides(
+        locked_equip_roles=active.locked_equip_roles,
+        undroppable_items=active.undroppable_items,
+    )
+    bag_items = [{"slot_id": 0, "item_name": "拆装扳手"}]
+    field_units = [
+        {"slot_id": 0, "role_name": "希儿", "equipped_items": []},
+        {"slot_id": 1, "role_name": "流萤", "equipped_items": ["碎星斩舰刀"]},
+        {"slot_id": 2, "role_name": "黄泉", "equipped_items": ["碎星斩舰刀改件"]},
+    ]
+    dec = reforge.plan_reforge_and_detachment(
+        bag_items=bag_items,
+        field_units=field_units,
+        main_carry_name="希儿",
+        desired_completed_items=["碎星斩舰刀", "碎星斩舰刀改件"],
+    )
+    assert dec.action_type == ReforgeActionType.NONE
+
+
+# ---------------------------------------------------------------------------
+# 6. 槽 ⑥ 主角光环选人防呆槽（薪火相传/替罪羊避主 C、连携追击限追击、炼金术低金避选）
+# ---------------------------------------------------------------------------
+def test_slot_protagonist_halo_selection_guardrails() -> None:
+    bus = get_match_rule_bus()
+
+    # 薪火相传 / 替罪羊：避开主 C
+    ev_carry = bus.evaluate_halo_for_role("薪火相传", "流萤", is_main_carry=True)
+    ev_sub = bus.evaluate_halo_for_role("薪火相传", "佩拉", is_main_carry=False)
+    assert ev_carry.allowed is False and ev_carry.avoid_main_carry is True
+    assert ev_sub.allowed is True
+
+    # 连携追击：仅限追击角色
+    ev_non_zj = bus.evaluate_halo_for_role("连携追击", "希儿", role_bonds=["量子"])
+    ev_zj = bus.evaluate_halo_for_role("连携追击", "托帕", role_bonds=["追击"])
+    assert ev_non_zj.allowed is False
+    assert ev_zj.allowed is True and ev_zj.score_delta > 0
+
+    # 炼金术：金币 < 20 禁止盲选
+    ev_poor = bus.evaluate_halo_for_role("炼金术", "佩拉", gold=12, hp=80)
+    ev_rich = bus.evaluate_halo_for_role("炼金术", "佩拉", gold=28, hp=80)
+    assert ev_poor.allowed is False
+    assert ev_rich.allowed is True
+
+    # 端到端 ProtagonistSelectStateNode：金币=10 时在【炼金术】vs【替罪羊】中避开炼金术，
+    # 且替罪羊选非主 C（低分角色）而非主 C（高分角色）
+    pe = CurrencyWarPolicyEngine()
+    pe.calculate_role_score = lambda rn: 500.0 if rn == "流萤" else 120.0  # type: ignore[method-assign]
+    pe.resolve_role_name = lambda rn: str(rn or "").strip()  # type: ignore[method-assign]
+    node = ProtagonistSelectStateNode(
+        policy_engine=pe,
+        halo_matcher=ProtagonistHaloMatcher(),
+    )
+    executor = MagicMock()
+    executor.drag.return_value = True
+    executor.click.return_value = True
+    executor.click_box.return_value = True
+
+    ctx = PerceptionContext(
+        resolution=(1920, 1080),
+        detections=[
+            {"class_name": "slot_shop", "box": [300, 300, 600, 600], "center": (450, 450), "ocr_text": "炼金术"},
+            {"class_name": "slot_shop", "box": [900, 300, 1200, 600], "center": (1050, 450), "ocr_text": "替罪羊"},
+            # 最上方主角位（y 最小）当前站着主 C【流萤】
+            {"class_name": "slot_front", "box": [850, 100, 1000, 220], "center": (925, 160), "role_name": "流萤"},
+            # 下方候选位站着非主 C【佩拉】
+            {"class_name": "slot_front", "box": [500, 750, 650, 870], "center": (575, 810), "role_name": "佩拉"},
+            {"class_name": "num_gold", "box": [1600, 950, 1700, 1000], "center": (1650, 975), "ocr_text": "10"},
+            {"class_name": "btn_battle", "box": [1500, 900, 1750, 1020], "center": (1625, 960)},
+        ],
+        extra_info={"hp": 80},
+    )
+    res = node.step(ctx, executor)
+    assert res.success is True
+    assert res.action_type == "protagonist_role_placed"
+    assert "佩拉" in res.message
+    assert "替罪羊" in res.message
+
+
+# ---------------------------------------------------------------------------
+# 7. 仲裁器端到端联动（arbiter._sync_runtime_modifiers_and_overrides -> 6 槽同步）
+# ---------------------------------------------------------------------------
+def test_arbiter_e2e_compiles_and_dispatches_all_slots() -> None:
+    sm = StarStateMachine()
+    pe = CurrencyWarPolicyEngine()
+    bl = BoardLedger(policy_engine=pe)
+    em = EquipmentManager(policy_engine=pe)
+    syn = DynamicSynergyEngine(
+        static_bonds={
+            "追击": StaticSynergyDefinition(
+                synergy_id="b1",
+                name="追击",
+                breakpoints=[2],
+                tier_definitions={
+                    1: SynergyTierDefinition(tier_level=1, required_count=2, quality=SynergyTierQuality.BRONZE)
+                },
+            )
+        },
+        static_champions={
+            "真理医生": StaticChampionData(char_id="c1", name="真理医生", cost=4, bonds=["追击"])
+        },
+        equip_emblem_map={"追击星徽": "追击"},
+    )
+    sm.policy_engine = pe
+    sm.board_ledger = bl
+    sm.equipment_mgr = em
+    sm.synergy_engine = syn
+
+    GLOBAL_MATCH_STATE.update_hp(85)
+    GLOBAL_MATCH_STATE.update_stage("2-3")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("饮月", "高傲巨人")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("流萤", "共生战衣")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("真理医生", "命定主角")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("银枝", "刷新视界")
+
+    ctx = PerceptionContext(resolution=(1920, 1080), extra_info={"gold": 55, "max_pop": 7})
+    sm._sync_runtime_modifiers_and_overrides(ctx)
+
+    assert isinstance(sm.active_match_rules, ActiveMatchRules)
+    assert pe.get_effective_roll_weight_mult() == pytest.approx(1.35)
+    assert bl.rule_unit_pop_costs.get("饮月") == 2
+    assert em.is_slot_full_non_basic(FieldSlotState(slot_id=0, role_name="流萤", is_occupied=True)) is True
+    assert "流萤" in pe.reforge_engine.locked_equip_roles
+    syn_state = syn.evaluate_board([FieldSlotState(slot_id=0, role_name="真理医生", is_occupied=True)])
+    assert syn_state["追击"].total_effective_count == 2

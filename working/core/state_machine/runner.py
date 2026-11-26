@@ -1,0 +1,530 @@
+# -*- coding: utf-8 -*-
+"""
+core/state_machine/runner.py - 货币战争星型状态机全自动化对局运行器 (CurrencyWarGameRunner)
+
+内部协作者已拆分为 `core/state_machine/_runner/`（`lifecycle.py`, `guards.py`, `telemetry_hook.py`），
+本文件保留 `CurrencyWarGameRunner` 门面与全部公开/生命周期接口 100% 向后兼容。
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import Any, Callable, Dict, Optional
+
+from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+from core.infra.action import ActionExecutor, ClickMode, EmergencyAbortException
+from core.infra.capture import get_shared_capture
+from core.settings import GLOBAL_SETTINGS
+from core.state_machine._runner import (
+    MatchLifecycleCoordinator,
+    RunnerGuardMonitor,
+    RunnerTelemetryHook,
+)
+from core.state_machine.arbiter import StarStateMachine, build_currency_war_state_machine
+from core.state_machine.base import ActionResult, StateID
+from core.state_machine.context import PerceptionContext
+from core.state_machine.match_state import GLOBAL_MATCH_STATE
+from core.state_machine.session_store import MatchSessionStore
+from core.telemetry.combat_analytics import CombatTelemetryCollector
+
+logger = logging.getLogger("CurrencyWarRunner")
+
+_INTERACTIVE_UI_CLASSES = frozenset({
+    "btn_battle",
+    "slot_shop",
+    "slot_bench",
+    "btn_refresh",
+    "slot_front",
+    "slot_item",
+    "drop_mineral",
+    "slot_special_shop",
+    "btn_auto_battle",
+})
+_NON_AUTO_INTERACTIVE_CLASSES = _INTERACTIVE_UI_CLASSES - {"btn_auto_battle"}
+
+
+class CurrencyWarGameRunner:
+    """全自动对局主循环运行器门面"""
+
+    def __init__(
+        self,
+        recognizer: Optional[Any] = None,
+        state_machine: Optional[StarStateMachine] = None,
+        executor: Optional[ActionExecutor] = None,
+        dry_run: bool = False,
+        click_mode: ClickMode = ClickMode.PHYSICAL,
+        on_log: Optional[Callable[[str], None]] = None,
+        on_preview: Optional[Callable[[str, Dict[str, Any]], None]] = None,
+        on_status_change: Optional[Callable[[Dict[str, Any]], None]] = None,
+        on_state_change: Optional[Callable[[str], None]] = None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        self.dry_run = dry_run
+        self.click_mode = click_mode
+        self._has_preview_listener: bool = on_preview is not None
+        self.on_log = on_log or (lambda msg: None)
+        self.on_preview = on_preview or (lambda p, rep: None)
+        self.on_status_change = on_status_change or (lambda s: None)
+        self.on_state_change = on_state_change or (lambda st: None)
+
+        self._recognizer = recognizer
+        self._owns_recognizer: bool = False
+        self.state_machine: StarStateMachine = (
+            state_machine if state_machine is not None else build_currency_war_state_machine(dry_run=self.dry_run)
+        )
+        self.executor: ActionExecutor = (
+            executor if executor is not None else ActionExecutor(dry_run=self.dry_run, default_mode=self.click_mode)
+        )
+        self.capture_device = get_shared_capture()
+
+        self._running: bool = False
+        self._paused: bool = False
+        self._pause_event = threading.Event()
+        self._pause_event.set()
+        self._thread: Optional[threading.Thread] = None
+        self._lifecycle_lock = threading.RLock()
+        self._stop_event = threading.Event()
+        self._last_state_name: str = ""
+        self.hotkey_settings = getattr(GLOBAL_SETTINGS, "hotkey", None)
+        self._hotkey_manager: Optional[Any] = None
+
+        combat_node = self.state_machine.get_state(StateID.COMBAT)
+        shop_node = self.state_machine.get_state(StateID.SHOP_DECISION)
+        if combat_node and hasattr(combat_node, "policy_engine"):
+            self.policy_engine = combat_node.policy_engine
+        elif shop_node and hasattr(shop_node, "policy_engine"):
+            self.policy_engine = shop_node.policy_engine
+        else:
+            self.policy_engine = CurrencyWarPolicyEngine()
+
+        if combat_node and hasattr(combat_node, "board_ledger"):
+            self._board_ledger = combat_node.board_ledger
+        elif shop_node and hasattr(shop_node, "board_ledger"):
+            self._board_ledger = shop_node.board_ledger
+        else:
+            self._board_ledger = None
+
+        self.telemetry: CombatTelemetryCollector = (
+            getattr(self.state_machine, "telemetry_collector", None) or CombatTelemetryCollector()
+        )
+        self.session_store: MatchSessionStore = (
+            kwargs.get("session_store")
+            or getattr(self.state_machine, "session_store", None)
+            or MatchSessionStore()
+        )
+        self.auto_restore_session: bool = bool(kwargs.get("auto_restore_session", False))
+        self._last_recorded_round: int = -1
+        self._last_match_id: str = str(getattr(GLOBAL_MATCH_STATE, "match_id", "") or "")
+        p_init = getattr(GLOBAL_MATCH_STATE, "partner", None)
+        self._last_partner_key: Optional[str] = (
+            getattr(p_init, "variant_id", None) or getattr(p_init, "display_label", None) or getattr(p_init, "name", None)
+            if p_init is not None
+            else None
+        )
+
+    @property
+    def board_ledger(self) -> Optional[Any]:
+        if self._board_ledger is None and self.state_machine:
+            cnode = self.state_machine.get_state(StateID.COMBAT)
+            if cnode and hasattr(cnode, "board_ledger"):
+                self._board_ledger = cnode.board_ledger
+        return self._board_ledger
+
+    @property
+    def is_running(self) -> bool:
+        return self._running
+
+    @property
+    def is_paused(self) -> bool:
+        return self._paused
+
+    @property
+    def recognizer(self) -> Any:
+        if self._recognizer is None:
+            if self._stop_event.is_set():
+                return None
+            try:
+                from core.perception.recognizer import LiveGameRecognizer
+
+                self._recognizer = LiveGameRecognizer()
+                self._owns_recognizer = True
+            except Exception as e:
+                logger.warning("LiveGameRecognizer 初始化延迟: %s", e)
+        return self._recognizer
+
+    def log(self, msg: str) -> None:
+        logger.info(msg)
+        self.on_log(msg)
+
+    def bind_hotkey_manager(
+        self,
+        hotkey_mgr: Any,
+        on_snapshot: Optional[Callable[[], None]] = None,
+    ) -> None:
+        """绑定全局热键管理器（F8 暂停 / F9 抓拍 / Shift+Esc 熔断，读取 HotkeySettings）。"""
+        self._hotkey_manager = hotkey_mgr
+        RunnerGuardMonitor.bind_hotkey_manager(self, hotkey_mgr, on_snapshot=on_snapshot)
+
+    def start(self) -> None:
+        with self._lifecycle_lock:
+            if self._thread is not None and self._thread.is_alive():
+                self.log("上一次调度循环尚未退出，忽略本次启动。")
+                return
+            if self._running:
+                return
+            if hasattr(self.executor, "reset_abort"):
+                self.executor.reset_abort()
+            if getattr(GLOBAL_MATCH_STATE, "is_match_ended", False) and not self.auto_restore_session:
+                GLOBAL_MATCH_STATE.reset_for_new_match("runner_start")
+                self._reset_runtime_for_new_match()
+                self._last_match_id = str(getattr(GLOBAL_MATCH_STATE, "match_id", "") or "")
+            self._stop_event.clear()
+            self._running = True
+            self._paused = False
+            self._pause_event.set()
+            self._thread = threading.Thread(
+                target=self._run_loop,
+                daemon=True,
+                name="CurrencyWarRunnerThread",
+            )
+            try:
+                if not self.capture_device.start():
+                    logger.warning("常驻捕获启动失败，回退单帧捕获。")
+            except Exception as e:
+                logger.warning("常驻捕获启动失败，回退单帧捕获: %s", e)
+            self._thread.start()
+        self.log("🚀【货币战争全自动对局】主控调度中枢已启动！")
+
+    def stop(self) -> None:
+        with self._lifecycle_lock:
+            self._running = False
+            self._stop_event.set()
+            self._pause_event.set()
+            thread_to_join = self._thread
+            self._thread = None
+        if thread_to_join and thread_to_join.is_alive() and thread_to_join is not threading.current_thread():
+            thread_to_join.join(timeout=2.0)
+            if thread_to_join.is_alive():
+                with self._lifecycle_lock:
+                    if self._thread is None:
+                        self._thread = thread_to_join
+                self.log("工作线程 2s 内未退出，将在当前迭代结束后自行退出（不会重复启动）。")
+        try:
+            self.capture_device.stop()
+        except Exception:
+            pass
+        if self._owns_recognizer and self._recognizer is not None:
+            try:
+                if hasattr(self._recognizer, "release"):
+                    self._recognizer.release()
+            except Exception:
+                pass
+            self._recognizer = None
+            self._owns_recognizer = False
+        self.log("⏹【货币战争全自动对局】主控已安全停止。")
+
+    def pause(self) -> None:
+        with self._lifecycle_lock:
+            self._paused = True
+            self._pause_event.clear()
+        self.log("⏸【货币战争全自动对局】已暂停！")
+
+    def resume(self) -> None:
+        with self._lifecycle_lock:
+            self._paused = False
+            self._pause_event.set()
+        self.log("▶️【货币战争全自动对局】已恢复运行！")
+
+    def toggle_pause(self) -> bool:
+        with self._lifecycle_lock:
+            if not self._running:
+                return False
+            if self._paused:
+                self.resume()
+            else:
+                self.pause()
+            return self._paused
+
+    @staticmethod
+    def _resolve_current_hp(ctx: Optional[PerceptionContext], ledger: Optional[Any]) -> Optional[int]:
+        return MatchLifecycleCoordinator.resolve_current_hp(ctx, ledger)
+
+    def _reset_runtime_for_new_match(self) -> None:
+        MatchLifecycleCoordinator.reset_runtime_for_new_match(self)
+
+    def _sync_match_lifecycle_and_partner(
+        self,
+        ctx: PerceptionContext,
+        *,
+        skip_perception_update: bool = False,
+    ) -> None:
+        MatchLifecycleCoordinator.sync_match_lifecycle_and_partner(
+            self,
+            ctx,
+            skip_perception_update=skip_perception_update,
+        )
+
+    def _combat_in_progress_guard(self, ctx: PerceptionContext) -> ActionResult:
+        return RunnerGuardMonitor.combat_in_progress_guard(self, ctx)
+
+    def _check_unknown_timeout_snapshot(self, frame: Any, current_state_val: str) -> None:
+        RunnerGuardMonitor.check_unknown_timeout_snapshot(self, frame, current_state_val)
+
+    def _grab_frame(self, allow_desktop_fallback: bool = True, fallback_timeout: float = 0.5):
+        """优先取常驻捕获最新帧；未注入自定义识别器时不因空桌面提前加载重模型。"""
+        if self._stop_event.is_set():
+            return None, "stopped", 0.0
+        if self.capture_device is not None and getattr(self.capture_device, "is_running", False):
+            mat = self.capture_device.get_latest_frame(timeout=0.2)
+            if mat is not None:
+                return mat, "shared_capture", 0.0
+        if self._recognizer is not None and hasattr(self._recognizer, "capture_frame"):
+            return self._recognizer.capture_frame(
+                prefer_game=True, allow_desktop_fallback=allow_desktop_fallback
+            )
+        if self.capture_device is not None:
+            return self.capture_device.capture_single_frame(timeout=fallback_timeout), "game_capture", 0.0
+        return None, "capture_unavailable", 0.0
+
+    def _wait_for_visual_transition(
+        self,
+        prev_dets_count: int = 0,
+        timeout: float = GLOBAL_SETTINGS.timing.visual_transition_timeout_s,
+        baseline_det_count: Optional[int] = None,
+    ) -> bool:
+        return RunnerGuardMonitor.wait_for_visual_transition(
+            self,
+            prev_dets_count=prev_dets_count,
+            timeout=timeout,
+            baseline_det_count=baseline_det_count,
+        )
+
+    def _emit_status(
+        self,
+        *,
+        tick_count: int,
+        current_state: str,
+        last_action_desc: str,
+        gold: Optional[int] = None,
+        current_pop: Optional[int] = None,
+        max_pop: Optional[int] = None,
+        hp: Optional[int] = None,
+        score: float = 0.0,
+    ) -> None:
+        cur_partner = getattr(GLOBAL_MATCH_STATE, "partner", None)
+        self.on_status_change({
+            "tick": tick_count,
+            "current_state": current_state,
+            "main_bond": getattr(self.policy_engine, "main_bond", "") or "动态推算中",
+            "secondary_bonds": list(getattr(self.policy_engine, "secondary_bonds", [])),
+            "last_action_desc": last_action_desc,
+            "is_paused": self._paused,
+            "gold": gold,
+            "current_pop": current_pop,
+            "max_pop": max_pop,
+            "hp": hp,
+            "stage": getattr(GLOBAL_MATCH_STATE, "stage", "") or None,
+            "partner": getattr(cur_partner, "display_label", None) if cur_partner else None,
+            "score": score,
+        })
+
+    def _run_loop(self) -> None:
+        """全自动反应式调度主循环"""
+        from core.infra.elevation import ensure_system_context
+
+        ensure_system_context()
+        self.log("主控调度循环已进入就绪工作流")
+        tick_count = 0
+
+        try:
+            while not self._stop_event.is_set():
+                if not self._pause_event.is_set():
+                    time.sleep(0.2)
+                    continue
+
+                tick_count += 1
+                t_start = time.time()
+
+                try:
+                    ActionExecutor.check_kill_switch()
+
+                    if self._stop_event.is_set():
+                        break
+
+                    frame, source_name, cap_ms = self._grab_frame()
+
+                    if self._stop_event.is_set():
+                        break
+
+                    if frame is None:
+                        self._stop_event.wait(0.1)
+                        continue
+
+                    report: Dict[str, Any] = {}
+                    rec = self.recognizer
+                    if self._stop_event.is_set():
+                        break
+                    if rec and hasattr(rec, "process_and_identify"):
+                        report = rec.process_and_identify(
+                            frame,
+                            source_name,
+                            capture_ms=cap_ms,
+                            save_session=False,
+                            write_preview_file=False,
+                            render_annotations=self._has_preview_listener,
+                        ) or {}
+                    elif rec and hasattr(rec, "recognize"):
+                        report = rec.recognize(frame) or {}
+
+                    if self._stop_event.is_set():
+                        break
+
+                    annotated_path = report.get("annotated_path", "")
+                    self.on_preview(annotated_path, report)
+
+                    ctx = PerceptionContext.from_recognizer_report(frame, report)
+                    ctx.timestamp = time.time()
+                    dets = ctx.detections
+                    # 帧入口集中更新 1 次 GLOBAL_MATCH_STATE（arbiter.step 检测到已标记帧将跳过重复扫描）
+                    self._sync_match_lifecycle_and_partner(ctx)
+
+                    has_interactive_ui = any(
+                        d.get("class_name") in _INTERACTIVE_UI_CLASSES for d in dets
+                    )
+                    if not has_interactive_ui:
+                        guard_res = self._combat_in_progress_guard(ctx)
+                        self.state_machine.current_state = StateID.UNKNOWN
+                        self._check_unknown_timeout_snapshot(frame, "unknown")
+                        cur_hp = self._resolve_current_hp(ctx, self.board_ledger)
+                        self._emit_status(
+                            tick_count=tick_count,
+                            current_state="unknown",
+                            last_action_desc=guard_res.message,
+                            gold=getattr(ctx, "gold", None),
+                            current_pop=getattr(ctx, "current_pop", None),
+                            max_pop=getattr(ctx, "max_pop", None),
+                            hp=cur_hp,
+                            score=0.0,
+                        )
+                        self._stop_event.wait(0.5)
+                        continue
+
+                    if any(d.get("class_name") == "btn_auto_battle" for d in dets):
+                        guard_res = self._combat_in_progress_guard(ctx)
+                        self._check_unknown_timeout_snapshot(frame, "combat")
+                        if guard_res.message:
+                            self.log(f"[combat] {guard_res.action_type}: {guard_res.message}")
+                        cur_hp = self._resolve_current_hp(ctx, self.board_ledger)
+                        self._emit_status(
+                            tick_count=tick_count,
+                            current_state="combat",
+                            last_action_desc=guard_res.message,
+                            gold=getattr(ctx, "gold", None),
+                            current_pop=getattr(ctx, "current_pop", None),
+                            max_pop=getattr(ctx, "max_pop", None),
+                            hp=cur_hp,
+                            score=1.0,
+                        )
+                        self._stop_event.wait(0.5)
+                        continue
+
+                    step_report = self.state_machine.step(ctx, executor=self.executor)
+                    # 步后仅同步节点可能触发的 match_id/partner 变更，不再重复扫描 dets
+                    self._sync_match_lifecycle_and_partner(ctx, skip_perception_update=True)
+                    current_state_val = (
+                        self.state_machine.current_state.value
+                        if getattr(self.state_machine, "current_state", None)
+                        else ""
+                    )
+                    self._check_unknown_timeout_snapshot(frame, current_state_val or "unknown")
+
+                    if current_state_val and current_state_val != self._last_state_name:
+                        self._last_state_name = current_state_val
+                        self.on_state_change(current_state_val)
+
+                    act_res: Optional[ActionResult] = (
+                        step_report.get("action_result")
+                        if isinstance(step_report, dict)
+                        else (step_report if isinstance(step_report, ActionResult) else None)
+                    )
+
+                    has_non_auto_interactive = any(
+                        d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in dets
+                    )
+                    has_auto_battle = any(d.get("class_name") == "btn_auto_battle" for d in dets)
+                    if (
+                        has_auto_battle
+                        and not has_non_auto_interactive
+                        and getattr(self.state_machine, "current_state", StateID.UNKNOWN) == StateID.UNKNOWN
+                        and (act_res is None or (not act_res.success and not act_res.action_type))
+                    ):
+                        act_res = self._combat_in_progress_guard(ctx)
+                        act_type = act_res.action_type
+                        act_msg = act_res.message
+                    else:
+                        act_type = getattr(act_res, "action_type", "") if act_res else ""
+                        act_msg = getattr(act_res, "message", "") if act_res else ""
+                        if act_msg:
+                            self.log(f"[{current_state_val}] {act_type}: {act_msg}")
+
+                    RunnerTelemetryHook.persist_action_if_needed(
+                        self, current_state_val, act_type, act_msg
+                    )
+
+                    ledger = self.board_ledger
+                    cur_gold = getattr(ctx, "gold", None)
+                    if cur_gold is None and ledger:
+                        cur_gold = getattr(ledger, "current_gold", None)
+                    cur_pop = getattr(ctx, "current_pop", None)
+                    if cur_pop is None and ledger:
+                        cur_pop = getattr(ledger, "current_pop", None)
+                    max_pop = getattr(ctx, "max_pop", None)
+                    if max_pop is None and ledger:
+                        max_pop = getattr(ledger, "max_capacity", None)
+                    cur_hp = self._resolve_current_hp(ctx, ledger)
+                    last_score = float(getattr(self.state_machine, "last_best_score", 0.0) or 0.0)
+
+                    RunnerTelemetryHook.record_combat_round_if_needed(
+                        self, ledger, act_type, cur_gold, cur_pop, cur_hp
+                    )
+
+                    self._emit_status(
+                        tick_count=tick_count,
+                        current_state=current_state_val or "unknown",
+                        last_action_desc=act_msg or "观察等待中",
+                        gold=cur_gold,
+                        current_pop=cur_pop,
+                        max_pop=max_pop,
+                        hp=cur_hp,
+                        score=last_score,
+                    )
+
+                    if act_type and act_type not in ("idle", "none", "combat_running", "combat_idle"):
+                        self._wait_for_visual_transition(prev_dets_count=len(dets))
+                    else:
+                        elapsed = time.time() - t_start
+                        self._stop_event.wait(max(0.05, GLOBAL_SETTINGS.timing.runner_loop_tick_target_s - elapsed))
+
+                except EmergencyAbortException as e:
+                    logger.critical("【硬中断停机】收到系统级安全熔断信号: %s", e)
+                    self.log(f"🛑【硬中断停机】自动化流程已强制终止: {e}")
+                    self._running = False
+                    break
+                except Exception as e:
+                    logger.error("[全自动对局异常栈]: %s", e)
+                    self.log(f"[异常告警] 对局循环发生异常: {e}")
+                    self._stop_event.wait(0.5)
+        finally:
+            self._running = False
+            try:
+                self.capture_device.stop()
+            except Exception:
+                pass
+            RunnerTelemetryHook.complete_match_on_exit(self)
+
+        self.log("🏁【货币战争全自动对局】主控调度循环已安全退出并处于空闲状态。")
+
+
+__all__ = ["CurrencyWarGameRunner"]

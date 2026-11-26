@@ -1,0 +1,260 @@
+# 4.7 赛季“货币战争：入画奇航”外置规则与动态策略配置文件 (SSOT)
+season_id: "season_4_7"
+season_name: "货币战争：入画奇航"
+
+candidate_main_bonds:
+  - "开拓银轨"
+  - "幻月游戏"
+  - "仙舟舰队"
+  - "千星商会"
+  - "奇兽花园"
+  - "梦境交织"
+  - "黄金大饭店"
+  - "云上五骁"
+  - "小小巨人"
+  - "少女乐队"
+  - "星核猎手"
+  - "星间旅人"
+  - "追击"
+  - "连击"
+  - "召唤"
+  - "反击"
+  - "群攻"
+  - "能量"
+  - "击破"
+  - "持续伤害"
+  - "欢愉"
+  - "守护"
+  - "治疗"
+
+# 跨形态/跨赛季变体角色 -> 规范根英雄名映射（用于 DynamicSynergyEngine 四级去重）
+hero_root_mapping:
+  "姬子·启行": "姬子·启行"
+  "姬子启行": "姬子·启行"
+  "刃": "刃"
+  "千冶·刃": "刃"
+  "千冶刃": "刃"
+  "银狼LV.999": "银狼LV.999"
+  "银狼lv.999": "银狼LV.999"
+  "银狼lv999": "银狼LV.999"
+  "开拓者": "开拓者"
+  "开拓者·欢愉": "开拓者"
+  "开拓者欢愉": "开拓者"
+  "三月七": "三月七"
+  "三月七·巡猎": "三月七"
+  "三月七巡猎": "三月七"
+  "砂金": "砂金"
+  "砂金·戏浪": "砂金"
+  "砂金戏浪": "砂金"
+  "知更鸟": "知更鸟"
+  "知更鸟·晴歌": "知更鸟"
+  "知更鸟晴歌": "知更鸟"
+  "丹恒·饮月": "丹恒·饮月"
+  "丹恒·腾荒": "丹恒·腾荒"
+  "流萤": "流萤"
+  "阿格莱雅": "阿格莱雅"
+  "风堇": "风堇"
+
+# 同名/同英雄跨形态等价集合（场上已有其一时，禁止备战席同源变体上阵或互换）
+same_hero_equiv_groups:
+  - ["姬子·启行", "姬子启行", "jzqx"]
+  - ["刃", "千冶·刃", "千冶刃", "r", "qyr"]
+  - ["银狼LV.999", "银狼lv.999", "银狼lv999", "yl997", "yl998", "yl999"]
+  - ["开拓者", "开拓者·欢愉", "开拓者欢愉"]
+  - ["砂金", "砂金·戏浪", "砂金戏浪", "sj", "sjxl"]
+  - ["知更鸟", "知更鸟·晴歌", "知更鸟晴歌", "zgn", "zgnqg"]
+  - ["三月七", "三月七·巡猎", "三月七巡猎", "syq"]
+
+# 双生同体角色组：同组多个实体同时在场只计 1 人口（如前排丹恒·饮月 + 后排丹恒·腾荒）
+twin_unit_groups:
+  - ["丹恒·饮月", "丹恒·腾荒"]
+
+# 巡海游侠赋能排除角色列表（例如不死途本身不可再被选为巡海游侠赋能目标）
+ranger_excluded_roles:
+  - "不死途"
+
+# 梦境交织多选默认基础角色名单（运行时会额外合并佩戴梦境交织星徽的场上/备战席角色）
+dreamweave_default_roles:
+  - "黑天鹅"
+  - "长夜月"
+  - "花火"
+  - "大丽花"
+  - "黄泉"
+
+# 特殊机制角色元数据定义（供 Layer ② 通用机制包 TraitRegistry 驱动，消除代码内角色硬编码）
+role_traits:
+  "星神★阿哈":
+    canonical_id: "xsah"
+    aliases: ["阿哈", "xsah", "星神阿哈"]
+    keywords: ["阿哈"]
+    is_special_entity: true
+    protected_from_sell: true
+    bypass_star_roi: true
+    bypass_star_synthesis: true
+    non_star: true
+    exclude_from_team_stars: true
+    wildcard_synergy: "欢愉"
+    wildcard_bonus: 1
+    exclusive_items:
+      - "简易武装箱"
+      - "阿哈小道具"
+      - "阿哈·简易武装箱"
+      - "阿哈·拆装扳手"
+      - "阿哈·冶金炉"
+      - "阿哈·特权赋予卡"
+    default_tier: 4
+    tier_thresholds:
+      - min_stars: 18
+        tier: 7
+      - min_stars: 12
+        tier: 5
+  "丹恒·饮月":
+    aliases: ["丹恒饮月"]
+    keywords: ["丹恒·饮月", "丹恒饮月"]
+    twin_group_id: "danheng_twins"
+    preferred_row: "FRONT"
+    summons_twin: "丹恒·腾荒"
+    has_bond_modal_select: true
+    bond_interaction: "双龙吟"
+  "丹恒·腾荒":
+    aliases: ["丹恒腾荒"]
+    keywords: ["丹恒·腾荒", "丹恒腾荒"]
+    twin_group_id: "danheng_twins"
+    preferred_row: "BACK"
+    summoned_by: "丹恒·饮月"
+    has_bond_modal_select: true
+    bond_interaction: "双龙吟"
+  "不死途":
+    aliases: []
+    keywords: ["不死途"]
+    ranger_excluded: true
+    preferred_row: "BACK"
+    bond_interaction: "巡海游侠"
+  "白厄":
+    aliases: []
+    keywords: ["白厄"]
+    bond_interaction: "盗火行者"
+  "翡翠":
+    aliases: []
+    keywords: ["翡翠"]
+    preferred_row: "BACK"
+    bond_interaction: "黑市主理人"
+  "克拉拉":
+    aliases: []
+    keywords: ["克拉拉"]
+    bond_interaction: "机心巧匠"
+
+# 用户显式指定的特定高费辅助角色名单（默认空列表，仅对显式指定的角色启用高费辅助加成）
+high_cost_support_roles: []
+
+# 羁绊特殊商店/选择交互模式配置
+bond_special_interactions:
+  "巡海游侠":
+    interaction_mode: "TARGET_ALLY_UNIT"
+    shop_bonus_weight: 25.0
+    trigger_keywords:
+      - "巡海游侠"
+      - "任命"
+      - "不死途"
+  "梦境交织":
+    interaction_mode: "MODAL_SELECTION"
+    shop_bonus_weight: 25.0
+    trigger_keywords:
+      - "梦境交织"
+      - "共舞"
+      - "梦境"
+  "开拓银轨":
+    interaction_mode: "MODAL_SELECTION"
+    shop_bonus_weight: 25.0
+    trigger_keywords:
+      - "开拓银轨"
+      - "列车"
+      - "开拓商店"
+  "黑市主理人":
+    interaction_mode: "MODAL_SELECTION"
+    shop_bonus_weight: 15.0
+    trigger_keywords:
+      - "黑市"
+      - "翡翠"
+      - "典当"
+  "盗火行者":
+    interaction_mode: "TARGET_ALLY_UNIT"
+    shop_bonus_weight: 25.0
+    trigger_keywords:
+      - "盗火行者"
+      - "薪火"
+      - "白厄"
+  "欢愉":
+    interaction_mode: "NONE"
+    shop_bonus_weight: 20.0
+    trigger_keywords:
+      - "欢愉"
+      - "阿哈"
+      - "笑脸"
+  "幻月游戏":
+    interaction_mode: "NONE"
+    shop_bonus_weight: 20.0
+    trigger_keywords:
+      - "幻月游戏"
+      - "愿力"
+      - "晶矿"
+
+# 金币消费 × HP × 节点数 双通道随机意愿经济策略（仅限制刷新与商店买经验/刷店分流，不限制买牌）
+economy_policy:
+  default_min_spend_gold: 10
+  main_bond_urgency_bonus: 0.0
+  final_stage_code: "3-7"
+  exp_interest_buffer: 4
+  hp_tiers:
+    healthy_min: 50
+    warning_min: 30
+    danger_min: 16
+    critical_max: 15
+    roll_mult:
+      healthy: 1.00
+      warning: 1.15
+      danger: 1.35
+      critical: 1.50
+    roll_add:
+      healthy: 0.00
+      warning: 0.18
+      danger: 0.42
+      critical: 1.00
+    exp_mult:
+      healthy: 1.00
+      warning: 0.90
+      danger: 0.45
+      critical: 0.00
+  plane_multipliers:
+    "1":
+      roll: 0.70
+      exp: 0.95
+    "2":
+      roll: 1.00
+      exp: 1.15
+    "3":
+      roll: 1.20
+      exp: 1.00
+  pop_multipliers:
+    low_max_pop: 7
+    roll:
+      low: 0.45
+      lv8: 0.90
+      lv9: 1.20
+      lv10: 1.30
+    exp:
+      low: 1.35
+      lv8: 1.15
+      lv9: 0.65
+      lv10: 0.00
+  stage_node_bonuses:
+    encounter_roll_add: 0.10
+    boss_roll_add: 0.18
+    boss_low_hp_roll_add: 0.25
+    final_stage_roll_add: 1.20
+
+# B 类未完成阶段调度保留说明：stage_schedule.json 当前保留 supply_stages / boss_stages / encounter_stages
+stage_schedule_ref:
+  source_file: "stage_schedule.json"
+  active_sections: ["supply_stages"]
+  reserved_sections: ["boss_stages", "encounter_stages"]

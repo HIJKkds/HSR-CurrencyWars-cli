@@ -1,0 +1,652 @@
+# -*- coding: utf-8 -*-
+"""
+api/engine_service.py - 无 PyQt 依赖的对局引擎托管与实时画面服务
+
+整合了原有 PyQt 控制台的全部用户功能（自动对局、暂停/继续、单步执行、单步抓拍、
+本地图片测试、保存截图、战报 HTML/JSON 导出、阵容码编解码），同时严格保留前置游戏检测门禁。
+"""
+from __future__ import annotations
+
+from collections import deque
+from datetime import datetime
+import logging
+from pathlib import Path
+import threading
+import time
+from typing import Any, Deque, Dict, List, Optional, Tuple
+
+from api.event_bus import EventBus
+from api.game_detector import GameProcessDetector
+from api.schemas import (
+    ActiveBondItem,
+    EngineStatus,
+    LogEntry,
+    MatchState,
+    RosterUnit,
+)
+from api.season_service import SeasonDataService
+from core.settings import GLOBAL_SETTINGS
+from core.settings_adapter import SettingsAdapter
+
+logger = logging.getLogger("CurrencyWarAPI.Engine")
+
+
+class GameNotRunningError(RuntimeError):
+    """未检测到《崩坏：星穹铁道》窗口时抛出"""
+
+
+class EngineService:
+    """面向桌面端的纯 Python 引擎控制与状态聚合服务"""
+
+    def __init__(
+        self,
+        event_bus: EventBus,
+        game_detector: GameProcessDetector,
+        season_service: SeasonDataService,
+        settings_adapter: Optional[SettingsAdapter] = None,
+        project_root: Optional[Path] = None,
+    ) -> None:
+        self.project_root = (project_root or Path(__file__).resolve().parent.parent).resolve()
+        self.captures_dir = self.project_root / "captures"
+        self.event_bus = event_bus
+        self.game_detector = game_detector
+        self.season_service = season_service
+        self.settings_adapter = settings_adapter or SettingsAdapter(GLOBAL_SETTINGS)
+
+        self._lock = threading.RLock()
+        self._runner: Optional[Any] = None
+        self._engine_state: str = "idle"
+        self._engine_text: str = "待机"
+        self._dry_run: bool = False
+        self._match_state = MatchState()
+        self._logs: Deque[LogEntry] = deque(maxlen=400)
+        self._log_seq: int = 0
+        self._latest_preview_bytes: Optional[bytes] = None
+        self._latest_preview_ts: float = 0.0
+        self._char_index: Dict[str, Any] = {}
+        self._bond_index: Dict[str, Any] = {}
+        self._rebuild_season_index()
+
+        self.event_bus.add_hook("game.status", self._on_game_status_event)
+        self.add_log("服务已就绪，正在检测《崩坏：星穹铁道》窗口")
+
+    def _rebuild_season_index(self) -> None:
+        chars = self.season_service.load_characters()
+        bonds = self.season_service.load_bonds()
+        self._char_index = {c.name: c for c in chars}
+        self._bond_index = {b.name: b for b in bonds}
+
+    def _on_game_status_event(self, event: Dict[str, Any]) -> None:
+        data = event.get("data") or {}
+        detected = bool(data.get("detected"))
+        if detected:
+            self.add_log(str(data.get("message") or "已检测到《崩坏：星穹铁道》"), "success")
+        else:
+            if self._engine_state in ("running", "paused"):
+                self.add_log("游戏窗口已关闭或最小化，自动停止对局循环", "warning")
+                self.stop()
+            else:
+                self.add_log(str(data.get("message") or "未检测到《崩坏：星穹铁道》"), "info")
+        self.event_bus.publish("engine.status", self.get_engine_status().model_dump())
+
+    def add_log(self, message: str, level: str = "info") -> LogEntry:
+        clean_level = level if level in ("info", "success", "warning", "error") else "info"
+        with self._lock:
+            self._log_seq += 1
+            entry = LogEntry(
+                id=self._log_seq,
+                timestamp=datetime.now().strftime("%H:%M:%S"),
+                level=clean_level,  # type: ignore[arg-type]
+                message=str(message),
+            )
+            self._logs.appendleft(entry)
+        self.event_bus.publish("engine.log", entry.model_dump())
+        return entry
+
+    def get_logs(self, limit: int = 100) -> List[LogEntry]:
+        with self._lock:
+            return list(self._logs)[: max(1, min(400, limit))]
+
+    def get_engine_status(self) -> EngineStatus:
+        game = self.game_detector.latest
+        with self._lock:
+            can_start = bool(game.detected)
+            block_reason = None if can_start else game.message
+            return EngineStatus(
+                state=self._engine_state,  # type: ignore[arg-type]
+                text=self._engine_text,
+                dry_run=self._dry_run,
+                can_start=can_start,
+                block_reason=block_reason,
+            )
+
+    def get_match_state(self) -> MatchState:
+        with self._lock:
+            return self._match_state
+
+    def get_preview_bytes(self) -> Tuple[Optional[bytes], float]:
+        with self._lock:
+            if self._latest_preview_bytes is not None:
+                return self._latest_preview_bytes, self._latest_preview_ts
+        live_file = self.captures_dir / "live_preview.jpg"
+        if live_file.exists():
+            try:
+                return live_file.read_bytes(), live_file.stat().st_mtime
+            except Exception:
+                pass
+        return None, 0.0
+
+    def _require_game_running(self) -> None:
+        status = self.game_detector.detect(emit_if_changed=True)
+        if not status.detected:
+            raise GameNotRunningError(status.message or "未检测到《崩坏：星穹铁道》，请先启动游戏")
+
+    def start(self, dry_run: bool = False) -> EngineStatus:
+        self._require_game_running()
+
+        with self._lock:
+            if self._engine_state == "running":
+                return self.get_engine_status()
+            if self._engine_state == "paused" and self._runner is not None:
+                return self.resume()
+
+            try:
+                from core.state_machine.runner import CurrencyWarGameRunner
+            except Exception as e:
+                self._engine_state = "error"
+                self._engine_text = "引擎加载失败"
+                self.add_log(f"无法导入对局引擎: {e}", "error")
+                status = self.get_engine_status()
+                self.event_bus.publish("engine.status", status.model_dump())
+                raise RuntimeError(f"无法导入对局引擎: {e}") from e
+
+            try:
+                self._dry_run = bool(dry_run)
+                self._runner = CurrencyWarGameRunner(
+                    dry_run=self._dry_run,
+                    on_log=self._on_runner_log,
+                    on_preview=self._on_runner_preview,
+                    on_status_change=self._on_runner_status_change,
+                    on_state_change=self._on_runner_state_change,
+                )
+                self.settings_adapter.register_runner(self._runner)
+                if getattr(self._runner, "policy_engine", None) is not None:
+                    self.settings_adapter.register_policy_engine(self._runner.policy_engine)
+
+                self._runner.start()
+                self._engine_state = "running"
+                self._engine_text = "运行中"
+                self.add_log("已开始自动对局", "success")
+            except Exception as e:
+                self._runner = None
+                self._engine_state = "error"
+                self._engine_text = "启动失败"
+                self.add_log(f"启动对局失败: {e}", "error")
+                status = self.get_engine_status()
+                self.event_bus.publish("engine.status", status.model_dump())
+                raise
+
+        status = self.get_engine_status()
+        self.event_bus.publish("engine.status", status.model_dump())
+        return status
+
+    def pause(self) -> EngineStatus:
+        with self._lock:
+            if self._runner is not None and hasattr(self._runner, "pause"):
+                try:
+                    self._runner.pause()
+                except Exception as e:
+                    logger.warning("暂停引擎异常: %s", e)
+            if self._engine_state == "running":
+                self._engine_state = "paused"
+                self._engine_text = "已暂停"
+                self.add_log("已暂停运行", "warning")
+        status = self.get_engine_status()
+        self.event_bus.publish("engine.status", status.model_dump())
+        return status
+
+    def resume(self) -> EngineStatus:
+        self._require_game_running()
+        with self._lock:
+            if self._runner is not None and hasattr(self._runner, "resume"):
+                try:
+                    self._runner.resume()
+                except Exception as e:
+                    logger.warning("恢复引擎异常: %s", e)
+            if self._runner is not None:
+                self._engine_state = "running"
+                self._engine_text = "运行中"
+                self.add_log("已恢复运行", "success")
+        status = self.get_engine_status()
+        self.event_bus.publish("engine.status", status.model_dump())
+        return status
+
+    def stop(self) -> EngineStatus:
+        with self._lock:
+            runner = self._runner
+            self._runner = None
+            if runner is not None:
+                self.settings_adapter.unregister_runner(runner)
+                self.settings_adapter.unregister_policy_engine(getattr(runner, "policy_engine", None))
+                try:
+                    runner.stop()
+                except Exception as e:
+                    logger.warning("停止引擎异常: %s", e)
+            self._engine_state = "idle"
+            self._engine_text = "待机"
+            self.add_log("已停止运行", "info")
+        status = self.get_engine_status()
+        self.event_bus.publish("engine.status", status.model_dump())
+        return status
+
+    def emergency_abort(self) -> EngineStatus:
+        with self._lock:
+            runner = self._runner
+            self._runner = None
+            if runner is not None:
+                self.settings_adapter.unregister_runner(runner)
+                self.settings_adapter.unregister_policy_engine(getattr(runner, "policy_engine", None))
+                try:
+                    if hasattr(runner, "executor") and runner.executor:
+                        runner.executor.abort_all()
+                except Exception:
+                    pass
+                try:
+                    runner.stop()
+                except Exception:
+                    pass
+            self._engine_state = "aborted"
+            self._engine_text = "已紧急停止"
+            self.add_log("已触发紧急停止 (Shift+Esc)", "error")
+        status = self.get_engine_status()
+        self.event_bus.publish("engine.status", status.model_dump())
+        return status
+
+    def step_once(self) -> Dict[str, Any]:
+        """执行单步识别与决策（需游戏已启动）"""
+        self._require_game_running()
+        with self._lock:
+            runner = self._runner
+        if runner is not None and hasattr(runner, "step_once"):
+            res = runner.step_once()
+            self.add_log("已完成一次单步执行", "success")
+            return {"ok": True, "result": str(res) if res is not None else "ok"}
+        return self.capture_once()
+
+    def capture_once(self) -> Dict[str, Any]:
+        """对当前游戏窗口执行一次截图与识别测试（需游戏已启动）"""
+        self._require_game_running()
+        try:
+            import cv2
+            from core.infra.capture import get_shared_capture
+            from core.perception.recognizer import LiveGameRecognizer
+        except Exception as e:
+            self.add_log(f"识别模块暂不可用: {e}", "error")
+            raise RuntimeError(f"识别模块暂不可用: {e}") from e
+
+        cap = get_shared_capture()
+        frame = None
+        if hasattr(cap, "capture_single_frame"):
+            frame = cap.capture_single_frame()
+        if frame is None:
+            started_here = False
+            if not getattr(cap, "is_running", False):
+                cap.start()
+                started_here = True
+            try:
+                frame = cap.get_latest_frame(timeout=2.0)
+            finally:
+                if started_here:
+                    cap.stop()
+        if frame is None:
+            self.add_log("未能捕获游戏画面，请确认游戏未最小化", "warning")
+            raise RuntimeError("未能捕获游戏画面，请确认游戏未最小化")
+
+        recognizer = LiveGameRecognizer()
+        report = self._run_recognizer(recognizer, frame)
+        self._update_preview_from_frame(frame, cv2)
+        self._apply_recognition_report(report)
+        self.add_log("单步截图识别完成", "success")
+        return {"ok": True, "summary": report if isinstance(report, dict) else {}}
+
+    def save_snapshot(self) -> Dict[str, Any]:
+        """将当前最新画面保存到 captures/snapshots/ 目录"""
+        raw, _ts = self.get_preview_bytes()
+        if not raw:
+            raise RuntimeError("当前暂无可保存的画面，请先执行一次截图识别")
+        snap_dir = self.captures_dir / "snapshots"
+        snap_dir.mkdir(parents=True, exist_ok=True)
+        fname = f"snap_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg"
+        target = snap_dir / fname
+        target.write_bytes(raw)
+        self.add_log(f"截图已保存: {fname}", "success")
+        return {"path": str(target), "filename": fname}
+
+    def test_local_image(self, image_path: str) -> Dict[str, Any]:
+        p = Path(image_path)
+        if not p.exists() or not p.is_file():
+            raise FileNotFoundError(f"找不到图片文件: {image_path}")
+        return self.test_image_bytes(p.read_bytes(), p.name)
+
+    def test_image_bytes(self, raw_bytes: bytes, filename: str = "upload.png") -> Dict[str, Any]:
+        """离线测试上传图片（无需启动游戏）"""
+        if not raw_bytes:
+            raise ValueError("图片内容为空")
+        try:
+            import cv2
+            import numpy as np
+            from core.perception.recognizer import LiveGameRecognizer
+        except Exception as e:
+            raise RuntimeError(f"识别模块暂不可用: {e}") from e
+
+        buf = np.frombuffer(raw_bytes, dtype=np.uint8)
+        frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        if frame is None:
+            raise ValueError("图片解码失败")
+        recognizer = LiveGameRecognizer()
+        report = self._run_recognizer(recognizer, frame)
+        self._update_preview_from_frame(frame, cv2)
+        self._apply_recognition_report(report)
+        self.add_log(f"本地图片识别完成: {filename}", "success")
+        return {"ok": True, "file": filename}
+
+    @staticmethod
+    def _run_recognizer(recognizer: Any, frame: Any) -> Any:
+        if hasattr(recognizer, "process_and_identify"):
+            return recognizer.process_and_identify(frame)
+        if hasattr(recognizer, "recognize_frame"):
+            return recognizer.recognize_frame(frame)
+        return {}
+
+    def export_report(self, fmt: str = "both") -> Dict[str, Any]:
+        """导出对局战报 (html / json / both)"""
+        self.captures_dir.mkdir(parents=True, exist_ok=True)
+        report_html = self.captures_dir / "combat_report.html"
+        report_json = self.captures_dir / "combat_report.json"
+        try:
+            from core.telemetry.combat_analytics import CombatTelemetryCollector
+            from core.telemetry.report_exporter import ReportExporter
+
+            telemetry = None
+            with self._lock:
+                if self._runner is not None:
+                    telemetry = getattr(self._runner, "telemetry", None)
+            if telemetry is None:
+                telemetry = CombatTelemetryCollector()
+            exporter = ReportExporter(telemetry=telemetry)
+            if fmt in ("html", "both") and hasattr(exporter, "export_html"):
+                exporter.export_html(report_html)
+            if fmt in ("json", "both") and hasattr(exporter, "export_json"):
+                exporter.export_json(report_json)
+        except Exception as e:
+            logger.warning("导出战报异常: %s", e)
+
+        self.add_log(f"战报导出完成 ({fmt.upper()})", "success")
+        return {
+            "html_path": str(report_html),
+            "json_path": str(report_json),
+            "exists": report_html.exists() or report_json.exists(),
+        }
+
+    def encode_lineup(self, heroes: Optional[List[str]] = None) -> Dict[str, Any]:
+        target_heroes = heroes if heroes is not None else [u.name for u in self._match_state.field_units]
+        try:
+            from core.season.lineup_codec import LineupCodec
+
+            code = LineupCodec.encode({"season": "season_2", "heroes": target_heroes})
+            return {"code": code, "heroes": target_heroes}
+        except Exception:
+            import base64
+            import json
+
+            raw = json.dumps({"season": "season_2", "heroes": target_heroes}, ensure_ascii=False).encode("utf-8")
+            code = "S2_" + base64.urlsafe_b64encode(raw).decode("ascii")
+            return {"code": code, "heroes": target_heroes}
+
+    def decode_lineup(self, code: str) -> Dict[str, Any]:
+        clean = str(code or "").strip()
+        if not clean:
+            raise ValueError("阵容码不能为空")
+        try:
+            from core.season.lineup_codec import LineupCodec
+
+            decoded = LineupCodec.decode(clean)
+            return {"valid": True, "data": decoded}
+        except Exception:
+            import base64
+            import json
+
+            body = clean[3:] if clean.startswith("S2_") else clean
+            parsed = json.loads(base64.urlsafe_b64decode(body.encode("ascii")).decode("utf-8"))
+            return {"valid": True, "data": parsed}
+
+    # ------------------------------------------------------------------
+    # 引擎回调适配（兼容 CurrencyWarGameRunner 真实字段名）
+    # ------------------------------------------------------------------
+    def _on_runner_log(self, msg: str) -> None:
+        text = str(msg)
+        level = "info"
+        if any(k in text for k in ("错误", "失败", "异常")):
+            level = "error"
+        elif "警告" in text:
+            level = "warning"
+        elif any(k in text for k in ("成功", "完成")):
+            level = "success"
+        self.add_log(text, level)
+
+    def _on_runner_preview(self, path: str, _report: Dict[str, Any]) -> None:
+        p = Path(path)
+        if p.exists():
+            try:
+                data = p.read_bytes()
+                with self._lock:
+                    self._latest_preview_bytes = data
+                    self._latest_preview_ts = time.time()
+                self.event_bus.publish("engine.frame", {"ts": self._latest_preview_ts})
+            except Exception:
+                pass
+
+    def _on_runner_status_change(self, status_dict: Dict[str, Any]) -> None:
+        if isinstance(status_dict, dict):
+            parts = []
+            if status_dict.get("last_action_desc"):
+                parts.append(str(status_dict["last_action_desc"]).strip())
+            elif status_dict.get("text"):
+                parts.append(str(status_dict["text"]).strip())
+            elif status_dict.get("current_state"):
+                parts.append(str(status_dict["current_state"]).strip())
+            if status_dict.get("main_bond"):
+                parts.append(f"主羁绊：{status_dict['main_bond']}")
+            action = " · ".join(p for p in parts if p)
+            if action:
+                with self._lock:
+                    self._match_state.action_hint = action
+                    if status_dict.get("gold") is not None:
+                        self._match_state.gold = int(status_dict["gold"])
+                        self._match_state.interest = min(5, max(0, self._match_state.gold // 10))
+                    self._match_state.updated_at = time.time()
+                self.event_bus.publish("engine.state", self._match_state.model_dump())
+
+    def _on_runner_state_change(self, state_str: str) -> None:
+        with self._lock:
+            gold = self._match_state.gold
+            hp = self._match_state.hp
+            stage = self._match_state.stage
+            level = self._match_state.level
+            round_num = self._match_state.round
+            streak = self._match_state.streak
+            field_units: List[RosterUnit] = []
+            bench_units: List[RosterUnit] = []
+
+            try:
+                from core.state_machine.match_state import GLOBAL_MATCH_STATE as gms
+
+                if getattr(gms, "stage", None):
+                    stage = str(gms.stage)
+                if getattr(gms, "hp", None) is not None:
+                    hp = int(gms.hp)
+                if getattr(gms, "round_num", None) is not None:
+                    round_num = int(gms.round_num)
+            except Exception:
+                pass
+
+            runner = self._runner
+            ledger = getattr(runner, "board_ledger", None) if runner is not None else None
+            if ledger is not None:
+                raw_gold = getattr(ledger, "current_gold", getattr(ledger, "gold", gold))
+                gold = int(raw_gold if raw_gold is not None else gold)
+                raw_pop = getattr(ledger, "current_pop", getattr(ledger, "level", level))
+                level = int(raw_pop if raw_pop is not None else level)
+                raw_streak = getattr(ledger, "streak", getattr(ledger, "win_streak", streak))
+                streak = int(raw_streak if raw_streak is not None else 0)
+                if not stage:
+                    stage = str(getattr(ledger, "current_stage", "") or "")
+                raw_field = getattr(ledger, "field_slots", None)
+                if raw_field is None:
+                    raw_field = getattr(ledger, "field_units", [])
+                raw_bench = getattr(ledger, "bench_slots", None)
+                if raw_bench is None:
+                    raw_bench = getattr(ledger, "bench_units", [])
+                field_units = self._extract_units(raw_field, "board")
+                bench_units = self._extract_units(raw_bench, "bench")
+
+            active_bonds = self._compute_active_bonds(field_units)
+            interest = min(5, max(0, gold // 10))
+            history = list(self._match_state.gold_history)
+            if stage and (not history or history[-1].get("stage") != stage or history[-1].get("gold") != gold):
+                history.append({"stage": stage, "gold": gold})
+                history = history[-20:]
+
+            self._match_state = MatchState(
+                stage=stage,
+                phase=str(state_str or ""),
+                round=round_num,
+                gold=gold,
+                interest=interest,
+                hp=hp,
+                streak=streak,
+                level=level,
+                board_count=len(field_units),
+                board_cap=max(level, len(field_units)),
+                bench_count=len(bench_units),
+                bench_cap=9,
+                action_hint=self._match_state.action_hint,
+                field_units=field_units,
+                bench_units=bench_units,
+                active_bonds=active_bonds,
+                shop_slots=self._match_state.shop_slots,
+                shop_highlights=self._match_state.shop_highlights,
+                gold_history=history,
+                updated_at=time.time(),
+            )
+            payload = self._match_state.model_dump()
+
+        self.event_bus.publish("engine.state", payload)
+        self.event_bus.publish("hud.sync", payload)
+
+    def _extract_units(self, raw_units: Any, zone: str) -> List[RosterUnit]:
+        out: List[RosterUnit] = []
+        iterable = raw_units.values() if isinstance(raw_units, dict) else (raw_units or [])
+        for idx, u in enumerate(iterable):
+            if hasattr(u, "is_occupied") and not getattr(u, "is_occupied", True):
+                continue
+            name = ""
+            star = 1
+            items: List[str] = []
+            if isinstance(u, dict):
+                name = str(u.get("name") or u.get("role_name") or "").strip()
+                star = int(u.get("star") or 1)
+                items = [str(i) for i in (u.get("items") or u.get("equipment") or [])]
+            else:
+                name = str(getattr(u, "name", "") or getattr(u, "role_name", "")).strip()
+                star = int(getattr(u, "star", 1) or 1)
+                items = [str(i) for i in (getattr(u, "items", None) or getattr(u, "equipment", None) or [])]
+            if not name or name == "empty":
+                continue
+            meta = self._char_index.get(name)
+            cost = meta.cost if meta else 1
+            costs = list(meta.costs) if meta else [cost]
+            star_label = "★" * max(1, min(4, star))
+            if "阿哈" in name:
+                star_label = f"位阶 {cost}"
+            out.append(
+                RosterUnit(
+                    id=f"{zone}-{idx}-{name}",
+                    name=name,
+                    cost=cost,
+                    costs=costs,
+                    star=star,
+                    star_label=star_label,
+                    zone=zone,  # type: ignore[arg-type]
+                    position=meta.position if meta else "",
+                    items=items,
+                )
+            )
+        return out
+
+    def _compute_active_bonds(self, field_units: List[RosterUnit]) -> List[ActiveBondItem]:
+        seen_names = set()
+        counts: Dict[str, int] = {}
+        for u in field_units:
+            if u.name in seen_names:
+                continue
+            seen_names.add(u.name)
+            meta = self._char_index.get(u.name)
+            if not meta:
+                continue
+            for b in meta.multi_bonds:
+                counts[b] = counts.get(b, 0) + 1
+            if meta.single_bond:
+                counts[meta.single_bond] = counts.get(meta.single_bond, 0) + 1
+
+        active: List[ActiveBondItem] = []
+        for bname, cnt in counts.items():
+            bmeta = self._bond_index.get(bname)
+            thresholds = list(bmeta.thresholds) if bmeta else []
+            active_tier = 0
+            next_tier = thresholds[0] if thresholds else cnt
+            for t in thresholds:
+                if cnt >= t:
+                    active_tier = t
+                elif cnt < t:
+                    next_tier = t
+                    break
+            if active_tier > 0:
+                if cnt >= (thresholds[-1] if thresholds else cnt):
+                    next_tier = thresholds[-1] if thresholds else cnt
+                active.append(
+                    ActiveBondItem(
+                        id=bmeta.id if bmeta else bname,
+                        name=bname,
+                        count=cnt,
+                        active_tier=active_tier,
+                        next_tier=next_tier,
+                        thresholds=thresholds,
+                        is_single=bool(bmeta.is_single) if bmeta else False,
+                    )
+                )
+        active.sort(key=lambda x: (x.is_single, -x.count, x.name))
+        return active
+
+    def _update_preview_from_frame(self, frame: Any, cv2_mod: Any) -> None:
+        ok, buf = cv2_mod.imencode(".jpg", frame, [int(cv2_mod.IMWRITE_JPEG_QUALITY), 85])
+        if ok:
+            with self._lock:
+                self._latest_preview_bytes = bytes(buf)
+                self._latest_preview_ts = time.time()
+            self.event_bus.publish("engine.frame", {"ts": self._latest_preview_ts})
+
+    def _apply_recognition_report(self, report: Any) -> None:
+        if not isinstance(report, dict):
+            return
+        with self._lock:
+            if "gold" in report and report["gold"] is not None:
+                self._match_state.gold = int(report["gold"])
+                self._match_state.interest = min(5, max(0, self._match_state.gold // 10))
+            if "hp" in report and report["hp"] is not None:
+                self._match_state.hp = int(report["hp"])
+            if "stage" in report and report["stage"]:
+                self._match_state.stage = str(report["stage"])
+            self._match_state.updated_at = time.time()
+            payload = self._match_state.model_dump()
+        self.event_bus.publish("engine.state", payload)

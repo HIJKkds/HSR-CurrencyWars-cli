@@ -1,0 +1,1333 @@
+[
+  {
+    "name": "星神★阿哈",
+    "raw_name": "星神★阿哈",
+    "season_tab": "入画奇航",
+    "cost": [
+      4,
+      5,
+      7
+    ],
+    "costs": [
+      4,
+      5,
+      7
+    ],
+    "position": "前排",
+    "bonds": [
+      "欢愉",
+      "幻乐之主"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/6b/fwqzg2ervaee095z8k94oxc673cygq6.png/60px-%E6%98%9F%E7%A5%9E%E2%98%85%E9%98%BF%E5%93%88.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%98%9F%E7%A5%9E%E2%98%85%E9%98%BF%E5%93%88#入画奇航"
+  },
+  {
+    "name": "克拉拉",
+    "raw_name": "克拉拉",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "前后排",
+    "bonds": [
+      "星间旅人",
+      "反击",
+      "机心巧匠"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/5/55/57uq8vc3fvs2m34t6ha06rf03343rzn.png/60px-%E5%85%8B%E6%8B%89%E6%8B%89.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%85%8B%E6%8B%89%E6%8B%89#入画奇航"
+  },
+  {
+    "name": "雪衣",
+    "raw_name": "雪衣",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "前排",
+    "bonds": [
+      "仙舟舰队",
+      "击破"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/3/3e/hybs1m6az92iylukqp98bhmwzwdmkru.png/60px-%E9%9B%AA%E8%A1%A3.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%9B%AA%E8%A1%A3#入画奇航"
+  },
+  {
+    "name": "帕姆王",
+    "raw_name": "帕姆王",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "后排",
+    "bonds": [
+      "开拓银轨"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/97/7e3moee8l9aifnw2n5ophpwi8sjy08a.png/60px-%E5%90%88%E9%87%91%E6%9C%BA%E9%93%A0%E2%80%A2%E5%B8%95%E5%A7%86%E7%8E%8B.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%B8%95%E5%A7%86%E7%8E%8B#入画奇航"
+  },
+  {
+    "name": "不死途",
+    "raw_name": "不死途",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "后排",
+    "bonds": [
+      "幻月游戏",
+      "追击",
+      "巡海游侠"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.2",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/04/oha65dklgc3lfjlmazp0t5la8bdkqll.png/60px-%E4%B8%8D%E6%AD%BB%E9%80%94.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E4%B8%8D%E6%AD%BB%E9%80%94#入画奇航"
+  },
+  {
+    "name": "卡芙卡",
+    "raw_name": "卡芙卡",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "前排",
+    "bonds": [
+      "星核猎手",
+      "持续伤害"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fe/dohx45e24wwx133a7ys68qtz1hy0mav.png/60px-%E5%8D%A1%E8%8A%99%E5%8D%A1.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%8D%A1%E8%8A%99%E5%8D%A1#入画奇航"
+  },
+  {
+    "name": "翡翠",
+    "raw_name": "翡翠",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "后排",
+    "bonds": [
+      "千星商会",
+      "群攻",
+      "黑市主理人"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/ec/4er3t2hcgkmytigzjj4ralmhbn0gwf6.png/60px-%E7%BF%A1%E7%BF%A0.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%BF%A1%E7%BF%A0#入画奇航"
+  },
+  {
+    "name": "白厄",
+    "raw_name": "白厄",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "前后排",
+    "bonds": [
+      "黄金大饭店",
+      "盗火行者"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/0f/71ifmfc3f77xp5mrsnww56mto2ul2qz.png/60px-%E7%99%BD%E5%8E%84.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%99%BD%E5%8E%84#入画奇航"
+  },
+  {
+    "name": "丹恒·饮月",
+    "raw_name": "丹恒•饮月",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "前排",
+    "bonds": [
+      "开拓银轨",
+      "云上五骁",
+      "双龙吟"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/5/5e/hdu1w3gwyaqtfi8ztdu3f13kjfta8rh.png/60px-%E4%B8%B9%E6%81%92%E2%80%A2%E9%A5%AE%E6%9C%88.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E4%B8%B9%E6%81%92%E2%80%A2%E9%A5%AE%E6%9C%88#入画奇航"
+  },
+  {
+    "name": "阿格莱雅",
+    "raw_name": "阿格莱雅",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "前排",
+    "bonds": [
+      "奇兽花园",
+      "连击"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/b/b3/js5tt9qxs66y1o04vi921zmgsrt54le.png/60px-%E9%98%BF%E6%A0%BC%E8%8E%B1%E9%9B%85.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%98%BF%E6%A0%BC%E8%8E%B1%E9%9B%85#入画奇航"
+  },
+  {
+    "name": "丹恒·腾荒",
+    "raw_name": "丹恒•腾荒",
+    "season_tab": "入画奇航",
+    "cost": 5,
+    "costs": [
+      5
+    ],
+    "position": "后排",
+    "bonds": [
+      "双龙吟"
+    ],
+    "tags": [
+      "护盾"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/2/28/96lbtozg3f95jcjz3w3hrgmqdnq709k.png/60px-%E4%B8%B9%E6%81%92%E2%80%A2%E8%85%BE%E8%8D%92.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E4%B8%B9%E6%81%92%E2%80%A2%E8%85%BE%E8%8D%92#入画奇航"
+  },
+  {
+    "name": "希露瓦",
+    "raw_name": "希露瓦",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前排",
+    "bonds": [
+      "少女乐队",
+      "持续伤害"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/19/algq66demezhksajce9t8s6df8f6qv0.png/60px-%E5%B8%8C%E9%9C%B2%E7%93%A6.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%B8%8C%E9%9C%B2%E7%93%A6#入画奇航"
+  },
+  {
+    "name": "寒鸦",
+    "raw_name": "寒鸦",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "后排",
+    "bonds": [
+      "仙舟舰队",
+      "连击"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/2/2a/4wcmkrfx62ngkpa260kjr20dtjk7ctp.png/60px-%E5%AF%92%E9%B8%A6.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%AF%92%E9%B8%A6#入画奇航"
+  },
+  {
+    "name": "砂金·戏浪",
+    "raw_name": "砂金•戏浪",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前排",
+    "bonds": [
+      "千星商会",
+      "欢愉"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/07/quknrfe0iulxo8afzurl706gb7xz00t.png/60px-%E7%A0%82%E9%87%91%E2%80%A2%E6%88%8F%E6%B5%AA.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%A0%82%E9%87%91%E2%80%A2%E6%88%8F%E6%B5%AA#入画奇航"
+  },
+  {
+    "name": "千冶·刃",
+    "raw_name": "千冶•刃",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前后排",
+    "bonds": [
+      "幻月游戏",
+      "星核猎手",
+      "群攻"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "4.4",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/6d/fmmvaxj6k2orw5zbw9y3ur7z6b7cdag.png/60px-%E5%8D%83%E5%86%B6%E2%80%A2%E5%88%83.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%8D%83%E5%86%B6%E2%80%A2%E5%88%83#入画奇航"
+  },
+  {
+    "name": "姬子·启行",
+    "raw_name": "姬子•启行",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前排",
+    "bonds": [
+      "开拓银轨",
+      "能量"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.4",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/f6/278wmo88o0zladn1dp24v36dmrzxyy3.png/60px-%E5%A7%AC%E5%AD%90%E2%80%A2%E5%90%AF%E8%A1%8C.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%A7%AC%E5%AD%90%E2%80%A2%E5%90%AF%E8%A1%8C#入画奇航"
+  },
+  {
+    "name": "缇宝",
+    "raw_name": "缇宝",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前后排",
+    "bonds": [
+      "小小巨人",
+      "追击"
+    ],
+    "tags": [
+      "辅助",
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/16/s15opurtx1s67wf670orxm0ysqnr7nk.png/60px-%E7%BC%87%E5%AE%9D.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%BC%87%E5%AE%9D#入画奇航"
+  },
+  {
+    "name": "昔涟",
+    "raw_name": "昔涟",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前排",
+    "bonds": [
+      "黄金大饭店",
+      "召唤"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/ed/ctq3torprjw781nkmgoxshovz2wl1dw.png/60px-%E6%98%94%E6%B6%9F.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%98%94%E6%B6%9F#入画奇航"
+  },
+  {
+    "name": "藿藿",
+    "raw_name": "藿藿",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "后排",
+    "bonds": [
+      "小小巨人",
+      "能量",
+      "治疗"
+    ],
+    "tags": [
+      "治疗",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/18/mxyemxhumdaxh5fwuyhhxuvckpujai0.png/60px-%E8%97%BF%E8%97%BF.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E8%97%BF%E8%97%BF#入画奇航"
+  },
+  {
+    "name": "风堇",
+    "raw_name": "风堇",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前后排",
+    "bonds": [
+      "奇兽花园",
+      "召唤",
+      "治疗"
+    ],
+    "tags": [
+      "治疗",
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fe/btad3oegk6v46b3xswvvtl370ib8zbm.png/60px-%E9%A3%8E%E5%A0%87.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%A3%8E%E5%A0%87#入画奇航"
+  },
+  {
+    "name": "砂金",
+    "raw_name": "砂金",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前后排",
+    "bonds": [
+      "星间旅人",
+      "追击",
+      "守护"
+    ],
+    "tags": [
+      "护盾",
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/8/81/b88dlc8dr8gocikr1x7gpfke3m2n0q0.png/60px-%E7%A0%82%E9%87%91.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%A0%82%E9%87%91#入画奇航"
+  },
+  {
+    "name": "刃",
+    "raw_name": "刃",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前后排",
+    "bonds": [
+      "云上五骁",
+      "反击"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/4/4c/h32p7jlxyi00coj1ya4so5ggjbw1g8w.png/60px-%E5%88%83.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%88%83#入画奇航"
+  },
+  {
+    "name": "黄泉",
+    "raw_name": "黄泉",
+    "season_tab": "入画奇航",
+    "cost": 4,
+    "costs": [
+      4
+    ],
+    "position": "前排",
+    "bonds": [
+      "梦境交织",
+      "群攻"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e8/7s1eiyi9q7kjk4ow4wcov33bjiokhwx.png/60px-%E9%BB%84%E6%B3%89.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%BB%84%E6%B3%89#入画奇航"
+  },
+  {
+    "name": "开拓者·欢愉",
+    "raw_name": "开拓者•欢愉",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前后排",
+    "bonds": [
+      "开拓银轨",
+      "星核猎手",
+      "能量"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "4.2",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/4/4e/cnwu48rzpxpy1qk7qytj1j0na5xyyrs.png/60px-%E5%BC%80%E6%8B%93%E8%80%85%E2%80%A2%E6%AC%A2%E6%84%89.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%BC%80%E6%8B%93%E8%80%85%E2%80%A2%E6%AC%A2%E6%84%89#入画奇航"
+  },
+  {
+    "name": "银狼LV.999",
+    "raw_name": "银狼LV.999",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前排",
+    "bonds": [
+      "幻月游戏",
+      "星核猎手",
+      "欢愉"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.2",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e5/f70nc18yogu7nw1v4xrmgrc3b5t801j.png/60px-%E9%93%B6%E7%8B%BCLV.999.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%93%B6%E7%8B%BCLV.999#入画奇航"
+  },
+  {
+    "name": "大丽花",
+    "raw_name": "大丽花",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前后排",
+    "bonds": [
+      "梦境交织",
+      "击破"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.0",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/1c/nxx3bwgqdwdsp7k9dj0z5jxumr8a32h.png/60px-%E5%A4%A7%E4%B8%BD%E8%8A%B1.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%A4%A7%E4%B8%BD%E8%8A%B1#入画奇航"
+  },
+  {
+    "name": "爻光",
+    "raw_name": "爻光",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "后排",
+    "bonds": [
+      "千星商会",
+      "欢愉"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "4.0",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/dd/g9zc7p0op80hxgy12p7pgbot8wof7bt.png/60px-%E7%88%BB%E5%85%89.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%88%BB%E5%85%89#入画奇航"
+  },
+  {
+    "name": "遐蝶",
+    "raw_name": "遐蝶",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前后排",
+    "bonds": [
+      "黄金大饭店",
+      "召唤"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/8/81/johi69tjqhfyngs4cfkfsu2w8bomyiy.png/60px-%E9%81%90%E8%9D%B6.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%81%90%E8%9D%B6#入画奇航"
+  },
+  {
+    "name": "符玄",
+    "raw_name": "符玄",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "后排",
+    "bonds": [
+      "小小巨人",
+      "反击",
+      "守护"
+    ],
+    "tags": [
+      "治疗",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/93/l8whdjtp13zqrhep2pfc4ale839tahz.png/60px-%E7%AC%A6%E7%8E%84.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%AC%A6%E7%8E%84#入画奇航"
+  },
+  {
+    "name": "乱破",
+    "raw_name": "乱破",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "后排",
+    "bonds": [
+      "少女乐队",
+      "击破"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/0d/3wrmrv02fzul9srx9ft5r4ytbzh02ip.png/60px-%E4%B9%B1%E7%A0%B4.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E4%B9%B1%E7%A0%B4#入画奇航"
+  },
+  {
+    "name": "镜流",
+    "raw_name": "镜流",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前后排",
+    "bonds": [
+      "云上五骁",
+      "连击"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/4/4f/eroepj7blbgn986vxmq6yupvn8wwgho.png/60px-%E9%95%9C%E6%B5%81.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%95%9C%E6%B5%81#入画奇航"
+  },
+  {
+    "name": "椒丘",
+    "raw_name": "椒丘",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前排",
+    "bonds": [
+      "仙舟舰队",
+      "持续伤害"
+    ],
+    "tags": [
+      "辅助",
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e0/qaochn30qkct2gzvcop1l7galoy9d63.png/60px-%E6%A4%92%E4%B8%98.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%A4%92%E4%B8%98#入画奇航"
+  },
+  {
+    "name": "飞霄",
+    "raw_name": "飞霄",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前排",
+    "bonds": [
+      "仙舟舰队",
+      "追击"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/df/iq1o5mvremm66200xe7a5klm5lb1vc4.png/60px-%E9%A3%9E%E9%9C%84.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%A3%9E%E9%9C%84#入画奇航"
+  },
+  {
+    "name": "赛飞儿",
+    "raw_name": "赛飞儿",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "后排",
+    "bonds": [
+      "奇兽花园",
+      "群攻"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e2/2b5rj10j02j58py04b3c4eegkmphntz.png/60px-%E8%B5%9B%E9%A3%9E%E5%84%BF.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E8%B5%9B%E9%A3%9E%E5%84%BF#入画奇航"
+  },
+  {
+    "name": "罗刹",
+    "raw_name": "罗刹",
+    "season_tab": "入画奇航",
+    "cost": 3,
+    "costs": [
+      3
+    ],
+    "position": "前后排",
+    "bonds": [
+      "星间旅人",
+      "治疗"
+    ],
+    "tags": [
+      "治疗",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/2/25/mk44uvm6gfnven3tuq7rlzm5oz7acvw.png/60px-%E7%BD%97%E5%88%B9.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%BD%97%E5%88%B9#入画奇航"
+  },
+  {
+    "name": "知更鸟·晴歌",
+    "raw_name": "知更鸟•晴歌",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前后排",
+    "bonds": [
+      "千星商会",
+      "召唤",
+      "能量"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/f/fa/jhnblbtuxw94nitgbzj7h2ugsbofuh6.png/60px-%E7%9F%A5%E6%9B%B4%E9%B8%9F%E2%80%A2%E6%99%B4%E6%AD%8C.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%9F%A5%E6%9B%B4%E9%B8%9F%E2%80%A2%E6%99%B4%E6%AD%8C#入画奇航"
+  },
+  {
+    "name": "白露",
+    "raw_name": "白露",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "后排",
+    "bonds": [
+      "云上五骁",
+      "连击",
+      "治疗"
+    ],
+    "tags": [
+      "治疗"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e9/8o1y9m2cxem13m623px85i0kpcec8f5.png/60px-%E7%99%BD%E9%9C%B2.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%99%BD%E9%9C%B2#入画奇航"
+  },
+  {
+    "name": "绯英",
+    "raw_name": "绯英",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前后排",
+    "bonds": [
+      "幻月游戏",
+      "能量"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.2",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/eb/cxbonjd73t3awbiv7w19iyztg8nim9k.png/60px-%E7%BB%AF%E8%8B%B1.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%BB%AF%E8%8B%B1#入画奇航"
+  },
+  {
+    "name": "花火",
+    "raw_name": "花火",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前排",
+    "bonds": [
+      "小小巨人",
+      "梦境交织",
+      "欢愉"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/9/90/jf5yte1ote51iepifi8i75wifww5ybe.png/60px-%E8%8A%B1%E7%81%AB.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E8%8A%B1%E7%81%AB#入画奇航"
+  },
+  {
+    "name": "流萤",
+    "raw_name": "流萤",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前排",
+    "bonds": [
+      "星核猎手",
+      "击破"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/6e/loo8cnidyavnbgut84xmcgth6vdl5a0.png/60px-%E6%B5%81%E8%90%A4.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%B5%81%E8%90%A4#入画奇航"
+  },
+  {
+    "name": "海瑟音",
+    "raw_name": "海瑟音",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前后排",
+    "bonds": [
+      "奇兽花园",
+      "持续伤害"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/5/54/mukowg0x3h5ctho5ds5mmby4msrrhhf.png/60px-%E6%B5%B7%E7%91%9F%E9%9F%B3.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%B5%B7%E7%91%9F%E9%9F%B3#入画奇航"
+  },
+  {
+    "name": "万敌",
+    "raw_name": "万敌",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前后排",
+    "bonds": [
+      "奇兽花园",
+      "黄金大饭店",
+      "反击"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d9/0dyo0uk3edcfpjbz82qbwep032ge0m4.png/60px-%E4%B8%87%E6%95%8C.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E4%B8%87%E6%95%8C#入画奇航"
+  },
+  {
+    "name": "知更鸟",
+    "raw_name": "知更鸟",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前排",
+    "bonds": [
+      "少女乐队",
+      "追击"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/4/45/mcybqtbsmow098ik7nu1dq1jmef7bmc.png/60px-%E7%9F%A5%E6%9B%B4%E9%B8%9F.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%9F%A5%E6%9B%B4%E9%B8%9F#入画奇航"
+  },
+  {
+    "name": "星期日",
+    "raw_name": "星期日",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前后排",
+    "bonds": [
+      "幻月游戏",
+      "开拓银轨",
+      "连击"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/8/8d/65lqy256fqzq7jiaznl1bys2ito0oez.png/60px-%E6%98%9F%E6%9C%9F%E6%97%A5.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%98%9F%E6%9C%9F%E6%97%A5#入画奇航"
+  },
+  {
+    "name": "云璃",
+    "raw_name": "云璃",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前后排",
+    "bonds": [
+      "仙舟舰队",
+      "反击"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/d9/q1kzn8lehteph6x95tlyzjzf9re3ek8.png/60px-%E4%BA%91%E7%92%83.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E4%BA%91%E7%92%83#入画奇航"
+  },
+  {
+    "name": "娜塔莎",
+    "raw_name": "娜塔莎",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "后排",
+    "bonds": [
+      "星间旅人",
+      "持续伤害",
+      "治疗"
+    ],
+    "tags": [
+      "治疗",
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/c/c7/3hdrg1xfrx3rn18f1ynh6rxha3smmyc.png/60px-%E5%A8%9C%E5%A1%94%E8%8E%8E.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%A8%9C%E5%A1%94%E8%8E%8E#入画奇航"
+  },
+  {
+    "name": "大黑塔",
+    "raw_name": "大黑塔",
+    "season_tab": "入画奇航",
+    "cost": 2,
+    "costs": [
+      2
+    ],
+    "position": "前排",
+    "bonds": [
+      "星间旅人",
+      "群攻"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/0/0f/k7y0cams5glai70zx3zq20dy4nvzcbp.png/60px-%E5%A4%A7%E9%BB%91%E5%A1%94.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%A4%A7%E9%BB%91%E5%A1%94#入画奇航"
+  },
+  {
+    "name": "三月七·巡猎",
+    "raw_name": "三月七•巡猎",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "后排",
+    "bonds": [
+      "开拓银轨",
+      "追击"
+    ],
+    "tags": [
+      "辅助",
+      "输出"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/e/e6/0it2w9hehfp8wqqa2nopfvdk4aj68um.png/60px-%E4%B8%89%E6%9C%88%E4%B8%83%E2%80%A2%E5%B7%A1%E7%8C%8E.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E4%B8%89%E6%9C%88%E4%B8%83%E2%80%A2%E5%B7%A1%E7%8C%8E#入画奇航"
+  },
+  {
+    "name": "桂乃芬",
+    "raw_name": "桂乃芬",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "仙舟舰队",
+      "持续伤害"
+    ],
+    "tags": [
+      "辅助",
+      "输出"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/12/atc2i0g1s6acih7zoydpgthv0sxdrii.png/60px-%E6%A1%82%E4%B9%83%E8%8A%AC.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%A1%82%E4%B9%83%E8%8A%AC#入画奇航"
+  },
+  {
+    "name": "真珠",
+    "raw_name": "真珠",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "后排",
+    "bonds": [
+      "幻月游戏",
+      "千星商会",
+      "守护"
+    ],
+    "tags": [
+      "治疗",
+      "辅助"
+    ],
+    "version": "4.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/64/7q3uk831907lwvw9tc3l53mr8qg6mf2.png/60px-%E7%9C%9F%E7%8F%A0.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%9C%9F%E7%8F%A0#入画奇航"
+  },
+  {
+    "name": "火花",
+    "raw_name": "火花",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "幻月游戏",
+      "少女乐队",
+      "欢愉"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "4.0",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/1d/guxpvan8rcg0hoy9rv9upi4kw60kd8z.png/60px-%E7%81%AB%E8%8A%B1.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%81%AB%E8%8A%B1#入画奇航"
+  },
+  {
+    "name": "灵砂",
+    "raw_name": "灵砂",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "仙舟舰队",
+      "群攻",
+      "治疗"
+    ],
+    "tags": [
+      "治疗",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/60/kwdehoxn9net3nsjwub5r16ix6ipofo.png/60px-%E7%81%B5%E7%A0%82.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%81%B5%E7%A0%82#入画奇航"
+  },
+  {
+    "name": "那刻夏",
+    "raw_name": "那刻夏",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前排",
+    "bonds": [
+      "奇兽花园",
+      "连击"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/c/c7/f3udn1bfun9og7a2h8nkabbom5kh53b.png/60px-%E9%82%A3%E5%88%BB%E5%A4%8F.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%82%A3%E5%88%BB%E5%A4%8F#入画奇航"
+  },
+  {
+    "name": "瓦尔特",
+    "raw_name": "瓦尔特",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "开拓银轨",
+      "群攻"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/8/87/54l5z1oah8mtzujm4ceha0sn121mpv7.png/60px-%E7%93%A6%E5%B0%94%E7%89%B9.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E7%93%A6%E5%B0%94%E7%89%B9#入画奇航"
+  },
+  {
+    "name": "波提欧",
+    "raw_name": "波提欧",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前排",
+    "bonds": [
+      "星间旅人",
+      "击破"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/d/da/5wtfcz4garqrmk9k3jbq0vc5x45lgu3.png/60px-%E6%B3%A2%E6%8F%90%E6%AC%A7.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%B3%A2%E6%8F%90%E6%AC%A7#入画奇航"
+  },
+  {
+    "name": "托帕&账账",
+    "raw_name": "托帕&账账",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "千星商会",
+      "追击"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/c/c4/tksvx8yn9bdrxild4w3q99u2hqsdiq0.png/60px-%E6%89%98%E5%B8%95%26%E8%B4%A6%E8%B4%A6.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%89%98%E5%B8%95%26%E8%B4%A6%E8%B4%A6#入画奇航"
+  },
+  {
+    "name": "刻律德菈",
+    "raw_name": "刻律德菈",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "后排",
+    "bonds": [
+      "小小巨人",
+      "连击"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/c/ca/n4rihkvayctcshy7x77eyvyaahuohwq.png/60px-%E5%88%BB%E5%BE%8B%E5%BE%B7%E8%8F%88.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%88%BB%E5%BE%8B%E5%BE%B7%E8%8F%88#入画奇航"
+  },
+  {
+    "name": "景元",
+    "raw_name": "景元",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "云上五骁",
+      "召唤"
+    ],
+    "tags": [
+      "输出"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/1/11/0s6m58osylvmhiqxpqbqlinww9sxvl0.png/60px-%E6%99%AF%E5%85%83.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E6%99%AF%E5%85%83#入画奇航"
+  },
+  {
+    "name": "忘归人",
+    "raw_name": "忘归人",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "星间旅人",
+      "击破"
+    ],
+    "tags": [
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/b/b7/knwf151e2owlehhkauisj3wlcpqg4gh.png/60px-%E5%BF%98%E5%BD%92%E4%BA%BA.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E5%BF%98%E5%BD%92%E4%BA%BA#入画奇航"
+  },
+  {
+    "name": "长夜月",
+    "raw_name": "长夜月",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "前后排",
+    "bonds": [
+      "奇兽花园",
+      "梦境交织",
+      "召唤"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/6/6c/qa8t3g4e1iyx0k8mc6gj6nmblljhgoj.png/60px-%E9%95%BF%E5%A4%9C%E6%9C%88.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%95%BF%E5%A4%9C%E6%9C%88#入画奇航"
+  },
+  {
+    "name": "黑天鹅",
+    "raw_name": "黑天鹅",
+    "season_tab": "入画奇航",
+    "cost": 1,
+    "costs": [
+      1
+    ],
+    "position": "后排",
+    "bonds": [
+      "梦境交织",
+      "持续伤害"
+    ],
+    "tags": [
+      "输出",
+      "辅助"
+    ],
+    "version": "3.7",
+    "is_advisor": false,
+    "icon": "https://patchwiki.biligame.com/images/sr/thumb/b/b8/qrev74l35vj8n7kwpcpr8ud9b41ni1a.png/60px-%E9%BB%91%E5%A4%A9%E9%B9%85.png",
+    "url": "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89/%E9%BB%91%E5%A4%A9%E9%B9%85#入画奇航"
+  }
+]

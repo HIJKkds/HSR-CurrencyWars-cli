@@ -1,0 +1,658 @@
+# -*- coding: utf-8 -*-
+"""
+core/perception/_recognizer/slot_ocr_pipeline.py - 局部/批量 Det-skip OCR 识别与解析管线
+"""
+from __future__ import annotations
+
+from collections import OrderedDict
+import hashlib
+import logging
+import re
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+
+import numpy as np
+
+from core.perception.ocr_engine import RapidOCREngine, get_shared_ocr_engine
+from core.season.fuzzy_matcher import extract_stage_code
+from core.settings import GLOBAL_SETTINGS
+
+logger = logging.getLogger("LiveGameRecognizer")
+
+_RE_POPULATION_SLASH = re.compile(r"(\d+)\s*/\s*(\d+)")
+_RE_DIGITS = re.compile(r"\d+")
+_RE_NUMERIC_TOKEN = re.compile(r"^(?=.*\d)[0-9OoIl|!SsB]+$")
+_RE_NUMERIC_SINGLE_CONFUSION = re.compile(r"^[0-9OoIl|!SsB]$")
+_RE_TOKEN_PARTS = re.compile(r"[0-9A-Za-z|!]+|[^0-9A-Za-z|!]+")
+_OCR_CONFUSION_TRANS = str.maketrans({
+    "O": "0",
+    "o": "0",
+    "I": "1",
+    "l": "1",
+    "|": "1",
+    "!": "1",
+    "S": "5",
+    "s": "5",
+    "B": "8",
+})
+
+
+def _clean_numeric_tokens(text: str, *, allow_single_alpha: bool = False) -> str:
+    """仅对包含数字的混淆数字串做纠偏（纯数字/阶段框可选允许单字符混淆），避免将 BOSS 等英文词误转为数字"""
+    if not text:
+        return ""
+    parts = _RE_TOKEN_PARTS.findall(str(text))
+    return "".join(
+        p.translate(_OCR_CONFUSION_TRANS)
+        if (
+            _RE_NUMERIC_TOKEN.match(p)
+            or (allow_single_alpha and _RE_NUMERIC_SINGLE_CONFUSION.match(p))
+        )
+        else p
+        for p in parts
+    )
+
+
+def _is_single_line_flat_box(box: Sequence[float]) -> bool:
+    """判定检测框是否为单行扁平文本栏（适合 Det-skip），高耸多行面板需走 DBNet"""
+    if not box or len(box) < 4:
+        return True
+    bw = max(1.0, float(box[2]) - float(box[0]))
+    bh = max(1.0, float(box[3]) - float(box[1]))
+    return bh <= 64.0 and (bh / bw) < 0.35
+
+
+def parse_population_text(pop_text: str) -> Tuple[Optional[int], Optional[int]]:
+    """
+    安全解析人口文本 (如 '2/4', '10/10')，防范 OCR 漏识别斜杠 '/' 变成 '24' 导致
+    current_pop 被误判为 24 从而误触发满人口售卖角色 Bug。
+    """
+    if not pop_text:
+        return None, None
+    clean = str(pop_text).strip()
+    m_slash = _RE_POPULATION_SLASH.search(clean)
+    if m_slash:
+        c_pop, m_pop = int(m_slash.group(1)), int(m_slash.group(2))
+        if 0 <= c_pop <= 12 and 1 <= m_pop <= 12 and c_pop <= m_pop:
+            return c_pop, m_pop
+
+    digits = _RE_DIGITS.findall(clean)
+    if len(digits) >= 2:
+        c_pop, m_pop = int(digits[0]), int(digits[1])
+        if 0 <= c_pop <= 12 and 1 <= m_pop <= 12 and c_pop <= m_pop:
+            return c_pop, m_pop
+
+    if len(digits) == 1:
+        s = digits[0]
+        if len(s) == 2 and 0 <= int(s[0]) <= int(s[1]) and 1 <= int(s[1]) <= 9:
+            return int(s[0]), int(s[1])
+        if len(s) == 3 and s.endswith("10") and 0 <= int(s[0]) <= 10:
+            return int(s[0]), 10
+        if s == "1010":
+            return 10, 10
+
+    return None, None
+
+
+def parse_ocr_decision(
+    class_name: str,
+    ocr_text: str,
+    ocr_dets: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """按业务规则解析 OCR 文本，给出语义含义与流转建议"""
+    clean_text = str(ocr_text or "").strip()
+    result: Dict[str, Any] = {
+        "raw_text": clean_text,
+        "semantic_meaning": clean_text,
+        "suggested_state": None,
+        "action_advice": None,
+        "extracted_value": None,
+    }
+    if not clean_text:
+        return result
+
+    if class_name == "num_gold":
+        nums = _RE_DIGITS.findall(clean_text)
+        val = int(nums[0]) if nums else None
+        result["extracted_value"] = val
+        result["suggested_state"] = "State 2 (金币/商店折叠开关)"
+        result["action_advice"] = "金币充足" if val is not None and val >= 50 else "积攒利息"
+
+    elif class_name == "num_pop":
+        result["extracted_value"] = clean_text
+        result["suggested_state"] = "State 7 (上场棋子位管控)"
+        result["action_advice"] = f"在场棋子数: {clean_text}"
+
+    elif class_name == "btn_battle":
+        clean_no_space = "".join(clean_text.split())
+        is_confirm = any(k in clean_no_space for k in ("继续", "确定", "下一页", "下页", "离开", "确认", "选择", "结算", "完成"))
+        result["semantic_meaning"] = "结算/推进确认" if is_confirm else "出战/战斗"
+        result["suggested_state"] = "State 8 (结算确认)" if is_confirm else "State 9 (自动战斗开启)"
+
+    elif class_name == "num_hp":
+        nums = _RE_DIGITS.findall(clean_text)
+        val = int(nums[0]) if nums and 0 <= int(nums[0]) <= 999 else None
+        result["extracted_value"] = val
+        result["suggested_state"] = "全局血量追踪"
+        result["action_advice"] = f"当前血量: {val}" if val is not None else clean_text
+
+    elif class_name == "num_stage":
+        code = extract_stage_code(clean_text)
+        result["extracted_value"] = code or clean_text
+        result["suggested_state"] = "全局阶段追踪"
+        result["action_advice"] = f"当前阶段: {code}" if code else clean_text
+
+    elif class_name == "slot_partner":
+        result["extracted_value"] = clean_text
+        result["suggested_state"] = "开局奇遇伙伴识别"
+        result["action_advice"] = f"伙伴文本: {clean_text[:24]}"
+
+    elif class_name == "slot_shop":
+        result["suggested_state"] = "State 5 (商店卡牌/策略选择)"
+
+    elif class_name == "slot_special_shop":
+        nums = _RE_DIGITS.findall(clean_text)
+        val = int(nums[0]) if nums else None
+        result["extracted_value"] = val
+        result["suggested_state"] = "State 4B (特殊多选/列车商店)"
+        result["action_advice"] = f"专属货币: {val}" if val is not None else clean_text
+
+    return result
+
+
+class SlotOcrPipeline:
+    """线程安全的 ROI 局部 OCR 缓存与批量旁路推理管线"""
+
+    @staticmethod
+    def init_ocr_engine(owner: Any) -> None:
+        if not getattr(owner, "enable_ocr", True):
+            return
+        try:
+            owner.ocr_engine = get_shared_ocr_engine() if RapidOCREngine is not None else None
+            if owner.ocr_engine is not None and hasattr(owner.ocr_engine, "configure_runtime"):
+                owner.ocr_engine.configure_runtime(
+                    device=owner.device,
+                    intra_op_num_threads=int(getattr(owner, "cpu_threads", 4)),
+                )
+        except Exception as exc:
+            logger.warning(f"RapidOCREngine 初始化失败: {exc}")
+            owner.ocr_engine = None
+
+    @classmethod
+    def call_ocr_single(
+        cls,
+        owner: Any,
+        frame: np.ndarray,
+        box_i: List[int],
+        mode: str,
+        det_skip: bool,
+        clean_conf: bool,
+    ) -> Any:
+        if mode == "gold":
+            fn = getattr(owner.ocr_engine, "extract_gold", None) or getattr(owner.ocr_engine, "extract_numbers")
+            try:
+                return fn(frame, box=box_i, skip_detection=det_skip, clean_confusions=clean_conf, use_cache=False)
+            except TypeError:
+                try:
+                    return fn(frame, box=box_i, fast_bypass=det_skip, clean_confusions=clean_conf)
+                except TypeError:
+                    return fn(frame, box=box_i)
+        if mode == "number":
+            fn = getattr(owner.ocr_engine, "extract_numbers", None)
+            if callable(fn):
+                try:
+                    return fn(frame, box=box_i, skip_detection=det_skip, clean_confusions=clean_conf, use_cache=False)
+                except TypeError:
+                    try:
+                        return fn(frame, box=box_i, skip_detection=det_skip)
+                    except TypeError:
+                        return fn(frame, box=box_i)
+            res = cls.call_ocr_single(owner, frame, box_i, "text", det_skip, clean_conf)
+            raw_txt = res[0] if isinstance(res, (tuple, list)) and res else str(res or "")
+            cleaned = _clean_numeric_tokens(raw_txt, allow_single_alpha=True) if clean_conf else str(raw_txt)
+            nums = _RE_DIGITS.findall(cleaned)
+            return int(nums[0]) if nums else None
+        try:
+            return owner.ocr_engine.recognize_roi(
+                frame, box=box_i, skip_detection=det_skip, use_cache=False, clean_confusions=clean_conf
+            )
+        except TypeError:
+            try:
+                return owner.ocr_engine.recognize_roi(frame, box=box_i, skip_detection=det_skip, use_cache=False)
+            except TypeError:
+                try:
+                    return owner.ocr_engine.recognize_roi(frame, box=box_i, skip_detection=det_skip)
+                except TypeError:
+                    return owner.ocr_engine.recognize_roi(frame, box=box_i)
+
+    @staticmethod
+    def compute_ocr_cache_key(
+        frame: np.ndarray,
+        eff_box: Sequence[float],
+        mode: str,
+        det_skip: bool,
+        clean_conf: bool,
+    ) -> Optional[Tuple[List[int], Tuple[Any, ...]]]:
+        h, w = frame.shape[:2]
+        x1 = max(0, min(w - 1, int(round(float(eff_box[0])))))
+        y1 = max(0, min(h - 1, int(round(float(eff_box[1])))))
+        x2 = max(x1 + 1, min(w, int(round(float(eff_box[2])))))
+        y2 = max(y1 + 1, min(h, int(round(float(eff_box[3])))))
+
+        roi = frame[y1:y2, x1:x2]
+        if roi.size == 0:
+            return None
+
+        # 全通道降采样哈希，避免红/蓝边框变化漏敏感
+        sample = np.ascontiguousarray(roi[::2, ::2])
+        digest = hashlib.blake2b(memoryview(sample), digest_size=8).digest()
+        return [x1, y1, x2, y2], (mode, det_skip, clean_conf, digest)
+
+    @staticmethod
+    def _ensure_ocr_memo_locked(owner: Any) -> "OrderedDict[Tuple[Any, ...], Any]":
+        memo = getattr(owner, "_roi_ocr_memo", None)
+        if not isinstance(memo, OrderedDict):
+            memo = OrderedDict()
+            owner._roi_ocr_memo = memo
+        return memo
+
+    @classmethod
+    def ocr_roi_cached(
+        cls,
+        owner: Any,
+        frame: np.ndarray,
+        box: Optional[Sequence[float]] = None,
+        mode: str = "text",
+        *,
+        bbox: Optional[Sequence[float]] = None,
+        det_skip_override: Optional[bool] = None,
+    ) -> Any:
+        eff_box = box if box is not None else bbox
+        if getattr(owner, "ocr_engine", None) is None or frame is None or frame.size == 0 or not eff_box or len(eff_box) < 4:
+            return None if mode in ("gold", "number") else ("", 0.0)
+
+        ocr_cfg = GLOBAL_SETTINGS.ocr
+        det_skip = (
+            bool(getattr(ocr_cfg, "det_skip", True))
+            if det_skip_override is None
+            else bool(det_skip_override)
+        )
+        clean_conf = bool(getattr(ocr_cfg, "clean_confusions", True))
+
+        computed = cls.compute_ocr_cache_key(frame, eff_box, mode, det_skip, clean_conf)
+        if computed is None:
+            return None if mode in ("gold", "number") else ("", 0.0)
+        box_i, cache_key = computed
+
+        lock = owner._get_cache_lock()
+        with lock:
+            memo = cls._ensure_ocr_memo_locked(owner)
+            if cache_key in memo:
+                memo.move_to_end(cache_key)
+                return memo[cache_key]
+
+        res = cls.call_ocr_single(owner, frame, box_i, mode, det_skip, clean_conf)
+
+        with lock:
+            memo = cls._ensure_ocr_memo_locked(owner)
+            memo[cache_key] = res
+            memo.move_to_end(cache_key)
+            while len(memo) > 512:
+                memo.popitem(last=False)
+        return res
+
+    @classmethod
+    def run_ocr_stage(
+        cls,
+        owner: Any,
+        frame: np.ndarray,
+        detections: List[Dict[str, Any]],
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        ocr_results: List[Dict[str, Any]] = []
+        extra_updates: Dict[str, Any] = {}
+        if getattr(owner, "ocr_engine", None) is None:
+            return ocr_results, extra_updates
+
+        ocr_cfg = GLOBAL_SETTINGS.ocr
+        det_skip = bool(getattr(ocr_cfg, "det_skip", True))
+        clean_conf = bool(getattr(ocr_cfg, "clean_confusions", True))
+        text_roi_pairs: Dict[int, Tuple[str, float]] = {}
+
+        if det_skip and hasattr(owner.ocr_engine, "recognize_rois_bypass_batch"):
+            lock = owner._get_cache_lock()
+            missed_entries: List[Tuple[int, str, List[int], Tuple[Any, ...]]] = []
+            with lock:
+                memo = cls._ensure_ocr_memo_locked(owner)
+                for idx_d, det in enumerate(detections):
+                    cname_d = det["class_name"]
+                    is_batch_target = (
+                        cname_d in ("num_pop", "btn_battle", "num_stage")
+                        or (cname_d == "slot_special_shop" and _is_single_line_flat_box(det["box"]))
+                    )
+                    if is_batch_target:
+                        computed = cls.compute_ocr_cache_key(frame, det["box"], "text", det_skip, clean_conf)
+                        if computed is None:
+                            text_roi_pairs[idx_d] = ("", 0.0)
+                            continue
+                        box_i, cache_key = computed
+                        if cache_key in memo:
+                            memo.move_to_end(cache_key)
+                            text_roi_pairs[idx_d] = memo[cache_key]
+                        else:
+                            missed_entries.append((idx_d, cname_d, box_i, cache_key))
+
+            if len(missed_entries) > 1:
+                missed_boxes = [m[2] for m in missed_entries]
+                try:
+                    try:
+                        batch_pairs = owner.ocr_engine.recognize_rois_bypass_batch(
+                            frame, missed_boxes, skip_detection=True, use_cache=False
+                        )
+                    except TypeError:
+                        batch_pairs = owner.ocr_engine.recognize_rois_bypass_batch(
+                            frame, missed_boxes, use_cache=False
+                        )
+                    if (
+                        isinstance(batch_pairs, (list, tuple))
+                        and len(batch_pairs) == len(missed_entries)
+                        and all(isinstance(p, (list, tuple)) and len(p) >= 2 for p in batch_pairs)
+                    ):
+                        with lock:
+                            memo = cls._ensure_ocr_memo_locked(owner)
+                            for (idx_d, cname_d, _, cache_key), pair in zip(missed_entries, batch_pairs):
+                                raw_s = str(pair[0])
+                                if clean_conf and cname_d in ("num_pop", "num_stage", "slot_special_shop"):
+                                    raw_s = _clean_numeric_tokens(raw_s)
+                                res_pair = (raw_s, float(pair[1]))
+                                text_roi_pairs[idx_d] = res_pair
+                                memo[cache_key] = res_pair
+                                memo.move_to_end(cache_key)
+                            while len(memo) > 512:
+                                memo.popitem(last=False)
+                except Exception:
+                    pass
+
+        partner_texts: List[str] = []
+        special_shop_texts: List[str] = []
+        for idx_d, det in enumerate(detections):
+            cname = det["class_name"]
+            if cname == "num_gold":
+                gold_val = cls.ocr_roi_cached(owner, frame, det["box"], mode="gold")
+                det["extracted_value"] = gold_val
+                raw_gold_text = str(gold_val) if gold_val is not None else ""
+                det["ocr"] = {
+                    "raw_text": raw_gold_text,
+                    "decision": parse_ocr_decision("num_gold", raw_gold_text),
+                }
+                extra_updates["gold"] = gold_val
+                ocr_results.append({
+                    "class_name": "num_gold",
+                    "box": det["box"],
+                    "text": raw_gold_text,
+                    "value": gold_val,
+                })
+            elif cname == "num_pop":
+                pop_text, pop_score = (
+                    text_roi_pairs[idx_d]
+                    if idx_d in text_roi_pairs
+                    else cls.ocr_roi_cached(owner, frame, det["box"], mode="text")
+                )
+                det["ocr"] = {
+                    "raw_text": pop_text,
+                    "decision": parse_ocr_decision("num_pop", pop_text),
+                }
+                current_pop, max_pop = parse_population_text(pop_text)
+                pop_tuple = (current_pop, max_pop)
+                det["text"] = pop_text
+                det["text_score"] = pop_score
+                det["population"] = pop_tuple
+                extra_updates["population"] = pop_tuple
+                extra_updates["current_pop"] = current_pop
+                extra_updates["max_pop"] = max_pop
+                ocr_results.append({
+                    "class_name": "num_pop",
+                    "box": det["box"],
+                    "text": pop_text,
+                    "score": pop_score,
+                    "population": pop_tuple,
+                })
+            elif cname == "btn_battle":
+                btn_text, btn_score = (
+                    text_roi_pairs[idx_d]
+                    if idx_d in text_roi_pairs
+                    else cls.ocr_roi_cached(owner, frame, det["box"], mode="text")
+                )
+                clean_btn_text = str(btn_text or "").strip()
+                det["text"] = clean_btn_text
+                det["ocr_text"] = clean_btn_text
+                det["ocr"] = {
+                    "raw_text": clean_btn_text,
+                    "decision": parse_ocr_decision("btn_battle", clean_btn_text),
+                }
+                ocr_results.append({
+                    "class_name": "btn_battle",
+                    "box": det["box"],
+                    "text": clean_btn_text,
+                    "score": btn_score,
+                })
+            elif cname == "num_hp":
+                hp_val = cls.ocr_roi_cached(owner, frame, det["box"], mode="number")
+                if hp_val is None and det_skip:
+                    hp_val = cls.ocr_roi_cached(owner, frame, det["box"], mode="number", det_skip_override=False)
+                if hp_val is not None:
+                    try:
+                        hp_int = int(hp_val)
+                        if not (0 <= hp_int <= 999):
+                            hp_int = None
+                    except (TypeError, ValueError):
+                        hp_int = None
+                else:
+                    hp_int = None
+                det["extracted_value"] = hp_int
+                raw_hp_text = str(hp_int) if hp_int is not None else ""
+                det["text"] = raw_hp_text
+                det["ocr_text"] = raw_hp_text
+                det["ocr"] = {
+                    "raw_text": raw_hp_text,
+                    "decision": parse_ocr_decision("num_hp", raw_hp_text),
+                }
+                if hp_int is not None and "hp" not in extra_updates:
+                    extra_updates["hp"] = hp_int
+                ocr_results.append({
+                    "class_name": "num_hp",
+                    "box": det["box"],
+                    "text": raw_hp_text,
+                    "value": hp_int,
+                })
+            elif cname == "num_stage":
+                stage_text, stage_score = (
+                    text_roi_pairs[idx_d]
+                    if idx_d in text_roi_pairs
+                    else cls.ocr_roi_cached(owner, frame, det["box"], mode="text")
+                )
+                clean_stage_text = (
+                    _clean_numeric_tokens(str(stage_text or ""), allow_single_alpha=True) if clean_conf else str(stage_text or "")
+                ).strip()
+                stage_code = extract_stage_code(clean_stage_text) or ""
+                if not stage_code and det_skip:
+                    fb_text, fb_score = cls.ocr_roi_cached(
+                        owner, frame, det["box"], mode="text", det_skip_override=False
+                    )
+                    fb_clean = (
+                        _clean_numeric_tokens(str(fb_text or ""), allow_single_alpha=True) if clean_conf else str(fb_text or "")
+                    ).strip()
+                    fb_code = extract_stage_code(fb_clean) or ""
+                    if fb_code or (fb_clean and not clean_stage_text):
+                        clean_stage_text = fb_clean
+                        stage_score = fb_score
+                        stage_code = fb_code
+                det["text"] = clean_stage_text
+                det["ocr_text"] = clean_stage_text
+                det["text_score"] = stage_score
+                det["stage_code"] = stage_code
+                det["ocr"] = {
+                    "raw_text": clean_stage_text,
+                    "decision": parse_ocr_decision("num_stage", clean_stage_text),
+                }
+                if stage_code and not extra_updates.get("stage_code"):
+                    extra_updates["stage_code"] = stage_code
+                ocr_results.append({
+                    "class_name": "num_stage",
+                    "box": det["box"],
+                    "text": clean_stage_text,
+                    "score": stage_score,
+                    "stage_code": stage_code,
+                })
+            elif cname == "slot_partner":
+                use_det_skip = det_skip if _is_single_line_flat_box(det["box"]) else False
+                partner_text, partner_score = cls.ocr_roi_cached(
+                    owner, frame, det["box"], mode="text", det_skip_override=use_det_skip
+                )
+                clean_partner_text = str(partner_text or "").strip()
+                det["text"] = clean_partner_text
+                det["ocr_text"] = clean_partner_text
+                det["text_score"] = partner_score
+                det["ocr"] = {
+                    "raw_text": clean_partner_text,
+                    "decision": parse_ocr_decision("slot_partner", clean_partner_text),
+                }
+                if clean_partner_text:
+                    partner_texts.append(clean_partner_text)
+                extra_updates["partner_text"] = " ".join(partner_texts).strip()
+                ocr_results.append({
+                    "class_name": "slot_partner",
+                    "box": det["box"],
+                    "text": clean_partner_text,
+                    "score": partner_score,
+                })
+            elif cname == "slot_special_shop":
+                is_flat_sp = _is_single_line_flat_box(det["box"])
+                sp_text, sp_score = (
+                    text_roi_pairs[idx_d]
+                    if idx_d in text_roi_pairs
+                    else cls.ocr_roi_cached(
+                        owner,
+                        frame,
+                        det["box"],
+                        mode="text",
+                        det_skip_override=(det_skip if is_flat_sp else False),
+                    )
+                )
+                clean_sp_text = (
+                    _clean_numeric_tokens(str(sp_text or "")) if clean_conf else str(sp_text or "")
+                ).strip()
+                sp_nums = _RE_DIGITS.findall(clean_sp_text)
+                sp_val = int(sp_nums[0]) if sp_nums else None
+                det["text"] = clean_sp_text
+                det["ocr_text"] = clean_sp_text
+                det["text_score"] = sp_score
+                if sp_val is not None:
+                    det["extracted_value"] = sp_val
+                    extra_updates.setdefault("trailblaze_power", sp_val)
+                det["ocr"] = {
+                    "raw_text": clean_sp_text,
+                    "decision": parse_ocr_decision("slot_special_shop", clean_sp_text),
+                }
+                if clean_sp_text:
+                    special_shop_texts.append(clean_sp_text)
+                extra_updates["special_shop_texts"] = list(special_shop_texts)
+                ocr_results.append({
+                    "class_name": "slot_special_shop",
+                    "box": det["box"],
+                    "text": clean_sp_text,
+                    "score": sp_score,
+                    "value": sp_val,
+                })
+
+        return ocr_results, extra_updates
+
+    @classmethod
+    def recognize_rois_ocr(
+        cls,
+        owner: Any,
+        frame: np.ndarray,
+        boxes_or_detections: List[Union[List[int], Dict[str, Any]]],
+    ) -> List[Dict[str, Any]]:
+        """B 类预留：按需批量局部 Det-skip OCR 接口"""
+        if getattr(owner, "ocr_engine", None) is None or frame is None or not boxes_or_detections:
+            return []
+
+        ocr_cfg = GLOBAL_SETTINGS.ocr
+        det_skip = bool(getattr(ocr_cfg, "det_skip", True))
+        clean_conf = bool(getattr(ocr_cfg, "clean_confusions", True))
+
+        boxes: List[List[int]] = []
+        cnames: List[str] = []
+        memo_pairs: Dict[int, Tuple[str, float]] = {}
+        missed_entries: List[Tuple[int, List[int], Tuple[Any, ...]]] = []
+
+        lock = owner._get_cache_lock()
+        with lock:
+            memo = cls._ensure_ocr_memo_locked(owner)
+            for idx_item, item in enumerate(boxes_or_detections):
+                is_dict = isinstance(item, dict)
+                box = item.get("box", [0, 0, 0, 0]) if is_dict else list(item)
+                cname = item.get("class_name", "slot_shop") if is_dict else "slot_shop"
+                boxes.append(box)
+                cnames.append(cname)
+                computed = cls.compute_ocr_cache_key(frame, box, "text", det_skip, clean_conf) if len(box) >= 4 else None
+                if computed is None:
+                    memo_pairs[idx_item] = ("", 0.0)
+                    continue
+                box_i, cache_key = computed
+                if cache_key in memo:
+                    memo.move_to_end(cache_key)
+                    memo_pairs[idx_item] = memo[cache_key]
+                else:
+                    missed_entries.append((idx_item, box_i, cache_key))
+
+        if det_skip and len(missed_entries) > 1 and hasattr(owner.ocr_engine, "recognize_rois_bypass_batch"):
+            missed_boxes = [m[1] for m in missed_entries]
+            try:
+                try:
+                    batch_pairs = owner.ocr_engine.recognize_rois_bypass_batch(
+                        frame, missed_boxes, skip_detection=True, use_cache=False
+                    )
+                except TypeError:
+                    batch_pairs = owner.ocr_engine.recognize_rois_bypass_batch(
+                        frame, missed_boxes, use_cache=False
+                    )
+                if (
+                    isinstance(batch_pairs, (list, tuple))
+                    and len(batch_pairs) == len(missed_entries)
+                    and all(isinstance(p, (list, tuple)) and len(p) >= 2 for p in batch_pairs)
+                ):
+                    with lock:
+                        memo = cls._ensure_ocr_memo_locked(owner)
+                        for (idx_item, _, cache_key), pair in zip(missed_entries, batch_pairs):
+                            res_pair = (str(pair[0]), float(pair[1]))
+                            memo_pairs[idx_item] = res_pair
+                            memo[cache_key] = res_pair
+                            memo.move_to_end(cache_key)
+                        while len(memo) > 512:
+                            memo.popitem(last=False)
+            except Exception:
+                pass
+
+        results: List[Dict[str, Any]] = []
+        for idx_item, (box, cname) in enumerate(zip(boxes, cnames)):
+            text, score = (
+                memo_pairs[idx_item]
+                if idx_item in memo_pairs
+                else cls.ocr_roi_cached(owner, frame, box, mode="text")
+            )
+            results.append({
+                "box": box,
+                "text": text,
+                "score": score,
+                "decision": parse_ocr_decision(cname, text),
+            })
+        return results
+
+
+__all__ = [
+    "_clean_numeric_tokens",
+    "_is_single_line_flat_box",
+    "parse_population_text",
+    "parse_ocr_decision",
+    "SlotOcrPipeline",
+]

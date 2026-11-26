@@ -1,0 +1,29 @@
+# ==========================================
+# StarRailAutoChess Monorepo Root .gitignore
+# Project layout: working/ + YOLO/
+# ==========================================
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# IDE & editor settings
+.idea/
+.vscode/
+.agents/
+*.swp
+*.swo
+
+# OS generated files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Logs & temporary files
+*.log
+*.tmp
+*.bak

@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="dark"] {
+  --bg: #0d0f14;
+  --shell: #11141b;
+  --rail: #0f1218;
+  --card: #161a23;
+  --card-hover: #1b202b;
+  --inset: #0e1117;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-top: rgba(255, 255, 255, 0.13);
+  --text: #eceff4;
+  --text-2: #9aa3b2;
+  --text-3: #667082;
+  --accent: #d8b36c;
+  --accent-soft: rgba(216, 179, 108, 0.14);
+  --accent-fg: #16120a;
+  --ok: #52be8c;
+  --ok-soft: rgba(82, 190, 140, 0.14);
+  --warn: #e0a558;
+  --warn-soft: rgba(224, 165, 88, 0.14);
+  --danger: #de6b77;
+  --danger-soft: rgba(222, 107, 119, 0.14);
+}
+
+[data-theme="light"] {
+  --bg: #f5f5f3;
+  --shell: #fafaf9;
+  --rail: #f0efec;
+  --card: #ffffff;
+  --card-hover: #ffffff;
+  --inset: #f2f1ee;
+  --border: rgba(24, 24, 27, 0.09);
+  --border-top: rgba(24, 24, 27, 0.09);
+  --text: #18181b;
+  --text-2: #52525b;
+  --text-3: #8a8a94;
+  --accent: #a97b2c;
+  --accent-soft: rgba(169, 123, 44, 0.11);
+  --accent-fg: #ffffff;
+  --ok: #1f8a5b;
+  --ok-soft: rgba(31, 138, 91, 0.11);
+  --warn: #b8731b;
+  --warn-soft: rgba(184, 115, 27, 0.12);
+  --danger: #c84250;
+  --danger-soft: rgba(200, 66, 80, 0.11);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: "Inter", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+}
+
+body.window-main {
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+body.window-hud {
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-code {
+  font-family: "Cascadia Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.surface-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top-color: var(--border-top);
+}
+
+.kbd-badge {
+  font-family: "Cascadia Mono", ui-monospace, monospace;
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--inset);
+  color: var(--text-2);
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.dot-pulse {
+  animation: pulseDot 1.8s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.28);
+  border-radius: 999px;
+}

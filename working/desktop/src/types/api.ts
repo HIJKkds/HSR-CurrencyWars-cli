@@ -1,0 +1,142 @@
+export type ThemeMode = "dark" | "light";
+
+export interface GameProcessStatus {
+  detected: boolean;
+  process_running: boolean;
+  window_found: boolean;
+  window_minimized: boolean;
+  pid: number | null;
+  hwnd: number | null;
+  window_title: string | null;
+  width: number;
+  height: number;
+  message: string;
+  checked_at: number;
+}
+
+export interface EngineStatus {
+  state: "idle" | "running" | "paused" | "aborted" | "error";
+  text: string;
+  dry_run: boolean;
+  can_start: boolean;
+  block_reason: string | null;
+}
+
+export interface RosterUnit {
+  id: string;
+  name: string;
+  cost: number;
+  costs: number[];
+  star: number;
+  star_label: string;
+  zone: "board" | "bench";
+  position: string;
+  items: string[];
+}
+
+export interface ActiveBondItem {
+  id: string;
+  name: string;
+  count: number;
+  active_tier: number;
+  next_tier: number;
+  thresholds: number[];
+  is_single: boolean;
+}
+
+export interface MatchState {
+  stage: string;
+  phase: string;
+  round: number;
+  gold: number;
+  interest: number;
+  hp: number;
+  streak: number;
+  level: number;
+  board_count: number;
+  board_cap: number;
+  bench_count: number;
+  bench_cap: number;
+  action_hint: string;
+  field_units: RosterUnit[];
+  bench_units: RosterUnit[];
+  active_bonds: ActiveBondItem[];
+  shop_slots: string[];
+  shop_highlights: Record<string, string>;
+  gold_history: Array<{ stage: string; gold: number }>;
+  updated_at: number;
+}
+
+export interface LogEntry {
+  id: number;
+  timestamp: string;
+  level: "info" | "success" | "warning" | "error";
+  message: string;
+}
+
+export interface SeasonCharacter {
+  id: string;
+  name: string;
+  cost: number;
+  costs: number[];
+  position: string;
+  multi_bonds: string[];
+  single_bond: string | null;
+  recommended_items: string[];
+  tags: string[];
+}
+
+export interface SeasonBond {
+  id: string;
+  name: string;
+  thresholds: number[];
+  is_single: boolean;
+}
+
+export interface WeightItem {
+  title: string;
+  tier: string;
+  weight: number;
+  rarity: string;
+  category: string;
+  description: string;
+}
+
+export interface SeasonCatalog {
+  season_id: string;
+  season_name: string;
+  version: string;
+  characters: SeasonCharacter[];
+  bonds: SeasonBond[];
+  high_cost_characters: SeasonCharacter[];
+  wishlist: string[];
+  environments: WeightItem[];
+  strategies: WeightItem[];
+}
+
+export interface ToolSwitches {
+  enable_wrench_guard: boolean;
+  enable_furnace_reforge: boolean;
+}
+
+export interface UserPreferences {
+  theme: ThemeMode;
+  auto_show_hud: boolean;
+  hud_shop_highlight: boolean;
+  minimize_to_tray: boolean;
+  hotkeys: Record<string, string>;
+}
+
+export interface ExtensionModuleInfo {
+  id: string;
+  name: string;
+  prefix: string;
+  version: string;
+  description: string;
+}
+
+export interface WsEnvelope<T = unknown> {
+  topic: string;
+  ts?: number;
+  data: T;
+}
