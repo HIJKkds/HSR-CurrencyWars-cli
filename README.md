@@ -11,6 +11,7 @@ StarRailAutoChess/
 ```
 
 详细文档请参阅：
+- 仓库、工作区切换与 Git 使用指南：[docs/GIT_AND_WORKSPACE_GUIDE.md](docs/GIT_AND_WORKSPACE_GUIDE.md)
 - 决策与控制中枢：[working/README.md](working/README.md)
 - 视觉感知底座：[YOLO/README.md](YOLO/README.md)
 
