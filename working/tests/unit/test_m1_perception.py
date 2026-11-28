@@ -111,7 +111,7 @@ class TestM1PerceptionAlignment(unittest.TestCase):
         self.assertEqual(recorded_kwargs[-1].get("imgsz"), 1280)
 
     def test_ocr_dispatch_for_all_new_15_classes_and_match_state_sync(self):
-        hp_box = [20, 20, 100, 60]             # class 10: num_hp
+        hp_box = [1650, 20, 1730, 60]          # class 10: num_hp (top-right HUD)
         stage_box = [150, 20, 260, 56]         # class 11: num_stage (flat -> batched)
         partner_box = [400, 120, 760, 480]     # class 12: slot_partner (tall -> skip_detection=False)
         sp_flat_box = [820, 40, 1020, 76]      # class 14: slot_special_shop (flat -> batched)
@@ -189,7 +189,7 @@ class TestM1PerceptionAlignment(unittest.TestCase):
             def recognize_roi(self, image, box=None, skip_detection=False, use_cache=True, clean_confusions=False):
                 return ("7O", 0.9)
 
-        hp_box = [10, 10, 90, 50]
+        hp_box = [130, 10, 190, 50]
         rec = _make_bare_recognizer(FakeYoloModel([(10, 0.92, hp_box)]), ocr_engine=_MinimalOcr())
         frame = np.full((200, 200, 3), 15, dtype=np.uint8)
         report = rec.recognize(frame, run_metric=False, run_ocr=True)

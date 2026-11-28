@@ -145,14 +145,14 @@ class TestDynamicSynergyBaseline(unittest.TestCase):
         captured: List[Any] = []
         bus.subscribe(lambda st: captured.append(st))
 
+        # 星神★阿哈已移除特殊通配符后门，事件总线与性能基线以正常欢愉角色+星徽计数验证
         slots = [
             {"is_occupied": True, "role_name": "花火", "star": 1, "equipped_items": []},
-            {"is_occupied": True, "role_name": "星神★阿哈", "star": 0, "is_special_entity": True},
+            {"is_occupied": True, "role_name": "三月七", "star": 1, "equipped_items": ["欢愉星徽"]},
         ]
         res = bus.on_board_changed(slots)
         self.assertEqual(len(captured), 1)
         elation = res["欢愉"]
-        self.assertEqual(elation.wildcard_count, 1)
         self.assertEqual(elation.total_effective_count, 2)
         self.assertEqual(elation.active_tier_level, 1)
         self.assertEqual(elation.quality, SynergyTierQuality.BRONZE)
@@ -468,10 +468,11 @@ class TestBoardLedgerAndMechanicsBaseline(unittest.TestCase):
         self.assertEqual(ledger.field_slots[0].instance_id, uid_s7)
         self.assertEqual(ledger.field_slots[0].equipped_items, ["轮滑鞋"])
 
-        # Aha sell must be blocked!
-        self.assertFalse(ledger.record_shop_sell("星神★阿哈", b1, refund=4))
-        self.assertTrue(ledger.bench_slots[1].is_occupied)
-        self.assertIn("阿哈", ledger.bench_slots[1].role_name)
+        # 星神★阿哈除升费机制外按普通角色处理，可正常出售并返还金币
+        gold_before_aha = ledger.current_gold
+        self.assertTrue(ledger.record_shop_sell("星神★阿哈", b1, refund=4))
+        self.assertFalse(ledger.bench_slots[1].is_occupied)
+        self.assertEqual(ledger.current_gold, gold_before_aha + 4)
 
         # Normal sell succeeds and returns items
         gold_before = ledger.current_gold

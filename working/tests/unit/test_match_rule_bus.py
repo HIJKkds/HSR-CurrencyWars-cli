@@ -592,3 +592,73 @@ def test_protect_leftmost_bench_slot_and_priority_slot_1_carry() -> None:
     assert bid["to_pos"] == (400, 500)
 
 
+def test_full_halo_and_investment_rules_coverage_and_item_bonus_bridge() -> None:
+    """校验 82/82 主角光环全覆盖、72/72 投资环境全覆盖，以及投资策略装备权重乘子透传总线"""
+    repo = get_data_repository()
+    halo_rules = (repo.get_protagonist_halo_rules() or {}).get("rules") or []
+    assert len(halo_rules) == 82
+
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+    # 1) 新增光环：仰卧起坐（强制前排）+ 速度专家（轮滑鞋 1.5x）+ 从师（高协同）
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("刃", "仰卧起坐")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("银枝", "速度专家")
+    GLOBAL_MATCH_STATE.assign_protagonist_halo("镜流", "从师")
+    # 2) 新增环境 & 策略：彩虹时代 + 手枪发烧友 + 财富就是力量 + 片场解散
+    GLOBAL_MATCH_STATE.set_investment_environment("彩虹时代")
+    GLOBAL_MATCH_STATE.add_investment_strategy("手枪发烧友")
+    GLOBAL_MATCH_STATE.add_investment_strategy("财富就是力量")
+    GLOBAL_MATCH_STATE.add_investment_strategy("片场解散")
+
+    active = bus.compile(GLOBAL_MATCH_STATE, gold=40, hp=80, level=7, stage="2-5")
+    assert "刃" in active.force_front_roles
+    assert active.item_weight_bonuses.get("轮滑鞋") == pytest.approx(1.5)
+    assert active.item_weight_bonuses.get("和平手枪") == pytest.approx(1.7)
+    assert active.item_weight_bonuses.get("财富宝钻") == pytest.approx(1.8)
+    assert active.behavior_flags.get("all_prismatic_strategies") is True
+    assert active.behavior_flags.get("reset_all_protagonist_halos") is True
+    assert active.behavior_flags.get("inherit_master_non_unique_synergies") is True
+
+
+def test_user_natural_language_eight_halo_rules() -> None:
+    """校验用户通过自然语言工作台填写的 8 条主角光环规则（零硬编码原语驱动）"""
+    bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+
+    # 1. 风眼骑士：只能搭配万敌/刃使用，其他角色绝对不拿
+    assert bus.evaluate_halo_for_role("风眼骑士", "万敌", hp=80).allowed is True
+    assert bus.evaluate_halo_for_role("风眼骑士", "刃", hp=80).allowed is True
+    assert bus.evaluate_halo_for_role("风眼骑士", "流萤", hp=80).allowed is False
+
+    # 2. 与死神赛跑：低血量 (<=45) 才拿，高血局不拿
+    assert bus.evaluate_halo_for_role("与死神赛跑", "风堇", hp=80).allowed is False
+    assert bus.evaluate_halo_for_role("与死神赛跑", "风堇", hp=35).allowed is True
+
+    # 3. 全阶共鸣：只给 5 费
+    assert bus.evaluate_halo_for_role("全阶共鸣", "镜流", role_cost=4).allowed is False
+    assert bus.evaluate_halo_for_role("全阶共鸣", "阿格莱雅", role_cost=5).allowed is True
+
+    # 4. 领猎人：只给场上最高费角色拿
+    assert bus.evaluate_halo_for_role("领猎人", "花火", role_cost=3, board_max_cost=5, hp=80).allowed is False
+    assert bus.evaluate_halo_for_role("领猎人", "白厄", role_cost=5, board_max_cost=5, hp=80).allowed is True
+
+    # 5. 乱披风拳法：只给官方推荐适配角色
+    assert bus.evaluate_halo_for_role("乱披风拳法", "镜流", is_recommended_role=False).allowed is False
+    assert bus.evaluate_halo_for_role("乱披风拳法", "阿格莱雅", is_recommended_role=True).allowed is True
+
+    # 6. 五冕之王 & 未来增援：优先给高费主 C
+    ev_wm_carry = bus.evaluate_halo_for_role("五冕之王", "白厄", role_cost=5, is_main_carry=True)
+    ev_wm_other = bus.evaluate_halo_for_role("五冕之王", "佩拉", role_cost=2, is_main_carry=False)
+    assert ev_wm_carry.prefer_main_carry is True
+    assert ev_wm_carry.score_delta > ev_wm_other.score_delta + 30.0
+
+    ev_wl_carry = bus.evaluate_halo_for_role("未来增援", "白厄", role_cost=5, is_main_carry=True)
+    assert ev_wl_carry.prefer_main_carry is True and ev_wl_carry.score_delta > 0.0
+
+    # 7. 意志传承：避开主 C、限 <=4 费、优先低权重角色
+    ev_yz_carry = bus.evaluate_halo_for_role("意志传承", "飞霄", role_cost=3, is_main_carry=True)
+    ev_yz_low = bus.evaluate_halo_for_role("意志传承", "寒鸦", role_cost=2, is_main_carry=False)
+    assert ev_yz_carry.allowed is False
+    assert ev_yz_low.allowed is True and ev_yz_low.prefer_low_weight_role is True
+
+
+
+

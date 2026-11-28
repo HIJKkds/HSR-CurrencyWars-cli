@@ -321,15 +321,13 @@ class TestDecisionAndSeasonFixes(unittest.TestCase):
         self.assertEqual(len(ledger.bench_slots), 1)
         self.assertEqual(ledger.field_slots[0].role_name, "星期日")
         bench_aha = [c for c in ledger.bench_slots if c.is_occupied][0]
-        self.assertTrue(bench_aha.is_special_entity)
-        self.assertEqual(bench_aha.role_name, SpecialEntityTrait.AHA)
-        self.assertFalse(ledger.record_shop_sell("星神★阿哈", bench_aha.center))
+        self.assertFalse(bench_aha.is_special_entity)
+        self.assertEqual(bench_aha.role_name, "星神★阿哈")
 
-        # 目标槽位已有非空单位时，record_deploy / record_field_swap 正确迁移而不丢失状态
+        # 目标槽位已有非空单位时，record_deploy / record_field_swap 正确迁移而不丢失状态，且阿哈按普通角色允许出售
         self.assertTrue(ledger.record_deploy("星神★阿哈", bench_aha.center, ledger.field_slots[0].center))
-        self.assertEqual(ledger.field_slots[0].role_name, SpecialEntityTrait.AHA)
-        self.assertTrue(ledger.field_slots[0].is_special_entity)
-        self.assertFalse(ledger.record_shop_sell("星神★阿哈", ledger.field_slots[0].center))
+        self.assertEqual(ledger.field_slots[0].role_name, "星神★阿哈")
+        self.assertTrue(ledger.record_shop_sell("星神★阿哈", ledger.field_slots[0].center))
 
     def test_dynamic_synergy_aha_auto_wildcard_and_none_star(self):
         from core.decision.dynamic_synergy_engine import DynamicSynergyEngine

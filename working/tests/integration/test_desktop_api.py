@@ -165,3 +165,16 @@ def test_season2_catalog_and_persistence(tmp_path: Path):
             assert msg["topic"] == "bootstrap"
             assert msg["data"]["game_status"]["detected"] is True
             assert msg["data"]["preferences"]["theme"] == "light"
+
+        # Tauri WebView2 Private Network Access (PNA) preflight must return 200 OK (not 400 Disallowed CORS private-network)
+        r_pna = client.options(
+            "/api/v1/engine/start",
+            headers={
+                "Origin": "http://tauri.localhost",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+                "Access-Control-Request-Private-Network": "true",
+            },
+        )
+        assert r_pna.status_code == 200, r_pna.text
+        assert r_pna.headers.get("access-control-allow-private-network") == "true"

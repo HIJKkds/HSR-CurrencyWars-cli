@@ -18,7 +18,7 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(GLOBAL_SETTINGS.ui.sell_zone_fallback_x_ratio, 0.0475)
         self.assertEqual(GLOBAL_SETTINGS.ui.sell_zone_fallback_y_ratio, 0.85)
         self.assertEqual(GLOBAL_SETTINGS.ui.park_cursor_safe_pos, (0.02, 0.50))
-        self.assertEqual(GLOBAL_SETTINGS.timing.key_press_hold_s, 0.05)
+        self.assertEqual(GLOBAL_SETTINGS.timing.key_press_hold_s, 0.04)
         self.assertFalse(hasattr(GLOBAL_SETTINGS.ui, "park_cursor_anchor"))
         self.assertFalse(hasattr(GLOBAL_SETTINGS.timing, "key_hold_time_s"))
         expected_groups = (

@@ -44,17 +44,13 @@ class TestGrillMeRefactorVerification(unittest.TestCase):
         self.assertEqual(len(occupied), 3)
         self.assertEqual(len({s.instance_id for s in occupied}), 3)
 
-        # 购买星神阿哈：初始总星级 < 20 为 Tier 4，且不计入常规星级统计，备战席与场上均硬性禁售
+        # 购买星神阿哈：保留升费位阶追踪 (4 -> 5 -> 7)，其余完全按普通角色处理（不再硬性禁售）
         self.assertTrue(ledger.record_shop_buy("星神★阿哈", cost=4))
         self.assertTrue(ledger.aha_present)
         self.assertEqual(ledger.aha_tier, 4)
 
         aha_bench_slot = next(s for s in ledger.bench_slots if s.role_name == "星神★阿哈")
-        self.assertFalse(ledger.record_shop_sell("星神★阿哈", from_pos=aha_bench_slot.center))
-
-        # 部署阿哈上场后同样触发硬性禁售保护
         self.assertTrue(ledger.record_deploy("星神★阿哈", aha_bench_slot.center, ledger.field_slots[0].center))
-        self.assertFalse(ledger.record_shop_sell("星神★阿哈", from_pos=ledger.field_slots[0].center))
 
         # 当全队常规角色总星级达到 12 和 18 时，阿哈动态位阶升级为 5 和 7
         for idx in range(1, 5):
@@ -62,6 +58,9 @@ class TestGrillMeRefactorVerification(unittest.TestCase):
         self.assertEqual(ledger.aha_tier, 5)
         ledger.update_field_slot(1, role_name="角色1", star=9, is_occupied=True)
         self.assertEqual(ledger.aha_tier, 7)
+
+        # 阿哈可以像普通角色一样正常卖出
+        self.assertTrue(ledger.record_shop_sell("星神★阿哈", from_pos=ledger.field_slots[0].center))
 
     def test_01b_dynamic_synergy_engine_syncs_with_policy_engine(self) -> None:
         """1b. 验证 DynamicSynergyEngine 评估结果通过 sync_active_synergies 赋能主羁绊推导"""

@@ -387,10 +387,12 @@ class TestDanhengModalAndEmpoweredSynergyConsistency(unittest.TestCase):
         derived = pe_emp.derive_main_bond(field_units=bl.field_slots, bench_units=[])
         self.assertEqual(derived, bond)
 
-        # 2. calculate_role_score: 享受主羁绊乘数（>= 500.0，远高于无赋能时）
+        # 2. calculate_role_score: 主羁绊取消全员 5x 乘数，非主 C 赋能角色解除非主羁绊上限并保持合理区间，
+        #    而主羁绊主 C（如姬子·启行）获得主 C 加分
         score_emp = pe_emp.calculate_role_score(role)
-        self.assertGreaterEqual(score_emp, 500.0)
         self.assertGreater(score_emp, score_base)
+        self.assertLess(score_emp, 500.0)
+        self.assertGreater(pe_emp.calculate_role_score("姬子·启行"), pe_emp.calculate_role_score("瓦尔特"))
 
         # 3. evaluate_personalized_role_score: 叠加 bond_bonus[bond] (+40.0)
         pers_emp = pe_emp.evaluate_personalized_role_score(role, stage="mid")

@@ -204,16 +204,14 @@ def test_forensic_board_ledger_and_mechanics_mutations():
     assert arb.arbitrate("jl_1", 2, visual_probs=vis) == 2
     assert arb.arbitrate("jl_1", 2, visual_probs=vis) == 1
 
-    # Aha buy & sell protection
+    # 星神★阿哈除升费机制外完全按普通角色处理，可正常买入、追踪升费位阶并正常卖出
     assert ledger.record_shop_buy("星神★阿哈", cost=4) is True
     assert ledger.aha_present is True
-    aha_cell = next(c for c in ledger.bench_slots if c.is_occupied and c.is_special_entity)
-    assert aha_cell.star == int(StarLevel.NON_STAR)
-
-    # Attempting to sell Aha must fail
+    aha_cell = next(c for c in ledger.bench_slots if c.is_occupied and c.role_name == "星神★阿哈")
+    assert aha_cell.is_special_entity is False
     res = ledger.record_shop_sell("星神★阿哈", aha_cell.center, refund=4)
-    assert res is False, "Aha must be protected from sell"
-    assert aha_cell.is_occupied is True, "Aha must remain on board"
+    assert res is True, "Aha should be sellable as a normal role"
+    assert aha_cell.is_occupied is False
 
 
 def test_forensic_lineup_codec_crc32_and_base64():

@@ -95,11 +95,20 @@ class TestEquipment(LedgerCase):
         self.assertIn("武器大师", acts_d[0]["reason"])
 
     def test_consumables_can_be_dragged_to_characters(self):
-        """好运令牌/投影仪等消耗品允许向角色身上拖拽，绝不得被功能道具过滤拦截"""
-        from core.decision.equipment_engine import is_functional_item, is_wearable_equipment
-        for code in ("hylp", "wmtyy", "ygtyy", "好运令牌", "员工投影仪", "完美投影仪"):
+        """消耗品与真正的穿戴装备严格分类：消耗品不被归类为功能工具或穿戴装备，而是归类为 consumable"""
+        from core.decision.equipment_engine import (
+            get_item_kind,
+            is_consumable_item,
+            is_functional_item,
+            is_non_basic_equipment,
+            is_wearable_equipment,
+        )
+        for code in ("hylp", "wmtyy", "ygtyy", "sxstyy", "好运令牌", "员工投影仪", "实习生投影仪", "完美投影仪"):
             self.assertFalse(is_functional_item(code), code)
-            self.assertTrue(is_wearable_equipment(code), code)
+            self.assertFalse(is_wearable_equipment(code), code)
+            self.assertFalse(is_non_basic_equipment(code), code)
+            self.assertTrue(is_consumable_item(code), code)
+            self.assertEqual(get_item_kind(code), "consumable", code)
 
     def test_s2_high_cost_scores_positive_and_no_special_bond_branch(self):
         """S2 在役羁绊权重默认 1.0，阿格莱雅/白厄等高费核心评分非零、Tier 1.5 不误卖，且无特殊硬编码羁绊权重分支"""
@@ -192,6 +201,29 @@ class TestEquipment(LedgerCase):
         self.assertEqual(acts_bench[0]["drag_to"], bench_hero_pos)
         self.assertEqual(acts_bench[0]["target_role"], "千冶·刃")
         self.assertIn("武器大师", acts_bench[0]["reason"])
+
+    def test_reconcile_visual_slots_preserves_rule_overrides_until_match_reset(self) -> None:
+        """reconcile_visual_slots 绝不能清空规则总线装备覆盖，仅 reset_for_new_match 跨局清空。"""
+        from core.decision.board_ledger import FieldSlotState
+        from core.decision.equipment_engine import EquipmentManager
+
+        mgr = EquipmentManager()
+        mgr.set_rule_overrides(
+            locked_equip_roles=["风堇"],
+            undroppable_items=["折叠小刀"],
+            item_weight_bonuses={"和平手枪": 1.5},
+        )
+        mgr.reconcile_visual_slots([
+            FieldSlotState(slot_id=0, role_name="风堇", is_occupied=True, equipped_items=["折叠小刀"]),
+        ])
+        self.assertEqual(mgr._rule_locked_equip_roles, {"风堇"})
+        self.assertEqual(mgr._rule_undroppable_items, {"折叠小刀"})
+        self.assertEqual(mgr._rule_item_weight_bonuses, {"和平手枪": 1.5})
+
+        mgr.reset_for_new_match()
+        self.assertEqual(mgr._rule_locked_equip_roles, set())
+        self.assertEqual(mgr._rule_undroppable_items, set())
+        self.assertEqual(mgr._rule_item_weight_bonuses, {})
 
 
 if __name__ == "__main__":

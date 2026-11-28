@@ -291,7 +291,8 @@ class TestNewStatesPlanVerification(unittest.TestCase):
             )
             exe = ActionExecutor(dry_run=True)
 
-            # 分支 2：列车商店（开拓力 40 -> 买不起 60 的姬子·启行，买 30 的瓦尔特启行）
+            # 分支 2：列车商店门控验证
+            # 2a) 未开启「开拓银轨」羁绊时，绝不检查/触发列车商店分支
             train_ctx = PerceptionContext(
                 detections=base_bg + [
                     {"class_name": "slot_special_shop", "box": [1200, 200, 1350, 260], "center": (1275, 230), "ocr_text": "开拓力 40"},
@@ -301,9 +302,15 @@ class TestNewStatesPlanVerification(unittest.TestCase):
                     {"class_name": "slot_shop", "box": [850, 300, 1020, 550], "center": (935, 425), "ocr": {"raw_text": "星期日"}},
                 ]
             )
+            res_train_blocked = node.step(train_ctx, exe)
+            self.assertNotEqual(res_train_blocked.action_type, "special_train_shop_bought")
+
+            # 2b) 激活「开拓银轨」羁绊后（开拓力 40 -> 买不起 60 的姬子·启行，买 30 的瓦尔特启行）
+            pe.sync_active_synergies({"开拓银轨": 2})
             res_train = node.step(train_ctx, exe)
             self.assertEqual(res_train.action_type, "special_train_shop_bought")
             self.assertIn("瓦尔特启行", res_train.message)
+            pe.sync_active_synergies({})
 
             # 分支 3：梦境交织（含佩戴星徽的流萤(99) + 黄泉(95) + 黑天鹅(90) -> 应连续选流萤+黄泉并确认）
             dw_ctx = PerceptionContext(
