@@ -86,27 +86,40 @@ def _crop_digest(crop: Any) -> str:
     return hashlib.blake2b(crop.tobytes(), digest_size=8).hexdigest()
 
 
-def _extract_slot_ocr_if_needed(cards: List[Dict[str, Any]], ctx: Any) -> None:
-    """对候选卡片按需补全 OCR（单行扁平框走批量旁路，多行高卡片走 DBNet recognize_roi，带 Lock 保护缓存）。"""
+def _extract_slot_ocr_if_needed(
+    cards: List[Dict[str, Any]],
+    ctx: Any,
+    *,
+    force_full_det: bool = False,
+) -> None:
+    """对候选卡片按需补全 OCR（单行扁平框走批量旁路，多行高卡片/强制全检走 DBNet recognize_roi，带 Lock 保护缓存）。"""
     frame = getattr(ctx, "frame", None)
-    if frame is None:
+    if frame is None or getattr(frame, "size", 0) == 0:
         return
     extra = getattr(ctx, "extra_info", None)
     ocr_eng = (extra.get("ocr_engine") if isinstance(extra, dict) else None) or _get_ocr_engine()
     if not ocr_eng:
         return
 
+    fh, fw = frame.shape[:2]
     pending_batch: List[Tuple[Dict[str, Any], List[int], Optional[Tuple[str, int]]]] = []
     for c in cards:
         ocr_val = c.get("ocr")
-        has_text = (isinstance(ocr_val, dict) and bool(ocr_val.get("raw_text"))) or (
-            isinstance(ocr_val, str) and bool(ocr_val.strip())
+        has_text = (
+            (isinstance(ocr_val, dict) and bool(str(ocr_val.get("raw_text") or "").strip()))
+            or (isinstance(ocr_val, str) and bool(ocr_val.strip()))
+            or bool(str(c.get("ocr_text") or "").strip())
+            or bool(str(c.get("text") or "").strip())
         )
         if has_text or not c.get("box"):
             continue
         try:
-            box = [int(v) for v in c["box"][:4]]
-            x1, y1, x2, y2 = box
+            raw_box = [int(round(float(v))) for v in c["box"][:4]]
+            x1 = max(0, min(fw - 1, raw_box[0]))
+            y1 = max(0, min(fh - 1, raw_box[1]))
+            x2 = max(x1 + 1, min(fw, raw_box[2]))
+            y2 = max(y1 + 1, min(fh, raw_box[3]))
+            box = [x1, y1, x2, y2]
             crop = frame[y1:y2, x1:x2]
         except (TypeError, ValueError, IndexError) as e:
             logger.debug("局部卡片OCR裁剪异常: %s", e)
@@ -130,11 +143,25 @@ def _extract_slot_ocr_if_needed(cards: List[Dict[str, Any]], ctx: Any) -> None:
                         txt, conf = str(hit), 1.0
                     if txt:
                         c["ocr"] = {"raw_text": txt, "confidence": conf}
+                        c["ocr_text"] = txt
+                        c["text"] = txt
                     continue
         pending_batch.append((c, box, key))
 
     if not pending_batch:
         return
+
+    def _call_recognize_roi(target_box: List[int]) -> Tuple[str, float]:
+        if force_full_det:
+            try:
+                res = ocr_eng.recognize_roi(frame, box=target_box, skip_detection=False)
+            except TypeError:
+                res = ocr_eng.recognize_roi(frame, box=target_box)
+        else:
+            res = ocr_eng.recognize_roi(frame, box=target_box)
+        if isinstance(res, (tuple, list)) and len(res) >= 2:
+            return str(res[0] or ""), float(res[1] or 0.0)
+        return str(res or ""), 1.0
 
     def _is_single_line_flat_box(b: Any) -> bool:
         if not isinstance(b, (list, tuple)) or len(b) < 4:
@@ -143,7 +170,7 @@ def _extract_slot_ocr_if_needed(cards: List[Dict[str, Any]], ctx: Any) -> None:
         bh = max(0.0, float(b[3]) - float(b[1]))
         return bh <= 64.0 and (bh / bw) < 0.35
 
-    all_single_line = all(_is_single_line_flat_box(item[1]) for item in pending_batch)
+    all_single_line = (not force_full_det) and all(_is_single_line_flat_box(item[1]) for item in pending_batch)
     if (
         len(pending_batch) > 1
         and all_single_line
@@ -157,8 +184,7 @@ def _extract_slot_ocr_if_needed(cards: List[Dict[str, Any]], ctx: Any) -> None:
                 for (c, box, key), hit in zip(pending_batch, batch_hits):
                     txt, conf = hit if isinstance(hit, (tuple, list)) and len(hit) >= 2 else ("", 0.0)
                     if not txt:
-                        hit = ocr_eng.recognize_roi(frame, box=box)
-                        txt, conf = hit
+                        txt, conf = _call_recognize_roi(box)
                     if key is not None:
                         with _OCR_MEMO_LOCK:
                             _OCR_CONTENT_MEMO[key] = (txt, conf)
@@ -167,25 +193,28 @@ def _extract_slot_ocr_if_needed(cards: List[Dict[str, Any]], ctx: Any) -> None:
                                 _OCR_CONTENT_MEMO.popitem(last=False)
                     if txt:
                         c["ocr"] = {"raw_text": txt, "confidence": conf}
+                        c["ocr_text"] = txt
+                        c["text"] = txt
                 return
         except Exception as e:
             logger.debug("批量局部卡片OCR回退单张模式: %s", e)
 
     for c, box, key in pending_batch:
         try:
-            hit = ocr_eng.recognize_roi(frame, box=box)
+            txt, conf = _call_recognize_roi(box)
         except Exception as e:
             logger.debug("局部卡片OCR提取异常: %s", e)
             continue
         if key is not None:
             with _OCR_MEMO_LOCK:
-                _OCR_CONTENT_MEMO[key] = hit
+                _OCR_CONTENT_MEMO[key] = (txt, conf)
                 _OCR_CONTENT_MEMO.move_to_end(key)
                 while len(_OCR_CONTENT_MEMO) > _OCR_MEMO_MAX:
                     _OCR_CONTENT_MEMO.popitem(last=False)
-        txt, conf = hit
         if txt:
             c["ocr"] = {"raw_text": txt, "confidence": conf}
+            c["ocr_text"] = txt
+            c["text"] = txt
 
 
 __all__ = [

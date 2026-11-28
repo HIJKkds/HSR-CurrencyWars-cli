@@ -355,6 +355,17 @@ def _execute_three_card_select(
     total_env_conf = 0.0
     total_strat_conf = 0.0
 
+    # 准备阵容推理模型上下文（供投资环境 & 投资策略三选一联动加权）
+    model_scorer = getattr(policy_engine, "lineup_model_scorer", None) if policy_engine is not None else None
+    model_mctx: Dict[str, Any] = {}
+    if model_scorer is not None and getattr(model_scorer, "has_guides", False):
+        try:
+            from core.decision.lineup_model_scorer import collect_live_match_context
+
+            model_mctx = collect_live_match_context(policy_engine)
+        except Exception:
+            model_mctx = {}
+
     for c in cards:
         raw_text = _get_card_ocr_text(c, ctx)
         tokens = ctx.get_tokens_in_box(c.get("box", [])) if hasattr(ctx, "get_tokens_in_box") else None
@@ -369,6 +380,22 @@ def _execute_three_card_select(
         )
         e_title = env_info.get("title", raw_text or "环境卡") if env_info else (raw_text or "环境卡")
         e_tags: List[str] = []
+        if model_scorer is not None and getattr(model_scorer, "has_guides", False) and hasattr(model_scorer, "score_investment_environment"):
+            try:
+                e_model_bonus, e_model_tags = model_scorer.score_investment_environment(
+                    e_title,
+                    raw_text,
+                    owned_roles=list(active_roles),
+                    stage_plane=model_mctx.get("stage_plane", 1),
+                    strategies=model_mctx.get("strategies", ()),
+                    items=model_mctx.get("items", ()),
+                    main_bond=main_bond,
+                )
+                if abs(e_model_bonus) > 1e-6:
+                    e_weight += float(e_model_bonus)
+                    e_tags.extend(e_model_tags)
+            except Exception:
+                pass
         if env_wishlist_targets and (
             e_title in env_wishlist_targets
             or any(w in e_title or (raw_text and w in raw_text) for w in env_wishlist_targets)
@@ -401,6 +428,23 @@ def _execute_three_card_select(
         impact_penalty, impact_tags = _calc_strat_impact_penalty(s_id, s_title, main_bond, sec_bonds)
         synergy_score += impact_penalty
         synergy_tags.extend(impact_tags)
+        if model_scorer is not None and getattr(model_scorer, "has_guides", False) and hasattr(model_scorer, "score_investment_strategy"):
+            try:
+                s_model_bonus, s_model_tags = model_scorer.score_investment_strategy(
+                    s_title,
+                    raw_text,
+                    owned_roles=list(active_roles),
+                    stage_plane=model_mctx.get("stage_plane", 1),
+                    environment=model_mctx.get("environment", ""),
+                    strategies=model_mctx.get("strategies", ()),
+                    items=model_mctx.get("items", ()),
+                    main_bond=main_bond,
+                )
+                if abs(s_model_bonus) > 1e-6:
+                    synergy_score += float(s_model_bonus)
+                    synergy_tags.extend(s_model_tags)
+            except Exception:
+                pass
         if strat_wishlist_targets and (
             s_title in strat_wishlist_targets
             or any(w in s_title or (raw_text and w in raw_text) for w in strat_wishlist_targets)
@@ -473,7 +517,7 @@ def _run_strategy_flow(
     max_strat_ref = int(getattr(GLOBAL_SETTINGS.strategy, "max_strategy_refreshes", 3) or 3)
 
     cap_w, _cap_h = get_ctx_resolution(ctx)
-    keep_threshold = float(getattr(GLOBAL_SETTINGS.strategy, "strat_keep_threshold", 80.0))
+    keep_threshold = float(getattr(GLOBAL_SETTINGS.strategy, "strat_high_tier_score", 85.0))
     available_unrefreshed: List[Tuple[int, Dict[str, Any]]] = []
     if cur_ref_cnt < max_strat_ref and refresh_btns:
         btn_col_pairs = [(_get_refresh_button_col(b, cards, cap_w), b) for b in refresh_btns]
@@ -605,7 +649,7 @@ def _run_env_flow(
 ) -> ActionResult:
     cur_env_ref_cnt = int(refresh_state.get("env_refresh_count", 0))
     max_env_ref = int(getattr(GLOBAL_SETTINGS.strategy, "max_env_refreshes", 1) or 1)
-    min_accept = float(getattr(GLOBAL_SETTINGS.strategy, "env_satisfactory_score", 75.0))
+    min_accept = float(getattr(GLOBAL_SETTINGS.strategy, "env_high_tier_score", 95.0))
     has_wishlist = any("心愿目标" in (entry.get("tags") or ()) for entry in env_scored)
     env_by_id = {id(entry["card"]): entry for entry in env_scored}
 

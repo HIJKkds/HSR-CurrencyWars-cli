@@ -10,6 +10,7 @@ core/state_machine/nodes/modals/danheng_bond_select.py - 丹恒双生 4 选 1 �
 """
 from __future__ import annotations
 
+import random
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from core.decision.mechanics.traits import get_trait_registry
@@ -25,6 +26,8 @@ from core.state_machine.nodes.modals.base import (
 )
 
 _DEFAULT_TODO_PREFIX = "TODO_"
+_DEFAULT_DANHENG_BONDS: Tuple[str, ...] = ("召唤", "连击", "守护", "反击")
+_EXCLUDED_RANDOM_BONDS: Set[str] = {"反击"}
 
 
 def match_danheng_bond_cards(
@@ -33,7 +36,7 @@ def match_danheng_bond_cards(
     *,
     todo_prefix: str = _DEFAULT_TODO_PREFIX,
 ) -> List[Tuple[Dict[str, Any], str]]:
-    """匹配丹恒双生 4 选 1 羁绊弹窗卡片（自动跳过 TODO_ 占位羁绊名）。"""
+    """匹配丹恒双生 4 选 1 羁绊弹窗卡片（自动跳过 TODO_ 占位，缺省回退真实 4 选 1：召唤/连击/守护/反击）。"""
     raw_candidates = list(dh_cfg.get("candidate_bonds") or [])
     by_bond = dh_cfg.get("by_bond") if isinstance(dh_cfg.get("by_bond"), dict) else {}
     for bk in by_bond.keys():
@@ -47,7 +50,7 @@ def match_danheng_bond_cards(
         if str(b).strip() and not str(b).strip().startswith(prefix)
     ]
     if len(valid_bonds) < 2:
-        return []
+        valid_bonds = list(_DEFAULT_DANHENG_BONDS)
 
     valid_bonds.sort(key=len, reverse=True)
     matched: List[Tuple[Dict[str, Any], str]] = []
@@ -179,6 +182,45 @@ class DanhengBondSelectHandler:
             else {}
         )
 
+        # 统计场上当前在场角色对应各候选羁绊的去重人数
+        field_bond_counts: Dict[str, int] = {}
+        seen_field_roles: Set[str] = set()
+        if pe is not None:
+            field_raw_roles: List[str] = []
+            if bl is not None:
+                for slot in getattr(bl, "field_slots", ()) or ():
+                    if getattr(slot, "is_occupied", False):
+                        rn = str(getattr(slot, "role_name", "") or "").strip()
+                        if rn and rn.lower() != "empty":
+                            field_raw_roles.append(rn)
+            if not field_raw_roles and ctx is not None:
+                for det in getattr(ctx, "detections", ()) or ():
+                    if det.get("class_name") == "slot_front":
+                        rn = extract_slot_role_name(det)
+                        if rn and rn.lower() != "empty":
+                            field_raw_roles.append(rn)
+            for rn in field_raw_roles:
+                std_r = resolve_role_name(pe, rn) or rn
+                if not std_r or std_r in seen_field_roles:
+                    continue
+                seen_field_roles.add(std_r)
+                bonds = (
+                    pe._get_effective_role_bonds(std_r, raw_input=rn)
+                    if hasattr(pe, "_get_effective_role_bonds")
+                    else (pe.get_character_bonds(std_r) if hasattr(pe, "get_character_bonds") else [])
+                )
+                for b in bonds or ():
+                    field_bond_counts[b] = field_bond_counts.get(b, 0) + 1
+
+        max_field_cnt = max((field_bond_counts.get(bname, 0) for _, bname in matched), default=0)
+        # 无任何对应羁绊且无显式覆写权重时：排除【反击】后在剩余选项中随机选定
+        random_tiebreak_winner = ""
+        if max_field_cnt == 0 and not ov_bond_weights:
+            non_counter = [bname for _, bname in matched if bname not in _EXCLUDED_RANDOM_BONDS]
+            pool = non_counter if non_counter else [bname for _, bname in matched]
+            if pool:
+                random_tiebreak_winner = random.choice(pool)
+
         # 修复细节①：读取 policy_engine.main_bond（仅当未设 main_bond 时兼容历史模拟对象）
         target_bond = ""
         if pe is not None:
@@ -192,14 +234,31 @@ class DanhengBondSelectHandler:
                     base = float(ov_bond_weights[bname])
                 except (TypeError, ValueError):
                     base = 80.0
+                if target_bond and bname == target_bond:
+                    base += 100.0
+                return base
+            if max_field_cnt > 0:
+                cnt = field_bond_counts.get(bname, 0)
+                score = 100.0 * float(cnt)
+                if target_bond and bname == target_bond:
+                    score += 25.0
+                return score
+            # 场上无对应羁绊：若显式主羁绊命中则优先，否则按“排除反击后随机选”结果打分
+            if target_bond and bname == target_bond and bname not in _EXCLUDED_RANDOM_BONDS:
+                return 200.0
+            if random_tiebreak_winner:
+                if bname == random_tiebreak_winner:
+                    return 150.0
+                if bname in _EXCLUDED_RANDOM_BONDS:
+                    return 10.0
+                return 80.0
+            entry = by_bond.get(bname)
+            if isinstance(entry, dict):
+                base = float(entry.get("weight", 75.0) or 75.0)
+            elif isinstance(entry, (int, float)):
+                base = float(entry)
             else:
-                entry = by_bond.get(bname)
-                if isinstance(entry, dict):
-                    base = float(entry.get("weight", 75.0) or 75.0)
-                elif isinstance(entry, (int, float)):
-                    base = float(entry)
-                else:
-                    base = 75.0
+                base = 75.0
             if target_bond and bname == target_bond:
                 base += 100.0
             return base

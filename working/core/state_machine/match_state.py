@@ -20,6 +20,7 @@ core/state_machine/match_state.py - v2 单局全局可更新参数与双轨内�
 """
 from __future__ import annotations
 
+import difflib
 import logging
 import re
 import threading
@@ -465,6 +466,8 @@ class MatchRuntimeState:
         "_is_match_ended",
         "_end_reason",
         "_hp",
+        "_pending_hp",
+        "_pending_hp_hits",
         "_gold",
         "_current_pop",
         "_max_pop",
@@ -524,6 +527,8 @@ class MatchRuntimeState:
 
         # 资源与进度
         self._hp: Optional[int] = None
+        self._pending_hp: Optional[int] = None
+        self._pending_hp_hits: int = 0
         self._gold: Optional[int] = None
         self._current_pop: Optional[int] = None
         self._max_pop: Optional[int] = None
@@ -824,7 +829,7 @@ class MatchRuntimeState:
     # ------------------------------------------------------------------
     # 全局资源与进度更新：hp / gold / pop / trailblaze_power / stage / partner
     # ------------------------------------------------------------------
-    def update_hp(self, hp_val: Optional[int]) -> bool:
+    def update_hp(self, hp_val: Optional[int], *, strict_filter: bool = False) -> bool:
         if hp_val is None:
             return False
         try:
@@ -835,7 +840,33 @@ class MatchRuntimeState:
             return False
         with self._lock:
             if self._hp == v:
+                self._pending_hp = None
+                self._pending_hp_hits = 0
                 return False
+            if strict_filter and self._hp is not None:
+                prev = self._hp
+                # 识别高频 OCR 毛刺：
+                # 1) 两位血量丢十位截断（如 84->4、86->6、61->6、82->2、10->1）；
+                # 2) 前缀多字飙升（如 34->134）；
+                # 3) 血量仍 >= 30 时单帧骤降 > 40 或单帧跳 0（不可能一帧清零）。
+                is_digit_trunc = (
+                    prev >= 10
+                    and v < 10
+                    and str(v) in str(prev)
+                    and (prev - v) >= 9
+                )
+                is_prefix_spike = v > 100 and str(prev) in str(v) and (v - prev) >= 50
+                is_implausible_drop = (prev - v) > 45 or (v == 0 and prev >= 50)
+                if is_digit_trunc or is_prefix_spike or is_implausible_drop:
+                    if self._pending_hp == v:
+                        self._pending_hp_hits += 1
+                    else:
+                        self._pending_hp = v
+                        self._pending_hp_hits = 1
+                    if self._pending_hp_hits < 3:
+                        return False
+            self._pending_hp = None
+            self._pending_hp_hits = 0
             self._hp = v
             if v <= 0 and not self._is_match_ended:
                 self._is_match_ended = True
@@ -981,6 +1012,37 @@ class MatchRuntimeState:
                         variant_id=str(vid).strip(),
                         display_label=label,
                     )
+            if best_rec is None:
+                # 兜底 1：文本包含已知伙伴名但未带齐效果关键词时，仍记录该伙伴名称
+                for vid, meta in variants.items():
+                    if not isinstance(meta, dict):
+                        continue
+                    pname = str(meta.get("partner_name") or "").strip()
+                    if pname and pname in clean:
+                        best_rec = PartnerRecord(name=pname, variant_id=pname, display_label=pname)
+                        break
+            if best_rec is None:
+                # 兜底 2：OCR 单字误识模糊匹配伙伴名 (如「三目兔」->「三月兔」)
+                best_ratio = 0.0
+                seen_pnames: Set[str] = set()
+                for meta in variants.values():
+                    if not isinstance(meta, dict):
+                        continue
+                    pname = str(meta.get("partner_name") or "").strip()
+                    if len(pname) < 2 or pname in seen_pnames:
+                        continue
+                    seen_pnames.add(pname)
+                    plen = len(pname)
+                    if len(clean) <= plen + 3:
+                        ratio = difflib.SequenceMatcher(None, pname, clean).ratio()
+                    else:
+                        ratio = max(
+                            (difflib.SequenceMatcher(None, pname, clean[i : i + plen]).ratio() for i in range(len(clean) - plen + 1)),
+                            default=0.0,
+                        )
+                    if ratio >= 0.72 and ratio > best_ratio:
+                        best_ratio = ratio
+                        best_rec = PartnerRecord(name=pname, variant_id=pname, display_label=pname)
             if best_rec is not None:
                 if self._partner != best_rec:
                     self._partner = best_rec
@@ -1051,7 +1113,7 @@ class MatchRuntimeState:
                 txt = extract_detection_ocr_text(d, ctx)
                 m = _RE_INT.search(str(txt or ""))
                 if m:
-                    if self.update_hp(int(m.group(0))):
+                    if self.update_hp(int(m.group(0)), strict_filter=True):
                         changed = True
             elif cn == "num_stage":
                 txt = extract_detection_ocr_text(d, ctx)
@@ -1089,8 +1151,23 @@ class MatchRuntimeState:
         if (ctx_cur_pop is not None or ctx_max_pop is not None) and self.update_population(ctx_cur_pop, ctx_max_pop):
             changed = True
 
+        # 若当前帧出现位面首领预览卡，实时查表解析并写入三位面首领（保留已识别槽位防部分遮挡清零）
+        try:
+            from core.state_machine.nodes.boss_preview_node import extract_match_bosses_from_ctx
+
+            detected_bosses = extract_match_bosses_from_ctx(ctx)
+            if detected_bosses and any(b for b in detected_bosses):
+                merged = list(self._match_bosses)
+                for i, bname in enumerate(detected_bosses[:3]):
+                    if bname:
+                        merged[i] = bname
+                if self.set_match_bosses(merged):
+                    changed = True
+        except Exception:
+            pass
+
         if isinstance(extra, dict):
-            if extra.get("hp") is not None and self.update_hp(extra["hp"]):
+            if extra.get("hp") is not None and self.update_hp(extra["hp"], strict_filter=True):
                 changed = True
             if extra.get("gold") is not None and self.update_gold(extra["gold"]):
                 changed = True
@@ -1401,17 +1478,43 @@ class MatchRuntimeState:
             )
         return new_fc
 
-    def assign_protagonist_halo(self, role_name: str, halo_id: Union[str, int]) -> bool:
-        """为指定角色登记已获得的主角光环索引 ID（支持单角色 0/1/多个光环）"""
+    def get_roles_with_protagonist_halo(self) -> Set[str]:
+        """返回本局已持有任意主角光环的全部角色名集合（主角光环互斥防覆盖查询接口）"""
+        with self._lock:
+            roles: Set[str] = {r for r, hs in self._role_halos_memory.items() if r and hs}
+            for r, rec in self._field_characters_cache.items():
+                if r and rec.protagonist_halos:
+                    roles.add(r)
+            for u in self._field_units:
+                if u.role_name and u.protagonist_halos:
+                    roles.add(u.role_name)
+            for u in self._bench_units:
+                if u.role_name and u.protagonist_halos:
+                    roles.add(u.role_name)
+            return roles
+
+    def assign_protagonist_halo(
+        self,
+        role_name: str,
+        halo_id: Union[str, int],
+        *,
+        overwrite: bool = True,
+    ) -> bool:
+        """为指定角色登记已获得的主角光环索引 ID（默认按游戏实机规则覆盖该角色原有光环）"""
         r = str(role_name or "").strip()
         h = str(halo_id or "").strip()
         if not r or not h:
             return False
         with self._lock:
             cur_halos = self._role_halos_memory.get(r, ())
-            if h in cur_halos:
-                return False
-            new_halos = cur_halos + (h,)
+            if overwrite:
+                if cur_halos == (h,):
+                    return False
+                new_halos = (h,)
+            else:
+                if h in cur_halos:
+                    return False
+                new_halos = cur_halos + (h,)
             self._role_halos_memory[r] = new_halos
             existing = self._field_characters_cache.get(r)
             equips = existing.equipments if existing is not None else _EMPTY_EQUIPMENTS

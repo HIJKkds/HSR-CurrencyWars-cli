@@ -92,18 +92,26 @@ def click_target(
     if _is_valid_box(box):
         if hasattr(executor, "click_box"):
             res = executor.click_box(box, cap_w=cap_w, cap_h=cap_h)
+            if isinstance(res, dict) and res.get("skipped"):
+                return False
             return True if res is None else bool(res)
         if hasattr(executor, "click"):
             res = _call_click_fallback(executor, int((box[0] + box[2]) / 2), int((box[1] + box[3]) / 2), cap_w, cap_h)
+            if isinstance(res, dict) and res.get("skipped"):
+                return False
             return True if res is None else bool(res)
 
     if _is_valid_center(center):
         cx, cy = int(center[0]), int(center[1])
         if hasattr(executor, "click_box"):
             res = executor.click_box([cx - 4, cy - 4, cx + 4, cy + 4], use_gaussian_jitter=False, cap_w=cap_w, cap_h=cap_h)
+            if isinstance(res, dict) and res.get("skipped"):
+                return False
             return True if res is None else bool(res)
         if hasattr(executor, "click"):
             res = _call_click_fallback(executor, cx, cy, cap_w, cap_h)
+            if isinstance(res, dict) and res.get("skipped"):
+                return False
             return True if res is None else bool(res)
 
     return False
@@ -212,6 +220,8 @@ def drag_safe(
             res = executor.drag(sx, sy, ex, ey, cap_w=cap_w, cap_h=cap_h)
         except TypeError:
             res = executor.drag(sx, sy, ex, ey)
+        if isinstance(res, dict) and res.get("skipped"):
+            return False
         return True if res is None else bool(res)
     return False
 

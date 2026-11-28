@@ -609,7 +609,15 @@ def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
                     has_modal_confirm = True
                     break
     if special_shop_c >= 1 and (1 <= ec.raw_shop_count <= 5 or 1 <= ec.shop_count <= 5):
-        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.97, ec.has_valid_shop)
+        # 列车商店 (slot_special_shop) 仅当对应羁绊（开拓银轨）已激活时才参与状态检出
+        try:
+            from core.state_machine.nodes.modals.train_shop import is_train_shop_bond_active
+
+            train_active = is_train_shop_bond_active(ctx=ec.ctx)
+        except Exception:
+            train_active = False
+        if train_active:
+            return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.97, ec.has_valid_shop)
     # 无 slot_special_shop 时，必须具备整备背景 (has_prep_bg) 或双按钮弹窗且卡牌内容有效 (battle_c>=2 & has_valid_shop)，
     # 防止无刷新的单确认键投资环境 (ENV_SELECT) 或含空 OCR 假卡的结算层 (SETTLEMENT) 被误判劫持。
     if (2 <= ec.shop_count <= 5 or 2 <= ec.raw_shop_count <= 5) and (

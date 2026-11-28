@@ -212,6 +212,11 @@ class CombatStateNode(BaseStateNode):
             )
         if self.board_ledger:
             self.board_ledger.sync_from_perception(ctx)
+            if self.equipment_mgr and hasattr(self.equipment_mgr, "reconcile_visual_slots"):
+                all_visual_slots = list(getattr(self.board_ledger, "field_slots", ()) or ()) + list(
+                    getattr(self.board_ledger, "bench_slots", ()) or ()
+                )
+                self.equipment_mgr.reconcile_visual_slots(all_visual_slots, policy=self.policy_engine)
 
         cap_w, cap_h = get_ctx_resolution(ctx)
 
@@ -272,6 +277,17 @@ class CombatStateNode(BaseStateNode):
                             action_type="shop_open_failed",
                             message="金币按钮坐标无效或点击失败，跳过记录开店状态",
                         )
+                    cur_stage = ""
+                    try:
+                        extra_c = getattr(ctx, "extra_info", None) or {}
+                        cur_stage = str(extra_c.get("stage_code") or extra_c.get("stage") or "").strip()
+                        if not cur_stage:
+                            from core.state_machine.match_state import GLOBAL_MATCH_STATE
+                            cur_stage = str(getattr(GLOBAL_MATCH_STATE, "stage", "") or "").strip()
+                    except Exception:
+                        cur_stage = ""
+                    if hasattr(self.board_ledger, "record_shop_open_click"):
+                        self.board_ledger.record_shop_open_click()
                     has_frame = (
                         getattr(ctx, "frame", None) is not None
                         and getattr(ctx.frame, "size", 0) > 0
@@ -280,9 +296,19 @@ class CombatStateNode(BaseStateNode):
                     if has_frame:
                         self.board_ledger.shop_open_attempts += 1
                         if self.board_ledger.shop_open_attempts >= 2:
-                            self.board_ledger.round_shop_opened = True
+                            if hasattr(self.board_ledger, "mark_shop_visited"):
+                                self.board_ledger.mark_shop_visited(cur_stage)
+                            else:
+                                self.board_ledger.round_shop_opened = True
                     else:
-                        self.board_ledger.round_shop_opened = True
+                        if hasattr(self.board_ledger, "mark_shop_visited"):
+                            self.board_ledger.mark_shop_visited(cur_stage)
+                        else:
+                            self.board_ledger.round_shop_opened = True
+                    if bidding.get("is_underpop_reopen"):
+                        self.board_ledger.underpop_shop_reopens = int(
+                            getattr(self.board_ledger, "underpop_shop_reopens", 0) or 0
+                        ) + 1
                     self.board_ledger.needs_recheck_before_battle = True
                     return ActionResult(success=True, action_type="shop_open", message=reason)
 
@@ -396,6 +422,15 @@ class CombatStateNode(BaseStateNode):
                         action_type="enter_protagonist_select",
                         message="检测到【主角选择】入口按钮，点击进入主角光环选择（保持当前回合不推进）",
                     )
+                cur_stage_battle = ""
+                try:
+                    from core.state_machine.match_state import GLOBAL_MATCH_STATE
+                    GLOBAL_MATCH_STATE.update_from_perception(ctx)
+                    cur_stage_battle = str(getattr(GLOBAL_MATCH_STATE, "stage", "") or "").strip()
+                except Exception:
+                    cur_stage_battle = ""
+                if hasattr(self.board_ledger, "record_combat_started"):
+                    self.board_ledger.record_combat_started(cur_stage_battle)
                 if hasattr(self.board_ledger, "advance_round_on_combat"):
                     self.board_ledger.advance_round_on_combat()
                 else:
@@ -403,7 +438,6 @@ class CombatStateNode(BaseStateNode):
                 # 终局节点 3-7 点击完真正出战 btn_battle 后标记单局结束
                 try:
                     from core.state_machine.match_state import GLOBAL_MATCH_STATE
-                    GLOBAL_MATCH_STATE.update_from_perception(ctx)
                     if GLOBAL_MATCH_STATE.stage == "3-7":
                         GLOBAL_MATCH_STATE.mark_match_ended("stage_3_7_final_battle")
                 except Exception:

@@ -84,6 +84,31 @@ class ArmamentBoxStateNode(BaseStateNode):
                     field_optimal_advs.append((f.role_name, opts))
 
         main_bond = getattr(self.policy_engine, "main_bond", "") if self.policy_engine else ""
+        active_support_bonds = (
+            set(self.policy_engine.get_active_support_bonds())
+            if (self.policy_engine and hasattr(self.policy_engine, "get_active_support_bonds"))
+            else set()
+        )
+        # 接入阵容推理模型攻略装备优先级（与补给包同源）
+        guide_equip_prio = None
+        lm_scorer = getattr(self.policy_engine, "lineup_model_scorer", None) if self.policy_engine else None
+        if lm_scorer is not None and getattr(lm_scorer, "has_guides", False) and hasattr(lm_scorer, "get_guide_equipment_priorities"):
+            try:
+                from core.decision.lineup_model_scorer import collect_live_match_context
+
+                mctx = collect_live_match_context(self.policy_engine)
+                owned_r = [f.role_name for f in getattr(self.board_ledger, "field_slots", []) if getattr(f, "is_occupied", False) and getattr(f, "role_name", "")]
+                guide_equip_prio = lm_scorer.get_guide_equipment_priorities(
+                    owned_roles=owned_r,
+                    stage_plane=mctx["stage_plane"],
+                    environment=mctx["environment"],
+                    strategies=mctx["strategies"],
+                    items=mctx["items"],
+                    main_bond=mctx["main_bond"],
+                    top_k=3,
+                )
+            except Exception:
+                guide_equip_prio = None
 
         scored = []
         for idx, it in enumerate(items):
@@ -99,10 +124,14 @@ class ArmamentBoxStateNode(BaseStateNode):
 
             if std_name and not is_functional_item(std_name):
                 matched_top6 = False
-                # 1. 直接命中主羁绊转职星徽或主力 Top 6 进阶神装
+                # 1. 直接命中主攻/辅助羁绊转职星徽或主力 Top 6 进阶神装
                 if main_bond and f"{main_bond}星徽" == std_name:
                     score += 65.0
                     reason = f"主羁绊【{main_bond}】核心转职星徽"
+                    matched_top6 = True
+                elif active_support_bonds and any(f"{sb}星徽" == std_name for sb in active_support_bonds):
+                    score += 48.0
+                    reason = f"辅助羁绊星徽【{std_name}】"
                     matched_top6 = True
                 else:
                     for carry_idx, (r_name, opts) in enumerate(field_optimal_advs):
@@ -162,6 +191,16 @@ class ArmamentBoxStateNode(BaseStateNode):
                                     break
                             if found_comp:
                                 break
+
+                if isinstance(guide_equip_prio, dict):
+                    adv_p = list(guide_equip_prio.get("advanced_priority") or ())
+                    basic_p = list(guide_equip_prio.get("basic_priority") or ())
+                    if std_name in adv_p:
+                        score += max(12.0, 26.0 - adv_p.index(std_name) * 2.5)
+                        reason = f"{reason}+攻略核心成装"
+                    elif std_name in basic_p:
+                        score += max(6.0, 15.0 - basic_p.index(std_name) * 2.0)
+                        reason = f"{reason}+攻略优先散件"
 
             scored.append({
                 "item": it,

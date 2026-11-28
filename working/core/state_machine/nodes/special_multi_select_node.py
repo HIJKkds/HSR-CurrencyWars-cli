@@ -48,7 +48,9 @@ from core.state_machine.nodes.modals import (
 from core.state_machine.nodes.shared_helpers import (
     _extract_slot_ocr_if_needed,
     _get_card_ocr_text,
+    _get_ocr_engine,
 )
+from core.state_machine.nodes.modals.unknown_modal import pick_leftmost_special_card
 
 logger = logging.getLogger("StateNodes.SpecialMultiSelect")
 
@@ -133,6 +135,52 @@ class SpecialMultiSelectStateNode(BaseStateNode):
             equipment_mgr=self.equipment_mgr,
         )
 
+    @staticmethod
+    def _extract_modal_header_ocr(
+        shop_cards: List[Dict[str, Any]],
+        ctx: PerceptionContext,
+    ) -> str:
+        """提取位于 slot_shop 卡片上方的弹窗标题栏文字（如「翡翠黑市」「列车商店」），防止标题不在卡框内导致误判。"""
+        extra = getattr(ctx, "extra_info", None)
+        if isinstance(extra, dict) and "_special_header_ocr" in extra:
+            return str(extra.get("_special_header_ocr") or "")
+        frame = getattr(ctx, "frame", None)
+        if frame is None or getattr(frame, "size", 0) == 0 or not shop_cards:
+            return ""
+        boxes = [c.get("box") for c in shop_cards if isinstance(c.get("box"), (list, tuple)) and len(c["box"]) >= 4]
+        if not boxes:
+            return ""
+        ocr_eng = (extra.get("ocr_engine") if isinstance(extra, dict) else None) or _get_ocr_engine()
+        if not ocr_eng:
+            return ""
+        fh, fw = frame.shape[:2]
+        min_x = min(int(round(float(b[0]))) for b in boxes)
+        max_x = max(int(round(float(b[2]))) for b in boxes)
+        min_y = min(int(round(float(b[1]))) for b in boxes)
+        if min_y <= 16:
+            return ""
+        hx1 = max(0, min_x - 120)
+        hx2 = min(fw, max_x + 120)
+        hy1 = max(0, min_y - int(round(fh * 0.28)))
+        hy2 = min(fh, max(hy1 + 1, min_y + 12))
+        if hx2 <= hx1 or hy2 <= hy1:
+            return ""
+        header_txt = ""
+        try:
+            try:
+                res = ocr_eng.recognize_roi(frame, box=[hx1, hy1, hx2, hy2], skip_detection=False)
+            except TypeError:
+                res = ocr_eng.recognize_roi(frame, box=[hx1, hy1, hx2, hy2])
+            if isinstance(res, (tuple, list)) and res:
+                header_txt = str(res[0] or "").strip()
+            elif res:
+                header_txt = str(res).strip()
+        except Exception as exc:
+            logger.debug("特殊多选弹窗标题栏 OCR 提取异常: %s", exc)
+        if isinstance(extra, dict):
+            extra["_special_header_ocr"] = header_txt
+        return header_txt
+
     def _build_modal_context(
         self,
         ctx: PerceptionContext,
@@ -142,10 +190,15 @@ class SpecialMultiSelectStateNode(BaseStateNode):
         dets = getattr(ctx, "detections", []) or []
         shop_cards = [d for d in dets if d.get("class_name") == "slot_shop"]
         if cards_with_ocr is None:
-            _extract_slot_ocr_if_needed(shop_cards, ctx)
+            _extract_slot_ocr_if_needed(shop_cards, ctx, force_full_det=True)
             cards_with_ocr = [(c, _get_card_ocr_text(c, ctx)) for c in shop_cards]
+        header_ocr = self._extract_modal_header_ocr(shop_cards, ctx)
         all_card_text = "".join("".join(t.split()) for _, t in cards_with_ocr)
-        full_ocr = all_card_text + "".join(str(getattr(ctx, "all_ocr_text", "") or "").split())
+        full_ocr = (
+            all_card_text
+            + "".join(header_ocr.split())
+            + "".join(str(getattr(ctx, "all_ocr_text", "") or "").split())
+        )
         return SpecialModalContext(
             node=self,
             ctx=ctx,
@@ -263,12 +316,7 @@ class SpecialMultiSelectStateNode(BaseStateNode):
             return res
 
         self._save_unknown_modal_sample(ctx, modal_ctx.cards_with_ocr)
-        self._click_safe_exit(executor, ctx)
-        return ActionResult(
-            success=True,
-            action_type="special_default_exit",
-            message="特殊多选未匹配已配置业务分支（翡翠黑市/未知弹窗），点击左下角安全空位退出",
-        )
+        return pick_leftmost_special_card(modal_ctx, executor)
 
 
 __all__ = [

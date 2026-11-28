@@ -281,6 +281,8 @@ def compile_runtime_modifiers(
                 applied_env_aliases.update(cands)
                 applied_env_keys.add(matched_key)
                 interest_cap += emod["interest_cap_delta"]
+                if emod["min_spend_gold_floor"] is not None:
+                    min_spend_gold_floor = emod["min_spend_gold_floor"]
                 if emod["reroll_cost_override"] is not None:
                     reroll_cost_effective = emod["reroll_cost_override"]
                 if emod["buy_exp_weight_mult"] != 1.0:
@@ -312,6 +314,8 @@ def compile_runtime_modifiers(
                 applied_strat_aliases.update(cands)
                 applied_strat_keys.add(matched_key)
                 interest_cap += smod["interest_cap_delta"]
+                if smod["min_spend_gold_floor"] is not None:
+                    min_spend_gold_floor = smod["min_spend_gold_floor"]
                 buy_exp_weight_mult *= smod["buy_exp_weight_mult"]
                 if smod["reroll_cost_override"] is not None:
                     reroll_cost_effective = smod["reroll_cost_override"]

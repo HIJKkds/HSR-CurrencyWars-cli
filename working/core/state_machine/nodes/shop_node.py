@@ -325,9 +325,22 @@ class DecisionMakeNode(BaseStateNode):
 
         dets = getattr(ctx, "detections", []) or []
 
+        live_stage_now = ""
+        try:
+            extra_s = getattr(ctx, "extra_info", None) or {}
+            live_stage_now = str(extra_s.get("stage_code") or extra_s.get("stage") or "").strip()
+            if not live_stage_now:
+                from core.state_machine.match_state import GLOBAL_MATCH_STATE
+                live_stage_now = str(getattr(GLOBAL_MATCH_STATE, "stage", "") or "").strip()
+        except Exception:
+            live_stage_now = ""
+
         if self.board_ledger:
-            self.board_ledger.round_shop_opened = True
-            self.board_ledger.shop_open_attempts = 0
+            if hasattr(self.board_ledger, "mark_shop_visited"):
+                self.board_ledger.mark_shop_visited(live_stage_now)
+            else:
+                self.board_ledger.round_shop_opened = True
+                self.board_ledger.shop_open_attempts = 0
             self.board_ledger.needs_recheck_before_battle = True
             self.board_ledger.sync_from_perception(ctx)
 
@@ -381,7 +394,10 @@ class DecisionMakeNode(BaseStateNode):
                 )
             self._shop_close_wait_count = 0
             if self.board_ledger:
-                self.board_ledger.round_shop_opened = True
+                if hasattr(self.board_ledger, "mark_shop_visited"):
+                    self.board_ledger.mark_shop_visited(live_stage_now)
+                else:
+                    self.board_ledger.round_shop_opened = True
             return ActionResult(success=True, action_type="shop_close", message="点击金币折叠收起商店")
 
         self._shop_close_wait_count += 1

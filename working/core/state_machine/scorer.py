@@ -84,29 +84,34 @@ class MultiModalScorer:
         cls,
         ctx: PerceptionContext,
         shop_dets: List[Dict[str, Any]],
+        *,
+        force_ocr: bool = False,
     ) -> bool:
-        """检查是否存在真实有效的 shop 卡牌内容，必要时按需补齐 OCR"""
+        """检查是否存在真实有效的 shop 卡牌内容，必要时按需补齐 OCR（特殊多选状态始终执行 slot_shop OCR）。"""
         if not shop_dets:
             return False
 
         counts = _count_detection_classes(ctx.detections) if ctx and ctx.detections else {}
-        if counts.get("slot_bench", 0) == 0 and counts.get("slot_front", 0) == 0:
+        if force_ocr or (counts.get("slot_bench", 0) == 0 and counts.get("slot_front", 0) == 0):
             if getattr(ctx, "frame", None) is not None:
                 if not getattr(ctx, "extra_info", None) or not ctx.extra_info.get("_shop_ocr_extracted"):
                     needs_ocr = False
                     for d in shop_dets:
                         ocr_val = d.get("ocr")
-                        has_text = (isinstance(ocr_val, dict) and bool(ocr_val.get("raw_text"))) or (
-                            isinstance(ocr_val, str) and bool(ocr_val.strip())
+                        has_text = (
+                            (isinstance(ocr_val, dict) and bool(str(ocr_val.get("raw_text") or "").strip()))
+                            or (isinstance(ocr_val, str) and bool(ocr_val.strip()))
+                            or bool(str(d.get("ocr_text") or "").strip())
+                            or bool(str(d.get("text") or "").strip())
                         )
-                        if not has_text and not d.get("text"):
+                        if not has_text:
                             needs_ocr = True
                             break
                     if needs_ocr:
                         try:
                             from core.state_machine.nodes import _extract_slot_ocr_if_needed
 
-                            _extract_slot_ocr_if_needed(shop_dets, ctx)
+                            _extract_slot_ocr_if_needed(shop_dets, ctx, force_full_det=force_ocr)
                         except Exception:
                             pass
                         if hasattr(ctx, "extra_info") and isinstance(ctx.extra_info, dict):
@@ -163,13 +168,20 @@ class MultiModalScorer:
 
         has_valid_shop = False
         if state_id in _SHOP_CONTENT_CHECK_STATES:
+            force_special_ocr = (
+                state_id == StateID.SPECIAL_MULTI_SELECT
+                and counts.get("btn_refresh", 0) == 0
+                and (2 <= shop_count <= 5 or 2 <= raw_shop_count <= 5)
+            )
             has_valid_shop_cached = extra.get("_cached_has_valid_shop")
-            if has_valid_shop_cached is None:
+            if has_valid_shop_cached is None or (force_special_ocr and not extra.get("_shop_ocr_extracted")):
                 shop_dets = [
                     d for d in ctx.detections
                     if d.get("class_name") == "slot_shop" and not is_boss_preview_card(d, sw, sh)
                 ]
-                has_valid_shop = cls._has_valid_shop_card_content(ctx, shop_dets)
+                has_valid_shop = cls._has_valid_shop_card_content(
+                    ctx, shop_dets, force_ocr=force_special_ocr
+                )
                 extra["_cached_has_valid_shop"] = has_valid_shop
             else:
                 has_valid_shop = bool(has_valid_shop_cached)

@@ -75,6 +75,10 @@ def match_chimera_garden_cards(
                     kw_pairs.append((al, cn))
 
     if not kw_pairs:
+        # 无详细全量奇美拉配置文本时：只要触发词命中即返回全部卡片（由执行层默认选最左侧确保对局顺利通过）
+        if cards_with_ocr and any(tk in full_ocr_text for tk in trigger_kws):
+            ordered = sorted(cards_with_ocr, key=lambda pair: det_center(pair[0])[0])
+            return [(c, ("".join(str(t or "").split())[:16] or f"奇美拉选项{i + 1}")) for i, (c, t) in enumerate(ordered)]
         return []
 
     kw_pairs.sort(key=lambda pair: len(pair[0]), reverse=True)

@@ -38,6 +38,7 @@ from core.state_machine.nodes.modals.galaxy_ranger import GalaxyRangerHandler
 from core.state_machine.nodes.modals.train_shop import (
     TrainShopHandler,
     extract_dynamic_price_from_ocr,
+    is_train_shop_bond_active,
     read_trailblaze_power,
 )
 from core.state_machine.nodes.modals.unknown_modal import (
@@ -81,6 +82,7 @@ __all__ = [
     "collect_dreamweave_roles_and_weights",
     "det_center",
     "extract_dynamic_price_from_ocr",
+    "is_train_shop_bond_active",
     "extract_equipment_from_ocr",
     "extract_role_from_ocr",
     "find_confirm_selection_btn",

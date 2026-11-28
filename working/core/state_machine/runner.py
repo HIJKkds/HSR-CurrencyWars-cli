@@ -99,6 +99,13 @@ class CurrencyWarGameRunner:
         else:
             self.policy_engine = CurrencyWarPolicyEngine()
 
+        # 若本地存在已导出的轻量 ONNX 阵容推理模型，实机运行器自动挂载（缺失时 100% 静默回退规则）
+        if hasattr(self.policy_engine, "enable_lineup_model"):
+            try:
+                self.policy_engine.enable_lineup_model()
+            except Exception:
+                pass
+
         if combat_node and hasattr(combat_node, "board_ledger"):
             self._board_ledger = combat_node.board_ledger
         elif shop_node and hasattr(shop_node, "board_ledger"):
@@ -327,6 +334,8 @@ class CurrencyWarGameRunner:
             "hp": hp,
             "stage": getattr(GLOBAL_MATCH_STATE, "stage", "") or None,
             "partner": getattr(cur_partner, "display_label", None) if cur_partner else None,
+            "match_bosses": list(getattr(GLOBAL_MATCH_STATE, "match_bosses", (None, None, None))),
+            "current_boss": getattr(GLOBAL_MATCH_STATE, "current_boss", None),
             "score": score,
         })
 
@@ -352,6 +361,29 @@ class CurrencyWarGameRunner:
 
                     if self._stop_event.is_set():
                         break
+
+                    # 前台安全守护：最上方窗口不是《崩坏：星穹铁道》时绝不执行任何识别操作与键鼠输入
+                    if (
+                        not self.dry_run
+                        and hasattr(self.executor, "is_game_foreground")
+                        and getattr(self.executor, "require_foreground", True)
+                        and not self.executor.is_game_foreground()
+                    ):
+                        if not getattr(self, "_fg_paused_logged", False):
+                            self._fg_paused_logged = True
+                            self.log("⏸ 当前最上方窗口不是《崩坏：星穹铁道》，已暂停操作等待切回游戏窗口。")
+                            self._emit_status(
+                                tick_count=tick_count,
+                                current_state="waiting_foreground",
+                                last_action_desc="游戏窗口未置顶，暂停操作等待切回...",
+                                hp=self._resolve_current_hp(None, self.board_ledger),
+                                score=0.0,
+                            )
+                        self._stop_event.wait(0.25)
+                        continue
+                    elif getattr(self, "_fg_paused_logged", False):
+                        self._fg_paused_logged = False
+                        self.log("▶️ 已切回《崩坏：星穹铁道》前台窗口，恢复自动操作。")
 
                     frame, source_name, cap_ms = self._grab_frame()
 
@@ -408,7 +440,7 @@ class CurrencyWarGameRunner:
                             hp=cur_hp,
                             score=0.0,
                         )
-                        self._stop_event.wait(0.5)
+                        self._stop_event.wait(0.22)
                         continue
 
                     if any(d.get("class_name") == "btn_auto_battle" for d in dets):
@@ -427,7 +459,7 @@ class CurrencyWarGameRunner:
                             hp=cur_hp,
                             score=1.0,
                         )
-                        self._stop_event.wait(0.5)
+                        self._stop_event.wait(0.22)
                         continue
 
                     step_report = self.state_machine.step(ctx, executor=self.executor)
@@ -472,6 +504,24 @@ class CurrencyWarGameRunner:
                     RunnerTelemetryHook.persist_action_if_needed(
                         self, current_state_val, act_type, act_msg
                     )
+
+                    # 每次执行真实模拟输入操作后：标脏对应区域 (DirtyMask) 并强制失效静止帧缓存，确保下一帧立刻刷新局内临时表
+                    if act_res is not None and getattr(act_res, "success", False) and act_type:
+                        try:
+                            from core.decision.mechanics.equip_consensus import DirtyMask, dirty_mask_for_action
+                            from core.perception._recognizer.yolo_runtime import YoloRuntime
+
+                            dirty = dirty_mask_for_action(act_type)
+                            if dirty != DirtyMask.NONE:
+                                self._pending_dirty_mask = int(dirty)
+                                YoloRuntime.invalidate_static_frame_cache(rec)
+                                setattr(GLOBAL_MATCH_STATE, "_last_action_dirty_mask", int(dirty))
+                                if (dirty & DirtyMask.EQUIP) and hasattr(self, "equipment_mgr") and self.equipment_mgr is not None:
+                                    tracker = getattr(self.equipment_mgr, "_tracker", None)
+                                    if tracker is not None and hasattr(tracker, "equip_consensus"):
+                                        tracker.equip_consensus.invalidate_all()
+                        except Exception:
+                            pass
 
                     ledger = self.board_ledger
                     cur_gold = getattr(ctx, "gold", None)

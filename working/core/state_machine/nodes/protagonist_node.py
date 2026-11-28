@@ -79,7 +79,7 @@ def _is_special_protagonist_excluded(role_name: str, det: Optional[Dict[str, Any
     if not clean or clean.lower() in _get_empty_placeholders():
         return True
     try:
-        if get_trait_registry().is_special_entity(clean, flag=bool((det or {}).get("is_special", False))):
+        if get_trait_registry().is_special_entity(clean):
             return True
     except Exception:
         pass
@@ -132,11 +132,17 @@ class ProtagonistSelectStateNode(BaseStateNode):
     def _score_role(self, role_name: str) -> float:
         if not role_name:
             return 0.0
-        if self.policy_engine is not None and hasattr(self.policy_engine, "calculate_role_score"):
-            try:
-                return float(self.policy_engine.calculate_role_score(role_name))
-            except Exception:
-                pass
+        if self.policy_engine is not None:
+            if hasattr(self.policy_engine, "_score_role_effective"):
+                try:
+                    return float(self.policy_engine._score_role_effective(role_name))
+                except Exception:
+                    pass
+            if hasattr(self.policy_engine, "calculate_role_score"):
+                try:
+                    return float(self.policy_engine.calculate_role_score(role_name))
+                except Exception:
+                    pass
         return 100.0
 
     def _read_current_gold(self, ctx: PerceptionContext) -> int:
@@ -186,6 +192,14 @@ class ProtagonistSelectStateNode(BaseStateNode):
                     rn = self._resolve_role_name(r)
                     if rn:
                         roles.add(rn)
+            # 融合推理模型当前激活官方攻略的目标角色与核心主 C
+            active_guide = getattr(pe, "active_guide_summary", None)
+            if isinstance(active_guide, dict):
+                for key in ("stage_roles", "final_roles", "carry_roles"):
+                    for r in active_guide.get(key) or ():
+                        rn = self._resolve_role_name(r)
+                        if rn:
+                            roles.add(rn)
         except Exception:
             pass
         return roles
@@ -262,6 +276,36 @@ class ProtagonistSelectStateNode(BaseStateNode):
             pass
         return None
 
+    def _get_existing_halo_roles(self) -> Set[str]:
+        """收集本局已持有主角光环的角色集合（主角光环会互相覆盖，已选角色不可再次作为可选对象）。"""
+        haloed: Set[str] = set()
+        try:
+            from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+            if hasattr(GLOBAL_MATCH_STATE, "get_roles_with_protagonist_halo"):
+                for raw_r in GLOBAL_MATCH_STATE.get_roles_with_protagonist_halo():
+                    rn = self._resolve_role_name(raw_r) or str(raw_r or "").strip()
+                    if rn:
+                        haloed.add(rn)
+        except Exception:
+            pass
+
+        if self.session_store is not None:
+            try:
+                events = getattr(self.session_store, "events", None)
+                if events is None and hasattr(self.session_store, "get_events"):
+                    events = self.session_store.get_events()
+                for ev in events or ():
+                    if isinstance(ev, dict) and ev.get("event_type") == "protagonist_selected":
+                        payload = ev.get("payload") or {}
+                        raw_r = payload.get("selected_role") or payload.get("selected") or ""
+                        rn = self._resolve_role_name(raw_r) or str(raw_r or "").strip()
+                        if rn:
+                            haloed.add(rn)
+            except Exception:
+                pass
+        return haloed
+
     def _evaluate_halo_card(
         self,
         card: Dict[str, Any],
@@ -270,6 +314,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
         target_roles_set: Set[str],
         *,
         field_units: Optional[List[Dict[str, Any]]] = None,
+        already_haloed_roles: Optional[Set[str]] = None,
         main_carry_role: str = "",
         current_gold: Optional[int] = None,
         current_hp: Optional[int] = None,
@@ -302,8 +347,11 @@ class ProtagonistSelectStateNode(BaseStateNode):
         # 接入 MatchRuleBus ⑥ 号光环选人防呆槽（零硬编码中文光环名）
         rule_blocked = False
         avoid_main_carry = False
+        prefer_main_carry = False
+        prefer_low_weight_role = False
         rule_score_delta = 0.0
-        legal_field_roles: Set[str] = set(field_roles_set)
+        haloed_set: Set[str] = set(already_haloed_roles or ())
+        legal_field_roles: Set[str] = {r for r in field_roles_set if r not in haloed_set}
         role_eval_deltas: Dict[str, float] = {}
         halo_lookup_token = title or halo_id
         if halo_lookup_token:
@@ -318,29 +366,42 @@ class ProtagonistSelectStateNode(BaseStateNode):
                     hp=current_hp,
                 )
                 avoid_main_carry = bool(global_ev.avoid_main_carry)
+                prefer_main_carry = bool(global_ev.prefer_main_carry)
+                prefer_low_weight_role = bool(global_ev.prefer_low_weight_role)
                 if not global_ev.allowed:
                     rule_blocked = True
                     rule_score_delta += global_ev.score_delta
 
                 units_for_eval = field_units or []
                 if units_for_eval:
+                    unit_costs = [self._get_role_cost(u["role_name"]) for u in units_for_eval]
+                    valid_costs = [int(c) for c in unit_costs if c is not None]
+                    board_max_cost = max(valid_costs) if valid_costs else None
+                    suitable_set = set(suitable_roles)
                     allowed_roles: Set[str] = set()
                     best_unit_delta: Optional[float] = None
-                    for u in units_for_eval:
+                    for u, u_cost in zip(units_for_eval, unit_costs):
                         rn = u["role_name"]
                         u_ev = bus.evaluate_halo_for_role(
                             halo_lookup_token,
                             rn,
-                            role_cost=self._get_role_cost(rn),
+                            role_cost=u_cost,
                             role_bonds=self._get_role_bonds(rn),
                             is_main_carry=(bool(main_carry_role) and rn == main_carry_role),
                             is_special_entity=_is_special_protagonist_excluded(rn, u.get("det")),
+                            has_existing_halo=(rn in haloed_set),
                             gold=current_gold,
                             hp=current_hp,
+                            board_max_cost=board_max_cost,
+                            is_recommended_role=(rn in suitable_set) if suitable_set else False,
                         )
                         role_eval_deltas[rn] = float(u_ev.score_delta)
                         if u_ev.avoid_main_carry:
                             avoid_main_carry = True
+                        if u_ev.prefer_main_carry:
+                            prefer_main_carry = True
+                        if u_ev.prefer_low_weight_role:
+                            prefer_low_weight_role = True
                         if u_ev.allowed:
                             allowed_roles.add(rn)
                             if best_unit_delta is None or u_ev.score_delta > best_unit_delta:
@@ -364,10 +425,36 @@ class ProtagonistSelectStateNode(BaseStateNode):
         if main_bond and main_bond in suitable_bonds:
             bond_bonus = 10.0
 
-        eff_weight = base_weight + bond_bonus + rule_score_delta
+        # 接入阵容推理模型（结合当前棋盘与 Top-K 官方攻略共识，介入主角光环选卡权重与满意判定）
+        model_halo_bonus = 0.0
+        model_halo_tags: List[str] = []
+        scorer = getattr(self.policy_engine, "lineup_model_scorer", None) if self.policy_engine else None
+        if scorer is not None and getattr(scorer, "has_guides", False) and hasattr(scorer, "score_protagonist_halo"):
+            try:
+                from core.decision.lineup_model_scorer import collect_live_match_context
+
+                mctx = collect_live_match_context(self.policy_engine)
+                model_halo_bonus, model_halo_tags = scorer.score_protagonist_halo(
+                    title or halo_id,
+                    raw_text,
+                    owned_roles=list(field_roles_set),
+                    stage_plane=max(2, int(mctx.get("stage_plane", 2))),
+                    environment=mctx.get("environment", ""),
+                    strategies=mctx.get("strategies", ()),
+                    items=mctx.get("items", ()),
+                    main_bond=str(main_bond or ""),
+                )
+            except Exception:
+                model_halo_bonus = 0.0
+
+        eff_weight = base_weight + bond_bonus + rule_score_delta + model_halo_bonus
         satisfactory = (
             not rule_blocked
-            and (bool(matched_field_roles) or (base_weight >= self.satisfactory_weight))
+            and (
+                bool(matched_field_roles)
+                or (base_weight >= self.satisfactory_weight)
+                or (model_halo_bonus >= 22.0 and eff_weight >= self.satisfactory_weight * 0.85)
+            )
         )
 
         # 若命中多名场上适配角色，按 calculate_role_score 选权重最高者
@@ -393,6 +480,8 @@ class ProtagonistSelectStateNode(BaseStateNode):
             "satisfactory": satisfactory,
             "rule_blocked": rule_blocked,
             "avoid_main_carry": avoid_main_carry,
+            "prefer_main_carry": prefer_main_carry,
+            "prefer_low_weight_role": prefer_low_weight_role,
             "legal_field_roles": legal_field_roles,
             "role_eval_deltas": role_eval_deltas,
             "center": _det_center(card),
@@ -468,29 +557,47 @@ class ProtagonistSelectStateNode(BaseStateNode):
                     "is_protagonist_slot": is_protag,
                 })
 
-        # 同步推导主羁绊（基于当前场上槽位）
+        # 同步推导主羁绊（基于当前场上全部有效槽位）
         if self.policy_engine is not None and field_units:
             try:
                 self.policy_engine.derive_main_bond([u["role_name"] for u in field_units], [])
             except Exception:
                 pass
 
-        field_roles_set = {u["role_name"] for u in field_units}
-        target_roles_set = self._get_target_lineup_roles()
+        # 硬规则：主角光环会互相覆盖，已持有主角光环的角色不能再作为可选对象
+        already_haloed_roles = self._get_existing_halo_roles()
+        eligible_field_units = [u for u in field_units if u["role_name"] not in already_haloed_roles]
+        all_roles_already_haloed = bool(field_units) and not eligible_field_units
+        if already_haloed_roles and eligible_field_units:
+            logger.info(
+                "主角光环防覆盖过滤：排除已持有光环角色 %s，剩余可选角色 %s",
+                sorted(already_haloed_roles),
+                [u["role_name"] for u in eligible_field_units],
+            )
+        elif all_roles_already_haloed:
+            logger.warning(
+                "场上全部候选角色均已持有主角光环 %s，兜底将避开高分主C选择最低权重角色覆盖",
+                sorted(already_haloed_roles),
+            )
+
+        candidate_units = eligible_field_units if eligible_field_units else field_units
+        field_roles_set = {u["role_name"] for u in candidate_units}
+        target_roles_set = {r for r in self._get_target_lineup_roles() if r not in already_haloed_roles}
         main_carry_role = ""
         if field_units:
             main_carry_role = max(field_units, key=lambda u: (u["score"], -u["center"][0]))["role_name"]
         current_gold_for_eval = self._read_current_gold(ctx)
         current_hp_for_eval = self._read_current_hp(ctx)
 
-        # 2. 评估 2 张光环卡（含 MatchRuleBus ⑥ 号光环选人防呆槽）
+        # 2. 评估 2 张光环卡（含 MatchRuleBus ⑥ 号光环选人防呆槽与已选光环互斥过滤）
         evals = [
             self._evaluate_halo_card(
                 card,
                 ctx,
                 field_roles_set,
                 target_roles_set,
-                field_units=field_units,
+                field_units=candidate_units,
+                already_haloed_roles=set() if all_roles_already_haloed else already_haloed_roles,
                 main_carry_role=main_carry_role,
                 current_gold=current_gold_for_eval,
                 current_hp=current_hp_for_eval,
@@ -606,7 +713,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
             )
             desired_role_name = winner_eval["best_matched_field_role"]
             # 若目标角色已在主角位优先绑定主角位条目，否则取非主角位条目执行拖拽
-            same_role_units = [u for u in field_units if u["role_name"] == desired_role_name]
+            same_role_units = [u for u in candidate_units if u["role_name"] == desired_role_name]
             target_role_entry = next((u for u in same_role_units if u["is_protagonist_slot"]), None) or (
                 same_role_units[0] if same_role_units else None
             )
@@ -622,32 +729,57 @@ class ProtagonistSelectStateNode(BaseStateNode):
                     -e["center"][0],
                 ),
             )
-            legal_roles: Set[str] = set(winner_eval.get("legal_field_roles") or ())
-            role_deltas: Dict[str, float] = dict(winner_eval.get("role_eval_deltas") or {})
-            legal_units = [u for u in field_units if u["role_name"] in legal_roles] if legal_roles else []
-            has_rule_constraint = bool(
-                winner_eval.get("avoid_main_carry", False)
-                or (legal_units and len(legal_units) < len(field_units))
-                or any(d > 0.0 for d in role_deltas.values())
-            )
-            if has_rule_constraint and legal_units:
-                # 存在规则约束（如避开主 C、限定羁绊或限定费用）：在全部合法角色中择优选择
-                unique_legal: Dict[str, Dict[str, Any]] = {}
-                for u in legal_units:
+            if all_roles_already_haloed:
+                # 极端兜底：场上全部角色均已持有光环，选择最低权重角色避免覆盖主 C 光环
+                unique_all: Dict[str, Dict[str, Any]] = {}
+                for u in candidate_units:
                     rn = u["role_name"]
-                    if rn not in unique_legal or u["is_protagonist_slot"]:
-                        unique_legal[rn] = u
-                target_role_entry = max(
-                    unique_legal.values(),
-                    key=lambda u: (
-                        role_deltas.get(u["role_name"], 0.0),
-                        u["score"],
-                        1 if u["is_protagonist_slot"] else 0,
-                        -u["center"][0],
-                    ),
+                    if rn not in unique_all or u["is_protagonist_slot"]:
+                        unique_all[rn] = u
+                target_role_entry = min(
+                    unique_all.values(),
+                    key=lambda u: (u["score"], 0 if u["is_protagonist_slot"] else 1, u["center"][0]),
                 )
             else:
-                target_role_entry = self._choose_second_highest_field_role(field_units)
+                legal_roles: Set[str] = set(winner_eval.get("legal_field_roles") or ())
+                role_deltas: Dict[str, float] = dict(winner_eval.get("role_eval_deltas") or {})
+                legal_units = [u for u in candidate_units if u["role_name"] in legal_roles] if legal_roles else []
+                has_rule_constraint = bool(
+                    winner_eval.get("avoid_main_carry", False)
+                    or winner_eval.get("prefer_main_carry", False)
+                    or winner_eval.get("prefer_low_weight_role", False)
+                    or (legal_units and len(legal_units) < len(candidate_units))
+                    or any(d > 0.0 for d in role_deltas.values())
+                )
+                if has_rule_constraint and legal_units:
+                    # 存在规则约束（避开主 C / 优先低权重 / 优先主 C / 限定角色或费用）：在全部合法角色中择优选择
+                    unique_legal: Dict[str, Dict[str, Any]] = {}
+                    for u in legal_units:
+                        rn = u["role_name"]
+                        if rn not in unique_legal or u["is_protagonist_slot"]:
+                            unique_legal[rn] = u
+                    if winner_eval.get("prefer_low_weight_role", False):
+                        target_role_entry = min(
+                            unique_legal.values(),
+                            key=lambda u: (
+                                -role_deltas.get(u["role_name"], 0.0),
+                                u["score"],
+                                0 if u["is_protagonist_slot"] else 1,
+                                u["center"][0],
+                            ),
+                        )
+                    else:
+                        target_role_entry = max(
+                            unique_legal.values(),
+                            key=lambda u: (
+                                role_deltas.get(u["role_name"], 0.0),
+                                u["score"],
+                                1 if u["is_protagonist_slot"] else 0,
+                                -u["center"][0],
+                            ),
+                        )
+                else:
+                    target_role_entry = self._choose_second_highest_field_role(candidate_units)
 
         # 5. 若最上方主角位 slot_front 还不是目标主角角色，则先拖拽目标角色至主角位，下帧确认就位
         if (

@@ -313,6 +313,8 @@ class TeaBreakStateNode(BaseStateNode):
         executor: ActionExecutor,
         det: Dict[str, Any],
         confirm_x_ratio: float,
+        cap_w: Optional[int] = None,
+        cap_h: Optional[int] = None,
     ) -> bool:
         """点击选项方框内部右侧区域（用于触发展开后的「确定」按钮）。"""
         x1, y1, x2, y2, cx, cy = _box_geometry(det)
@@ -324,7 +326,12 @@ class TeaBreakStateNode(BaseStateNode):
             tx, ty = int(round(cx)), int(round(cy))
         if tx <= 0 and ty <= 0:
             return False
-        executor.click(tx, ty)
+        try:
+            res = executor.click(tx, ty, is_capture_coords=True, cap_w=cap_w, cap_h=cap_h)
+        except TypeError:
+            res = executor.click(tx, ty)
+        if isinstance(res, dict) and res.get("skipped"):
+            return False
         return True
 
     def _find_matching_pending_box(
@@ -390,7 +397,10 @@ class TeaBreakStateNode(BaseStateNode):
             if self._zero_btn_streak >= threshold:
                 self._zero_btn_streak = 0
                 fx, fy = int(round(sw * 0.85)), int(round(sh * 0.88))
-                executor.click(fx, fy)
+                try:
+                    executor.click(fx, fy, is_capture_coords=True, cap_w=sw, cap_h=sh)
+                except TypeError:
+                    executor.click(fx, fy)
                 logger.info("【幕间茶歇】连续 %d 帧无按钮，兜底轻点右下角空白处 (%d, %d) 推进对话", threshold, fx, fy)
                 return ActionResult(
                     success=True,
@@ -436,7 +446,7 @@ class TeaBreakStateNode(BaseStateNode):
                 bw = bx2 - bx1
                 # 若命中的是窄确认子按钮则点中心；若是整个宽选项框（含右侧确定文字）则点其内部右侧
                 if bw > 0 and bw >= p_w * 0.65 and bw >= sw * 0.20:
-                    ok = self._click_option_right_confirm(executor, c_btn, confirm_x_ratio)
+                    ok = self._click_option_right_confirm(executor, c_btn, confirm_x_ratio, cap_w=sw, cap_h=sh)
                 else:
                     ok = click_target(executor, c_btn, ctx=ctx)
                 self._pending_option = None
@@ -450,7 +460,7 @@ class TeaBreakStateNode(BaseStateNode):
             if len(btns) >= 2:
                 same_box = self._find_matching_pending_box(btns, pending, sh)
                 if same_box is not None:
-                    ok = self._click_option_right_confirm(executor, same_box, confirm_x_ratio)
+                    ok = self._click_option_right_confirm(executor, same_box, confirm_x_ratio, cap_w=sw, cap_h=sh)
                     self._pending_option = None
                     return ActionResult(
                         success=ok,
@@ -472,8 +482,8 @@ class TeaBreakStateNode(BaseStateNode):
                 message=f"幕间茶歇推进对话（{txt or '点击空白处继续'}）",
             )
 
-        # 3. 选择阶段（2~4 个 btn_battle：「返回」+ 1~2 个增益选项）
-        scored_options: List[Tuple[float, int, float, Dict[str, Any], str, bool, List[str], str]] = []
+        # 3. 选择阶段（2~4 个 btn_battle：「返回」+ 1~2 个增益选项；无全量文本时直接选较上方的非返回 btn_battle）
+        scored_options: List[Tuple[int, float, float, Dict[str, Any], str, bool, List[str], str]] = []
         for idx, b in enumerate(btns):
             raw_txt = extract_detection_ocr_text(b)
             clean_txt = "".join(raw_txt.split())
@@ -485,11 +495,11 @@ class TeaBreakStateNode(BaseStateNode):
                 policy_engine=self.policy_engine,
             )
             _x1, _y1, _x2, _y2, _cx, cy = _box_geometry(b)
-            # 同分时优先非返回选项，其次靠上选项
-            scored_options.append((score, 0 if is_ret else 1, -cy, b, matched_title, is_ret, reasons, clean_txt))
+            # 优先非返回选项，再按配置分，同分/未录入时直接取最靠上的 btn_battle（-cy 最大）
+            scored_options.append((0 if is_ret else 1, score, -cy, b, matched_title, is_ret, reasons, clean_txt))
 
         scored_options.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
-        best_score, _non_ret, _neg_cy, best_btn, best_title, best_is_ret, best_reasons, best_clean = scored_options[0]
+        _non_ret, best_score, _neg_cy, best_btn, best_title, best_is_ret, best_reasons, best_clean = scored_options[0]
 
         ok = click_target(executor, best_btn, ctx=ctx)
         if ok:

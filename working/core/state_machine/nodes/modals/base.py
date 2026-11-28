@@ -128,7 +128,7 @@ def find_modal_confirm_button(ctx: PerceptionContext) -> Optional[Dict[str, Any]
 def click_safe_exit(executor: ActionExecutor, ctx: PerceptionContext) -> bool:
     """点击左下角安全空位退出特殊多选弹窗。"""
     cap_w, cap_h = get_ctx_resolution(ctx)
-    rx, ry = getattr(GLOBAL_SETTINGS.bench, "bench_zone_sell_left", (0.0475, 0.85))
+    rx, ry = getattr(GLOBAL_SETTINGS.ui, "bench_zone_sell_left", (0.0475, 0.85))
     px = max(4, int(round(cap_w * float(rx))))
     py = max(4, int(round(cap_h * float(ry))))
     d = 16

@@ -13,13 +13,59 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.infra.action import ActionExecutor
+from core.settings import GLOBAL_SETTINGS
 from core.state_machine.base import ActionResult
 from core.state_machine.context import PerceptionContext
-from core.state_machine.nodes.modals.base import SpecialModalContext, click_safe_exit
+from core.state_machine.nodes.modals.base import (
+    SpecialModalContext,
+    click_safe_exit,
+    det_center,
+    fuzzy_match_score,
+)
+from core.state_machine.subtasks import click_target, is_same_button
 
 logger = logging.getLogger("StateNodes.SpecialModals.Unknown")
 
 _FALLBACK_IGNORED_KWS: Tuple[str, ...] = ("翡翠", "黑市", "翡翠黑市")
+
+
+def pick_leftmost_special_card(
+    modal_ctx: SpecialModalContext,
+    executor: ActionExecutor,
+) -> ActionResult:
+    """未知特殊多选状态兜底：选择最左侧的 slot_shop 卡片并尝试点击确认按钮。"""
+    cards = list(modal_ctx.shop_cards or [])
+    if not cards:
+        click_safe_exit(executor, modal_ctx.ctx)
+        return ActionResult(
+            success=True,
+            action_type="special_default_exit",
+            message="特殊多选未匹配已知分支且无可用 slot_shop，点击安全空位退出",
+        )
+
+    leftmost = min(cards, key=lambda c: (det_center(c)[0], det_center(c)[1]))
+    lx, ly = det_center(leftmost)
+    if not click_target(executor, leftmost, ctx=modal_ctx.ctx):
+        click_safe_exit(executor, modal_ctx.ctx)
+        return ActionResult(
+            success=False,
+            action_type="special_unknown_pick_failed",
+            message=f"未知特殊多选尝试点击最左侧卡片 ({lx},{ly}) 失败，已回退安全空位退出",
+        )
+
+    confirm_btn = modal_ctx.modal_confirm_btn
+    if confirm_btn is not None and not is_same_button(leftmost, confirm_btn):
+        if not getattr(executor, "dry_run", False):
+            delay_s = float(getattr(GLOBAL_SETTINGS.timing, "modal_card_to_confirm_delay_s", 0.20) or 0.20)
+            if delay_s > 0:
+                time.sleep(delay_s)
+        click_target(executor, confirm_btn, ctx=modal_ctx.ctx)
+
+    return ActionResult(
+        success=True,
+        action_type="special_unknown_pick_leftmost",
+        message=f"特殊多选未匹配已知业务分支，兜底选择最左侧卡片 (x={lx})",
+    )
 
 
 def save_unknown_modal_sample(
@@ -85,7 +131,7 @@ class ForceExitHandler:
 
 
 class IgnoredPanelHandler:
-    """显式忽略面板插件（如翡翠黑市）(priority=20)。"""
+    """显式忽略面板插件（如翡翠黑市）(priority=20)。同时检索 slot_shop 卡面与弹窗标题/全屏 OCR。"""
 
     name = "ignored_panels"
     priority = 20
@@ -97,8 +143,17 @@ class IgnoredPanelHandler:
             or kw_section.get("keywords")
             or _FALLBACK_IGNORED_KWS
         )
-        if any(kw and kw in modal_ctx.all_card_text for kw in ignored_kws):
-            return ignored_kws
+        haystack = "".join(str(modal_ctx.full_ocr_text or modal_ctx.all_card_text or "").split())
+        if not haystack:
+            return None
+        for kw in ignored_kws:
+            k = "".join(str(kw or "").split())
+            if not k:
+                continue
+            if k in haystack:
+                return ignored_kws
+            if len(k) >= 2 and fuzzy_match_score(k, haystack) >= 0.80:
+                return ignored_kws
         return None
 
     def execute(
@@ -116,7 +171,7 @@ class IgnoredPanelHandler:
 
 
 class UnknownModalHandler:
-    """未知弹窗兜底插件：10s 限流保存未知弹窗样本后点击安全空位退出 (priority=999)。"""
+    """未知弹窗兜底插件：10s 限流保存未知弹窗样本后，选择最左侧卡片 (priority=999)。"""
 
     name = "unknown_modal"
     priority = 999
@@ -131,17 +186,13 @@ class UnknownModalHandler:
         executor: ActionExecutor,
     ) -> ActionResult:
         save_unknown_modal_sample(modal_ctx.node, modal_ctx.ctx, modal_ctx.cards_with_ocr)
-        click_safe_exit(executor, modal_ctx.ctx)
-        return ActionResult(
-            success=True,
-            action_type="special_default_exit",
-            message="特殊多选未匹配已配置业务分支（翡翠黑市/未知弹窗），点击左下角安全空位退出",
-        )
+        return pick_leftmost_special_card(modal_ctx, executor)
 
 
 __all__ = [
     "ForceExitHandler",
     "IgnoredPanelHandler",
     "UnknownModalHandler",
+    "pick_leftmost_special_card",
     "save_unknown_modal_sample",
 ]

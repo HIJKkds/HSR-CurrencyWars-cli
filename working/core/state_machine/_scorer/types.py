@@ -265,7 +265,7 @@ def is_boss_preview_card(
             if bw > 0 and bh > 0:
                 aspect = bh / bw
                 rel_h = bh / sh
-                if 1.95 <= aspect <= 2.75 and 0.55 <= rel_h <= 0.88:
+                if 1.90 <= aspect <= 2.85 and 0.46 <= rel_h <= 0.88:
                     return True
         except (TypeError, ValueError):
             pass
