@@ -5,6 +5,7 @@ role scoring, support qualification, and economy-willingness business rules.
 """
 from __future__ import annotations
 
+import inspect
 import logging
 import random
 import re
@@ -25,7 +26,7 @@ from core.settings import GLOBAL_SETTINGS, extract_slot_role_name
 logger = logging.getLogger("SynergyAndRoleRules")
 
 _SUFFIX_RE = re.compile(r"(_v\d+|_low|_high|-card|\.png|\.jpg)$", re.IGNORECASE)
-_NAME_SEPARATORS_RE = re.compile(r"[·&・\s]+")
+_NAME_SEPARATORS_RE = re.compile(r"[·•&・\s]+")
 
 _NON_CHARACTER_LABELS = frozenset({
     "jb", "金币", "empty", "empty1", "empty2", "empty3", "empty4", "empty5", "空", "limao",
@@ -43,11 +44,7 @@ _NON_CHARACTER_LABEL_KEYS = frozenset(normalize_name_key(x) for x in _NON_CHARAC
 
 
 def is_special_protected_unit(unit: Any, role_name: str = "") -> bool:
-    """Return True if unit is a protected special entity (e.g. 星神★阿哈) forbidden from sell."""
-    if isinstance(unit, dict) and unit.get("is_special_entity"):
-        return True
-    if unit is not None and getattr(unit, "is_special_entity", False):
-        return True
+    """Return True if unit is a protected special entity forbidden from sell."""
     raw = str(role_name or extract_slot_role_name(unit) or "").strip()
     if not raw:
         return False
@@ -263,6 +260,9 @@ class SynergyAndRoleRules:
                 )
                 engine._char_costs[name] = cost
                 engine._char_positions[name] = c.get("position", "前后排")
+                if not hasattr(engine, "_char_tags") or not isinstance(engine._char_tags, dict):
+                    engine._char_tags = {}
+                engine._char_tags[name] = [str(t).strip() for t in (c.get("tags") or []) if str(t).strip()]
                 engine._norm_char_map[normalize_name_key(name)] = name
 
                 cid = str(c.get("id") or "").strip().lower()
@@ -286,11 +286,63 @@ class SynergyAndRoleRules:
                 engine._char_bonds_set[name] = frozenset(b_list)
 
         bonds_data = repo.get_json("bonds.json", default=None)
+        bond_members_acc: Dict[str, Set[str]] = {}
         if bonds_data and isinstance(bonds_data, list):
             for b in bonds_data:
-                bname = b.get("name", "").strip() if isinstance(b, dict) else ""
+                if not isinstance(b, dict):
+                    continue
+                bname = b.get("name", "").strip()
                 if bname:
                     engine._bond_base_weights[bname] = float(b.get("base_weight", 1.0))
+                    mset = bond_members_acc.setdefault(bname, set())
+                    for mem in (b.get("characters") or ()):
+                        mn = (mem.get("name", "") if isinstance(mem, dict) else str(mem)).strip()
+                        if mn:
+                            mset.add(mn)
+        for cname, blist in engine._char_bonds.items():
+            for bn in blist:
+                if bn:
+                    bond_members_acc.setdefault(bn, set()).add(cname)
+        engine._bond_members = {k: frozenset(v) for k, v in bond_members_acc.items()}
+
+        # 加载角色职责分类（主c / 辅助 / 生存，不互斥）；若文件未配置则按 characters.json tags 回退
+        valid_role_types = ("主c", "辅助", "生存")
+        role_cls_map: Dict[str, Tuple[str, ...]] = {}
+        rc_data = repo.get_json("role_classifications.json", default=None)
+        raw_rc = rc_data.get("roles") if isinstance(rc_data, dict) else None
+        if isinstance(raw_rc, dict):
+            for rname, tlist in raw_rc.items():
+                rn = str(rname or "").strip()
+                if not rn or not isinstance(tlist, list):
+                    continue
+                cleaned = tuple(dict.fromkeys(str(t).strip() for t in tlist if str(t).strip() in valid_role_types))
+                role_cls_map[rn] = cleaned
+        for cname, tags in (getattr(engine, "_char_tags", {}) or {}).items():
+            if cname in role_cls_map:
+                continue
+            inferred: List[str] = []
+            if "输出" in tags:
+                inferred.append("主c")
+            if "辅助" in tags:
+                inferred.append("辅助")
+            if "治疗" in tags or "护盾" in tags:
+                inferred.append("生存")
+            role_cls_map[cname] = tuple(inferred)
+        engine._char_role_types = role_cls_map
+
+        # 加载羁绊定位分类（主攻 / 辅助 / 陷阱，不互斥）
+        valid_bond_types = ("主攻", "辅助", "陷阱")
+        bond_cls_map: Dict[str, Tuple[str, ...]] = {}
+        bc_data = repo.get_json("bond_classifications.json", default=None)
+        raw_bc = bc_data.get("bonds") if isinstance(bc_data, dict) else None
+        if isinstance(raw_bc, dict):
+            for bname, tlist in raw_bc.items():
+                bn = str(bname or "").strip()
+                if not bn or not isinstance(tlist, list):
+                    continue
+                cleaned = tuple(dict.fromkeys(str(t).strip() for t in tlist if str(t).strip() in valid_bond_types))
+                bond_cls_map[bn] = cleaned
+        engine._bond_types = bond_cls_map
 
     @staticmethod
     def resolve_role_name(engine: Any, raw_input: Any) -> str:
@@ -409,9 +461,116 @@ class SynergyAndRoleRules:
         return not engine.is_known_character(raw_name)
 
     @staticmethod
+    def get_character_role_types(engine: Any, role_name: str) -> Tuple[str, ...]:
+        """获取角色的职责分类标签（不互斥：主c / 辅助 / 生存）。"""
+        raw = str(role_name or "").strip()
+        if not raw or raw == "empty":
+            return ()
+        resolved = engine.resolve_role_name(raw) or raw
+        rmap = getattr(engine, "_char_role_types", None) or {}
+        if resolved in rmap:
+            return tuple(rmap[resolved])
+        if raw in rmap:
+            return tuple(rmap[raw])
+        return ()
+
+    @staticmethod
+    def get_missing_lineup_role_types(
+        engine: Any,
+        units: Sequence[Any],
+        settings: Any = None,
+    ) -> Tuple[str, ...]:
+        """检查当前阵容缺少哪些必需职责类型（默认需同时存在：主c、辅助、生存）。"""
+        cfg = settings or GLOBAL_SETTINGS
+        required = tuple(getattr(cfg.bench, "required_lineup_role_types", ("主c", "辅助", "生存")) or ())
+        if not required:
+            return ()
+        present: Set[str] = set()
+        for u in units or ():
+            if engine.is_placeholder_unit(u):
+                continue
+            raw_n = engine._extract_unit_raw_name(u)
+            if not raw_n or raw_n == "empty":
+                continue
+            for rt in SynergyAndRoleRules.get_character_role_types(engine, raw_n):
+                present.add(rt)
+        return tuple(rt for rt in required if rt not in present)
+
+    @staticmethod
+    def get_bond_types(engine: Any, bond_name: str) -> Tuple[str, ...]:
+        """获取羁绊的定位分类标签（不互斥：主攻 / 辅助 / 陷阱）。"""
+        bn = str(bond_name or "").strip()
+        if not bn:
+            return ()
+        bmap = getattr(engine, "_bond_types", None) or {}
+        return tuple(bmap.get(bn, ()))
+
+    @staticmethod
+    def is_trap_bond(engine: Any, bond_name: str) -> bool:
+        return "陷阱" in SynergyAndRoleRules.get_bond_types(engine, bond_name)
+
+    @staticmethod
+    def get_offensive_bonds(engine: Any, settings: Any = None) -> List[str]:
+        """获取可作为每局主要羁绊的【主攻】羁绊列表（严格排除【陷阱】羁绊）。"""
+        cfg = settings or GLOBAL_SETTINGS
+        bmap = getattr(engine, "_bond_types", None) or {}
+        offensive = [
+            bn for bn, types in bmap.items()
+            if "主攻" in types and "陷阱" not in types and engine.get_bond_base_weight(bn) > 0
+        ]
+        if offensive:
+            ordered_cand = list(getattr(cfg.bench, "candidate_main_bonds", ()) or ())
+            off_set = set(offensive)
+            result = [b for b in ordered_cand if b in off_set]
+            for b in offensive:
+                if b not in result:
+                    result.append(b)
+            return result
+        return [
+            b for b in (getattr(cfg.bench, "candidate_main_bonds", ()) or ())
+            if not SynergyAndRoleRules.is_trap_bond(engine, b) and engine.get_bond_base_weight(b) > 0
+        ]
+
+    @staticmethod
+    def get_support_bonds(engine: Any) -> List[str]:
+        """获取全部非【陷阱】的【辅助】羁绊列表（供软性加权多辅助羁绊池使用）。"""
+        bmap = getattr(engine, "_bond_types", None) or {}
+        return [
+            bn for bn, types in bmap.items()
+            if "辅助" in types and "陷阱" not in types and engine.get_bond_base_weight(bn) > 0
+        ]
+
+    @staticmethod
+    def get_overlapping_support_bonds(engine: Any, main_bond: Optional[str] = None) -> List[str]:
+        """获取与指定主要羁绊存在角色交叉的【辅助】羁绊列表（排除主羁绊自身与【陷阱】羁绊）。"""
+        mb = str(main_bond if main_bond is not None else getattr(engine, "main_bond", "") or "").strip()
+        if not mb:
+            return []
+        bond_members = getattr(engine, "_bond_members", None) or {}
+        mb_members = bond_members.get(mb, frozenset())
+        if not mb_members:
+            return []
+        bmap = getattr(engine, "_bond_types", None) or {}
+        res: List[str] = []
+        for bn, types in bmap.items():
+            if bn == mb or "辅助" not in types or "陷阱" in types:
+                continue
+            if engine.get_bond_base_weight(bn) <= 0:
+                continue
+            if mb_members & bond_members.get(bn, frozenset()):
+                res.append(bn)
+        return res
+
+    @staticmethod
     def roll_main_bond(engine: Any, candidates: Optional[Sequence[str]] = None, settings: Any = None) -> str:
         cfg = settings or GLOBAL_SETTINGS
-        pool = list(candidates if candidates is not None else cfg.bench.candidate_main_bonds)
+        if candidates is not None:
+            raw_pool = list(candidates)
+            non_trap = [b for b in raw_pool if not SynergyAndRoleRules.is_trap_bond(engine, b)]
+            off_only = [b for b in non_trap if "主攻" in SynergyAndRoleRules.get_bond_types(engine, b)]
+            pool = off_only or non_trap or raw_pool
+        else:
+            pool = SynergyAndRoleRules.get_offensive_bonds(engine, settings=cfg)
         if not pool:
             return ""
         weights = [max(0.0, engine.get_bond_base_weight(b)) for b in pool]
@@ -427,12 +586,50 @@ class SynergyAndRoleRules:
         settings: Any = None,
     ) -> str:
         cfg = settings or GLOBAL_SETTINGS
-        if engine.client_override_bonds:
-            engine.main_bond = next(iter(engine.client_override_bonds))
-            engine.roll_secondary_bond(field_units or [], auto_commit=True)
-            return engine.main_bond
+        # 记录当前场上实时羁绊去重人数（供星神★阿哈在场上触发【欢愉 >= 2】时自动提权至 130）
+        live_field_bond_counts: Dict[str, int] = {}
+        seen_field_chars: Set[str] = set()
+        for u in field_units or []:
+            raw_n = engine._extract_unit_raw_name(u)
+            if not raw_n or raw_n == "empty" or not engine.is_known_character(raw_n) or engine.is_placeholder_unit(u):
+                continue
+            std_n = engine.resolve_role_name(raw_n)
+            if std_n in seen_field_chars:
+                continue
+            seen_field_chars.add(std_n)
+            for b in engine._get_effective_role_bonds(std_n, raw_input=raw_n):
+                live_field_bond_counts[b] = live_field_bond_counts.get(b, 0) + 1
+        if engine._active_synergies and field_units:
+            for b_name, syn_state in engine._active_synergies.items():
+                emblems = getattr(syn_state, "emblem_holders", None) or (
+                    syn_state.get("emblem_holders", []) if isinstance(syn_state, dict) else []
+                )
+                wildcard = int(
+                    getattr(syn_state, "wildcard_count", 0)
+                    if not isinstance(syn_state, dict)
+                    else (syn_state.get("wildcard_count", 0) or 0)
+                )
+                extra_cnt = len(emblems) + max(0, wildcard)
+                if extra_cnt > 0:
+                    live_field_bond_counts[b_name] = live_field_bond_counts.get(b_name, 0) + extra_cnt
+        engine._live_field_bond_counts = live_field_bond_counts
 
-        candidate_bonds = list(cfg.bench.candidate_main_bonds)
+        if engine.client_override_bonds:
+            sorted_overrides = sorted(
+                str(b).strip() for b in engine.client_override_bonds if str(b).strip()
+            )
+            valid_overrides = [
+                b for b in sorted_overrides if not SynergyAndRoleRules.is_trap_bond(engine, b)
+            ]
+            if valid_overrides:
+                engine.main_bond = valid_overrides[0]
+                engine.roll_secondary_bond(field_units or [], auto_commit=True)
+                return engine.main_bond
+
+        # 仅从【主攻】羁绊中推导每局主要羁绊（排除【陷阱】与纯【辅助】羁绊）
+        candidate_bonds = SynergyAndRoleRules.get_offensive_bonds(engine, settings=cfg)
+        if not candidate_bonds:
+            candidate_bonds = list(cfg.bench.candidate_main_bonds)
         candidates_score: Dict[str, float] = {b: 0.0 for b in candidate_bonds}
         counted_root_keys: Set[str] = set()
 
@@ -499,6 +696,88 @@ class SynergyAndRoleRules:
             if pref_mb and pref_mb in candidates_score and candidates_score[pref_mb] < 1.5:
                 candidates_score[pref_mb] = max(candidates_score[pref_mb], 1.5)
 
+        # 接入阵容推理模型（结合三阶段官方攻略与开局条件动态定阵 / 平滑转阵，严格尊重主攻与陷阱羁绊约束）
+        model_suggestion = None
+        scorer = getattr(engine, "lineup_model_scorer", None)
+        if scorer is not None and hasattr(scorer, "suggest_dual_bonds") and getattr(scorer, "has_guides", False):
+            try:
+                from core.decision.lineup_model_scorer import collect_live_match_context
+
+                mctx = collect_live_match_context(engine)
+                emblem_counts: Dict[str, int] = {}
+                if engine._active_synergies:
+                    for b_name, syn_state in engine._active_synergies.items():
+                        emblems = getattr(syn_state, "emblem_holders", None) or (
+                            syn_state.get("emblem_holders", []) if isinstance(syn_state, dict) else []
+                        )
+                        wildcard = int(
+                            getattr(syn_state, "wildcard_count", 0)
+                            if not isinstance(syn_state, dict)
+                            else (syn_state.get("wildcard_count", 0) or 0)
+                        )
+                        extra_cnt = len(emblems) + max(0, wildcard)
+                        if extra_cnt > 0 and b_name in candidates_score:
+                            emblem_counts[b_name] = extra_cnt
+                suggest_kwargs: Dict[str, Any] = {
+                    "board_roles": field_units or [],
+                    "bench_roles": bench_units or [],
+                    "stage_plane": mctx["stage_plane"],
+                    "environment": mctx["environment"],
+                    "strategies": mctx["strategies"],
+                    "items": mctx["items"],
+                    "offensive_bonds": candidate_bonds,
+                    "overlapping_support_fn": lambda mb: SynergyAndRoleRules.get_overlapping_support_bonds(engine, main_bond=mb),
+                }
+                try:
+                    sig = inspect.signature(scorer.suggest_dual_bonds)
+                    if "emblem_counts" in sig.parameters or any(
+                        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+                    ):
+                        suggest_kwargs["emblem_counts"] = emblem_counts
+                except (TypeError, ValueError):
+                    pass
+                model_suggestion = scorer.suggest_dual_bonds(**suggest_kwargs)
+                if isinstance(model_suggestion, dict):
+                    engine.active_guide_summary = dict(model_suggestion)
+                    sug_mb = str(model_suggestion.get("main_bond") or "").strip()
+                    sug_conf = float(model_suggestion.get("confidence") or 0.0)
+                    if sug_mb and sug_mb in candidates_score and sug_conf >= 0.25:
+                        # 克制融合 + 防抖滞回：
+                        # - 若尚未锁定主羁绊，或有明确开局环境/策略信号，模型强介入定阵；
+                        # - 若已锁定有效主羁绊且棋盘仅有 1 名角色（board_max <= 1.25 且无强反证），不因单卡攻略偏好反复抖动切阵。
+                        board_max = max(candidates_score.values()) if candidates_score else 0.0
+                        has_committed_mb = bool(engine.main_bond and engine.main_bond in candidates_score)
+                        has_opening_signal = bool(mctx["environment"] or mctx["strategies"])
+                        model_bias = min(1.35, max(0.35, sug_conf * 1.1))
+                        if (not has_committed_mb) or has_opening_signal or sug_mb == engine.main_bond:
+                            if board_max <= 1.25 or has_opening_signal:
+                                candidates_score[sug_mb] += model_bias
+                            else:
+                                candidates_score[sug_mb] += min(0.45, model_bias * 0.4)
+                        elif board_max > 1.25:
+                            candidates_score[sug_mb] += min(0.45, model_bias * 0.4)
+            except Exception:
+                model_suggestion = None
+
+        # 叠加位面首领机制克制软偏置（仅当本局已识别到首领时生效，无首领时严格零增量）
+        try:
+            from core.decision.boss_counter import evaluate_match_boss_plan
+
+            boss_plan = evaluate_match_boss_plan(current_plane=0, data_path=getattr(engine, "data_path", None))
+            if boss_plan.has_active_bosses:
+                board_max_b = max(candidates_score.values(), default=0.0)
+                for b in candidate_bonds:
+                    b_adj = boss_plan.get_bond_adjustment(b)
+                    if b_adj > 0.0:
+                        if candidates_score.get(b, 0.0) > 0.0:
+                            candidates_score[b] = candidates_score.get(b, 0.0) + min(1.35, b_adj * 0.11)
+                        elif board_max_b <= 1.0 and b_adj >= 6.0:
+                            candidates_score[b] = candidates_score.get(b, 0.0) + min(0.85, b_adj * 0.07)
+                    elif b_adj < 0.0 and candidates_score.get(b, 0.0) > 0.0:
+                        candidates_score[b] = max(0.0, candidates_score[b] + max(-1.0, b_adj * 0.10))
+        except Exception:
+            pass
+
         active_counts = {b: c for b, c in candidates_score.items() if c > 0.0}
         if active_counts:
             max_c = max(active_counts.values())
@@ -519,12 +798,66 @@ class SynergyAndRoleRules:
         return engine.main_bond
 
     @staticmethod
-    def roll_secondary_bond(
+    def get_active_support_bonds(engine: Any) -> Tuple[str, ...]:
+        """返回当前激活的全部非陷阱交叉【辅助】羁绊（支持不限个数，兼容旧单值 support_bond）。"""
+        mb = str(getattr(engine, "main_bond", "") or "").strip()
+        raw_list = list(getattr(engine, "support_bonds", None) or ())
+        single = str(getattr(engine, "support_bond", "") or "").strip()
+        out: List[str] = []
+        seen: Set[str] = set()
+        for b in raw_list + ([single] if single else []):
+            bs = str(b or "").strip()
+            if not bs or bs == mb or bs in seen:
+                continue
+            if SynergyAndRoleRules.is_trap_bond(engine, bs):
+                continue
+            seen.add(bs)
+            out.append(bs)
+        return tuple(out)
+
+    @staticmethod
+    def derive_support_bonds(
         engine: Any,
         field_characters: Sequence[Any] = (),
+        bench_characters: Sequence[Any] = (),
+        shop_characters: Sequence[Any] = (),
         auto_commit: bool = True,
     ) -> List[str]:
-        sec_counts: Dict[str, int] = {}
+        """从全部非陷阱【辅助】羁绊中软性加权推演本局搭配辅助羁绊列表（不限个数，允许无基础交集）。
+
+        选择依据（软性加权，不以“基础角色交集”一票否决）：
+        1. 场上已有角色数 (+1.0/人) + active_synergies 星徽/通配计数 (+1.0) + 备战席/商店已刷出 (+0.45/人)；
+        2. 与当前 `main_bond` 存在基础角色交叉给予软加分 (+0.6)，无交集但商店/棋盘/攻略先刷出同样可选用；
+        3. 阵容推理模型针对当前 `main_bond` 的 Top-K 官方攻略共识投票（最高 +1.5）；
+        4. 不限个数：所有场上/商店已刷出或攻略强共识推荐的非陷阱【辅助】羁绊均纳入激活。
+        """
+        mb = str(getattr(engine, "main_bond", "") or "").strip()
+        if not mb:
+            if auto_commit:
+                engine.support_bond = ""
+                engine.support_bonds = []
+                engine.secondary_bonds = []
+            return []
+
+        # 候选池放宽至全部非陷阱【辅助】羁绊（不再以基础角色交集硬拦截），同时记录有交集集合用于软加分
+        overlapping_set = set(SynergyAndRoleRules.get_overlapping_support_bonds(engine, main_bond=mb))
+        all_support = [
+            b for b in SynergyAndRoleRules.get_support_bonds(engine)
+            if b != mb and not SynergyAndRoleRules.is_trap_bond(engine, b)
+        ]
+        eligible = all_support if all_support else list(overlapping_set)
+        if not eligible:
+            if auto_commit:
+                engine.support_bond = ""
+                engine.support_bonds = []
+                engine.secondary_bonds = []
+            return []
+
+        bond_members = getattr(engine, "_bond_members", None) or {}
+        mb_members = bond_members.get(mb, frozenset())
+
+        board_counts: Dict[str, int] = {b: 0 for b in eligible}
+        bench_shop_counts: Dict[str, int] = {b: 0 for b in eligible}
         seen_chars: Set[str] = set()
         for c in field_characters or []:
             if engine.is_placeholder_unit(c):
@@ -536,19 +869,146 @@ class SynergyAndRoleRules:
             if canon in seen_chars:
                 continue
             seen_chars.add(canon)
-            for b in engine.get_character_bonds(raw_name):
-                if b and b != engine.main_bond and engine.get_bond_base_weight(b) > 0:
-                    sec_counts[b] = sec_counts.get(b, 0) + 1
+            for b in engine._get_effective_role_bonds(canon, raw_input=raw_name):
+                if b in board_counts:
+                    board_counts[b] += 1
 
-        sorted_sec = sorted(
-            sec_counts.keys(),
-            key=lambda k: (sec_counts[k], engine.get_bond_base_weight(k)),
+        # 统计备战席与商店先刷出的非陷阱辅助羁绊
+        seen_extra: Set[str] = set()
+        for c in list(bench_characters or ()) + list(shop_characters or ()):
+            if engine.is_placeholder_unit(c):
+                continue
+            raw_name = engine._extract_unit_raw_name(c)
+            if not raw_name or raw_name == "empty":
+                continue
+            canon = engine.resolve_role_name(raw_name)
+            if canon in seen_chars or canon in seen_extra:
+                continue
+            seen_extra.add(canon)
+            for b in engine._get_effective_role_bonds(canon, raw_input=raw_name):
+                if b in bench_shop_counts:
+                    bench_shop_counts[b] += 1
+
+        # 融合星徽 / 实时激活羁绊加成（例如场上有小小巨人星徽时计入）
+        if getattr(engine, "_active_synergies", None) and field_characters:
+            for b_name, syn_state in engine._active_synergies.items():
+                if b_name not in board_counts:
+                    continue
+                emblems = getattr(syn_state, "emblem_holders", None) or (
+                    syn_state.get("emblem_holders", []) if isinstance(syn_state, dict) else []
+                )
+                wildcard = int(
+                    getattr(syn_state, "wildcard_count", 0)
+                    if not isinstance(syn_state, dict)
+                    else (syn_state.get("wildcard_count", 0) or 0)
+                )
+                extra_cnt = len(emblems) + max(0, wildcard)
+                if extra_cnt > 0:
+                    board_counts[b_name] += extra_cnt
+
+        # 接入阵容推理模型：针对当前已选 main_bond 查询 Top-K 官方攻略推荐的全部非陷阱辅助羁绊共识分
+        model_sup_votes: Dict[str, float] = {}
+        scorer = getattr(engine, "lineup_model_scorer", None)
+        if scorer is not None and hasattr(scorer, "suggest_support_bonds_for_main") and getattr(scorer, "has_guides", False):
+            try:
+                from core.decision.lineup_model_scorer import collect_live_match_context
+
+                mctx = collect_live_match_context(engine)
+                model_sup_votes = scorer.suggest_support_bonds_for_main(
+                    mb,
+                    owned_roles=list(field_characters or ()) + list(bench_characters or ()),
+                    stage_plane=mctx["stage_plane"],
+                    environment=mctx["environment"],
+                    strategies=mctx["strategies"],
+                    items=mctx["items"],
+                    eligible_supports=eligible,
+                )
+            except Exception:
+                model_sup_votes = {}
+
+        cur_sup = str(getattr(engine, "support_bond", "") or "").strip()
+
+        boss_plan_sup = None
+        try:
+            from core.decision.boss_counter import evaluate_match_boss_plan
+
+            boss_plan_sup = evaluate_match_boss_plan(current_plane=0, data_path=getattr(engine, "data_path", None))
+        except Exception:
+            boss_plan_sup = None
+
+        def _boss_sup_bonus(b: str) -> float:
+            if boss_plan_sup is None or not boss_plan_sup.has_active_bosses:
+                return 0.0
+            return boss_plan_sup.get_bond_adjustment(b) * 0.15
+
+        def _soft_rank_score(b: str) -> float:
+            overlap_soft = 0.60 if b in overlapping_set else 0.0
+            return (
+                float(board_counts.get(b, 0)) * 1.0
+                + float(bench_shop_counts.get(b, 0)) * 0.45
+                + min(1.5, float(model_sup_votes.get(b, 0.0)))
+                + overlap_soft
+                + _boss_sup_bonus(b)
+            )
+
+        ranked = sorted(
+            eligible,
+            key=lambda b: (
+                _soft_rank_score(b),
+                float(board_counts.get(b, 0)),
+                1 if b in overlapping_set else 0,
+                float(model_sup_votes.get(b, 0.0)),
+                len(mb_members & bond_members.get(b, frozenset())),
+                engine.get_bond_base_weight(b),
+                1 if b == cur_sup else 0,
+            ),
             reverse=True,
         )
-        rolled = sorted_sec[:2]
+
+        # 不限个数：保留全部在场已有 (>=1)、备战/商店先刷出 (>=1)、模型强共识推荐 (>=0.45) 或强机制首领克制必需的非陷阱辅助羁绊
+        chosen_list = [
+            b for b in ranked
+            if (
+                board_counts.get(b, 0) >= 1
+                or bench_shop_counts.get(b, 0) >= 1
+                or float(model_sup_votes.get(b, 0.0)) >= 0.45
+                or (boss_plan_sup is not None and boss_plan_sup.get_bond_adjustment(b) >= 6.0)
+            )
+        ]
+        if not chosen_list:
+            chosen_list = [ranked[0]]
+
         if auto_commit:
-            engine.secondary_bonds = list(rolled)
-        return rolled
+            engine.support_bonds = list(chosen_list)
+            engine.support_bond = chosen_list[0]
+            engine.secondary_bonds = list(chosen_list)
+        return chosen_list
+
+    @staticmethod
+    def derive_support_bond(
+        engine: Any,
+        field_characters: Sequence[Any] = (),
+        auto_commit: bool = True,
+    ) -> str:
+        """向后兼容入口：返回首选辅助羁绊，同时提交全部不限个数的 `support_bonds`。"""
+        chosen_list = SynergyAndRoleRules.derive_support_bonds(
+            engine,
+            field_characters=field_characters,
+            auto_commit=auto_commit,
+        )
+        return chosen_list[0] if chosen_list else ""
+
+    @staticmethod
+    def roll_secondary_bond(
+        engine: Any,
+        field_characters: Sequence[Any] = (),
+        auto_commit: bool = True,
+    ) -> List[str]:
+        return SynergyAndRoleRules.derive_support_bonds(
+            engine,
+            field_characters=field_characters,
+            auto_commit=auto_commit,
+        )
 
     @staticmethod
     def get_effective_bond_weight(engine: Any, bond_name: str, settings: Any = None) -> float:
@@ -559,23 +1019,124 @@ class SynergyAndRoleRules:
             return cfg.bench.client_override_bond_weight
 
         base_w = engine._bond_base_weights.get(bond_name, 1.0)
-        if engine.main_bond and bond_name == engine.main_bond:
-            return round(base_w * cfg.bench.main_bond_multiplier, 4)
-        if engine.secondary_bonds and bond_name in engine.secondary_bonds:
-            return round(base_w * cfg.bench.secondary_bond_multiplier, 4)
-        return round(base_w, 4)
+        return round(float(base_w), 4)
+
+    @staticmethod
+    def get_main_bond_carries(
+        engine: Any,
+        bond_name: Optional[str] = None,
+        settings: Any = None,
+    ) -> Tuple[str, ...]:
+        """获取指定主羁绊（默认 engine.main_bond）对应的核心主 C 角色列表。"""
+        cfg = settings or GLOBAL_SETTINGS
+        target_bond = str(
+            bond_name if bond_name is not None else getattr(engine, "main_bond", "") or ""
+        ).strip()
+        if not target_bond:
+            return ()
+
+        # 1. 优先查 Settings / season_rules.yaml 外置显式配置
+        cfg_map = getattr(cfg.bench, "bond_main_carries", None)
+        if isinstance(cfg_map, Mapping) and target_bond in cfg_map:
+            raw_list = cfg_map.get(target_bond) or ()
+            cleaned = tuple(dict.fromkeys(str(r).strip() for r in raw_list if str(r).strip()))
+            if cleaned:
+                return cleaned
+
+        try:
+            rules = fetch_data_repository(getattr(engine, "data_path", None)).get_season_rules()
+            bmc = rules.get("bond_main_carries") if isinstance(rules, dict) else None
+            if isinstance(bmc, dict) and target_bond in bmc and isinstance(bmc[target_bond], list):
+                cleaned = tuple(dict.fromkeys(str(r).strip() for r in bmc[target_bond] if str(r).strip()))
+                if cleaned:
+                    return cleaned
+        except Exception:
+            pass
+
+        # 2. 兜底动态推算：该羁绊下非特殊实体的最高费「输出」标签角色（无输出标签则取最高费成员）
+        trait_reg = get_trait_registry()
+        char_bonds = getattr(engine, "_char_bonds", {}) or {}
+        char_costs = getattr(engine, "_char_costs", {}) or {}
+        char_tags = getattr(engine, "_char_tags", {}) or {}
+        dps_members: List[Tuple[int, str]] = []
+        all_members: List[Tuple[int, str]] = []
+        for cname, blist in char_bonds.items():
+            if target_bond not in (blist or ()):
+                continue
+            if trait_reg.is_protected_from_sell(cname):
+                continue
+            cost_val = int(char_costs.get(cname, 0) or 0)
+            all_members.append((cost_val, cname))
+            tags = char_tags.get(cname) or ()
+            if "输出" in tags:
+                dps_members.append((cost_val, cname))
+
+        pool = dps_members if dps_members else all_members
+        if not pool:
+            return ()
+        max_cost = max(c for c, _ in pool)
+        return tuple(sorted(name for c, name in pool if c == max_cost))
+
+    @staticmethod
+    def is_main_bond_carry(engine: Any, role_name: str, settings: Any = None) -> bool:
+        """判定角色是否为当前主羁绊的核心主 C。"""
+        if not getattr(engine, "main_bond", ""):
+            return False
+        raw = str(role_name or "").strip()
+        if not raw or raw == "empty":
+            return False
+        resolved = engine.resolve_role_name(raw) or raw
+        if not resolved:
+            return False
+        carries = SynergyAndRoleRules.get_main_bond_carries(engine, engine.main_bond, settings=settings)
+        if not carries:
+            return False
+        res_norm = normalize_name_key(resolved)
+        for c_name in carries:
+            c_res = engine.resolve_role_name(c_name) or c_name
+            if resolved == c_res or (res_norm and res_norm == normalize_name_key(c_res)):
+                return True
+        return False
 
     @staticmethod
     def calculate_role_score(engine: Any, role_name: str, settings: Any = None) -> float:
+        core_score, explicit_bonus = SynergyAndRoleRules._calculate_role_score_parts(
+            engine, role_name, settings=settings
+        )
+        if core_score <= 0.0 and explicit_bonus <= 0.0:
+            return 0.0
+        return round(max(0.0, core_score + explicit_bonus), 4)
+
+    @staticmethod
+    def _calculate_role_score_parts(
+        engine: Any, role_name: str, settings: Any = None
+    ) -> Tuple[float, float]:
         cfg = settings or GLOBAL_SETTINGS
         raw_input = str(role_name or "").strip()
         resolved = engine.resolve_role_name(raw_input)
         if not resolved or resolved == "empty":
-            return 0.0
+            return (0.0, 0.0)
         if engine._is_role_forbidden_override(raw_input, resolved):
-            return 0.0
+            return (0.0, 0.0)
 
         base_score = engine._char_base_scores.get(resolved, cfg.bench.default_base_score)
+        # 星神★阿哈（虚照）按普通角色处理；仅当场上触发【欢愉】羁绊（欢愉角色数 >= 2）时将其权重分拉至 130
+        if resolved == "星神★阿哈":
+            live_counts = getattr(engine, "_live_field_bond_counts", None) or {}
+            elation_cnt = int(live_counts.get("欢愉", 0) or 0)
+            if elation_cnt < 2 and getattr(engine, "_active_synergies", None):
+                syn_el = engine._active_synergies.get("欢愉")
+                if syn_el is not None:
+                    elation_cnt = max(
+                        elation_cnt,
+                        int(
+                            getattr(syn_el, "count", 0)
+                            if not isinstance(syn_el, dict)
+                            else (syn_el.get("count", 0) or 0)
+                        ),
+                    )
+            if elation_cnt >= 2:
+                base_score = max(float(base_score), 130.0)
         bonds = engine._get_effective_role_bonds(resolved, raw_input=raw_input)
         has_main_bond = bool(engine.main_bond and engine.main_bond in bonds)
         has_override_bond = bool(engine.client_override_bonds and any(b in engine.client_override_bonds for b in bonds))
@@ -592,8 +1153,29 @@ class SynergyAndRoleRules:
             product = min(product, 1.8)
 
         final_score = base_score * product
+        # 羁绊适度加权（不夸张）：主要【主攻】羁绊(+35) + 任意激活的交叉【辅助】羁绊(+25，多辅助命中仅记一次防止膨胀)；其余角色按权重分判定
+        if has_main_bond:
+            final_score += float(getattr(cfg.bench, "main_bond_role_bonus", 35.0))
+        active_support_bonds = SynergyAndRoleRules.get_active_support_bonds(engine)
+        if active_support_bonds and any(b in active_support_bonds for b in bonds):
+            final_score += float(getattr(cfg.bench, "support_bond_role_bonus", 25.0))
+        if SynergyAndRoleRules.is_main_bond_carry(engine, resolved, settings=cfg):
+            final_score += float(getattr(cfg.bench, "main_bond_carry_bonus", 65.0))
+        explicit_override_bonus = 0.0
         if resolved in engine.client_override_characters or raw_input in engine.client_override_characters:
-            final_score += cfg.bench.client_override_char_bonus
+            explicit_override_bonus += float(cfg.bench.client_override_char_bonus)
+
+        # 本局位面首领机制克制软调权（仅当 GLOBAL_MATCH_STATE.match_bosses 非空时生效）
+        try:
+            from core.decision.boss_counter import evaluate_match_boss_plan
+
+            boss_plan_r = evaluate_match_boss_plan(current_plane=0, data_path=getattr(engine, "data_path", None))
+            if boss_plan_r.has_active_bosses:
+                final_score += boss_plan_r.get_role_adjustment(resolved)
+                if boss_plan_r.need_healer and "治疗" in bonds:
+                    final_score += 8.0
+        except Exception:
+            pass
 
         ov = engine.special_overrides
         if ov is not None:
@@ -612,9 +1194,9 @@ class SynergyAndRoleRules:
                 final_score += float(b_val)
 
             if engine._is_role_preferred_override(raw_input, resolved):
-                final_score += 200.0
+                explicit_override_bonus += 200.0
 
-        # 消费统一规则总线的 bond_biases 与 cost_tier_bonuses（概念股/费用体系加权）
+        # 消费统一规则总线的 bond_biases（多羁绊卡取 max 避免无限累加）与 cost_tier_bonuses
         amr = getattr(engine, "active_match_rules", None)
         combat_ov = (getattr(ov, "combat_bidding_overrides", None) or {}) if ov is not None else {}
         rule_bond_biases = (
@@ -623,12 +1205,15 @@ class SynergyAndRoleRules:
             else combat_ov.get("bond_biases")
         )
         if isinstance(rule_bond_biases, dict) and bonds:
+            matched_biases: List[float] = []
             for b in bonds:
                 if b in rule_bond_biases:
                     try:
-                        final_score += float(rule_bond_biases[b])
+                        matched_biases.append(float(rule_bond_biases[b]))
                     except (TypeError, ValueError):
                         pass
+            if matched_biases:
+                final_score += max(matched_biases)
 
         rule_cost_bonuses = (
             getattr(amr, "cost_tier_bonuses", None)
@@ -645,7 +1230,7 @@ class SynergyAndRoleRules:
                     except (TypeError, ValueError):
                         pass
 
-        return round(max(0.0, final_score), 4)
+        return (max(0.0, float(final_score)), float(explicit_override_bonus))
 
     @staticmethod
     def is_designated_high_cost_support(engine: Any, role_name: str, settings: Any = None) -> bool:
@@ -690,8 +1275,15 @@ class SynergyAndRoleRules:
         is_transition_carry: bool = False,
         settings: Any = None,
     ) -> float:
-        base_score = engine.calculate_role_score(role_name)
-        if base_score <= 0.0:
+        inst_calc = getattr(engine, "__dict__", {}).get("calculate_role_score")
+        if callable(inst_calc):
+            core_score = float(inst_calc(role_name))
+            explicit_override_bonus = 0.0
+        else:
+            core_score, explicit_override_bonus = SynergyAndRoleRules._calculate_role_score_parts(
+                engine, role_name, settings=settings
+            )
+        if core_score <= 0.0 and explicit_override_bonus <= 0.0:
             return 0.0
 
         raw_input = str(role_name or "").strip()
@@ -699,7 +1291,7 @@ class SynergyAndRoleRules:
         cost = int(engine._char_costs.get(std_name, 1) or 1)
         bonds = engine._get_effective_role_bonds(std_name, raw_input=raw_input)
 
-        score = float(base_score)
+        score = float(core_score)
         rm = engine.runtime_modifiers
         if rm is not None:
             cost_tier_bonus = getattr(rm, "cost_tier_bonus", None)
@@ -709,14 +1301,10 @@ class SynergyAndRoleRules:
                 )
             bond_bonus = getattr(rm, "bond_bonus", None)
             if isinstance(bond_bonus, dict) and bonds:
-                for b in bonds:
-                    score += float(bond_bonus.get(b, 0.0) or 0.0)
+                matched_rm_bonuses = [float(bond_bonus.get(b, 0.0) or 0.0) for b in bonds if b in bond_bonus]
+                if matched_rm_bonuses:
+                    score += max(matched_rm_bonuses)
 
-        eff_tempo = (
-            engine.tempo_mode
-            if engine.tempo_mode != "auto"
-            else str(getattr(rm, "tempo_mode", "auto") if rm is not None else "auto")
-        )
         stage_norm = str(stage or "mid").strip().lower()
         is_designated_support = SynergyAndRoleRules.is_designated_high_cost_support(
             engine, raw_input, settings=settings
@@ -726,6 +1314,7 @@ class SynergyAndRoleRules:
             if support_bonus != 0.0 and is_designated_support:
                 score += support_bonus
 
+        # 账号乘区仅作用于基础分与体系分；显式 preferred_roles / 心愿单加分置于乘区之后防压垮
         if engine.account_profile is not None:
             mult = float(
                 engine.account_profile.compute_account_multiplier(
@@ -736,7 +1325,43 @@ class SynergyAndRoleRules:
             )
             score *= mult
 
+        score += explicit_override_bonus
         return round(max(0.0, score), 4)
+
+    @staticmethod
+    def evaluate_unified_role_score(
+        engine: Any,
+        role_name: str,
+        *,
+        stage: str = "mid",
+        ml_bonus: float = 0.0,
+        ml_weight: float = 1.0,
+        extra_bonus: float = 0.0,
+        settings: Any = None,
+    ) -> float:
+        """买/卖/替/主角光环统一基础评估入口，降低临界补缺卡抖动。"""
+        if (
+            getattr(engine, "runtime_modifiers", None) is not None
+            or getattr(engine, "account_profile", None) is not None
+            or getattr(engine, "tempo_mode", "auto") != "auto"
+        ):
+            if hasattr(engine, "evaluate_personalized_role_score"):
+                base = float(engine.evaluate_personalized_role_score(role_name, stage=stage))
+            else:
+                base = SynergyAndRoleRules.evaluate_personalized_role_score(
+                    engine, role_name, stage=stage, settings=settings
+                )
+        else:
+            if hasattr(engine, "calculate_role_score"):
+                base = float(engine.calculate_role_score(role_name))
+            else:
+                base = SynergyAndRoleRules.calculate_role_score(
+                    engine, role_name, settings=settings
+                )
+        if base <= 0.0:
+            return 0.0
+        total = float(base) + float(extra_bonus) + float(ml_bonus) * float(ml_weight)
+        return round(max(0.0, total), 4)
 
     @staticmethod
     def is_qualified_support(engine: Any, role_name: str, settings: Any = None) -> bool:

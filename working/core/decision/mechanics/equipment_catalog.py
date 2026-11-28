@@ -58,29 +58,144 @@ def matches_item_set(item_name: str, target_set: AbstractSet[str]) -> bool:
     return False
 
 
+def _get_item_classification_cfg() -> Dict[str, Any]:
+    try:
+        rules = fetch_data_repository().get_season_rules()
+        if isinstance(rules, dict):
+            sec = rules.get("item_classification")
+            if isinstance(sec, dict):
+                return sec
+    except Exception:
+        pass
+    return {}
+
+
+def _match_classified_table(
+    item_name: str,
+    table: Any,
+) -> Optional[Tuple[str, Dict[str, Any]]]:
+    if not item_name or not isinstance(table, dict):
+        return None
+    raw = str(item_name).strip()
+    if not raw:
+        return None
+    lower = raw.lower()
+    stripped = _ITEM_SUFFIX_STRIP_RE.sub("", lower)
+    norm_raw = normalize_equip_name(raw)
+    norm_stripped = normalize_equip_name(stripped)
+
+    if raw in table and isinstance(table[raw], dict):
+        return raw, table[raw]
+
+    for canon_name, spec in table.items():
+        if not isinstance(spec, dict):
+            continue
+        ckey = str(canon_name or "").strip()
+        if not ckey:
+            continue
+        c_norm = normalize_equip_name(ckey)
+        if lower == ckey.lower() or stripped == ckey.lower() or (norm_raw and norm_raw == c_norm) or (norm_stripped and norm_stripped == c_norm):
+            return ckey, spec
+        aliases = spec.get("aliases") or ()
+        if isinstance(aliases, (list, tuple, set)):
+            for al in aliases:
+                als = str(al or "").strip()
+                if not als:
+                    continue
+                al_l = als.lower()
+                if raw == als or lower == al_l or stripped == al_l or (norm_raw and norm_raw == normalize_equip_name(als)):
+                    return ckey, spec
+    return None
+
+
 def is_functional_item(item_name: str) -> bool:
     """Return True if the item belongs to ignored/functional tool items."""
-    return matches_item_set(item_name, GLOBAL_SETTINGS.equipment.ignored_tool_items)
+    if matches_item_set(item_name, GLOBAL_SETTINGS.equipment.ignored_tool_items):
+        return True
+    extra = _get_item_classification_cfg().get("extra_tool_items")
+    if isinstance(extra, (list, tuple, set)) and extra:
+        return matches_item_set(item_name, frozenset(str(x).strip() for x in extra if x))
+    return False
 
 
 def is_clickable_special_item(item_name: str) -> bool:
     """Return True if the item belongs to clickable special boxes/pouches."""
-    return matches_item_set(item_name, GLOBAL_SETTINGS.equipment.clickable_special_items)
+    if matches_item_set(item_name, GLOBAL_SETTINGS.equipment.clickable_special_items):
+        return True
+    extra = _get_item_classification_cfg().get("extra_clickable_boxes")
+    if isinstance(extra, (list, tuple, set)) and extra:
+        return matches_item_set(item_name, frozenset(str(x).strip() for x in extra if x))
+    return False
+
+
+def get_consumable_constraints(item_name: str) -> Optional[Dict[str, Any]]:
+    """Return target-role constraint specification for a consumable item, or None."""
+    if not item_name or _is_empty_label(item_name):
+        return None
+    table = _get_item_classification_cfg().get("consumable_items")
+    matched = _match_classified_table(item_name, table)
+    if matched is not None:
+        canon_name, spec = matched
+        out = dict(spec)
+        out["canonical_name"] = canon_name
+        return out
+    return None
+
+
+def get_equipment_role_constraints(item_name: str) -> Optional[Dict[str, Any]]:
+    """Return role-restriction metadata for wearable equipment (e.g. exclusive modules), or None."""
+    if not item_name or _is_empty_label(item_name):
+        return None
+    table = _get_item_classification_cfg().get("equipment_role_constraints")
+    matched = _match_classified_table(item_name, table)
+    if matched is not None:
+        canon_name, spec = matched
+        out = dict(spec)
+        out["canonical_name"] = canon_name
+        return out
+    return None
+
+
+def is_consumable_item(item_name: str) -> bool:
+    """Return True if the item is a consumable (projector, token, aura, etc.), distinct from wearable gear."""
+    if not item_name or _is_empty_label(item_name):
+        return False
+    if is_functional_item(item_name) or is_clickable_special_item(item_name):
+        return False
+    if matches_item_set(item_name, getattr(GLOBAL_SETTINGS.equipment, "consumable_items", frozenset())):
+        return True
+    return get_consumable_constraints(item_name) is not None
+
+
+def get_item_kind(item_name: str) -> str:
+    """Classify a bag/item label into 'equipment', 'consumable', 'clickable_box', 'tool', or 'unknown'."""
+    if not item_name or _is_empty_label(item_name):
+        return "unknown"
+    if is_functional_item(item_name):
+        return "tool"
+    if is_clickable_special_item(item_name):
+        return "clickable_box"
+    if is_consumable_item(item_name):
+        return "consumable"
+    return "equipment"
 
 
 def is_wearable_equipment(item_name: str) -> bool:
-    """Return True if a non-empty slot_item is wearable equipment."""
+    """Return True if a non-empty slot_item is true wearable equipment (excludes tools, boxes, and consumables)."""
     if not item_name or _is_empty_label(item_name):
         return False
     return not (
         is_functional_item(item_name)
         or is_clickable_special_item(item_name)
+        or is_consumable_item(item_name)
     )
 
 
 def is_basic_equipment(item_name: str) -> bool:
     """Return True if item is a basic component (season assets first, settings fallback)."""
     if not item_name or _is_empty_label(item_name):
+        return False
+    if is_functional_item(item_name) or is_clickable_special_item(item_name) or is_consumable_item(item_name):
         return False
     clean = item_name.strip()
     if not clean:
@@ -98,13 +213,13 @@ def is_basic_equipment(item_name: str) -> bool:
 
 
 def is_non_basic_equipment(item_name: str) -> bool:
-    """Return True if item is an advanced/emblem equipment item."""
+    """Return True if item is a wearable non-basic equipment/emblem item (excludes consumables/tools/boxes)."""
     if not item_name or _is_empty_label(item_name):
         return False
     clean = item_name.strip()
     if not clean:
         return False
-    if is_functional_item(clean) or is_clickable_special_item(clean):
+    if is_functional_item(clean) or is_clickable_special_item(clean) or is_consumable_item(clean):
         return False
     try:
         from core.season.manager import get_season_manager
@@ -150,6 +265,10 @@ class EquipmentCatalog:
         self.advanced_to_components: Dict[str, Tuple[str, str]] = {}
         self.norm_adv_to_components: Dict[str, Tuple[str, str]] = {}
         self.norm_canon_items: Dict[str, str] = {}
+        self.codex_item_to_roles: Dict[str, List[str]] = {}
+        self.norm_codex_item_to_roles: Dict[str, List[str]] = {}
+        self.codex_role_to_items: Dict[str, List[str]] = {}
+        self.norm_codex_role_to_items: Dict[str, List[str]] = {}
         self.resolve_equip_cache: Dict[str, str] = {}
         self.resolve_char_cache: Dict[str, str] = {}
 
@@ -210,6 +329,10 @@ class EquipmentCatalog:
             self.advanced_to_components.clear()
             self.norm_adv_to_components.clear()
             self.norm_canon_items.clear()
+            self.codex_item_to_roles.clear()
+            self.norm_codex_item_to_roles.clear()
+            self.codex_role_to_items.clear()
+            self.norm_codex_role_to_items.clear()
             self.resolve_equip_cache.clear()
             self.resolve_char_cache.clear()
 
@@ -286,6 +409,22 @@ class EquipmentCatalog:
                     if k and v:
                         self.alias_map[str(k).strip()] = str(v).strip()
 
+            cls_cfg = _get_item_classification_cfg()
+            for tbl_key in ("consumable_items", "equipment_role_constraints"):
+                tbl = cls_cfg.get(tbl_key)
+                if isinstance(tbl, dict):
+                    for canon_n, spec in tbl.items():
+                        cn = str(canon_n or "").strip()
+                        if not cn:
+                            continue
+                        self.norm_canon_items.setdefault(normalize_equip_name(cn), cn)
+                        if isinstance(spec, dict):
+                            for al in (spec.get("aliases") or ()):
+                                als = str(al or "").strip()
+                                if als:
+                                    self.alias_map.setdefault(als, cn)
+                                    self.alias_map.setdefault(als.lower(), cn)
+
             self.sorted_char_names = sorted(
                 [c for c in self.character_preferences.keys() if len(c) >= 2],
                 key=len,
@@ -295,6 +434,45 @@ class EquipmentCatalog:
                 self.norm_canon_items.setdefault(normalize_equip_name(item_n), item_n)
             for item_n in self.advanced_items:
                 self.norm_canon_items.setdefault(normalize_equip_name(item_n), item_n)
+
+            # 加载游戏内装备图鉴官方适配角色双向索引 (equipment_codex_official.json)
+            codex_data = self._read_repo_json("equipment_codex_official.json", default=None)
+            if isinstance(codex_data, dict):
+                raw_codex_items = codex_data.get("items")
+                if isinstance(raw_codex_items, dict):
+                    for eq_name, rec in raw_codex_items.items():
+                        clean_eq = str(eq_name or "").strip()
+                        if not clean_eq or not isinstance(rec, dict):
+                            continue
+                        self.norm_canon_items.setdefault(normalize_equip_name(clean_eq), clean_eq)
+                        roles = [
+                            str(r).strip()
+                            for r in (rec.get("recommended_characters") or [])
+                            if r and str(r).strip()
+                        ]
+                        if roles:
+                            self.codex_item_to_roles[clean_eq] = roles
+                            self.norm_codex_item_to_roles[normalize_equip_name(clean_eq)] = roles
+                            # 同步注册去特权/分级后缀后的本体映射（确保 数据拷贝仪 / 幻造巨铠 同样可查到官方推荐角色）
+                            try:
+                                from core.season._manager.loaders import normalize_equipment_variant_name
+
+                                base_eq = normalize_equipment_variant_name(clean_eq)
+                                if base_eq and base_eq != clean_eq:
+                                    self.codex_item_to_roles.setdefault(base_eq, roles)
+                                    self.norm_codex_item_to_roles.setdefault(normalize_equip_name(base_eq), roles)
+                            except Exception:
+                                pass
+                raw_by_char = codex_data.get("by_character")
+                if isinstance(raw_by_char, dict):
+                    for role_name, eq_list in raw_by_char.items():
+                        clean_role = str(role_name or "").strip()
+                        if not clean_role or not isinstance(eq_list, list):
+                            continue
+                        clean_eqs = [str(x).strip() for x in eq_list if x and str(x).strip()]
+                        if clean_eqs:
+                            self.codex_role_to_items[clean_role] = clean_eqs
+                            self.norm_codex_role_to_items[normalize_equip_name(clean_role)] = clean_eqs
 
     def apply_character_equipment_overrides(
         self,
@@ -347,7 +525,8 @@ class EquipmentCatalog:
             res = self.alias_map.get(clean)
             if res is None:
                 lower_clean = clean.lower()
-                res = self.alias_map.get(lower_clean)
+                stripped_ver = re.sub(r"_v\d+$", "", lower_clean)
+                res = self.alias_map.get(lower_clean) or self.alias_map.get(stripped_ver)
                 if res is None:
                     try:
                         from core.season.manager import get_season_manager
@@ -359,7 +538,11 @@ class EquipmentCatalog:
                                 "equipment_aliases",
                                 getattr(mgr, "_alias_to_equip_name", {}),
                             )
-                            res = eq_alias.get(clean) or eq_alias.get(lower_clean)
+                            res = (
+                                eq_alias.get(clean)
+                                or eq_alias.get(lower_clean)
+                                or eq_alias.get(stripped_ver)
+                            )
                     except Exception:
                         pass
                 if res is None:
@@ -367,6 +550,15 @@ class EquipmentCatalog:
                         res = clean
                     else:
                         res = self.norm_canon_items.get(normalize_equip_name(clean), clean)
+            try:
+                from core.season._manager.loaders import normalize_equipment_variant_name
+                from core.season.manager import get_season_manager
+
+                mgr = get_season_manager()
+                known_eq = getattr(getattr(mgr, "manifest", None), "equipment", None)
+                res = normalize_equipment_variant_name(res, known_eq)
+            except Exception:
+                pass
             if len(self.resolve_equip_cache) >= 4096:
                 self.resolve_equip_cache.clear()
             self.resolve_equip_cache[clean] = res
@@ -454,6 +646,58 @@ class EquipmentCatalog:
             if norm in self.norm_char_preferences:
                 return list(self.norm_char_preferences[norm])
             return []
+
+    def get_official_recommended_roles(self, item_name: str) -> List[str]:
+        """Return official in-game codex recommended roles for an equipment item."""
+        if not item_name or item_name == "empty":
+            return []
+        clean = str(item_name).strip()
+        resolved = self.resolve_equipment_name(clean) or clean
+        base_variant = clean
+        try:
+            from core.season._manager.loaders import normalize_equipment_variant_name
+
+            base_variant = normalize_equipment_variant_name(clean)
+        except Exception:
+            pass
+        with self._lock:
+            for cand in (clean, resolved, base_variant):
+                if not cand:
+                    continue
+                if cand in self.codex_item_to_roles:
+                    return list(self.codex_item_to_roles[cand])
+                nc = normalize_equip_name(cand)
+                if nc in self.norm_codex_item_to_roles:
+                    return list(self.norm_codex_item_to_roles[nc])
+        return []
+
+    def get_official_recommended_items(self, role_name: str, policy: Optional[Any] = None) -> List[str]:
+        """返回角色在游戏内官方图鉴中的适配装备列表（含进阶装、特权装、星徽与专属改件）。"""
+        if not role_name:
+            return []
+        resolved = self.resolve_character_name(role_name, default_policy=policy)
+        with self._lock:
+            for cand in (resolved, str(role_name).strip()):
+                if cand in self.codex_role_to_items:
+                    return list(self.codex_role_to_items[cand])
+                nc = normalize_equip_name(cand)
+                if nc in self.norm_codex_role_to_items:
+                    return list(self.norm_codex_role_to_items[nc])
+        return []
+
+    def is_official_recommended_for(
+        self,
+        item_name: str,
+        role_name: str,
+        policy: Optional[Any] = None,
+    ) -> bool:
+        """判断装备是否在游戏内官方图鉴中被标记为该角色的适配装备。"""
+        roles = self.get_official_recommended_roles(item_name)
+        if not roles:
+            return False
+        resolved_role = self.resolve_character_name(role_name, default_policy=policy)
+        target_norms = {normalize_equip_name(role_name), normalize_equip_name(resolved_role)}
+        return any(normalize_equip_name(r) in target_norms for r in roles)
 
     def get_equipment_weight(self, item_name: str) -> float:
         if not item_name:
@@ -612,8 +856,12 @@ __all__ = [
     "EquipmentCatalog",
     "normalize_equip_name",
     "matches_item_set",
+    "get_item_kind",
     "is_functional_item",
     "is_clickable_special_item",
+    "is_consumable_item",
+    "get_consumable_constraints",
+    "get_equipment_role_constraints",
     "is_wearable_equipment",
     "is_basic_equipment",
     "is_non_basic_equipment",

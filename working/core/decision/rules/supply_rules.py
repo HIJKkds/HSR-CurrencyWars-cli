@@ -22,6 +22,7 @@ class SupplyRules:
         field_optimal_advs: List[Tuple[str, List[str]]],
         *,
         bag_items: Optional[Sequence[Any]] = None,
+        guide_equip_prio: Optional[Dict[str, Any]] = None,
     ) -> Tuple[float, str, bool]:
         """Compute composite score for a single supply slot_item."""
         m = item_det.get("match")
@@ -45,6 +46,11 @@ class SupplyRules:
         if std_name and not is_functional_item(std_name):
             if engine.main_bond and f"{engine.main_bond}星徽" == std_name:
                 base_score += 65.0
+                is_high_value = True
+            elif hasattr(engine, "get_active_support_bonds") and any(
+                f"{sb}星徽" == std_name for sb in (engine.get_active_support_bonds() or ())
+            ):
+                base_score += 48.0
                 is_high_value = True
             else:
                 matched_optimal = False
@@ -131,6 +137,17 @@ class SupplyRules:
                                 break
                         if found_comp:
                             break
+
+        if isinstance(guide_equip_prio, dict) and std_name and not is_functional_item(std_name):
+            adv_prio = list(guide_equip_prio.get("advanced_priority") or ())
+            basic_prio = list(guide_equip_prio.get("basic_priority") or ())
+            if std_name in adv_prio:
+                idx_a = adv_prio.index(std_name)
+                base_score += max(12.0, 28.0 - idx_a * 2.5)
+                is_high_value = True
+            elif std_name in basic_prio:
+                idx_b = basic_prio.index(std_name)
+                base_score += max(6.0, 16.0 - idx_b * 2.0)
 
         ov = engine.special_overrides
         supply_kws = getattr(ov, "supply_priority_keywords", None) if ov is not None else None
@@ -289,10 +306,59 @@ class SupplyRules:
         any_high_value_item = False
         max_role_score = 0.0
         ov_supply_kws = getattr(engine.special_overrides, "supply_priority_keywords", None) if engine.special_overrides else None
+
+        # 接入阵容推理模型：批量计算补给角色模型加分与目标攻略装备优先级
+        supply_role_bonuses: Dict[str, float] = {}
+        guide_equip_prio: Optional[Dict[str, Any]] = None
+        scorer = getattr(engine, "lineup_model_scorer", None)
+        if scorer is not None and (getattr(scorer, "is_available", False) or getattr(scorer, "has_guides", False)):
+            try:
+                from core.decision.lineup_model_scorer import collect_live_match_context
+
+                stage_plane_num = 1 if eval_stage == "early" else (2 if eval_stage == "mid" else 3)
+                mctx = collect_live_match_context(engine, stage_plane=stage_plane_num)
+                if getattr(scorer, "has_guides", False) and hasattr(scorer, "get_guide_equipment_priorities"):
+                    guide_equip_prio = scorer.get_guide_equipment_priorities(
+                        owned_roles=list(field_units or ()) + list(bench_units or ()),
+                        stage_plane=mctx["stage_plane"],
+                        environment=mctx["environment"],
+                        strategies=mctx["strategies"],
+                        items=mctx["items"],
+                        main_bond=mctx["main_bond"],
+                        top_k=3,
+                    )
+                if getattr(scorer, "is_available", False):
+                    cand_names = []
+                    for b in bundles:
+                        rn = engine._extract_unit_raw_name(b["shop_card"]) if b["shop_card"] is not None else ""
+                        if rn:
+                            std_rn = engine.resolve_role_name(rn) or rn
+                            if std_rn not in cand_names:
+                                cand_names.append(std_rn)
+                    if cand_names:
+                        supply_role_bonuses = scorer.score_candidates(
+                            board_roles=field_units or [],
+                            bench_roles=bench_units or [],
+                            candidate_roles=cand_names,
+                            stage_plane=mctx["stage_plane"],
+                            main_bond=mctx["main_bond"],
+                            support_bond=mctx["support_bond"],
+                            support_bonds=mctx["support_bonds"],
+                            environment=mctx["environment"],
+                            strategies=mctx["strategies"],
+                            items=mctx["items"],
+                        )
+            except Exception:
+                supply_role_bonuses = {}
+                guide_equip_prio = None
+
         for b in bundles:
             scard = b["shop_card"]
             role_name = engine._extract_unit_raw_name(scard) if scard is not None else ""
             role_score = float(engine._score_role_effective(role_name, stage=eval_stage)) if role_name else 0.0
+            if role_name and supply_role_bonuses:
+                std_rn = engine.resolve_role_name(role_name) or role_name
+                role_score += float(supply_role_bonuses.get(std_rn, 0.0)) * 0.85
             role_cost = int(engine.get_character_cost(role_name)) if role_name else 0
             bonds = engine._get_effective_role_bonds(role_name, raw_input=role_name) if role_name else []
             has_main_bond = bool(engine.main_bond and engine.main_bond in bonds)
@@ -315,7 +381,12 @@ class SupplyRules:
             item_names: List[str] = []
             for it in b["item_cards"]:
                 iscore, iname, is_hv = cls.score_supply_item(
-                    engine, it, eq_mgr, field_optimal_advs, bag_items=bag_items_ctx
+                    engine,
+                    it,
+                    eq_mgr,
+                    field_optimal_advs,
+                    bag_items=bag_items_ctx,
+                    guide_equip_prio=guide_equip_prio,
                 )
                 item_score_sum += iscore
                 if iname:

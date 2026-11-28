@@ -48,7 +48,7 @@ def normalize_equipment_variant_name(
     # 特殊映射：管理员手套ProMax -> 管理员手套？！ / 管理员手⬛？！
     if s.lower().startswith("管理员手套") and ("promax" in s.lower() or "max" in s.lower()):
         if known_equipment:
-            for cand in ("管理员手⬛？！", "管理员手套？！", "管理员手套"):
+            for cand in ("管理员手套？！", "管理员手⬛？！", "管理员手套"):
                 if cand in known_equipment:
                     return cand
     base = _EQUIPMENT_VARIANT_PREFIX_RE.sub("", s)
@@ -56,6 +56,10 @@ def normalize_equipment_variant_name(
     if base and base != s:
         if known_equipment is None or base in known_equipment:
             return base
+        # 若本体在装备表中以 LV.1 命名（如 炫酷墨镜LV.1），则将 LV.2/LV.3 归并至 LV.1
+        lv1_cand = f"{base}LV.1"
+        if lv1_cand in known_equipment:
+            return lv1_cand
     return s
 
 

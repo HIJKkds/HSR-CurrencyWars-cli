@@ -82,7 +82,7 @@ class DiscrepancyArbiter:
             w_ocr = 0.10
 
         scores: Dict[int, float] = {}
-        for s in (StarLevel.STAR_1, StarLevel.STAR_2, StarLevel.STAR_3):
+        for s in (StarLevel.STAR_1, StarLevel.STAR_2, StarLevel.STAR_3, StarLevel.STAR_4):
             indicator = 1.0 if (s == ledger_star) else 0.0
             p_vis = visual_probs.get(s, 0.0)
             p_ocr = ocr_cost_match.get(s, 0.0)

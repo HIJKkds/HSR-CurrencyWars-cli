@@ -38,16 +38,6 @@ class StageProgressInfo:
     is_final: bool
 
 
-def _default_extract_unit_name(unit: Any) -> str:
-    if unit is None:
-        return ""
-    if isinstance(unit, str):
-        return unit.strip()
-    if isinstance(unit, dict):
-        return str(unit.get("role_name") or unit.get("name") or "").strip()
-    return str(getattr(unit, "role_name", "") or getattr(unit, "name", "") or "").strip()
-
-
 def _get_economy_policy() -> Dict[str, Any]:
     """优先从 DataRepository 热读取 data/season_rules.yaml 的 economy_policy，缺失回退 GLOBAL_SETTINGS。"""
     base = dict(getattr(GLOBAL_SETTINGS.economy, "economy_policy", {}) or {})
@@ -252,18 +242,6 @@ def get_spend_willingness(
         if gold < eff_threshold:
             w_gold = float(val)
             break
-
-    # 主羁绊紧急度补偿：已按新版本策略在配置中默认归零 (0.0)，仅在显式设正值时保留兼容
-    bond_bonus_cfg = float(pol.get("main_bond_urgency_bonus", GLOBAL_SETTINGS.economy.main_bond_urgency_bonus))
-    if bond_bonus_cfg > 0.0 and main_bond and field_units is not None and get_character_bonds is not None:
-        name_fn = extract_unit_name or _default_extract_unit_name
-        main_count = sum(
-            1
-            for u in field_units
-            if name_fn(u) and main_bond in (get_character_bonds(name_fn(u)) or ())
-        )
-        if main_count < GLOBAL_SETTINGS.economy.main_bond_urgency_count:
-            w_gold += bond_bonus_cfg
 
     stage_info = parse_stage_progress(stage, stage_schedule, policy=pol)
     hp_tier = classify_hp_tier(hp, policy=pol)

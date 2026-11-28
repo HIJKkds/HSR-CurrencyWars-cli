@@ -138,14 +138,6 @@ class ResolvedSpecialOverrides:
                 except (TypeError, ValueError):
                     continue
 
-        raw_pref = data.get("preferred_roles")
-        if isinstance(raw_pref, (list, tuple, set)):
-            for role in raw_pref:
-                r = str(role).strip()
-                if r:
-                    self.preferred_roles.add(r)
-                    self.forbidden_roles.discard(r)
-
         raw_forb = data.get("forbidden_roles")
         if isinstance(raw_forb, (list, tuple, set)):
             for role in raw_forb:
@@ -153,6 +145,13 @@ class ResolvedSpecialOverrides:
                 if r:
                     self.forbidden_roles.add(r)
                     self.preferred_roles.discard(r)
+
+        raw_pref = data.get("preferred_roles")
+        if isinstance(raw_pref, (list, tuple, set)):
+            for role in raw_pref:
+                r = str(role).strip()
+                if r and r not in self.forbidden_roles:
+                    self.preferred_roles.add(r)
 
         for scalar_key in _SCALAR_OVERRIDE_FIELDS:
             val = data.get(scalar_key)

@@ -111,6 +111,8 @@ class HaloTargetEvaluation:
     allowed: bool = True
     score_delta: float = 0.0
     avoid_main_carry: bool = False
+    prefer_main_carry: bool = False
+    prefer_low_weight_role: bool = False
     matched_rule_id: str = ""
     reasons: Tuple[str, ...] = ()
 
@@ -127,10 +129,16 @@ class ProtagonistHaloRule:
     plugin: str = ""
     # 选卡 / 选角约束原语
     avoid_main_carry: bool = False
+    prefer_main_carry: bool = False
+    prefer_low_weight_role: bool = False
     avoid_special_entity: bool = False
     min_gold_to_pick: Optional[int] = None
     min_hp_to_pick: Optional[int] = None
+    max_hp_to_pick: Optional[int] = None
     max_cost_tier: Optional[int] = None
+    require_board_max_cost: bool = False
+    require_recommended_role: bool = False
+    required_roles: Tuple[str, ...] = ()
     required_cost_tiers: Tuple[int, ...] = ()
     preferred_cost_tiers: Tuple[int, ...] = ()
     required_bonds: Tuple[str, ...] = ()
@@ -180,10 +188,16 @@ class ProtagonistHaloRule:
             decision_notes=str(raw.get("decision_notes") or "").strip(),
             plugin=str(raw.get("plugin") or re_cfg.get("plugin") or "").strip(),
             avoid_main_carry=bool(tc.get("avoid_main_carry", False)),
+            prefer_main_carry=bool(tc.get("prefer_main_carry", False)),
+            prefer_low_weight_role=bool(tc.get("prefer_low_weight_role", False)),
             avoid_special_entity=bool(tc.get("avoid_special_entity", False)),
             min_gold_to_pick=_opt_int(tc.get("min_gold_to_pick")),
             min_hp_to_pick=_opt_int(tc.get("min_hp_to_pick")),
+            max_hp_to_pick=_opt_int(tc.get("max_hp_to_pick")),
             max_cost_tier=_opt_int(tc.get("max_cost_tier")),
+            require_board_max_cost=bool(tc.get("require_board_max_cost", False)),
+            require_recommended_role=bool(tc.get("require_recommended_role", False)),
+            required_roles=_clean_str_tuple(tc.get("required_roles")),
             required_cost_tiers=_clean_int_tuple(tc.get("required_cost_tiers")),
             preferred_cost_tiers=_clean_int_tuple(tc.get("preferred_cost_tiers")),
             required_bonds=_clean_str_tuple(tc.get("required_bonds")),
@@ -713,11 +727,26 @@ class MatchRuleBus:
         role_bonds: Sequence[str] = (),
         is_main_carry: bool = False,
         is_special_entity: bool = False,
+        has_existing_halo: bool = False,
         gold: Optional[int] = None,
         hp: Optional[int] = None,
+        board_max_cost: Optional[int] = None,
+        is_recommended_role: Optional[bool] = None,
     ) -> HaloTargetEvaluation:
         """评估某主角光环对指定候选角色（及当前局势）的合规性与防呆打分修正。"""
         rule = self.match_halo_rule(halo_title_or_id)
+        clean_role = str(role_name or "").strip()
+        # 0) 全局硬规则：主角光环会互相覆盖，已持有主角光环的角色不能再作为可选对象
+        if clean_role and has_existing_halo:
+            return HaloTargetEvaluation(
+                allowed=False,
+                score_delta=-500.0,
+                avoid_main_carry=bool(rule.avoid_main_carry) if rule is not None else False,
+                prefer_main_carry=bool(rule.prefer_main_carry) if rule is not None else False,
+                prefer_low_weight_role=bool(rule.prefer_low_weight_role) if rule is not None else False,
+                matched_rule_id=rule.rule_id if rule is not None else "",
+                reasons=("role_already_has_protagonist_halo",),
+            )
         if rule is None:
             return HaloTargetEvaluation(allowed=True, score_delta=0.0, avoid_main_carry=False)
 
@@ -725,7 +754,7 @@ class MatchRuleBus:
         score_delta = 0.0
         reasons: List[str] = []
 
-        # 1) 局势门槛检查（如立即扣金/掉血类光环）
+        # 1) 局势门槛检查（如立即扣金/掉血类或仅低血才拿类光环）
         if rule.min_gold_to_pick is not None and gold is not None and int(gold) < int(rule.min_gold_to_pick):
             allowed = False
             score_delta -= 120.0
@@ -736,8 +765,12 @@ class MatchRuleBus:
             score_delta -= 120.0
             reasons.append(f"hp({int(hp)})<min_hp({int(rule.min_hp_to_pick)})")
 
+        if rule.max_hp_to_pick is not None and hp is not None and int(hp) > int(rule.max_hp_to_pick):
+            allowed = False
+            score_delta -= 150.0
+            reasons.append(f"hp({int(hp)})>max_hp({int(rule.max_hp_to_pick)})")
+
         # 2) 角色约束检查（当传入具体 role_name 时执行）
-        clean_role = str(role_name or "").strip()
         if clean_role:
             if rule.avoid_special_entity and is_special_entity:
                 allowed = False
@@ -748,6 +781,28 @@ class MatchRuleBus:
                 allowed = False
                 score_delta -= 150.0
                 reasons.append("avoid_main_carry")
+
+            if rule.prefer_main_carry and is_main_carry:
+                score_delta += 30.0
+                reasons.append("matched_main_carry")
+
+            if rule.required_roles:
+                if clean_role not in rule.required_roles:
+                    allowed = False
+                    score_delta -= 200.0
+                    reasons.append(f"role_not_in_required:{','.join(rule.required_roles)}")
+                else:
+                    score_delta += 35.0
+                    reasons.append("matched_required_role")
+
+            if rule.require_recommended_role and is_recommended_role is not None:
+                if not is_recommended_role:
+                    allowed = False
+                    score_delta -= 180.0
+                    reasons.append("not_recommended_role")
+                else:
+                    score_delta += 30.0
+                    reasons.append("matched_recommended_role")
 
             if rule.required_bonds:
                 clean_bonds = {str(b).strip() for b in (role_bonds or ()) if str(b).strip()}
@@ -770,6 +825,14 @@ class MatchRuleBus:
                     allowed = False
                     score_delta -= 150.0
                     reasons.append(f"cost({c_val})>max_cost({int(rule.max_cost_tier)})")
+                if rule.require_board_max_cost and board_max_cost is not None:
+                    if c_val < int(board_max_cost):
+                        allowed = False
+                        score_delta -= 150.0
+                        reasons.append(f"cost({c_val})<board_max_cost({int(board_max_cost)})")
+                    else:
+                        score_delta += 25.0
+                        reasons.append("matched_board_max_cost")
                 if rule.required_cost_tiers:
                     if c_val not in rule.required_cost_tiers:
                         allowed = False
@@ -787,6 +850,8 @@ class MatchRuleBus:
             allowed=allowed,
             score_delta=round(score_delta, 4),
             avoid_main_carry=bool(rule.avoid_main_carry),
+            prefer_main_carry=bool(rule.prefer_main_carry),
+            prefer_low_weight_role=bool(rule.prefer_low_weight_role),
             matched_rule_id=rule.rule_id,
             reasons=tuple(reasons),
         )
@@ -922,7 +987,7 @@ class MatchRuleBus:
         explicit_interest_caps: List[int] = []
         explicit_gold_floors: List[int] = []
         explicit_reroll_costs: List[int] = []
-        explicit_target_levels: List[int] = []
+        explicit_target_levels: List[Tuple[int, int]] = []
         no_interest_active = bool(merged_flags.get("no_interest") is True)
         if merged_ov.interest_cap_override is not None:
             explicit_interest_caps.append(int(merged_ov.interest_cap_override))
@@ -933,7 +998,7 @@ class MatchRuleBus:
         if merged_ov.reroll_cost_override is not None:
             explicit_reroll_costs.append(int(merged_ov.reroll_cost_override))
         if merged_ov.target_level_override is not None:
-            explicit_target_levels.append(int(merged_ov.target_level_override))
+            explicit_target_levels.append((_IMPACT_RANK.get("medium", 1), int(merged_ov.target_level_override)))
 
         roll_weight_mult = 1.0
         unit_pop_costs: Dict[str, int] = {}
@@ -949,11 +1014,21 @@ class MatchRuleBus:
         priority_slot_1_carry = False
         pending_plugins: List[Tuple[str, str, str]] = []  # (plugin_id, rule_id, holder_role)
 
-        # 同步投资规则中可能声明的插件 ID
+        # 同步投资规则中可能声明的插件 ID 与装备权重乘子（纯数据驱动，零硬编码名称）
         for inv_rule in inv_assessment.matched_rules:
             inv_pid = str(inv_rule.behavior_flags.get("plugin") or "").strip()
             if inv_pid:
                 pending_plugins.append((inv_pid, inv_rule.rule_id, ""))
+            raw_inv_item_bonuses = inv_rule.behavior_flags.get("item_weight_bonuses")
+            if isinstance(raw_inv_item_bonuses, dict):
+                for item_name, bonus_mult in raw_inv_item_bonuses.items():
+                    iname = str(item_name or "").strip()
+                    bval = _opt_float(bonus_mult)
+                    if iname and bval is not None and bval > 0:
+                        item_weight_bonuses[iname] = round(
+                            item_weight_bonuses.get(iname, 1.0) * float(bval),
+                            4,
+                        )
 
         # ------------------------------------------------------------------
         # Stage 3: 逐角色绑定已选主角光环原语
@@ -1010,7 +1085,7 @@ class MatchRuleBus:
             if h_rule.reroll_cost_override is not None:
                 explicit_reroll_costs.append(max(0, int(h_rule.reroll_cost_override)))
             if h_rule.target_level_override is not None:
-                explicit_target_levels.append(max(1, int(h_rule.target_level_override)))
+                explicit_target_levels.append((_IMPACT_RANK.get(getattr(h_rule, "impact_level", "high"), 2), max(1, int(h_rule.target_level_override))))
             if h_rule.buy_exp_weight_mult is not None:
                 cur_exp = merged_ov.buy_exp_weight_mult
                 merged_ov.buy_exp_weight_mult = (
@@ -1067,7 +1142,7 @@ class MatchRuleBus:
                     if p_ov.get("reroll_cost_override") is not None:
                         explicit_reroll_costs.append(max(0, int(p_ov["reroll_cost_override"])))
                     if p_ov.get("target_level_override") is not None:
-                        explicit_target_levels.append(max(1, int(p_ov["target_level_override"])))
+                        explicit_target_levels.append((_IMPACT_RANK.get(getattr(partner_rule, "impact_level", "medium"), 1), max(1, int(p_ov["target_level_override"]))))
                     merged_ov.merge_patch(p_ov)
                 if partner_rule.roll_weight_mult is not None:
                     roll_weight_mult *= float(partner_rule.roll_weight_mult)
@@ -1112,7 +1187,7 @@ class MatchRuleBus:
         if reg_resolved.reroll_cost_override is not None:
             explicit_reroll_costs.append(max(0, int(reg_resolved.reroll_cost_override)))
         if reg_resolved.target_level_override is not None:
-            explicit_target_levels.append(max(1, int(reg_resolved.target_level_override)))
+            explicit_target_levels.append((_IMPACT_RANK.get(getattr(reg_resolved, "impact_level", "high"), 2), max(1, int(reg_resolved.target_level_override))))
         merged_ov.merge_patch(reg_resolved)
         for rid in reg_resolved.matched_rule_ids:
             if rid not in matched_rule_ids:
@@ -1176,7 +1251,7 @@ class MatchRuleBus:
                 if ov_sub.get("reroll_cost_override") is not None:
                     explicit_reroll_costs.append(max(0, int(ov_sub["reroll_cost_override"])))
                 if ov_sub.get("target_level_override") is not None:
-                    explicit_target_levels.append(max(1, int(ov_sub["target_level_override"])))
+                    explicit_target_levels.append((_IMPACT_RANK.get(str(patch.get("impact_level") or ov_sub.get("impact_level") or "medium").strip().lower(), 1), max(1, int(ov_sub["target_level_override"]))))
                 merged_ov.merge_patch(ov_sub)
 
             if patch.get("roll_weight_mult") is not None:
@@ -1272,7 +1347,11 @@ class MatchRuleBus:
         raw_cap = merged_flags.get("max_level_cap")
         hard_level_cap: Optional[int] = int(raw_cap) if isinstance(raw_cap, (int, float)) and raw_cap > 0 else None
         if explicit_target_levels:
-            merged_ov.target_level_override = explicit_target_levels[-1]
+            _, _, best_target_level = max(
+                ((rank, idx, val) for idx, (rank, val) in enumerate(explicit_target_levels)),
+                key=lambda item: (item[0], item[1]),
+            )
+            merged_ov.target_level_override = best_target_level
         if hard_level_cap is not None:
             merged_ov.combat_bidding_overrides["max_level_cap"] = hard_level_cap
             if merged_ov.target_level_override is None:

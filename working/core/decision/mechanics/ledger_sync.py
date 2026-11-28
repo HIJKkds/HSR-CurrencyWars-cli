@@ -162,7 +162,7 @@ class LedgerPerceptionSyncer:
                 if is_spec:
                     cur_star = int(StarLevel.NON_STAR)
                 else:
-                    cur_star = int(p_slot.get("star") or (getattr(matched_prev, "star", 1) if matched_prev else 1) or 1)
+                    cur_star = int(p_slot.get("star") or p_slot.get("star_level") or (getattr(matched_prev, "star", 1) if matched_prev else 1) or 1)
                     if is_occ and p_slot.get("star_probs"):
                         arb_key = inst_id or f"field_{idx}_{r_name}"
                         cur_star = ledger.arbiter.arbitrate(
@@ -200,20 +200,44 @@ class LedgerPerceptionSyncer:
                 ))
 
         # 2. Population & capacity sync
+        extra_info = getattr(ctx, "extra_info", None)
         ocr_cur_pop = getattr(ctx, "current_pop", None)
         ocr_max_pop = getattr(ctx, "max_pop", None)
+        if isinstance(extra_info, dict):
+            if ocr_cur_pop is None and extra_info.get("current_pop") is not None:
+                ocr_cur_pop = extra_info.get("current_pop")
+            if ocr_max_pop is None and extra_info.get("max_pop") is not None:
+                ocr_max_pop = extra_info.get("max_pop")
 
         if ocr_max_pop is not None and 1 <= int(ocr_max_pop) <= 12:
             ledger.max_capacity = int(ocr_max_pop)
+            ledger._max_capacity_observed = True
+        else:
+            # Recover previously observed match max_pop if current frame missed num_pop OCR
+            try:
+                from core.state_machine.match_state import GLOBAL_MATCH_STATE
 
-        if ocr_cur_pop is not None and 0 <= int(ocr_cur_pop) <= ledger.max_capacity:
-            ledger.current_pop = int(ocr_cur_pop)
-        elif can_update_field:
-            ledger.current_pop = count_effective_population(
+                ms_max_pop = getattr(GLOBAL_MATCH_STATE, "max_pop", None)
+                if ms_max_pop is not None and 1 <= int(ms_max_pop) <= 12:
+                    if not getattr(ledger, "_max_capacity_observed", False) or int(ms_max_pop) > int(ledger.max_capacity):
+                        ledger.max_capacity = int(ms_max_pop)
+                        ledger._max_capacity_observed = True
+            except Exception:
+                pass
+
+        visual_pop = (
+            count_effective_population(
                 ledger.field_slots,
                 trait_registry=reg,
                 unit_pop_costs=getattr(ledger, "rule_unit_pop_costs", None),
             )
+            if can_update_field
+            else None
+        )
+        if ocr_cur_pop is not None and 0 <= int(ocr_cur_pop) <= ledger.max_capacity:
+            ledger.current_pop = int(ocr_cur_pop)
+        elif visual_pop is not None:
+            ledger.current_pop = visual_pop
 
         # 3. Bench slot sync (X-sorted, geometric slot_item match, UUID/star inheritance, shop occlusion freeze)
         if hasattr(pm_cls, "classify_bench_slots"):
@@ -283,7 +307,7 @@ class LedgerPerceptionSyncer:
                 if b_is_spec:
                     b_star = int(StarLevel.NON_STAR)
                 else:
-                    b_star = int(bd.get("star") or (getattr(matched_prev_b, "star", 1) if matched_prev_b else 1) or 1)
+                    b_star = int(bd.get("star") or bd.get("star_level") or (getattr(matched_prev_b, "star", 1) if matched_prev_b else 1) or 1)
                     if is_occ and bd.get("star_probs"):
                         b_arb_key = b_inst_id or f"bench_{idx + 1}_{name}"
                         b_star = ledger.arbiter.arbitrate(
@@ -355,7 +379,14 @@ class LedgerPerceptionSyncer:
             if bounced_on_bench and not landed_on_field:
                 if att_is_replace or any(f.is_occupied and f.is_placeholder for f in ledger.field_slots):
                     ledger.blocked_deploy_roles.add(att_role)
-                if not att_is_replace and ocr_max_pop is None and ledger.current_pop > 0:
+                # Only infer capacity cap from a bounce when max_capacity was never confirmed via OCR;
+                # never crush a real OCR-confirmed max_capacity due to a transient drag failure.
+                if (
+                    not att_is_replace
+                    and ocr_max_pop is None
+                    and not getattr(ledger, "_max_capacity_observed", False)
+                    and ledger.current_pop > 0
+                ):
                     ledger.max_capacity = ledger.current_pop
 
         # 4. Right-zone equipment bag sync (x >= right_zone_x_ratio * screen_w)

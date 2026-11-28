@@ -47,6 +47,61 @@ def resolve_eval_stage(max_pop: int, cur_round: int, stage: Optional[str] = None
     return "mid"
 
 
+def count_existing_field_roles(
+    occupied_field_units: Sequence[Any],
+    ctx: Optional[Any] = None,
+) -> int:
+    """统计场上已有角色数：综合台账 field_slots 与当前帧实时 slot_front 检测，确保开局首帧不漏数。"""
+    ledger_cnt = sum(
+        1
+        for f in (occupied_field_units or ())
+        if (
+            (isinstance(f, dict) and not f.get("is_empty", False) and (f.get("is_occupied", True) or f.get("name") or f.get("role_name")))
+            or (not isinstance(f, dict) and getattr(f, "is_occupied", False))
+        )
+    )
+    live_cnt = 0
+    if ctx is not None and hasattr(ctx, "detections"):
+        seen_centers: List[Tuple[int, int]] = []
+        tol = float(GLOBAL_SETTINGS.placement.cluster_tolerance)
+        for d in getattr(ctx, "detections", ()) or ():
+            if not isinstance(d, dict) or d.get("class_name") != "slot_front":
+                continue
+            if d.get("is_empty", False):
+                continue
+            pt = extract_slot_center(d)
+            if pt != (0, 0) and any(abs(pt[0] - sx) <= tol and abs(pt[1] - sy) <= tol for sx, sy in seen_centers):
+                continue
+            if pt != (0, 0):
+                seen_centers.append(pt)
+            live_cnt += 1
+    return max(ledger_cnt, live_cnt)
+
+
+def is_opening_save_gold_active(
+    *,
+    existing_field_count: int,
+    effective_gold: int,
+    cur_round: int,
+    max_pop: int,
+    stage: Optional[str] = None,
+    shortage: int = 0,
+    min_roles_threshold: int = 3,
+) -> bool:
+    """开局经济保底规则：开局阶段（1-1 / 1-2 或首回合低人口）先检查场上已有角色，
+    当场上已有 >= 3 名角色且不缺人口、尚未攒够高额利息金 (<20G) 时，一般不在商店花钱。"""
+    if existing_field_count < min_roles_threshold:
+        return False
+    if shortage > 0:
+        return False
+    if effective_gold >= 20:
+        return False
+    st_clean = str(stage or "").strip()
+    if st_clean:
+        return st_clean in ("1-1", "1-2")
+    return cur_round <= 1 and max_pop <= 4
+
+
 class ShopRules:
     """Business rules for shop buying, star-chasing, EXP leveling, and rerolls."""
 
@@ -70,6 +125,7 @@ class ShopRules:
         *,
         effective_gold: int,
         max_p: int,
+        cur_p: Optional[int] = None,
         player_hp: int,
         stage: Optional[str] = None,
         occupied_field_units: List[Any],
@@ -160,8 +216,9 @@ class ShopRules:
             }
 
         is_fast_tempo = bool(suppress_reroll and target_level > max_p)
-        field_full = len(occupied_field_units) >= max_p > 0
-        bench_waiting = len(deployable_bench_std_names) > 0 and len(occupied_field_units) >= max_p
+        effective_cur_p = int(cur_p) if cur_p is not None else len(occupied_field_units)
+        field_full = effective_cur_p >= max_p > 0
+        bench_waiting = len(deployable_bench_std_names) > 0 and effective_cur_p >= max_p
 
         can_try_buy_exp = (
             (not is_final_stage)
@@ -505,19 +562,119 @@ class ShopRules:
         )
         eval_stage = resolve_eval_stage(max_p, cur_round, stage=stage_str)
 
+        def _extract_unit_star(unit_obj: Any) -> int:
+            if isinstance(unit_obj, dict):
+                raw_s = unit_obj.get("star", 1)
+            else:
+                raw_s = getattr(unit_obj, "star", 1)
+            try:
+                return max(1, int(raw_s or 1))
+            except (TypeError, ValueError):
+                return 1
+
         bench_counts_by_char: Dict[str, int] = {}
-        for u in occupied_bench_units:
+        owned_max_star_by_key: Dict[str, int] = {}
+        owned_star_counts_by_key: Dict[str, Dict[int, int]] = {}
+        for is_bench_u, u in [(False, fu) for fu in occupied_field_units] + [(True, bu) for bu in occupied_bench_units]:
             raw_u = engine._extract_unit_raw_name(u)
             if not raw_u or raw_u == "empty" or engine.is_placeholder_unit(u):
                 continue
             std_u = engine.resolve_role_name(raw_u) or raw_u
-            bench_counts_by_char[std_u] = bench_counts_by_char.get(std_u, 0) + 1
+            u_star = _extract_unit_star(u)
+            equiv_keys = set(engine._get_same_character_keys(std_u)) | {std_u}
+            for k in equiv_keys:
+                if u_star > owned_max_star_by_key.get(k, 0):
+                    owned_max_star_by_key[k] = u_star
+                sc = owned_star_counts_by_key.setdefault(k, {})
+                sc[u_star] = sc.get(u_star, 0) + 1
+                if is_bench_u:
+                    bench_counts_by_char[k] = bench_counts_by_char.get(k, 0) + 1
 
         protected_raw = engine.get_protected_support_names(occupied_field_units, occupied_bench_units)
         protected_supports: Set[str] = {
             engine.resolve_role_name(n) or n for n in protected_raw if n
         }
         buy_threshold = float(cfg.shop.buy_score_threshold)
+        # 仅当场上已存在至少 1 名角色时，启动三职责（主c / 辅助 / 生存）缺口补齐加分，避免空盘时对所有杂牌无差别加分
+        missing_role_types = tuple(
+            engine.get_missing_lineup_role_types(occupied_field_units + occupied_bench_units)
+            if occupied_field_units and hasattr(engine, "get_missing_lineup_role_types")
+            else ()
+        )
+        missing_role_bonus = float(getattr(cfg.bench, "missing_role_type_bonus", 25.0) or 0.0)
+        active_support_bonds: Tuple[str, ...] = (
+            tuple(engine.get_active_support_bonds())
+            if hasattr(engine, "get_active_support_bonds")
+            else tuple(
+                b for b in (
+                    *(getattr(engine, "support_bonds", None) or ()),
+                    getattr(engine, "support_bond", ""),
+                )
+                if str(b or "").strip()
+            )
+        )
+        active_support_bond = active_support_bonds[0] if active_support_bonds else ""
+
+        # 统计场上各职责覆盖人数，场上唯一职责提供者也视为有价值升星对象
+        field_role_type_counts: Dict[str, int] = {}
+        if hasattr(engine, "get_character_role_types"):
+            for fu in occupied_field_units:
+                f_raw = engine._extract_unit_raw_name(fu)
+                if not f_raw or engine.is_placeholder_unit(fu):
+                    continue
+                for rt in engine.get_character_role_types(f_raw):
+                    field_role_type_counts[rt] = field_role_type_counts.get(rt, 0) + 1
+
+        # 若引擎已挂载轻量 ONNX 阵容推理插件，批量计算当前商店候选卡的克制融合加分（< 0.5 ms）
+        model_bonus_map: Dict[str, float] = {}
+        lm_scorer = getattr(engine, "lineup_model_scorer", None)
+        if lm_scorer is not None and getattr(lm_scorer, "is_available", False):
+            try:
+                cand_names = [
+                    engine.resolve_role_name(engine._extract_unit_raw_name(c))
+                    for c in s_cards
+                    if engine._extract_unit_raw_name(c) and engine.is_known_character(engine._extract_unit_raw_name(c))
+                ]
+                cand_names = [n for n in cand_names if n]
+                if cand_names:
+                    from core.decision.lineup_model_scorer import collect_live_match_context
+
+                    mctx = collect_live_match_context(engine, stage_str=stage_str or None)
+                    plane_num = int(mctx["stage_plane"])
+                    if plane_num == 1 and not stage_str:
+                        try:
+                            from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+                            has_live_stage = bool(
+                                getattr(GLOBAL_MATCH_STATE, "stage", "")
+                                or getattr(GLOBAL_MATCH_STATE, "plane", None)
+                                or getattr(GLOBAL_MATCH_STATE, "stage_plane", None)
+                            )
+                        except Exception:
+                            has_live_stage = False
+                        if not has_live_stage:
+                            if max_p >= 8:
+                                plane_num = 3
+                            elif max_p >= 6:
+                                plane_num = 2
+                    active_sup_bonds = mctx["support_bonds"] or active_support_bonds
+                    model_bonus_map = lm_scorer.score_candidates(
+                        board_roles=occupied_field_units,
+                        bench_roles=occupied_bench_units,
+                        candidate_roles=cand_names,
+                        stage_plane=plane_num,
+                        gold=int(effective_gold),
+                        current_pop=int(cur_p),
+                        max_pop=int(max_p),
+                        main_bond=(mctx["main_bond"] or engine.main_bond or None),
+                        support_bond=(active_support_bond or mctx["support_bond"] or None),
+                        support_bonds=active_sup_bonds,
+                        environment=mctx["environment"],
+                        strategies=mctx["strategies"],
+                        items=mctx["items"],
+                    )
+            except Exception:
+                model_bonus_map = {}
 
         actions: List[Dict[str, Any]] = []
         buy_indices: List[int] = []
@@ -535,10 +692,23 @@ class ShopRules:
             real_cost = int(card.get("cost") or engine._char_costs.get(std_name, 1))
             if real_cost > effective_gold:
                 continue
-            score = (
-                engine.evaluate_personalized_role_score(name, stage=eval_stage)
-                if use_personalized_eval
-                else engine.calculate_role_score(name)
+            card_role_types = tuple(
+                engine.get_character_role_types(std_name)
+                if hasattr(engine, "get_character_role_types")
+                else ()
+            )
+            fills_missing_roles = tuple(rt for rt in missing_role_types if rt in card_role_types)
+            ml_bonus = float(model_bonus_map.get(std_name, 0.0) or 0.0)
+            from core.decision.rules.synergy_and_role_rules import SynergyAndRoleRules
+
+            score = SynergyAndRoleRules.evaluate_unified_role_score(
+                engine,
+                name,
+                stage=eval_stage,
+                ml_bonus=ml_bonus,
+                ml_weight=1.0,
+                extra_bonus=(missing_role_bonus if (fills_missing_roles and missing_role_bonus > 0.0) else 0.0),
+                settings=cfg,
             )
             bonds = list(card.get("bonds") or engine._get_effective_role_bonds(std_name, raw_input=name))
             on_field_now = (
@@ -546,16 +716,45 @@ class ShopRules:
                 or name in field_std_names
                 or name.strip().lower() in field_role_names
             )
-            is_bench_stalled_max = bool(on_field_now and bench_counts_by_char.get(std_name, 0) >= 3)
+            card_keys = set(engine._get_same_character_keys(std_name)) | {std_name}
+            has_three_star = any(owned_max_star_by_key.get(k, 1) >= 3 for k in card_keys)
+            ledger_can_up = bool(
+                ledger is not None
+                and hasattr(ledger, "can_upgrade")
+                and any(ledger.can_upgrade(k) for k in card_keys)
+            )
+            local_can_up = any(
+                owned_star_counts_by_key.get(k, {}).get(1, 0) >= 3
+                or owned_star_counts_by_key.get(k, {}).get(2, 0) >= 3
+                for k in card_keys
+            )
+            can_upgrade_card = ledger_can_up or local_can_up
+            bench_count_equiv = max((bench_counts_by_char.get(k, 0) for k in card_keys), default=0)
+            is_bench_stalled_max = bool(
+                has_three_star
+                or (
+                    on_field_now
+                    and bench_count_equiv >= 3
+                    and not can_upgrade_card
+                )
+            )
             has_main_bond = bool(engine.main_bond and engine.main_bond in bonds)
+            matched_sup_bonds = [b for b in active_support_bonds if b in bonds]
+            has_support_bond = bool(matched_sup_bonds)
             is_wishlist = bool(
                 name in engine.client_override_characters
                 or std_name in engine.client_override_characters
                 or engine._is_role_preferred_override(name, std_name)
                 or (engine.client_override_bonds and any(b in engine.client_override_bonds for b in bonds))
             )
+            is_sole_field_role_provider = bool(
+                on_field_now and any(field_role_type_counts.get(rt, 0) == 1 for rt in card_role_types)
+            )
             is_valuable_role = bool(
                 has_main_bond
+                or has_support_bond
+                or bool(fills_missing_roles)
+                or is_sole_field_role_provider
                 or is_wishlist
                 or score > buy_threshold
                 or std_name in protected_supports
@@ -569,6 +768,10 @@ class ShopRules:
                 "score": score,
                 "is_bench_stalled_max": is_bench_stalled_max,
                 "has_main_bond": has_main_bond,
+                "has_support_bond": has_support_bond,
+                "matched_support_bonds": matched_sup_bonds,
+                "can_upgrade": can_upgrade_card,
+                "fills_missing_roles": fills_missing_roles,
                 "is_wishlist": is_wishlist,
                 "is_valuable_role": is_valuable_role,
                 "on_field_now": on_field_now,
@@ -584,18 +787,82 @@ class ShopRules:
             reverse=True,
         )
 
+        # 开局规则：先检查场上已有角色；开局阶段角色已满 >= 3 且不缺人口时，一般不在商店花钱（仅允许 0 费白嫖或显式心愿单）
+        existing_field_cnt = count_existing_field_roles(occupied_field_units, ctx=ctx_obj)
+        opening_save_gold = is_opening_save_gold_active(
+            existing_field_count=existing_field_cnt,
+            effective_gold=int(effective_gold),
+            cur_round=cur_round,
+            max_pop=int(max_p),
+            stage=stage_str,
+            shortage=shortage,
+        )
+        if opening_save_gold:
+            free_or_wish_actions: List[Dict[str, Any]] = []
+            free_or_wish_indices: List[int] = []
+            rem_g = int(effective_gold)
+            rem_b = remaining_bench_slots
+            for item in scored_cards:
+                if item["is_bench_stalled_max"]:
+                    continue
+                if item["cost"] == 0 or item["is_wishlist"]:
+                    if item["cost"] <= rem_g and rem_b > 0:
+                        rem_g -= int(item["cost"])
+                        rem_b -= 1
+                        free_or_wish_actions.append({
+                            "action_type": "buy",
+                            "shop_index": item["index"],
+                            "role_name": item["role_name"],
+                            "center": item["center"],
+                            "box": item["box"],
+                            "cost": item["cost"],
+                            "reason": (
+                                f"开局保底期内免费白嫖【{item['role_name']}】"
+                                if item["cost"] == 0
+                                else f"开局保底期内命中显式心愿单【{item['role_name']}】"
+                            ),
+                        })
+                        free_or_wish_indices.append(item["index"])
+            if free_or_wish_actions:
+                return {"actions": free_or_wish_actions, "buy_indices": free_or_wish_indices}
+            if engine.get_effective_reroll_cost() == 0:
+                return {
+                    "actions": [{
+                        "action_type": "refresh_shop",
+                        "reroll_cost": 0,
+                        "reason": "开局保底期触发免费刷新(reroll_cost=0)：白嫖刷新商店",
+                    }],
+                    "buy_indices": [],
+                }
+            return {
+                "actions": [{
+                    "action_type": "shop_close",
+                    "reason": f"开局场上已有 {existing_field_cnt} 名角色(≥3)，保留金币不在商店花钱，收起商店",
+                }],
+                "buy_indices": [],
+            }
+
+        new_deployable_bought = 0
+
         def _make_buy(it: Dict[str, Any], reason: str) -> bool:
-            nonlocal remaining_gold, remaining_bench_slots
+            nonlocal remaining_gold, remaining_bench_slots, new_deployable_bought
             cost_val = int(it.get("cost", 0) or 0)
             if cost_val > remaining_gold or remaining_bench_slots <= 0:
                 return False
             sname_it = it.get("std_name") or it.get("role_name") or ""
-            if it.get("on_field_now") and bench_counts_by_char.get(sname_it, 0) >= 3:
+            if it.get("is_bench_stalled_max") or (
+                it.get("on_field_now")
+                and bench_counts_by_char.get(sname_it, 0) >= 3
+                and not it.get("can_upgrade")
+            ):
                 return False
             remaining_gold -= cost_val
             remaining_bench_slots -= 1
             if sname_it:
                 bench_counts_by_char[sname_it] = bench_counts_by_char.get(sname_it, 0) + 1
+                if sname_it not in all_owned_std_names:
+                    all_owned_std_names.add(sname_it)
+                    new_deployable_bought += 1
             actions.append({
                 "action_type": "buy",
                 "shop_index": it["index"],
@@ -615,10 +882,12 @@ class ShopRules:
             eval_score = round(item["score"], 4)
             if eval_score > buy_threshold:
                 reason = f"角色评分达到购买门槛【{eval_score:.1f} > {buy_threshold:.0f}】"
-                if engine.main_bond and engine.main_bond in item["bonds"]:
-                    reason = f"命中主羁绊【{engine.main_bond}】且评分达标【{eval_score:.1f} > {buy_threshold:.0f}】"
-                elif engine.secondary_bonds and any(sb in item["bonds"] for sb in engine.secondary_bonds):
-                    reason = f"命中副羁绊且评分达标【{eval_score:.1f} > {buy_threshold:.0f}】"
+                if item.get("fills_missing_roles"):
+                    reason = f"补齐阵容缺失职责【{'/'.join(item['fills_missing_roles'])}】(评分={eval_score:.1f})"
+                elif engine.main_bond and engine.main_bond in item["bonds"]:
+                    reason = f"命中主攻羁绊【{engine.main_bond}】且评分达标【{eval_score:.1f} > {buy_threshold:.0f}】"
+                elif item.get("matched_support_bonds"):
+                    reason = f"命中搭配辅助羁绊【{item['matched_support_bonds'][0]}】且评分达标【{eval_score:.1f} > {buy_threshold:.0f}】"
                 _make_buy(item, reason)
 
         # 3.2 优先级 A1.5：场上有同名有价值角色 -> 购买用于升星
@@ -629,14 +898,22 @@ class ShopRules:
             if item["on_field_now"] and item["is_valuable_role"]:
                 _make_buy(item, f"场上已有同名角色【{rname}】购买用于升星")
 
-        # 3.3 优先级 A2：缺人补齐
-        if not actions and shortage > 0 and scored_cards:
-            for item in [
+        # 3.3 优先级 A2：缺人补齐（无论 3.1/3.2 是否已购卡，只要仍缺人口则优先买非重名角色上满人口）
+        remaining_shortage = max(0, shortage - new_deployable_bought)
+        if remaining_shortage > 0 and scored_cards:
+            fill_candidates = [
                 it for it in scored_cards
-                if not it["is_bench_stalled_max"] and it["std_name"] not in all_owned_std_names
-            ][:shortage]:
-                if _make_buy(item, f"缺人补齐({cur_p}/{max_p})购买非重名角色【{item['role_name']}】"):
-                    all_owned_std_names.add(item["std_name"])
+                if it["index"] not in buy_indices
+                and not it["is_bench_stalled_max"]
+                and it["std_name"] not in all_owned_std_names
+            ]
+            # 若金币紧张，优先按“能买得起且评分高/费低”补满人口
+            fill_candidates.sort(key=lambda x: (0 if x["cost"] <= remaining_gold else 1, -x["score"], x["cost"]))
+            for item in fill_candidates:
+                if remaining_shortage <= 0:
+                    break
+                if _make_buy(item, f"缺人补齐({cur_p}/{max_p})优先购买非重名角色【{item['role_name']}】"):
+                    remaining_shortage -= 1
 
         # 3.4 优先级 A3：强力辅助外援 / 派生副羁绊拼图
         existing_all_std = {
@@ -676,6 +953,7 @@ class ShopRules:
             engine,
             effective_gold=effective_gold,
             max_p=max_p,
+            cur_p=cur_p,
             player_hp=player_hp,
             stage=stage_str,
             occupied_field_units=occupied_field_units,

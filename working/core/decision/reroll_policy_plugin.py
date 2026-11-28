@@ -50,23 +50,35 @@ class StrategyRerollController:
 
         self.is_running = True
         rec = LiveGameRecognizer(save_session=False)
-        sm = build_currency_war_state_machine(dry_run=self.dry_run)
-        executor = ActionExecutor(dry_run=self.dry_run)
+        try:
+            sm = build_currency_war_state_machine(dry_run=self.dry_run)
+            if self.target_environments and hasattr(sm, "policy_engine"):
+                if hasattr(sm.policy_engine, "target_environments"):
+                    sm.policy_engine.target_environments = list(self.target_environments)
+            if self.target_strategies and hasattr(sm, "policy_engine"):
+                if hasattr(sm.policy_engine, "target_strategies"):
+                    sm.policy_engine.target_strategies = list(self.target_strategies)
+            executor = ActionExecutor(dry_run=self.dry_run)
 
-        for _ in range(self.max_rounds):
-            if not self.is_running:
-                break
-            ActionExecutor.check_kill_switch()
-            frame, _, _ = rec.capture_frame(prefer_game=True)
-            if frame is None:
-                time.sleep(0.2)
-                continue
-            res = rec.recognize(frame)
-            ctx = PerceptionContext.from_recognizer_report(frame, res)
-            sm.step(ctx, executor)
-            time.sleep(0.3)
-
-        self.is_running = False
+            for _ in range(self.max_rounds):
+                if not self.is_running:
+                    break
+                ActionExecutor.check_kill_switch()
+                frame, _, _ = rec.capture_frame(prefer_game=True)
+                if frame is None:
+                    time.sleep(0.2)
+                    continue
+                res = rec.recognize(frame)
+                ctx = PerceptionContext.from_recognizer_report(frame, res)
+                sm.step(ctx, executor)
+                time.sleep(0.3)
+        finally:
+            self.is_running = False
+            if hasattr(rec, "release"):
+                try:
+                    rec.release()
+                except Exception as exc:
+                    logger.warning("释放视觉识别器异常: %s", exc)
         return True
 
     def stop(self) -> None:
@@ -91,15 +103,22 @@ class StrategyDecisionController:
         from core.state_machine.context import PerceptionContext
 
         rec = LiveGameRecognizer(save_session=False)
-        frame, _, _ = rec.capture_frame(prefer_game=prefer_game, custom_image=custom_image)
-        if frame is None:
-            return None
-        res = rec.recognize(frame)
-        ctx = PerceptionContext.from_recognizer_report(frame, res)
-        sm = build_currency_war_state_machine(dry_run=self.dry_run)
-        sm.reset_history()
-        act_res = sm.step(ctx, ActionExecutor(dry_run=self.dry_run))
-        return getattr(act_res, "message", None)
+        try:
+            frame, _, _ = rec.capture_frame(prefer_game=prefer_game, custom_image=custom_image)
+            if frame is None:
+                return None
+            res = rec.recognize(frame)
+            ctx = PerceptionContext.from_recognizer_report(frame, res)
+            sm = build_currency_war_state_machine(dry_run=self.dry_run)
+            sm.reset_history()
+            act_res = sm.step(ctx, ActionExecutor(dry_run=self.dry_run))
+            return getattr(act_res, "message", None)
+        finally:
+            if hasattr(rec, "release"):
+                try:
+                    rec.release()
+                except Exception as exc:
+                    logger.warning("释放视觉识别器异常: %s", exc)
 
 
 __all__ = [

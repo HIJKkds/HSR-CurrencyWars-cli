@@ -45,7 +45,10 @@ class CurrencyWarPolicyEngine:
         self.LOW_SCORE_SELL_THRESHOLD: float = float(GLOBAL_SETTINGS.bench.low_score_sell_threshold)
         self.reforge_engine: EquipmentReforgeEngine = EquipmentReforgeEngine()
         self.main_bond: str = ""
+        self.support_bond: str = ""
+        self.support_bonds: List[str] = []
         self.secondary_bonds: List[str] = []
+        self.active_guide_summary: Dict[str, Any] = {}
         self.last_breakdown: Dict[str, Any] = {}
 
         self.client_override_characters: Set[str] = set()
@@ -58,6 +61,10 @@ class CurrencyWarPolicyEngine:
         self._char_costs: Dict[str, int] = {}
         self._char_bonds: Dict[str, List[str]] = {}
         self._char_positions: Dict[str, str] = {}
+        self._char_tags: Dict[str, List[str]] = {}
+        self._char_role_types: Dict[str, Tuple[str, ...]] = {}
+        self._bond_types: Dict[str, Tuple[str, ...]] = {}
+        self._bond_members: Dict[str, frozenset[str]] = {}
         self._bond_base_weights: Dict[str, float] = {}
         self._norm_char_map: Dict[str, str] = {}
         self._resolve_cache: Dict[str, str] = {}
@@ -71,6 +78,7 @@ class CurrencyWarPolicyEngine:
         self.account_profile: Optional[Any] = None
         self.special_overrides: Optional[Any] = None
         self.active_match_rules: Optional[Any] = None
+        self.lineup_model_scorer: Optional[Any] = None
         self._empowered_synergy_roles: Dict[str, Set[str]] = {}
         self.tempo_mode: str = "auto"
         self.high_cost_support_roles: Set[str] = self._load_default_high_cost_support_roles()
@@ -87,6 +95,19 @@ class CurrencyWarPolicyEngine:
 
         self._load_data_weights()
         self._auto_load_account_profile(only_if_unset=False)
+        self.lineup_model_scorer: Optional[Any] = None
+        if bool(getattr(GLOBAL_SETTINGS.bench, "use_lineup_model", True)):
+            try:
+                from core.decision.lineup_model_scorer import LineupModelScorer
+
+                self.lineup_model_scorer = LineupModelScorer(
+                    policy_engine=self,
+                    max_pos_bonus=float(GLOBAL_SETTINGS.bench.lineup_model_max_bonus),
+                    max_neg_penalty=float(GLOBAL_SETTINGS.bench.lineup_model_max_penalty),
+                    enabled=True,
+                )
+            except Exception:
+                self.lineup_model_scorer = None
 
     @property
     def _click_round(self) -> int:
@@ -129,10 +150,24 @@ class CurrencyWarPolicyEngine:
             pass
         self._load_data_weights()
         self._auto_load_account_profile(only_if_unset=False)
+        self.lineup_model_scorer: Optional[Any] = None
+        if bool(getattr(GLOBAL_SETTINGS.bench, "use_lineup_model", True)):
+            try:
+                from core.decision.lineup_model_scorer import LineupModelScorer
+
+                self.lineup_model_scorer = LineupModelScorer(
+                    policy_engine=self,
+                    max_pos_bonus=float(GLOBAL_SETTINGS.bench.lineup_model_max_bonus),
+                    max_neg_penalty=float(GLOBAL_SETTINGS.bench.lineup_model_max_penalty),
+                    enabled=True,
+                )
+            except Exception:
+                self.lineup_model_scorer = None
 
     def reset_for_new_match(self) -> None:
-        """跨局重置：清空主副羁绊、临时赋能羁绊、实时激活态、规则快照及点击/拖拽冷却"""
+        """跨局重置：清空主攻羁绊、搭配辅助羁绊、临时赋能羁绊、实时激活态、规则快照及点击/拖拽冷却"""
         self.main_bond = ""
+        self.support_bond = ""
         self.secondary_bonds = []
         self.active_match_rules = None
         self.special_overrides = None
@@ -245,6 +280,22 @@ class CurrencyWarPolicyEngine:
             settings=GLOBAL_SETTINGS,
         )
 
+    def get_active_support_bonds(self) -> Tuple[str, ...]:
+        return SynergyAndRoleRules.get_active_support_bonds(self)
+
+    def derive_support_bonds(
+        self,
+        field_characters: Sequence[Any] = (),
+        bench_characters: Sequence[Any] = (),
+        auto_commit: bool = True,
+    ) -> List[str]:
+        return SynergyAndRoleRules.derive_support_bonds(
+            self,
+            field_characters=field_characters,
+            bench_characters=bench_characters,
+            auto_commit=auto_commit,
+        )
+
     def roll_secondary_bond(
         self,
         field_characters: Sequence[Any] = (),
@@ -335,6 +386,81 @@ class CurrencyWarPolicyEngine:
     def get_effective_bond_weight(self, bond_name: str) -> float:
         return SynergyAndRoleRules.get_effective_bond_weight(self, bond_name, settings=GLOBAL_SETTINGS)
 
+    def get_character_role_types(self, role_name: str) -> Tuple[str, ...]:
+        return SynergyAndRoleRules.get_character_role_types(self, role_name)
+
+    def get_missing_lineup_role_types(self, units: Sequence[Any]) -> Tuple[str, ...]:
+        return SynergyAndRoleRules.get_missing_lineup_role_types(self, units, settings=GLOBAL_SETTINGS)
+
+    def get_bond_types(self, bond_name: str) -> Tuple[str, ...]:
+        return SynergyAndRoleRules.get_bond_types(self, bond_name)
+
+    def is_trap_bond(self, bond_name: str) -> bool:
+        return SynergyAndRoleRules.is_trap_bond(self, bond_name)
+
+    def get_offensive_bonds(self) -> List[str]:
+        return SynergyAndRoleRules.get_offensive_bonds(self, settings=GLOBAL_SETTINGS)
+
+    def get_overlapping_support_bonds(self, main_bond: Optional[str] = None) -> List[str]:
+        return SynergyAndRoleRules.get_overlapping_support_bonds(self, main_bond=main_bond)
+
+    def derive_support_bond(
+        self,
+        field_characters: Sequence[Any] = (),
+        auto_commit: bool = True,
+    ) -> str:
+        return SynergyAndRoleRules.derive_support_bond(
+            self,
+            field_characters=field_characters,
+            auto_commit=auto_commit,
+        )
+
+    def get_main_bond_carries(self, bond_name: Optional[str] = None) -> Tuple[str, ...]:
+        return SynergyAndRoleRules.get_main_bond_carries(self, bond_name=bond_name, settings=GLOBAL_SETTINGS)
+
+    def is_main_bond_carry(self, role_name: str) -> bool:
+        return SynergyAndRoleRules.is_main_bond_carry(self, role_name, settings=GLOBAL_SETTINGS)
+
+    def enable_lineup_model(
+        self,
+        *,
+        model_path: Optional[Any] = None,
+        meta_path: Optional[Any] = None,
+        guides_path: Optional[Any] = None,
+        max_pos_bonus: Optional[float] = None,
+        max_neg_penalty: Optional[float] = None,
+    ) -> bool:
+        """按需挂载轻量 ONNX 阵容推理打分器；模型不存在或校验不通过时安全保持回退。"""
+        try:
+            from core.decision.lineup_model_scorer import LineupModelScorer
+
+            pos_bonus = float(
+                GLOBAL_SETTINGS.bench.lineup_model_max_bonus
+                if max_pos_bonus is None
+                else max_pos_bonus
+            )
+            neg_penalty = float(
+                GLOBAL_SETTINGS.bench.lineup_model_max_penalty
+                if max_neg_penalty is None
+                else max_neg_penalty
+            )
+            scorer = LineupModelScorer(
+                policy_engine=self,
+                model_path=model_path,
+                meta_path=meta_path,
+                guides_path=guides_path,
+                max_pos_bonus=pos_bonus,
+                max_neg_penalty=neg_penalty,
+                enabled=True,
+            )
+            if scorer.is_available:
+                self.lineup_model_scorer = scorer
+                return True
+        except Exception as exc:
+            logger.warning("启用 LineupModelScorer 失败，继续使用规则引擎: %s", exc)
+        self.lineup_model_scorer = None
+        return False
+
     def _get_effective_role_bonds(self, role_name: str, *, raw_input: str = "") -> List[str]:
         """统一获取角色原生羁绊与局内临时赋能羁绊（empowered_synergy_roles）合并集合"""
         std_name = self.resolve_role_name(role_name) or str(role_name or "").strip()
@@ -399,13 +525,9 @@ class CurrencyWarPolicyEngine:
         self._empowered_synergy_roles = cleaned
 
     def _score_role_effective(self, role_name: str, stage: str = "mid") -> float:
-        if (
-            self.runtime_modifiers is not None
-            or self.account_profile is not None
-            or self.tempo_mode != "auto"
-        ):
-            return self.evaluate_personalized_role_score(role_name, stage=stage)
-        return self.calculate_role_score(role_name)
+        return SynergyAndRoleRules.evaluate_unified_role_score(
+            self, role_name, stage=stage, settings=GLOBAL_SETTINGS
+        )
 
     def set_account_profile(self, profile: Any) -> None:
         self.account_profile = profile

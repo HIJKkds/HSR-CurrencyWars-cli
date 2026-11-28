@@ -23,6 +23,7 @@ class StarLevel(enum.IntEnum):
     STAR_1 = 1
     STAR_2 = 2
     STAR_3 = 3
+    STAR_4 = 4
     NON_STAR = 0  # Special entities / summons without standard star upgrades
 
 

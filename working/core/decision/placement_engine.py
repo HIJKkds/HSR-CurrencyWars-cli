@@ -171,19 +171,37 @@ class PlacementManager:
                 is_placeholder = (not is_empty) and (not name or not known)
                 is_occ = bool(name) or is_placeholder
 
+                star_val = d.get("star") if d.get("star") is not None else d.get("star_level")
+                star_probs = dict(d["star_probs"]) if isinstance(d.get("star_probs"), dict) else None
+                ocr_match = dict(d["ocr_match"]) if isinstance(d.get("ocr_match"), dict) else None
                 if matched is None:
-                    clusters.append({
+                    cl_entry: Dict[str, Any] = {
                         "box": box, "center": center, "role_name": name,
                         "is_occupied": is_occ,
                         "is_placeholder": is_placeholder,
                         "equipped_items": list(d.get("equipped_items", [])),
-                    })
+                    }
+                    if star_val is not None:
+                        cl_entry["star"] = int(star_val)
+                        cl_entry["star_level"] = int(star_val)
+                    if star_probs:
+                        cl_entry["star_probs"] = star_probs
+                    if ocr_match:
+                        cl_entry["ocr_match"] = ocr_match
+                    clusters.append(cl_entry)
                 elif is_occ and (not matched["is_occupied"] or (matched.get("is_placeholder") and not is_placeholder)):
                     matched.update({
                         "role_name": name, "is_occupied": True,
                         "box": box, "center": center,
                         "is_placeholder": is_placeholder,
                     })
+                    if star_val is not None:
+                        matched["star"] = int(star_val)
+                        matched["star_level"] = int(star_val)
+                    if star_probs:
+                        matched["star_probs"] = star_probs
+                    if ocr_match:
+                        matched["ocr_match"] = ocr_match
             elif cname == "slot_item" and not d.get("is_empty", False):
                 board_items.append(d)
 
@@ -214,12 +232,20 @@ class PlacementManager:
 
         for cl in clusters:
             row_str = "前排" if cl["center"][1] <= threshold_y else "后排"
-            slot_info = {
+            slot_info: Dict[str, Any] = {
                 "box": cl["box"], "center": cl["center"], "row": row_str,
                 "role_name": cl["role_name"], "is_occupied": cl["is_occupied"],
                 "is_placeholder": cl.get("is_placeholder", False),
                 "equipped_items": cl["equipped_items"],
             }
+            if cl.get("star") is not None:
+                slot_info["star"] = cl["star"]
+            if cl.get("star_level") is not None:
+                slot_info["star_level"] = cl["star_level"]
+            if cl.get("star_probs"):
+                slot_info["star_probs"] = dict(cl["star_probs"])
+            if cl.get("ocr_match"):
+                slot_info["ocr_match"] = dict(cl["ocr_match"])
             res["all_slots"].append(slot_info)
             res["front" if row_str == "前排" else "back"].append(slot_info)
             if not cl["is_occupied"]:

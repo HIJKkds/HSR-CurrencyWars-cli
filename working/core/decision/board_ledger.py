@@ -72,7 +72,14 @@ class BoardLedger:
         self.current_gold: int = 0
         self.current_pop: int = 0
         self.max_capacity: int = 5
+        self._max_capacity_observed: bool = False
         self.round_shop_opened: bool = False
+        self.underpop_shop_reopens: int = 0
+        self.shop_visited_stages: Set[str] = set()
+        self.last_shop_visited_stage: str = ""
+        self.last_shop_open_ts: float = 0.0
+        self.last_combat_started_stage: str = ""
+        self.last_combat_started_ts: float = 0.0
         self.round_num: int = 1
         self.policy_engine = kwargs.get("policy_engine", None)
         self.equipment_mgr = kwargs.get("equipment_mgr", None)
@@ -235,21 +242,28 @@ class BoardLedger:
             return counts
 
     def _refresh_aha_state(self) -> None:
-        """根据全队最新总星级动态刷新特殊实体存在状态与位阶形态"""
+        """根据全队最新总星级动态刷新含升费机制角色（如星神★阿哈）的位阶形态，其余完全按普通角色处理"""
+        reg = get_trait_registry()
         with self._lock:
-            has_aha = any(
-                s.is_occupied and (s.is_special_entity or _is_aha_role(s.role_name))
-                for s in (list(self.field_slots) + list(self.bench_slots))
-            )
+            def _has_tier_upgrade(slot: Any) -> bool:
+                if not getattr(slot, "is_occupied", False):
+                    return False
+                spec = reg.get_trait(getattr(slot, "role_name", ""))
+                return bool(spec is not None and spec.tier_thresholds)
+
+            aha_role_name = ""
+            for s in (list(self.field_slots) + list(self.bench_slots)):
+                if _has_tier_upgrade(s):
+                    aha_role_name = str(getattr(s, "role_name", "") or "").strip()
+                    break
+            has_aha = bool(aha_role_name)
             self.aha_present = has_aha
             if has_aha:
                 tot_stars = self.get_total_team_stars()
-                new_tier = SpecialEntityTrait.calculate_aha_tier(tot_stars)
+                new_tier = SpecialEntityTrait.calculate_tier(tot_stars, role_name=aha_role_name)
                 self.aha_tier = new_tier
                 for s in list(self.field_slots) + list(self.bench_slots):
-                    if s.is_occupied and (s.is_special_entity or _is_aha_role(s.role_name)):
-                        s.is_special_entity = True
-                        s.star = int(StarLevel.NON_STAR)
+                    if _has_tier_upgrade(s):
                         s.special_tier = new_tier
 
     def invalidate(self) -> None:
@@ -264,10 +278,52 @@ class BoardLedger:
             self.arbiter.clear()
             self._notify_board_changed()
 
+    def mark_shop_visited(self, stage: str = "") -> None:
+        """明确记录当前回合（及对应真实阶段码）已经看过商店，防止同回合反复点击金币重进商店。"""
+        clean_stage = str(stage or "").strip()
+        with self._lock:
+            self.round_shop_opened = True
+            self.shop_open_attempts = 0
+            if clean_stage:
+                self.shop_visited_stages.add(clean_stage)
+                self.last_shop_visited_stage = clean_stage
+
+    def has_visited_shop_in_stage(self, stage: str = "") -> bool:
+        """判断当前回合或当前真实阶段码是否已经看过商店。"""
+        clean_stage = str(stage or "").strip()
+        with self._lock:
+            if clean_stage and clean_stage in self.shop_visited_stages:
+                return True
+            if self.round_shop_opened:
+                # 若阶段码已真实推进到未访问的新阶段，自动视为新回合未看过商店
+                if clean_stage and self.last_shop_visited_stage and clean_stage != self.last_shop_visited_stage:
+                    self.round_shop_opened = False
+                    self.shop_open_attempts = 0
+                    self.underpop_shop_reopens = 0
+                    return False
+                return True
+            return False
+
+    def record_shop_open_click(self) -> None:
+        """记录一次点击金币展开商店的时间戳（用于动画防抖冷却，避免连点开→关）。"""
+        with self._lock:
+            self.last_shop_open_ts = time.monotonic()
+
+    def record_combat_started(self, stage: str = "") -> None:
+        """记录点击出战时的真实阶段码与时间戳，防止出战动画期间同阶段抢跑再开商店。"""
+        clean_stage = str(stage or "").strip()
+        with self._lock:
+            self.last_combat_started_ts = time.monotonic()
+            if clean_stage:
+                self.last_combat_started_stage = clean_stage
+                self.shop_visited_stages.add(clean_stage)
+                self.last_shop_visited_stage = clean_stage
+
     def start_new_round(self) -> None:
         """回合更替状态重置：重置商店展开标志、清空上阵弹回黑名单与乐观买卡时间戳"""
         with self._lock:
             self.round_shop_opened = False
+            self.underpop_shop_reopens = 0
             self.round_num += 1
             self.blocked_deploy_roles.clear()
             self._last_deploy_attempt = None
@@ -706,7 +762,14 @@ class BoardLedger:
             self.current_gold = 0
             self.current_pop = 0
             self.max_capacity = 5
+            self._max_capacity_observed = False
             self.round_shop_opened = False
+            self.underpop_shop_reopens = 0
+            self.shop_visited_stages.clear()
+            self.last_shop_visited_stage = ""
+            self.last_shop_open_ts = 0.0
+            self.last_combat_started_stage = ""
+            self.last_combat_started_ts = 0.0
             self.round_num = 1
             self._bench_miss_frames = 0
             self._optimistic_buy_until = 0.0

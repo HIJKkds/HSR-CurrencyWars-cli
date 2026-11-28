@@ -1,0 +1,991 @@
+# -*- coding: utf-8 -*-
+"""
+core/decision/lineup_model_scorer.py - 基于 ONNX Runtime + 官方三阶段攻略库的统一阵容推理中枢（< 1 ms CPU）
+
+职责：
+1. 运行时仅依赖 `onnxruntime` + `numpy`（绝不导入 PyTorch，零显存占用、极速冷启动）。
+2. 加载 `data/ml/models/lineup_ranker.onnx`、`lineup_ranker.meta.json` 与官方攻略库 `official_curated_lineups.jsonl`，
+   校验特征维度与特征名顺序完全一致后启用神经网络推理；缺失或校验失败时 100% 静默回退到规则与分类表。
+3. 统一接管 5 大决策面（保留规则硬护栏：三职责防拆、陷阱羁绊一票否决、心愿单与经济线）：
+   - `score_candidates(...)`：商店买卡、备战席淘汰（卖谁）、场上/备战席互换打分 `model_bonus ∈ [-25, +45]`；
+   - `suggest_dual_bonds(...)`：基于当前棋盘/开局条件/位面阶段，动态推导目标【主攻羁绊 + 交叉辅助羁绊】与三阶段过渡攻略；
+   - `score_investment_strategy(...)` / `score_investment_environment(...)` / `score_protagonist_halo(...)`：
+     结合 Top-K 契合官方攻略共识，介入投资策略、投资环境与主角光环选卡打分（支持按角色精准匹配主角光环）；
+   - `get_guide_equipment_priorities(...)`：输出目标攻略的散件/成装优先级与主 C 专属推荐装备，联动补给包与背包穿装；
+   - `get_guide_row_preference(...)`：输出目标攻略当前阶段的「前排/后排」站位先验，联动布阵。
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+
+import numpy as np
+
+from core.infra.config import get_data_dir
+from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor
+from core.ml.schema import GuideLineupRecord, load_lineup_records_jsonl
+
+logger = logging.getLogger("LineupModelScorer")
+
+_NORM_TITLE_RE = re.compile(r"[\s·•・\-—_：:，,。!！?？「」【】\[\]()（）《》]+")
+
+
+def _norm_token(text: Any) -> str:
+    return _NORM_TITLE_RE.sub("", str(text or "").strip()).lower()
+
+
+def _text_matches_candidate(cand_title: str, raw_text: str, target: str) -> bool:
+    """判断候选卡标题/OCR 文本是否命中攻略中指定的策略/环境/光环名（支持全名与去标点包含）。"""
+    nt = _norm_token(target)
+    if not nt or len(nt) < 2:
+        return False
+    nc = _norm_token(cand_title)
+    if nc and (nt == nc or (len(nt) >= 3 and (nt in nc or nc in nt))):
+        return True
+    nr = _norm_token(raw_text)
+    if nr and len(nt) >= 3 and nt in nr:
+        return True
+    return False
+
+
+def _iter_guide_halos(rec: GuideLineupRecord) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
+    """从 GuideLineupRecord.protagonist_halos（以及阶段单位）提取 (role_name, halo_name) 首选/备选列表。"""
+    pref: List[Tuple[str, str]] = []
+    sec: List[Tuple[str, str]] = []
+    raw_map = getattr(rec, "protagonist_halos", None)
+    if isinstance(raw_map, dict):
+        for role_n, cfg in raw_map.items():
+            rn = str(role_n or "").strip()
+            if isinstance(cfg, dict):
+                for h in cfg.get("preferred") or ():
+                    hs = str(h or "").strip()
+                    if hs:
+                        pref.append((rn, hs))
+                for h in cfg.get("secondary") or ():
+                    hs = str(h or "").strip()
+                    if hs:
+                        sec.append((rn, hs))
+            elif isinstance(cfg, (list, tuple)):
+                for i, h in enumerate(cfg):
+                    hs = str(h or "").strip()
+                    if hs:
+                        (pref if i == 0 else sec).append((rn, hs))
+    elif isinstance(raw_map, (list, tuple)):
+        for i, h in enumerate(raw_map):
+            hs = str(h or "").strip()
+            if hs:
+                (pref if i == 0 else sec).append(("", hs))
+
+    # 补充三阶段棋盘单位上直接标注的光环
+    for snap in (rec.final_stage, rec.mid_stage, rec.early_stage):
+        if snap is None:
+            continue
+        for u in list(snap.front_roles or ()) + list(snap.back_roles or ()):
+            rn = str(getattr(u, "name", "") or "").strip()
+            for h in getattr(u, "preferred_halos", None) or ():
+                hs = str(h or "").strip()
+                if hs and (rn, hs) not in pref:
+                    pref.append((rn, hs))
+            for h in getattr(u, "secondary_halos", None) or ():
+                hs = str(h or "").strip()
+                if hs and (rn, hs) not in sec:
+                    sec.append((rn, hs))
+    return pref, sec
+
+
+def _norm_dot(text: Any) -> str:
+    return str(text or "").strip().replace("•", "·").replace("・", "·")
+
+
+def collect_live_match_context(
+    policy_engine: Optional[Any] = None,
+    *,
+    stage_plane: Optional[int] = None,
+    stage_str: Optional[str] = None,
+    round_num: Optional[int] = None,
+    environment: Optional[str] = None,
+    strategies: Optional[Sequence[str]] = None,
+    items: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """安全采集当前对局上下文（位面、投资环境、已选策略、背包散件、主/辅助羁绊），缺失时优雅回退。"""
+    env_val = str(environment or "").strip()
+    strat_vals: List[str] = [str(s).strip() for s in (strategies or ()) if str(s).strip()]
+    item_vals: List[str] = [str(i).strip() for i in (items or ()) if str(i).strip()]
+    plane_val = int(stage_plane) if stage_plane is not None else 0
+
+    def _parse_plane_from_stage(raw_stage: Any) -> int:
+        s = str(raw_stage or "").strip()
+        m = re.search(r"([1-3])\s*[-－—]\s*\d+", s)
+        if m:
+            try:
+                return max(1, min(3, int(m.group(1))))
+            except ValueError:
+                return 0
+        return 0
+
+    if plane_val <= 0 and stage_str:
+        plane_val = _parse_plane_from_stage(stage_str)
+
+    try:
+        from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+        if not env_val:
+            env_val = str(getattr(GLOBAL_MATCH_STATE, "investment_environment", "") or "").strip()
+        if not strat_vals:
+            raw_strats = getattr(GLOBAL_MATCH_STATE, "investment_strategies", None) or ()
+            strat_vals = [str(s).strip() for s in raw_strats if str(s).strip()]
+        if not item_vals:
+            raw_items = getattr(GLOBAL_MATCH_STATE, "bag_items", None) or ()
+            for bp in raw_items:
+                name = (
+                    bp.strip()
+                    if isinstance(bp, str)
+                    else str((bp.get("item_name") if isinstance(bp, dict) else getattr(bp, "item_name", "")) or "").strip()
+                )
+                if name and name.lower() not in ("empty", "none", "null", "空"):
+                    item_vals.append(name)
+        if plane_val <= 0:
+            # MatchRuntimeState 权威字段为 .stage（如 "3-1"），同时兼容 plane / stage_plane / round_num
+            plane_val = _parse_plane_from_stage(getattr(GLOBAL_MATCH_STATE, "stage", ""))
+        if plane_val <= 0:
+            ms_plane = getattr(GLOBAL_MATCH_STATE, "plane", None) or getattr(GLOBAL_MATCH_STATE, "stage_plane", None)
+            if ms_plane:
+                plane_val = max(1, min(3, int(ms_plane)))
+    except Exception:
+        pass
+
+    if plane_val <= 0 and round_num is not None:
+        rnd = int(round_num or 1)
+        plane_val = 1 if rnd <= 6 else (2 if rnd <= 12 else 3)
+    if plane_val <= 0:
+        plane_val = 1
+
+    main_bond = str(getattr(policy_engine, "main_bond", "") or "").strip() if policy_engine is not None else ""
+    sup_bonds: Tuple[str, ...] = ()
+    if policy_engine is not None:
+        if hasattr(policy_engine, "get_active_support_bonds"):
+            try:
+                sup_bonds = tuple(policy_engine.get_active_support_bonds() or ())
+            except Exception:
+                sup_bonds = ()
+        if not sup_bonds:
+            raw_sb_list = getattr(policy_engine, "support_bonds", None) or ()
+            sb_single = str(getattr(policy_engine, "support_bond", "") or "").strip()
+            merged: List[str] = []
+            for b in list(raw_sb_list) + ([sb_single] if sb_single else []):
+                bs = str(b or "").strip()
+                if bs and bs != main_bond and bs not in merged:
+                    merged.append(bs)
+            sup_bonds = tuple(merged)
+
+    return {
+        "stage_plane": max(1, min(3, int(plane_val or 1))),
+        "environment": env_val,
+        "strategies": tuple(strat_vals),
+        "items": tuple(item_vals),
+        "main_bond": main_bond,
+        "support_bond": sup_bonds[0] if sup_bonds else "",
+        "support_bonds": sup_bonds,
+    }
+
+
+class LineupModelScorer:
+    """可插拔 ONNX + 官方三阶段攻略统一推理中枢（支持安全降级与克制融合）。"""
+
+    def __init__(
+        self,
+        policy_engine: Optional[Any] = None,
+        *,
+        model_path: Optional[Path] = None,
+        meta_path: Optional[Path] = None,
+        guides_path: Optional[Path] = None,
+        max_pos_bonus: float = 45.0,
+        max_neg_penalty: float = 25.0,
+        enabled: bool = True,
+    ) -> None:
+        data_dir = Path(get_data_dir())
+        self.model_path = Path(model_path) if model_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.onnx")
+        self.meta_path = Path(meta_path) if meta_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.meta.json")
+        self.guides_path = Path(guides_path) if guides_path is not None else (data_dir / "ml" / "official_curated_lineups.jsonl")
+        self.max_pos_bonus = float(max_pos_bonus)
+        self.max_neg_penalty = float(max_neg_penalty)
+        self.enabled = bool(enabled)
+
+        self._policy_engine = policy_engine
+        self._session: Optional[Any] = None
+        self._meta: Dict[str, Any] = {}
+        self._guides: List[GuideLineupRecord] = []
+        self._extractor: Optional[LineupFeatureExtractor] = None
+        self._loaded: bool = False
+        self._available: bool = False
+        self._last_recommended_guide_id: str = ""
+        self._last_recommended_guide_title: str = ""
+
+    def _ensure_loaded(self) -> bool:
+        if self._loaded:
+            return self._available
+        self._loaded = True
+        if not self.enabled:
+            return False
+
+        # 加载官方攻略先验（即使 ONNX 未训练也可用于攻略/策略/光环/装备推理）
+        if self.guides_path.is_file():
+            try:
+                loaded_guides = load_lineup_records_jsonl(self.guides_path)
+                from core.ml.dataset_builder import is_achievement_farm_guide
+
+                non_farm = [g for g in loaded_guides if not is_achievement_farm_guide(g)]
+                self._guides = non_farm if len(non_farm) >= 3 else loaded_guides
+            except Exception as exc:
+                logger.warning("加载官方攻略库失败 (%s): %s", self.guides_path, exc)
+                self._guides = []
+
+        if not self.model_path.is_file() or not self.meta_path.is_file():
+            return False
+
+        try:
+            meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
+            if not isinstance(meta, dict):
+                return False
+            expected_names = list(FEATURE_NAMES)
+            if list(meta.get("feature_names") or []) != expected_names:
+                logger.warning(
+                    "ONNX 阵容模型特征签名不匹配（model=%d, runtime=%d），自动回退规则模式",
+                    len(meta.get("feature_names") or []),
+                    len(expected_names),
+                )
+                return False
+
+            import onnxruntime as ort
+
+            sess_opts = ort.SessionOptions()
+            sess_opts.intra_op_num_threads = 1
+            sess_opts.inter_op_num_threads = 1
+            self._session = ort.InferenceSession(
+                str(self.model_path),
+                sess_options=sess_opts,
+                providers=["CPUExecutionProvider"],
+            )
+            self._meta = meta
+            self._extractor = LineupFeatureExtractor(
+                policy_engine=self._policy_engine,
+                guide_records=self._guides,
+            )
+            self._available = True
+            logger.info(
+                "LineupModelScorer 已就绪 [ONNX=%s, guides=%d, val_ndcg3=%s]",
+                self.model_path.name,
+                len(self._guides),
+                (meta.get("val_metrics") or {}).get("ndcg3"),
+            )
+        except Exception as exc:
+            logger.warning("加载 ONNX 阵容推理模型失败，自动回退规则模式: %s", exc)
+            self._session = None
+            self._available = False
+        return self._available
+
+    @property
+    def is_available(self) -> bool:
+        return self._ensure_loaded()
+
+    @property
+    def has_guides(self) -> bool:
+        self._ensure_loaded()
+        return bool(self._guides)
+
+    def reload(self) -> bool:
+        self._loaded = False
+        self._available = False
+        self._session = None
+        return self._ensure_loaded()
+
+    def _resolve_role_names(self, units: Sequence[Any]) -> Set[str]:
+        out: Set[str] = set()
+        pe = self._policy_engine
+        for u in units or ():
+            raw = ""
+            if isinstance(u, str):
+                raw = u.strip()
+            elif pe is not None and hasattr(pe, "_extract_unit_raw_name"):
+                raw = str(pe._extract_unit_raw_name(u) or "").strip()
+            elif isinstance(u, dict):
+                raw = str(u.get("role_name") or u.get("name") or "").strip()
+            else:
+                raw = str(getattr(u, "role_name", getattr(u, "name", "")) or "").strip()
+            raw = _norm_dot(raw)
+            if not raw or raw.lower() in ("empty", "none", "null", "空", "unknown"):
+                continue
+            std = raw
+            if pe is not None and hasattr(pe, "resolve_role_name"):
+                try:
+                    std = pe.resolve_role_name(raw) or raw
+                except Exception:
+                    std = raw
+            if std:
+                out.add(_norm_dot(std))
+        return out
+
+    def _is_trap_bond(self, bond_name: str) -> bool:
+        if not bond_name or self._policy_engine is None:
+            return False
+        if hasattr(self._policy_engine, "is_trap_bond"):
+            try:
+                return bool(self._policy_engine.is_trap_bond(bond_name))
+            except Exception:
+                return False
+        return False
+
+    # ------------------------------------------------------------------
+    # 1. 候选角色批量排序打分（商店买卡 / 备战席淘汰 / 场上替换统一调用）
+    # ------------------------------------------------------------------
+    def score_candidates(
+        self,
+        board_roles: Sequence[Any],
+        bench_roles: Sequence[Any],
+        candidate_roles: Sequence[Any],
+        *,
+        stage_plane: int = 1,
+        gold: int = 20,
+        current_pop: int = 4,
+        max_pop: int = 6,
+        main_bond: Optional[str] = None,
+        support_bond: Optional[str] = None,
+        support_bonds: Optional[Sequence[str]] = None,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+    ) -> Dict[str, float]:
+        """批量对候选角色输出克制融合加分 `model_bonus ∈ [-max_neg_penalty, +max_pos_bonus]`。"""
+        if not candidate_roles or not self._ensure_loaded() or self._session is None or self._extractor is None:
+            return {}
+        try:
+            # 过滤非真实图鉴角色（无羁绊定义的虚拟/占位/未映射角色不进神经网络，避免零特征误判负分）
+            pe = self._policy_engine
+            known_cands: List[str] = []
+            for cand in candidate_roles:
+                name = str(cand or "").strip()
+                if not name:
+                    continue
+                if pe is not None:
+                    if hasattr(pe, "is_known_character") and not pe.is_known_character(name):
+                        continue
+                    std_n = pe.resolve_role_name(name) if hasattr(pe, "resolve_role_name") else name
+                    char_bonds = getattr(pe, "_char_bonds", None)
+                    if isinstance(char_bonds, dict) and char_bonds and not char_bonds.get(std_n or name):
+                        continue
+                known_cands.append(name)
+            if not known_cands:
+                return {}
+
+            feats = self._extractor.extract_batch(
+                board_roles=board_roles,
+                bench_roles=bench_roles,
+                candidate_roles=known_cands,
+                stage_plane=stage_plane,
+                gold=gold,
+                current_pop=current_pop,
+                max_pop=max_pop,
+                main_bond=main_bond,
+                support_bond=support_bond,
+                support_bonds=support_bonds,
+                environment=environment,
+                strategies=strategies,
+                items=items,
+            )
+            logits = self._session.run(["scores"], {"features": feats})[0]
+            out: Dict[str, float] = {}
+            for name, raw_logit in zip(known_cands, logits.tolist()):
+                scaled = float(np.tanh(float(raw_logit) / 2.0))
+                bonus = scaled * (self.max_pos_bonus if scaled >= 0.0 else self.max_neg_penalty)
+                out[name] = round(bonus, 3)
+            return out
+        except Exception as exc:
+            logger.debug("LineupModelScorer 推理异常，已静默回退: %s", exc)
+            return {}
+
+    # ------------------------------------------------------------------
+    # 2. 官方三阶段攻略 Top-K 匹配与动态双羁绊推演
+    # ------------------------------------------------------------------
+    def recommend_top_guides(
+        self,
+        owned_roles: Sequence[Any],
+        *,
+        stage_plane: int = 1,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        main_bond: str = "",
+        top_k: int = 5,
+    ) -> List[Tuple[GuideLineupRecord, float]]:
+        """结合开局环境/策略/散件与当前棋盘，返回 Top-K 最契合的官方三阶段攻略（自动规避用户标注的陷阱羁绊）。"""
+        self._ensure_loaded()
+        if not self._guides:
+            return []
+        owned_set = self._resolve_role_names(owned_roles)
+        mb = str(main_bond or "").strip()
+        scored: List[Tuple[GuideLineupRecord, float]] = []
+
+        boss_plan = None
+        try:
+            from core.decision.boss_counter import evaluate_match_boss_plan
+
+            boss_plan = evaluate_match_boss_plan(current_plane=stage_plane)
+        except Exception:
+            boss_plan = None
+
+        for rec in self._guides:
+            if getattr(rec, "is_expired", False):
+                continue
+            compat = rec.compute_opening_compatibility(
+                owned_roles=list(owned_set),
+                environment=environment,
+                strategies=strategies,
+                items=items,
+            )
+            stage_set = {_norm_dot(r) for r in rec.get_stage_roles(stage_plane)}
+            final_set = {_norm_dot(r) for r in rec.get_stage_roles(3)}
+            if owned_set:
+                ov_stage = len(owned_set & stage_set) / float(max(1, len(owned_set)))
+                ov_final = len(owned_set & final_set) / float(max(1, len(owned_set)))
+                overlap = ov_stage * 0.65 + ov_final * 0.35
+            else:
+                overlap = 0.0
+
+            bond_align = 0.14 if (mb and rec.main_bond == mb) else 0.0
+            quality_boost = min(0.10, max(0.0, (float(rec.quality_weight) - 1.0) * 0.08))
+            boss_delta = boss_plan.score_guide_delta(rec) if (boss_plan is not None and boss_plan.has_active_bosses) else 0.0
+            total = compat * 0.55 + overlap * 0.35 + bond_align + quality_boost + boss_delta
+
+            # 尊重用户实时标注的【陷阱】羁绊：若某攻略主羁绊被标为陷阱，硬跳过不进入 Top-K
+            if rec.main_bond and self._is_trap_bond(rec.main_bond):
+                continue
+
+            scored.append((rec, round(float(total), 4)))
+
+        scored.sort(key=lambda pair: (pair[1], pair[0].quality_weight, pair[0].bookmarks), reverse=True)
+        top = scored[: max(1, int(top_k))]
+        if top:
+            self._last_recommended_guide_id = top[0][0].post_id
+            self._last_recommended_guide_title = top[0][0].title
+        return top
+
+    def recommend_best_guide(
+        self,
+        owned_roles: Sequence[Any],
+        *,
+        stage_plane: int = 1,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        main_bond: str = "",
+    ) -> Optional[Tuple[GuideLineupRecord, float]]:
+        """返回最契合的单套官方三阶段推荐攻略。"""
+        top = self.recommend_top_guides(
+            owned_roles,
+            stage_plane=stage_plane,
+            environment=environment,
+            strategies=strategies,
+            items=items,
+            main_bond=main_bond,
+            top_k=1,
+        )
+        return top[0] if top else None
+
+    def suggest_dual_bonds(
+        self,
+        board_roles: Sequence[Any],
+        bench_roles: Sequence[Any] = (),
+        *,
+        stage_plane: int = 1,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        offensive_bonds: Optional[Sequence[str]] = None,
+        overlapping_support_fn: Optional[Any] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """基于 Top-K 契合官方攻略与开局条件，推演本局目标【主攻羁绊 + 交叉辅助羁绊】与激活攻略摘要。"""
+        owned = list(self._resolve_role_names(board_roles) | self._resolve_role_names(bench_roles))
+        if not owned and not environment and not strategies and not items:
+            return None
+
+        top = self.recommend_top_guides(
+            owned,
+            stage_plane=stage_plane,
+            environment=environment,
+            strategies=strategies,
+            items=items,
+            top_k=5,
+        )
+        if not top:
+            return None
+
+        off_set = {str(b).strip() for b in (offensive_bonds or ()) if str(b).strip()}
+        bond_votes: Dict[str, float] = {}
+        best_guide_for_bond: Dict[str, Tuple[GuideLineupRecord, float]] = {}
+
+        for rank, (rec, score) in enumerate(top):
+            decay = 1.0 / (1.0 + 0.45 * rank)
+            w = max(0.0, float(score)) * decay
+            cand_bonds: List[Tuple[str, float]] = []
+            if rec.main_bond:
+                cand_bonds.append((rec.main_bond, 1.0))
+            if rec.support_bond and rec.support_bond != rec.main_bond:
+                cand_bonds.append((rec.support_bond, 0.40))
+            if rec.final_stage is not None:
+                for t_name, t_cnt in (rec.final_stage.active_bonds or {}).items():
+                    if t_name and t_name != rec.main_bond and t_cnt >= 2:
+                        cand_bonds.append((t_name, 0.25))
+
+            for b_name, mult in cand_bonds:
+                if self._is_trap_bond(b_name):
+                    continue
+                if off_set and b_name not in off_set:
+                    continue
+                bond_votes[b_name] = bond_votes.get(b_name, 0.0) + w * mult
+                if b_name not in best_guide_for_bond or score > best_guide_for_bond[b_name][1]:
+                    best_guide_for_bond[b_name] = (rec, score)
+
+        if not bond_votes:
+            return None
+
+        chosen_main, main_vote = max(bond_votes.items(), key=lambda kv: kv[1])
+        active_rec, active_score = best_guide_for_bond.get(chosen_main, top[0])
+
+        chosen_support_bonds: List[str] = []
+        if callable(overlapping_support_fn):
+            try:
+                eligible_supports = list(overlapping_support_fn(chosen_main) or [])
+            except Exception:
+                eligible_supports = []
+            if eligible_supports:
+                sup_votes = self.suggest_support_bonds_for_main(
+                    chosen_main,
+                    owned,
+                    stage_plane=stage_plane,
+                    environment=environment,
+                    strategies=strategies,
+                    items=items,
+                    eligible_supports=eligible_supports,
+                )
+                chosen_support_bonds = [
+                    b for b, v in sorted(sup_votes.items(), key=lambda kv: kv[1], reverse=True) if v > 0.0
+                ]
+
+        chosen_support = chosen_support_bonds[0] if chosen_support_bonds else ""
+        pref_halos, _sec_halos = _iter_guide_halos(active_rec)
+        return {
+            "main_bond": chosen_main,
+            "support_bond": chosen_support,
+            "support_bonds": chosen_support_bonds,
+            "confidence": round(float(active_score), 4),
+            "main_vote": round(float(main_vote), 4),
+            "bond_votes": {k: round(v, 4) for k, v in bond_votes.items()},
+            "guide_id": active_rec.post_id,
+            "guide_title": active_rec.title,
+            "stage_plane": int(stage_plane),
+            "stage_roles": [_norm_dot(r) for r in active_rec.get_stage_roles(stage_plane)],
+            "final_roles": [_norm_dot(r) for r in active_rec.get_stage_roles(3)],
+            "carry_roles": [_norm_dot(r) for r in active_rec.main_carries],
+            "protagonist_halos": [h for _r, h in pref_halos],
+            "preferred_strategies": list(active_rec.preferred_strategies),
+        }
+
+    def suggest_support_bonds_for_main(
+        self,
+        main_bond: str,
+        owned_roles: Sequence[Any] = (),
+        *,
+        stage_plane: int = 1,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        eligible_supports: Optional[Sequence[str]] = None,
+        top_k: int = 5,
+    ) -> Dict[str, float]:
+        """针对已选定的 `main_bond`，基于 Top-K 官方攻略推演所有适配的交叉【辅助】羁绊共识分（不限个数）。"""
+        mb = str(main_bond or "").strip()
+        if not mb or not self.has_guides:
+            return {}
+        elig_list = [str(b).strip() for b in (eligible_supports or ()) if str(b).strip() and not self._is_trap_bond(b)]
+        if not elig_list:
+            return {}
+        top = self.recommend_top_guides(
+            owned_roles,
+            stage_plane=stage_plane,
+            environment=environment,
+            strategies=strategies,
+            items=items,
+            main_bond=mb,
+            top_k=top_k,
+        )
+        if not top:
+            return {}
+
+        sup_votes: Dict[str, float] = {b: 0.0 for b in elig_list}
+        for rank, (rec, sc) in enumerate(top):
+            # 重点采纳与当前主攻羁绊一致（或在终局羁绊中包含当前主攻羁绊）的攻略
+            final_bonds = (rec.final_stage.active_bonds or {}) if rec.final_stage is not None else {}
+            if rec.main_bond == mb:
+                align_mult = 1.4
+            elif mb in final_bonds and final_bonds.get(mb, 0) >= 2:
+                align_mult = 1.0
+            else:
+                align_mult = 0.35
+            decay = 1.0 / (1.0 + 0.45 * rank)
+            base_w = max(0.08, float(sc)) * decay * align_mult
+
+            if rec.support_bond and rec.support_bond in sup_votes:
+                sup_votes[rec.support_bond] += base_w * 1.2
+            for snap, snap_w in ((rec.final_stage, 1.0), (rec.mid_stage, 0.55), (rec.early_stage, 0.30)):
+                if snap is None:
+                    continue
+                for t_name, t_cnt in (snap.active_bonds or {}).items():
+                    if t_name in sup_votes and t_cnt >= 2:
+                        sup_votes[t_name] += base_w * snap_w * min(2.0, 0.32 * float(t_cnt))
+        return {k: round(v, 4) for k, v in sup_votes.items()}
+
+    # ------------------------------------------------------------------
+    # 3. 投资策略 / 投资环境 / 主角光环 推理介入打分
+    # ------------------------------------------------------------------
+    def score_investment_strategy(
+        self,
+        strategy_title: str,
+        raw_text: str = "",
+        *,
+        owned_roles: Sequence[Any] = (),
+        stage_plane: int = 1,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        main_bond: str = "",
+        top_k: int = 6,
+    ) -> Tuple[float, List[str]]:
+        """结合当前棋盘/开局与 Top-K 契合官方攻略，为候选【投资策略】输出推理加分 ∈ [-20, +42]。"""
+        if not (strategy_title or raw_text) or not self.has_guides:
+            return 0.0, []
+        top = self.recommend_top_guides(
+            owned_roles,
+            stage_plane=stage_plane,
+            environment=environment,
+            strategies=strategies,
+            items=items,
+            main_bond=main_bond,
+            top_k=top_k,
+        )
+        if not top:
+            return 0.0, []
+
+        pos_sum = 0.0
+        neg_sum = 0.0
+        matched_tags: List[str] = []
+        total_w = sum(max(0.05, sc) / (1.0 + 0.35 * idx) for idx, (_r, sc) in enumerate(top))
+
+        for idx, (rec, sc) in enumerate(top):
+            w = (max(0.05, sc) / (1.0 + 0.35 * idx)) / max(1e-6, total_w)
+            bond_mult = 1.25 if (main_bond and rec.main_bond == main_bond) else 1.0
+            pref_hit = any(_text_matches_candidate(strategy_title, raw_text, p) for p in (rec.preferred_strategies or ()))
+            sec_hit = any(_text_matches_candidate(strategy_title, raw_text, p) for p in (rec.secondary_strategies or ()))
+            oc_hit = any(
+                _text_matches_candidate(strategy_title, raw_text, p)
+                for p in (rec.opening_conditions.favorable_strategies or ())
+            )
+            avoid_hit = any(
+                _text_matches_candidate(strategy_title, raw_text, p)
+                for p in (getattr(rec.opening_conditions, "avoid_conditions", None) or ())
+            )
+
+            if pref_hit:
+                pos_sum += 42.0 * w * bond_mult
+                if len(matched_tags) < 2:
+                    matched_tags.append(f"模型首选策略({rec.main_bond or rec.title[:6]})")
+            elif sec_hit or oc_hit:
+                pos_sum += 24.0 * w * bond_mult
+                if len(matched_tags) < 2:
+                    matched_tags.append(f"模型推荐策略({rec.main_bond or rec.title[:6]})")
+            if avoid_hit:
+                neg_sum += 20.0 * w
+                if len(matched_tags) < 2:
+                    matched_tags.append(f"模型规避策略({rec.main_bond or rec.title[:6]})")
+
+        top_rec = top[0][0]
+        if any(_text_matches_candidate(strategy_title, raw_text, p) for p in (top_rec.preferred_strategies or ())):
+            pos_sum = max(pos_sum, 22.0)
+        elif any(_text_matches_candidate(strategy_title, raw_text, p) for p in (top_rec.secondary_strategies or ())):
+            pos_sum = max(pos_sum, 12.0)
+
+        delta = max(-20.0, min(42.0, pos_sum - neg_sum))
+        return round(delta, 2), matched_tags
+
+    def score_investment_environment(
+        self,
+        env_title: str,
+        raw_text: str = "",
+        *,
+        owned_roles: Sequence[Any] = (),
+        stage_plane: int = 1,
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        main_bond: str = "",
+        top_k: int = 8,
+    ) -> Tuple[float, List[str]]:
+        """结合当前棋盘/主攻方向与官方攻略库，为候选【投资环境】输出推理加分 ∈ [-15, +35]。"""
+        if not (env_title or raw_text) or not self.has_guides:
+            return 0.0, []
+        top = self.recommend_top_guides(
+            owned_roles,
+            stage_plane=stage_plane,
+            strategies=strategies,
+            items=items,
+            main_bond=main_bond,
+            top_k=top_k,
+        )
+        if not top:
+            return 0.0, []
+
+        pos_sum = 0.0
+        neg_sum = 0.0
+        matched_tags: List[str] = []
+        total_w = sum(max(0.05, sc) / (1.0 + 0.3 * idx) for idx, (_r, sc) in enumerate(top))
+
+        for idx, (rec, sc) in enumerate(top):
+            w = (max(0.05, sc) / (1.0 + 0.3 * idx)) / max(1e-6, total_w)
+            bond_mult = 1.25 if (main_bond and rec.main_bond == main_bond) else 1.0
+            rec_envs = list(rec.recommended_environments or ()) + list(rec.opening_conditions.favorable_environments or ())
+            if any(_text_matches_candidate(env_title, raw_text, e) for e in rec_envs):
+                pos_sum += 35.0 * w * bond_mult
+                if len(matched_tags) < 2:
+                    matched_tags.append(f"模型适配环境({rec.main_bond or rec.title[:6]})")
+            if any(
+                _text_matches_candidate(env_title, raw_text, e)
+                for e in (getattr(rec.opening_conditions, "avoid_conditions", None) or ())
+            ):
+                neg_sum += 18.0 * w
+                if len(matched_tags) < 2:
+                    matched_tags.append(f"模型规避环境({rec.main_bond or rec.title[:6]})")
+
+        if any(_text_matches_candidate(env_title, raw_text, e) for e in (top[0][0].recommended_environments or ())):
+            pos_sum = max(pos_sum, 16.0)
+
+        delta = max(-15.0, min(35.0, pos_sum - neg_sum))
+        return round(delta, 2), matched_tags
+
+    def score_protagonist_halo(
+        self,
+        halo_title: str,
+        raw_text: str = "",
+        *,
+        owned_roles: Sequence[Any] = (),
+        stage_plane: int = 2,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        main_bond: str = "",
+        top_k: int = 6,
+    ) -> Tuple[float, List[str]]:
+        """结合当前棋盘/开局与 Top-K 契合官方攻略，为候选【主角光环】输出推理加分 ∈ [0, +42]（命中在场主 C 光环再增权）。"""
+        if not (halo_title or raw_text) or not self.has_guides:
+            return 0.0, []
+        owned_set = self._resolve_role_names(owned_roles)
+        top = self.recommend_top_guides(
+            list(owned_set),
+            stage_plane=stage_plane,
+            environment=environment,
+            strategies=strategies,
+            items=items,
+            main_bond=main_bond,
+            top_k=top_k,
+        )
+        if not top:
+            return 0.0, []
+
+        pos_sum = 0.0
+        matched_tags: List[str] = []
+        total_w = sum(max(0.05, sc) / (1.0 + 0.35 * idx) for idx, (_r, sc) in enumerate(top))
+
+        for idx, (rec, sc) in enumerate(top):
+            pref_halos, sec_halos = _iter_guide_halos(rec)
+            if not pref_halos and not sec_halos:
+                continue
+            w = (max(0.05, sc) / (1.0 + 0.35 * idx)) / max(1e-6, total_w)
+            bond_mult = 1.25 if (main_bond and rec.main_bond == main_bond) else 1.0
+
+            pref_match_role = next(
+                (rn for rn, h_name in pref_halos if _text_matches_candidate(halo_title, raw_text, h_name)),
+                None,
+            )
+            sec_match_role = next(
+                (rn for rn, h_name in sec_halos if _text_matches_candidate(halo_title, raw_text, h_name)),
+                None,
+            )
+            if pref_match_role is not None:
+                on_board_mult = 1.18 if (pref_match_role and pref_match_role in owned_set) else 1.0
+                pos_sum += 42.0 * w * bond_mult * on_board_mult
+                if len(matched_tags) < 2:
+                    tag_who = pref_match_role or rec.main_bond or rec.title[:6]
+                    matched_tags.append(f"模型首选光环({tag_who})")
+            elif sec_match_role is not None:
+                on_board_mult = 1.12 if (sec_match_role and sec_match_role in owned_set) else 1.0
+                pos_sum += 26.0 * w * bond_mult * on_board_mult
+                if len(matched_tags) < 2:
+                    tag_who = sec_match_role or rec.main_bond or rec.title[:6]
+                    matched_tags.append(f"模型备选光环({tag_who})")
+
+        top_pref, top_sec = _iter_guide_halos(top[0][0])
+        if any(_text_matches_candidate(halo_title, raw_text, h) for _r, h in top_pref):
+            pos_sum = max(pos_sum, 25.0)
+        elif any(_text_matches_candidate(halo_title, raw_text, h) for _r, h in top_sec):
+            pos_sum = max(pos_sum, 14.0)
+
+        return round(min(42.0, pos_sum), 2), matched_tags
+
+    # ------------------------------------------------------------------
+    # 4. 补给包/背包穿装 攻略优先级 & 5. 前后排站位先验
+    # ------------------------------------------------------------------
+    def get_guide_equipment_priorities(
+        self,
+        owned_roles: Sequence[Any] = (),
+        *,
+        stage_plane: int = 1,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        main_bond: str = "",
+        top_k: int = 3,
+    ) -> Dict[str, Any]:
+        """聚合 Top-K 契合官方攻略的基础/进阶装备优先级与角色专属推荐装备。"""
+        empty = {"basic_priority": [], "advanced_priority": [], "role_equips": {}, "carry_roles": []}
+        if not self.has_guides:
+            return empty
+        top = self.recommend_top_guides(
+            owned_roles,
+            stage_plane=stage_plane,
+            environment=environment,
+            strategies=strategies,
+            items=items,
+            main_bond=main_bond,
+            top_k=top_k,
+        )
+        if not top:
+            return empty
+
+        basic_scores: Dict[str, float] = {}
+        adv_scores: Dict[str, float] = {}
+        role_equip_scores: Dict[str, Dict[str, float]] = {}
+        carry_votes: Dict[str, float] = {}
+
+        for g_idx, (rec, sc) in enumerate(top):
+            gw = max(0.1, float(sc)) / (1.0 + 0.5 * g_idx)
+            for i, eq in enumerate(rec.basic_equip_priority or ()):
+                basic_scores[eq] = basic_scores.get(eq, 0.0) + gw * max(0.2, 1.0 - 0.12 * i)
+            for i, eq in enumerate(rec.advanced_equip_priority or ()):
+                adv_scores[eq] = adv_scores.get(eq, 0.0) + gw * max(0.2, 1.0 - 0.12 * i)
+            for cr in (rec.main_carries or ()):
+                carry_votes[cr] = carry_votes.get(cr, 0.0) + gw
+
+            # 1) 汇总 role_equipments 映射
+            for rn, eq_cfg in (rec.role_equipments or {}).items():
+                rn = _norm_dot(rn)
+                if not rn or not isinstance(eq_cfg, dict):
+                    continue
+                bucket = role_equip_scores.setdefault(rn, {})
+                for i, eq in enumerate(eq_cfg.get("preferred") or ()):
+                    bucket[eq] = bucket.get(eq, 0.0) + gw * max(0.4, 1.2 - 0.15 * i)
+                for i, eq in enumerate(eq_cfg.get("secondary") or ()):
+                    bucket[eq] = bucket.get(eq, 0.0) + gw * max(0.2, 0.65 - 0.10 * i)
+
+            # 2) 汇总三阶段角色节点上携带的专属装备
+            for stage_snap in (rec.final_stage, rec.mid_stage, rec.early_stage):
+                if stage_snap is None:
+                    continue
+                for unit in list(stage_snap.front_roles or ()) + list(stage_snap.back_roles or ()):
+                    rn = _norm_dot(getattr(unit, "name", ""))
+                    if not rn:
+                        continue
+                    bucket = role_equip_scores.setdefault(rn, {})
+                    for i, eq in enumerate(getattr(unit, "preferred_equipments", None) or ()):
+                        bucket[eq] = bucket.get(eq, 0.0) + gw * max(0.35, 1.0 - 0.15 * i)
+                    for i, eq in enumerate(getattr(unit, "secondary_equipments", None) or ()):
+                        bucket[eq] = bucket.get(eq, 0.0) + gw * max(0.15, 0.5 - 0.10 * i)
+
+        return {
+            "basic_priority": [k for k, _ in sorted(basic_scores.items(), key=lambda kv: kv[1], reverse=True)],
+            "advanced_priority": [k for k, _ in sorted(adv_scores.items(), key=lambda kv: kv[1], reverse=True)],
+            "role_equips": {
+                rn: [eq for eq, _ in sorted(eqs.items(), key=lambda kv: kv[1], reverse=True)]
+                for rn, eqs in role_equip_scores.items()
+                if eqs
+            },
+            "carry_roles": [k for k, _ in sorted(carry_votes.items(), key=lambda kv: kv[1], reverse=True)],
+        }
+
+    def get_guide_row_preference(
+        self,
+        role_name: str,
+        *,
+        owned_roles: Sequence[Any] = (),
+        stage_plane: int = 1,
+        environment: str = "",
+        strategies: Sequence[str] = (),
+        items: Sequence[str] = (),
+        main_bond: str = "",
+    ) -> str:
+        """从 Top-3 契合官方攻略当前阶段快照中推断角色建议站位（返回 '前排' / '后排' / ''）。"""
+        if not role_name or not self.has_guides:
+            return ""
+        pe = self._policy_engine
+        std_r = str(role_name).strip()
+        if pe is not None and hasattr(pe, "resolve_role_name"):
+            try:
+                std_r = pe.resolve_role_name(std_r) or std_r
+            except Exception:
+                pass
+
+        top = self.recommend_top_guides(
+            owned_roles,
+            stage_plane=stage_plane,
+            environment=environment,
+            strategies=strategies,
+            items=items,
+            main_bond=main_bond,
+            top_k=3,
+        )
+        if not top:
+            return ""
+
+        front_w = 0.0
+        back_w = 0.0
+        for g_idx, (rec, sc) in enumerate(top):
+            gw = max(0.1, float(sc)) / (1.0 + 0.5 * g_idx)
+            snaps = (
+                (rec.early_stage, rec.mid_stage, rec.final_stage)
+                if int(stage_plane) <= 1
+                else ((rec.mid_stage, rec.final_stage, rec.early_stage) if int(stage_plane) == 2 else (rec.final_stage, rec.mid_stage))
+            )
+            found_row = ""
+            for snap in snaps:
+                if snap is None:
+                    continue
+                if any(_norm_dot(u.name) == _norm_dot(std_r) for u in (snap.front_roles or ())):
+                    found_row = "front"
+                    break
+                if any(_norm_dot(u.name) == _norm_dot(std_r) for u in (snap.back_roles or ())):
+                    found_row = "back"
+                    break
+            if found_row == "front":
+                front_w += gw
+            elif found_row == "back":
+                back_w += gw
+
+        if front_w <= 0.0 and back_w <= 0.0:
+            return ""
+        if front_w > back_w * 1.15:
+            return "前排"
+        if back_w > front_w * 1.15:
+            return "后排"
+        return ""
+
+
+__all__ = ["LineupModelScorer", "collect_live_match_context"]

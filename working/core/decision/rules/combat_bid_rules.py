@@ -5,6 +5,7 @@ deployment, population/row positioning, bench eviction, and bidding ladder rules
 """
 from __future__ import annotations
 
+import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from core.decision.equipment_reforge_engine import ReforgeActionType
@@ -14,9 +15,56 @@ from core.decision.mechanics.equipment_catalog import (
     is_functional_item,
 )
 from core.decision.mechanics.ledger_models import BenchSlotState, FieldSlotState
-from core.decision.rules.shop_rules import resolve_eval_stage, resolve_sell_anchor
+from core.decision.rules.shop_rules import (
+    count_existing_field_roles,
+    is_opening_save_gold_active,
+    resolve_eval_stage,
+    resolve_sell_anchor,
+)
 from core.decision.rules.synergy_and_role_rules import is_special_protected_unit
 from core.settings import GLOBAL_SETTINGS, extract_slot_center, extract_slot_id, extract_slot_role_name
+
+# 16:9 标准战场前后排兜底坐标比例（当 YOLO 漏检空 slot_front 框但人口未满时使用）
+_FALLBACK_FRONT_ANCHOR_RATIOS: Tuple[Tuple[float, float], ...] = (
+    (0.38, 0.44),
+    (0.46, 0.44),
+    (0.54, 0.44),
+    (0.62, 0.44),
+)
+_FALLBACK_BACK_ANCHOR_RATIOS: Tuple[Tuple[float, float], ...] = (
+    (0.32, 0.62),
+    (0.41, 0.62),
+    (0.50, 0.62),
+    (0.59, 0.62),
+    (0.68, 0.62),
+)
+
+
+def _synthesize_vacant_field_pos(
+    occupied_fields: List[FieldSlotState],
+    ctx: Any,
+    *,
+    prefer_front: bool = True,
+    cluster_tol: float = 60.0,
+) -> Optional[Tuple[Tuple[int, int], str]]:
+    """当未满人口但 YOLO 未检出空位 slot_front 框时，按棋盘几何推算一个未占用的安全落点。"""
+    res = getattr(ctx, "resolution", (1920, 1080)) if ctx is not None else (1920, 1080)
+    sw = int(res[0]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[0] > 0 else 1920
+    sh = int(res[1]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[1] > 0 else 1080
+
+    occ_pts = [f.center for f in occupied_fields if getattr(f, "center", (0, 0)) != (0, 0)]
+    min_dist = max(48.0, float(cluster_tol))
+    order = (
+        [("前排", _FALLBACK_FRONT_ANCHOR_RATIOS), ("后排", _FALLBACK_BACK_ANCHOR_RATIOS)]
+        if prefer_front
+        else [("后排", _FALLBACK_BACK_ANCHOR_RATIOS), ("前排", _FALLBACK_FRONT_ANCHOR_RATIOS)]
+    )
+    for row_label, anchors in order:
+        for rx, ry in anchors:
+            px, py = int(round(rx * sw)), int(round(ry * sh))
+            if all(abs(px - ox) > min_dist or abs(py - oy) > min_dist for ox, oy in occ_pts):
+                return (px, py), row_label
+    return None
 
 
 class CombatBidRules:
@@ -120,6 +168,50 @@ class CombatBidRules:
             if len(occ_with_x) >= 2:
                 leftmost_bench_slot_obj = min(occ_with_x, key=lambda pair: pair[0])[1]
 
+        # 批量调用阵容推理模型对备战席候选角色打分（卖卡与买卡统一口径，防止“买完立刻被静态分卖掉”）
+        evict_model_bonuses: Dict[str, float] = {}
+        scorer = getattr(engine, "lineup_model_scorer", None)
+        if scorer is not None and getattr(scorer, "is_available", False):
+            try:
+                from core.decision.lineup_model_scorer import collect_live_match_context
+
+                bench_known_names = []
+                for bs in bench_slots:
+                    rn = engine._extract_unit_raw_name(bs)
+                    if rn and rn.strip().lower() != "empty" and engine.is_known_character(rn):
+                        std_rn = engine.resolve_role_name(rn) or rn
+                        if std_rn not in bench_known_names:
+                            bench_known_names.append(std_rn)
+                if bench_known_names:
+                    mctx = collect_live_match_context(engine)
+                    evict_model_bonuses = scorer.score_candidates(
+                        board_roles=field_slots_ctx,
+                        bench_roles=bench_slots,
+                        candidate_roles=bench_known_names,
+                        stage_plane=mctx["stage_plane"],
+                        gold=int(getattr(ledger_or_bench, "current_gold", 20) or 20),
+                        current_pop=len([f for f in field_slots_ctx if getattr(f, "is_occupied", False)]),
+                        max_pop=int(getattr(ledger_or_bench, "max_capacity", 6) or 6),
+                        main_bond=mctx["main_bond"],
+                        support_bond=mctx["support_bond"],
+                        support_bonds=mctx["support_bonds"],
+                        environment=mctx["environment"],
+                        strategies=mctx["strategies"],
+                        items=mctx["items"],
+                    )
+            except Exception:
+                evict_model_bonuses = {}
+
+        req_role_types = tuple(getattr(cfg.bench, "required_lineup_role_types", ("主c", "辅助", "生存")) or ())
+        role_type_counts: Dict[str, int] = {}
+        if hasattr(engine, "get_character_role_types"):
+            for unit_s in list(field_slots_ctx) + list(bench_slots):
+                u_raw = engine._extract_unit_raw_name(unit_s)
+                if not u_raw or u_raw.strip().lower() == "empty" or not engine.is_known_character(u_raw):
+                    continue
+                for rt in engine.get_character_role_types(u_raw):
+                    role_type_counts[rt] = role_type_counts.get(rt, 0) + 1
+
         candidates = []
         for s in bench_slots:
             if leftmost_bench_slot_obj is not None and s is leftmost_bench_slot_obj:
@@ -148,16 +240,36 @@ class CombatBidRules:
             star = getattr(s, "star", 1) if not isinstance(s, dict) else int(s.get("star", 1))
 
             if raw_name and engine.is_known_character(raw_name):
-                base_score = engine._score_role_effective(raw_name)
                 std_r = engine.resolve_role_name(raw_name) or raw_name
+                base_score = engine._score_role_effective(raw_name) + float(evict_model_bonuses.get(std_r, 0.0) or 0.0)
                 is_prot_sup = 1 if (raw_name in protected_supports or std_r in protected_supports) else 0
                 eff_bonds = engine._get_effective_role_bonds(std_r, raw_input=raw_name)
-                is_main_b = 1 if (engine.main_bond and engine.main_bond in eff_bonds) else 0
+                active_sup_bonds = (
+                    set(engine.get_active_support_bonds())
+                    if hasattr(engine, "get_active_support_bonds")
+                    else ({str(getattr(engine, "support_bond", "") or "").strip()} - {""})
+                )
+                if engine.main_bond and engine.main_bond in eff_bonds:
+                    bond_tier = 2
+                elif active_sup_bonds and any(b in active_sup_bonds for b in eff_bonds):
+                    bond_tier = 1
+                else:
+                    bond_tier = 0
+                u_role_types = (
+                    set(engine.get_character_role_types(raw_name))
+                    if hasattr(engine, "get_character_role_types")
+                    else set()
+                )
+                is_sole_provider = 1 if any(
+                    rt in req_role_types and role_type_counts.get(rt, 0) == 1
+                    for rt in u_role_types
+                ) else 0
             else:
                 base_score = cfg.bench.eviction_unknown_role_score
                 raw_name = raw_name or "未知角色"
                 is_prot_sup = 0
-                is_main_b = 0
+                bond_tier = 0
+                is_sole_provider = 0
             eff_score = base_score * (star if star > 1 else 1.0)
             candidates.append({
                 "slot": s,
@@ -165,7 +277,8 @@ class CombatBidRules:
                 "score": eff_score,
                 "center_x": center[0],
                 "slot_id": slot_id,
-                "is_main_bond": is_main_b,
+                "bond_tier": bond_tier,
+                "is_sole_role_provider": is_sole_provider,
                 "is_protected_support": is_prot_sup,
             })
 
@@ -178,7 +291,8 @@ class CombatBidRules:
 
         candidates.sort(
             key=lambda c: (
-                c.get("is_main_bond", 0),
+                c.get("bond_tier", 0),
+                c.get("is_sole_role_provider", 0),
                 c.get("is_protected_support", 0),
                 c["score"],
                 name_counts.get(c["role_name"], 1),
@@ -259,8 +373,49 @@ class CombatBidRules:
             s_std = engine.resolve_role_name(s_raw) or s_raw
             return (s_raw in protected_roles_ov) or (s_std in protected_roles_std)
 
+        # 批量调用阵容推理模型为场上 + 备战席角色统一注入阶段分数（驱动上阵替换与低分淘汰，与买卡同源）
+        combat_model_bonuses: Dict[str, float] = {}
+        combat_mctx: Dict[str, Any] = {}
+        combat_scorer = getattr(engine, "lineup_model_scorer", None)
+        if combat_scorer is not None and (getattr(combat_scorer, "is_available", False) or getattr(combat_scorer, "has_guides", False)):
+            try:
+                from core.decision.lineup_model_scorer import collect_live_match_context
+
+                stage_plane_num = 1 if eval_stage == "early" else (2 if eval_stage == "mid" else 3)
+                combat_mctx = collect_live_match_context(engine, stage_plane=stage_plane_num)
+                if getattr(combat_scorer, "is_available", False):
+                    all_cands: List[str] = []
+                    for sl in list(getattr(ledger, "field_slots", ()) or ()) + list(getattr(ledger, "bench_slots", ()) or ()):
+                        rn = engine._extract_unit_raw_name(sl)
+                        if rn and rn.strip().lower() != "empty" and engine.is_known_character(rn):
+                            std_rn = engine.resolve_role_name(rn) or rn
+                            if std_rn not in all_cands:
+                                all_cands.append(std_rn)
+                    if all_cands:
+                        combat_model_bonuses = combat_scorer.score_candidates(
+                            board_roles=ledger.field_slots,
+                            bench_roles=ledger.bench_slots,
+                            candidate_roles=all_cands,
+                            stage_plane=combat_mctx["stage_plane"],
+                            gold=int(getattr(ledger, "current_gold", 20) or 20),
+                            current_pop=len([f for f in ledger.field_slots if getattr(f, "is_occupied", False)]),
+                            max_pop=max_cap,
+                            main_bond=combat_mctx["main_bond"],
+                            support_bond=combat_mctx["support_bond"],
+                            support_bonds=combat_mctx["support_bonds"],
+                            environment=combat_mctx["environment"],
+                            strategies=combat_mctx["strategies"],
+                            items=combat_mctx["items"],
+                        )
+            except Exception:
+                combat_model_bonuses = {}
+
         def _eff_role_score(role_name: str) -> float:
-            return engine._score_role_effective(role_name, stage=eval_stage)
+            base = engine._score_role_effective(role_name, stage=eval_stage)
+            if combat_model_bonuses:
+                std_rn = engine.resolve_role_name(role_name) or str(role_name or "").strip()
+                base += float(combat_model_bonuses.get(std_rn, 0.0) or 0.0)
+            return base
 
         def _eff_pos_type(role_name: str) -> str:
             s_raw = str(role_name or "").strip()
@@ -277,6 +432,25 @@ class CombatBidRules:
                 return True
             if pt == "后排":
                 return False
+            # 对前后排通用角色，上阵排位软性参考推理模型匹配到的官方攻略阶段站位先验（不伪装为硬专用位）
+            if combat_scorer is not None and getattr(combat_scorer, "has_guides", False):
+                try:
+                    s_std = engine.resolve_role_name(role_name) or str(role_name or "").strip()
+                    guide_row = combat_scorer.get_guide_row_preference(
+                        s_std,
+                        owned_roles=list(getattr(ledger, "field_slots", ()) or ()) + list(getattr(ledger, "bench_slots", ()) or ()),
+                        stage_plane=combat_mctx.get("stage_plane", 1),
+                        environment=combat_mctx.get("environment", ""),
+                        strategies=combat_mctx.get("strategies", ()),
+                        items=combat_mctx.get("items", ()),
+                        main_bond=combat_mctx.get("main_bond", ""),
+                    )
+                    if guide_row == "前排":
+                        return bool(front_row_has_vacancy)
+                    if guide_row == "后排":
+                        return False
+                except Exception:
+                    pass
             return bool(front_row_has_vacancy)
 
         def _has_main_bond(role_name: str) -> bool:
@@ -348,13 +522,33 @@ class CombatBidRules:
             if engine.is_known_character(b.role_name)
             and not _is_already_on_field(b.role_name)
         ]
+        # 未知角色占位符兜底部署池：仅限特征匹配缺失产生的 "未知角色"/"unknown"，绝不误拖神秘掉落/装备箱
+        fallback_unknown_bench = [
+            b for b in occupied_bench
+            if b not in deployable_bench
+            and str(b.role_name or "").strip().lower() in ("未知角色", "unknown")
+            and not _is_already_on_field(b.role_name)
+        ]
+        # 解析当前阶段与开局保底标志（先检查场上已有角色）
+        live_stage = ""
+        ctx_extra = getattr(ctx, "extra_info", None) if ctx is not None else None
+        if isinstance(ctx_extra, dict):
+            live_stage = str(ctx_extra.get("stage_code") or ctx_extra.get("stage") or ctx_extra.get("_cached_stage_code") or "").strip()
+        if not live_stage:
+            try:
+                from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+                live_stage = str(getattr(GLOBAL_MATCH_STATE, "stage", "") or "").strip()
+            except Exception:
+                live_stage = ""
+        existing_field_cnt = count_existing_field_roles(occupied_fields, ctx=ctx)
         vacant_fields = [f for f in ledger.field_slots if not f.is_occupied and f.center != (0, 0)]
         vacant_front = [f for f in vacant_fields if f.row == "前排"]
         vacant_back = [f for f in vacant_fields if f.row == "后排"]
         occupied_front = [f for f in occupied_fields if f.row == "前排"]
         front_has_vacancy = len(vacant_front) > 0
 
-        bid_state: Dict[str, Any] = {"pending_special_item": None}
+        bid_state: Dict[str, Any] = {"pending_special_item": None, "underpop_deploy_waiting": False}
 
         def _eval_t05(_c: Any) -> Optional[ActionBid]:
             if not engine.is_bench_full(ledger):
@@ -395,6 +589,9 @@ class CombatBidRules:
             return None
 
         def _eval_t15(_c: Any) -> Optional[ActionBid]:
+            # 未满人口时严禁先卖场上角色
+            if ledger.current_pop < ledger.max_capacity:
+                return None
             can_sell_field = (
                 len(occupied_fields) > 1
                 or len(raw_occupied_bench) > 0
@@ -445,13 +642,29 @@ class CombatBidRules:
         def _eval_t30(_c: Any) -> Optional[ActionBid]:
             if ledger.current_pop >= ledger.max_capacity or "unit_deployment" in disabled_actions:
                 return None
-            if vacant_fields and deployable_bench:
-                def _deploy_prio(b: BenchSlotState) -> Tuple[int, int, float]:
+            missing_field_roles = tuple(
+                engine.get_missing_lineup_role_types(occupied_fields)
+                if hasattr(engine, "get_missing_lineup_role_types")
+                else ()
+            )
+            all_deploy_candidates = list(deployable_bench) + list(fallback_unknown_bench)
+            if all_deploy_candidates:
+                def _deploy_prio(b: BenchSlotState) -> Tuple[int, int, int, int, float]:
+                    is_known = 1 if engine.is_known_character(b.role_name) else 0
+                    if not is_known:
+                        return (0, 0, 0, 0, 0.0)
+                    rtypes = (
+                        engine.get_character_role_types(b.role_name)
+                        if hasattr(engine, "get_character_role_types")
+                        else ()
+                    )
+                    fills_gap = 1 if (missing_field_roles and any(t in missing_field_roles for t in rtypes)) else 0
                     pt = _eff_pos_type(b.role_name)
                     pos_p = (2 if pt == "前排" else (1 if pt == "前后排" else 0)) if front_has_vacancy else (2 if pt == "后排" else (1 if pt == "前后排" else 0))
-                    return (1 if _has_main_bond(b.role_name) else 0, pos_p, _eff_role_score(b.role_name))
+                    return (1, fills_gap, 1 if _has_main_bond(b.role_name) else 0, pos_p, _eff_role_score(b.role_name))
 
-                for candidate_bench in sorted(deployable_bench, key=_deploy_prio, reverse=True):
+                any_fit_candidate = False
+                for candidate_bench in sorted(all_deploy_candidates, key=_deploy_prio, reverse=True):
                     if engine._is_role_forbidden_override(candidate_bench.role_name):
                         continue
                     cand_std = engine.resolve_role_name(candidate_bench.role_name) or candidate_bench.role_name
@@ -466,35 +679,92 @@ class CombatBidRules:
                     )
                     if ledger.current_pop + cand_pop_cost > ledger.max_capacity:
                         continue
-                    prefer_front = _eff_is_front(candidate_bench.role_name, front_row_has_vacancy=front_has_vacancy)
-                    if (len(occupied_front) == 0 and vacant_front) or (prefer_front and vacant_front):
-                        target_field = vacant_front[0]
-                    elif not prefer_front and vacant_back:
-                        target_field = vacant_back[0]
+                    any_fit_candidate = True
+                    prefer_front = (
+                        _eff_is_front(candidate_bench.role_name, front_row_has_vacancy=front_has_vacancy)
+                        if engine.is_known_character(candidate_bench.role_name)
+                        else (len(occupied_front) == 0 or front_has_vacancy)
+                    )
+                    target_center: Optional[Tuple[int, int]] = None
+                    target_row = "前排"
+                    if vacant_fields:
+                        if (len(occupied_front) == 0 and vacant_front) or (prefer_front and vacant_front):
+                            target_field = vacant_front[0]
+                        elif not prefer_front and vacant_back:
+                            target_field = vacant_back[0]
+                        else:
+                            target_field = vacant_fields[0]
+                        target_center = target_field.center
+                        target_row = target_field.row
                     else:
-                        target_field = vacant_fields[0]
+                        # YOLO 未检出空位框但人口明确未满时，推算棋盘几何空位落点确保强制上满人口
+                        synth = _synthesize_vacant_field_pos(
+                            occupied_fields,
+                            ctx,
+                            prefer_front=(len(occupied_front) == 0 or prefer_front),
+                            cluster_tol=float(cfg.placement.cluster_tolerance),
+                        )
+                        if synth is not None:
+                            target_center, target_row = synth
 
-                    if engine._drag_allowed("unit_deployment", candidate_bench.role_name, candidate_bench.center, target_field.center):
+                    if target_center and engine._drag_allowed(
+                        "unit_deployment",
+                        candidate_bench.role_name,
+                        candidate_bench.center,
+                        target_center,
+                        max_attempts=3,
+                        cooldown_s=3.0,
+                    ):
                         return ActionBid(
-                            tier=3,
+                            tier=1.2,
                             action_type="unit_deployment",
                             payload={
+                                "tier": 3,
                                 "from_pos": candidate_bench.center,
-                                "to_pos": target_field.center,
+                                "to_pos": target_center,
                                 "role_name": candidate_bench.role_name,
-                                "reason": f"未满人口({ledger.current_pop}/{ledger.max_capacity})，部署【{candidate_bench.role_name}】至{target_field.row}",
+                                "reason": f"优先上满人口({ledger.current_pop}/{ledger.max_capacity})，部署【{candidate_bench.role_name}】至{target_row}",
                             },
                         )
-            elif not deployable_bench and not getattr(ledger, "round_shop_opened", False) and not disable_shop_open:
+                if any_fit_candidate and not vacant_fields:
+                    bid_state["underpop_deploy_waiting"] = False
+
+            cur_gold = int(getattr(ledger, "current_gold", 0) or 0)
+            now_mono = time.monotonic()
+            shop_open_cd = (now_mono - float(getattr(ledger, "last_shop_open_ts", 0.0) or 0.0)) < 2.2
+            post_combat_same_stage = (
+                bool(live_stage)
+                and getattr(ledger, "last_combat_started_stage", "") == live_stage
+                and (now_mono - float(getattr(ledger, "last_combat_started_ts", 0.0) or 0.0)) < 8.0
+            )
+            already_visited_shop = (
+                ledger.has_visited_shop_in_stage(live_stage)
+                if hasattr(ledger, "has_visited_shop_in_stage")
+                else bool(getattr(ledger, "round_shop_opened", False))
+            )
+            can_open_for_underpop = (
+                not disable_shop_open
+                and not shop_open_cd
+                and not post_combat_same_stage
+                and not all_deploy_candidates
+                and (
+                    not already_visited_shop
+                    or (cur_gold >= 1 and int(getattr(ledger, "underpop_shop_reopens", 0) or 0) < 2)
+                )
+            )
+            if can_open_for_underpop:
                 gold_btn = next((d for d in getattr(ctx, "detections", []) if d.get("class_name") == "num_gold"), None)
                 if gold_btn:
+                    is_reopen = bool(already_visited_shop)
                     return ActionBid(
-                        tier=3,
+                        tier=1.2,
                         action_type="shop_open",
                         payload={
+                            "tier": 3,
                             "target": gold_btn,
                             "center": gold_btn.get("center", (0, 0)),
                             "box": gold_btn.get("box", [0, 0, 0, 0]),
+                            "is_underpop_reopen": is_reopen,
                             "reason": f"场上未满人口({ledger.current_pop}/{ledger.max_capacity})且备战席无可上阵非重名角色，点击金币展开商店补人",
                         },
                     )
@@ -519,10 +789,30 @@ class CombatBidRules:
             prefer_front = _eff_is_front(best_bench.role_name, front_row_has_vacancy=front_has_vacancy)
             target_row = "前排" if prefer_front else "后排"
 
-            def _replace_prio(f: FieldSlotState) -> Tuple[int, int, float]:
+            def _breaks_sole_role_coverage(victim_slot: FieldSlotState, incoming_role: str) -> bool:
+                """防止替换掉场上唯一的主c / 辅助 / 生存角色（除非换上的角色也具备该职责）。"""
+                if not hasattr(engine, "get_character_role_types"):
+                    return False
+                req_types = tuple(getattr(cfg.bench, "required_lineup_role_types", ("主c", "辅助", "生存")) or ())
+                v_types = set(engine.get_character_role_types(victim_slot.role_name))
+                if not v_types:
+                    return False
+                in_types = set(engine.get_character_role_types(incoming_role))
+                other_types: Set[str] = set()
+                for of in occupied_fields:
+                    if of is victim_slot:
+                        continue
+                    other_types.update(engine.get_character_role_types(of.role_name))
+                for rt in req_types:
+                    if rt in v_types and rt not in other_types and rt not in in_types:
+                        return True
+                return False
+
+            def _replace_prio(f: FieldSlotState) -> Tuple[int, int, int, float]:
                 unsafe_front = 1 if (len(occupied_front) <= 1 and f.row == "前排" and not prefer_front) else 0
+                sole_role_guard = 1 if _breaks_sole_role_coverage(f, best_bench.role_name) else 0
                 row_mismatch = 0 if f.row == target_row else 1
-                return (unsafe_front, row_mismatch, _eff_role_score(f.role_name))
+                return (sole_role_guard, unsafe_front, row_mismatch, _eff_role_score(f.role_name))
 
             known_occupied = [
                 f for f in occupied_fields
@@ -580,7 +870,8 @@ class CombatBidRules:
             ]
             back_front_candidates = [
                 f for f in known_occupied_back
-                if _eff_pos_type(f.role_name) in ("前排", "前后排")
+                if _eff_pos_type(f.role_name) == "前排"
+                or (_eff_pos_type(f.role_name) == "前后排" and _eff_is_front(f.role_name, front_row_has_vacancy=True))
             ]
             misplaced_in_front = [
                 f for f in known_occupied_front
@@ -639,7 +930,7 @@ class CombatBidRules:
 
                     if mb_f and not mb_b:
                         should_yield = False
-                    elif pt_f == "前排" and pt_b == "前后排" and not mb_b:
+                    elif pt_f == "前排" and (pt_b == "前后排" or not mb_f):
                         should_yield = False
                     elif mb_b and not mb_f:
                         should_yield = True
@@ -872,9 +1163,34 @@ class CombatBidRules:
 
         def _eval_t55(_c: Any) -> Optional[ActionBid]:
             cur_gold = int(getattr(ledger, "current_gold", 0) or 0)
+            pop_shortage = max(0, int(ledger.max_capacity) - int(ledger.current_pop))
+            # 开局保底：先检查场上已有角色，开局阶段场上已满 >= 3 人且不缺人口时，一般不展开商店花钱
+            if is_opening_save_gold_active(
+                existing_field_count=existing_field_cnt,
+                effective_gold=cur_gold,
+                cur_round=cur_round,
+                max_pop=int(ledger.max_capacity),
+                stage=live_stage,
+                shortage=pop_shortage,
+            ):
+                return None
+            now_mono = time.monotonic()
+            shop_open_cd = (now_mono - float(getattr(ledger, "last_shop_open_ts", 0.0) or 0.0)) < 2.2
+            post_combat_same_stage = (
+                bool(live_stage)
+                and getattr(ledger, "last_combat_started_stage", "") == live_stage
+                and (now_mono - float(getattr(ledger, "last_combat_started_ts", 0.0) or 0.0)) < 8.0
+            )
+            already_visited_shop = (
+                ledger.has_visited_shop_in_stage(live_stage)
+                if hasattr(ledger, "has_visited_shop_in_stage")
+                else bool(getattr(ledger, "round_shop_opened", False))
+            )
             if (
                 not disable_shop_open
-                and not getattr(ledger, "round_shop_opened", False)
+                and not shop_open_cd
+                and not post_combat_same_stage
+                and not already_visited_shop
                 and not engine.is_bench_full(ledger)
                 and (cur_gold >= 3 or engine.check_gold_intention(cur_gold, field_units=occupied_fields))
             ):
@@ -1026,8 +1342,8 @@ class CombatBidRules:
         scheduler = ActionBidScheduler()
         scheduler.register_tier("bench_cleanup_sell", 0.5, _eval_t05)
         scheduler.register_tier("mineral_pickup", 1.0, _eval_t10)
+        scheduler.register_tier("unit_deployment", 1.2, _eval_t30)
         scheduler.register_tier("field_low_score_sell", 1.5, _eval_t15)
-        scheduler.register_tier("unit_deployment", 3.0, _eval_t30)
         scheduler.register_tier("unit_replacement", 4.0, _eval_t40)
         scheduler.register_tier("unit_row_adjust", 4.2, _eval_t42)
         scheduler.register_tier("role_replacement_sell", 5.0, _eval_t50)

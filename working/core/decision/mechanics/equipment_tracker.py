@@ -10,6 +10,7 @@ import logging
 import threading
 from typing import AbstractSet, Any, Dict, List, Optional, Sequence, Set, Tuple
 
+from core.decision.mechanics.equip_consensus import DirtyMask, MultiFrameEquipConsensus
 from core.decision.mechanics.equipment_catalog import EquipmentCatalog
 from core.settings import GLOBAL_SETTINGS
 
@@ -44,6 +45,8 @@ class EquipmentTracker:
 
         self.hero_equipped_items: Dict[Any, List[str]] = {}
         self.hero_equipped_items_by_role: Dict[str, List[str]] = {}
+        self.equip_consensus: MultiFrameEquipConsensus = MultiFrameEquipConsensus()
+        self.pending_dirty_mask: DirtyMask = DirtyMask.ALL
         self.prev_frame_bag_names: collections.Counter = collections.Counter()
         self.has_prev_frame_bag: bool = False
 
@@ -59,6 +62,8 @@ class EquipmentTracker:
             self.pending_unassigned = -1
             self.hero_equipped_items.clear()
             self.hero_equipped_items_by_role.clear()
+            self.equip_consensus.reset()
+            self.pending_dirty_mask = DirtyMask.ALL
             self.prev_frame_bag_names.clear()
             self.has_prev_frame_bag = False
 
@@ -161,13 +166,29 @@ class EquipmentTracker:
                 tracked_role: Sequence[str] = (
                     tuple(self.hero_equipped_items_by_role.get(char_name, ())) if char_name else ()
                 )
+                consensus_role: Sequence[str] = (
+                    tuple(self.equip_consensus.get_confirmed(char_name)) if char_name else ()
+                )
                 tracked_grid: Sequence[str] = ()
                 if not char_name:
                     if slot_id is not None and slot_id in self.hero_equipped_items:
                         tracked_grid = tuple(self.hero_equipped_items.get(slot_id, ()))
                     elif target_grid != (0, 0) and target_grid in self.hero_equipped_items:
                         tracked_grid = tuple(self.hero_equipped_items.get(target_grid, ()))
-            sources = (detected, tracked_role, tracked_grid)
+            # 优先读取局内临时表 (GLOBAL_MATCH_STATE) 中已确认的多帧共识装备，再合并视觉与记忆
+            temp_table_items: Sequence[str] = ()
+            if char_name:
+                try:
+                    from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+                    fc_map = getattr(GLOBAL_MATCH_STATE, "field_characters", None) or {}
+                    rec = fc_map.get(char_name)
+                    if rec is not None:
+                        eqs = getattr(rec, "equipments", None) or ()
+                        temp_table_items = tuple(str(e).strip() for e in eqs if e and str(e).strip())
+                except Exception:
+                    temp_table_items = ()
+            sources = (temp_table_items, consensus_role, detected, tracked_role, tracked_grid)
 
         seen_order: List[str] = []
         seen_set: Set[str] = set()
@@ -247,8 +268,17 @@ class EquipmentTracker:
             for role_name, items in synced_role_items.items():
                 if role_name in unsynced_roles:
                     continue
-                if items:
-                    self.hero_equipped_items_by_role[role_name] = list(items)
+                confirmed = self.equip_consensus.observe_role(role_name, items)
+                effective = confirmed if confirmed else items
+                if effective:
+                    self.hero_equipped_items_by_role[role_name] = list(effective)
+                    try:
+                        from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+                        if hasattr(GLOBAL_MATCH_STATE, "update_field_character_equipments"):
+                            GLOBAL_MATCH_STATE.update_field_character_equipments(role_name, list(effective))
+                    except Exception:
+                        pass
                 else:
                     self.hero_equipped_items_by_role.pop(role_name, None)
 
