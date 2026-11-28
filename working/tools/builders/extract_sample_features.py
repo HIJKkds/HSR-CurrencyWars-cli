@@ -16,6 +16,7 @@ import json
 import time
 import argparse
 import logging
+from collections import Counter
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
@@ -127,7 +128,13 @@ def main():
             report = recognizer.process_and_identify(frame, source_name=img_path.name)
             ctx = PerceptionContext.from_recognizer_report(frame, report)
 
-            c_counts = dict(ctx.class_counts)
+            c_counts = dict(
+                Counter(
+                    str(d.get("class_name"))
+                    for d in ctx.detections
+                    if d.get("class_name")
+                )
+            )
             card_count = len(ctx.get_unique_cards("slot_shop"))
             all_text = ctx.all_ocr_text
 
