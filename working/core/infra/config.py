@@ -46,13 +46,13 @@ class SystemConfig:
 
     @cached_property
     def yolo_home(self) -> Path:
-        r"""获取 YOLO 目录：环境变量 > 兄弟同级目录 (../YOLO) > A:\YOLO 兜底"""
+        r"""获取 YOLO 目录：环境变量 > 兄弟同级目录 (../YOLO) > 仓库根目录推导兜底"""
         if "SR_YOLO_HOME" in os.environ:
             return Path(os.environ["SR_YOLO_HOME"]).resolve()
         sibling_yolo = self.project_root.parent / "YOLO"
         if sibling_yolo.is_dir():
             return sibling_yolo.resolve()
-        fallback_yolo = Path(r"A:\StarRailAutoChess\YOLO")
+        fallback_yolo = Path(self._base_file).resolve().parents[3] / "YOLO"
         if fallback_yolo.is_dir():
             return fallback_yolo.resolve()
         return sibling_yolo.resolve()

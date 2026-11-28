@@ -63,6 +63,13 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
+# Personal rule notes & live match logs / ML backups & raw scrape cache
+data/user_special_rule_notes.json
+data/ml/live_match_logs/
+data/ml/raw_official/
+data/ml/user_settlement_matches.jsonl
+data/ml/*.bak.jsonl
+
 # Tauri v2 desktop build artifacts
 desktop/node_modules/
 desktop/dist/

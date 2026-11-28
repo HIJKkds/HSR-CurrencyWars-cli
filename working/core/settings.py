@@ -82,6 +82,29 @@ def _load_high_cost_support_roles() -> Tuple[str, ...]:
     return ()
 
 
+def _load_bond_main_carries() -> Dict[str, Tuple[str, ...]]:
+    """从 data/season_rules.yaml（与 active season）加载各主羁绊对应的主 C 名单"""
+    for rules_path in _iter_season_rules_paths():
+        if not rules_path.exists():
+            continue
+        try:
+            payload = yaml.safe_load(rules_path.read_text(encoding="utf-8"))
+            if isinstance(payload, dict) and isinstance(payload.get("bond_main_carries"), dict):
+                out: Dict[str, Tuple[str, ...]] = {}
+                for b_name, roles in payload["bond_main_carries"].items():
+                    bk = str(b_name or "").strip()
+                    if not bk or not isinstance(roles, list):
+                        continue
+                    cleaned = tuple(dict.fromkeys(str(r).strip() for r in roles if str(r).strip()))
+                    if cleaned:
+                        out[bk] = cleaned
+                if out:
+                    return out
+        except Exception:
+            pass
+    return {}
+
+
 def _default_economy_policy() -> Dict[str, Any]:
     """默认金币消费 × HP × 节点数双通道随机意愿经济参数（与 data/season_rules.yaml 同步）。"""
     return {
@@ -191,12 +214,21 @@ class BenchSettings:
     default_base_score: float = 100.0
     field_bond_weight: float = 1.0
     bench_bond_weight: float = 0.5
-    main_bond_multiplier: float = 5.0
-    secondary_bond_multiplier: float = 1.5
+    main_bond_multiplier: float = 1.0
+    secondary_bond_multiplier: float = 1.0
+    main_bond_role_bonus: float = 35.0
+    support_bond_role_bonus: float = 25.0
+    main_bond_carry_bonus: float = 65.0
+    missing_role_type_bonus: float = 25.0
+    required_lineup_role_types: Tuple[str, ...] = ("主c", "辅助", "生存")
+    use_lineup_model: bool = True
+    lineup_model_max_bonus: float = 35.0
+    lineup_model_max_penalty: float = 20.0
     client_override_bond_weight: float = 50.0
     client_override_char_bonus: float = 1000.0
     candidate_main_bonds: Tuple[str, ...] = _DEFAULT_CANDIDATE_MAIN_BONDS
     high_cost_support_roles: Tuple[str, ...] = _load_high_cost_support_roles()
+    bond_main_carries: Dict[str, Tuple[str, ...]] = field(default_factory=_load_bond_main_carries)
     # 费用 -> 基础分梯度（未自定义分数时默认统一为 100.0）
     cost_to_base_score: Dict[int, float] = field(
         default_factory=lambda: {1: 100.0, 2: 100.0, 3: 100.0, 4: 100.0, 5: 100.0}
@@ -218,17 +250,29 @@ class EquipmentSettings:
     default_item_score: float = 1.0
     ignored_tool_items: FrozenSet[str] = frozenset({
         # 工具/功能类（严禁当装备拖拽）
-        "yjl", "czbs", "jmczbs", "tqfyk",
-        "冶金炉", "拆装扳手", "精密拆装扳手", "特权赋予卡",
+        "yjl", "czbs", "jmczbs", "tqfyk", "qxtqk",
+        "冶金炉", "拆装扳手", "精密拆装扳手", "特权赋予卡", "千星特权卡",
+        "阿哈·拆装扳手", "阿哈·冶金炉", "阿哈·特权赋予卡",
         "重铸器", "重组器",
-        # 其他非装备消耗/杂项
-        "ljd", "jljd", "垃圾袋", "金垃圾袋",
+        # 其他非装备杂项
+        "ljd", "jljd", "hjljd", "cf",
+        "垃圾袋", "金垃圾袋", "黄金垃圾袋",
         "专家邀请函", "财富",
+    })
+    consumable_items: FrozenSet[str] = frozenset({
+        # 消耗品（与穿戴装备严格区分；部分消耗品有费用/羁绊目标约束）
+        "sxstyy", "ygtyy", "wmtyy", "hylp", "zjgh", "qmltyy", "qqls",
+        "实习生投影仪", "员工投影仪", "完美投影仪",
+        "开拓·实习生投影仪", "开拓·员工投影仪", "开拓·完美投影仪",
+        "好运令牌", "幻月·主角光环",
+        "奇美拉投影仪", "奇巧零食",
     })
     clickable_special_items: FrozenSet[str] = frozenset({
         "jywzx", "jrwzx", "gjwzx", "wzx", "xhmd", "yqmh", "jywqx",
-        "简易武装箱", "精锐武装箱", "高级武装箱", "武装箱", "简易武器箱",
-        "星辉漫道", "星徽盲袋", "星徽特典", "盲袋", "盲盒", "特典",
+        "简易武装箱", "精锐武装箱", "高级武装箱", "进阶武装箱", "特权武装箱",
+        "武装箱", "简易武器箱", "阿哈·简易武装箱",
+        "星辉漫道", "星徽盲袋", "星徽特典", "星徽秘典", "盲袋", "盲盒", "特典",
+        "1费聘用书", "2费聘用书", "3费聘用书", "4费聘用书", "5费聘用书",
     })
     basic_equipment_names: FrozenSet[str] = frozenset({
         "以太钻头", "光能电池", "和平手枪", "幸运星", "折叠小刀",
@@ -291,18 +335,18 @@ class UISettings:
 @dataclass(frozen=True)
 class TimingSettings:
     """输入动作时序、过渡等待与执行节奏"""
-    modal_card_to_confirm_delay_s: float = 0.20
-    click_min_delay_ms: int = 100
-    click_max_delay_ms: int = 180
-    click_delay_sigma: float = 15.0
-    fast_restore_delay_s: float = 0.015
-    drag_duration_s: float = 0.35
-    drag_steps: int = 15
+    modal_card_to_confirm_delay_s: float = 0.12
+    click_min_delay_ms: int = 55
+    click_max_delay_ms: int = 95
+    click_delay_sigma: float = 10.0
+    fast_restore_delay_s: float = 0.012
+    drag_duration_s: float = 0.22
+    drag_steps: int = 12
     drag_clip_margin: int = 40
-    key_press_hold_s: float = 0.05
-    visual_transition_timeout_s: float = 0.55
-    visual_transition_poll_interval_s: float = 0.08
-    runner_loop_tick_target_s: float = 0.5
+    key_press_hold_s: float = 0.04
+    visual_transition_timeout_s: float = 0.26
+    visual_transition_poll_interval_s: float = 0.04
+    runner_loop_tick_target_s: float = 0.18
 
 
 @dataclass(frozen=True)

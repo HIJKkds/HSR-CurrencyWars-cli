@@ -27,3 +27,8 @@ desktop.ini
 *.log
 *.tmp
 *.bak
+*.bak.onnx
+*.bak.jsonl
+
+# Desktop release binary (distributed via Releases, not tracked in Git)
+currency-war-desktop.exe

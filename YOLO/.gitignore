@@ -47,7 +47,14 @@ runs/my_model/weights/*
 
 # Keep core ONNX inference models for DeepMetric & RapidOCR
 !deep_metric/models/*.onnx
+deep_metric/models/*.bak.onnx
 !rapid_ocr/models/*.onnx
+
+# Unlabeled item archive, gallery backups & temporary UUID screenshots
+deep_metric/_archive_unlabeled_items/
+deep_metric/gallery/*.bak
+/*.png
+????????-????-????-????-????????????.png
 
 # Logs
 *.log
