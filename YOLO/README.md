@@ -1,16 +1,16 @@
-# A:\YOLO 视觉感知与特征度量底座 (Vision Perception & Metric Learning Hub) v3.1.0
+# YOLO/ 视觉感知与特征度量底座 (Vision Perception & Metric Learning Hub) v3.1.0
 
 > **版本**：`v3.1.0 Industrial Production Perception Hub`  
 > **更新时间**：2026-11  
-> **运行环境**：Windows 10/11 x64 | Python 3.11.9 (`A:\YOLO\.venv`)  
-> **协同工程**：战术决策中枢 [`A:\working`](file:///a:/working/README.md)  
+> **运行环境**：Windows 10/11 x64 | Python 3.11.9 (`YOLO/.venv`)  
+> **协同工程**：战术决策中枢 [`../working`](../working/README.md)  
 > **审计状态**：【全面通过 / APPROVED】（独立法医级追踪与对抗基准测试 100% 验证）
 
 ---
 
 ## 1. 系统定位与核心能力演进 (System Overview)
 
-`A:\YOLO` 是自走棋与战术决策系统（`A:\working`）的**高精度、超低延时多模态视觉感知底座与特征度量中枢**。在 v3.1.0 工业级发布中，系统针对传统单模型目标检测在密集小目标、同类不同形态立绘、以及高频数字切片识别中的物理局限，完成四大维度的颠覆性算法与工程演进：
+`YOLO/` 是自走棋与战术决策系统（`working/`）的**高精度、超低延时多模态视觉感知底座与特征度量中枢**。在 v3.1.0 工业级发布中，系统针对传统单模型目标检测在密集小目标、同类不同形态立绘、以及高频数字切片识别中的物理局限，完成四大维度的颠覆性算法与工程演进：
 
 ```mermaid
 flowchart TD
@@ -72,7 +72,7 @@ flowchart TD
 ## 2. 完整目录结构树与功能索引 (Directory Tree)
 
 ```text
-A:\YOLO/
+YOLO/
 ├── .venv/                         # [受保护] 专用 Python 3.11.9 独立虚拟环境 (供决策中枢直接调用)
 ├── cloud_package/                 # [云端就绪] Google Colab / 云端 GPU 训练打包镜像
 │   ├── my_dataset.zip             # 纯净去重后的完整数据集压缩包 (1,110 张图片与对应 1,090 份标签)
@@ -138,7 +138,7 @@ A:\YOLO/
 
 ## 3. 核心算法与对外接口契约 (External Interfaces)
 
-本项目向宿主项目（`A:\working` 等决策中枢）提供标准化、高内聚对外接口（详见 [`docs/external_interfaces.md`](file:///A:/YOLO/docs/external_interfaces.md)）：
+本项目向宿主项目（`working/` 等决策中枢）提供标准化、高内聚对外接口（详见 [`docs/external_interfaces.md`](docs/external_interfaces.md)）：
 
 ### 3.1 YOLO 加权损失与训练体系 (`training.train_weighted`)
 ```python
@@ -222,7 +222,7 @@ def clean_numeric_confusion(text: str) -> str:
 
 ## 4. 性能基准与实测度量指标 (Benchmarks & Forensic Evidence)
 
-在独立审计与基准测试套件实测中，`A:\YOLO` 展现了卓越的硬件级加速与精度表现：
+在独立审计与基准测试套件实测中，`YOLO/` 展现了卓越的硬件级加速与精度表现：
 
 | 评测维度 | 优化前基线 (v2.5) | v3.1.0 优化落地指标 | 优化提升倍率 / 判定结论 |
 | :--- | :---: | :---: | :---: |
@@ -238,21 +238,22 @@ def clean_numeric_confusion(text: str) -> str:
 ## 5. 常用 CLI 命令速查 (Quick Reference)
 
 ```powershell
+# 在 YOLO/ 目录下执行：
 # 1. 运行 OCR 极速旁路通道与混淆字符清洗自检
-& "A:\YOLO\.venv\Scripts\python.exe" "A:\YOLO\rapid_ocr\ocr_engine.py"
+& ".\.venv\Scripts\python.exe" "rapid_ocr\ocr_engine.py"
 
 # 2. 校验 YOLO 主训练数据集完整性与规范性
-& "A:\YOLO\.venv\Scripts\python.exe" "A:\YOLO\scripts\debug\check_dataset.py"
+& ".\.venv\Scripts\python.exe" "scripts\debug\check_dataset.py"
 
 # 3. 运行生产模型单图推理测试并生成画框预览图
-& "A:\YOLO\.venv\Scripts\python.exe" "A:\YOLO\scripts\debug\debug_inference.py"
+& ".\.venv\Scripts\python.exe" "scripts\debug\debug_inference.py"
 
 # 4. 运行验证集全量对比测评 (计算 Precision / Recall / mAP50)
-& "A:\YOLO\.venv\Scripts\python.exe" "A:\YOLO\scripts\debug\evaluate_val.py"
+& ".\.venv\Scripts\python.exe" "scripts\debug\evaluate_val.py"
 
 # 5. 校验赛季图库资产配置与全量特征余弦冲突矩阵
-& "A:\YOLO\.venv\Scripts\python.exe" "A:\YOLO\tools\season_harvester.py" --mode validate
+& ".\.venv\Scripts\python.exe" "tools\season_harvester.py" --mode validate
 
 # 6. 本地执行类别敏感加权惩罚训练 (30轮，批大小8，半精度)
-& "A:\YOLO\.venv\Scripts\python.exe" "A:\YOLO\training\train_weighted.py" --epochs 30 --batch 8 --half
+& ".\.venv\Scripts\python.exe" "training\train_weighted.py" --epochs 30 --batch 8 --half
 ```

@@ -17,7 +17,7 @@
 ## U1：Season 2 模板库与别名表补全清单
 
 ### 1. 目录与命名规范（必须严格遵守）
-图库根目录：`A:\YOLO\deep_metric\gallery\`
+图库根目录：`YOLO/deep_metric/gallery/`（在 `working/` 下相对路径为 `../YOLO/deep_metric/gallery/`）
 
 | 子目录 | 对应 YOLO 槽位 | 命名规范（兼容 `get_canonical_label()`） | 覆盖目标 |
 |---|---|---|---|
@@ -27,17 +27,17 @@
 
 > **关键注意事项**：
 > 1. 先移走或清空当前 90 张未命名的 `snapshot_20261117_*.png`（可先备份到外部目录）。
-> 2. 已有 3,329 张候选切片位于 `A:\working\captures\snapshots\crops\{slot_shop,slot_front,slot_bench}\`，可直接挑图重命名移入 `gallery/`；或使用修复后的采集脚本：
+> 2. 已有 3,329 张候选切片位于 `working/captures\snapshots\crops\{slot_shop,slot_front,slot_bench}\`，可直接挑图重命名移入 `gallery/`；或使用修复后的采集脚本：
 >    ```powershell
->    & "A:\YOLO\.venv\Scripts\python.exe" tools/season_harvester.py --mode harvest --source A:\working\captures\snapshots
+>    & "..\YOLO\.venv\Scripts\python.exe" tools/season_harvester.py --mode harvest --source working/captures\snapshots
 >    ```
 > 3. 整理完毕后删除旧特征缓存 `gallery_features*.npz` 并运行静态健康度校验（要求 `Errors: 0`）：
 >    ```powershell
->    & "A:\YOLO\.venv\Scripts\python.exe" main.py --validate-season
+>    & "..\YOLO\.venv\Scripts\python.exe" main.py --validate-season
 >    ```
 
-### 2. 别名映射表 (`A:\working\data\character_alias.json`)
-格式为 `{"标准名": ["OCR常见错字或简称1", "简称2"]}`（同时需同步至 `A:\YOLO\deep_metric\gallery\character_alias.json`）：
+### 2. 别名映射表 (`working/data\character_alias.json`)
+格式为 `{"标准名": ["OCR常见错字或简称1", "简称2"]}`（同时需同步至 `YOLO/deep_metric\gallery\character_alias.json`）：
 ```json
 {
   "大黑塔": ["黑塔", "大黑"],
@@ -73,10 +73,10 @@
 ### 2. 导出转换命令（Label Studio JSON -> YOLO 15 类数据集）
 从 Label Studio 导出 JSON 后，运行本轮新增的转换工具：
 ```powershell
-& "A:\YOLO\.venv\Scripts\python.exe" tools/dataset/export_label_studio_to_yolo15.py `
-  --input A:\label\export.json `
-  --images-dir A:\working\captures\snapshots `
-  --output A:\YOLO\my_dataset_v15 `
+& "..\YOLO\.venv\Scripts\python.exe" tools/dataset/export_label_studio_to_yolo15.py `
+  --input captures/label_studio/export.json `
+  --images-dir working/captures\snapshots `
+  --output YOLO/my_dataset_v15 `
   --val-ratio 0.15
 ```
 脚本会自动生成 `images/`、`labels/`、`train.txt`、`val.txt` 和 15 类 `data.yaml`。
@@ -85,7 +85,7 @@
 
 ## U3：奇遇伙伴变体、关卡调度与赛季规则
 
-### 1. 奇遇伙伴变体表：`A:\working\data\partner_variants.json`
+### 1. 奇遇伙伴变体表：`working/data\partner_variants.json`
 用于开局 1-1 前或通过 `slot_partner` OCR 识别奇遇伙伴及变体，识别结果会自动写入 `GLOBAL_MATCH_STATE.partner` 并触发 `special_overrides.yaml` 规则。
 
 ```json
@@ -110,7 +110,7 @@
 }
 ```
 
-### 2. 阶段节点调度表：`A:\working\data\stage_schedule.json`
+### 2. 阶段节点调度表：`working/data\stage_schedule.json`
 用于协助 `SUPPLY`（补给）与 `ARMAMENT_BOX`（装备箱）精确分流（格式 `"X-Y"`）：
 
 ```json
@@ -122,7 +122,7 @@
 }
 ```
 
-### 3. 赛季核心规则：`A:\working\assets\seasons\season_2\season_rules.yaml`
+### 3. 赛季核心规则：`working/assets\seasons\season_2\season_rules.yaml`
 补充 `partners` 与 `high_cost_support_roles` 段落：
 
 ```yaml
@@ -145,7 +145,7 @@ high_cost_support_roles:
 
 ## U4：新状态节点策略权重
 
-### 1. 主角光环权重：`A:\working\data\protagonist_halo_weights.json`
+### 1. 主角光环权重：`working/data\protagonist_halo_weights.json`
 `ProtagonistSelectStateNode` 依据 `by_title` 评估光环得分，若最高分 ≥ `default_satisfactory_weight` (默认 80.0) 则直接选择，否则考虑刷新。
 
 ```json
@@ -177,7 +177,7 @@ high_cost_support_roles:
 }
 ```
 
-### 2. 特殊多选权重：`A:\working\data\special_multi_select_weights.json`
+### 2. 特殊多选权重：`working/data\special_multi_select_weights.json`
 覆盖列车商店（定价 + 权重）、特殊装备选择覆写与安全退出面板关键词：
 
 ```json
@@ -216,7 +216,7 @@ high_cost_support_roles:
 }
 ```
 
-### 3. 织梦（梦境交织）单角色权重：`A:\working\data\dreamweave_weights.json`
+### 3. 织梦（梦境交织）单角色权重：`working/data\dreamweave_weights.json`
 替换当前全 `80.0` 占位值为真实区分度权重：
 
 ```json
@@ -247,7 +247,7 @@ high_cost_support_roles:
 | `data/investment_environment_weights.json` | 浏览器打开 `docs/investment_environment_tuner.html` | `tier` (`T0`~`T3`)、`weight` |
 | `data/investment_strategy_weights.json` | 浏览器打开 `docs/investment_strategy_tuner.html` | `tier` (`T0`~`T3`)、`weight` |
 
-### 2. 个人账号练度档案：`A:\working\data\user_account_profile.json`
+### 2. 个人账号练度档案：`working/data\user_account_profile.json`
 请删除 `__template_*__` 占位键，按个人号真实角色练度填写（键名必须与 `data/characters.json` 标准名一致）：
 
 ```json
@@ -282,7 +282,7 @@ high_cost_support_roles:
 
 ## U6：特殊伙伴 / 特殊环境替代逻辑
 
-### 1. 声明式覆盖规则：`A:\working\data\special_overrides.yaml`
+### 1. 声明式覆盖规则：`working/data\special_overrides.yaml`
 将规则写入 `rules:` 列表并设 `enabled: true`，系统按 `priority` 升序自动叠加生效：
 
 ```yaml
@@ -359,7 +359,7 @@ def ipc_env_logic(ctx: OverrideContext) -> OverridePatch:
     return OverridePatch()
 ```
 
-### 3. 数值算子表：`A:\working\data\runtime_modifiers_stub.yaml`
+### 3. 数值算子表：`working/data\runtime_modifiers_stub.yaml`
 用于给投资环境 / 投资策略补充轻量静态数值修正（`interest_cap_delta`、`min_spend_gold_floor`、`buy_exp_weight_mult`、`role_bonus` 等）：
 
 ```yaml
