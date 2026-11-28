@@ -86,7 +86,7 @@ def show_status():
     print(f"   └─ RapidOCR 轻量推理库: {'[就绪]' if ocr_models.exists() else '[未找到]'} ({ocr_models})")
 
     print(f"\n[功能分级目录]:")
-    for d in ["core", "gui", "data", "web", "tools", "docs", "captures"]:
+    for d in ["core", "api", "desktop", "data", "web", "tools", "docs", "captures"]:
         p = ROOT_DIR / d
         exists = p.exists() and p.is_dir()
         items = len(list(p.iterdir())) if exists else 0
@@ -124,7 +124,12 @@ def run_gui():
     import subprocess
     launcher = Path(__file__).resolve().parent / "start_desktop.bat"
     if launcher.exists() and sys.platform == "win32":
-        subprocess.Popen(["cmd", "/c", str(launcher)], cwd=str(launcher.parent))
+        creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+        subprocess.Popen(
+            ["cmd", "/c", str(launcher)],
+            cwd=str(launcher.parent),
+            creationflags=creationflags,
+        )
         print("已拉起桌面客户端 (start_desktop.bat)")
         return
     import uvicorn
