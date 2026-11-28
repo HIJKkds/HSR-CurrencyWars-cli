@@ -169,10 +169,11 @@ class RapidOCREngine:
         self._cache_lock = threading.Lock()
 
         self.use_cuda, self.device = self._resolve_runtime_cuda(device=device, use_cuda=use_cuda)
+        self.use_dml = self._resolve_runtime_dml(device=device, use_cuda=self.use_cuda)
         self.ocr = self._build_rapid_ocr()
         logger.info(
             f"RapidOCR 引擎初始化成功 [模型库: {self.models_dir}] [设备: {self.device}, "
-            f"CUDA={self.use_cuda}, intra={self.intra_op_num_threads}, inter={self.inter_op_num_threads}] "
+            f"CUDA={self.use_cuda}, DML={self.use_dml}, intra={self.intra_op_num_threads}, inter={self.inter_op_num_threads}] "
             f"[已启用 Det-skip 极速旁路与 pHash 缓存]"
         )
 
@@ -185,9 +186,47 @@ class RapidOCREngine:
         if ort is None:
             return False
         try:
-            return "CUDAExecutionProvider" in ort.get_available_providers()
+            from core.infra.ort_providers import _is_cuda_ort_usable
+
+            return bool(_is_cuda_ort_usable())
+        except Exception:
+            pass
+        try:
+            if "CUDAExecutionProvider" not in ort.get_available_providers():
+                return False
+            if os.name == "nt":
+                import ctypes
+
+                ort_ver = tuple(int(x) for x in ort.__version__.split(".")[:2] if x.isdigit())
+                dlls = ("cublasLt64_13.dll",) if ort_ver >= (1, 24) else ("cublasLt64_12.dll", "cublasLt64_11.dll")
+                for dll in dlls:
+                    try:
+                        ctypes.WinDLL(dll)
+                        return True
+                    except OSError:
+                        continue
+                return False
+            return True
         except Exception:
             return False
+
+    @staticmethod
+    def _is_dml_provider_available() -> bool:
+        if ort is None:
+            return False
+        try:
+            return "DmlExecutionProvider" in ort.get_available_providers()
+        except Exception:
+            return False
+
+    @classmethod
+    def _resolve_runtime_dml(cls, device: Optional[str] = None, use_cuda: bool = False) -> bool:
+        if use_cuda or not cls._is_dml_provider_available():
+            return False
+        dev_low = str(device or "").strip().lower()
+        if dev_low == "cpu":
+            return False
+        return dev_low in ("", "auto", "gpu", "dml", "directml") or dev_low.startswith("cuda")
 
     @classmethod
     def _resolve_runtime_cuda(
@@ -209,11 +248,15 @@ class RapidOCREngine:
         rec_model_path = str(self.models_dir / "ch_PP-OCRv4_rec_infer.onnx")
         cls_model_path = str(self.models_dir / "ch_ppocr_mobile_v2.0_cls_infer.onnx")
 
+        use_dml = bool(getattr(self, "use_dml", False))
         ocr_kwargs: Dict[str, Any] = {
             "use_cls": self.use_angle_cls,
             "det_use_cuda": self.use_cuda,
             "cls_use_cuda": self.use_cuda,
             "rec_use_cuda": self.use_cuda,
+            "det_use_dml": use_dml,
+            "cls_use_dml": use_dml,
+            "rec_use_dml": use_dml,
             "det_box_thresh": self.det_score_thresh,
             "text_score": self.text_score_thresh,
             "intra_op_num_threads": max(1, int(self.intra_op_num_threads)),
@@ -231,7 +274,8 @@ class RapidOCREngine:
         try:
             return RapidOCR(**ocr_kwargs)
         except TypeError:
-            ocr_kwargs.pop("inter_op_num_threads", None)
+            for k in ("inter_op_num_threads", "det_use_dml", "cls_use_dml", "rec_use_dml"):
+                ocr_kwargs.pop(k, None)
             return RapidOCR(**ocr_kwargs)
 
     def configure_runtime(
@@ -241,11 +285,13 @@ class RapidOCREngine:
         cpu_threads: Optional[int] = None,
         use_cuda: Optional[bool] = None,
     ) -> None:
-        """动态切换 RapidOCR 推理设备 (CPU/CUDA) 或线程数配置。"""
+        """动态切换 RapidOCR 推理设备 (CPU/CUDA/DirectML) 或线程数配置。"""
         target_cuda = self.use_cuda
         target_device = self.device
+        target_dml = bool(getattr(self, "use_dml", False))
         if device is not None or use_cuda is not None:
             target_cuda, target_device = self._resolve_runtime_cuda(device=device, use_cuda=use_cuda)
+            target_dml = self._resolve_runtime_dml(device=device, use_cuda=target_cuda)
 
         raw_threads = cpu_threads if cpu_threads is not None else intra_op_num_threads
         target_threads = (
@@ -257,17 +303,19 @@ class RapidOCREngine:
         if (
             self.ocr is not None
             and target_cuda == self.use_cuda
+            and target_dml == bool(getattr(self, "use_dml", False))
             and target_device == self.device
             and target_threads == self.intra_op_num_threads
         ):
             return
 
         self.use_cuda = target_cuda
+        self.use_dml = target_dml
         self.device = target_device
         self.intra_op_num_threads = target_threads
         self.ocr = self._build_rapid_ocr()
         logger.info(
-            f"RapidOCR 运行时已切换 [设备: {self.device}, CUDA={self.use_cuda}, intra={self.intra_op_num_threads}]"
+            f"RapidOCR 运行时已切换 [设备: {self.device}, CUDA={self.use_cuda}, DML={self.use_dml}, intra={self.intra_op_num_threads}]"
         )
 
     def detect_and_recognize(self, image: Union[str, Path, np.ndarray]) -> Tuple[List[Dict[str, Any]], float]:
@@ -734,7 +782,7 @@ class RapidOCREngine:
 def self_test():
     """RapidOCR 自检脚本"""
     print("=" * 75)
-    print("           RapidOCR 独立引擎部署自检 (A:/YOLO/rapid_ocr)")
+    print(f"           RapidOCR 独立引擎部署自检 ({Path(__file__).resolve().parent})")
     print("=" * 75)
 
     engine = RapidOCREngine()

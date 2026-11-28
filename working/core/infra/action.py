@@ -164,9 +164,10 @@ class ActionExecutor:
         self,
         dry_run: bool = False,
         default_mode: ClickMode = ClickMode.PHYSICAL,
-        use_clip_cursor: bool = True,
+        use_clip_cursor: bool = False,
         clip_radius: int = 15,
         target_hwnd: Optional[int] = None,
+        require_foreground: bool = True,
         **kwargs: Any,
     ):
         self.dry_run = dry_run
@@ -174,13 +175,16 @@ class ActionExecutor:
         self.use_clip_cursor = use_clip_cursor
         self.clip_radius = clip_radius
         self.target_hwnd = target_hwnd
+        self.require_foreground = bool(require_foreground)
         self.action_history: Deque[Dict[str, Any]] = deque(maxlen=2000)
         self._action_lock = threading.RLock()
         self._abort_event = threading.Event()
+        self._last_fg_warn_ts: float = 0.0
+        self._last_uipi_warn_ts: float = 0.0
 
         ensure_system_context()
         if not is_admin():
-            logger.warning("【权限提示】当前运行未获取管理员特权，建议通过管理员提权运行。")
+            logger.warning("【权限提示】当前运行未获取管理员特权，模拟键鼠可能被《崩坏：星穹铁道》UIPI 拦截，请以管理员身份运行。")
 
     def abort_all(self) -> None:
         """强制中断当前动作执行队列并释放光标区域锁。"""
@@ -223,27 +227,41 @@ class ActionExecutor:
         except Exception:
             pass
         try:
-            cand = user32.FindWindowW("UnityWndClass", None)
-            if cand and user32.IsWindow(cand):
-                self.target_hwnd = cand
-                return cand
+            for title in ("崩坏：星穹铁道", "崩坏: 星穹铁道", "Honkai: Star Rail"):
+                cand = user32.FindWindowW("UnityWndClass", title)
+                if cand and user32.IsWindow(cand):
+                    self.target_hwnd = cand
+                    return cand
         except Exception:
             pass
         return None
 
+    def is_game_foreground(self, hwnd: Optional[int] = None) -> bool:
+        """纯被动检测游戏窗口是否位于最上方激活焦点（绝不主动抢占焦点）。"""
+        h = self.get_game_hwnd(hwnd)
+        if not h or not user32.IsWindow(h):
+            return False
+        if user32.IsIconic(h):
+            return False
+        try:
+            fg = user32.GetForegroundWindow()
+            return bool(fg and int(fg) == int(h))
+        except Exception:
+            return False
+
     def focus_window(self, hwnd: Optional[int] = None) -> bool:
-        """确保游戏窗口处于前台激活状态"""
+        """显式置前游戏窗口（仅在调用方明确请求时使用，默认被动守护绝不抢焦点）。"""
         h = self.get_game_hwnd(hwnd)
         if h and user32.IsWindow(h):
             try:
                 if user32.IsIconic(h):
                     user32.ShowWindow(h, 9)  # SW_RESTORE
-                if user32.GetForegroundWindow() == h:
+                if int(user32.GetForegroundWindow()) == int(h):
                     return True
                 user32.BringWindowToTop(h)
                 user32.SetForegroundWindow(h)
                 time.sleep(0.04)
-                return True
+                return int(user32.GetForegroundWindow()) == int(h)
             except Exception:
                 pass
         return False
@@ -317,9 +335,21 @@ class ActionExecutor:
             ensure_system_context()
             sent = int(user32.SendInput(n, arr, ctypes.sizeof(INPUT)))
         if sent == 0:
+            err_code = 0
+            try:
+                err_code = int(kernel32.GetLastError())
+            except Exception:
+                pass
+            if err_code == 5 or not is_admin():
+                logger.warning(
+                    "SendInput 被系统拦截 (GetLastError=%d, admin=%s)，请以管理员身份运行本程序以穿透星铁 UIPI 权限隔离。",
+                    err_code,
+                    is_admin(),
+                )
             fallback_sent = 0
             for inp in inputs:
-                if getattr(inp, "type", None) == INPUT_MOUSE:
+                itype = getattr(inp, "type", None)
+                if itype == INPUT_MOUSE:
                     user32.mouse_event(
                         inp.u.mi.dwFlags,
                         inp.u.mi.dx,
@@ -328,8 +358,15 @@ class ActionExecutor:
                         0,
                     )
                     fallback_sent += 1
+                elif itype == INPUT_KEYBOARD:
+                    vk = inp.u.ki.wVk
+                    scan = inp.u.ki.wScan
+                    if vk == 0 and scan:
+                        vk = user32.MapVirtualKeyW(scan, 1)  # MAPVK_VSC_TO_VK
+                    user32.keybd_event(vk, scan, inp.u.ki.dwFlags & ~KEYEVENTF_SCANCODE, 0)
+                    fallback_sent += 1
             if fallback_sent > 0:
-                logger.debug("SendInput 返回 0，已降级使用 mouse_event 发送 %d 个鼠标事件", fallback_sent)
+                logger.debug("SendInput 返回 0，已降级使用 Win32 兼容事件发送 %d 个输入事件", fallback_sent)
             return fallback_sent
         return sent
 
@@ -397,8 +434,15 @@ class ActionExecutor:
             h = hwnd
             if not self.dry_run:
                 h = self.get_game_hwnd(hwnd)
-                if h and chosen_mode != ClickMode.BACKGROUND_MSG and not kwargs.get("_skip_focus", False):
-                    self.focus_window(h)
+                if chosen_mode != ClickMode.BACKGROUND_MSG and self.require_foreground and (h is not None or is_capture_coords):
+                    if not self.ensure_foreground_focus(hwnd=h):
+                        now = time.monotonic()
+                        if now - self._last_fg_warn_ts >= 3.0:
+                            self._last_fg_warn_ts = now
+                            logger.info("【前台守护】当前最上方窗口不是《崩坏：星穹铁道》，已跳过点击操作。")
+                        record["skipped"] = True
+                        record["reason"] = "foreground_mismatch"
+                        return record
                 if is_capture_coords and h and chosen_mode != ClickMode.BACKGROUND_MSG:
                     x, y = CoordinateTransformer.capture_to_screen(h, x, y, cap_w=cap_w, cap_h=cap_h)
                     record["pos"] = (int(x), int(y))
@@ -415,12 +459,16 @@ class ActionExecutor:
                 with self.cursor_clip_guard(x=int(x), y=int(y), radius=clip_radius, box=clip_box):
                     self._sleep(0.02)
                     self.check_kill_switch()
+                    if self.require_foreground and h is not None and not self.ensure_foreground_focus(hwnd=h):
+                        record["skipped"] = True
+                        record["reason"] = "foreground_mismatch"
+                        return record
                     try:
-                        self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_LEFTDOWN | flags_base)])
+                        self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTDOWN | flags_base)])
                         self._sleep(delay_s)
                         self.check_kill_switch()
                     finally:
-                        self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_LEFTUP | flags_base)])
+                        self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTUP | flags_base)])
                         self._sleep(0.03)
 
             elif chosen_mode == ClickMode.FAST_RESTORE:
@@ -430,12 +478,13 @@ class ActionExecutor:
                 nx, ny = self._to_normalized_coords(int(x), int(y), metrics=screen_metrics)
                 old_nx, old_ny = self._to_normalized_coords(old_pt.x, old_pt.y, metrics=screen_metrics)
 
+                # 先移动至目标点再施加 ClipCursor，避免光标被夹在旧位置边界
+                self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_MOVE | flags_base)])
                 with self.cursor_clip_guard(x=int(x), y=int(y), radius=clip_radius, box=clip_box):
-                    inp_move = _mouse_input(nx, ny, MOUSEEVENTF_MOVE | flags_base)
-                    inp_down = _mouse_input(nx, ny, MOUSEEVENTF_LEFTDOWN | flags_base)
-                    inp_up = _mouse_input(nx, ny, MOUSEEVENTF_LEFTUP | flags_base)
+                    inp_down = _mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTDOWN | flags_base)
+                    inp_up = _mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTUP | flags_base)
                     try:
-                        self._send_inputs([inp_move, inp_down])
+                        self._send_inputs([inp_down])
                         self._sleep(GLOBAL_SETTINGS.timing.fast_restore_delay_s)
                         self.check_kill_switch()
                     finally:
@@ -476,10 +525,12 @@ class ActionExecutor:
             return record
 
     def park_cursor_safely(self, hwnd: Optional[int] = None) -> None:
-        """将鼠标指针移至客户区左侧中间无 UI 响应的安全停靠点"""
+        """将鼠标指针移至客户区左侧中间无 UI 响应的安全停靠点（非前台时不移动光标）"""
         if self.dry_run:
             return
         h = self.get_game_hwnd(hwnd)
+        if self.require_foreground and not self.ensure_foreground_focus(hwnd=h):
+            return
         geom = CoordinateTransformer.get_geometry(h) if h else None
         park_norm_x, park_norm_y = GLOBAL_SETTINGS.ui.park_cursor_safe_pos
         if geom:
@@ -510,9 +561,23 @@ class ActionExecutor:
                 cap_y = int(round((box[1] + box[3]) / 2.0))
 
             h = self.get_game_hwnd(hwnd)
+            chosen_mode = mode or self.default_mode
+            if not self.dry_run and chosen_mode != ClickMode.BACKGROUND_MSG and self.require_foreground:
+                if not self.ensure_foreground_focus(hwnd=h):
+                    now = time.monotonic()
+                    if now - self._last_fg_warn_ts >= 3.0:
+                        self._last_fg_warn_ts = now
+                        logger.info("【前台守护】当前最上方窗口不是《崩坏：星穹铁道》，已跳过区域点击。")
+                    return {
+                        "action_id": ActionID.ACTION_1_CLICK,
+                        "action": "CLICK",
+                        "pos": (int(cap_x), int(cap_y)),
+                        "mode": chosen_mode.value,
+                        "timestamp": time.time(),
+                        "skipped": True,
+                        "reason": "foreground_mismatch",
+                    }
             if h:
-                if not self.dry_run and (mode or self.default_mode) != ClickMode.BACKGROUND_MSG:
-                    self.focus_window(h)
                 screen_x, screen_y = CoordinateTransformer.capture_to_screen(h, cap_x, cap_y, cap_w=cap_w, cap_h=cap_h)
                 screen_box = CoordinateTransformer.capture_box_to_screen(h, box, cap_w=cap_w, cap_h=cap_h)
                 kwargs.setdefault("_skip_focus", True)
@@ -522,15 +587,13 @@ class ActionExecutor:
 
             return self.click(screen_x, screen_y, mode=mode, hwnd=h, clip_box=screen_box, **kwargs)
 
-    def ensure_foreground_focus(self, hwnd: Optional[int] = None) -> bool:
-        """校验目标游戏窗口是否处于前台焦点；若失焦则尝试置前并二次核验。"""
-        h = self.get_game_hwnd(hwnd)
-        if not h or not user32.IsWindow(h):
-            return False
-        if user32.GetForegroundWindow() == h:
+    def ensure_foreground_focus(self, hwnd: Optional[int] = None, *, auto_focus: bool = False) -> bool:
+        """校验目标游戏窗口是否处于最上方前台焦点；默认纯被动校验（绝不抢焦点）。"""
+        if self.is_game_foreground(hwnd=hwnd):
             return True
-        self.focus_window(h)
-        return bool(user32.GetForegroundWindow() == h)
+        if auto_focus:
+            return self.focus_window(hwnd=hwnd)
+        return False
 
     def press_key(
         self,
@@ -539,11 +602,11 @@ class ActionExecutor:
         hwnd: Optional[int] = None,
         require_foreground: Optional[bool] = None,
     ) -> Dict[str, Any]:
-        """通过硬件扫描码 (ScanCode) 下发键盘按键（真实模式下执行前台窗口焦点安全校验）"""
+        """通过硬件扫描码 (ScanCode) 下发键盘按键（严格遵循 Win32 KEYEVENTF_SCANCODE 规范与前台守护）"""
         with self._action_lock:
             if not self.dry_run:
                 self.check_kill_switch()
-            scan_code = user32.MapVirtualKeyW(vk_code, MAPVK_VK_TO_VSC)
+            scan_code = int(user32.MapVirtualKeyW(vk_code, MAPVK_VK_TO_VSC) or 0)
 
             record: Dict[str, Any] = {
                 "action_id": ActionID.ACTION_2_PRESS_V,
@@ -557,13 +620,13 @@ class ActionExecutor:
 
             if not self.dry_run:
                 req_fg = (
-                    bool(getattr(getattr(GLOBAL_SETTINGS, "hotkey", None), "require_foreground_for_keys", True))
+                    bool(self.require_foreground and getattr(getattr(GLOBAL_SETTINGS, "hotkey", None), "require_foreground_for_keys", True))
                     if require_foreground is None
                     else bool(require_foreground)
                 )
                 if req_fg and not self.ensure_foreground_focus(hwnd=hwnd):
                     logger.warning(
-                        "【焦点安全拦截】游戏窗口未处于前台激活状态或句柄缺失，已拦截按键 (vk=0x%X)，防止误操作后台窗口。",
+                        "【焦点安全拦截】游戏窗口未处于最上方激活状态或句柄缺失，已拦截按键 (vk=0x%X)。",
                         vk_code,
                     )
                     record["skipped"] = True
@@ -572,8 +635,14 @@ class ActionExecutor:
                     return record
 
                 self.action_history.append(record)
-                inp_down = _key_input(vk_code, scan_code, KEYEVENTF_SCANCODE)
-                inp_up = _key_input(vk_code, scan_code, KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP)
+                # Win32 KEYBDINPUT 规范：启用 KEYEVENTF_SCANCODE 时 wVk 必须置 0
+                if scan_code > 0:
+                    ext_flag = KEYEVENTF_EXTENDEDKEY if vk_code in (0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E) else 0
+                    inp_down = _key_input(0, scan_code, KEYEVENTF_SCANCODE | ext_flag)
+                    inp_up = _key_input(0, scan_code, KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP | ext_flag)
+                else:
+                    inp_down = _key_input(vk_code, 0, 0)
+                    inp_up = _key_input(vk_code, 0, KEYEVENTF_KEYUP)
                 try:
                     self._send_inputs([inp_down])
                     self._sleep(hold_time_s)
@@ -646,8 +715,27 @@ class ActionExecutor:
             end_x, end_y = int(end_x), int(end_y)
 
             h = self.get_game_hwnd(hwnd)
+            if not self.dry_run and self.require_foreground and (h is not None or is_capture_coords):
+                if not self.ensure_foreground_focus(hwnd=h):
+                    now = time.monotonic()
+                    if now - self._last_fg_warn_ts >= 3.0:
+                        self._last_fg_warn_ts = now
+                        logger.info("【前台守护】当前最上方窗口不是《崩坏：星穹铁道》，已跳过拖拽操作。")
+                    rec = {
+                        "action_id": ActionID.ACTION_0_DRAG,
+                        "action": "DRAG",
+                        "start": (start_x, start_y),
+                        "end": (end_x, end_y),
+                        "duration": duration,
+                        "steps": steps,
+                        "timestamp": time.time(),
+                        "skipped": True,
+                        "reason": "foreground_mismatch",
+                    }
+                    self.action_history.append(rec)
+                    return rec
+
             if is_capture_coords and h:
-                self.focus_window(h)
                 start_x, start_y = CoordinateTransformer.capture_to_screen(h, start_x, start_y, cap_w=cap_w, cap_h=cap_h)
                 end_x, end_y = CoordinateTransformer.capture_to_screen(h, end_x, end_y, cap_w=cap_w, cap_h=cap_h)
 
@@ -669,27 +757,32 @@ class ActionExecutor:
             if not self.dry_run:
                 self._check_abort()
                 screen_metrics = self._get_screen_metrics()
+                if getattr(GLOBAL_SETTINGS.mouse, "wind_mouse_enabled", True):
+                    path = AdaptiveWindMouse.generate_path(start_x, start_y, end_x, end_y)
+                else:
+                    path = self.generate_bezier_trajectory(start_x, start_y, end_x, end_y, steps=steps)
+
+                # 按实际生成的曲线轨迹外接矩形计算 ClipCursor 范围，避免弯弧轨迹被直线包围盒裁切
+                all_xs = [start_x, end_x] + [int(p[0]) for p in path]
+                all_ys = [start_y, end_y] + [int(p[1]) for p in path]
                 drag_box = (
-                    min(start_x, end_x) - clip_margin,
-                    min(start_y, end_y) - clip_margin,
-                    max(start_x, end_x) + clip_margin,
-                    max(start_y, end_y) + clip_margin,
+                    min(all_xs) - clip_margin,
+                    min(all_ys) - clip_margin,
+                    max(all_xs) + clip_margin,
+                    max(all_ys) + clip_margin,
                 )
                 exc_occurred = True
+                fg_lost_mid_drag = False
                 with self.cursor_clip_guard(box=drag_box):
                     sn_x, sn_y = self._to_normalized_coords(start_x, start_y, metrics=screen_metrics)
                     en_x, en_y = self._to_normalized_coords(end_x, end_y, metrics=screen_metrics)
-                    if getattr(GLOBAL_SETTINGS.mouse, "wind_mouse_enabled", True):
-                        path = AdaptiveWindMouse.generate_path(start_x, start_y, end_x, end_y)
-                    else:
-                        path = self.generate_bezier_trajectory(start_x, start_y, end_x, end_y, steps=steps)
                     interval = duration / max(len(path), 1)
                     last_nx, last_ny = sn_x, sn_y
 
                     try:
                         self._send_inputs([_mouse_input(sn_x, sn_y, MOUSEEVENTF_MOVE | flags_base)])
                         self._sleep(0.05)
-                        self._send_inputs([_mouse_input(sn_x, sn_y, MOUSEEVENTF_LEFTDOWN | flags_base)])
+                        self._send_inputs([_mouse_input(sn_x, sn_y, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTDOWN | flags_base)])
                         self._sleep(0.03)
 
                         dir_x = 1 if end_x >= start_x else -1
@@ -701,21 +794,28 @@ class ActionExecutor:
 
                         for cur_x, cur_y in path:
                             self._check_abort()
+                            if self.require_foreground and h is not None and not self.ensure_foreground_focus(hwnd=h):
+                                fg_lost_mid_drag = True
+                                break
                             last_nx, last_ny = self._to_normalized_coords(cur_x, cur_y, metrics=screen_metrics)
                             self._send_inputs([_mouse_input(last_nx, last_ny, MOUSEEVENTF_MOVE | flags_base)])
                             self._sleep(interval)
 
-                        self._send_inputs([_mouse_input(en_x, en_y, MOUSEEVENTF_MOVE | flags_base)])
-                        last_nx, last_ny = en_x, en_y
-                        self._sleep(0.12)
-                        exc_occurred = False
+                        if not fg_lost_mid_drag:
+                            self._send_inputs([_mouse_input(en_x, en_y, MOUSEEVENTF_MOVE | flags_base)])
+                            last_nx, last_ny = en_x, en_y
+                            self._sleep(0.12)
+                            exc_occurred = False
                     finally:
                         release_nx, release_ny = (last_nx, last_ny) if exc_occurred else (en_x, en_y)
-                        self._send_inputs([_mouse_input(release_nx, release_ny, MOUSEEVENTF_LEFTUP | flags_base)])
+                        self._send_inputs([_mouse_input(release_nx, release_ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTUP | flags_base)])
                         if not exc_occurred:
                             self._sleep(0.15)
 
-                if not exc_occurred:
+                if fg_lost_mid_drag:
+                    record["skipped"] = True
+                    record["reason"] = "foreground_mismatch"
+                elif not exc_occurred:
                     self.park_cursor_safely(hwnd=h)
                 self._check_abort()
 

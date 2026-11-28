@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "pitch_px": 21,
+  "pitch_over_height": 1.05,
+  "templates": {
+    "1": {
+      "file": "star_1.png",
+      "width": 19,
+      "height": 20
+    },
+    "2": {
+      "file": "star_2.png",
+      "width": 41,
+      "height": 20
+    },
+    "3": {
+      "file": "star_3.png",
+      "width": 61,
+      "height": 20
+    },
+    "4": {
+      "file": "star_4.png",
+      "width": 83,
+      "height": 20
+    }
+  },
+  "roi_band": {
+    "y_min_ratio": 0.68,
+    "y_max_ratio": 0.96,
+    "x_min_ratio": 0.04,
+    "x_max_ratio": 0.96,
+    "expected_star_height_ratio": 0.145
+  }
+}

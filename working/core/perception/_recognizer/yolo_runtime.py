@@ -121,20 +121,48 @@ class YoloRuntime:
 
     @classmethod
     def init_model(cls, owner: Any) -> None:
-        try:
-            from ultralytics import YOLO
-        except ImportError as exc:
-            raise RuntimeError(f"未能导入 ultralytics: {exc}") from exc
-
         onnx_weights = owner.yolo_weights.with_suffix(".onnx")
         prefer_onnx = cls.resolve_prefer_onnx(owner)
-        if str(owner.device).lower() == "cpu" and onnx_weights.exists() and prefer_onnx:
+        dev_low = str(owner.device).lower()
+
+        # 通用高速直连 ORT 通道：CPU / DirectML / OpenVINO 直接绕过 ultralytics 封装；
+        # 若显式要求 CUDA 且 ORT CUDA 运行库真实可用时才走 ORT，否则保留 PyTorch CUDA 独显直推
+        want_ort_on_gpu = False
+        if prefer_onnx and dev_low.startswith("cuda"):
             try:
-                owner.yolo_model = YOLO(str(onnx_weights))
+                from core.infra.ort_providers import select_ort_providers
+                provs = select_ort_providers(dev_low)
+                want_ort_on_gpu = any(
+                    (p in ("CUDAExecutionProvider", "DmlExecutionProvider"))
+                    for p in provs
+                )
+            except Exception:
+                want_ort_on_gpu = False
+        use_direct_ort = onnx_weights.exists() and (
+            dev_low in ("cpu", "dml", "directml", "openvino") or want_ort_on_gpu
+        )
+        if use_direct_ort:
+            try:
+                from core.perception._recognizer.direct_onnx_yolo import DirectOnnxYoloRunner
+
+                yolo_imgsz = getattr(owner, "yolo_imgsz", None)
+                eff_imgsz = int(yolo_imgsz) if (yolo_imgsz is not None and int(yolo_imgsz) >= 320) else 800
+                owner.yolo_model = DirectOnnxYoloRunner(
+                    onnx_weights,
+                    device=owner.device,
+                    cpu_threads=getattr(owner, "cpu_threads", None),
+                    imgsz=eff_imgsz,
+                    class_names=CLASS_NAMES,
+                )
                 owner._yolo_loaded_from_weights = True
                 return
             except Exception as exc:
-                logger.warning(f"CPU 优先加载 ONNX YOLO 模型失败，回退默认权重链路: {exc}")
+                logger.warning(f"DirectOnnxYoloRunner 加载失败，回退 ultralytics 链路: {exc}")
+
+        try:
+            from ultralytics import YOLO
+        except ImportError as exc:
+            raise RuntimeError(f"未能导入 ultralytics 且 DirectOnnxYoloRunner 不可用: {exc}") from exc
 
         candidates = (owner.yolo_weights, onnx_weights) if prefer_onnx else (owner.yolo_weights,)
         for p in candidates:
@@ -147,8 +175,11 @@ class YoloRuntime:
     @classmethod
     def switch_device(cls, owner: Any, device: str, cpu_threads: int = 4) -> None:
         dev_str = str(device or "cpu").strip()
-        if dev_str.lower().startswith("cuda"):
+        dev_low = dev_str.lower()
+        if dev_low.startswith("cuda"):
             target_device = (dev_str if ":" in dev_str else "cuda:0") if cls.has_cuda() else "cpu"
+        elif dev_low in ("dml", "directml", "openvino"):
+            target_device = dev_low
         else:
             target_device = "cpu"
 
@@ -159,8 +190,12 @@ class YoloRuntime:
         if (
             getattr(owner, "_yolo_loaded_from_weights", False)
             and prev_device != target_device
-            and cls.resolve_prefer_onnx(owner)
             and owner.yolo_weights.with_suffix(".onnx").exists()
+            and (
+                cls.resolve_prefer_onnx(owner)
+                or target_device in ("cpu", "dml", "directml", "openvino")
+                or str(prev_device).lower() in ("cpu", "dml", "directml", "openvino")
+            )
         ):
             cls.init_model(owner)
 
@@ -193,6 +228,19 @@ class YoloRuntime:
     @classmethod
     def iter_yolo_boxes(cls, owner: Any, frame: np.ndarray, h: int, w: int) -> Iterator[Tuple[int, float, Tuple[int, int, int, int], str]]:
         """唯一的 YOLO 取框逻辑：recognize() 与 count_detections() 共用，保证框集合完全一致"""
+        # 快速直通通道：DirectOnnxYoloRunner（纯 ONNX Runtime，无 PyTorch/Ultralytics 包装开销）
+        detect_fn = getattr(owner.yolo_model, "detect_boxes", None)
+        if callable(detect_fn):
+            for item in detect_fn(
+                frame,
+                conf_thresh=owner.conf_thresh,
+                btn_battle_conf=owner.btn_battle_conf,
+                iou_thresh=owner.iou_thresh,
+                imgsz=getattr(owner, "yolo_imgsz", None),
+            ):
+                yield item
+            return
+
         infer_conf = min(owner.conf_thresh, owner.btn_battle_conf)
         infer_kwargs: Dict[str, Any] = {
             "conf": infer_conf,
@@ -290,6 +338,18 @@ class YoloRuntime:
                 return True
             owner._last_frame_gray_thumb = gray.copy() if not gray.flags["OWNDATA"] else gray
             return False
+
+    @classmethod
+    def invalidate_static_frame_cache(cls, owner: Any) -> None:
+        """Invalidate cached gray thumb after any simulated input so next frame always refreshes."""
+        if owner is None:
+            return
+        lock = owner._get_cache_lock() if hasattr(owner, "_get_cache_lock") else None
+        if lock is not None:
+            with lock:
+                owner._last_frame_gray_thumb = None
+        else:
+            setattr(owner, "_last_frame_gray_thumb", None)
 
     @staticmethod
     def capture_frame(

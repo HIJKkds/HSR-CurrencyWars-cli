@@ -18,7 +18,7 @@ from core.settings import GLOBAL_SETTINGS
 
 logger = logging.getLogger("LiveGameRecognizer")
 
-_RE_POPULATION_SLASH = re.compile(r"(\d+)\s*/\s*(\d+)")
+_RE_POPULATION_SLASH = re.compile(r"([0-9OoSsB]{1,2})\s*[/\\／|Il!]\s*([0-9OoSsB]{1,2})")
 _RE_DIGITS = re.compile(r"\d+")
 _RE_NUMERIC_TOKEN = re.compile(r"^(?=.*\d)[0-9OoIl|!SsB]+$")
 _RE_NUMERIC_SINGLE_CONFUSION = re.compile(r"^[0-9OoIl|!SsB]$")
@@ -61,21 +61,56 @@ def _is_single_line_flat_box(box: Sequence[float]) -> bool:
     return bh <= 64.0 and (bh / bw) < 0.35
 
 
+def _crop_sub_box(box: Sequence[float], rx1: float, ry1: float, rx2: float, ry2: float) -> List[int]:
+    x1, y1, x2, y2 = float(box[0]), float(box[1]), float(box[2]), float(box[3])
+    bw, bh = max(1.0, x2 - x1), max(1.0, y2 - y1)
+    return [
+        int(round(x1 + bw * rx1)),
+        int(round(y1 + bh * ry1)),
+        int(round(x1 + bw * rx2)),
+        int(round(y1 + bh * ry2)),
+    ]
+
+
+def _select_hud_single_line_box(cname: str, box: Sequence[float]) -> List[int]:
+    """针对高耸多行 HUD 框裁剪出精确单行数值子带，让 Det-skip CRNN 直通命中（提速 25~40x）。"""
+    if not box or len(box) < 4:
+        return [0, 0, 0, 0]
+    x1, y1, x2, y2 = [int(round(float(v))) for v in box[:4]]
+    bw = max(1.0, float(x2 - x1))
+    bh = max(1.0, float(y2 - y1))
+    aspect = bh / bw
+    if cname == "num_gold" and aspect >= 0.85:
+        # 商店折叠金币按钮：中段 (y∈[0.34,0.72], x∈[0.30,0.98]) 为单行大号金币数字
+        return _crop_sub_box(box, 0.30, 0.34, 0.98, 0.72)
+    if cname == "num_stage" and aspect >= 0.45:
+        # 阶段栏两行（上行「备战阶段」，下行「1-7」）：裁下半单行
+        return _crop_sub_box(box, 0.05, 0.45, 0.95, 0.98)
+    if cname == "num_hp" and aspect >= 0.55:
+        # 血量栏（上心形图标，下两位血量数字）：裁下半单行避开心形干扰
+        return _crop_sub_box(box, 0.05, 0.48, 0.95, 0.98)
+    return [x1, y1, x2, y2]
+
+
 def parse_population_text(pop_text: str) -> Tuple[Optional[int], Optional[int]]:
     """
-    安全解析人口文本 (如 '2/4', '10/10')，防范 OCR 漏识别斜杠 '/' 变成 '24' 导致
-    current_pop 被误判为 24 从而误触发满人口售卖角色 Bug。
+    安全解析人口文本 (如 '2/4', '10/10', '3|4', '3l4')，防范 OCR 将斜杠 '/' 误识为
+    '|'/'l'/'I'/'1' 或漏识别斜杠变成 '24'/'214' 导致人口识别失败或误判。
     """
     if not pop_text:
         return None, None
     clean = str(pop_text).strip()
     m_slash = _RE_POPULATION_SLASH.search(clean)
     if m_slash:
-        c_pop, m_pop = int(m_slash.group(1)), int(m_slash.group(2))
-        if 0 <= c_pop <= 12 and 1 <= m_pop <= 12 and c_pop <= m_pop:
-            return c_pop, m_pop
+        left_s = m_slash.group(1).translate(_OCR_CONFUSION_TRANS)
+        right_s = m_slash.group(2).translate(_OCR_CONFUSION_TRANS)
+        if left_s.isdigit() and right_s.isdigit():
+            c_pop, m_pop = int(left_s), int(right_s)
+            if 0 <= c_pop <= 12 and 1 <= m_pop <= 12 and c_pop <= m_pop:
+                return c_pop, m_pop
 
-    digits = _RE_DIGITS.findall(clean)
+    cleaned_num = _clean_numeric_tokens(clean)
+    digits = _RE_DIGITS.findall(cleaned_num)
     if len(digits) >= 2:
         c_pop, m_pop = int(digits[0]), int(digits[1])
         if 0 <= c_pop <= 12 and 1 <= m_pop <= 12 and c_pop <= m_pop:
@@ -85,9 +120,15 @@ def parse_population_text(pop_text: str) -> Tuple[Optional[int], Optional[int]]:
         s = digits[0]
         if len(s) == 2 and 0 <= int(s[0]) <= int(s[1]) and 1 <= int(s[1]) <= 9:
             return int(s[0]), int(s[1])
-        if len(s) == 3 and s.endswith("10") and 0 <= int(s[0]) <= 10:
-            return int(s[0]), 10
+        if len(s) == 3:
+            if s.endswith("10") and 0 <= int(s[0]) <= 10:
+                return int(s[0]), 10
+            # 斜杠 '/' 被误识为 '1'，例如 "2/4" -> "214", "3/5" -> "315"
+            if s[1] == "1" and 0 <= int(s[0]) <= int(s[2]) and 1 <= int(s[2]) <= 9:
+                return int(s[0]), int(s[2])
         if s == "1010":
+            return 10, 10
+        if s == "10110":
             return 10, 10
 
     return None, None
@@ -325,11 +366,12 @@ class SlotOcrPipeline:
                 for idx_d, det in enumerate(detections):
                     cname_d = det["class_name"]
                     is_batch_target = (
-                        cname_d in ("num_pop", "btn_battle", "num_stage")
+                        cname_d in ("num_gold", "num_hp", "num_pop", "btn_battle", "num_stage")
                         or (cname_d == "slot_special_shop" and _is_single_line_flat_box(det["box"]))
                     )
                     if is_batch_target:
-                        computed = cls.compute_ocr_cache_key(frame, det["box"], "text", det_skip, clean_conf)
+                        eff_box = _select_hud_single_line_box(cname_d, det["box"])
+                        computed = cls.compute_ocr_cache_key(frame, eff_box, "text", det_skip, clean_conf)
                         if computed is None:
                             text_roi_pairs[idx_d] = ("", 0.0)
                             continue
@@ -340,7 +382,7 @@ class SlotOcrPipeline:
                         else:
                             missed_entries.append((idx_d, cname_d, box_i, cache_key))
 
-            if len(missed_entries) > 1:
+            if len(missed_entries) >= 1:
                 missed_boxes = [m[2] for m in missed_entries]
                 try:
                     try:
@@ -360,8 +402,8 @@ class SlotOcrPipeline:
                             memo = cls._ensure_ocr_memo_locked(owner)
                             for (idx_d, cname_d, _, cache_key), pair in zip(missed_entries, batch_pairs):
                                 raw_s = str(pair[0])
-                                if clean_conf and cname_d in ("num_pop", "num_stage", "slot_special_shop"):
-                                    raw_s = _clean_numeric_tokens(raw_s)
+                                if clean_conf and cname_d in ("num_gold", "num_hp", "num_stage", "slot_special_shop"):
+                                    raw_s = _clean_numeric_tokens(raw_s, allow_single_alpha=(cname_d in ("num_gold", "num_hp")))
                                 res_pair = (raw_s, float(pair[1]))
                                 text_roi_pairs[idx_d] = res_pair
                                 memo[cache_key] = res_pair
@@ -371,12 +413,28 @@ class SlotOcrPipeline:
                 except Exception:
                     pass
 
+        fh_frame, fw_frame = frame.shape[:2]
+        has_prep_board_hud = any(
+            d.get("class_name") in ("slot_front", "slot_bench", "btn_refresh", "btn_buy_exp")
+            for d in detections
+        )
+        shop_det_count = sum(1 for d in detections if d.get("class_name") == "slot_shop")
+
         partner_texts: List[str] = []
         special_shop_texts: List[str] = []
         for idx_d, det in enumerate(detections):
             cname = det["class_name"]
             if cname == "num_gold":
-                gold_val = cls.ocr_roi_cached(owner, frame, det["box"], mode="gold")
+                gold_val = None
+                if idx_d in text_roi_pairs:
+                    g_txt, g_sc = text_roi_pairs[idx_d]
+                    g_nums = _RE_DIGITS.findall(str(g_txt or ""))
+                    if g_nums and g_sc >= 0.50:
+                        cand_g = int(g_nums[0])
+                        if 0 <= cand_g <= 999:
+                            gold_val = cand_g
+                if gold_val is None:
+                    gold_val = cls.ocr_roi_cached(owner, frame, det["box"], mode="gold")
                 det["extracted_value"] = gold_val
                 raw_gold_text = str(gold_val) if gold_val is not None else ""
                 det["ocr"] = {
@@ -396,11 +454,30 @@ class SlotOcrPipeline:
                     if idx_d in text_roi_pairs
                     else cls.ocr_roi_cached(owner, frame, det["box"], mode="text")
                 )
+                current_pop, max_pop = parse_population_text(pop_text)
+                if (current_pop is None or max_pop is None) and det_skip:
+                    # Det-skip 未解出合法人口时回退至 DBNet 检测 + 稍扩边重试，杜绝人口漏检
+                    fb_text, fb_score = cls.ocr_roi_cached(
+                        owner, frame, det["box"], mode="text", det_skip_override=False
+                    )
+                    fb_cur, fb_max = parse_population_text(fb_text)
+                    if fb_cur is not None and fb_max is not None:
+                        pop_text, pop_score = fb_text, fb_score
+                        current_pop, max_pop = fb_cur, fb_max
+                    elif det.get("box") and len(det["box"]) >= 4:
+                        bx1, by1, bx2, by2 = det["box"][:4]
+                        pad_box = [bx1 - 6, by1 - 4, bx2 + 6, by2 + 4]
+                        pad_text, pad_score = cls.ocr_roi_cached(
+                            owner, frame, pad_box, mode="text", det_skip_override=False
+                        )
+                        pad_cur, pad_max = parse_population_text(pad_text)
+                        if pad_cur is not None and pad_max is not None:
+                            pop_text, pop_score = pad_text, pad_score
+                            current_pop, max_pop = pad_cur, pad_max
                 det["ocr"] = {
                     "raw_text": pop_text,
                     "decision": parse_ocr_decision("num_pop", pop_text),
                 }
-                current_pop, max_pop = parse_population_text(pop_text)
                 pop_tuple = (current_pop, max_pop)
                 det["text"] = pop_text
                 det["text_score"] = pop_score
@@ -435,17 +512,40 @@ class SlotOcrPipeline:
                     "score": btn_score,
                 })
             elif cname == "num_hp":
-                hp_val = cls.ocr_roi_cached(owner, frame, det["box"], mode="number")
-                if hp_val is None and det_skip:
-                    hp_val = cls.ocr_roi_cached(owner, frame, det["box"], mode="number", det_skip_override=False)
+                box = det["box"]
+                fh, fw = frame.shape[:2]
+                bw_hp = max(1.0, float(box[2]) - float(box[0]))
+                bh_hp = max(1.0, float(box[3]) - float(box[1]))
+                cx_hp = (float(box[0]) + float(box[2])) * 0.5
+                cy_hp = (float(box[1]) + float(box[3])) * 0.5
+                # 几何防误检：真实血量栏固定在 16:9 画面右上角（远离左上角 stage 栏），偏离过远直接拒收
+                in_hp_hud = (fw <= 0 or fh <= 0) or (cx_hp >= fw * 0.55 and cy_hp <= fh * 0.28)
+                hp_val = None
+                hp_conf = 0.0
+                if in_hp_hud:
+                    if idx_d in text_roi_pairs:
+                        hp_txt_b, hp_conf = text_roi_pairs[idx_d]
+                        hp_nums = _RE_DIGITS.findall(str(hp_txt_b or ""))
+                        if hp_nums:
+                            hp_val = int(hp_nums[0])
+                    # 仅当子带批量 CRNN 未读出或读出低置信度个位数 (<10 且 conf<0.75) 时才回退 DBNet 复核
+                    if hp_val is None or (isinstance(hp_val, int) and hp_val < 10 and hp_conf < 0.75):
+                        hp_sub = _select_hud_single_line_box("num_hp", box)
+                        hp_det = cls.ocr_roi_cached(owner, frame, hp_sub, mode="number", det_skip_override=False)
+                        if hp_det is None:
+                            hp_det = cls.ocr_roi_cached(owner, frame, box, mode="number", det_skip_override=False)
+                        if hp_det is not None:
+                            hp_val = hp_det
                 if hp_val is not None:
                     try:
                         hp_int = int(hp_val)
-                        if not (0 <= hp_int <= 999):
+                        if not (0 <= hp_int <= 200):
                             hp_int = None
                     except (TypeError, ValueError):
                         hp_int = None
                 else:
+                    hp_int = None
+                if not in_hp_hud:
                     hp_int = None
                 det["extracted_value"] = hp_int
                 raw_hp_text = str(hp_int) if hp_int is not None else ""
@@ -459,7 +559,7 @@ class SlotOcrPipeline:
                     extra_updates["hp"] = hp_int
                 ocr_results.append({
                     "class_name": "num_hp",
-                    "box": det["box"],
+                    "box": box,
                     "text": raw_hp_text,
                     "value": hp_int,
                 })
@@ -503,10 +603,24 @@ class SlotOcrPipeline:
                     "stage_code": stage_code,
                 })
             elif cname == "slot_partner":
-                use_det_skip = det_skip if _is_single_line_flat_box(det["box"]) else False
-                partner_text, partner_score = cls.ocr_roi_cached(
-                    owner, frame, det["box"], mode="text", det_skip_override=use_det_skip
+                pb = det["box"]
+                pbw = max(1.0, float(pb[2]) - float(pb[0])) if len(pb) >= 4 else 0.0
+                pbh = max(1.0, float(pb[3]) - float(pb[1])) if len(pb) >= 4 else 0.0
+                # 备战画面左上角的小方头像框（无文字，仅图标）跳过 300~460ms CPU DBNet，仅在开局/茶歇等大横幅伙伴框执行 OCR
+                is_tiny_prep_avatar = (
+                    has_prep_board_hud
+                    and fw_frame > 0
+                    and fh_frame > 0
+                    and pbw < fw_frame * 0.10
+                    and pbh < fh_frame * 0.14
                 )
+                if is_tiny_prep_avatar:
+                    partner_text, partner_score = "", 0.0
+                else:
+                    use_det_skip = det_skip if _is_single_line_flat_box(pb) else False
+                    partner_text, partner_score = cls.ocr_roi_cached(
+                        owner, frame, pb, mode="text", det_skip_override=use_det_skip
+                    )
                 clean_partner_text = str(partner_text or "").strip()
                 det["text"] = clean_partner_text
                 det["ocr_text"] = clean_partner_text
@@ -525,18 +639,33 @@ class SlotOcrPipeline:
                     "score": partner_score,
                 })
             elif cname == "slot_special_shop":
-                is_flat_sp = _is_single_line_flat_box(det["box"])
-                sp_text, sp_score = (
-                    text_roi_pairs[idx_d]
-                    if idx_d in text_roi_pairs
-                    else cls.ocr_roi_cached(
-                        owner,
-                        frame,
-                        det["box"],
-                        mode="text",
-                        det_skip_override=(det_skip if is_flat_sp else False),
+                sb = det["box"]
+                sbw = max(1.0, float(sb[2]) - float(sb[0])) if len(sb) >= 4 else 0.0
+                sbh = max(1.0, float(sb[3]) - float(sb[1])) if len(sb) >= 4 else 0.0
+                # 备战界面偶发的小图标误检框（无弹窗卡片）跳过 DBNet，避免白耗 200ms CPU
+                if has_prep_board_hud and shop_det_count < 2 and max(sbw, sbh) < 95.0:
+                    sp_text, sp_score = "", 0.0
+                else:
+                    is_flat_sp = _is_single_line_flat_box(sb)
+                    sp_text, sp_score = (
+                        text_roi_pairs[idx_d]
+                        if idx_d in text_roi_pairs
+                        else cls.ocr_roi_cached(
+                            owner,
+                            frame,
+                            sb,
+                            mode="text",
+                            det_skip_override=(det_skip if is_flat_sp else False),
+                        )
                     )
-                )
+                    if not str(sp_text or "").strip() and is_flat_sp and idx_d in text_roi_pairs:
+                        sp_text, sp_score = cls.ocr_roi_cached(
+                            owner,
+                            frame,
+                            sb,
+                            mode="text",
+                            det_skip_override=False,
+                        )
                 clean_sp_text = (
                     _clean_numeric_tokens(str(sp_text or "")) if clean_conf else str(sp_text or "")
                 ).strip()

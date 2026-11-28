@@ -90,12 +90,18 @@ class LiveGameRecognizer:
             None if btn_battle_conf is None else float(btn_battle_conf)
         )
         self.iou_thresh = float(iou_thresh)
+        self.device = self._resolve_device_str(device)
         self._explicit_backbone_type: Optional[str] = (
             None if backbone_type is None else str(backbone_type)
         )
-        self.backbone_type = self._resolve_backbone_name(
-            self._explicit_backbone_type or getattr(GLOBAL_SETTINGS.deep_metric, "backbone", "dinov2")
-        )
+        raw_backbone = self._explicit_backbone_type or getattr(GLOBAL_SETTINGS.deep_metric, "backbone", "dinov2")
+        # 通用跨硬件提速路由：未显式指定 backbone 且在纯 CPU / DirectML / OpenVINO 上运行时，
+        # 若存在蒸馏轻量 ONNX（metric_mobilenetv3.onnx），自动选用 mobilenet_v3，避免 CPU 跑 ViT 耗时 >3s
+        if self._explicit_backbone_type is None and str(self.device).lower() in ("cpu", "dml", "directml", "openvino"):
+            mn_onnx = self.gallery_dir.parent / "models" / "metric_mobilenetv3.onnx"
+            if mn_onnx.exists():
+                raw_backbone = "mobilenet_v3"
+        self.backbone_type = self._resolve_backbone_name(raw_backbone)
         self.output_base = Path(output_base) if output_base else get_captures_dir()
         self.history_sample_rate = float(history_sample_rate)
         self.enable_metric = bool(enable_metric)
@@ -107,8 +113,6 @@ class LiveGameRecognizer:
         vision_cfg = getattr(GLOBAL_SETTINGS, "vision", None)
         dm_cfg = getattr(GLOBAL_SETTINGS, "deep_metric", None)
         det_cfg = getattr(GLOBAL_SETTINGS, "detection_loss", None)
-
-        self.device = self._resolve_device_str(device)
         raw_threads = (
             cpu_threads
             if cpu_threads is not None
@@ -329,19 +333,50 @@ class LiveGameRecognizer:
         season_mgr = get_season_manager()
         extra_info: Dict[str, Any] = {}
 
-        t_metric_start = time.perf_counter()
-        _metric_applied, metric_extra = SlotMetricMatcher.run_metric_stage(
-            self, frame, detections, run_metric=run_metric, season_mgr=season_mgr
-        )
-        metric_ms = max(0.0, (time.perf_counter() - t_metric_start) * 1000.0)
-        extra_info.update(metric_extra)
-
-        t_ocr_start = time.perf_counter()
         ocr_results: List[Dict[str, Any]] = []
-        if run_ocr and getattr(self, "ocr_engine", None) is not None:
-            ocr_results, ocr_extra = SlotOcrPipeline.run_ocr_stage(self, frame, detections)
+        can_run_ocr = bool(run_ocr and getattr(self, "ocr_engine", None) is not None)
+        can_run_metric = bool(run_metric and getattr(self, "metric_engine", None) is not None)
+
+        if can_run_metric and can_run_ocr:
+            # GPU DeepMetric 与 CPU RapidOCR 作用于完全不相交的检测框集合，双线程并行重叠耗时！
+            from concurrent.futures import ThreadPoolExecutor
+
+            pool = getattr(self, "_parallel_stage_pool", None)
+            if pool is None:
+                pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="RecStage")
+                self._parallel_stage_pool = pool
+
+            def _timed_metric() -> Tuple[bool, Dict[str, Any], float]:
+                ts = time.perf_counter()
+                applied, m_ext = SlotMetricMatcher.run_metric_stage(
+                    self, frame, detections, run_metric=True, season_mgr=season_mgr
+                )
+                return applied, m_ext, max(0.0, (time.perf_counter() - ts) * 1000.0)
+
+            def _timed_ocr() -> Tuple[List[Dict[str, Any]], Dict[str, Any], float]:
+                ts = time.perf_counter()
+                o_res, o_ext = SlotOcrPipeline.run_ocr_stage(self, frame, detections)
+                return o_res, o_ext, max(0.0, (time.perf_counter() - ts) * 1000.0)
+
+            fut_m = pool.submit(_timed_metric)
+            fut_o = pool.submit(_timed_ocr)
+            _metric_applied, metric_extra, metric_ms = fut_m.result()
+            ocr_results, ocr_extra, ocr_ms = fut_o.result()
+            extra_info.update(metric_extra)
             extra_info.update(ocr_extra)
-        ocr_ms = max(0.0, (time.perf_counter() - t_ocr_start) * 1000.0)
+        else:
+            t_metric_start = time.perf_counter()
+            _metric_applied, metric_extra = SlotMetricMatcher.run_metric_stage(
+                self, frame, detections, run_metric=run_metric, season_mgr=season_mgr
+            )
+            metric_ms = max(0.0, (time.perf_counter() - t_metric_start) * 1000.0)
+            extra_info.update(metric_extra)
+
+            t_ocr_start = time.perf_counter()
+            if can_run_ocr:
+                ocr_results, ocr_extra = SlotOcrPipeline.run_ocr_stage(self, frame, detections)
+                extra_info.update(ocr_extra)
+            ocr_ms = max(0.0, (time.perf_counter() - t_ocr_start) * 1000.0)
 
         timing_ms = {
             "yolo_ms": round(yolo_ms, 3),
