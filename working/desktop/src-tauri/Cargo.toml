@@ -16,3 +16,7 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[features]
+# 生产发行版通过 `tauri build` 或 `--features custom-protocol` 嵌入 ../dist 静态资源，彻底脱离 127.0.0.1:1420 Vite 开发服务器
+custom-protocol = ["tauri/custom-protocol"]

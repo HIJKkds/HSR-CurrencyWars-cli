@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>特殊规则自然语言工作台 · 货币战争</title>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --panel: #131722;
+      --card: #181d2a;
+      --card-elev: #1e2536;
+      --border: #262c3d;
+      --text: #e2e8f0;
+      --muted: #8e9bb0;
+      --primary: #38bdf8;
+      --accent: #a855f7;
+      --pending: #f59e0b;
+      --applied: #22c55e;
+      --ignored: #64748b;
+      --danger: #ef4444;
+      --prismatic: #c084fc;
+      --gold: #fbbf24;
+      --silver: #cbd5e1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    header {
+      background: rgba(19, 23, 34, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: 14px 24px;
+    }
+    .header-top {
+      max-width: 1680px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .title-group h1 { font-size: 20px; font-weight: 700; color: #fff; }
+    .title-group p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .nav-link {
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      background: var(--card);
+      transition: all 0.15s ease;
+    }
+    .nav-link:hover { color: #fff; border-color: var(--primary); }
+    .nav-link.active {
+      color: #0b0d13;
+      background: var(--primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button {
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #0b0d13; border-color: var(--primary); font-weight: 600; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-accent { background: rgba(168, 85, 247, 0.18); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.55); font-weight: 600; }
+    .btn-accent:hover { background: rgba(168, 85, 247, 0.3); }
+    .btn-danger-ghost { background: transparent; color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); padding: 4px 10px; font-size: 12px; }
+    .btn-danger-ghost:hover { background: rgba(239, 68, 68, 0.14); border-color: var(--danger); }
+    .dirty-pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--pending);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      display: none;
+    }
+    .dirty-pill.show { display: inline-flex; }
+    .autosave-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+      user-select: none;
+    }
+    .autosave-toggle input { accent-color: var(--primary); }
+
+    main { max-width: 1680px; margin: 0 auto; padding: 20px 24px 64px; }
+
+    /* 统计栏 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .stat-card:hover { transform: translateY(-1px); border-color: var(--primary); }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 24px; font-weight: 700; margin-top: 3px; }
+
+    /* 五大类 Tab */
+    .tabs-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .tab-btn:hover { color: #fff; border-color: var(--primary); }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.28);
+    }
+    .tab-count {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text);
+    }
+    .tab-pending {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+    }
+
+    /* 筛选栏 & 快捷短语栏 */
+    .filter-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .filter-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .filter-left {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input[type="text"], select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    .chip-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .filter-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .filter-chip.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .quick-phrases {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.18);
+    }
+    .quick-label { font-size: 12px; color: var(--muted); margin-right: 4px; }
+    .phrase-chip {
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #bae6fd;
+    }
+    .phrase-chip:hover { background: rgba(56, 189, 248, 0.2); }
+
+    /* 卡片列表 */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 520px) {
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+    .rule-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .rule-card:hover { border-color: #3a4460; }
+    .rule-card.rarity-prismatic { border-top-color: var(--prismatic); }
+    .rule-card.rarity-gold { border-top-color: var(--gold); }
+    .rule-card.rarity-silver { border-top-color: var(--silver); }
+    .rule-card.has-note-pending {
+      border-color: rgba(245, 158, 11, 0.55);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2);
+    }
+    .rule-card.has-note-applied {
+      border-color: rgba(34, 197, 94, 0.45);
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-title { font-size: 15.5px; font-weight: 700; color: #fff; }
+    .card-id { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+    .badges { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+    .badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .b-prismatic { background: rgba(192, 132, 252, 0.16); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.4); }
+    .b-gold { background: rgba(251, 191, 36, 0.15); color: #fde68a; border-color: rgba(251, 191, 36, 0.4); }
+    .b-silver { background: rgba(203, 213, 225, 0.14); color: #e2e8f0; border-color: rgba(203, 213, 225, 0.35); }
+    .b-sys-yes { background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.35); }
+    .b-sys-no { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .b-plane { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.3); }
+    .b-pending { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+    .b-applied { background: rgba(34, 197, 94, 0.2); color: #86efac; border-color: rgba(34, 197, 94, 0.45); }
+    .b-ignored { background: rgba(100, 116, 139, 0.2); color: #cbd5e1; border-color: rgba(100, 116, 139, 0.4); }
+
+    .official-desc {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      background: rgba(11, 13, 19, 0.55);
+      border: 1px solid rgba(38, 44, 61, 0.8);
+      border-radius: 7px;
+      padding: 8px 10px;
+      white-space: pre-wrap;
+    }
+
+    .sys-rule-box {
+      font-size: 12px;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px dashed rgba(56, 189, 248, 0.26);
+      border-radius: 7px;
+      padding: 7px 10px;
+    }
+    .sys-rule-box summary {
+      cursor: pointer;
+      color: #7dd3fc;
+      font-weight: 600;
+      user-select: none;
+    }
+    .sys-rule-notes { margin-top: 5px; color: #cbd5e1; }
+    .sys-rule-pre {
+      margin-top: 6px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: #090b10;
+      color: #a5b4fc;
+      font-size: 11.5px;
+      font-family: ui-monospace, Consolas, monospace;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .nl-box { display: flex; flex-direction: column; gap: 6px; }
+    .nl-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #93c5fd;
+      font-weight: 600;
+    }
+    .nl-textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      line-height: 1.55;
+      font-size: 13px;
+      padding: 9px 11px;
+      border-radius: 7px;
+      background: #0d111a;
+      border: 1px solid #2e3750;
+      color: #f8fafc;
+    }
+    .nl-textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+    }
+    .nl-textarea::placeholder { color: #52607a; }
+
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .footer-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .mini-select {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 5px;
+    }
+
+    /* 自由新增规则表单 */
+    .custom-add-panel {
+      background: var(--panel);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .custom-add-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .custom-add-row input[type="text"] { flex: 1; min-width: 220px; }
+
+    /* 模态导出窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(920px, 100%);
+      max-height: 85vh;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-pre {
+      background: #090b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      font-family: ui-monospace, Consolas, "Microsoft YaHei", monospace;
+    }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid var(--primary);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 400;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { border-color: var(--danger); color: #fca5a5; }
+    .draft-notice-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.10);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      color: #fde68a;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .draft-notice-banner .banner-badge {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+      font-size: 11px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .draft-notice-banner code {
+      background: rgba(15, 23, 42, 0.7);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: #fef3c7;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="title-group">
+        <h1>特殊规则自然语言工作台</h1>
+        <p>直接用大白话填写你期望的局内打法、禁忌或优先级，自动保存到 <code>data/user_special_rule_notes.json</code>，之后直接叫我按描述改代码/YAML 即可。</p>
+      </div>
+      <div class="nav-links">
+        <a class="nav-link" href="/">首页</a>
+        <a class="nav-link" href="/role-classifier">角色职责分类</a>
+        <a class="nav-link" href="/bond-classifier">羁绊定位分类</a>
+        <a class="nav-link active" href="/special-rules">特殊规则描述</a>
+        <a class="nav-link" href="/weights">权重调优</a>
+        <a class="nav-link" href="/studio">数据中心</a>
+      </div>
+      <div class="actions">
+        <span class="dirty-pill" id="dirty-pill">有未保存修改</span>
+        <label class="autosave-toggle" title="编辑停止 0.8 秒后自动写入本地 JSON">
+          <input type="checkbox" id="chk-autosave" checked> 自动保存
+        </label>
+        <button class="btn-accent" id="btn-export-md">预览待改清单</button>
+        <button id="btn-reload">重新加载</button>
+        <button class="btn-primary" id="btn-save">保存全部 (Ctrl+S)</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="draft-notice-banner" role="note" aria-label="非运行时草稿提示">
+      <span class="banner-badge">非运行时草稿</span>
+      <div>
+        <strong>提示：</strong>本页保存至 <code>data/user_special_rule_notes.json</code> 的自然语言笔记属于<strong>「转译入 YAML 前的人工备忘录」</strong>，<strong>不会自动直接改变对局运行时规则</strong>。新增或修改的条目需待转译并写入 <code>protagonist_halo_rules.yaml</code> / <code>high_impact_investment_rules.yaml</code> 后才会正式生效。
+      </div>
+    </div>
+    <section class="stats-grid">
+      <div class="stat-card" data-quick-filter="all">
+        <div class="stat-label">图鉴总条目</div>
+        <div class="stat-val" id="stat-total">0</div>
+      </div>
+      <div class="stat-card" data-quick-filter="noted">
+        <div class="stat-label" style="color:#38bdf8">我已写自然语言</div>
+        <div class="stat-val" style="color:#38bdf8" id="stat-noted">0</div>
+      </div>
+      <div class="stat-card" data-quick-filter="pending">
+        <div class="stat-label" style="color:#fbbf24">待 AI 同步改造</div>
+        <div class="stat-val" style="color:#fbbf24" id="stat-pending">0</div>
+      </div>
+      <div class="stat-card" data-quick-filter="applied">
+        <div class="stat-label" style="color:#86efac">已落实到规则库</div>
+        <div class="stat-val" style="color:#86efac" id="stat-applied">0</div>
+      </div>
+      <div class="stat-card" data-quick-filter="no_sys">
+        <div class="stat-label" style="color:#fca5a5">系统暂无 YAML 规则</div>
+        <div class="stat-val" style="color:#fca5a5" id="stat-nosys">0</div>
+      </div>
+      <div class="stat-card" data-quick-tab="custom">
+        <div class="stat-label" style="color:#e9d5ff">自由补充规则</div>
+        <div class="stat-val" style="color:#e9d5ff" id="stat-custom">0</div>
+      </div>
+    </section>
+
+    <section class="tabs-bar" id="tabs-bar">
+      <button class="tab-btn active" data-tab="halo">主角光环 <span class="tab-count" id="tc-halo">0</span><span class="tab-pending" id="tp-halo" style="display:none">0</span></button>
+      <button class="tab-btn" data-tab="environment">投资环境 <span class="tab-count" id="tc-environment">0</span><span class="tab-pending" id="tp-environment" style="display:none">0</span></button>
+      <button class="tab-btn" data-tab="strategy">投资策略 <span class="tab-count" id="tc-strategy">0</span><span class="tab-pending" id="tp-strategy" style="display:none">0</span></button>
+      <button class="tab-btn" data-tab="partner">奇遇伙伴 <span class="tab-count" id="tc-partner">0</span><span class="tab-pending" id="tp-partner" style="display:none">0</span></button>
+      <button class="tab-btn" data-tab="custom">自由新增规则 <span class="tab-count" id="tc-custom">0</span><span class="tab-pending" id="tp-custom" style="display:none">0</span></button>
+    </section>
+
+    <section class="filter-bar" id="filter-bar">
+      <div class="filter-row">
+        <div class="filter-left">
+          <input type="text" id="search-input" placeholder="搜索名称 / 官方效果 / 当前规则 / 我写的自然语言..." style="min-width:300px;">
+          <div class="chip-group" id="status-filters">
+            <button class="filter-chip active" data-filter="all">全部</button>
+            <button class="filter-chip" data-filter="noted">我已填写</button>
+            <button class="filter-chip" data-filter="pending">待 AI 同步</button>
+            <button class="filter-chip" data-filter="applied">已落实</button>
+            <button class="filter-chip" data-filter="unnoted">未填写</button>
+            <button class="filter-chip" data-filter="no_sys">系统暂无规则</button>
+          </div>
+          <div class="chip-group" id="rarity-filters" style="display:none;">
+            <button class="filter-chip active" data-rarity="">全品质</button>
+            <button class="filter-chip" data-rarity="棱彩">棱彩</button>
+            <button class="filter-chip" data-rarity="金色">金色</button>
+            <button class="filter-chip" data-rarity="银色">银色</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);" id="visible-count">显示 0 项</div>
+      </div>
+
+      <div class="quick-phrases">
+        <span class="quick-label">快捷插入短语（点一下填入当前焦点输入框）：</span>
+        <button type="button" class="phrase-chip" data-phrase="优先给主C；">优先给主C</button>
+        <button type="button" class="phrase-chip" data-phrase="禁止给主C，只给工具人；">禁止给主C</button>
+        <button type="button" class="phrase-chip" data-phrase="禁止出售且不要上场；">禁卖禁上</button>
+        <button type="button" class="phrase-chip" data-phrase="不要买经验，卡低等级搜三星；">卡低级追三</button>
+        <button type="button" class="phrase-chip" data-phrase="全力升人口走高费上限；">速升拉人口</button>
+        <button type="button" class="phrase-chip" data-phrase="留至少 2 个备战席空位；">留备战席空位</button>
+        <button type="button" class="phrase-chip" data-phrase="低血量(<35)解除囤钱限制全力提战力；">低血解除囤钱</button>
+        <button type="button" class="phrase-chip" data-phrase="补给/装备优先拿：">补给装备优先</button>
+        <button type="button" class="phrase-chip" data-phrase="优先级很高，看到必拿；">高优必拿</button>
+        <button type="button" class="phrase-chip" data-phrase="陷阱/副作用大，尽量别选；">尽量避坑</button>
+      </div>
+    </section>
+
+    <section class="custom-add-panel" id="custom-add-panel" style="display:none;">
+      <div style="font-size:14px;font-weight:700;color:#fff;">新增自由特殊规则（跨条目组合 / 首领对策 / 羁绊联动 / 站位细节等）</div>
+      <div class="custom-add-row">
+        <select id="custom-scope">
+          <option value="全局运营">全局运营</option>
+          <option value="首领对策">首领对策</option>
+          <option value="组合联动">组合联动</option>
+          <option value="装备合成">装备合成</option>
+          <option value="站位与备战席">站位与备战席</option>
+          <option value="其他">其他</option>
+        </select>
+        <input type="text" id="custom-title" placeholder="规则标题（例如：遇到呼雷+银金彩组合时的打法）">
+        <select id="custom-priority">
+          <option value="high">高优先级</option>
+          <option value="medium" selected>中优先级</option>
+          <option value="low">低优先级</option>
+        </select>
+        <button class="btn-primary" id="btn-add-custom">+ 添加到列表</button>
+      </div>
+      <textarea class="nl-textarea" id="custom-desc" placeholder="直接用自然语言写清楚触发条件、你想让程序做什么、绝对不能做什么..."></textarea>
+    </section>
+
+    <section class="cards-grid" id="cards-grid">
+      <div class="empty-state">正在加载本地图鉴与规则库...</div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="export-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <strong style="font-size:15px;">待 AI 同步的自然语言规则清单</strong>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+            已同步保存在 <code>data/user_special_rule_notes.json</code>，你也可以直接复制下方内容发给我。
+          </div>
+        </div>
+        <button id="btn-close-modal">关闭</button>
+      </div>
+      <div class="modal-body">
+        <pre class="modal-pre" id="export-md-pre">加载中...</pre>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-copy-md" class="btn-primary">一键复制 Markdown</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STATE = {
+      catalog: { halo: [], environment: [], strategy: [], partner: [] },
+      notes: {},         // key ("category::item_id") -> {category, item_id, title, natural_rule, status, priority, updated_at}
+      customRules: [],   // [{id, scope, title, natural_rule, status, priority, updated_at}]
+      activeTab: 'halo',
+      statusFilter: 'all',
+      rarityFilter: '',
+      search: '',
+      dirty: false,
+      autosaveTimer: null,
+      lastFocusedTextarea: null,
+    };
+
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    function showToast(msg, isError = false) {
+      const el = $('#toast');
+      el.textContent = msg;
+      el.classList.toggle('error', !!isError);
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function markDirty(isDirty = true) {
+      STATE.dirty = isDirty;
+      $('#dirty-pill').classList.toggle('show', isDirty);
+      if (isDirty && $('#chk-autosave').checked) {
+        clearTimeout(STATE.autosaveTimer);
+        STATE.autosaveTimer = setTimeout(() => saveAll(true), 800);
+      }
+    }
+
+    function noteKey(category, itemId) {
+      return `${category}::${itemId}`;
+    }
+
+    function getNote(category, itemId) {
+      return STATE.notes[noteKey(category, itemId)] || null;
+    }
+
+    function upsertNote(item, patch) {
+      const key = noteKey(item.category, item.item_id);
+      const prev = STATE.notes[key] || {
+        category: item.category,
+        item_id: String(item.item_id),
+        title: item.title,
+        natural_rule: '',
+        status: 'pending',
+        priority: 'medium',
+      };
+      const next = { ...prev, ...patch, title: item.title, updated_at: new Date().toISOString() };
+      const text = (next.natural_rule || '').trim();
+      if (!text && next.status === 'pending') {
+        delete STATE.notes[key];
+      } else {
+        STATE.notes[key] = next;
+      }
+      updateStats();
+      markDirty(true);
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch('/api/special-rule-notes');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || '加载失败');
+        STATE.catalog = data.catalog || { halo: [], environment: [], strategy: [], partner: [] };
+        STATE.notes = data.notes || {};
+        STATE.customRules = Array.isArray(data.custom_rules) ? data.custom_rules : [];
+        markDirty(false);
+        updateStats();
+        renderCards();
+      } catch (err) {
+        showToast('加载失败: ' + err.message, true);
+      }
+    }
+
+    async function saveAll(isAuto = false) {
+      clearTimeout(STATE.autosaveTimer);
+      try {
+        const res = await fetch('/api/special-rule-notes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: STATE.notes,
+            custom_rules: STATE.customRules,
+          }),
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || '保存失败');
+        STATE.notes = data.items || STATE.notes;
+        STATE.customRules = data.custom_rules || STATE.customRules;
+        markDirty(false);
+        updateStats();
+        showToast(isAuto ? `已自动保存 (${data.pending_count} 条待同步)` : `保存成功：共 ${data.saved_count} 条，待 AI 同步 ${data.pending_count} 条`);
+      } catch (err) {
+        showToast('保存失败: ' + err.message, true);
+      }
+    }
+
+    function updateStats() {
+      const cats = ['halo', 'environment', 'strategy', 'partner'];
+      let total = 0, noted = 0, pending = 0, applied = 0, nosys = 0;
+
+      for (const c of cats) {
+        const list = STATE.catalog[c] || [];
+        total += list.length;
+        let cPending = 0;
+        for (const item of list) {
+          if (!item.has_system_rule) nosys++;
+          const n = getNote(c, item.item_id);
+          if (n && (n.natural_rule || '').trim()) {
+            noted++;
+            if (n.status === 'pending') { pending++; cPending++; }
+            else if (n.status === 'applied') applied++;
+          }
+        }
+        $(`#tc-${c}`).textContent = list.length;
+        const tp = $(`#tp-${c}`);
+        if (cPending > 0) { tp.style.display = 'inline-block'; tp.textContent = `待改 ${cPending}`; }
+        else { tp.style.display = 'none'; }
+      }
+
+      let customPending = 0;
+      for (const cr of STATE.customRules) {
+        if ((cr.natural_rule || '').trim()) {
+          noted++;
+          if (cr.status === 'pending') { pending++; customPending++; }
+          else if (cr.status === 'applied') applied++;
+        }
+      }
+      $('#tc-custom').textContent = STATE.customRules.length;
+      const tpc = $('#tp-custom');
+      if (customPending > 0) { tpc.style.display = 'inline-block'; tpc.textContent = `待改 ${customPending}`; }
+      else { tpc.style.display = 'none'; }
+
+      $('#stat-total').textContent = total;
+      $('#stat-noted').textContent = noted;
+      $('#stat-pending').textContent = pending;
+      $('#stat-applied').textContent = applied;
+      $('#stat-nosys').textContent = nosys;
+      $('#stat-custom').textContent = STATE.customRules.length;
+    }
+
+    function rarityClass(rarity) {
+      if (!rarity) return '';
+      if (rarity.includes('彩')) return 'rarity-prismatic';
+      if (rarity.includes('金')) return 'rarity-gold';
+      if (rarity.includes('银')) return 'rarity-silver';
+      return '';
+    }
+
+    function rarityBadge(rarity) {
+      if (!rarity) return '';
+      if (rarity.includes('彩')) return `<span class="badge b-prismatic">${escapeHtml(rarity)}</span>`;
+      if (rarity.includes('金')) return `<span class="badge b-gold">${escapeHtml(rarity)}</span>`;
+      if (rarity.includes('银')) return `<span class="badge b-silver">${escapeHtml(rarity)}</span>`;
+      return `<span class="badge b-silver">${escapeHtml(rarity)}</span>`;
+    }
+
+    function statusBadge(note) {
+      if (!note || !(note.natural_rule || '').trim()) return '';
+      if (note.status === 'pending') return `<span class="badge b-pending">待 AI 同步</span>`;
+      if (note.status === 'applied') return `<span class="badge b-applied">已落实</span>`;
+      return `<span class="badge b-ignored">暂忽略</span>`;
+    }
+
+    function matchesSearch(haystacks, q) {
+      if (!q) return true;
+      const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const joined = haystacks.join(' ').toLowerCase();
+      return tokens.every((t) => joined.includes(t));
+    }
+
+    function renderCards() {
+      const grid = $('#cards-grid');
+      const isCustom = STATE.activeTab === 'custom';
+      $('#custom-add-panel').style.display = isCustom ? 'flex' : 'none';
+      $('#rarity-filters').style.display = STATE.activeTab === 'strategy' ? 'flex' : 'none';
+
+      if (isCustom) {
+        renderCustomCards(grid);
+        return;
+      }
+
+      const list = STATE.catalog[STATE.activeTab] || [];
+      const filtered = list.filter((item) => {
+        const n = getNote(item.category, item.item_id);
+        const hasText = !!(n && (n.natural_rule || '').trim());
+        if (STATE.statusFilter === 'noted' && !hasText) return false;
+        if (STATE.statusFilter === 'pending' && !(hasText && n.status === 'pending')) return false;
+        if (STATE.statusFilter === 'applied' && !(hasText && n.status === 'applied')) return false;
+        if (STATE.statusFilter === 'unnoted' && hasText) return false;
+        if (STATE.statusFilter === 'no_sys' && item.has_system_rule) return false;
+
+        if (STATE.activeTab === 'strategy' && STATE.rarityFilter) {
+          if (!(item.rarity || '').includes(STATE.rarityFilter)) return false;
+        }
+        return matchesSearch([
+          item.title,
+          item.item_id,
+          item.official_description,
+          item.system_notes,
+          item.system_summary,
+          item.extra_label || '',
+          n ? n.natural_rule : '',
+        ], STATE.search);
+      });
+
+      // 把已填写且待同步的排到最前，方便核对
+      filtered.sort((a, b) => {
+        const na = getNote(a.category, a.item_id);
+        const nb = getNote(b.category, b.item_id);
+        const sa = na && (na.natural_rule || '').trim() ? (na.status === 'pending' ? 2 : 1) : 0;
+        const sb = nb && (nb.natural_rule || '').trim() ? (nb.status === 'pending' ? 2 : 1) : 0;
+        if (sa !== sb) return sb - sa;
+        if (a.has_system_rule !== b.has_system_rule) return a.has_system_rule ? 1 : -1;
+        return String(a.item_id).localeCompare(String(b.item_id), 'zh-CN');
+      });
+
+      $('#visible-count').textContent = `显示 ${filtered.length} / ${list.length} 项`;
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="empty-state">当前筛选条件下没有匹配条目。</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((item) => {
+        const n = getNote(item.category, item.item_id);
+        const nlText = n ? (n.natural_rule || '') : '';
+        const status = n ? (n.status || 'pending') : 'pending';
+        const priority = n ? (n.priority || 'medium') : 'medium';
+        const hasText = !!nlText.trim();
+        const cardNoteCls = hasText ? (status === 'pending' ? 'has-note-pending' : (status === 'applied' ? 'has-note-applied' : '')) : '';
+        const key = noteKey(item.category, item.item_id);
+
+        const sysHtml = item.has_system_rule
+          ? `<details class="sys-rule-box">
+               <summary>当前已生效系统规则${item.impact_level ? ` · ${escapeHtml(item.impact_level)}` : ''}</summary>
+               <div class="sys-rule-notes">${escapeHtml(item.system_notes || '（无文字摘要）')}</div>
+               ${item.system_summary ? `<pre class="sys-rule-pre">${escapeHtml(item.system_summary)}</pre>` : ''}
+             </details>`
+          : `<div class="sys-rule-box" style="border-color:rgba(239,68,68,0.28);color:#fca5a5;">当前暂无系统 YAML 规则（按默认权重/模型策略处理）</div>`;
+
+        return `
+          <article class="rule-card ${rarityClass(item.rarity)} ${cardNoteCls}" data-key="${escapeHtml(key)}">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-title">${escapeHtml(item.title)}</span>
+                <span class="card-id">${escapeHtml(item.item_id)}</span>
+              </div>
+              <div class="badges">
+                ${rarityBadge(item.rarity)}
+                ${item.planes ? `<span class="badge b-plane">${escapeHtml(item.planes)}</span>` : ''}
+                ${item.tier ? `<span class="badge b-gold">${escapeHtml(item.tier)}</span>` : ''}
+                ${item.has_system_rule ? `<span class="badge b-sys-yes">已有规则</span>` : `<span class="badge b-sys-no">暂无规则</span>`}
+                <span class="card-status-badge">${statusBadge(n)}</span>
+              </div>
+            </div>
+
+            <div class="official-desc">${escapeHtml(item.official_description || '（官方图鉴暂无描述）')}</div>
+            ${sysHtml}
+
+            <div class="nl-box">
+              <div class="nl-label-row">
+                <span>你的自然语言特殊规则 / 修改要求</span>
+                <span style="font-size:11px;color:var(--muted);font-weight:400;">直接写大白话，我来翻译成规则原语或代码</span>
+              </div>
+              <textarea class="nl-textarea" data-key="${escapeHtml(key)}" placeholder="例：拿到这个后前期不要买经验，优先追3星1费；如果血量低于35就解除限制全力提战力...">${escapeHtml(nlText)}</textarea>
+            </div>
+
+            <div class="card-footer">
+              <div class="footer-controls">
+                <select class="mini-select sel-status" data-key="${escapeHtml(key)}">
+                  <option value="pending" ${status === 'pending' ? 'selected' : ''}>状态：待 AI 同步</option>
+                  <option value="applied" ${status === 'applied' ? 'selected' : ''}>状态：已落实</option>
+                  <option value="ignored" ${status === 'ignored' ? 'selected' : ''}>状态：暂不需要</option>
+                </select>
+                <select class="mini-select sel-priority" data-key="${escapeHtml(key)}">
+                  <option value="high" ${priority === 'high' ? 'selected' : ''}>优先级：高</option>
+                  <option value="medium" ${priority === 'medium' ? 'selected' : ''}>优先级：中</option>
+                  <option value="low" ${priority === 'low' ? 'selected' : ''}>优先级：低</option>
+                </select>
+              </div>
+              <button type="button" class="btn-danger-ghost btn-clear-note" data-key="${escapeHtml(key)}">清空</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      bindCardEvents(filtered);
+    }
+
+    function bindCardEvents(items) {
+      const byKey = new Map(items.map((it) => [noteKey(it.category, it.item_id), it]));
+      $$('.rule-card').forEach((card) => {
+        const key = card.dataset.key;
+        const item = byKey.get(key);
+        if (!item) return;
+        const ta = card.querySelector('.nl-textarea');
+        const selStatus = card.querySelector('.sel-status');
+        const selPrio = card.querySelector('.sel-priority');
+        const btnClear = card.querySelector('.btn-clear-note');
+        const badgeSlot = card.querySelector('.card-status-badge');
+
+        const refreshCardVisual = () => {
+          const n = getNote(item.category, item.item_id);
+          const hasText = !!(n && (n.natural_rule || '').trim());
+          card.classList.toggle('has-note-pending', hasText && n.status === 'pending');
+          card.classList.toggle('has-note-applied', hasText && n.status === 'applied');
+          badgeSlot.innerHTML = statusBadge(n);
+        };
+
+        ta.addEventListener('focus', () => { STATE.lastFocusedTextarea = ta; });
+        ta.addEventListener('input', () => {
+          upsertNote(item, {
+            natural_rule: ta.value,
+            status: selStatus.value,
+            priority: selPrio.value,
+          });
+          refreshCardVisual();
+        });
+        selStatus.addEventListener('change', () => {
+          upsertNote(item, { natural_rule: ta.value, status: selStatus.value, priority: selPrio.value });
+          refreshCardVisual();
+        });
+        selPrio.addEventListener('change', () => {
+          upsertNote(item, { natural_rule: ta.value, status: selStatus.value, priority: selPrio.value });
+        });
+        btnClear.addEventListener('click', () => {
+          ta.value = '';
+          selStatus.value = 'pending';
+          upsertNote(item, { natural_rule: '', status: 'pending', priority: selPrio.value });
+          refreshCardVisual();
+        });
+      });
+    }
+
+    function renderCustomCards(grid) {
+      const filtered = STATE.customRules.filter((cr) => {
+        const hasText = !!(cr.natural_rule || '').trim();
+        if (STATE.statusFilter === 'pending' && cr.status !== 'pending') return false;
+        if (STATE.statusFilter === 'applied' && cr.status !== 'applied') return false;
+        if (STATE.statusFilter === 'noted' && !hasText) return false;
+        return matchesSearch([cr.scope, cr.title, cr.natural_rule], STATE.search);
+      });
+
+      $('#visible-count').textContent = `显示 ${filtered.length} / ${STATE.customRules.length} 条自定义规则`;
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="empty-state">还没有自由补充规则，可在上方表单添加（例如特定 Boss 对策、策略组合联动、通用运营规矩等）。</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((cr) => {
+        const cardCls = cr.status === 'pending' ? 'has-note-pending' : (cr.status === 'applied' ? 'has-note-applied' : '');
+        return `
+          <article class="rule-card ${cardCls}" data-cid="${escapeHtml(cr.id)}">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="badge b-prismatic">${escapeHtml(cr.scope || '全局')}</span>
+                <span class="card-title">${escapeHtml(cr.title || '未命名规则')}</span>
+              </div>
+              <div class="badges">
+                <span class="card-status-badge">${statusBadge(cr)}</span>
+              </div>
+            </div>
+            <textarea class="nl-textarea custom-ta" data-cid="${escapeHtml(cr.id)}">${escapeHtml(cr.natural_rule || '')}</textarea>
+            <div class="card-footer">
+              <div class="footer-controls">
+                <select class="mini-select custom-sel-status" data-cid="${escapeHtml(cr.id)}">
+                  <option value="pending" ${cr.status === 'pending' ? 'selected' : ''}>状态：待 AI 同步</option>
+                  <option value="applied" ${cr.status === 'applied' ? 'selected' : ''}>状态：已落实</option>
+                  <option value="ignored" ${cr.status === 'ignored' ? 'selected' : ''}>状态：暂不需要</option>
+                </select>
+                <select class="mini-select custom-sel-prio" data-cid="${escapeHtml(cr.id)}">
+                  <option value="high" ${cr.priority === 'high' ? 'selected' : ''}>优先级：高</option>
+                  <option value="medium" ${cr.priority === 'medium' ? 'selected' : ''}>优先级：中</option>
+                  <option value="low" ${cr.priority === 'low' ? 'selected' : ''}>优先级：低</option>
+                </select>
+              </div>
+              <button type="button" class="btn-danger-ghost btn-del-custom" data-cid="${escapeHtml(cr.id)}">删除</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      $$('.rule-card[data-cid]').forEach((card) => {
+        const cid = card.dataset.cid;
+        const cr = STATE.customRules.find((x) => x.id === cid);
+        if (!cr) return;
+        const ta = card.querySelector('.custom-ta');
+        const ss = card.querySelector('.custom-sel-status');
+        const sp = card.querySelector('.custom-sel-prio');
+        const del = card.querySelector('.btn-del-custom');
+
+        ta.addEventListener('focus', () => { STATE.lastFocusedTextarea = ta; });
+        ta.addEventListener('input', () => { cr.natural_rule = ta.value; cr.updated_at = new Date().toISOString(); updateStats(); markDirty(true); });
+        ss.addEventListener('change', () => { cr.status = ss.value; cr.updated_at = new Date().toISOString(); updateStats(); renderCards(); markDirty(true); });
+        sp.addEventListener('change', () => { cr.priority = sp.value; cr.updated_at = new Date().toISOString(); markDirty(true); });
+        del.addEventListener('click', () => {
+          STATE.customRules = STATE.customRules.filter((x) => x.id !== cid);
+          updateStats();
+          renderCards();
+          markDirty(true);
+        });
+      });
+    }
+
+    // 绑定顶部与筛选事件
+    $$('#tabs-bar .tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $$('#tabs-bar .tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        STATE.activeTab = btn.dataset.tab;
+        renderCards();
+      });
+    });
+
+    $$('#status-filters .filter-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        $$('#status-filters .filter-chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        STATE.statusFilter = chip.dataset.filter;
+        renderCards();
+      });
+    });
+
+    $$('#rarity-filters .filter-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        $$('#rarity-filters .filter-chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        STATE.rarityFilter = chip.dataset.rarity;
+        renderCards();
+      });
+    });
+
+    $$('.stat-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        if (card.dataset.quickTab) {
+          STATE.activeTab = card.dataset.quickTab;
+          $$('#tabs-bar .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === STATE.activeTab));
+          renderCards();
+          return;
+        }
+        if (card.dataset.quickFilter) {
+          STATE.statusFilter = card.dataset.quickFilter;
+          $$('#status-filters .filter-chip').forEach((c) => c.classList.toggle('active', c.dataset.filter === STATE.statusFilter));
+          if (STATE.activeTab === 'custom' && STATE.statusFilter === 'no_sys') {
+            STATE.activeTab = 'strategy';
+            $$('#tabs-bar .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'strategy'));
+          }
+          renderCards();
+        }
+      });
+    });
+
+    $('#search-input').addEventListener('input', (e) => {
+      STATE.search = e.target.value.trim();
+      renderCards();
+    });
+
+    $$('.phrase-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const ta = STATE.lastFocusedTextarea;
+        if (!ta || !document.body.contains(ta)) {
+          showToast('请先点击任意一张卡片的输入框，再点快捷短语');
+          return;
+        }
+        const phrase = chip.dataset.phrase;
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        ta.value = ta.value.slice(0, start) + phrase + ta.value.slice(end);
+        ta.focus();
+        ta.selectionStart = ta.selectionEnd = start + phrase.length;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+
+    $('#custom-desc').addEventListener('focus', (e) => { STATE.lastFocusedTextarea = e.target; });
+    $('#btn-add-custom').addEventListener('click', () => {
+      const title = $('#custom-title').value.trim();
+      const desc = $('#custom-desc').value.trim();
+      if (!title || !desc) {
+        showToast('请填写规则标题与自然语言描述', true);
+        return;
+      }
+      STATE.customRules.unshift({
+        id: 'custom_' + Date.now(),
+        scope: $('#custom-scope').value,
+        title,
+        natural_rule: desc,
+        status: 'pending',
+        priority: $('#custom-priority').value,
+        updated_at: new Date().toISOString(),
+      });
+      $('#custom-title').value = '';
+      $('#custom-desc').value = '';
+      updateStats();
+      renderCards();
+      markDirty(true);
+      showToast('已添加自由规则');
+    });
+
+    $('#btn-save').addEventListener('click', () => saveAll(false));
+    $('#btn-reload').addEventListener('click', () => loadData());
+
+    $('#btn-export-md').addEventListener('click', async () => {
+      if (STATE.dirty) await saveAll(true);
+      $('#export-modal').classList.add('open');
+      $('#export-md-pre').textContent = '正在生成 Markdown 清单...';
+      try {
+        const res = await fetch('/api/special-rule-notes/export-md');
+        const data = await res.json();
+        $('#export-md-pre').textContent = data.markdown || '当前没有已填写的自然语言规则。';
+      } catch (err) {
+        $('#export-md-pre').textContent = '生成失败: ' + err.message;
+      }
+    });
+    $('#btn-close-modal').addEventListener('click', () => $('#export-modal').classList.remove('open'));
+    $('#export-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'export-modal') $('#export-modal').classList.remove('open');
+    });
+    $('#btn-copy-md').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('#export-md-pre').textContent);
+        showToast('已复制到剪贴板，可以直接发给我！');
+      } catch {
+        showToast('复制失败，请手动全选复制', true);
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveAll(false);
+      }
+    });
+
+    loadData();
+  </script>
+</body>
+</html>

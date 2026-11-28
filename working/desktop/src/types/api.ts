@@ -5,11 +5,19 @@ export interface GameProcessStatus {
   process_running: boolean;
   window_found: boolean;
   window_minimized: boolean;
+  is_foreground: boolean;
+  is_admin: boolean;
   pid: number | null;
   hwnd: number | null;
   window_title: string | null;
   width: number;
   height: number;
+  client_x: number;
+  client_y: number;
+  win_x: number;
+  win_y: number;
+  win_width: number;
+  win_height: number;
   message: string;
   checked_at: number;
 }
@@ -57,6 +65,10 @@ export interface MatchState {
   board_cap: number;
   bench_count: number;
   bench_cap: number;
+  partner: string;
+  partner_name: string;
+  match_bosses: Array<string | null>;
+  current_boss: string;
   action_hint: string;
   field_units: RosterUnit[];
   bench_units: RosterUnit[];
@@ -133,6 +145,54 @@ export interface ExtensionModuleInfo {
   prefix: string;
   version: string;
   description: string;
+}
+
+export interface LineupModelValMetrics {
+  top1_hit?: number;
+  top3_hit?: number;
+  ndcg3?: number;
+  mrr?: number;
+  trap_avoid_rate?: number;
+}
+
+export interface ActiveGuideSummary {
+  main_bond?: string;
+  support_bond?: string;
+  support_bonds?: string[];
+  confidence?: number;
+  main_vote?: number;
+  bond_votes?: Record<string, number>;
+  guide_id?: string;
+  guide_title?: string;
+  stage_plane?: number;
+  stage_roles?: string[];
+  final_roles?: string[];
+  carry_roles?: string[];
+  protagonist_halos?: string[];
+  preferred_strategies?: string[];
+}
+
+export interface BossCounterPlanSummary {
+  match_bosses: string[];
+  active_count: number;
+  need_healer: boolean;
+  need_cleanse: boolean;
+  counter_bonds: string[];
+  avoid_bonds: string[];
+  alerts: string[];
+}
+
+export interface LineupModelStatus {
+  available: boolean;
+  guides_count: number;
+  model_type: string;
+  exported_at: string;
+  val_metrics: LineupModelValMetrics;
+  main_bond: string;
+  support_bond: string;
+  support_bonds: string[];
+  active_guide_summary: ActiveGuideSummary;
+  boss_counter_plan: BossCounterPlanSummary;
 }
 
 export interface WsEnvelope<T = unknown> {

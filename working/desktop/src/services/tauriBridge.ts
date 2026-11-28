@@ -1,9 +1,14 @@
 /**
  * tauriBridge.ts - Tauri v2 原生能力适配层
  *
- * 在 Tauri 桌面环境下调用原生窗口/托盘/透明穿透悬浮窗/全局快捷键接口；
+ * 在 Tauri 桌面环境下调用原生窗口/托盘/透明穿透悬浮窗/全局快捷键/直连 IPC 代理接口；
  * 在浏览器调试环境下自动安全降级，避免白屏。
  */
+
+export interface NativeHttpResponse {
+  status: number;
+  body: string;
+}
 
 export function isTauriEnv(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -21,15 +26,35 @@ export async function toggleMaximizeWindow(): Promise<void> {
   await getCurrentWindow().toggleMaximize();
 }
 
-export async function closeOrHideWindow(minimizeToTray: boolean): Promise<void> {
+export async function exitApp(): Promise<void> {
+  if (!isTauriEnv()) {
+    window.close();
+    return;
+  }
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("exit_app");
+}
+
+export async function relaunchAsAdmin(): Promise<void> {
+  if (!isTauriEnv()) {
+    throw new Error("请在项目主文件夹中右键 currency-war-desktop.exe 选择「以管理员身份运行」");
+  }
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("relaunch_as_admin");
+}
+
+export async function closeOrHideWindow(_minimizeToTray?: boolean): Promise<void> {
+  await exitApp();
+}
+
+export async function focusMainWindow(): Promise<void> {
   if (!isTauriEnv()) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const win = getCurrentWindow();
-  if (minimizeToTray) {
-    await win.hide();
-  } else {
-    await win.close();
-  }
+  if (win.label !== "main") return;
+  await win.show();
+  await win.unminimize();
+  await win.setFocus();
 }
 
 export async function startDraggingWindow(): Promise<void> {
@@ -59,6 +84,31 @@ export async function syncHudGeometry(
   if (!isTauriEnv()) return;
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("sync_hud_geometry", { x, y, width, height });
+}
+
+export async function proxyApiRequest(
+  method: string,
+  path: string,
+  body?: string,
+  timeoutMs = 8000,
+): Promise<NativeHttpResponse> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<NativeHttpResponse>("proxy_api_request", {
+    method,
+    path,
+    body: body ?? null,
+    timeoutMs,
+  });
+}
+
+export async function listenHudVisibility(
+  onChange: (visible: boolean) => void,
+): Promise<() => void> {
+  if (!isTauriEnv()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<boolean>("hud://visibility", (ev) => {
+    onChange(Boolean(ev.payload));
+  });
 }
 
 export async function listenNativeHotkeys(handlers: {

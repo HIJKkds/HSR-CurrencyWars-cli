@@ -1,6 +1,8 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { apiClient } from "../services/apiClient";
+import { relaunchAsAdmin } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
+import { formatError } from "../utils/format";
 
 export function SettingsPage() {
   const {
@@ -14,6 +16,18 @@ export function SettingsPage() {
     bootstrap,
   } = useAppStore();
   const importRef = useRef<HTMLInputElement>(null);
+  const [elevating, setElevating] = useState(false);
+
+  const handleRelaunchAdmin = async () => {
+    setElevating(true);
+    try {
+      await relaunchAsAdmin();
+    } catch (e) {
+      showToast(formatError(e, "未能以管理员身份重启"));
+    } finally {
+      setElevating(false);
+    }
+  };
 
   const handleExportConfig = async () => {
     try {
@@ -27,7 +41,7 @@ export function SettingsPage() {
       URL.revokeObjectURL(url);
       showToast("已导出用户配置文件");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "导出失败");
+      showToast(formatError(e, "导出失败"));
     }
   };
 
@@ -39,7 +53,7 @@ export function SettingsPage() {
       await bootstrap();
       showToast(`已导入配置：${file.name}`);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "导入配置失败");
+      showToast(formatError(e, "导入配置失败"));
     }
   };
 
@@ -50,7 +64,7 @@ export function SettingsPage() {
       useAppStore.setState({ preferences: res.preferences, tools: res.tools });
       showToast("已恢复默认设置");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "恢复默认失败");
+      showToast(formatError(e, "恢复默认失败"));
     }
   };
 
@@ -90,7 +104,7 @@ export function SettingsPage() {
         </div>
 
         <label className="flex items-center justify-between pt-1 cursor-pointer">
-          <span>运行时自动显示游戏内悬浮窗</span>
+          <span>启动后在游戏右上角固定跟随显示悬浮窗</span>
           <input
             type="checkbox"
             checked={preferences.auto_show_hud}
@@ -109,15 +123,13 @@ export function SettingsPage() {
           />
         </label>
 
-        <label className="flex items-center justify-between cursor-pointer">
-          <span>关闭窗口时最小化到系统托盘</span>
-          <input
-            type="checkbox"
-            checked={preferences.minimize_to_tray}
-            onChange={(e) => void updatePreferences({ minimize_to_tray: e.target.checked })}
-            className="accent-amber-500 w-4 h-4"
-          />
-        </label>
+        <div
+          className="flex items-center justify-between text-[11px] pt-1"
+          style={{ color: "var(--text-2)" }}
+        >
+          <span>关闭主窗口行为</span>
+          <span style={{ color: "var(--ok)" }}>完全退出（不留最小化进程）</span>
+        </div>
 
         <div
           className="pt-2.5 flex flex-wrap items-center gap-2"
@@ -177,6 +189,38 @@ export function SettingsPage() {
           <div className="flex items-center justify-between">
             <span style={{ color: "var(--danger)" }}>紧急停止</span>
             <span className="kbd-badge">Shift + Esc</span>
+          </div>
+        </div>
+
+        <div
+          className="pt-2.5 space-y-1.5 text-[11px]"
+          style={{ borderTop: "1px solid var(--border)", color: "var(--text-2)" }}
+        >
+          <div className="flex items-center justify-between">
+            <span>非游戏窗口置顶时暂停操作</span>
+            <span style={{ color: "var(--ok)" }}>已强制开启</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span>游戏关闭时自动停止并退出程序</span>
+            <span style={{ color: "var(--ok)" }}>已开启</span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span>模拟输入权限状态</span>
+            <div className="flex items-center gap-2">
+              <span style={{ color: gameStatus.is_admin ? "var(--ok)" : "var(--danger)" }}>
+                {gameStatus.is_admin ? "管理员权限已就绪" : "普通权限（需以管理员启动）"}
+              </span>
+              {!gameStatus.is_admin && (
+                <button
+                  onClick={() => void handleRelaunchAdmin()}
+                  disabled={elevating}
+                  className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  style={{ background: "var(--danger)", color: "#ffffff" }}
+                >
+                  {elevating ? "提权中..." : "以管理员重启"}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

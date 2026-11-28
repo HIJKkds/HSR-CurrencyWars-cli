@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search, Trash2 } from "lucide-react";
 import { apiClient } from "../services/apiClient";
 import { useAppStore } from "../store/appStore";
+import { formatError, formatSeasonName } from "../utils/format";
 
 export function StrategyPage() {
   const { seasonCatalog, toggleWishlistHero, updateWeight, showToast } = useAppStore();
@@ -10,15 +11,19 @@ export function StrategyPage() {
   const [aliases, setAliases] = useState<Record<string, string>>({});
   const [newAlias, setNewAlias] = useState("");
   const [newTarget, setNewTarget] = useState("");
+  const aliasesLoadedRef = useRef(false);
 
   useEffect(() => {
-    if (rightTab === "aliases" && Object.keys(aliases).length === 0) {
+    if (rightTab === "aliases" && !aliasesLoadedRef.current) {
+      aliasesLoadedRef.current = true;
       void apiClient
         .getAliases()
         .then((res) => setAliases(res.aliases || {}))
-        .catch(() => {});
+        .catch(() => {
+          aliasesLoadedRef.current = false;
+        });
     }
-  }, [rightTab, aliases]);
+  }, [rightTab]);
 
   const highCost = seasonCatalog?.high_cost_characters || [];
   const wishlist = seasonCatalog?.wishlist || [];
@@ -57,7 +62,7 @@ export function StrategyPage() {
       setNewTarget("");
       showToast("已保存简称映射");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "保存简称失败");
+      showToast(formatError(e, "保存简称失败"));
     }
   };
 
@@ -66,7 +71,7 @@ export function StrategyPage() {
       const res = await apiClient.deleteAlias(k);
       setAliases(res.aliases);
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "删除失败");
+      showToast(formatError(e, "删除失败"));
     }
   };
 
@@ -78,7 +83,7 @@ export function StrategyPage() {
           <div>
             <h3 className="text-sm font-semibold">高费留牌</h3>
             <p className="text-xs mt-0.5" style={{ color: "var(--text-3)" }}>
-              商店刷出以下角色时优先买入保留（{seasonCatalog?.season_name.replace("_", " ") || "S2"}）
+              商店刷出以下角色时优先买入保留（{formatSeasonName(seasonCatalog?.season_name)}）
             </p>
           </div>
           <span
@@ -199,6 +204,9 @@ export function StrategyPage() {
               <input
                 value={newAlias}
                 onChange={(e) => setNewAlias(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void handleAddAlias();
+                }}
                 placeholder="简称（如 bst）"
                 className="w-1/3 px-2.5 py-1.5 rounded-lg outline-none font-mono-code"
                 style={{ background: "var(--inset)", border: "1px solid var(--border)", color: "var(--text)" }}
@@ -206,6 +214,9 @@ export function StrategyPage() {
               <input
                 value={newTarget}
                 onChange={(e) => setNewTarget(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void handleAddAlias();
+                }}
                 placeholder="完整名称（如 不死途）"
                 className="flex-1 px-2.5 py-1.5 rounded-lg outline-none"
                 style={{ background: "var(--inset)", border: "1px solid var(--border)", color: "var(--text)" }}

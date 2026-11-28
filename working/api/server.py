@@ -58,7 +58,7 @@ def create_app(
     settings_adapter = SettingsAdapter(GLOBAL_SETTINGS)
     game_detector = GameProcessDetector(
         event_bus=event_bus,
-        poll_interval_s=2.0,
+        poll_interval_s=0.6,
         custom_probe=custom_game_probe,
     )
     season_service = SeasonDataService(project_root=root, event_bus=event_bus)
@@ -95,8 +95,7 @@ def create_app(
             yield
         finally:
             game_detector.stop_watching()
-            if engine_service.get_engine_status().state in ("running", "paused"):
-                engine_service.stop()
+            engine_service.shutdown()
 
     app = FastAPI(
         title="货币战争桌面端本地服务",
@@ -105,19 +104,34 @@ def create_app(
     )
     app.state.ctx = ctx
 
-    app.add_middleware(
-        CORSMiddleware,
+    import inspect
+
+    cors_kwargs = dict(
         allow_origins=[
             "http://127.0.0.1:1420",
             "http://localhost:1420",
+            "http://127.0.0.1:18765",
+            "http://localhost:18765",
             "http://tauri.localhost",
             "https://tauri.localhost",
             "tauri://localhost",
         ],
+        allow_origin_regex=r"^(https?://(127\.0\.0\.1|localhost)(:\d+)?|https?://tauri\.localhost|tauri://localhost)$",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    if "allow_private_network" in inspect.signature(CORSMiddleware.__init__).parameters:
+        cors_kwargs["allow_private_network"] = True
+
+    app.add_middleware(CORSMiddleware, **cors_kwargs)
+
+    @app.middleware("http")
+    async def allow_private_network_access(request, call_next):
+        response = await call_next(request)
+        if request.headers.get("access-control-request-private-network") == "true":
+            response.headers["Access-Control-Allow-Private-Network"] = "true"
+        return response
 
     app.include_router(system.router)
     app.include_router(engine.router)

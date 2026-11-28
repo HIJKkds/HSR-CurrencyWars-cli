@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
+import time
 
 router = APIRouter(prefix="/api/v1/system", tags=["system"])
 
@@ -72,3 +74,33 @@ def open_directory(request: Request, target: str = "snapshots"):
     except Exception as e:
         raise HTTPException(status_code=500, detail={"code": "OPEN_DIR_FAILED", "message": str(e)})
     return {"ok": True, "path": str(path)}
+
+
+@router.post("/focus-main")
+def focus_main_window(request: Request):
+    """通知已运行的桌面端主实例显示并置前主窗口（供单实例二次启动唤起使用）。"""
+    ctx = request.app.state.ctx
+    ctx.event_bus.publish("ui.focus_main", {})
+    return {"ok": True}
+
+
+@router.post("/shutdown")
+def shutdown_service(request: Request):
+    """安全停止对局引擎并在响应返回后退出后端服务进程（供桌面端随游戏关闭自动退出调用）。"""
+    ctx = request.app.state.ctx
+    try:
+        ctx.game_detector.stop_watching()
+    except Exception:
+        pass
+    try:
+        ctx.engine_service.shutdown()
+    except Exception:
+        pass
+
+    if "PYTEST_CURRENT_TEST" not in os.environ:
+        def _delayed_exit() -> None:
+            time.sleep(0.15)
+            os._exit(0)
+
+        threading.Thread(target=_delayed_exit, daemon=True, name="ApiShutdownExit").start()
+    return {"ok": True}

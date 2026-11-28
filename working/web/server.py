@@ -167,6 +167,602 @@ def interactive_scorer():
         return f"<h3>Scorer template missing. Error: {str(e)}</h3>"
 
 
+@app.route('/role-classifier')
+def role_classifier_page():
+    """角色职责分类工作台（主c / 辅助 / 生存，不互斥）"""
+    try:
+        tmpl_path = os.path.join(base_dir, 'templates', 'role_classifier.html')
+        return send_file(tmpl_path, mimetype="text/html")
+    except Exception as e:
+        return f"<h3>Role classifier template missing. Error: {str(e)}</h3>"
+
+
+@app.route('/bond-classifier')
+def bond_classifier_page():
+    """羁绊定位分类工作台（主攻 / 辅助 / 陷阱，不互斥）"""
+    try:
+        tmpl_path = os.path.join(base_dir, 'templates', 'bond_classifier.html')
+        return send_file(tmpl_path, mimetype="text/html")
+    except Exception as e:
+        return f"<h3>Bond classifier template missing. Error: {str(e)}</h3>"
+
+
+@app.route('/special-rules')
+def special_rules_page():
+    """特殊规则自然语言工作台（主角光环 / 投资环境 / 投资策略 / 奇遇伙伴 / 自由规则）"""
+    try:
+        tmpl_path = os.path.join(base_dir, 'templates', 'special_rules.html')
+        return send_file(tmpl_path, mimetype="text/html")
+    except Exception as e:
+        return f"<h3>Special rules template missing. Error: {str(e)}</h3>"
+
+
+_VALID_NOTE_STATUS = ("pending", "applied", "ignored")
+_VALID_NOTE_PRIORITY = ("high", "medium", "low")
+
+
+def _format_rule_summary_yaml(rule: dict) -> str:
+    """将单条 YAML 系统规则精简格式化为可读摘要，便于网页对照检查。"""
+    import yaml as _yaml
+
+    compact = {}
+    for k in (
+        "target_constraints",
+        "runtime_effects",
+        "override_patch",
+        "bond_biases",
+        "cost_tier_bonuses",
+        "behavior_flags",
+        "active_planes",
+        "roll_weight_mult",
+        "item_weight_bonuses",
+        "undroppable_items",
+    ):
+        val = rule.get(k)
+        if val:
+            compact[k] = val
+    if not compact:
+        return ""
+    try:
+        return _yaml.safe_dump(compact, allow_unicode=True, sort_keys=False).strip()
+    except Exception:
+        return json.dumps(compact, ensure_ascii=False, indent=2)
+
+
+def _build_special_rules_catalog() -> dict:
+    """聚合本地主角光环、投资环境、投资策略、奇遇伙伴的官方描述与当前生效 YAML 规则。"""
+    import yaml as _yaml
+
+    def _load_json_safe(fname: str, default):
+        fpath = _resolve_read_data_file(fname)
+        if not os.path.exists(fpath):
+            return default
+        try:
+            with open(fpath, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except Exception:
+            return default
+
+    def _load_yaml_safe(fname: str, default):
+        fpath = _resolve_read_data_file(fname)
+        if not os.path.exists(fpath):
+            return default
+        try:
+            with open(fpath, 'r', encoding='utf-8') as f:
+                loaded = _yaml.safe_load(f)
+                return loaded if loaded is not None else default
+        except Exception:
+            return default
+
+    # 1. 主角光环
+    halo_weights = _load_json_safe('protagonist_halo_weights.json', {})
+    halo_yaml = _load_yaml_safe('protagonist_halo_rules.yaml', {})
+    halo_rule_by_id = {}
+    halo_rule_by_title = {}
+    for r in (halo_yaml.get("rules") or []):
+        if isinstance(r, dict):
+            if r.get("halo_id"):
+                halo_rule_by_id[str(r["halo_id"]).strip()] = r
+            if r.get("title"):
+                halo_rule_by_title[str(r["title"]).strip()] = r
+
+    halo_items = []
+    for title, info in sorted((halo_weights.get("by_title") or {}).items(), key=lambda kv: str((kv[1] or {}).get("halo_id", kv[0]))):
+        if not isinstance(info, dict):
+            continue
+        hid = str(info.get("halo_id") or title).strip()
+        srule = halo_rule_by_id.get(hid) or halo_rule_by_title.get(title)
+        halo_items.append({
+            "category": "halo",
+            "item_id": hid,
+            "title": str(title).strip(),
+            "tier": str(info.get("tier") or "").strip(),
+            "rarity": "",
+            "planes": "",
+            "official_description": str(info.get("description") or "").strip(),
+            "has_system_rule": srule is not None,
+            "impact_level": str((srule or {}).get("impact_level") or ""),
+            "system_notes": str((srule or {}).get("decision_notes") or ""),
+            "system_summary": _format_rule_summary_yaml(srule) if srule else "",
+        })
+
+    # 2 & 3. 投资环境 & 投资策略
+    inv_yaml = _load_yaml_safe('high_impact_investment_rules.yaml', {})
+    env_rule_by_cid = {}
+    strat_rule_by_cid = {}
+    for r in (inv_yaml.get("rules") or []):
+        if not isinstance(r, dict):
+            continue
+        stype = str(r.get("source_type") or "").strip().lower()
+        try:
+            cid = int(r.get("content_id") or 0)
+        except (TypeError, ValueError):
+            cid = 0
+        if cid <= 0:
+            continue
+        if stype == "environment":
+            env_rule_by_cid[cid] = r
+        elif stype == "strategy":
+            strat_rule_by_cid[cid] = r
+
+    raw_envs = _load_json_safe('sr_wiki_investment_environments.json', [])
+    if isinstance(raw_envs, dict):
+        raw_envs = raw_envs.get("environments") or raw_envs.get("items") or []
+    env_items = []
+    for e in sorted(raw_envs, key=lambda x: int(x.get("content_id") or 0)):
+        if not isinstance(e, dict):
+            continue
+        cid = int(e.get("content_id") or 0)
+        bi = e.get("basic_info") or {}
+        srule = env_rule_by_cid.get(cid)
+        env_items.append({
+            "category": "environment",
+            "item_id": str(cid),
+            "title": str(e.get("title") or "").strip(),
+            "tier": "",
+            "rarity": "",
+            "planes": "",
+            "official_description": str(bi.get("介绍") or "").strip(),
+            "has_system_rule": srule is not None,
+            "impact_level": str((srule or {}).get("impact_level") or ""),
+            "system_notes": str((srule or {}).get("decision_notes") or ""),
+            "system_summary": _format_rule_summary_yaml(srule) if srule else "",
+        })
+
+    raw_strats = _load_json_safe('sr_wiki_investment_strategies.json', [])
+    if isinstance(raw_strats, dict):
+        raw_strats = raw_strats.get("strategies") or raw_strats.get("items") or []
+    strat_items = []
+    for s in sorted(raw_strats, key=lambda x: int(x.get("content_id") or 0)):
+        if not isinstance(s, dict):
+            continue
+        cid = int(s.get("content_id") or 0)
+        bi = s.get("basic_info") or {}
+        srule = strat_rule_by_cid.get(cid)
+        strat_items.append({
+            "category": "strategy",
+            "item_id": str(cid),
+            "title": str(s.get("title") or "").strip(),
+            "tier": "",
+            "rarity": str(bi.get("稀有度") or "").strip(),
+            "planes": str(bi.get("来源") or "").strip(),
+            "official_description": str(bi.get("介绍") or "").strip(),
+            "has_system_rule": srule is not None,
+            "impact_level": str((srule or {}).get("impact_level") or ""),
+            "system_notes": str((srule or {}).get("decision_notes") or ""),
+            "system_summary": _format_rule_summary_yaml(srule) if srule else "",
+        })
+
+    # 4. 奇遇伙伴
+    partner_variants = _load_json_safe('partner_variants.json', {})
+    partner_yaml = _load_yaml_safe('partner_rules.yaml', {})
+    partner_rule_by_vid = {}
+    for r in (partner_yaml.get("rules") or []):
+        if isinstance(r, dict) and r.get("variant_id"):
+            partner_rule_by_vid[str(r["variant_id"]).strip()] = r
+
+    partner_items = []
+    for vid, info in sorted((partner_variants.get("by_variant_id") or {}).items()):
+        if not isinstance(info, dict):
+            continue
+        srule = partner_rule_by_vid.get(vid)
+        kws = [str(k) for k in (info.get("effect_keywords") or []) if str(k).strip()]
+        desc_parts = []
+        if info.get("notes"):
+            desc_parts.append(str(info["notes"]).strip())
+        if kws:
+            desc_parts.append("关键词：" + " / ".join(kws))
+        partner_items.append({
+            "category": "partner",
+            "item_id": str(vid).strip(),
+            "title": str(info.get("display_label") or info.get("partner_name") or vid).strip(),
+            "tier": str(info.get("decision_profile") or "").strip(),
+            "rarity": "",
+            "planes": "",
+            "official_description": "\n".join(desc_parts),
+            "has_system_rule": srule is not None,
+            "impact_level": str((srule or {}).get("impact_level") or ""),
+            "system_notes": str((srule or {}).get("decision_notes") or ""),
+            "system_summary": _format_rule_summary_yaml(srule) if srule else "",
+        })
+
+    return {
+        "halo": halo_items,
+        "environment": env_items,
+        "strategy": strat_items,
+        "partner": partner_items,
+    }
+
+
+def _load_user_special_rule_notes() -> dict:
+    fpath = _resolve_read_data_file('user_special_rule_notes.json')
+    if os.path.exists(fpath):
+        try:
+            with open(fpath, 'r', encoding='utf-8') as f:
+                loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    return {
+                        "items": loaded.get("items") if isinstance(loaded.get("items"), dict) else {},
+                        "custom_rules": loaded.get("custom_rules") if isinstance(loaded.get("custom_rules"), list) else [],
+                    }
+        except Exception:
+            pass
+    return {"items": {}, "custom_rules": []}
+
+
+@app.route('/api/special-rule-notes', methods=['GET'])
+def get_special_rule_notes():
+    """读取全部 4 大类官方图鉴、现行 YAML 规则摘要，以及用户编写的自然语言特殊规则。"""
+    try:
+        catalog = _build_special_rules_catalog()
+        saved = _load_user_special_rule_notes()
+        return jsonify({
+            "success": True,
+            "catalog": catalog,
+            "notes": saved["items"],
+            "custom_rules": saved["custom_rules"],
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route('/api/special-rule-notes', methods=['POST'])
+def save_special_rule_notes():
+    """原子保存用户用自然语言编写的特殊规则至 data/user_special_rule_notes.json。"""
+    csrf_error = check_csrf(request)
+    if csrf_error:
+        return csrf_error
+
+    data = request.get_json(force=False, silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "Invalid JSON schema: expected object"}), 400
+
+    raw_items = data.get("items")
+    raw_custom = data.get("custom_rules")
+    if raw_items is not None and not isinstance(raw_items, dict):
+        return jsonify({"success": False, "error": "'items' must be a dict"}), 400
+    if raw_custom is not None and not isinstance(raw_custom, list):
+        return jsonify({"success": False, "error": "'custom_rules' must be a list"}), 400
+
+    cleaned_items = {}
+    pending_count = 0
+    for key, val in (raw_items or {}).items():
+        if not isinstance(val, dict):
+            continue
+        nl = str(val.get("natural_rule") or "").strip()
+        st = str(val.get("status") or "pending").strip().lower()
+        if st not in _VALID_NOTE_STATUS:
+            st = "pending"
+        prio = str(val.get("priority") or "medium").strip().lower()
+        if prio not in _VALID_NOTE_PRIORITY:
+            prio = "medium"
+        if not nl and st == "pending":
+            continue
+        cleaned_items[str(key).strip()] = {
+            "category": str(val.get("category") or "").strip(),
+            "item_id": str(val.get("item_id") or "").strip(),
+            "title": str(val.get("title") or "").strip(),
+            "natural_rule": nl,
+            "status": st,
+            "priority": prio,
+            "updated_at": str(val.get("updated_at") or time.strftime("%Y-%m-%dT%H:%M:%S")),
+        }
+        if nl and st == "pending":
+            pending_count += 1
+
+    cleaned_custom = []
+    for cr in (raw_custom or []):
+        if not isinstance(cr, dict):
+            continue
+        nl = str(cr.get("natural_rule") or "").strip()
+        title = str(cr.get("title") or "").strip()
+        if not nl and not title:
+            continue
+        st = str(cr.get("status") or "pending").strip().lower()
+        if st not in _VALID_NOTE_STATUS:
+            st = "pending"
+        prio = str(cr.get("priority") or "medium").strip().lower()
+        if prio not in _VALID_NOTE_PRIORITY:
+            prio = "medium"
+        cleaned_custom.append({
+            "id": str(cr.get("id") or f"custom_{int(time.time()*1000)}").strip(),
+            "scope": str(cr.get("scope") or "全局运营").strip(),
+            "title": title,
+            "natural_rule": nl,
+            "status": st,
+            "priority": prio,
+            "updated_at": str(cr.get("updated_at") or time.strftime("%Y-%m-%dT%H:%M:%S")),
+        })
+        if nl and st == "pending":
+            pending_count += 1
+
+    payload = {
+        "schema_version": "1.0",
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "items": cleaned_items,
+        "custom_rules": cleaned_custom,
+    }
+    try:
+        with file_write_lock:
+            for d_path in _get_target_data_dirs():
+                atomic_save_json(os.path.join(d_path, 'user_special_rule_notes.json'), payload)
+        return jsonify({
+            "success": True,
+            "saved_count": len(cleaned_items) + len(cleaned_custom),
+            "pending_count": pending_count,
+            "items": cleaned_items,
+            "custom_rules": cleaned_custom,
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route('/api/special-rule-notes/export-md', methods=['GET'])
+def export_special_rule_notes_md():
+    """导出用户填写的待同步自然语言规则为清晰 Markdown，可直接复制给 AI 或留档。"""
+    try:
+        catalog = _build_special_rules_catalog()
+        saved = _load_user_special_rule_notes()
+        cat_labels = {
+            "halo": "主角光环",
+            "environment": "投资环境",
+            "strategy": "投资策略",
+            "partner": "奇遇伙伴",
+        }
+        cat_lookup = {}
+        for cname, items in catalog.items():
+            for it in items:
+                cat_lookup[f"{cname}::{it['item_id']}"] = it
+
+        lines = ["# 待同步特殊规则清单（自然语言描述）", ""]
+        prio_order = {"high": 0, "medium": 1, "low": 2}
+        prio_cn = {"high": "高", "medium": "中", "low": "低"}
+
+        pending_entries = [
+            (k, v) for k, v in saved["items"].items()
+            if (v.get("natural_rule") or "").strip() and v.get("status", "pending") == "pending"
+        ]
+        pending_entries.sort(key=lambda kv: (prio_order.get(kv[1].get("priority", "medium"), 1), kv[0]))
+
+        for cname in ("halo", "environment", "strategy", "partner"):
+            group = [(k, v) for k, v in pending_entries if v.get("category") == cname]
+            if not group:
+                continue
+            lines.append(f"## {cat_labels[cname]}（{len(group)} 条）")
+            for k, v in group:
+                meta = cat_lookup.get(k) or {}
+                lines.append(f"### [{prio_cn.get(v.get('priority','medium'),'中')}] {v.get('title')} (`{v.get('item_id')}`)")
+                if meta.get("official_description"):
+                    lines.append(f"- **官方描述**：{meta['official_description']}")
+                if meta.get("system_notes"):
+                    lines.append(f"- **当前系统规则**：{meta['system_notes']}")
+                lines.append(f"- **用户要求**：{v['natural_rule']}")
+                lines.append("")
+
+        pending_custom = [
+            cr for cr in saved["custom_rules"]
+            if (cr.get("natural_rule") or "").strip() and cr.get("status", "pending") == "pending"
+        ]
+        if pending_custom:
+            lines.append(f"## 自由补充规则（{len(pending_custom)} 条）")
+            for cr in pending_custom:
+                lines.append(f"### [{prio_cn.get(cr.get('priority','medium'),'中')}][{cr.get('scope','全局')}] {cr.get('title')}")
+                lines.append(f"- **用户要求**：{cr['natural_rule']}")
+                lines.append("")
+
+        if len(lines) <= 2:
+            md = "当前没有状态为「待 AI 同步」的自然语言规则。\n（在任意卡片输入框中填写规则后会自动标记为待同步并保存。）"
+        else:
+            md = "\n".join(lines).strip() + "\n"
+        return jsonify({"success": True, "markdown": md})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+_VALID_ROLE_CLASS_TYPES = ("主c", "辅助", "生存")
+_VALID_BOND_CLASS_TYPES = ("主攻", "辅助", "陷阱")
+
+
+@app.route('/api/role-classifications', methods=['GET'])
+def get_role_classifications():
+    """读取全部在役角色与职责分类配置（主c / 辅助 / 生存，不互斥）"""
+    try:
+        char_file = _resolve_read_data_file('characters.json')
+        cls_file = _resolve_read_data_file('role_classifications.json')
+        chars = []
+        if os.path.exists(char_file):
+            with open(char_file, 'r', encoding='utf-8') as f:
+                raw = json.load(f)
+                chars = raw.get("characters", []) if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+
+        active_chars = [
+            c for c in chars
+            if isinstance(c, dict)
+            and c.get("name")
+            and c.get("status") != "deprecated"
+            and (not c.get("season") or "S2" in c.get("season"))
+        ]
+
+        roles_map = {}
+        if os.path.exists(cls_file):
+            with open(cls_file, 'r', encoding='utf-8') as f:
+                loaded = json.load(f)
+                if isinstance(loaded, dict) and isinstance(loaded.get("roles"), dict):
+                    for k, v in loaded["roles"].items():
+                        if isinstance(v, list):
+                            roles_map[str(k).strip()] = [
+                                str(t).strip() for t in v if str(t).strip() in _VALID_ROLE_CLASS_TYPES
+                            ]
+
+        # 缺省角色按 tags 补齐默认值（仅展示，不强写磁盘）
+        for c in active_chars:
+            cname = str(c["name"]).strip()
+            if cname not in roles_map:
+                tags = set(str(t).strip() for t in (c.get("tags") or []))
+                inferred = []
+                if "输出" in tags:
+                    inferred.append("主c")
+                if "辅助" in tags:
+                    inferred.append("辅助")
+                if "治疗" in tags or "护盾" in tags:
+                    inferred.append("生存")
+                roles_map[cname] = inferred
+
+        return jsonify({
+            "success": True,
+            "valid_types": list(_VALID_ROLE_CLASS_TYPES),
+            "characters": active_chars,
+            "roles": roles_map,
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route('/api/role-classifications', methods=['POST'])
+def save_role_classifications():
+    """校验并原子保存角色职责分类（主c / 辅助 / 生存，不互斥）"""
+    csrf_error = check_csrf(request)
+    if csrf_error:
+        return csrf_error
+
+    data = request.get_json(force=False, silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("roles"), dict):
+        return jsonify({"success": False, "error": "Invalid JSON schema: expected {'roles': {...}}"}), 400
+
+    cleaned_roles = {}
+    for k, v in data["roles"].items():
+        rname = str(k or "").strip()
+        if not rname:
+            continue
+        if not isinstance(v, list):
+            return jsonify({"success": False, "error": f"Role '{rname}' value must be a list"}), 400
+        cleaned = []
+        for t in v:
+            ts = str(t or "").strip()
+            if ts not in _VALID_ROLE_CLASS_TYPES:
+                return jsonify({"success": False, "error": f"Invalid role type '{ts}' for '{rname}'"}), 400
+            if ts not in cleaned:
+                cleaned.append(ts)
+        cleaned_roles[rname] = cleaned
+
+    payload = {
+        "schema_version": "1.0",
+        "valid_types": list(_VALID_ROLE_CLASS_TYPES),
+        "roles": cleaned_roles,
+    }
+    try:
+        with file_write_lock:
+            for d_path in _get_target_data_dirs():
+                atomic_save_json(os.path.join(d_path, 'role_classifications.json'), payload)
+        _sync_in_memory_caches()
+        return jsonify({"success": True, "count": len(cleaned_roles), "roles": cleaned_roles})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route('/api/bond-classifications', methods=['GET'])
+def get_bond_classifications():
+    """读取全部羁绊、成员与定位分类配置（主攻 / 辅助 / 陷阱，不互斥）"""
+    try:
+        bond_file = _resolve_read_data_file('bonds.json')
+        cls_file = _resolve_read_data_file('bond_classifications.json')
+        bonds_list = []
+        if os.path.exists(bond_file):
+            with open(bond_file, 'r', encoding='utf-8') as f:
+                raw = json.load(f)
+                bonds_list = raw.get("bonds", []) if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+
+        bonds_map = {}
+        if os.path.exists(cls_file):
+            with open(cls_file, 'r', encoding='utf-8') as f:
+                loaded = json.load(f)
+                if isinstance(loaded, dict) and isinstance(loaded.get("bonds"), dict):
+                    for k, v in loaded["bonds"].items():
+                        if isinstance(v, list):
+                            bonds_map[str(k).strip()] = [
+                                str(t).strip() for t in v if str(t).strip() in _VALID_BOND_CLASS_TYPES
+                            ]
+
+        for b in bonds_list:
+            if isinstance(b, dict) and b.get("name"):
+                bname = str(b["name"]).strip()
+                bonds_map.setdefault(bname, [])
+
+        return jsonify({
+            "success": True,
+            "valid_types": list(_VALID_BOND_CLASS_TYPES),
+            "bonds": bonds_list,
+            "classifications": bonds_map,
+        })
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
+@app.route('/api/bond-classifications', methods=['POST'])
+def save_bond_classifications():
+    """校验并原子保存羁绊定位分类（主攻 / 辅助 / 陷阱，不互斥）"""
+    csrf_error = check_csrf(request)
+    if csrf_error:
+        return csrf_error
+
+    data = request.get_json(force=False, silent=True)
+    raw_bonds = data.get("bonds") if isinstance(data, dict) else None
+    if raw_bonds is None and isinstance(data, dict):
+        raw_bonds = data.get("classifications")
+    if not isinstance(raw_bonds, dict):
+        return jsonify({"success": False, "error": "Invalid JSON schema: expected {'bonds': {...}}"}), 400
+
+    cleaned_bonds = {}
+    for k, v in raw_bonds.items():
+        bname = str(k or "").strip()
+        if not bname:
+            continue
+        if not isinstance(v, list):
+            return jsonify({"success": False, "error": f"Bond '{bname}' value must be a list"}), 400
+        cleaned = []
+        for t in v:
+            ts = str(t or "").strip()
+            if ts not in _VALID_BOND_CLASS_TYPES:
+                return jsonify({"success": False, "error": f"Invalid bond type '{ts}' for '{bname}'"}), 400
+            if ts not in cleaned:
+                cleaned.append(ts)
+        cleaned_bonds[bname] = cleaned
+
+    payload = {
+        "schema_version": "1.0",
+        "valid_types": list(_VALID_BOND_CLASS_TYPES),
+        "bonds": cleaned_bonds,
+    }
+    try:
+        with file_write_lock:
+            for d_path in _get_target_data_dirs():
+                atomic_save_json(os.path.join(d_path, 'bond_classifications.json'), payload)
+        _sync_in_memory_caches()
+        return jsonify({"success": True, "count": len(cleaned_bonds), "bonds": cleaned_bonds})
+    except Exception as e:
+        return jsonify({"success": False, "error": str(e)}), 500
+
+
 @app.route('/api/scorer/all', methods=['GET'])
 def scorer_get_all():
     """实时聚合数据库中的角色、装备、环境、策略、主角光环及其当前分数"""
@@ -920,6 +1516,79 @@ def learn_slot():
         return jsonify({"success": True, "message": f"Successfully learned '{name}' portrait template."})
     else:
         return jsonify({"success": False, "error": "Failed to crop template. Make sure capture is active and the window is visible."}), 500
+
+_lineup_model_lock = threading.Lock()
+_lineup_policy_engine = None
+
+
+def _get_lineup_policy_engine():
+    global _lineup_policy_engine
+    if _lineup_policy_engine is None:
+        with _lineup_model_lock:
+            if _lineup_policy_engine is None:
+                from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+                _lineup_policy_engine = CurrencyWarPolicyEngine()
+    return _lineup_policy_engine
+
+
+@app.route('/api/lineup-model-status', methods=['GET'])
+@app.route('/api/lineup_model_status', methods=['GET'])
+def api_lineup_model_status():
+    """返回统一阵容推理模型（ONNX + 官方攻略库）的实时状态、激活攻略摘要与 3 专怪 Boss 克制状态。"""
+    fallback_boss_plan = {
+        "active_count": 0,
+        "alerts": [],
+        "avoid_bonds": [],
+        "counter_bonds": [],
+        "match_bosses": [None, None, None],
+        "need_cleanse": False,
+        "need_healer": False,
+    }
+    try:
+        pe = _get_lineup_policy_engine()
+        scorer = getattr(pe, "lineup_model_scorer", None)
+        available = bool(scorer is not None and getattr(scorer, "is_available", False))
+        meta = dict(getattr(scorer, "_meta", None) or {}) if scorer is not None else {}
+        guides_count = len(getattr(scorer, "_guides", None) or ()) if scorer is not None else 0
+        try:
+            from core.decision.boss_counter import evaluate_match_boss_plan
+            boss_plan_dict = evaluate_match_boss_plan(current_plane=0).to_summary_dict()
+        except Exception as boss_err:
+            logger.warning("Boss counter evaluation degraded: %s", boss_err)
+            boss_plan_dict = fallback_boss_plan
+
+        return jsonify({
+            "success": True,
+            "degraded": False,
+            "available": available,
+            "guides_count": guides_count,
+            "model_type": meta.get("model_type", ""),
+            "exported_at": meta.get("exported_at", ""),
+            "val_metrics": meta.get("val_metrics", {}),
+            "main_bond": getattr(pe, "main_bond", ""),
+            "support_bond": getattr(pe, "support_bond", ""),
+            "support_bonds": list(pe.get_active_support_bonds()) if hasattr(pe, "get_active_support_bonds") else [],
+            "active_guide_summary": dict(getattr(pe, "active_guide_summary", None) or {}),
+            "boss_counter_plan": boss_plan_dict,
+        })
+    except Exception as e:
+        logger.warning("Lineup model status degraded: %s", e)
+        return jsonify({
+            "success": True,
+            "degraded": True,
+            "error": str(e),
+            "available": False,
+            "guides_count": 0,
+            "model_type": "",
+            "exported_at": "",
+            "val_metrics": {},
+            "main_bond": "",
+            "support_bond": "",
+            "support_bonds": [],
+            "active_guide_summary": {},
+            "boss_counter_plan": fallback_boss_plan,
+        }), 200
+
 
 @app.route('/api/db', methods=['GET'])
 def get_db():

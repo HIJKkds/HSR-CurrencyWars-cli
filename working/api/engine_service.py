@@ -55,6 +55,7 @@ class EngineService:
 
         self._lock = threading.RLock()
         self._runner: Optional[Any] = None
+        self._recognizer: Optional[Any] = None
         self._engine_state: str = "idle"
         self._engine_text: str = "待机"
         self._dry_run: bool = False
@@ -84,6 +85,13 @@ class EngineService:
         else:
             if self._engine_state in ("running", "paused"):
                 self.add_log("游戏窗口已关闭或最小化，自动停止对局循环", "warning")
+                with self._lock:
+                    runner = self._runner
+                if runner is not None and hasattr(runner, "executor") and getattr(runner, "executor", None):
+                    try:
+                        runner.executor.abort_all()
+                    except Exception:
+                        pass
                 self.stop()
             else:
                 self.add_log(str(data.get("message") or "未检测到《崩坏：星穹铁道》"), "info")
@@ -302,12 +310,33 @@ class EngineService:
             self.add_log("未能捕获游戏画面，请确认游戏未最小化", "warning")
             raise RuntimeError("未能捕获游戏画面，请确认游戏未最小化")
 
-        recognizer = LiveGameRecognizer()
+        recognizer = self._get_recognizer()
         report = self._run_recognizer(recognizer, frame)
         self._update_preview_from_frame(frame, cv2)
         self._apply_recognition_report(report)
         self.add_log("单步截图识别完成", "success")
         return {"ok": True, "summary": report if isinstance(report, dict) else {}}
+
+    def _get_recognizer(self) -> Any:
+        with self._lock:
+            if self._recognizer is None:
+                from core.perception.recognizer import LiveGameRecognizer
+
+                self._recognizer = LiveGameRecognizer()
+            return self._recognizer
+
+    def shutdown(self) -> None:
+        """释放托管的对局引擎与缓存的视觉识别器资源"""
+        if self._engine_state in ("running", "paused"):
+            self.stop()
+        with self._lock:
+            rec = self._recognizer
+            self._recognizer = None
+        if rec is not None and hasattr(rec, "release"):
+            try:
+                rec.release()
+            except Exception as e:
+                logger.warning("释放视觉识别器异常: %s", e)
 
     def save_snapshot(self) -> Dict[str, Any]:
         """将当前最新画面保存到 captures/snapshots/ 目录"""
@@ -335,7 +364,6 @@ class EngineService:
         try:
             import cv2
             import numpy as np
-            from core.perception.recognizer import LiveGameRecognizer
         except Exception as e:
             raise RuntimeError(f"识别模块暂不可用: {e}") from e
 
@@ -343,7 +371,10 @@ class EngineService:
         frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
         if frame is None:
             raise ValueError("图片解码失败")
-        recognizer = LiveGameRecognizer()
+        try:
+            recognizer = self._get_recognizer()
+        except Exception as e:
+            raise RuntimeError(f"识别模块暂不可用: {e}") from e
         report = self._run_recognizer(recognizer, frame)
         self._update_preview_from_frame(frame, cv2)
         self._apply_recognition_report(report)
@@ -389,11 +420,21 @@ class EngineService:
         }
 
     def encode_lineup(self, heroes: Optional[List[str]] = None) -> Dict[str, Any]:
-        target_heroes = heroes if heroes is not None else [u.name for u in self._match_state.field_units]
+        target_heroes = (
+            [str(h).strip() for h in heroes if str(h).strip()]
+            if heroes is not None
+            else [u.name for u in self._match_state.field_units]
+        )
         try:
-            from core.season.lineup_codec import LineupCodec
+            from core.season.lineup_codec import FormationLayout, LineupCodec, LineupScheme
 
-            code = LineupCodec.encode({"season": "season_2", "heroes": target_heroes})
+            scheme = LineupScheme(
+                name="当前阵容",
+                carry=target_heroes[0] if target_heroes else "未指定",
+                core_bonds=[b.name for b in self._match_state.active_bonds],
+                formation=FormationLayout(front=list(target_heroes)),
+            )
+            code = LineupCodec.encode(scheme)
             return {"code": code, "heroes": target_heroes}
         except Exception:
             import base64
@@ -411,7 +452,8 @@ class EngineService:
             from core.season.lineup_codec import LineupCodec
 
             decoded = LineupCodec.decode(clean)
-            return {"valid": True, "data": decoded}
+            data = decoded.model_dump() if hasattr(decoded, "model_dump") else decoded
+            return {"valid": True, "data": data}
         except Exception:
             import base64
             import json
@@ -447,102 +489,157 @@ class EngineService:
                 pass
 
     def _on_runner_status_change(self, status_dict: Dict[str, Any]) -> None:
-        if isinstance(status_dict, dict):
-            parts = []
-            if status_dict.get("last_action_desc"):
-                parts.append(str(status_dict["last_action_desc"]).strip())
-            elif status_dict.get("text"):
-                parts.append(str(status_dict["text"]).strip())
-            elif status_dict.get("current_state"):
-                parts.append(str(status_dict["current_state"]).strip())
-            if status_dict.get("main_bond"):
-                parts.append(f"主羁绊：{status_dict['main_bond']}")
-            action = " · ".join(p for p in parts if p)
-            if action:
-                with self._lock:
-                    self._match_state.action_hint = action
-                    if status_dict.get("gold") is not None:
-                        self._match_state.gold = int(status_dict["gold"])
-                        self._match_state.interest = min(5, max(0, self._match_state.gold // 10))
-                    self._match_state.updated_at = time.time()
-                self.event_bus.publish("engine.state", self._match_state.model_dump())
+        if not isinstance(status_dict, dict):
+            return
+        parts = []
+        if status_dict.get("last_action_desc"):
+            parts.append(str(status_dict["last_action_desc"]).strip())
+        elif status_dict.get("text"):
+            parts.append(str(status_dict["text"]).strip())
+        elif status_dict.get("current_state"):
+            parts.append(str(status_dict["current_state"]).strip())
+        if status_dict.get("main_bond"):
+            parts.append(f"主羁绊：{status_dict['main_bond']}")
+        action = " · ".join(p for p in parts if p)
+        phase = str(status_dict.get("current_state") or "").strip() or None
+        gold_override = (
+            int(status_dict["gold"])
+            if status_dict.get("gold") is not None
+            else None
+        )
+        with self._lock:
+            payload = self._sync_match_state_locked(
+                phase=phase,
+                action_hint=action or None,
+                gold_override=gold_override,
+            )
+        self.event_bus.publish("engine.state", payload)
+        self.event_bus.publish("hud.sync", payload)
 
     def _on_runner_state_change(self, state_str: str) -> None:
         with self._lock:
-            gold = self._match_state.gold
-            hp = self._match_state.hp
-            stage = self._match_state.stage
-            level = self._match_state.level
-            round_num = self._match_state.round
-            streak = self._match_state.streak
-            field_units: List[RosterUnit] = []
-            bench_units: List[RosterUnit] = []
-
-            try:
-                from core.state_machine.match_state import GLOBAL_MATCH_STATE as gms
-
-                if getattr(gms, "stage", None):
-                    stage = str(gms.stage)
-                if getattr(gms, "hp", None) is not None:
-                    hp = int(gms.hp)
-                if getattr(gms, "round_num", None) is not None:
-                    round_num = int(gms.round_num)
-            except Exception:
-                pass
-
-            runner = self._runner
-            ledger = getattr(runner, "board_ledger", None) if runner is not None else None
-            if ledger is not None:
-                raw_gold = getattr(ledger, "current_gold", getattr(ledger, "gold", gold))
-                gold = int(raw_gold if raw_gold is not None else gold)
-                raw_pop = getattr(ledger, "current_pop", getattr(ledger, "level", level))
-                level = int(raw_pop if raw_pop is not None else level)
-                raw_streak = getattr(ledger, "streak", getattr(ledger, "win_streak", streak))
-                streak = int(raw_streak if raw_streak is not None else 0)
-                if not stage:
-                    stage = str(getattr(ledger, "current_stage", "") or "")
-                raw_field = getattr(ledger, "field_slots", None)
-                if raw_field is None:
-                    raw_field = getattr(ledger, "field_units", [])
-                raw_bench = getattr(ledger, "bench_slots", None)
-                if raw_bench is None:
-                    raw_bench = getattr(ledger, "bench_units", [])
-                field_units = self._extract_units(raw_field, "board")
-                bench_units = self._extract_units(raw_bench, "bench")
-
-            active_bonds = self._compute_active_bonds(field_units)
-            interest = min(5, max(0, gold // 10))
-            history = list(self._match_state.gold_history)
-            if stage and (not history or history[-1].get("stage") != stage or history[-1].get("gold") != gold):
-                history.append({"stage": stage, "gold": gold})
-                history = history[-20:]
-
-            self._match_state = MatchState(
-                stage=stage,
-                phase=str(state_str or ""),
-                round=round_num,
-                gold=gold,
-                interest=interest,
-                hp=hp,
-                streak=streak,
-                level=level,
-                board_count=len(field_units),
-                board_cap=max(level, len(field_units)),
-                bench_count=len(bench_units),
-                bench_cap=9,
-                action_hint=self._match_state.action_hint,
-                field_units=field_units,
-                bench_units=bench_units,
-                active_bonds=active_bonds,
-                shop_slots=self._match_state.shop_slots,
-                shop_highlights=self._match_state.shop_highlights,
-                gold_history=history,
-                updated_at=time.time(),
-            )
-            payload = self._match_state.model_dump()
-
+            payload = self._sync_match_state_locked(phase=str(state_str or ""))
         self.event_bus.publish("engine.state", payload)
         self.event_bus.publish("hud.sync", payload)
+
+    def _sync_match_state_locked(
+        self,
+        phase: Optional[str] = None,
+        action_hint: Optional[str] = None,
+        gold_override: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        gold = self._match_state.gold
+        hp = self._match_state.hp
+        stage = self._match_state.stage
+        level = self._match_state.level
+        board_cap = self._match_state.board_cap
+        round_num = self._match_state.round
+        streak = self._match_state.streak
+        partner_label = self._match_state.partner
+        partner_name = self._match_state.partner_name
+        match_bosses: List[Optional[str]] = list(self._match_state.match_bosses or [None, None, None])[:3]
+        while len(match_bosses) < 3:
+            match_bosses.append(None)
+        current_boss = self._match_state.current_boss
+        field_units: List[RosterUnit] = list(self._match_state.field_units)
+        bench_units: List[RosterUnit] = list(self._match_state.bench_units)
+
+        try:
+            from core.state_machine.match_state import GLOBAL_MATCH_STATE as gms
+
+            if getattr(gms, "stage", None):
+                stage = str(gms.stage)
+            if getattr(gms, "hp", None) is not None:
+                hp = int(gms.hp)
+            if getattr(gms, "round_num", None) is not None:
+                round_num = int(gms.round_num)
+            if getattr(gms, "max_pop", None) is not None and int(gms.max_pop) > 0:
+                board_cap = int(gms.max_pop)
+                level = int(gms.max_pop)
+            p_rec = getattr(gms, "partner", None)
+            if p_rec is not None:
+                partner_label = str(getattr(p_rec, "display_label", "") or getattr(p_rec, "name", "") or "").strip()
+                partner_name = str(getattr(p_rec, "name", "") or partner_label).strip()
+            else:
+                partner_label = ""
+                partner_name = ""
+            raw_bosses = getattr(gms, "match_bosses", None)
+            if raw_bosses is not None:
+                match_bosses = [str(b).strip() if b else None for b in list(raw_bosses)[:3]]
+                while len(match_bosses) < 3:
+                    match_bosses.append(None)
+            cur_b = getattr(gms, "current_boss", None)
+            current_boss = str(cur_b).strip() if cur_b else ""
+        except Exception:
+            pass
+
+        runner = self._runner
+        ledger = getattr(runner, "board_ledger", None) if runner is not None else None
+        if ledger is not None:
+            raw_gold = getattr(ledger, "current_gold", getattr(ledger, "gold", gold))
+            gold = int(raw_gold if raw_gold is not None else gold)
+            raw_round = getattr(ledger, "round_num", None)
+            if raw_round is not None:
+                round_num = int(raw_round)
+            raw_cap = getattr(
+                ledger,
+                "max_capacity",
+                getattr(ledger, "level", getattr(ledger, "current_pop", None)),
+            )
+            if raw_cap is not None and int(raw_cap) > 0:
+                board_cap = int(raw_cap)
+                level = int(raw_cap)
+            raw_streak = getattr(ledger, "streak", getattr(ledger, "win_streak", streak))
+            streak = int(raw_streak if raw_streak is not None else 0)
+            if not stage:
+                stage = str(getattr(ledger, "current_stage", "") or "")
+            raw_field = getattr(ledger, "field_slots", None)
+            if raw_field is None:
+                raw_field = getattr(ledger, "field_units", [])
+            raw_bench = getattr(ledger, "bench_slots", None)
+            if raw_bench is None:
+                raw_bench = getattr(ledger, "bench_units", [])
+            field_units = self._extract_units(raw_field, "board")
+            bench_units = self._extract_units(raw_bench, "bench")
+
+        if gold_override is not None:
+            gold = gold_override
+
+        active_bonds = self._compute_active_bonds(field_units)
+        interest = min(5, max(0, gold // 10))
+        history = list(self._match_state.gold_history)
+        if stage and (not history or history[-1].get("stage") != stage or history[-1].get("gold") != gold):
+            history.append({"stage": stage, "gold": gold})
+            history = history[-20:]
+
+        eff_board_cap = max(board_cap, level, len(field_units))
+        self._match_state = MatchState(
+            stage=stage,
+            phase=phase if phase is not None else self._match_state.phase,
+            round=round_num,
+            gold=gold,
+            interest=interest,
+            hp=hp,
+            streak=streak,
+            level=level,
+            board_count=len(field_units),
+            board_cap=eff_board_cap,
+            bench_count=len(bench_units),
+            bench_cap=9,
+            partner=partner_label,
+            partner_name=partner_name,
+            match_bosses=match_bosses,
+            current_boss=current_boss,
+            action_hint=action_hint if action_hint is not None else self._match_state.action_hint,
+            field_units=field_units,
+            bench_units=bench_units,
+            active_bonds=active_bonds,
+            shop_slots=self._match_state.shop_slots,
+            shop_highlights=self._match_state.shop_highlights,
+            gold_history=history,
+            updated_at=time.time(),
+        )
+        return self._match_state.model_dump()
 
     def _extract_units(self, raw_units: Any, zone: str) -> List[RosterUnit]:
         out: List[RosterUnit] = []
@@ -556,11 +653,18 @@ class EngineService:
             if isinstance(u, dict):
                 name = str(u.get("name") or u.get("role_name") or "").strip()
                 star = int(u.get("star") or 1)
-                items = [str(i) for i in (u.get("items") or u.get("equipment") or [])]
+                raw_items = u.get("equipped_items") or u.get("items") or u.get("equipment") or []
+                items = [str(i) for i in raw_items if i]
             else:
                 name = str(getattr(u, "name", "") or getattr(u, "role_name", "")).strip()
                 star = int(getattr(u, "star", 1) or 1)
-                items = [str(i) for i in (getattr(u, "items", None) or getattr(u, "equipment", None) or [])]
+                raw_items = (
+                    getattr(u, "equipped_items", None)
+                    or getattr(u, "items", None)
+                    or getattr(u, "equipment", None)
+                    or []
+                )
+                items = [str(i) for i in raw_items if i]
             if not name or name == "empty":
                 continue
             meta = self._char_index.get(name)
@@ -639,6 +743,15 @@ class EngineService:
     def _apply_recognition_report(self, report: Any) -> None:
         if not isinstance(report, dict):
             return
+        try:
+            from core.state_machine.context import PerceptionContext
+            from core.state_machine.match_state import GLOBAL_MATCH_STATE as gms
+
+            if report.get("detections"):
+                ctx = PerceptionContext.from_recognizer_report(None, report)
+                gms.update_from_perception(ctx)
+        except Exception:
+            pass
         with self._lock:
             if "gold" in report and report["gold"] is not None:
                 self._match_state.gold = int(report["gold"])
@@ -647,6 +760,6 @@ class EngineService:
                 self._match_state.hp = int(report["hp"])
             if "stage" in report and report["stage"]:
                 self._match_state.stage = str(report["stage"])
-            self._match_state.updated_at = time.time()
-            payload = self._match_state.model_dump()
+            payload = self._sync_match_state_locked()
         self.event_bus.publish("engine.state", payload)
+        self.event_bus.publish("hud.sync", payload)

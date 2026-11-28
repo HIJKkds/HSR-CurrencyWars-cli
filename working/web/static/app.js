@@ -72,8 +72,132 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // Start Polling Loop
             startStatusLoop();
+            fetchLineupModelStatus();
+            setInterval(fetchLineupModelStatus, 5000);
         })
         .catch(err => console.error("Error loading Database catalog:", err));
+
+    // 1.5 Fetch Unified Lineup Model & Boss Counter Status
+    function fetchLineupModelStatus() {
+        const onnxBadge = document.getElementById('lm-onnx-badge');
+        const guidesEl = document.getElementById('lm-guides-count');
+        const modelTypeEl = document.getElementById('lm-model-type');
+        const metricsEl = document.getElementById('lm-val-metrics');
+        const mainBondEl = document.getElementById('lm-main-bond');
+        const supportBondsEl = document.getElementById('lm-support-bonds');
+        const activeGuideEl = document.getElementById('lm-active-guide');
+        const activeGuideConfEl = document.getElementById('lm-active-guide-conf');
+        const bossCardEl = document.getElementById('lm-boss-card');
+        const bossIconEl = document.getElementById('lm-boss-icon');
+        const bossCountEl = document.getElementById('lm-boss-active-count');
+        const alertsEl = document.getElementById('lm-boss-alerts');
+        if (!onnxBadge || !guidesEl || !alertsEl) return;
+
+        fetch('/api/lineup_model_status')
+            .then(res => res.json())
+            .then(data => {
+                if (!data || !data.success) return;
+                if (data.available) {
+                    onnxBadge.textContent = 'ONNX 已启用';
+                    onnxBadge.className = 'px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/60 font-medium';
+                } else {
+                    onnxBadge.textContent = data.degraded ? '模型降级' : 'ONNX 未启用';
+                    onnxBadge.className = 'px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium';
+                }
+                const count = typeof data.guides_count === "number" ? data.guides_count : 0;
+                guidesEl.textContent = `已加载 ${count} 套攻略`;
+
+                if (modelTypeEl) {
+                    modelTypeEl.textContent = data.model_type ? `(${data.model_type})` : '';
+                }
+
+                if (metricsEl && data.val_metrics) {
+                    const parts = [];
+                    if (typeof data.val_metrics.top1_hit === "number") {
+                        parts.push(`Top-1 ${(data.val_metrics.top1_hit * 100).toFixed(1)}%`);
+                    }
+                    if (typeof data.val_metrics.ndcg3 === "number") {
+                        parts.push(`NDCG@3 ${data.val_metrics.ndcg3.toFixed(3)}`);
+                    }
+                    if (typeof data.val_metrics.trap_avoid_rate === "number") {
+                        parts.push(`陷阱规避 ${(data.val_metrics.trap_avoid_rate * 100).toFixed(1)}%`);
+                    }
+                    metricsEl.textContent = parts.join(" · ");
+                }
+
+                if (mainBondEl) {
+                    const mainBond = data.main_bond || '';
+                    mainBondEl.textContent = mainBond || '待定阵';
+                    mainBondEl.className = mainBond
+                        ? 'px-2 py-0.5 rounded bg-indigo-950/70 text-indigo-300 border border-indigo-700/60 font-semibold'
+                        : 'px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold';
+                }
+
+                if (supportBondsEl) {
+                    const supports = Array.isArray(data.support_bonds) && data.support_bonds.length > 0
+                        ? data.support_bonds
+                        : (data.support_bond ? [data.support_bond] : []);
+                    if (supports.length > 0) {
+                        supportBondsEl.innerHTML = supports
+                            .map(sb => `<span class="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/50">${escapeHtml(sb)}</span>`)
+                            .join('');
+                    } else {
+                        supportBondsEl.innerHTML = '<span class="text-slate-500">暂无</span>';
+                    }
+                }
+
+                if (activeGuideEl) {
+                    const guide = data.active_guide_summary || {};
+                    const guideText = guide.guide_title || guide.guide_id || '';
+                    activeGuideEl.textContent = guideText || '等待进入对局或识别场上角色后自动匹配';
+                    if (activeGuideConfEl) {
+                        if (typeof guide.confidence === 'number') {
+                            activeGuideConfEl.textContent = `(${(guide.confidence * 100).toFixed(0)}%)`;
+                            activeGuideConfEl.classList.remove('hidden');
+                        } else {
+                            activeGuideConfEl.textContent = '';
+                            activeGuideConfEl.classList.add('hidden');
+                        }
+                    }
+                }
+
+                const plan = data.boss_counter_plan || {};
+                const alerts = Array.isArray(plan.alerts) ? plan.alerts : [];
+                const activeBossCount = typeof plan.active_count === 'number' ? plan.active_count : alerts.length;
+                if (bossCountEl) {
+                    bossCountEl.textContent = `${activeBossCount} 激活`;
+                    bossCountEl.className = activeBossCount > 0
+                        ? 'px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-700/60 text-[11px] font-medium'
+                        : 'px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 text-[11px]';
+                }
+                if (bossCardEl) {
+                    bossCardEl.className = alerts.length > 0
+                        ? 'lg:col-span-5 bg-slate-950/80 border border-amber-600/70 rounded-lg px-3.5 py-2.5 flex flex-col justify-center gap-1.5'
+                        : 'lg:col-span-5 bg-slate-950/80 border border-slate-800 rounded-lg px-3.5 py-2.5 flex flex-col justify-center gap-1.5';
+                }
+                if (bossIconEl) {
+                    bossIconEl.className = alerts.length > 0
+                        ? 'fa-solid fa-triangle-exclamation text-amber-400'
+                        : 'fa-solid fa-shield-halved text-emerald-400';
+                }
+
+                if (alerts.length > 0) {
+                    const tags = alerts.map(a =>
+                        `<span class="px-2 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-700/60 font-medium"><i class="fa-solid fa-triangle-exclamation mr-1"></i>${escapeHtml(a)}</span>`
+                    );
+                    if (plan.need_healer) {
+                        tags.push('<span class="px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/60">建议补奶</span>');
+                    }
+                    if (plan.need_cleanse) {
+                        tags.push('<span class="px-1.5 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-700/60">建议解控</span>');
+                    }
+                    alertsEl.innerHTML = tags.join('');
+                } else {
+                    alertsEl.innerHTML = '<span class="text-slate-400">无特殊首领预警（3 位专怪未触发）</span>';
+                }
+            })
+            .catch(() => {});
+    }
 
     // 2. Initialize Shop Slots GUI
     function initShopSlots(charactersList) {

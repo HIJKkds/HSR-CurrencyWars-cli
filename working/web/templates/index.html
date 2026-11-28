@@ -30,6 +30,14 @@
                 </div>
             </div>
             
+            <div class="flex items-center gap-2 flex-wrap">
+                <a href="/role-classifier" class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 px-3 py-1.5 rounded text-xs font-semibold transition">角色职责分类</a>
+                <a href="/bond-classifier" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 px-3 py-1.5 rounded text-xs font-semibold transition">羁绊定位分类</a>
+                <a href="/special-rules" class="bg-slate-800 hover:bg-slate-700 text-purple-300 border border-slate-700 px-3 py-1.5 rounded text-xs font-semibold transition">特殊规则描述</a>
+                <a href="/weights" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-3 py-1.5 rounded text-xs font-semibold transition">权重调优</a>
+                <a href="/studio" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded text-xs font-semibold transition">数据中心</a>
+            </div>
+            
             <div class="flex items-center gap-4 bg-slate-950 p-2 rounded-lg border border-slate-800">
                 <div class="flex items-center gap-2">
                     <span class="inline-block w-2.5 h-2.5 rounded-full" id="capture-status-dot" style="background-color: #ef4444;"></span>
@@ -42,7 +50,56 @@
         </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <!-- Lineup Model & Boss Counter Real-Time Status Card -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+        <section id="lineup-model-bar" class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-lg space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="font-bold text-sm text-indigo-300 flex items-center gap-1.5">
+                        <i class="fa-solid fa-microchip"></i>
+                        <span>阵容模型与 Boss 专怪克制</span>
+                    </span>
+                    <span id="lm-onnx-badge" class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-medium">模型状态加载中...</span>
+                    <span id="lm-guides-count" class="text-slate-300 font-medium">-- 套通关攻略</span>
+                    <span id="lm-model-type" class="text-slate-500 hidden md:inline"></span>
+                </div>
+                <div id="lm-val-metrics" class="text-slate-400 font-mono tabular-nums"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <!-- Active Guide Summary & Bonds -->
+                <div class="lg:col-span-7 bg-slate-950/80 border border-slate-800 rounded-lg px-3.5 py-2.5 flex flex-col justify-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-slate-400">主攻羁绊</span>
+                        <span id="lm-main-bond" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-semibold">待定阵</span>
+                        <span class="text-slate-400 ml-1">辅助羁绊</span>
+                        <span id="lm-support-bonds" class="flex flex-wrap items-center gap-1.5 text-slate-400">暂无</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-slate-300 min-w-0">
+                        <span class="text-slate-400 shrink-0">当前激活攻略:</span>
+                        <span id="lm-active-guide" class="truncate font-medium text-slate-200">等待进入对局或识别场上角色后自动匹配</span>
+                        <span id="lm-active-guide-conf" class="shrink-0 font-mono text-indigo-400 hidden"></span>
+                    </div>
+                </div>
+
+                <!-- 3-Boss Counter Plan Status -->
+                <div id="lm-boss-card" class="lg:col-span-5 bg-slate-950/80 border border-slate-800 rounded-lg px-3.5 py-2.5 flex flex-col justify-center gap-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-medium text-slate-300 flex items-center gap-1.5">
+                            <i id="lm-boss-icon" class="fa-solid fa-shield-halved text-emerald-400"></i>
+                            <span>3 专怪 Boss 克制 (亚婆离 / 死龙 / 帕姆王)</span>
+                        </span>
+                        <span id="lm-boss-active-count" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 text-[11px]">0 激活</span>
+                    </div>
+                    <div id="lm-boss-alerts" class="flex flex-wrap items-center gap-1.5 text-slate-400">
+                        <span>无特殊首领预警</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         <!-- Column 1: Board Control & Shop Setup -->
         <div class="flex flex-col gap-8 lg:col-span-1">

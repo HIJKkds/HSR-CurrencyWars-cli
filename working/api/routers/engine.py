@@ -24,6 +24,37 @@ def get_state(request: Request):
     return ctx.engine_service.get_match_state().model_dump()
 
 
+@router.get("/lineup-model")
+def get_lineup_model_status(request: Request):
+    """返回当前统一阵容推理模型（ONNX + 官方三阶段攻略库）的实时状态、验证指标与激活攻略摘要。"""
+    ctx = request.app.state.ctx
+    runner = getattr(ctx.engine_service, "_runner", None)
+    pe = getattr(runner, "policy_engine", None) if runner is not None else None
+    if pe is None:
+        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+
+        pe = CurrencyWarPolicyEngine()
+    scorer = getattr(pe, "lineup_model_scorer", None)
+    available = bool(scorer is not None and getattr(scorer, "is_available", False))
+    meta = dict(getattr(scorer, "_meta", None) or {}) if scorer is not None else {}
+    guides_count = len(getattr(scorer, "_guides", None) or ()) if scorer is not None else 0
+    from core.decision.boss_counter import evaluate_match_boss_plan
+
+    boss_plan = evaluate_match_boss_plan(current_plane=0)
+    return {
+        "available": available,
+        "guides_count": guides_count,
+        "model_type": meta.get("model_type", ""),
+        "exported_at": meta.get("exported_at", ""),
+        "val_metrics": meta.get("val_metrics", {}),
+        "main_bond": getattr(pe, "main_bond", ""),
+        "support_bond": getattr(pe, "support_bond", ""),
+        "support_bonds": list(pe.get_active_support_bonds()) if hasattr(pe, "get_active_support_bonds") else [],
+        "active_guide_summary": dict(getattr(pe, "active_guide_summary", None) or {}),
+        "boss_counter_plan": boss_plan.to_summary_dict(),
+    }
+
+
 @router.get("/logs")
 def get_logs(request: Request, limit: int = 100):
     ctx = request.app.state.ctx

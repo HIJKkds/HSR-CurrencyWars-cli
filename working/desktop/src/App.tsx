@@ -16,106 +16,124 @@ import {
 import { listenNativeHotkeys } from "./services/tauriBridge";
 import { useAppStore } from "./store/appStore";
 
-// 注册内置 4 个核心页面（后续扩展模块可直接调用 registerPage 追加）
+// 一次性注册内置页面与全局命令（幂等覆盖，便于后续扩展模块追加）
 registerPage({ id: "home", label: "主页", icon: "home", order: 10, component: HomePage });
 registerPage({ id: "strategy", label: "策略", icon: "strategy", order: 20, component: StrategyPage });
 registerPage({ id: "report", label: "战报", icon: "report", order: 30, component: ReportPage });
 registerPage({ id: "settings", label: "设置", icon: "settings", order: 40, component: SettingsPage });
 
+registerCommand({
+  id: "toggle-run",
+  title: "开始 / 暂停自动对局",
+  hint: "F7",
+  action: () => useAppStore.getState().toggleRun(),
+});
+registerCommand({
+  id: "capture-once",
+  title: "执行单步截图识别",
+  hint: "F8",
+  action: () => useAppStore.getState().captureOnce(),
+});
+registerCommand({
+  id: "toggle-hud",
+  title: "显示 / 隐藏右上角悬浮窗",
+  hint: "F9",
+  action: () => useAppStore.getState().toggleHud(),
+});
+registerCommand({
+  id: "recheck-game",
+  title: "重新检测《崩坏：星穹铁道》窗口",
+  hint: "检测",
+  action: () => useAppStore.getState().recheckGame(),
+});
+registerCommand({
+  id: "goto-home",
+  title: "前往：对局主页",
+  hint: "主页",
+  action: () => useAppStore.getState().setActiveTab("home"),
+});
+registerCommand({
+  id: "goto-strategy",
+  title: "前往：高费留牌与权重",
+  hint: "策略",
+  action: () => useAppStore.getState().setActiveTab("strategy"),
+});
+registerCommand({
+  id: "goto-report",
+  title: "前往：对局道具与战报",
+  hint: "战报",
+  action: () => useAppStore.getState().setActiveTab("report"),
+});
+registerCommand({
+  id: "goto-settings",
+  title: "前往：外观与快捷键设置",
+  hint: "设置",
+  action: () => useAppStore.getState().setActiveTab("settings"),
+});
+registerCommand({
+  id: "theme-dark",
+  title: "切换深色主题",
+  hint: "主题",
+  action: () => useAppStore.getState().setTheme("dark"),
+});
+registerCommand({
+  id: "theme-light",
+  title: "切换浅色主题",
+  hint: "主题",
+  action: () => useAppStore.getState().setTheme("light"),
+});
+registerCommand({
+  id: "toggle-log",
+  title: "展开 / 收起底部日志",
+  hint: "日志",
+  action: () => {
+    const s = useAppStore.getState();
+    s.setLogDrawerOpen(!s.logDrawerOpen);
+  },
+});
+
 export function App() {
-  const {
-    activeTab,
-    toast,
-    bootstrap,
-    setActiveTab,
-    setTheme,
-    setLogDrawerOpen,
-    setCmdPaletteOpen,
-    recheckGame,
-    toggleRun,
-    captureOnce,
-    toggleHud,
-    emergencyAbort,
-  } = useAppStore();
+  const activeTab = useAppStore((s) => s.activeTab);
+  const toast = useAppStore((s) => s.toast);
 
   useEffect(() => {
     document.body.classList.add("window-main");
-    void bootstrap();
-
-    registerCommand({
-      id: "recheck-game",
-      title: "重新检测《崩坏：星穹铁道》窗口",
-      hint: "检测",
-      action: () => useAppStore.getState().recheckGame(),
-    });
-    registerCommand({
-      id: "theme-dark",
-      title: "切换深色主题",
-      hint: "主题",
-      action: () => setTheme("dark"),
-    });
-    registerCommand({
-      id: "theme-light",
-      title: "切换浅色主题",
-      hint: "主题",
-      action: () => setTheme("light"),
-    });
-    registerCommand({
-      id: "goto-strategy",
-      title: "前往：高费留牌与权重",
-      hint: "策略",
-      action: () => setActiveTab("strategy"),
-    });
-    registerCommand({
-      id: "goto-report",
-      title: "前往：对局道具与战报",
-      hint: "战报",
-      action: () => setActiveTab("report"),
-    });
-    registerCommand({
-      id: "toggle-log",
-      title: "展开 / 收起日志",
-      hint: "日志",
-      action: () => setLogDrawerOpen(!useAppStore.getState().logDrawerOpen),
-    });
+    void useAppStore.getState().bootstrap();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCmdPaletteOpen(!useAppStore.getState().cmdPaletteOpen);
+        const s = useAppStore.getState();
+        s.setCmdPaletteOpen(!s.cmdPaletteOpen);
       } else if (e.key === "Escape") {
-        setCmdPaletteOpen(false);
+        useAppStore.getState().setCmdPaletteOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
 
+    let disposed = false;
     let unlistenNative: (() => void) | null = null;
     void listenNativeHotkeys({
-      onToggleRun: () => void toggleRun(),
-      onCapture: () => void captureOnce(),
-      onToggleHud: () => void toggleHud(),
-      onEmergencyAbort: () => void emergencyAbort(),
+      onToggleRun: () => void useAppStore.getState().toggleRun(),
+      onCapture: () => void useAppStore.getState().captureOnce(),
+      onToggleHud: () => void useAppStore.getState().toggleHud(),
+      onEmergencyAbort: () => void useAppStore.getState().emergencyAbort(),
     }).then((fn) => {
-      unlistenNative = fn;
+      if (disposed) {
+        fn();
+      } else {
+        unlistenNative = fn;
+      }
     });
 
     return () => {
+      disposed = true;
       document.body.classList.remove("window-main");
       window.removeEventListener("keydown", onKeyDown);
       unlistenNative?.();
+      unlistenNative = null;
     };
-  }, [
-    bootstrap,
-    setActiveTab,
-    setTheme,
-    setLogDrawerOpen,
-    setCmdPaletteOpen,
-    recheckGame,
-    toggleRun,
-    captureOnce,
-    toggleHud,
-    emergencyAbort,
-  ]);
+  }, []);
 
   const pages = getRegisteredPages();
   const ActiveComponent =

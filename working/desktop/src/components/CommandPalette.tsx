@@ -5,11 +5,13 @@ import { useAppStore } from "../store/appStore";
 export function CommandPalette() {
   const { cmdPaletteOpen, setCmdPaletteOpen } = useAppStore();
   const [query, setQuery] = useState("");
+  const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (cmdPaletteOpen) {
       setQuery("");
+      setSelectedIdx(0);
       window.setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [cmdPaletteOpen]);
@@ -20,6 +22,7 @@ export function CommandPalette() {
   const list = getRegisteredCommands().filter(
     (c) => !q || c.title.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q),
   );
+  const safeIdx = list.length > 0 ? Math.min(selectedIdx, list.length - 1) : 0;
 
   return (
     <div
@@ -40,8 +43,25 @@ export function CommandPalette() {
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="输入命令，例如：切换浅色、重新检测游戏、展开日志..."
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIdx(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" && list.length > 0) {
+                e.preventDefault();
+                setSelectedIdx((prev) => (prev + 1) % list.length);
+              } else if (e.key === "ArrowUp" && list.length > 0) {
+                e.preventDefault();
+                setSelectedIdx((prev) => (prev - 1 + list.length) % list.length);
+              } else if (e.key === "Enter" && list[safeIdx]) {
+                e.preventDefault();
+                const target = list[safeIdx];
+                setCmdPaletteOpen(false);
+                void target.action();
+              }
+            }}
+            placeholder="输入命令（↑↓ 选择，Enter 执行）..."
             className="flex-1 bg-transparent outline-none text-xs"
             style={{ color: "var(--text)" }}
           />
@@ -53,19 +73,27 @@ export function CommandPalette() {
               无匹配项
             </div>
           ) : (
-            list.map((cmd) => (
-              <button
-                key={cmd.id}
-                onClick={() => {
-                  setCmdPaletteOpen(false);
-                  void cmd.action();
-                }}
-                className="w-full px-3 py-2 rounded-lg flex items-center justify-between text-left hover:bg-black/10 transition cursor-pointer"
-              >
-                <span>{cmd.title}</span>
-                <span className="kbd-badge">{cmd.hint}</span>
-              </button>
-            ))
+            list.map((cmd, idx) => {
+              const active = idx === safeIdx;
+              return (
+                <button
+                  key={cmd.id}
+                  onMouseEnter={() => setSelectedIdx(idx)}
+                  onClick={() => {
+                    setCmdPaletteOpen(false);
+                    void cmd.action();
+                  }}
+                  className="w-full px-3 py-2 rounded-lg flex items-center justify-between text-left transition cursor-pointer"
+                  style={{
+                    background: active ? "var(--accent-soft)" : "transparent",
+                    color: active ? "var(--accent)" : "var(--text)",
+                  }}
+                >
+                  <span>{cmd.title}</span>
+                  <span className="kbd-badge">{cmd.hint}</span>
+                </button>
+              );
+            })
           )}
         </div>
       </div>

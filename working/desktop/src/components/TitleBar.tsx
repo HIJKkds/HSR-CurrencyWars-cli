@@ -1,18 +1,20 @@
 import { Minus, Square, X, Search } from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import {
-  closeOrHideWindow,
+  exitApp,
   minimizeWindow,
   startDraggingWindow,
   toggleMaximizeWindow,
 } from "../services/tauriBridge";
+import { formatSeasonName } from "../utils/format";
 
 export function TitleBar() {
   const {
+    apiConnected,
     gameStatus,
     engineStatus,
     seasonCatalog,
-    preferences,
+    hudVisible,
     toggleRun,
     captureOnce,
     toggleHud,
@@ -23,18 +25,21 @@ export function TitleBar() {
   const isRunning = engineStatus.state === "running";
   const isPaused = engineStatus.state === "paused";
   const locked = !gameStatus.detected;
+  const canStop = !locked || engineStatus.state !== "idle";
 
-  const pillStyle = locked
-    ? { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未检测到游戏", pulse: false }
-    : isRunning
-      ? { bg: "var(--ok-soft)", fg: "var(--ok)", text: "运行中", pulse: true }
-      : isPaused
-        ? { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已暂停", pulse: false }
-        : { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已连接游戏", pulse: false };
+  const pillStyle = !apiConnected
+    ? { bg: "var(--danger-soft)", fg: "var(--danger)", text: "连接服务中", pulse: true }
+    : locked
+      ? { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未检测到游戏", pulse: false }
+      : isRunning && !gameStatus.is_foreground
+        ? { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未置顶暂停", pulse: false }
+        : isRunning
+          ? { bg: "var(--ok-soft)", fg: "var(--ok)", text: "运行中", pulse: true }
+          : isPaused
+            ? { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已暂停", pulse: false }
+            : { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已连接游戏", pulse: false };
 
-  const seasonLabel = seasonCatalog
-    ? seasonCatalog.season_name.replace("_", " ")
-    : "S2 入画奇航";
+  const seasonLabel = formatSeasonName(seasonCatalog?.season_name);
 
   return (
     <header
@@ -118,16 +123,16 @@ export function TitleBar() {
           onClick={() => void toggleHud()}
           className="px-2 py-1 rounded-lg text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           style={{
-            background: "var(--card)",
-            border: "1px solid var(--border)",
-            color: "var(--text-2)",
+            background: hudVisible ? "var(--accent-soft)" : "var(--card)",
+            border: `1px solid ${hudVisible ? "var(--accent)" : "var(--border)"}`,
+            color: hudVisible ? "var(--accent)" : "var(--text-2)",
           }}
         >
           悬浮窗 <span className="opacity-60 font-mono-code">F9</span>
         </button>
 
         <button
-          disabled={locked}
+          disabled={!canStop}
           onClick={() => void emergencyAbort()}
           className="px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           style={{ background: "var(--danger-soft)", color: "var(--danger)" }}
@@ -154,9 +159,10 @@ export function TitleBar() {
             <Square className="w-3 h-3" />
           </button>
           <button
-            onClick={() => void closeOrHideWindow(preferences.minimize_to_tray)}
+            onClick={() => void exitApp()}
             className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-red-500/20 hover:text-red-400 transition cursor-pointer"
-            aria-label="关闭"
+            aria-label="退出程序"
+            title="彻底关闭程序与后台服务"
           >
             <X className="w-3.5 h-3.5" />
           </button>

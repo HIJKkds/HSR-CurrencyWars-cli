@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { apiClient } from "../services/apiClient";
 import { useAppStore } from "../store/appStore";
+import { formatDecodedLineup, formatError } from "../utils/format";
 
 export function ReportPage() {
   const { tools, updateTools, matchState, showToast } = useAppStore();
@@ -11,14 +12,14 @@ export function ReportPage() {
     try {
       const res = await apiClient.encodeLineup();
       setLineupCode(res.code);
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(res.code);
+      try {
+        await navigator.clipboard?.writeText(res.code);
         showToast("已生成并复制当前阵容码");
-      } else {
+      } catch {
         showToast("已生成当前阵容码");
       }
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "生成阵容码失败");
+      showToast(formatError(e, "生成阵容码失败"));
     }
   };
 
@@ -26,11 +27,11 @@ export function ReportPage() {
     if (!lineupCode.trim()) return;
     try {
       const res = await apiClient.decodeLineup(lineupCode);
-      setDecodePreview(JSON.stringify(res.data));
+      setDecodePreview(formatDecodedLineup(res.data));
       showToast("阵容码校验通过");
     } catch (e) {
       setDecodePreview("");
-      showToast(e instanceof Error ? e.message : "阵容码无效");
+      showToast(formatError(e, "阵容码无效"));
     }
   };
 
@@ -40,7 +41,7 @@ export function ReportPage() {
       const target = fmt === "html" ? res.html_path : res.json_path;
       showToast(res.exists ? `战报已导出: ${target}` : "当前暂无可导出的对局战报");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "导出失败");
+      showToast(formatError(e, "导出失败"));
     }
   };
 
@@ -48,7 +49,7 @@ export function ReportPage() {
     try {
       await apiClient.openDirectory("reports");
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "打开目录失败");
+      showToast(formatError(e, "打开目录失败"));
     }
   };
 

@@ -1,98 +1,86 @@
-use std::net::TcpStream;
-use std::path::PathBuf;
-use std::process::{Child, Command};
-use std::sync::Mutex;
-use std::time::Duration;
+mod backend;
+mod single_instance;
+mod win_tracker;
 
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-struct BackendGuard(Mutex<Option<Child>>);
+use backend::BackendSupervisor;
+use single_instance::SingleInstanceGuard;
 
-impl BackendGuard {
-    fn kill(&self) {
-        if let Ok(mut guard) = self.0.lock() {
-            if let Some(mut child) = guard.take() {
-                let _ = child.kill();
-                let _ = child.wait();
+struct HudControlState {
+    user_enabled: Arc<AtomicBool>,
+}
+
+struct ExitInProgress(AtomicBool);
+
+/// 彻底关闭所有窗口（含隐藏悬浮窗）、清理后台 Python 进程树并立即退出主进程，不留任何最小化/托盘残留
+fn perform_clean_exit(app: &AppHandle, abort_engine: bool) {
+    if let Some(flag) = app.try_state::<ExitInProgress>() {
+        if flag.0.swap(true, Ordering::SeqCst) {
+            return;
+        }
+    }
+    if let Some(hud) = app.get_webview_window("hud") {
+        let _ = hud.hide();
+        let _ = hud.destroy();
+    }
+    if let Some(sup) = app.try_state::<BackendSupervisor>() {
+        sup.shutdown(abort_engine);
+    }
+    if let Some(guard) = app.try_state::<SingleInstanceGuard>() {
+        guard.release();
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
+fn exit_app(app: AppHandle) {
+    perform_clean_exit(&app, false);
+}
+
+#[tauri::command]
+fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+    // 1. 先停掉当前普通权限后端并释放单实例锁，确保新拉起的管理员实例能独占端口并拉起管理员级后端
+    if let Some(sup) = app.try_state::<BackendSupervisor>() {
+        sup.shutdown(false);
+    }
+    if let Some(guard) = app.try_state::<SingleInstanceGuard>() {
+        guard.release();
+    }
+
+    // 2. 通过 Windows 原生 ShellExecuteW("runas") 提权启动当前 exe（无需 .bat 脚本）
+    match single_instance::relaunch_current_exe_as_admin() {
+        Ok(()) => {
+            if let Some(hud) = app.get_webview_window("hud") {
+                let _ = hud.destroy();
             }
+            app.exit(0);
+            Ok(())
         }
-    }
-}
-
-fn is_api_alive(port: u16) -> bool {
-    TcpStream::connect_timeout(
-        &format!("127.0.0.1:{}", port).parse().unwrap(),
-        Duration::from_millis(250),
-    )
-    .is_ok()
-}
-
-fn resolve_working_root() -> Option<PathBuf> {
-    if let Ok(env_dir) = std::env::var("CW_WORKING_DIR") {
-        let p = PathBuf::from(env_dir);
-        if p.join("api_server.py").exists() {
-            return Some(p);
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        for cand in [cwd.clone(), cwd.join(".."), cwd.join("../..")] {
-            if cand.join("api_server.py").exists() {
-                return cand.canonicalize().ok().or(Some(cand));
+        Err(msg) => {
+            // 用户在 UAC 中点了取消：恢复当前后端以便继续正常查看界面
+            if let Some(sup) = app.try_state::<BackendSupervisor>() {
+                sup.resume_after_cancelled_relaunch();
             }
+            Err(msg)
         }
     }
-    for fallback in [
-        PathBuf::from(r"A:\StarRailAutoChess\working"),
-        PathBuf::from(r"A:\working"),
-    ] {
-        if fallback.join("api_server.py").exists() {
-            return Some(fallback);
-        }
-    }
-    None
-}
-
-fn spawn_python_backend(port: u16) -> Option<Child> {
-    if is_api_alive(port) {
-        return None;
-    }
-    let root = resolve_working_root()?;
-    let venv_python = root
-        .parent()
-        .map(|p| p.join("YOLO").join(".venv").join("Scripts").join("python.exe"))
-        .filter(|p| p.exists());
-
-    let mut cmd = match venv_python {
-        Some(py) => Command::new(py),
-        None => Command::new("python"),
-    };
-    cmd.current_dir(&root)
-        .arg(root.join("api_server.py"))
-        .arg("--port")
-        .arg(port.to_string());
-
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-
-    cmd.spawn().ok()
 }
 
 #[tauri::command]
 fn set_hud_visible(app: AppHandle, visible: bool) -> Result<bool, String> {
+    if let Some(state) = app.try_state::<HudControlState>() {
+        state.user_enabled.store(visible, Ordering::Relaxed);
+    }
     let win = app
         .get_webview_window("hud")
         .ok_or_else(|| "未找到悬浮窗实例".to_string())?;
     let _ = win.set_ignore_cursor_events(true);
-    if visible {
-        win.show().map_err(|e| e.to_string())?;
-    } else {
+    if !visible {
         win.hide().map_err(|e| e.to_string())?;
     }
     Ok(visible)
@@ -100,10 +88,13 @@ fn set_hud_visible(app: AppHandle, visible: bool) -> Result<bool, String> {
 
 #[tauri::command]
 fn toggle_hud_window(app: AppHandle) -> Result<bool, String> {
-    let win = app
-        .get_webview_window("hud")
-        .ok_or_else(|| "未找到悬浮窗实例".to_string())?;
-    let next = !win.is_visible().unwrap_or(false);
+    let next = if let Some(state) = app.try_state::<HudControlState>() {
+        !state.user_enabled.load(Ordering::Relaxed)
+    } else if let Some(win) = app.get_webview_window("hud") {
+        !win.is_visible().unwrap_or(false)
+    } else {
+        false
+    };
     set_hud_visible(app, next)
 }
 
@@ -118,60 +109,41 @@ fn sync_hud_geometry(
     let win = app
         .get_webview_window("hud")
         .ok_or_else(|| "未找到悬浮窗实例".to_string())?;
-    win.set_position(PhysicalPosition::new(x, y))
+    win.set_size(PhysicalSize::new(width.max(300), height.max(200)))
         .map_err(|e| e.to_string())?;
-    win.set_size(PhysicalSize::new(width.max(640), height.max(360)))
+    win.set_position(PhysicalPosition::new(x, y))
         .map_err(|e| e.to_string())?;
     let _ = win.set_ignore_cursor_events(true);
     Ok(())
 }
 
-fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let show_item = MenuItem::with_id(app, "show_main", "打开主界面", true, None::<&str>)?;
-    let hud_item = MenuItem::with_id(app, "toggle_hud", "显示 / 隐藏悬浮窗", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "退出程序", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show_item, &hud_item, &quit_item])?;
+#[tauri::command]
+fn check_backend_health(app: AppHandle) -> bool {
+    let port = app
+        .try_state::<BackendSupervisor>()
+        .map(|s| s.port())
+        .unwrap_or(18765);
+    backend::is_api_healthy(port)
+}
 
-    let mut builder = TrayIconBuilder::new()
-        .menu(&menu)
-        .tooltip("货币战争")
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "show_main" => {
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.show();
-                    let _ = win.unminimize();
-                    let _ = win.set_focus();
-                }
-            }
-            "toggle_hud" => {
-                let _ = toggle_hud_window(app.clone());
-            }
-            "quit" => {
-                app.exit(0);
-            }
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                let app = tray.app_handle();
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.show();
-                    let _ = win.unminimize();
-                    let _ = win.set_focus();
-                }
-            }
-        });
-
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
-    }
-    builder.build(app)?;
-    Ok(())
+#[tauri::command]
+async fn proxy_api_request(
+    app: AppHandle,
+    method: String,
+    path: String,
+    body: Option<String>,
+    timeout_ms: Option<u64>,
+) -> Result<backend::RawHttpResponse, String> {
+    let port = app
+        .try_state::<BackendSupervisor>()
+        .map(|s| s.port())
+        .unwrap_or(18765);
+    let timeout = timeout_ms.unwrap_or(8000);
+    tauri::async_runtime::spawn_blocking(move || {
+        backend::raw_http_request(port, &method, &path, body.as_deref(), timeout)
+    })
+    .await
+    .map_err(|e| format!("本地请求调度失败: {}", e))?
 }
 
 fn register_global_hotkeys(app: &AppHandle) {
@@ -187,45 +159,85 @@ fn register_global_hotkeys(app: &AppHandle) {
 
     for (shortcut, event_name) in shortcuts {
         let evt = event_name.to_string();
-        let _ = app.global_shortcut().on_shortcut(shortcut, move |app_handle, _sc, state| {
-            if state == ShortcutState::Pressed {
-                let _ = app_handle.emit(&evt, ());
-            }
-        });
+        let _ = app
+            .global_shortcut()
+            .on_shortcut(shortcut, move |app_handle, _sc, event| {
+                if event.state() == ShortcutState::Pressed {
+                    let _ = app_handle.emit(&evt, ());
+                }
+            });
     }
 }
 
 pub fn run() {
+    // 强制 WebView2 绕过本机系统代理（如 Clash 127.0.0.1:7890 的 <local> 不排除 127.0.0.1 缺陷）并放行本地私有网络请求
+    std::env::set_var(
+        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+        "--no-proxy-server --disable-features=BlockInsecurePrivateNetworkRequests,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults",
+    );
+    std::env::set_var("NO_PROXY", "127.0.0.1,localhost");
+    std::env::set_var("no_proxy", "127.0.0.1,localhost");
+
     let port: u16 = std::env::var("CW_API_PORT")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(18765);
 
-    let backend_child = spawn_python_backend(port);
+    // 1. 严格单实例保护：若已有实例运行，自动唤起旧窗口并立即退出，杜绝重复打开
+    let instance_guard = match single_instance::acquire_or_focus_existing(port) {
+        Some(g) => g,
+        None => return,
+    };
+
+    // 2. 启动并同步等待 Python 后端健康就绪（自带崩溃看门狗、日志落盘与进程树清理）
+    let backend_supervisor = BackendSupervisor::start(port);
+    let hud_enabled = Arc::new(AtomicBool::new(true));
+    let hud_enabled_tracker = hud_enabled.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .manage(BackendGuard(Mutex::new(backend_child)))
+        .manage(instance_guard)
+        .manage(backend_supervisor)
+        .manage(ExitInProgress(AtomicBool::new(false)))
+        .manage(HudControlState {
+            user_enabled: hud_enabled,
+        })
         .invoke_handler(tauri::generate_handler![
+            exit_app,
+            relaunch_as_admin,
             set_hud_visible,
             toggle_hud_window,
-            sync_hud_geometry
+            sync_hud_geometry,
+            check_backend_health,
+            proxy_api_request
         ])
-        .setup(|app| {
+        .on_window_event(|window, event| {
+            // 关闭主窗口时（点 × / Alt+F4 / 任务栏关闭）立即连同隐藏悬浮窗和后端进程树一并彻底退出
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    perform_clean_exit(window.app_handle(), false);
+                }
+            }
+        })
+        .setup(move |app| {
             if let Some(hud) = app.get_webview_window("hud") {
                 let _ = hud.set_ignore_cursor_events(true);
             }
-            let _ = setup_tray(app.handle());
             register_global_hotkeys(app.handle());
+            win_tracker::spawn_game_window_tracker(app.handle().clone(), hud_enabled_tracker);
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("构建 Tauri 应用失败");
 
-    app.run(|app_handle, event| {
+    app.run(move |app_handle, event| {
         if let RunEvent::Exit = event {
-            if let Some(guard) = app_handle.try_state::<BackendGuard>() {
-                guard.kill();
+            if let Some(sup) = app_handle.try_state::<BackendSupervisor>() {
+                sup.shutdown(false);
+            }
+            if let Some(guard) = app_handle.try_state::<SingleInstanceGuard>() {
+                guard.release();
             }
         }
     });

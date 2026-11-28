@@ -15,11 +15,19 @@ class GameProcessStatus(BaseModel):
     process_running: bool = False
     window_found: bool = False
     window_minimized: bool = False
+    is_foreground: bool = False
+    is_admin: bool = False
     pid: Optional[int] = None
     hwnd: Optional[int] = None
     window_title: Optional[str] = None
     width: int = 0
     height: int = 0
+    client_x: int = 0
+    client_y: int = 0
+    win_x: int = 0
+    win_y: int = 0
+    win_width: int = 0
+    win_height: int = 0
     message: str = "未检测到《崩坏：星穹铁道》"
     checked_at: float = 0.0
 
@@ -75,6 +83,10 @@ class MatchState(BaseModel):
     board_cap: int = 0
     bench_count: int = 0
     bench_cap: int = 9
+    partner: str = ""
+    partner_name: str = ""
+    match_bosses: List[Optional[str]] = Field(default_factory=lambda: [None, None, None])
+    current_boss: str = ""
     action_hint: str = ""
     field_units: List[RosterUnit] = Field(default_factory=list)
     bench_units: List[RosterUnit] = Field(default_factory=list)
@@ -173,7 +185,7 @@ class UserPreferences(BaseModel):
     theme: Literal["dark", "light"] = "dark"
     auto_show_hud: bool = True
     hud_shop_highlight: bool = True
-    minimize_to_tray: bool = True
+    minimize_to_tray: bool = False
     hotkeys: Dict[str, str] = Field(
         default_factory=lambda: {
             "toggle_run": "F7",

@@ -19,6 +19,7 @@ from typing import Callable, Optional, Tuple
 
 from api.event_bus import EventBus
 from api.schemas import GameProcessStatus
+from core.infra.elevation import ensure_system_context, is_admin
 
 
 class GameProcessDetector:
@@ -31,14 +32,15 @@ class GameProcessDetector:
     def __init__(
         self,
         event_bus: Optional[EventBus] = None,
-        poll_interval_s: float = 2.0,
+        poll_interval_s: float = 0.6,
         custom_probe: Optional[Callable[[], GameProcessStatus]] = None,
     ) -> None:
         self._event_bus = event_bus
-        self._poll_interval = max(0.5, float(poll_interval_s))
+        self._poll_interval = max(0.25, float(poll_interval_s))
         self._custom_probe = custom_probe
         self._lock = threading.RLock()
         self._latest = GameProcessStatus()
+        self._had_seen_game = False
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
 
@@ -55,19 +57,33 @@ class GameProcessDetector:
             status = self._probe_windows()
 
         changed = False
+        game_just_closed = False
         with self._lock:
             prev = self._latest
+            if status.process_running or status.window_found or status.detected:
+                self._had_seen_game = True
+            elif self._had_seen_game and (prev.process_running or prev.window_found or prev.detected):
+                game_just_closed = True
+
             changed = (
                 prev.detected != status.detected
                 or prev.process_running != status.process_running
                 or prev.window_found != status.window_found
                 or prev.window_minimized != status.window_minimized
+                or prev.is_foreground != status.is_foreground
                 or prev.hwnd != status.hwnd
+                or prev.client_x != status.client_x
+                or prev.client_y != status.client_y
+                or prev.width != status.width
+                or prev.height != status.height
             )
             self._latest = status
 
-        if emit_if_changed and changed and self._event_bus is not None:
-            self._event_bus.publish("game.status", status.model_dump())
+        if emit_if_changed and self._event_bus is not None:
+            if changed:
+                self._event_bus.publish("game.status", status.model_dump())
+            if game_just_closed:
+                self._event_bus.publish("game.closed", {"checked_at": status.checked_at})
         return status
 
     def start_watching(self) -> None:
@@ -110,21 +126,39 @@ class GameProcessDetector:
                 checked_at=now,
             )
 
-        hwnd, title, pid, is_minimized, width, height = self._find_game_window_win32()
+        ensure_system_context()
+        admin_flag = is_admin()
+        info = self._find_game_window_win32()
+        hwnd = info["hwnd"]
+        title = info["title"]
+        pid = info["pid"]
+        is_minimized = info["minimized"]
+        width = info["w"]
+        height = info["h"]
+        is_fg = info["is_foreground"]
         process_running = pid is not None or self._is_process_running_win32()
 
         if hwnd and not is_minimized and width > 0 and height > 0:
+            fg_suffix = "" if is_fg else "（未置顶，暂停操作）"
             return GameProcessStatus(
                 detected=True,
                 process_running=True,
                 window_found=True,
                 window_minimized=False,
+                is_foreground=is_fg,
+                is_admin=admin_flag,
                 pid=pid,
                 hwnd=hwnd,
                 window_title=title,
                 width=width,
                 height=height,
-                message=f"已检测到《崩坏：星穹铁道》({width}×{height})",
+                client_x=info["client_x"],
+                client_y=info["client_y"],
+                win_x=info["win_x"],
+                win_y=info["win_y"],
+                win_width=info["win_w"],
+                win_height=info["win_h"],
+                message=f"已检测到《崩坏：星穹铁道》({width}×{height}){fg_suffix}",
                 checked_at=now,
             )
 
@@ -134,6 +168,8 @@ class GameProcessDetector:
                 process_running=True,
                 window_found=True,
                 window_minimized=True,
+                is_foreground=False,
+                is_admin=admin_flag,
                 pid=pid,
                 hwnd=hwnd,
                 window_title=title,
@@ -148,6 +184,8 @@ class GameProcessDetector:
                 detected=False,
                 process_running=True,
                 window_found=False,
+                is_foreground=False,
+                is_admin=admin_flag,
                 pid=pid,
                 message="检测到 StarRail.exe 正在启动，等待游戏窗口就绪",
                 checked_at=now,
@@ -157,21 +195,28 @@ class GameProcessDetector:
             detected=False,
             process_running=False,
             window_found=False,
+            is_foreground=False,
+            is_admin=admin_flag,
             message="未检测到《崩坏：星穹铁道》，请先启动游戏",
             checked_at=now,
         )
 
-    def _find_game_window_win32(
-        self,
-    ) -> Tuple[Optional[int], Optional[str], Optional[int], bool, int, int]:
+    def _find_game_window_win32(self) -> dict:
         user32 = ctypes.windll.user32
         found: Dict_Holder = {
             "hwnd": None,
             "title": None,
             "pid": None,
             "minimized": False,
+            "is_foreground": False,
             "w": 0,
             "h": 0,
+            "client_x": 0,
+            "client_y": 0,
+            "win_x": 0,
+            "win_y": 0,
+            "win_w": 0,
+            "win_h": 0,
         }
 
         WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -203,23 +248,32 @@ class GameProcessDetector:
             w = max(0, rect.right - rect.left)
             h = max(0, rect.bottom - rect.top)
 
+            pt_cli = wintypes.POINT(0, 0)
+            user32.ClientToScreen(hwnd, ctypes.byref(pt_cli))
+
+            rc_win = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rc_win))
+
+            fg_hwnd = user32.GetForegroundWindow()
+            is_fg = bool(fg_hwnd and int(fg_hwnd) == int(hwnd) and not minimized)
+
             found["hwnd"] = int(hwnd)
             found["title"] = title
             found["pid"] = int(pid.value) if pid.value else None
             found["minimized"] = minimized
+            found["is_foreground"] = is_fg
             found["w"] = w
             found["h"] = h
+            found["client_x"] = int(pt_cli.x)
+            found["client_y"] = int(pt_cli.y)
+            found["win_x"] = int(rc_win.left)
+            found["win_y"] = int(rc_win.top)
+            found["win_w"] = max(0, int(rc_win.right - rc_win.left))
+            found["win_h"] = max(0, int(rc_win.bottom - rc_win.top))
             return False
 
         user32.EnumWindows(WNDENUMPROC(callback), 0)
-        return (
-            found["hwnd"],
-            found["title"],
-            found["pid"],
-            found["minimized"],
-            found["w"],
-            found["h"],
-        )
+        return found
 
     def _is_process_running_win32(self) -> bool:
         """兜底检测 StarRail.exe 进程是否存在（例如启动器刚拉起窗口尚未显示）"""
