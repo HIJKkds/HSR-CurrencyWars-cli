@@ -85,16 +85,15 @@ dreamweave_default_roles:
 role_traits:
   "星神★阿哈":
     canonical_id: "xsah"
-    aliases: ["阿哈", "xsah", "星神阿哈"]
-    keywords: ["阿哈"]
-    is_special_entity: true
-    protected_from_sell: true
-    bypass_star_roi: true
-    bypass_star_synthesis: true
-    non_star: true
-    exclude_from_team_stars: true
-    wildcard_synergy: "欢愉"
-    wildcard_bonus: 1
+    aliases: ["阿哈", "虚照", "xsah", "星神阿哈"]
+    keywords: ["阿哈", "虚照"]
+    # 除升费机制外完全按普通角色处理（不防卖、不跳过升星/穿装/主角光环/消耗品）；场上欢愉>=2 时由评分规则将权重拉至 130
+    is_special_entity: false
+    protected_from_sell: false
+    bypass_star_roi: false
+    bypass_star_synthesis: false
+    non_star: false
+    exclude_from_team_stars: false
     exclusive_items:
       - "简易武装箱"
       - "阿哈小道具"
@@ -258,3 +257,133 @@ stage_schedule_ref:
   source_file: "stage_schedule.json"
   active_sections: ["supply_stages"]
   reserved_sections: ["boss_stages", "encounter_stages"]
+
+# 各主羁绊对应的核心主 C 列表（取消主羁绊全员乘数加权，改为仅对主羁绊的主 C 加分）
+bond_main_carries:
+  "开拓银轨": ["丹恒·饮月", "姬子·启行"]
+  "幻月游戏": ["不死途", "千冶·刃"]
+  "仙舟舰队": ["雪衣", "飞霄"]
+  "千星商会": ["翡翠", "砂金·戏浪"]
+  "奇兽花园": ["阿格莱雅"]
+  "梦境交织": ["黄泉"]
+  "黄金大饭店": ["白厄"]
+  "云上五骁": ["丹恒·饮月", "刃"]
+  "小小巨人": ["缇宝"]
+  "少女乐队": ["希露瓦", "乱破"]
+  "星核猎手": ["卡芙卡", "千冶·刃"]
+  "星间旅人": ["克拉拉"]
+  "追击": ["不死途", "飞霄"]
+  "连击": ["阿格莱雅"]
+  "召唤": ["遐蝶", "风堇"]
+  "反击": ["克拉拉", "刃"]
+  "群攻": ["翡翠", "黄泉"]
+  "能量": ["姬子·启行"]
+  "击破": ["雪衣", "乱破"]
+  "持续伤害": ["卡芙卡"]
+  "欢愉": ["砂金·戏浪", "银狼LV.999"]
+  "守护": ["砂金"]
+  "治疗": ["风堇"]
+
+# 装备栏物品内部细分类（真正的穿戴装备 vs 消耗品 vs 可点击箱子 vs 功能工具）及目标约束
+item_classification:
+  consumable_items:
+    "实习生投影仪":
+      aliases: ["sxstyy"]
+      action: "copy_unit"
+      max_cost: 1
+      require_bench_space: true
+      exclude_special_entity: true
+    "员工投影仪":
+      aliases: ["ygtyy"]
+      action: "copy_unit"
+      max_cost: 3
+      require_bench_space: true
+      exclude_special_entity: true
+    "完美投影仪":
+      aliases: ["wmtyy"]
+      action: "copy_unit"
+      max_cost: 5
+      require_bench_space: true
+      exclude_special_entity: true
+    "开拓·实习生投影仪":
+      aliases: []
+      action: "copy_unit"
+      max_cost: 1
+      required_bond: "开拓银轨"
+      require_bench_space: true
+      exclude_special_entity: true
+    "开拓·员工投影仪":
+      aliases: []
+      action: "copy_unit"
+      max_cost: 3
+      required_bond: "开拓银轨"
+      require_bench_space: true
+      exclude_special_entity: true
+    "开拓·完美投影仪":
+      aliases: []
+      action: "copy_unit"
+      max_cost: 5
+      required_bond: "开拓银轨"
+      require_bench_space: true
+      exclude_special_entity: true
+    "好运令牌":
+      aliases: ["hylp"]
+      action: "recommend_equip"
+      max_cost: 5
+      require_bench_space: false
+      exclude_special_entity: true
+    "幻月·主角光环":
+      aliases: ["zjgh"]
+      action: "protagonist_aura"
+      max_cost: 5
+      require_bench_space: false
+      exclude_special_entity: true
+    "奇美拉投影仪":
+      aliases: ["qmltyy"]
+      action: "widget_only"
+      target_type: "widget"
+    "奇巧零食":
+      aliases: ["qqls"]
+      action: "widget_only"
+      target_type: "widget"
+  equipment_role_constraints:
+    "超载能源模块":
+      aliases: ["cznymk"]
+      allowed_roles: ["帕姆王"]
+    "进化改装模块":
+      aliases: ["jhgzmk"]
+      allowed_roles: ["帕姆王"]
+  wearable_overrides:
+    - "红烧狮子头"
+    - "hsszt"
+    - "蝶豆糕"
+    - "ddg"
+    - "迷境烤红薯"
+    - "mjkhs"
+    - "救世烩面"
+    - "jshm"
+    - "明星苏乐达"
+    - "mxsld"
+    - "欢聚套餐"
+    - "hjtc"
+    - "坍缩奇点"
+    - "tsjd"
+  extra_tool_items:
+    - "千星特权卡"
+    - "qxtqk"
+    - "阿哈·拆装扳手"
+    - "阿哈·冶金炉"
+    - "阿哈·特权赋予卡"
+    - "黄金垃圾袋"
+    - "hjljd"
+    - "cf"
+  extra_clickable_boxes:
+    - "特权武装箱"
+    - "进阶武装箱"
+    - "阿哈·简易武装箱"
+    - "星徽秘典"
+    - "5费聘用书"
+    - "4费聘用书"
+    - "3费聘用书"
+    - "2费聘用书"
+    - "1费聘用书"

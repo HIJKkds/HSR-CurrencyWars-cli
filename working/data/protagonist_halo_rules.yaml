@@ -114,10 +114,11 @@ rules:
     halo_id: "halo_063"
     title: "意志传承"
     impact_level: "critical"
-    decision_notes: "持有角色变为更高 1 费的新角色，严禁拖给主 C 或 5 费角色"
+    decision_notes: "持有角色变为更高 1 费的新角色，严禁拖给主 C 或 5 费角色，优先给权重较低的打工角色"
     target_constraints:
       avoid_main_carry: true
       max_cost_tier: 4
+      prefer_low_weight_role: true
 
   - rule_id: "halo_jiushizhu"
     halo_id: "halo_080"
@@ -166,9 +167,10 @@ rules:
     halo_id: "halo_005"
     title: "五冕之王"
     impact_level: "high"
-    decision_notes: "5 费角色享受 2 倍幸运一击率与幸运一击伤害"
+    decision_notes: "5 费角色享受 2 倍幸运一击率与幸运一击伤害，优先给 5 费主 C"
     target_constraints:
       preferred_cost_tiers: [5]
+      prefer_main_carry: true
 
   - rule_id: "halo_yishun_tiba"
     halo_id: "halo_002"
@@ -326,8 +328,11 @@ rules:
   - rule_id: "halo_weilai_zengyuan"
     halo_id: "halo_019"
     title: "未来增援"
-    impact_level: "medium"
-    decision_notes: "商店内概率刷出 2 星该角色，小幅提高刷店倾向"
+    impact_level: "high"
+    decision_notes: "商店内概率刷出 2 星该角色，优先给主要高费（4/5 费）核心角色并提高刷店倾向"
+    target_constraints:
+      preferred_cost_tiers: [4, 5]
+      prefer_main_carry: true
     runtime_effects:
       roll_weight_mult: 1.15
       behavior_flags:
@@ -347,8 +352,10 @@ rules:
   - rule_id: "halo_quanjie_gongming"
     halo_id: "halo_009"
     title: "全阶共鸣"
-    impact_level: "medium"
-    decision_notes: "上阵同时包含 1/2/3/4/5 费角色时额外获得 35% 幸运一击率"
+    impact_level: "high"
+    decision_notes: "上阵同时包含 1/2/3/4/5 费角色时额外获得 35% 幸运一击率，仅限分配给 5 费角色"
+    target_constraints:
+      required_cost_tiers: [5]
     runtime_effects:
       behavior_flags:
         prefer_all_cost_tiers_1_to_5: true
@@ -404,9 +411,10 @@ rules:
     halo_id: "halo_015"
     title: "领猎人"
     impact_level: "high"
-    decision_notes: "完美通关送 2 个同费角色、战败重选光环：低血局避免盲选并保持备战席空位"
+    decision_notes: "完美通关送 2 个同费角色、战败重选光环：仅给当前场上最高费角色拿，低血避选并留备战席空位"
     target_constraints:
       min_hp_to_pick: 40
+      require_board_max_cost: true
     runtime_effects:
       behavior_flags:
         winstreak_priority: true
@@ -473,9 +481,9 @@ rules:
     halo_id: "halo_079"
     title: "风眼骑士"
     impact_level: "high"
-    decision_notes: "获 120% 速度增幅但回合开始自扣 60% 生命上限，低血局慎选"
+    decision_notes: "获 120% 速度增幅但回合开始自扣 60% 生命上限，仅限搭配【万敌】或【刃】使用，其他角色绝对不拿"
     target_constraints:
-      min_hp_to_pick: 35
+      required_roles: ["万敌", "刃"]
     runtime_effects:
       behavior_flags:
         holder_self_hp_drain: true
@@ -515,9 +523,10 @@ rules:
   - rule_id: "halo_luanpifeng_quanfa"
     halo_id: "halo_039"
     title: "乱披风拳法"
-    impact_level: "medium"
-    decision_notes: "普攻获连击率并叠加速度与伤害增幅，优先分配给【连击】体系角色"
+    impact_level: "high"
+    decision_notes: "普攻获连击率并叠加速度与伤害增幅，严格只分配给官方推荐适配角色（阿格莱雅/银狼LV.999/刃）"
     target_constraints:
+      require_recommended_role: true
       preferred_bonds: ["连击"]
 
   - rule_id: "halo_kuzhan_xunbao"
@@ -534,8 +543,10 @@ rules:
   - rule_id: "halo_yu_sishen_saipao"
     halo_id: "halo_017"
     title: "与死神赛跑"
-    impact_level: "medium"
-    decision_notes: "每损失 10 点小队生命值提高速度与全队减伤增伤"
+    impact_level: "high"
+    decision_notes: "每损失 10 点小队生命值提高速度与全队减伤增伤；仅在低血量（<=45 HP）时才拿，高血局绝对不拿"
+    target_constraints:
+      max_hp_to_pick: 45
     runtime_effects:
       behavior_flags:
         low_hp_scaling: true
@@ -557,3 +568,277 @@ rules:
     runtime_effects:
       behavior_flags:
         prefer_same_row_high_star: true
+
+  # ==========================================================================
+  # 补全其余 22 条 High / Medium 主角光环（全量 82/82 覆盖）
+  # ==========================================================================
+  - rule_id: halo_congshi
+    halo_id: halo_058
+    title: 从师
+    impact_level: high
+    decision_notes: 获得【从师】受益于师父非独立羁绊效果，高协同主羁绊体系收益极高，避免给特殊实体
+    target_constraints:
+      avoid_special_entity: true
+    runtime_effects:
+      behavior_flags:
+        inherit_master_non_unique_synergies: true
+        prefer_high_synergy_board: true
+
+  - rule_id: halo_shanyao_lanxing
+    halo_id: halo_072
+    title: 闪耀蓝星
+    impact_level: high
+    decision_notes: 全主角强度+15%/速度+5%且每新节点扩散并叠加层数，尽量早选并保持上阵滚雪球
+    runtime_effects:
+      behavior_flags:
+        spread_protagonist_buff_per_node: true
+        prefer_keep_holder_on_board: true
+
+  - rule_id: halo_linghun_dajizhe
+    halo_id: halo_078
+    title: 灵魂打击者
+    impact_level: high
+    decision_notes: 造成伤害后额外附加 50% 真实伤害，优先分配给高费核心主 C 放大总输出
+    target_constraints:
+      preferred_cost_tiers:
+      - 4
+      - 5
+    runtime_effects:
+      behavior_flags:
+        true_dmg_carry_amplifier: true
+
+  - rule_id: halo_yangwo_qizuo
+    halo_id: halo_082
+    title: 仰卧起坐
+    impact_level: high
+    decision_notes: 生命跌破 30% 时满血+开大+额外回合+30%增伤(限3次)，优先给前排核心承伤主 C
+    runtime_effects:
+      force_holder_row: 前排
+      behavior_flags:
+        frontline_clutch_revive_carry: true
+
+  - rule_id: halo_xinxin_jili
+    halo_id: halo_029
+    title: 信心激励
+    impact_level: medium
+    decision_notes: 对我方施放技能后赋予 70% 前台强度与 20% 减伤，优先分配给治疗/护盾/辅助角色
+    target_constraints:
+      preferred_bonds:
+      - 治疗
+      - 守护
+    runtime_effects:
+      behavior_flags:
+        prefer_ally_buffer_or_healer: true
+
+  - rule_id: halo_feisu_jinchang
+    halo_id: halo_030
+    title: 飞速进场
+    impact_level: medium
+    decision_notes: 开战即激活终结技并为全队提供 15% 增伤，优先分配给高频或大招启动型角色
+    target_constraints:
+      preferred_bonds:
+      - 能量
+      - 群攻
+    runtime_effects:
+      behavior_flags:
+        start_with_ultimate_ready: true
+        team_dmg_aura: true
+
+  - rule_id: halo_zhongjie_huochong
+    halo_id: halo_034
+    title: 终结火铳
+    impact_level: medium
+    decision_notes: 施放终结技后发射递增火球，优先分配给高频回能大招角色并提升【能源电池】权重
+    target_constraints:
+      preferred_bonds:
+      - 能量
+      - 群攻
+    runtime_effects:
+      item_weight_bonuses:
+        能源电池: 1.35
+      behavior_flags:
+        ultimate_spam_scaler: true
+
+  - rule_id: halo_duyao_zhuanjia
+    halo_id: halo_040
+    title: 毒药专家
+    impact_level: medium
+    decision_notes: 挂负面时附加【解构】额外造成 32% 真实伤害，优先分配给【持续伤害】/负面体系角色
+    target_constraints:
+      preferred_bonds:
+      - 持续伤害
+      - 星核猎手
+    runtime_effects:
+      item_weight_bonuses:
+        闪光手榴弹: 1.35
+      behavior_flags:
+        debuff_applier_scaler: true
+
+  - rule_id: halo_tianxuan_xingyuner
+    halo_id: halo_041
+    title: 天选幸运儿
+    impact_level: medium
+    decision_notes: 直接获得 45% 幸运一击率，适配合高输出主 C 并联动【幸运星】体系
+    runtime_effects:
+      item_weight_bonuses:
+        幸运星: 1.3
+      behavior_flags:
+        lucky_strike_carry_boost: true
+
+  - rule_id: halo_wolun_zengya
+    halo_id: halo_042
+    title: 涡轮增压
+    impact_level: medium
+    decision_notes: 速度增幅+20%且每 100 速度转 6% 强度，优先配【轮滑鞋】放大高速转化收益
+    runtime_effects:
+      item_weight_bonuses:
+        轮滑鞋: 1.45
+      behavior_flags:
+        speed_to_strength_scaler: true
+
+  - rule_id: halo_yuqiang_zeqiang
+    halo_id: halo_043
+    title: 遇强则强
+    impact_level: medium
+    decision_notes: 随敌人难度提高强度(60/120/160难度翻倍)，在高压遭遇与高难局收益显著
+    runtime_effects:
+      behavior_flags:
+        prefer_higher_encounter_difficulty: true
+        enemy_difficulty_scaler: true
+
+  - rule_id: halo_zhongjie_jingying
+    halo_id: halo_048
+    title: 终结精英
+    impact_level: medium
+    decision_notes: 获得 30% 增伤与 50% 终结技增伤，优先配给大招核心输出并提升【能源电池】权重
+    target_constraints:
+      preferred_bonds:
+      - 能量
+      - 群攻
+    runtime_effects:
+      item_weight_bonuses:
+        能源电池: 1.3
+      behavior_flags:
+        ultimate_carry_boost: true
+
+  - rule_id: halo_sudu_zhuanjia
+    halo_id: halo_052
+    title: 速度专家
+    impact_level: medium
+    decision_notes: 速度增幅+20%且原速度增幅再乘 1.4 倍，显著放大【轮滑鞋】装备收益
+    runtime_effects:
+      item_weight_bonuses:
+        轮滑鞋: 1.5
+      behavior_flags:
+        speed_multiplier_scaler: true
+
+  - rule_id: halo_qianghua_jisu
+    halo_id: halo_054
+    title: 强化激素
+    impact_level: medium
+    decision_notes: 使我方行动提前后为拉条目标提供 40% 增伤，优先分配给拉条辅助角色
+    runtime_effects:
+      behavior_flags:
+        prefer_action_advance_support: true
+
+  - rule_id: halo_pugong_jingying
+    halo_id: halo_055
+    title: 普攻精英
+    impact_level: medium
+    decision_notes: 获得 30% 增伤与 50% 普攻增伤，优先分配给【连击】/普攻核心输出
+    target_constraints:
+      preferred_bonds:
+      - 连击
+      - 击破
+    runtime_effects:
+      behavior_flags:
+        basic_attack_carry_boost: true
+
+  - rule_id: halo_zhanji_jingying
+    halo_id: halo_056
+    title: 战技精英
+    impact_level: medium
+    decision_notes: 获得 30% 增伤与 50% 战技增伤，优先分配给战技核心输出
+    target_constraints:
+      preferred_bonds:
+      - 星间旅人
+      - 群攻
+    runtime_effects:
+      behavior_flags:
+        skill_carry_boost: true
+
+  - rule_id: halo_shougezhe
+    halo_id: halo_057
+    title: 收割者
+    impact_level: medium
+    decision_notes: 攻击后目标生命低于 12% 直接斩杀并获 12% 增伤，优先分配给高频群攻/追击角色
+    target_constraints:
+      preferred_bonds:
+      - 群攻
+      - 追击
+    runtime_effects:
+      behavior_flags:
+        execute_threshold_pct: 12
+
+  - rule_id: halo_heidong_yinli
+    halo_id: halo_061
+    title: 黑洞引力
+    impact_level: medium
+    decision_notes: 施放终结技延后战斗倒计时 10 行动值(限3次)，优先配给高频回能大招角色
+    target_constraints:
+      preferred_bonds:
+      - 能量
+    runtime_effects:
+      item_weight_bonuses:
+        能源电池: 1.35
+      behavior_flags:
+        extends_combat_action_countdown: true
+
+  - rule_id: halo_shijun_wangchu
+    halo_id: halo_066
+    title: 弑君王储
+    impact_level: medium
+    decision_notes: 获 35% 幸运一击伤害，遭遇/首领节点翻倍至 70%，优先配给主 C 并适当提高【幸运星】权重
+    runtime_effects:
+      item_weight_bonuses:
+        幸运星: 1.35
+      behavior_flags:
+        boss_and_encounter_carry_boost: true
+        prefer_higher_encounter_difficulty: true
+
+  - rule_id: halo_zhuri
+    halo_id: halo_068
+    title: 逐日
+    impact_level: medium
+    decision_notes: 每行动 7 次行动提前 100%，优先分配给高频追击/连击/高速角色并提升【轮滑鞋】权重
+    target_constraints:
+      preferred_bonds:
+      - 追击
+      - 连击
+    runtime_effects:
+      item_weight_bonuses:
+        轮滑鞋: 1.35
+      behavior_flags:
+        high_action_frequency_scaler: true
+
+  - rule_id: halo_xinling_jilish
+    halo_id: halo_070
+    title: 心灵激励师
+    impact_level: medium
+    decision_notes: 速度增幅+20%且每次行动全队+3%增伤(可叠99层)，优先配给高速高频角色并提升【轮滑鞋】权重
+    runtime_effects:
+      item_weight_bonuses:
+        轮滑鞋: 1.4
+      behavior_flags:
+        high_frequency_team_buffer: true
+
+  - rule_id: halo_xingyun_yongzhe
+    halo_id: halo_076
+    title: 幸运勇者
+    impact_level: medium
+    decision_notes: 获 20% 幸运一击率且获等同于幸运一击率的幸运一击伤害，显著提升【幸运星】权重
+    runtime_effects:
+      item_weight_bonuses:
+        幸运星: 1.45
+      behavior_flags:
+        lucky_rate_to_dmg_scaler: true

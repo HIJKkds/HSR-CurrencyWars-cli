@@ -1,6 +1,6 @@
 # =============================================================================
 # data/high_impact_investment_rules.yaml
-# Layer ① 纯数据配置表：高影响投资环境（62/72）与高影响投资策略（189/304）规则库
+# Layer ① 纯数据配置表：高影响投资环境（72/72）与高影响投资策略（261/304）规则库
 #
 # 数据源红线：100% 严格源自官方百科收录数据：
 #   - data/sr_wiki_investment_environments.json
@@ -15,21 +15,21 @@ source_files:
 summary:
   official_environments_total: 72
   official_strategies_total: 304
-  selected_environments_count: 62
-  selected_strategies_count: 189
-  selected_total: 251
+  selected_environments_count: 72
+  selected_strategies_count: 261
+  selected_total: 333
   by_category:
-    board_and_positioning: 23
-    bond_and_roster_bias: 94
-    cost_tier_and_star: 32
-    economy_and_interest: 19
-    equipment_and_emblem: 32
-    reroll_and_leveling: 30
-    special_economy_or_streak: 21
+    board_and_positioning: 27
+    bond_and_roster_bias: 104
+    cost_tier_and_star: 36
+    economy_and_interest: 28
+    equipment_and_emblem: 57
+    reroll_and_leveling: 31
+    special_economy_or_streak: 50
   by_impact_level:
-    critical: 56
-    high: 160
-    medium: 35
+    critical: 58
+    high: 207
+    medium: 68
 categories:
   economy_and_interest:
     label: 经济/利息/卖血与金币门槛
@@ -4529,4 +4529,1317 @@ rules:
     winstreak_priority: true
   decision_notes: 直接空降4连胜起点，当回合必须拉强即时战力守住高连胜利息流。
   rarity: 银色
+  source_planes: 位面[1]
+- rule_id: env_8547_gunpowder
+  content_id: 8547
+  title: 火药味
+  source_type: environment
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 开局时获得2个简易武装箱。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    opening_basic_armory_boxes: 2
+    early_equipment_tempo: true
+  decision_notes: 开局自带 2 个简易武装箱，尽早合成前期过渡成装打连胜节奏。
+- rule_id: env_8548_privileged_class
+  content_id: 8548
+  title: 特权阶级
+  source_type: environment
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 第二位面开始时，获得1个特权武装箱。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    plane2_privilege_armory_box: 1
+    privilege_item_tempo: true
+  decision_notes: 第二位面开局获 1 个特权武装箱，提前留好主 C 装备槽位承接特权装。
+- rule_id: env_8549_blue_ocean
+  content_id: 8549
+  title: 蓝海
+  source_type: environment
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 进入到一个随机投资环境中，开局额外获得6金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    opening_bonus_gold: 6
+    random_environment_redirect: true
+  decision_notes: 随机跳转环境且开局额外 +6 金币，首回合更易吃上 10 金起步利息线。
+- rule_id: env_8550_silver_age
+  content_id: 8550
+  title: 白银时代
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 这局的投资策略均为白银品质，因此敌人难度不会由于选择高品质投资策略而提高。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    all_silver_strategies: true
+    lower_enemy_difficulty_pressure: true
+  decision_notes: 全局白银策略且不因高品质策略拔高敌方难度，可稳健运营高上限阵容。
+- rule_id: env_8551_golden_age
+  content_id: 8551
+  title: 黄金时代
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 这局的投资策略均为黄金品质。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    all_gold_strategies: true
+    higher_strategy_ceiling: true
+  decision_notes: 全局黄金投资策略，围绕黄金策略的定向羁绊/经济/装备组合构建核心。
+- rule_id: env_8552_prismatic_age
+  content_id: 8552
+  title: 彩虹时代
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 这局的投资策略均为棱彩品质。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    5: 10.0
+  behavior_flags:
+    all_prismatic_strategies: true
+    high_variance_prismatic_lobby: true
+    prefer_high_cap_late_board: true
+  decision_notes: 全局棱彩投资策略上限极高，敌方战力同步拔高，优先构筑高上限后期阵容。
+- rule_id: env_8568_joint_decision
+  content_id: 8568
+  title: 联席决策
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 在2-6节点进行一次额外的投资策略三选一。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    extra_strategy_node: 2-6
+    extra_strategy_choices: 1
+  decision_notes: 2-6 节点增加一次额外投资策略三选一，中期战力与经济拐点大幅增强。
+- rule_id: env_8569_first_prismatic
+  content_id: 8569
+  title: 头彩
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 第一个投资策略是棱彩品质。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    first_strategy_prismatic: true
+    early_direction_spike: true
+  decision_notes: 首个投资策略必为棱彩品质，开局即以第一张棱彩策略定调本局主方向。
+- rule_id: env_8570_last_prismatic
+  content_id: 8570
+  title: 尾彩
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 第三个投资策略是棱彩品质。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    third_strategy_prismatic: true
+    late_game_prismatic_spike: true
+  decision_notes: 第三个投资策略必为棱彩品质，前中期保血稳经济等待后期棱彩收官发力。
+- rule_id: env_8581_behind_enemy_lines
+  content_id: 8581
+  title: 敌后破坏
+  source_type: environment
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 开局时，使一个已生成的敌人词缀失效。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    disabled_enemy_affix_count: 1
+    lower_enemy_difficulty_pressure: true
+  decision_notes: 开局失效一个敌方词缀，对局战斗压力显著降低，可适度贪经济或高难遭遇。
+- rule_id: strat_8431_fortune_500
+  content_id: 8431
+  title: 五百强
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: high
+  official_description: 首次有我方队员在战斗中达到500前台或后台强度时，获得30金币。立即获得【折叠小刀】、【和平手枪】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    strength_500_gold_quest: 30
+    stack_single_carry_strength_for_quest: true
+    item_weight_bonuses:
+      折叠小刀: 1.35
+      和平手枪: 1.35
+  decision_notes: 集中装备与增益尽快让单名主 C 战中突破 500 强度，提前兑现 30 金币巨额返利。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8414_long_termism
+  content_id: 8414
+  title: 长期主义
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 现在及接下来3次进入新节点时，每次获得7金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    passive_gold_per_node: 7
+    delayed_gold_windfall: 21
+  decision_notes: 连续 4 次节点稳定入账 7 金币（共 28 金），可更从容拉人口与吃满利息。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8415_long_termism_plus
+  content_id: 8415
+  title: 长期主义+
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 现在及接下来3次进入新节点时，每次获得9金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    passive_gold_per_node: 9
+    delayed_gold_windfall: 27
+  decision_notes: 连续 4 次节点稳定入账 9 金币（共 36 金），后期搜五费与升人口资金充裕。
+  rarity: 金色
+  source_planes: 位面[3]
+- rule_id: strat_8274_spec_ops_fund
+  content_id: 8274
+  title: 特战资金
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 进入首领节点时，获得7枚金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    boss_node_gold_bonus: 7
+  decision_notes: 进入首领节点额外获 7 金币，进 Boss 前无需过度吝啬最后几金保战力。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8275_spec_ops_fund_plus
+  content_id: 8275
+  title: 特战资金+
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 进入首领节点时，获得11枚金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    boss_node_gold_bonus: 11
+  decision_notes: 进入首领节点额外获 11 金币，首领战节点经济回血明显。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8245_golden_trash
+  content_id: 8245
+  title: 黄金垃圾
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: medium
+  official_description: 获得一个【金垃圾袋】，它提供大量属性和15金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    instant_gold_windfall: 15
+    bonus_gold_garbage_bag: true
+  decision_notes: 金垃圾袋同时提供大量属性与 15 金币，尽快穿给核心并转化金币拉节奏。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8537_eco_ambassador_owlbert
+  content_id: 8537
+  title: 环保大使叽米
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: high
+  official_description: 获得超稀有的叽米！！获得超多【金垃圾袋】！!
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    keep_bench_slots_before_supply: 2
+    bonus_gold_garbage_bag: true
+    instant_gold_windfall: 30
+  decision_notes: 环保大使叽米爆出大量金垃圾袋，及时清理装备栏与备战席承接海量属性和金币。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8483_gold_ambassador_owlbert
+  content_id: 8483
+  title: 金币大使叽米
+  source_type: strategy
+  category: economy_and_interest
+  impact_level: high
+  official_description: 超稀有的叽米登场！爆出超多金币！！
+  override_patch:
+    buy_exp_weight_mult: 1.25
+  bond_biases: {}
+  cost_tier_bonuses:
+    5: 10.0
+  behavior_flags:
+    instant_gold_windfall: 45
+    prefer_fast_level_or_high_cap: true
+  decision_notes: 金币大使叽米提供巨额爆发金币，立即顺势提人口、搜高费核心拉满阵容上限。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8316_walk_peppy
+  content_id: 8316
+  title: 溜佩佩
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: medium
+  official_description: 获得9金币，什么都没带的佩佩会在你的后排逛街，让小队获得1%前/后台强度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    pet_on_backline: true
+    instant_gold_windfall: 9
+  decision_notes: 获得 9 金币起步，后排出现无装佩佩逛街（不占用常规角色选卡/出售槽位）。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8317_walk_peppy_plus
+  content_id: 8317
+  title: 溜佩佩+
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: medium
+  official_description: 获得15金币，什么都没带的佩佩会在你的后排逛街，让小队获得1%前/后台强度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    pet_on_backline: true
+    instant_gold_windfall: 15
+  decision_notes: 获得 15 金币起步，后排出现无装佩佩逛街。
+  rarity: 银色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8476_twin_peppy
+  content_id: 8476
+  title: 孪生姵姵
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 获得一个婉，它看起来和你的佩佩一模一样！
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    twin_pet_active: true
+    pet_on_backline: true
+  decision_notes: 获得孪生佩佩同步放大后排宠物辅助效果。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8438_resignation_formalities
+  content_id: 8438
+  title: 狸职手续
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: '获得3个穿着1件简易装备的【狸狸】，每2个节点，随机1个【狸狸】会狸开并留下装备。
+
+    狸职狸会使不是狸职狸的狸也狸职。'
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    keep_bench_slots_for_roster_drop: 3
+    delayed_basic_items_from_departing_units: 3
+    avoid_selling_departing_item_units: true
+  decision_notes: 预留 3 个备战席承接 3 只穿简易装的狸狸，等待每 2 节点自动离职返还 3 件简易装备。
+  rarity: 金色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8323_studio_disbanded
+  content_id: 8323
+  title: 片场解散
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: critical
+  official_description: 你的主角们主角光环全部失效，并获得等同次数的更换主角机会。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reset_all_protagonist_halos: true
+    reselect_protagonist_pending: true
+  decision_notes: 既有主角光环全部失效并立刻触发等量重选主角光环机会，及时按当前成型主 C 重配光环。
+  rarity: 银色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8485_foresight
+  content_id: 8485
+  title: 远见
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 获得一个随机黄金投资策略和15金币。后续的投资策略节点改为获得随机1个棱彩投资策略（无法刷新），并且不增加敌人难度。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    instant_gold_windfall: 15
+    future_strategies_random_prismatic_no_diff: true
+    lower_enemy_difficulty_pressure: true
+  decision_notes: 立得 15 金+随机金策略，后续策略节点自动转免费棱彩且不增敌人难度，稳步运营后期上限。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8411_prismatic_futures
+  content_id: 8411
+  title: 彩虹期货
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 5个节点后，进行一次不能刷新的棱彩投资策略三选一。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_prismatic_strategy_nodes: 5
+  decision_notes: 5 节点后兑现棱彩策略三选一（不可刷新），过渡期优先保血稳住中期战力。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8412_prismatic_futures_plus
+  content_id: 8412
+  title: 彩虹期货+
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 4个节点后，进行一次不能刷新的棱彩投资策略三选一。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_prismatic_strategy_nodes: 4
+  decision_notes: 4 节点后兑现棱彩策略三选一（不可刷新），过渡期稳血等待后期发力。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8287_gold_futures
+  content_id: 8287
+  title: 黄金期货
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 5个节点后，进行一次不能刷新的黄金投资策略三选一。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_gold_strategy_nodes: 5
+  decision_notes: 5 节点后兑现黄金策略三选一（不可刷新），前期重保血。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8288_gold_futures_plus
+  content_id: 8288
+  title: 黄金期货+
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 4个节点后，进行一次不能刷新的黄金投资策略三选一。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_gold_strategy_nodes: 4
+  decision_notes: 4 节点后兑现黄金策略三选一（不可刷新）。
+  rarity: 银色
+  source_planes: 位面[2]
+- rule_id: strat_8496_reconsider_prismatic
+  content_id: 8496
+  title: 再议一次·彩
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 获得1个【简易武装箱】和3金币。进入4个新节点后，进行一次不能刷新的棱彩投资策略选择。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_prismatic_strategy_nodes: 4
+  decision_notes: 立得简易武装箱+3 金，4 个新节点后触发棱彩策略选择。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8358_reconsider_gold
+  content_id: 8358
+  title: 再议一次·金
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 获得1个【简易武装箱】。进入5个新节点后，进行一次不能刷新的黄金投资策略选择。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_gold_strategy_nodes: 5
+  decision_notes: 立得简易武装箱，5 个新节点后触发黄金策略选择。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8473_gold_investment
+  content_id: 8473
+  title: 黄金投资
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 立刻进行一次黄金品质投资策略三选一，选择有3次刷新机会。3个节点后，再获得一个。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_gold_strategy_nodes: 3
+    extra_strategy_choices: 2
+  decision_notes: 立刻与 3 节点后各进行一次带 3 次刷新的黄金三选一，极大提高关键策略命中率。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8433_silver_investment
+  content_id: 8433
+  title: 白银投资
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 立刻进行一次白银投资策略三选一，选择有3次刷新机会。3个节点后，再获得一个。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_silver_strategy_nodes: 3
+    extra_strategy_choices: 2
+  decision_notes: 立刻与 3 节点后各进行一次带 3 次刷新的白银三选一。
+  rarity: 金色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8324_investment_upgrade
+  content_id: 8324
+  title: 投资升级
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 你的下一个投资策略品质提高1级。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    next_strategy_tier_upgraded: true
+  decision_notes: 下一个投资策略品质提升 1 级，为下一次策略节点预留灵活转阵空间。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8525_pistol_enthusiast
+  content_id: 8525
+  title: 手枪发烧友
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得5个【和平手枪】。【和平手枪】提供5%幸运一击率。
+  override_patch:
+    supply_priority_keywords:
+      和平手枪: 55.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      和平手枪: 1.7
+      幸运星: 1.25
+    pistol_lucky_synergy: true
+  decision_notes: 获得 5 把【和平手枪】且每把附加 5% 幸运一击率，优先大量抓取与合成手枪系装备。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8520_wealth_is_power
+  content_id: 8520
+  title: 财富就是力量
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得1个【财富宝钻】，该装备额外提供30%前/后台强度和20%速度增幅。
+  override_patch:
+    supply_priority_keywords:
+      财富宝钻: 70.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      财富宝钻: 1.8
+    diamond_carry_boost: true
+  decision_notes: 【财富宝钻】额外提供 30% 强度与 20% 速度增幅，优先直接装备给核心主 C。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8389_huge_diamond
+  content_id: 8389
+  title: 这么大的钻石
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 佩佩携带【财富宝钻】出现，这么大的钻石，送给你！
+  override_patch:
+    supply_priority_keywords:
+      财富宝钻: 50.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    pet_with_wealth_diamond: true
+    item_weight_bonuses:
+      财富宝钻: 1.5
+  decision_notes: 佩佩赠送【财富宝钻】，第一时间穿戴以提升整体战力与经济滚雪球。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8388_all_out_arsenal
+  content_id: 8388
+  title: 全武行
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得1个【武器大师】，【武器大师】额外提供5%幸运一击率，5%幸运一击伤害，5%速度增幅。
+  override_patch:
+    supply_priority_keywords:
+      武器大师: 60.0
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      武器大师: 1.65
+  decision_notes: 【武器大师】额外获得幸运率、幸伤与速度加成，优先合成并装备给核心主 C。
+  rarity: 金色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8379_lucky_star_blessing
+  content_id: 8379
+  title: 幸运星祝福
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【幸运星】。我方小队获得15%幸运一击率和5%速度增幅。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      幸运星: 1.35
+    lucky_strike_team_boost: true
+  decision_notes: 获 1 个【幸运星】且全队 +15% 幸运率 +5% 速度，偏重幸运一击系装备。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8380_folding_knife_blessing
+  content_id: 8380
+  title: 折叠小刀祝福
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【折叠小刀】。我方小队获得30%前台强度和5%伤害增幅。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      折叠小刀: 1.35
+    frontline_strength_boost: true
+  decision_notes: 获 1 个【折叠小刀】且全队 +30% 前台强度，利好前台主 C 阵容。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8381_peace_pistol_blessing
+  content_id: 8381
+  title: 和平手枪祝福
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【和平手枪】。我方小队获得30%后台强度和15初始能量。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      和平手枪: 1.35
+    backline_strength_boost: true
+  decision_notes: 获 1 个【和平手枪】且全队 +30% 后台强度 +15 初始能量，利好后台输出体系。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8523_arms_supply_chain
+  content_id: 8523
+  title: 军备供应链
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得1个【简易武装箱】，接下来5个节点开始时，获得1个【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_armory_boxes_per_node: 5
+    high_equipment_volume: true
+  decision_notes: 未来 5 个节点每节点稳定产出 1 个简易武装箱，装备充裕可直接积极合装打连胜。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8484_weapon_wholesaler
+  content_id: 8484
+  title: 武器批发商
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 下个首领节点后，获得所有类型的简易装备各1个。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    boss_node_all_basic_items_drop: true
+    high_equipment_volume: true
+  decision_notes: 下个首领节点后获全类型简易装备各 1 件，过首领前确保装备槽有空间消化。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8329_promised_privilege
+  content_id: 8329
+  title: 许诺特权
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 在进入7个节点后，获得1个【特权武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    delayed_privilege_armory_nodes: 7
+  decision_notes: 7 个节点后获 1 个特权武装箱，为后期核心预留 1 个装备槽承接特权装。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8519_superior_firepower
+  content_id: 8519
+  title: 优势火力论
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得1个【特权赋予卡】和1个【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    privilege_upgrade_card_available: true
+  decision_notes: 获得【特权赋予卡】与简易武装箱，优先将主 C 核心进阶装升级为特权装。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8531_precision_dismantle_prismatic
+  content_id: 8531
+  title: 精密拆装·彩
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 获得1个【精密拆装扳手】和1个【随便骰子·特权】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reforge_tools_granted: true
+  decision_notes: 获得精密拆装扳手与随便骰子·特权，可放心前期合打工装过渡后期精准拆装重铸。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8242_precision_dismantle_gold
+  content_id: 8242
+  title: 精密拆装·金
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【精密拆装扳手】，1个【冶金炉】和2个随机简易武装。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reforge_tools_granted: true
+  decision_notes: 获得精密拆装扳手、冶金炉与 2 简易武装，支持前期打工穿装与中后期灵活拆装。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8335_precision_dismantle_silver
+  content_id: 8335
+  title: 精密拆装·银
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【精密拆装扳手】。获得1个随机简易武装。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    reforge_tools_granted: true
+  decision_notes: 获得精密拆装扳手与 1 简易武装，可先给打工角色穿装过渡。
+  rarity: 银色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8521_photocopy
+  content_id: 8521
+  title: 复印件
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个已经拥有的星徽的复制，获得24点经验。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    duplicate_existing_emblem: true
+    instant_exp_granted: 24
+  decision_notes: 复制已有星徽并立得 24 经验，优先围绕现有主羁绊直奔高阶大羁绊断点。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8541_expansion_prep
+  content_id: 8541
+  title: 扩编筹备
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个随机星徽。进入3个新节点后，获得1个【财富宝钻】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    random_emblems_granted: 1
+    delayed_wealth_diamond_nodes: 3
+  decision_notes: 立得 1 随机星徽且 3 节点后获财富宝钻，按拿到星徽灵活校准羁绊方向。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8498_emblem_ambassador_owlbert
+  content_id: 8498
+  title: 星徽大使叽米
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: critical
+  official_description: 超稀有的叽米登场！爆出超多星徽！！
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    random_emblems_granted: 3
+    multi_emblem_anchor_count: 3
+    prefer_high_synergy_pivot: true
+  decision_notes: 星徽大使叽米爆出超多星徽，立即根据所获星徽转向对应大羁绊或高上限多羁绊。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8350_twin_emblem_gift
+  content_id: 8350
+  title: 双星馈赠
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 随机获得2个【星徽】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    random_emblems_granted: 2
+    multi_emblem_anchor_count: 2
+  decision_notes: 随机获得 2 个星徽，按星徽分布果断锁定高阶大羁绊路线。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8386_secret_tome
+  content_id: 8386
+  title: 秘密典籍
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: medium
+  official_description: 获得1个【星徽秘典】，获得4金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    emblem_tome_granted: true
+    instant_gold_windfall: 4
+  decision_notes: 获得星徽秘典与 4 金币，定向自选主羁绊星徽补齐关键羁绊断点。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8387_secret_tome_plus
+  content_id: 8387
+  title: 秘密典籍+
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得1个【星徽秘典】，获得8金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    emblem_tome_granted: true
+    instant_gold_windfall: 8
+  decision_notes: 获得星徽秘典与 8 金币，定向自选主羁绊星徽直冲大羁绊。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8538_cross_border_pack
+  content_id: 8538
+  title: 跨界礼包
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【红钻】、3件随机简易装备和5金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    emblem_craft_gem_granted: true
+    high_equipment_volume: true
+  decision_notes: 获得红钻、3 件简易装与 5 金币，可结合散件合成关键流派星徽。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8238_red_diamond_shine
+  content_id: 8238
+  title: 红钻闪耀
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【红钻】。进入3个节点后，获得【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    emblem_craft_gem_granted: true
+  decision_notes: 获得红钻并在 3 节点后获简易武装箱，优先预留合适散件合成目标羁绊星徽。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8239_blue_diamond_shine
+  content_id: 8239
+  title: 蓝钻闪耀
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 获得1个【蓝钻】。进入3个节点后，获得【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    emblem_craft_gem_granted: true
+  decision_notes: 获得蓝钻并在 3 节点后获简易武装箱，优先预留合适散件合成目标羁绊星徽。
+  rarity: 金色
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8544_child_of_luck
+  content_id: 8544
+  title: 幸运之子
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 我方小队幸运一击率提高25%。进入战斗时，我方小队中幸运一击率达到100%的角色，自身与忆灵幸运一击伤害提高60%。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      幸运星: 1.55
+    target_100_lucky_rate_carry: true
+  decision_notes: 全队 +25% 幸运率且满百幸率获 +60% 幸伤，优先给主 C 堆【幸运星】冲 100% 幸运阈值。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8272_excess_luck
+  content_id: 8272
+  title: 超额幸运
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 我方小队幸运一击率提高12%。战斗中超过100%的幸运一击率，每超出1%转化为3%的幸运一击伤害。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      幸运星: 1.5
+    overcap_lucky_rate_scaler: true
+  decision_notes: 全队 +12% 幸运率且溢出幸率 1:3 转化幸伤，大幅提高【幸运星】抓取与合成权重。
+  rarity: 金色
+  source_planes: 位面[1],位面[2].位面[3]
+- rule_id: strat_8393_lucky_dodge_ex
+  content_id: 8393
+  title: 幸运闪避EX
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 我方小队获得25%幸运一击率，受到敌人攻击时，有等同于30%幸运一击率的概率使受到的伤害变为1。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      幸运星: 1.4
+    lucky_dodge_survival: true
+  decision_notes: 全队 +25% 幸运率且按幸运率触发 1 伤闪避，攻防兼备并提升【幸运星】权重。
+  rarity: 棱彩
+  source_planes: 位面[2].位面[3]
+- rule_id: strat_8265_hit_the_face_gold
+  content_id: 8265
+  title: 打人就打脸·金
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: medium
+  official_description: 我方小队幸运一击率提高10%，造成幸运一击伤害后使受击目标陷入【脆弱】：受到的伤害提高30%，持续1回合。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      幸运星: 1.3
+    lucky_applies_vulnerable: true
+  decision_notes: 全队 +10% 幸运率且幸运一击挂 30% 脆弱，优先搭配高频多段输出与【幸运星】。
+  rarity: 金色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8449_faster_and_luckier
+  content_id: 8449
+  title: 更快，更幸运
+  source_type: strategy
+  category: equipment_and_emblem
+  impact_level: high
+  official_description: 进入战斗时，速度最高的角色及其忆灵速度增幅提高8%，幸运一击率提高12%。每经过20行动值，在另一名我方角色上重复此效果。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      轮滑鞋: 1.35
+      幸运星: 1.3
+    speed_and_lucky_carry_boost: true
+  decision_notes: 最高速角色获得速度与幸运率并随行动值扩散，优先给核心配【轮滑鞋】与【幸运星】。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8546_tactical_ocular
+  content_id: 8546
+  title: 战术义眼
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 我方小队消灭普通/精英及首领敌人时，恢复25%/75%能量。
+  override_patch: {}
+  bond_biases:
+    能量: 15.0
+    群攻: 10.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    kill_energy_regen_active: true
+  decision_notes: 击杀敌人回复 25%/75% 能量，极度利好【能量】与【群攻】大招连发体系。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8442_tactical_ocular_plus
+  content_id: 8442
+  title: 战术义眼+
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 我方小队消灭普通/精英及首领敌人时恢复25%/75%能量。获得1个【简易武装箱】。
+  override_patch: {}
+  bond_biases:
+    能量: 15.0
+    群攻: 10.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    kill_energy_regen_active: true
+  decision_notes: 击杀回能并附赠简易武装箱，优先强化【能量】/【群攻】高频终结技阵容。
+  rarity: 棱彩
+  source_planes: 位面[2]
+- rule_id: strat_8443_tactical_ocular_plus2
+  content_id: 8443
+  title: 战术义眼++
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 我方小队消灭普通/精英及首领敌人时，恢复25%/75%能量。获得1个【进阶武装箱】。
+  override_patch: {}
+  bond_biases:
+    能量: 15.0
+    群攻: 10.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    kill_energy_regen_active: true
+  decision_notes: 击杀回能并附赠进阶武装箱，后期【能量】/【群攻】大招循环极强。
+  rarity: 棱彩
+  source_planes: 位面[3]
+- rule_id: strat_8392_offense_and_defense
+  content_id: 8392
+  title: 攻防一体
+  source_type: strategy
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 我方小队获得33%伤害减免，战斗中获得等同于伤害减免的伤害增幅。
+  override_patch: {}
+  bond_biases:
+    守护: 15.0
+    治疗: 10.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    item_weight_bonuses:
+      量产型装甲: 1.4
+    dmg_reduction_to_dmg_boost: true
+  decision_notes: 全队 +33% 减伤且减伤等额转增伤，优先搭配【守护】与防御减伤装备攻守兼备。
+  rarity: 棱彩
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8444_power_of_example_prismatic
+  content_id: 8444
+  title: 榜样的力量·彩
+  source_type: strategy
+  category: board_and_positioning
+  impact_level: high
+  official_description: 战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高70%。其他队员施放攻击后，对攻击目标造成等同于【榜样]累计伤害1%的真实伤害。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    single_hypercarry_priority: true
+  decision_notes: 伤害第一角色成为【榜样】获 +70% 强度并带动全队附伤，将主力装备集中给单一超级主 C。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8390_upstream_downstream_prismatic
+  content_id: 8390
+  title: 打通上下游·彩
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 我方小队获得15%前/后台强度，每次进入新节点时，该加成提高4%。当前进入节点数:0
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    node_scaling_team_strength: true
+    prefer_long_match_scaling: true
+  decision_notes: 每进入新节点全队强度 +4% 成长极高，前期保血稳步过渡即可在后期碾压。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8256_upstream_downstream_gold
+  content_id: 8256
+  title: 打通上下游·金
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 我方小队速度增幅提高10%。每个节点开始时，速度增幅额外提高1%。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    node_scaling_team_speed: true
+  decision_notes: 开局 +10% 速度且每节点 +1%，越到后期全队行动轮次优势越大。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8395_precision_demolition
+  content_id: 8395
+  title: 定点爆破
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 每个波次开始时，【重锤】立即对当前生命值最高的敌人造成999,999%基础伤害，最多对首领敌人造成50%生命上限的伤害。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    prefer_higher_encounter_difficulty: true
+    boss_hp_halved_opener: true
+  decision_notes: 每波次开场直接重锤秒杀最高血非首领或削首领半血，极大降低高难遭遇与 Boss 门槛。
+  rarity: 棱彩
+  source_planes: 位面[1],位面[2],位面[3]
+- rule_id: strat_8273_degradation
+  content_id: 8273
+  title: 退化
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 使最右侧的敌人词缀失效，并使敌人难度-5。获得8金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    lower_enemy_difficulty_pressure: true
+    prefer_higher_encounter_difficulty: true
+    instant_gold_windfall: 8
+  decision_notes: 失效最右侧敌方词缀、敌人难度 -5 且 +8 金币，大幅降低中后期翻车风险。
+  rarity: 金色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8347_difficulty_modifier
+  content_id: 8347
+  title: 难度修改器
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 遭遇和首领节点的敌人难度降低4，最多降低至0。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    lower_enemy_difficulty_pressure: true
+    prefer_higher_encounter_difficulty: true
+  decision_notes: 遭遇与首领节点敌人难度降低 4，可更积极选择高回报遭遇路线。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8346_easy_mode
+  content_id: 8346
+  title: 简单模式
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 敌人难度降低3，最多降低至0。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    lower_enemy_difficulty_pressure: true
+  decision_notes: 全局敌人难度降低 3，缓解前期扣血压力，便于稳守利息线。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8456_timely_rain
+  content_id: 8456
+  title: 及时雨
+  source_type: strategy
+  category: reroll_and_leveling
+  impact_level: high
+  official_description: 获得3个随机2星4费角色和1个【完美投影仪】，获得4次免费刷新。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    4: 25.0
+  behavior_flags:
+    free_refreshes_granted: 4
+    keep_bench_slots_for_roster_drop: 3
+  decision_notes: 立得 3 名随机 2 星 4 费、完美投影仪与 4 次免费刷新，立即用免刷围绕核心 4 费定阵追三。
+  rarity: 棱彩
+  source_planes: 位面[3]
+- rule_id: strat_8454_reinforcements_from_above
+  content_id: 8454
+  title: 天降救兵
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得一个随机3星1费角色，获得1个【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    1: 15.0
+  behavior_flags:
+    early_3star_tempo_anchor: true
+  decision_notes: 一位面直接拿到 3 星 1 费与简易武装箱，优先围绕该 3 星打工锁血连胜并过渡。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8437_gather_all_talents
+  content_id: 8437
+  title: 广聚天下英才
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得所有2费角色各一个。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    2: 20.0
+  behavior_flags:
+    keep_bench_slots_for_roster_drop: 4
+    two_cost_flood_pivot: true
+  decision_notes: 发放全套 2 费角色各 1 个，注意腾出备战席并快速合星或出售非核心 2 费变现。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8434_expert_recruitment
+  content_id: 8434
+  title: 专家招募
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得2个5费聘用书，获得4金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    5: 20.0
+  behavior_flags:
+    five_cost_recruit_tickets: 2
+  decision_notes: 获 2 张 5 费聘用书与 4 金币，提前锁定 5 费核心羁绊拼图。
+  rarity: 金色
+  source_planes: 位面[2]
+- rule_id: strat_8435_expert_recruitment_plus
+  content_id: 8435
+  title: 专家招募+
+  source_type: strategy
+  category: cost_tier_and_star
+  impact_level: high
+  official_description: 获得2个5费聘用书，获得12金币。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses:
+    5: 20.0
+  behavior_flags:
+    five_cost_recruit_tickets: 2
+    instant_gold_windfall: 12
+  decision_notes: 获 2 张 5 费聘用书与 12 金币，后期直接补齐高费上限大核心。
+  rarity: 金色
+  source_planes: 位面[3]
+- rule_id: strat_8315_health_topup
+  content_id: 8315
+  title: 健康充值
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 获得30点小队生命和30点小队生命上限。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    hp_buffer_expanded: 30
+  decision_notes: 小队生命与上限各 +30，极大增强容错空间便于后期升人口搜高费。
+  rarity: 银色
+  source_planes: 位面[2],位面[3]
+- rule_id: strat_8303_vitality_recovery
+  content_id: 8303
+  title: 恢复生机
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 最终首领战结束时，回复40点小队生命值。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    post_combat_hp_heal: 40
+  decision_notes: 最终首领战结束回复 40 点小队生命值，冲刺阶段保命底气更足。
+  rarity: 银色
+  source_planes: 位面[3]
+- rule_id: strat_8334_loss_before_gain
+  content_id: 8334
+  title: 先亏后盈
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 损失10点小队生命值，3个节点后获得2个【简易武装箱】。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    hp_cost_for_delayed_armory: 10
+  decision_notes: 扣 10 血换 3 节点后 2 个简易武装箱，期间注意稳血避免连续大掉血。
+  rarity: 银色
+  source_planes: 位面[1],位面[2]
+- rule_id: strat_8472_yellow_crystal_miner
+  content_id: 8472
+  title: 黄晶矿工
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 开启晶矿时，有50%概率获得一个低一档的晶矿，有极低概率获得棱彩晶矿。立刻获得一个黄金晶矿。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    crystal_loot_multiplier_active: true
+    prefer_higher_encounter_difficulty: true
+  decision_notes: 开启晶矿 50% 追加低一档晶矿且有机会爆棱彩矿，奖励/晶矿节点收益翻倍。
+  rarity: 棱彩
+  source_planes: 位面[1]
+- rule_id: strat_8466_crystal_burst_prismatic
+  content_id: 8466
+  title: 爆晶矿·彩
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 我方小队消灭敌方目标时，有45%概率获得一个战利品晶矿。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    crystal_loot_multiplier_active: true
+  decision_notes: 击杀敌方 45% 概率掉落战利品晶矿，全场滚雪球产出极高。
+  rarity: 棱彩
   source_planes: 位面[1]

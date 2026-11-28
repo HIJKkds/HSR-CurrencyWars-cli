@@ -2,7 +2,8 @@
   {
     "aliases": [
       "星神阿哈",
-      "阿哈"
+      "阿哈",
+      "虚照"
     ],
     "base_score": 100,
     "charge_type": [],
@@ -513,7 +514,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 110,
     "charge_type": [
       "MaxSP",
       "Speed"
@@ -776,7 +777,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 105,
     "charge_type": [
       "MaxSP",
       "Speed",
@@ -1408,7 +1409,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 102,
     "charge_type": [],
     "cost": 3,
     "costs": [
@@ -1448,7 +1449,7 @@
   },
   {
     "aliases": [],
-    "base_score": 105,
+    "base_score": 102,
     "charge_type": [
       "MaxSP",
       "EnergyBar",
@@ -1538,7 +1539,7 @@
     "aliases": [
       "知更鸟晴歌"
     ],
-    "base_score": 105,
+    "base_score": 100,
     "charge_type": [
       "MaxSP",
       "EnergyBar",
@@ -1677,7 +1678,7 @@
   },
   {
     "aliases": [],
-    "base_score": 105,
+    "base_score": 110,
     "charge_type": [],
     "cost": 2,
     "costs": [
@@ -1853,7 +1854,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 102,
     "charge_type": [],
     "cost": 2,
     "costs": [
@@ -1893,7 +1894,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 102,
     "charge_type": [
       "MaxSP",
       "EnergyBar",
@@ -1941,7 +1942,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 98,
     "charge_type": [
       "MaxSP",
       "EnergyBar"
@@ -2163,7 +2164,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 98,
     "charge_type": [
       "MaxSP",
       "Speed"
@@ -2211,7 +2212,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 98,
     "charge_type": [],
     "cost": 1,
     "costs": [
@@ -2255,7 +2256,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 98,
     "charge_type": [
       "Speed",
       "MaxSP",
@@ -2388,7 +2389,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 98,
     "charge_type": [],
     "cost": 1,
     "costs": [
@@ -2428,7 +2429,7 @@
   },
   {
     "aliases": [],
-    "base_score": 100,
+    "base_score": 98,
     "charge_type": [
       "Speed"
     ],
@@ -2471,7 +2472,7 @@
   },
   {
     "aliases": [],
-    "base_score": 105,
+    "base_score": 110,
     "charge_type": [
       "EnergyBar",
       "Speed"

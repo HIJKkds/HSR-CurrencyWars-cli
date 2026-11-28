@@ -167,6 +167,18 @@ special_multi_select:
       - "开拓力"
       - "点"
   dreamweave:
+    title_keywords:
+      - "梦境交织"
+      - "进行共舞"
+      - "共舞的角色"
+      - "共舞"
+    selected_keywords:
+      - "已选择"
+    unavailable_keywords:
+      - "当前情况下不可调"
+      - "不可调"
+      - "前置流程未"
+      - "请稍后再试"
     emblem_keywords:
       - "梦境交织星徽"
       - "梦境交织"
@@ -184,13 +196,7 @@ special_multi_select:
       - "巡海游侠"
       - "任命"
       - "不死途"
-  # =========================================================================
-  # 【B 类未完成预留占位提醒】丹恒·饮月 & 丹恒·腾荒 双生 4 选 1 羁绊弹窗
-  # - 以下 4 个 TODO_ 占位羁绊名等待实机截图确认真实羁绊名后填入
-  #   data/special_multi_select_weights.json 的 danheng_bond_select 节；
-  # - 运行时匹配逻辑严格保留 `startswith("TODO_")` 过滤机制：在真实羁绊名
-  #   填入前自动跳过不误触发，填表即自动激活。
-  # =========================================================================
+  # 丹恒·饮月 & 丹恒·腾荒 双生 4 选 1 羁绊弹窗（已确认实机选项：召唤 / 连击 / 守护 / 反击）
   danheng_bond_select:
     todo_prefix: "TODO_"
     title_keywords:
@@ -202,10 +208,10 @@ special_multi_select:
       - "丹恒·饮月"
       - "丹恒·腾荒"
     placeholder_bonds:
-      - "TODO_丹恒羁绊1"
-      - "TODO_丹恒羁绊2"
-      - "TODO_丹恒羁绊3"
-      - "TODO_丹恒羁绊4"
+      - "召唤"
+      - "连击"
+      - "守护"
+      - "反击"
   # 【B 类未完成预留占位提醒】奇美拉花园子状态配置
   # - 真实奇美拉名称、别名与阶段权重写入 data/chimera_garden_weights.json；
   # - 运行时保留 `TODO_` 前缀自动过滤机制。
