@@ -222,13 +222,13 @@ class TestDirectOnnxYoloRunner:
         pred_n_c[0, 0] = [150.0, 112.0, 100.0, 100.0, 0.90, 0.10]  # class 0
         pred_n_c[0, 1] = [400.0, 200.0, 60.0, 40.0, 0.05, 0.30]    # class 1 (btn_battle)
 
-        runner, stub = _make_runner(monkeypatch, output=pred_n_c, provider="CPUExecutionProvider", imgsz=800)
-        assert runner._cpu_imgsz_cap == 800
+        runner, stub = _make_runner(monkeypatch, output=pred_n_c, provider="CPUExecutionProvider", imgsz=960)
+        assert runner._cpu_imgsz_cap == 960
         frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
 
-        # Pass imgsz=1280 -> capped to 800 on CPU
+        # Pass imgsz=1280 -> capped to 960 on CPU
         _ = runner.detect_boxes(frame, imgsz=1280)
-        assert stub.last_feed["images"].shape[3] == 800
+        assert stub.last_feed["images"].shape[3] == 960
 
         # Explicit imgsz=640 -> check exact unprojection & dual threshold
         boxes = runner.detect_boxes(frame, conf_thresh=0.50, btn_battle_conf=0.25, imgsz=640)

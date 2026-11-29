@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-core/ml/feature_extractor.py - 候选角色稠密特征工程器 (36 维 float32)
+core/ml/feature_extractor.py - 候选角色稠密特征工程器 (40 维 float32)
 
 将当前阵容（场上/备战席）、候选角色、羁绊断点进度、社区攻略先验与「单主 C 攻略锁定」
 统一映射为固定顺序的 `np.float32` 稠密特征向量，供轻量级 MLP/Ranker 与 ONNX 推理使用。
@@ -481,7 +481,7 @@ class LineupFeatureExtractor:
             guide_opening_compat = float(np.clip(opening_acc / hit_weight_sum, 0.0, 1.0)) if hit_weight_sum > 0.0 else 0.0
             guide_is_recommended_carry = float(np.clip(carry_acc / norm_denom, 0.0, 1.0))
 
-        # 8. 单主 C + 攻略锁定一致性（36 维扩展，100% 账号无关，零个人配置特征）
+        # 8. 单主 C + 攻略锁定一致性（40 维扩展，100% 账号无关，零个人配置特征）
         lock = ctx.get("lock") or {}
         lock_active = bool(lock.get("active"))
         cand_key = normalize_name_key(cand_std) if cand_std else ""

@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Deque, Dict, List, Optional
 
+from core.infra.atomic_io import atomic_write_json
 from core.infra.config import get_project_root
 
 MAX_FEED_ENTRIES = 100
@@ -58,11 +59,8 @@ class OverlayFeedStore:
         if self._persist_path is None:
             return
         try:
-            self._persist_path.parent.mkdir(parents=True, exist_ok=True)
             payload = self._build_snapshot_locked(since=0)
-            tmp = self._persist_path.with_suffix(".json.tmp")
-            tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp, self._persist_path)
+            atomic_write_json(self._persist_path, payload, indent=None, fsync=False)
         except Exception:
             pass
 

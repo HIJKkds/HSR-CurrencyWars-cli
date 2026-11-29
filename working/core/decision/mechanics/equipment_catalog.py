@@ -403,11 +403,25 @@ class EquipmentCatalog:
                             pass
 
             self.alias_map.clear()
+            try:
+                from core.season.manager import get_season_manager
+
+                mgr = get_season_manager()
+                if mgr is not None:
+                    for k, v in getattr(mgr, "_alias_to_char_name", {}).items():
+                        if k and v:
+                            self.alias_map[str(k).strip()] = str(v).strip()
+                    for k, v in getattr(mgr, "_alias_to_equip_name", {}).items():
+                        if k and v:
+                            self.alias_map.setdefault(str(k).strip(), str(v).strip())
+            except Exception:
+                pass
+            # 补充加载 character_alias.json 中的功能道具/武装箱等非角色非成装缩写（如 jmczbs/jjwzx/jywzx）
             a_data = self._read_repo_json("character_alias.json", default=None)
             if isinstance(a_data, dict):
                 for k, v in a_data.items():
                     if k and v:
-                        self.alias_map[str(k).strip()] = str(v).strip()
+                        self.alias_map.setdefault(str(k).strip(), str(v).strip())
 
             cls_cfg = _get_item_classification_cfg()
             for tbl_key in ("consumable_items", "equipment_role_constraints"):
@@ -529,20 +543,11 @@ class EquipmentCatalog:
                 res = self.alias_map.get(lower_clean) or self.alias_map.get(stripped_ver)
                 if res is None:
                     try:
-                        from core.season.manager import get_season_manager
+                        from core.season.manager import resolve_alias
 
-                        mgr = get_season_manager()
-                        if mgr:
-                            eq_alias = getattr(
-                                mgr,
-                                "equipment_aliases",
-                                getattr(mgr, "_alias_to_equip_name", {}),
-                            )
-                            res = (
-                                eq_alias.get(clean)
-                                or eq_alias.get(lower_clean)
-                                or eq_alias.get(stripped_ver)
-                            )
+                        mgr_res = resolve_alias(clean, kind="equipment")
+                        if mgr_res and mgr_res != clean:
+                            res = mgr_res
                     except Exception:
                         pass
                 if res is None:
@@ -551,12 +556,9 @@ class EquipmentCatalog:
                     else:
                         res = self.norm_canon_items.get(normalize_equip_name(clean), clean)
             try:
-                from core.season._manager.loaders import normalize_equipment_variant_name
-                from core.season.manager import get_season_manager
+                from core.season.manager import resolve_alias
 
-                mgr = get_season_manager()
-                known_eq = getattr(getattr(mgr, "manifest", None), "equipment", None)
-                res = normalize_equipment_variant_name(res, known_eq)
+                res = resolve_alias(res, kind="equipment") or res
             except Exception:
                 pass
             if len(self.resolve_equip_cache) >= 4096:
@@ -597,9 +599,9 @@ class EquipmentCatalog:
                     res = pe.resolve_role_name(raw)
                 else:
                     try:
-                        from core.season.manager import get_season_manager
+                        from core.season.manager import resolve_alias
 
-                        res = get_season_manager().resolve_character_name(raw)
+                        res = resolve_alias(raw, kind="character")
                     except Exception:
                         res = ""
                 if res and res in self.character_preferences:

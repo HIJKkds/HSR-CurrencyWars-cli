@@ -8,12 +8,12 @@ core/state_machine/nodes/boss_preview_node.py - 位面首领预览状态节点 (
 """
 from __future__ import annotations
 
-import difflib
 import logging
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.infra.action import ActionExecutor
+from core.season.fuzzy_matcher import best_window_ratio
 from core.season.repository import get_data_repository
 from core.state_machine._scorer.types import is_boss_preview_card
 from core.state_machine.base import ActionResult, BaseStateNode, StateID
@@ -137,20 +137,10 @@ def _resolve_boss_name(raw_text: str, competitors: Sequence[Dict[str, Any]]) -> 
             cand_keys.append((ng, primary_boss))
 
         for key_norm, canonical_boss in cand_keys:
-            klen = len(key_norm)
             for seg in norm_segments:
                 if not seg:
                     continue
-                if len(seg) <= klen + 4:
-                    ratio = difflib.SequenceMatcher(None, key_norm, seg).ratio()
-                else:
-                    # 长 OCR 文本中按等长滑窗求最佳局部相似度
-                    ratio = 0.0
-                    win = klen
-                    for i in range(0, len(seg) - win + 1):
-                        r = difflib.SequenceMatcher(None, key_norm, seg[i : i + win]).ratio()
-                        if r > ratio:
-                            ratio = r
+                ratio = best_window_ratio(key_norm, seg, short_margin=4)
                 if ratio >= 0.66 and ratio > best_fuzzy_score:
                     best_fuzzy_score = ratio
                     best_fuzzy_boss = canonical_boss

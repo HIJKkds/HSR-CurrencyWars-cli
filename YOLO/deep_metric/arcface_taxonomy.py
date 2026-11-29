@@ -9,6 +9,7 @@ L2 闭集 ArcFace 槽位分类模型的【类目账本】(Class Taxonomy)。
   * YOLO/deep_metric/gallery/characters_low/*.png  : 棋盘/备战席小卡 (slot_front/slot_bench)
   * YOLO/deep_metric/gallery/items/*.png           : 装备图标 (slot_item)
   * YOLO/deep_metric/gallery/partners/*.png        : 奇遇伙伴卡
+  * YOLO/deep_metric/gallery/specials/*.png        : 可点击非英雄道具 (武装箱/盲袋/聘用书)
   * working/captures/codex_gallery/characters_rgba : 61 张官方立绘 (160x160 RGBA)
   * working/captures/codex_equipment_raw/icons     : 官方装备图标 (147x147)
   * working/captures/skin_assets                   : 角色头像/半身像补充视角
@@ -20,9 +21,11 @@ L2 闭集 ArcFace 槽位分类模型的【类目账本】(Class Taxonomy)。
   1. 角色: gallery 码 -> alias 中文名 -> characters.json 的 C01..C61 花名册 id;
      同一 id 的多个码 (dh/dhyy, be/be1, ls/shen) 合并为同一类;
   2. 装备: 去掉 _v2/_v3 变体后缀后的 base code 作为类名;
-  3. empty1..empty9 全部合并为单一 empty 类;
-  4. 无 alias 的历史残留图 (bossck/fcsdck/kllck/lcck/mjjzck/zbck) 与 characters_low
-     里的武装箱 (jjwzx/jywzx) 不进入闭集(无法与花名册/装备表对齐, 且运行时白名单会裁剪)。
+  3. specials (可点击非英雄道具): jjwzx/jywzx/xhmd/1~5fpys 等移出排除表并归入独立闭集切片
+     category_slices['specials'], 命中后直接打标 is_clickable_box=True, 严禁写入英雄台账;
+  4. v2 默认 exclude_empty_from_closed_set=True (empty 拆入独立 64x64 空槽二分类头),
+     同时 load_or_build_taxonomy 100% 兼容旧版含 empty 的 179 类 class_index.json;
+  5. 无 alias 的历史残留图 (bossck/fcsdck/kllck/lcck/mjjzck/zbck) 不进入闭集。
 """
 from __future__ import annotations
 
@@ -31,7 +34,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 DEEP_METRIC_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = DEEP_METRIC_DIR.parent.parent
@@ -43,19 +46,75 @@ MODELS_DIR = DEEP_METRIC_DIR / "models"
 CHAR_CATEGORY = "characters"
 ITEM_CATEGORY = "items"
 PARTNER_CATEGORY = "partners"
+SPECIAL_CATEGORY = "specials"
 EMPTY_CATEGORY = "empty"
 
-# 显式排除的 gallery 码(无 alias, 无法归属花名册/装备表)
-EXCLUDED_CODES = {"bossck", "fcsdck", "kllck", "lcck", "mjjzck", "zbck", "jjwzx", "jywzx"}
+# 显式排除的 gallery 码(历史无 alias 残留图; 武装箱/盲袋/聘用书已移出并纳入 specials 闭集)
+EXCLUDED_CODES = {"bossck", "fcsdck", "kllck", "lcck", "mjjzck", "zbck"}
+
+# 可点击非英雄特殊道具码 (武装箱 / 星徽盲袋 / 1~5 费聘用书)
+SPECIAL_ITEM_CODES: FrozenSet[str] = frozenset({
+    "jywzx",
+    "jjwzx",
+    "jrwzx",
+    "gjwzx",
+    "tqwzx",
+    "ahajywzx",
+    "wzx",
+    "xhmd",
+    "yqmh",
+    "jywqx",
+    "1fpys",
+    "2fpys",
+    "3fpys",
+    "4fpys",
+    "5fpys",
+})
+
+SPECIAL_ITEM_ALIASES: FrozenSet[str] = frozenset({
+    "简易武装箱",
+    "进阶武装箱",
+    "精锐武装箱",
+    "高级武装箱",
+    "特权武装箱",
+    "阿哈·简易武装箱",
+    "武装箱",
+    "简易武器箱",
+    "星徽秘典",
+    "星徽盲袋",
+    "星辉漫道",
+    "星徽特典",
+    "盲袋",
+    "盲盒",
+    "特典",
+    "1费聘用书",
+    "2费聘用书",
+    "3费聘用书",
+    "4费聘用书",
+    "5费聘用书",
+})
 
 _RE_VARIANT = re.compile(r"_v\d+$")
+
+
+def is_special_clickable_code(code_or_name: object) -> bool:
+    """判断码/中文名是否属于可点击非英雄道具 (specials 闭集)。"""
+    raw = str(code_or_name or "").strip()
+    if not raw:
+        return False
+    low = _strip_variant(raw.lower())
+    if low in SPECIAL_ITEM_CODES:
+        return True
+    if raw in SPECIAL_ITEM_ALIASES or raw.lower() in SPECIAL_ITEM_ALIASES:
+        return True
+    return False
 
 
 @dataclass(frozen=True)
 class AssetView:
     """单个训练视角(同一身份的另一种画法/分辨率)。"""
     path: str
-    kind: str                 # char_low / char_high / portrait / skin / item / equip_icon / empty / partner
+    kind: str                 # char_low / char_high / portrait / skin / item / equip_icon / empty / partner / special
     heldout: bool = False     # True: 不进训练, 仅用于真实素材留出验证
 
 
@@ -84,6 +143,7 @@ class ClassEntry:
 @dataclass
 class Taxonomy:
     classes: List[ClassEntry]
+    empty_views: List[AssetView] = field(default_factory=list)
 
     @property
     def num_classes(self) -> int:
@@ -100,6 +160,7 @@ class Taxonomy:
         chars = self.class_indices(CHAR_CATEGORY)
         items = self.class_indices(ITEM_CATEGORY)
         partners = self.class_indices(PARTNER_CATEGORY)
+        specials = self.class_indices(SPECIAL_CATEGORY)
         empty = self.class_indices(EMPTY_CATEGORY)
         return {
             "characters": chars,
@@ -107,16 +168,20 @@ class Taxonomy:
             "characters_all": list(chars),
             "items": items,
             "partners": partners,
+            "specials": specials,
             "empty": empty,
             "all": list(range(self.num_classes)),
         }
 
     def to_json(self) -> Dict[str, object]:
-        return {
+        payload: Dict[str, object] = {
             "num_classes": self.num_classes,
             "classes": [c.to_json() for c in self.classes],
             "category_slices": self.slices(),
         }
+        if self.empty_views:
+            payload["empty_views"] = [{"path": v.path, "kind": v.kind, "heldout": v.heldout} for v in self.empty_views]
+        return payload
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -141,12 +206,28 @@ def _list_pngs(path: Path) -> List[str]:
 
 def _rel(p: Path) -> str:
     """相对项目根目录的 posix 路径(跨平台稳定, 统一存 A:/StarRailAutoChess 下的相对路径)。"""
-    return p.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    try:
+        return p.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        return p.resolve().as_posix()
 
 
 def resolve_view_path(rel: str) -> Path:
     """把账本中记录的相对路径还原为绝对路径。"""
+    p = Path(rel)
+    if p.is_absolute():
+        return p.resolve()
     return (PROJECT_ROOT / rel).resolve()
+
+
+def collect_empty_views(gallery_dir: Path = GALLERY_DIR) -> List[AssetView]:
+    """收集 gallery 中所有空槽背景样本 (empty*.png)，供独立 64x64 空槽二分类头使用。"""
+    empty_views: List[AssetView] = []
+    for sub in ("characters", "characters_low", "empty"):
+        for fname in _list_pngs(gallery_dir / sub):
+            if sub == "empty" or Path(fname).stem.lower().startswith("empty"):
+                empty_views.append(AssetView(_rel(gallery_dir / sub / fname), "empty"))
+    return empty_views
 
 
 def _choose_primary_code(codes: Sequence[str], folder_of: Dict[str, set]) -> str:
@@ -162,26 +243,39 @@ def build_taxonomy(
     gallery_dir: Path = GALLERY_DIR,
     working_dir: Path = WORKING_DIR,
     include_partners: bool = True,
+    include_specials: bool = True,
     heldout_variants: bool = True,
+    exclude_empty_from_closed_set: bool = True,
 ) -> Taxonomy:
-    """扫描全部素材, 构建 61 角色 + N 装备 + 11 伙伴 + empty 的闭集账本。"""
+    """扫描全部素材, 构建 61 角色 + N 装备 + 11 伙伴 + specials (+ 可选 empty) 的闭集账本。"""
     alias = _load_json(gallery_dir / "character_alias.json")
     roster = _load_json(working_dir / "data" / "characters.json")
     name_to_roster = {str(c["name"]): str(c["id"]) for c in roster}
     roster_meta = {str(c["id"]): c for c in roster}
 
-    # ---------- 1. 角色: 码 -> 花名册 id ----------
+    # ---------- 1. 角色 (同时分流 characters/characters_low 中的可点击 specials) ----------
     folder_of: Dict[str, set] = {}
     char_views: Dict[str, List[AssetView]] = {}
     code_to_roster: Dict[str, str] = {}
+    special_views: Dict[str, List[AssetView]] = {}
+    special_names: Dict[str, str] = {}
     for sub, kind in (("characters", "char_high"), ("characters_low", "char_low")):
         for fname in _list_pngs(gallery_dir / sub):
             stem = Path(fname).stem
+            if stem.lower().startswith("empty"):
+                continue
             base = _strip_variant(stem)
-            folder_of.setdefault(base, set()).add(sub)
             if base in EXCLUDED_CODES:
                 continue
             held = bool(heldout_variants and "_v2" in stem)
+            if is_special_clickable_code(base):
+                if include_specials:
+                    special_views.setdefault(base, []).append(AssetView(_rel(gallery_dir / sub / fname), "special", held))
+                    cn_sp = alias.get(base)
+                    if cn_sp:
+                        special_names[base] = str(cn_sp)
+                continue
+            folder_of.setdefault(base, set()).add(sub)
             char_views.setdefault(base, []).append(AssetView(_rel(gallery_dir / sub / fname), kind, held))
             cn = alias.get(base)
             rid = name_to_roster.get(cn) if cn else None
@@ -231,7 +325,7 @@ def build_taxonomy(
                     char_views[primary].append(AssetView(_rel(skin_dir / fname), "skin"))
                 break
 
-    # ---------- 4. 装备 ----------
+    # ---------- 4. 装备 (若 specials 误放于 items/ 也分流到 specials) ----------
     item_views: Dict[str, List[AssetView]] = {}
     item_cn: Dict[str, str] = {}
     for fname in _list_pngs(gallery_dir / "items"):
@@ -240,10 +334,30 @@ def build_taxonomy(
         if base in EXCLUDED_CODES:
             continue
         held = bool(heldout_variants and "_v2" in stem)
+        if is_special_clickable_code(base):
+            if include_specials:
+                special_views.setdefault(base, []).append(AssetView(_rel(gallery_dir / "items" / fname), "special", held))
+                cn_sp = alias.get(base)
+                if cn_sp:
+                    special_names[base] = str(cn_sp)
+            continue
         item_views.setdefault(base, []).append(AssetView(_rel(gallery_dir / "items" / fname), "item", held))
         cn = alias.get(base)
         if cn:
             item_cn[base] = cn
+
+    # ---------- 4b. gallery/specials 目录独立补充 (星徽盲袋 / 1~5 费聘用书 / 武装箱) ----------
+    if include_specials:
+        for fname in _list_pngs(gallery_dir / "specials"):
+            stem = Path(fname).stem
+            base = _strip_variant(stem)
+            if base in EXCLUDED_CODES:
+                continue
+            held = bool(heldout_variants and "_v2" in stem)
+            special_views.setdefault(base, []).append(AssetView(_rel(gallery_dir / "specials" / fname), "special", held))
+            cn_sp = alias.get(base)
+            if cn_sp:
+                special_names[base] = str(cn_sp)
 
     icon_dir = working_dir / "captures" / "codex_equipment_raw" / "icons"
     if icon_dir.is_dir():
@@ -252,13 +366,13 @@ def build_taxonomy(
             fname = available.get(cn)
             if fname:
                 item_views[base].append(AssetView(_rel(icon_dir / fname), "equip_icon"))
+        for base, cn in special_names.items():
+            fname = available.get(cn)
+            if fname:
+                special_views[base].append(AssetView(_rel(icon_dir / fname), "special"))
 
-    # ---------- 5. 空槽 ----------
-    empty_views: List[AssetView] = []
-    for sub, kind in (("characters", "empty"), ("characters_low", "empty")):
-        for fname in _list_pngs(gallery_dir / sub):
-            if Path(fname).stem.startswith("empty"):
-                empty_views.append(AssetView(_rel(gallery_dir / sub / fname), kind))
+    # ---------- 5. 空槽视角 (v2 架构默认从闭集拆出，供独立空槽头使用) ----------
+    empty_views = collect_empty_views(gallery_dir)
 
     # ---------- 6. 组装闭集 ----------
     entries: List[ClassEntry] = []
@@ -307,22 +421,38 @@ def build_taxonomy(
             )
         )
         idx += 1
-    entries.append(
-        ClassEntry(
-            index=idx,
-            code="empty",
-            name="空槽",
-            category=EMPTY_CATEGORY,
-            roster_id=None,
-            aliases=("empty", "空"),
-            views=empty_views,
+    if include_specials:
+        for code in sorted(special_views):
+            disp = str(special_names.get(code) or alias.get(code) or code)
+            entries.append(
+                ClassEntry(
+                    index=idx,
+                    code=code,
+                    name=disp,
+                    category=SPECIAL_CATEGORY,
+                    roster_id=None,
+                    aliases=tuple(sorted({code, disp} - {""})),
+                    views=special_views[code],
+                )
+            )
+            idx += 1
+    if not exclude_empty_from_closed_set:
+        entries.append(
+            ClassEntry(
+                index=idx,
+                code="empty",
+                name="空槽",
+                category=EMPTY_CATEGORY,
+                roster_id=None,
+                aliases=("empty", "空"),
+                views=empty_views,
+            )
         )
-    )
-    return Taxonomy(classes=entries)
+    return Taxonomy(classes=entries, empty_views=empty_views)
 
 
 def load_or_build_taxonomy(path: Optional[Path] = None, **kwargs) -> Taxonomy:
-    """加载已落盘的账本(用于评测与训练保持完全一致的类序)。"""
+    """加载已落盘的账本(用于评测与训练保持完全一致的类序; 兼容旧版 179 类含 empty 账本)。"""
     path = Path(path) if path else (MODELS_DIR / "class_index.json")
     if path.is_file():
         data = _load_json(path)
@@ -339,7 +469,15 @@ def load_or_build_taxonomy(path: Optional[Path] = None, **kwargs) -> Taxonomy:
                     views=[AssetView(v["path"], v["kind"], bool(v.get("heldout"))) for v in c.get("views", [])],
                 )
             )
-        return Taxonomy(classes=classes)
+        raw_empty = [
+            AssetView(v["path"], v["kind"], bool(v.get("heldout")))
+            for v in (data.get("empty_views") or [])
+        ]
+        if not raw_empty:
+            raw_empty = [v for c in classes if c.category == EMPTY_CATEGORY for v in c.views]
+        if not raw_empty:
+            raw_empty = collect_empty_views(GALLERY_DIR)
+        return Taxonomy(classes=classes, empty_views=raw_empty)
     tax = build_taxonomy(**kwargs)
     tax.save(path)
     return tax
@@ -367,12 +505,19 @@ def taxonomy_summary(tax: Taxonomy) -> Dict[str, object]:
         "heldout_views": heldout,
         "classes_without_assets": empty_views,
         "views_total": int(sum(views.values())),
+        "empty_views_pool": len(tax.empty_views),
     }
 
 
 if __name__ == "__main__":
-    tax = build_taxonomy()
-    tax.save(MODELS_DIR / "class_index.json")
+    import argparse
+
+    ap = argparse.ArgumentParser(description="构建/检验 L2 ArcFace 类目账本")
+    ap.add_argument("--out", default=str(DEEP_METRIC_DIR / "runs" / "arcface_v2_candidate" / "class_index.json"))
+    ap.add_argument("--include-empty", action="store_true", help="将 empty 保留在闭集内 (v1 兼容模式)")
+    args = ap.parse_args()
+    tax = build_taxonomy(exclude_empty_from_closed_set=not args.include_empty)
+    tax.save(Path(args.out))
     print(json.dumps(taxonomy_summary(tax), ensure_ascii=False, indent=2))
     for c in tax.classes:
         if c.category != CHAR_CATEGORY:

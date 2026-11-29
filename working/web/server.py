@@ -19,6 +19,7 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from flask import Flask, request, jsonify, send_file, Response
+from core.infra.atomic_io import atomic_write_json as _shared_atomic_write_json
 
 try:
     from web.perception import Perception
@@ -913,36 +914,10 @@ def global_csrf_and_security_guard():
 
 def atomic_save_json(file_path: str, data: any, indent: int = 2) -> None:
     """
-    采用临时文件写入 + replace 原子写入机制 (Atomic Write)，并在覆写前自动保留 .bak 备份文件
+    采用统一原子写盘原语，并在覆写前自动保留 .bak 备份文件
     """
     with file_write_lock:
-        target_dir = os.path.dirname(os.path.abspath(file_path))
-        os.makedirs(target_dir, exist_ok=True)
-
-        # 1. 自动保留 .bak 备份文件
-        if os.path.exists(file_path):
-            bak_path = file_path + ".bak"
-            try:
-                shutil.copy2(file_path, bak_path)
-            except Exception as e:
-                logger.warning(f"Failed to create backup for {file_path}: {e}")
-
-        # 2. 写入临时文件 (处于同一目录分区，保障 os.replace 原子性)
-        tmp_path = file_path + f".tmp_{os.getpid()}_{int(time.time() * 1000)}"
-        try:
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=indent)
-                f.flush()
-                os.fsync(f.fileno())
-
-            # 3. 原子重命名覆盖目标文件
-            os.replace(tmp_path, file_path)
-        finally:
-            if os.path.exists(tmp_path):
-                try:
-                    os.remove(tmp_path)
-                except Exception:
-                    pass
+        _shared_atomic_write_json(file_path, data, indent=indent, backup=True)
 
 
 def _sync_in_memory_caches() -> None:

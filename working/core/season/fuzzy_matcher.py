@@ -24,6 +24,35 @@ def normalize_card_text(text: str) -> str:
     return _CLEAN_RE.sub("", text).strip()
 
 
+def best_window_ratio(
+    query: str,
+    text: str,
+    *,
+    short_margin: int = 3,
+    normalize: bool = False,
+) -> float:
+    """计算短标题 query 在文本 text 中的最佳局部相似度（短文本直接全串比对，长文本等长滑窗）。"""
+    q = normalize_card_text(query) if normalize else str(query or "")
+    t = normalize_card_text(text) if normalize else str(text or "")
+    if not q or not t:
+        return 0.0
+    qlen = len(q)
+    if len(t) <= qlen + max(0, int(short_margin)):
+        return difflib.SequenceMatcher(None, q, t).ratio()
+    best = 0.0
+    seq_matcher = difflib.SequenceMatcher
+    for i in range(0, len(t) - qlen + 1):
+        sm = seq_matcher(None, q, t[i : i + qlen])
+        if sm.real_quick_ratio() <= best:
+            continue
+        r = sm.ratio()
+        if r > best:
+            best = r
+            if best >= 1.0:
+                break
+    return best
+
+
 class FuzzyCardMatcher:
     """通用卡牌四级模糊匹配器（同时支持投资环境与投资策略知识库）"""
 
@@ -330,6 +359,7 @@ def load_stage_schedule(schedule_path: Optional[Union[str, Path]] = None) -> Dic
 
 __all__ = [
     "normalize_card_text",
+    "best_window_ratio",
     "FuzzyCardMatcher",
     "ProtagonistHaloMatcher",
     "extract_stage_code",

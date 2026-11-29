@@ -1,5 +1,10 @@
 {
   "schema_version": 2,
+  "model_sha256": "4cf922772a01b375bfa2b4aaf07861181531cfc8379b3d3e9a662322d25e7f91",
+  "input_size": [
+    128,
+    128
+  ],
   "labels": [
     "agly",
     "aha1",

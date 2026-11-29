@@ -28,6 +28,22 @@ env/
 my_dataset/images/
 my_dataset/unannotated_images/
 my_dataset/labels.cache
+my_dataset_v15/images/
+my_dataset_v15/unannotated_images/
+my_dataset_v15/labels.cache
+my_dataset_v15/*.cache
+my_dataset_v15_aug*/images/
+my_dataset_v15_aug*/labels.cache
+my_dataset_v15_aug*/*.cache
+my_dataset_v15/images/
+my_dataset_v15/unannotated_images/
+my_dataset_v15/labels.cache
+my_dataset_v15/labels/*.cache
+my_dataset_v15_aug*/images/
+my_dataset_v15_aug*/*.cache
+my_dataset_v15_aug*/labels/*.cache
+*.tmp.onnx
+*.bak.onnx
 
 # Checkpoints & training logs (keep only production inference weights)
 weights/

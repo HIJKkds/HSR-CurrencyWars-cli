@@ -72,6 +72,15 @@ class MatchLifecycleCoordinator:
                     pe.sync_empowered_synergy_roles({})
             except Exception:
                 pass
+        # 跨局「中途重进」补漏：清空上一局装备穿戴记忆与规则锁（不可脱改件/装备锁/权重加成）
+        sm_em = getattr(getattr(runner, "state_machine", None), "equipment_mgr", None)
+        bl_em = getattr(getattr(runner, "board_ledger", None), "equipment_mgr", None)
+        equipment_mgr = sm_em or bl_em
+        if equipment_mgr is not None and hasattr(equipment_mgr, "reset_for_new_match"):
+            try:
+                equipment_mgr.reset_for_new_match()
+            except Exception:
+                pass
         synergy_eng = getattr(runner.state_machine, "synergy_engine", None)
         if synergy_eng is not None and hasattr(synergy_eng, "set_empowered_synergy_roles"):
             try:

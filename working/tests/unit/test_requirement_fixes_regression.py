@@ -256,9 +256,8 @@ class TestInfraFixes(unittest.TestCase):
             self.assertTrue(rec["skipped"])
             self.assertEqual(rec["reason"], "foreground_mismatch")
 
-    def test_geometry_sigma_ratio_and_hotkey_start_stop(self):
+    def test_geometry_sigma_ratio(self):
         from core.infra.geometry import CoordinateTransformer
-        from core.infra.hotkey_manager import SystemHotkeyManager
 
         box = [100.0, 100.0, 500.0, 500.0]
         pts_narrow = [CoordinateTransformer.get_gaussian_roi_point(box, max_jitter_pixels=50.0, inner_ratio=0.4, sigma_ratio=0.005) for _ in range(80)]
@@ -266,12 +265,6 @@ class TestInfraFixes(unittest.TestCase):
         std_narrow = float(np.std([p[0] for p in pts_narrow]))
         std_wide = float(np.std([p[0] for p in pts_wide]))
         self.assertGreater(std_wide, std_narrow)
-
-        mgr = SystemHotkeyManager()
-        # 模拟即时退出消息循环以验证 _thread_ready 同步不挂起且可重入 stop()
-        mgr._msg_loop = lambda: mgr._thread_ready.set()
-        mgr.start()
-        mgr.stop()
 
 
 class TestDecisionAndSeasonFixes(unittest.TestCase):

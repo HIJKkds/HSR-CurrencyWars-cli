@@ -14,7 +14,7 @@ import ctypes
 from ctypes import wintypes
 import logging
 from dataclasses import dataclass
-from typing import Tuple, List, Optional
+from typing import Tuple, List, Optional, Sequence, Sequence
 
 from core.infra.elevation import ensure_system_context
 from core.infra.high_performance_capture import GeometryCache
@@ -306,26 +306,58 @@ class UILayoutAnchors:
     bench_zone_sell_right: Tuple[float, float] = GLOBAL_SETTINGS.ui.bench_zone_sell_right
 
     @classmethod
+    def get_content_viewport(
+        cls,
+        screen_w: int,
+        screen_h: int,
+        target_aspect: Optional[float] = None,
+    ) -> Tuple[int, int, int, int]:
+        """计算捕获帧内 16:9 游戏内容有效区域 (offset_x, offset_y, vp_w, vp_h)。
+
+        - 标准 16:9（如 1920x1080、2560x1440）：零偏移，返回 (0, 0, screen_w, screen_h)；
+        - 超宽屏（current_aspect > 16:9，如 21:9/32:9）：左右黑边补偿；
+        - 窄高/带标题栏窗口（current_aspect < 16:9，如 16:10 或 2562x1479）：上下黑边/边框补偿。
+        """
+        sw = int(screen_w or 0)
+        sh = int(screen_h or 0)
+        if sw <= 0 or sh <= 0:
+            return 0, 0, 0, 0
+        eff_aspect = float(target_aspect) if target_aspect is not None else float(GLOBAL_SETTINGS.ui.target_aspect_ratio)
+        current_aspect = sw / float(sh)
+
+        if abs(current_aspect - eff_aspect) < 0.01:
+            return 0, 0, sw, sh
+
+        if current_aspect > eff_aspect:
+            vp_w = int(round(sh * eff_aspect))
+            offset_x = (sw - vp_w) // 2
+            return offset_x, 0, vp_w, sh
+
+        vp_h = int(round(sw / eff_aspect))
+        offset_y = (sh - vp_h) // 2
+        return 0, offset_y, sw, vp_h
+
+    @classmethod
     def get_anchor_pos(cls, anchor: Tuple[float, float], screen_w: int, screen_h: int) -> Tuple[int, int]:
         """基于 16:9 标准安全视口做自适应黑边补偿，完美兼容 16:9、16:10、21:9、32:9"""
-        target_aspect = GLOBAL_SETTINGS.ui.target_aspect_ratio
-        current_aspect = screen_w / max(1, screen_h)
+        offset_x, offset_y, vp_w, vp_h = cls.get_content_viewport(screen_w, screen_h)
+        if vp_w <= 0 or vp_h <= 0:
+            return 0, 0
+        return offset_x + int(round(float(anchor[0]) * vp_w)), offset_y + int(round(float(anchor[1]) * vp_h))
 
-        if abs(current_aspect - target_aspect) < 0.01:
-            return int(round(anchor[0] * screen_w)), int(round(anchor[1] * screen_h))
-
-        if current_aspect > target_aspect:
-            vp_w = int(round(screen_h * target_aspect))
-            offset_x = (screen_w - vp_w) // 2
-            offset_y = 0
-            vp_h = screen_h
-        else:
-            vp_w = screen_w
-            vp_h = int(round(screen_w / target_aspect))
-            offset_x = 0
-            offset_y = (screen_h - vp_h) // 2
-
-        return offset_x + int(round(anchor[0] * vp_w)), offset_y + int(round(anchor[1] * vp_h))
+    @classmethod
+    def normalized_box_to_pixels(
+        cls,
+        norm_box: Sequence[float],
+        screen_w: int,
+        screen_h: int,
+    ) -> List[int]:
+        """将 16:9 内容区归一化矩形 [nx1, ny1, nx2, ny2] 转换为帧像素坐标。"""
+        if not isinstance(norm_box, (list, tuple)) or len(norm_box) < 4:
+            return [0, 0, 0, 0]
+        x1, y1 = cls.get_anchor_pos((float(norm_box[0]), float(norm_box[1])), screen_w, screen_h)
+        x2, y2 = cls.get_anchor_pos((float(norm_box[2]), float(norm_box[3])), screen_w, screen_h)
+        return [min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)]
 
 
 def get_anchor_pos(anchor: Tuple[float, float], screen_w: int, screen_h: int) -> Tuple[int, int]:
@@ -333,9 +365,29 @@ def get_anchor_pos(anchor: Tuple[float, float], screen_w: int, screen_h: int) ->
     return UILayoutAnchors.get_anchor_pos(anchor, screen_w, screen_h)
 
 
+def get_content_viewport(
+    screen_w: int,
+    screen_h: int,
+    target_aspect: Optional[float] = None,
+) -> Tuple[int, int, int, int]:
+    """获取 16:9 内容有效区域 (offset_x, offset_y, vp_w, vp_h) 快捷函数"""
+    return UILayoutAnchors.get_content_viewport(screen_w, screen_h, target_aspect=target_aspect)
+
+
+def normalized_box_to_pixels(
+    norm_box: Sequence[float],
+    screen_w: int,
+    screen_h: int,
+) -> List[int]:
+    """将 16:9 内容区归一化矩形转换为像素矩形快捷函数"""
+    return UILayoutAnchors.normalized_box_to_pixels(norm_box, screen_w, screen_h)
+
+
 __all__ = [
     "WindowGeometry",
     "CoordinateTransformer",
     "UILayoutAnchors",
     "get_anchor_pos",
+    "get_content_viewport",
+    "normalized_box_to_pixels",
 ]

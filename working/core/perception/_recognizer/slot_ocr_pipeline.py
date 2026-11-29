@@ -23,6 +23,7 @@ _RE_DIGITS = re.compile(r"\d+")
 _RE_NUMERIC_TOKEN = re.compile(r"^(?=.*\d)[0-9OoIl|!SsB]+$")
 _RE_NUMERIC_SINGLE_CONFUSION = re.compile(r"^[0-9OoIl|!SsB]$")
 _RE_TOKEN_PARTS = re.compile(r"[0-9A-Za-z|!]+|[^0-9A-Za-z|!]+")
+_RE_NAMEPLATE_CLEAN = re.compile(r"[\s·•・\.\-_:：,，!！\?？\[\]【】()（）「」『』0-9]+")
 _OCR_CONFUSION_TRANS = str.maketrans({
     "O": "0",
     "o": "0",
@@ -34,6 +35,49 @@ _OCR_CONFUSION_TRANS = str.maketrans({
     "s": "5",
     "B": "8",
 })
+
+
+def should_verify_shop_nameplate(
+    match_quality: Optional[Dict[str, Any]] = None,
+    *,
+    sim: Optional[float] = None,
+    margin: Optional[float] = None,
+    cos_gap_thresh: float = 0.10,
+    deep_metric_cos_gap_thresh: float = 0.08,
+) -> bool:
+    """判断商店卡是否需要触发底部名牌 OCR 复核。
+
+    仅在 match_quality 处于 uncertain 或 cos_gap 偏低区间时触发，
+    替代原先 sim < 0.96 导致几乎全量商店卡误触发无效 OCR 的过宽条件。
+    """
+    if isinstance(match_quality, dict):
+        if bool(match_quality.get("uncertain", False)):
+            return True
+        backend = str(match_quality.get("backend") or "").strip().lower()
+        gap_limit = deep_metric_cos_gap_thresh if "deep_metric" in backend else cos_gap_thresh
+        raw_gap = match_quality.get("cos_gap")
+        if raw_gap is not None:
+            try:
+                if float(raw_gap) < float(gap_limit):
+                    return True
+            except (TypeError, ValueError):
+                pass
+        return False
+
+    # 兼容无 match_quality 时的保守兜底（严格收敛，不再使用 sim < 0.96）
+    if margin is not None:
+        try:
+            if float(margin) < 0.08:
+                return True
+        except (TypeError, ValueError):
+            pass
+    if sim is not None:
+        try:
+            if float(sim) < 0.65:
+                return True
+        except (TypeError, ValueError):
+            pass
+    return False
 
 
 def _clean_numeric_tokens(text: str, *, allow_single_alpha: bool = False) -> str:
@@ -766,7 +810,118 @@ class SlotOcrPipeline:
                         if p_nums:
                             extra_updates["trailblaze_power"] = int(p_nums[0])
 
+        # 串行调用兜底：若商店卡已附带 match_quality 且尚未经过名牌 OCR 核验，
+        # 仅在 uncertain / cos_gap 偏低区间触发底部名牌 OCR 复核。
+        for det in detections:
+            if det.get("class_name") != "slot_shop":
+                continue
+            if det.get("is_empty") or det.get("ocr_verified"):
+                continue
+            mq = det.get("match_quality")
+            if isinstance(mq, dict) and cls.should_verify_shop_nameplate(mq):
+                try:
+                    from core.season.manager import get_season_manager
+                    season_mgr = get_season_manager()
+                except Exception:
+                    season_mgr = None
+                if season_mgr is not None:
+                    ocr_char, ocr_conf = cls.verify_shop_nameplate_with_ocr(
+                        owner, frame, det.get("box"), season_mgr
+                    )
+                    if ocr_char:
+                        det["ocr_nameplate_text"] = ocr_char
+                        det["ocr_nameplate_conf"] = round(float(ocr_conf), 4)
+                        if ocr_char == det.get("name"):
+                            det["similarity"] = round(max(float(det.get("similarity", 0.0) or 0.0), 0.93), 4)
+                            det["ocr_verified"] = True
+                        elif ocr_conf >= 0.72:
+                            det["name"] = ocr_char
+                            det["similarity"] = round(max(float(det.get("similarity", 0.0) or 0.0), 0.91), 4)
+                            det["ocr_verified"] = True
+
         return ocr_results, extra_updates
+
+    @staticmethod
+    def should_verify_shop_nameplate(
+        match_quality: Optional[Dict[str, Any]] = None,
+        *,
+        sim: Optional[float] = None,
+        margin: Optional[float] = None,
+        cos_gap_thresh: float = 0.10,
+        deep_metric_cos_gap_thresh: float = 0.08,
+    ) -> bool:
+        return should_verify_shop_nameplate(
+            match_quality,
+            sim=sim,
+            margin=margin,
+            cos_gap_thresh=cos_gap_thresh,
+            deep_metric_cos_gap_thresh=deep_metric_cos_gap_thresh,
+        )
+
+    @classmethod
+    def verify_shop_nameplate_with_ocr(
+        cls,
+        owner: Any,
+        frame: np.ndarray,
+        box: Optional[Sequence[float]],
+        season_mgr: Any,
+    ) -> Tuple[Optional[str], float]:
+        """对商店角色卡底部名牌区执行轻量 OCR，严格匹配当季已知角色名。"""
+        if frame is None or frame.size == 0 or not box or len(box) < 4:
+            return None, 0.0
+        x1, y1, x2, y2 = [float(v) for v in box[:4]]
+        bw, bh = x2 - x1, y2 - y1
+        if bw < 48 or bh < 48:
+            return None, 0.0
+        name_box = [
+            x1 + bw * 0.03,
+            y1 + bh * 0.72,
+            x2 - bw * 0.03,
+            y2,
+        ]
+        try:
+            raw_res = cls.ocr_roi_cached(owner, frame, name_box, mode="text")
+        except Exception:
+            return None, 0.0
+        if not isinstance(raw_res, (tuple, list)) or len(raw_res) < 2:
+            return None, 0.0
+        raw_txt = str(raw_res[0] or "").strip()
+        ocr_conf = float(raw_res[1] or 0.0)
+        if not raw_txt or ocr_conf < 0.55:
+            return None, 0.0
+
+        cleaned = _RE_NAMEPLATE_CLEAN.sub("", raw_txt)
+        if len(cleaned) < 2:
+            return None, 0.0
+
+        chars_obj = getattr(season_mgr, "characters", None) or {}
+        char_names: List[str] = []
+        if isinstance(chars_obj, dict):
+            char_names = [str(k).strip() for k in chars_obj.keys() if str(k).strip()]
+        elif isinstance(chars_obj, list):
+            char_names = [str(c.get("name") or "").strip() for c in chars_obj if isinstance(c, dict) and c.get("name")]
+        if not char_names:
+            return None, 0.0
+
+        best_match: Optional[str] = None
+        for cname in sorted(char_names, key=len, reverse=True):
+            norm_c = _RE_NAMEPLATE_CLEAN.sub("", cname)
+            if len(norm_c) >= 2 and norm_c in cleaned:
+                best_match = cname
+                break
+        if best_match is None:
+            resolved = season_mgr.resolve_character_name(raw_txt)
+            if resolved and resolved in char_names:
+                best_match = resolved
+        if best_match is None and ocr_conf >= 0.65:
+            for cname in sorted(char_names, key=len, reverse=True):
+                norm_c = _RE_NAMEPLATE_CLEAN.sub("", cname)
+                if len(norm_c) >= 3 and abs(len(cleaned) - len(norm_c)) <= 1:
+                    overlap = sum(1 for ch in norm_c if ch in cleaned)
+                    if overlap >= len(norm_c) - 1:
+                        best_match = cname
+                        break
+        return best_match, ocr_conf
 
     @classmethod
     def recognize_rois_ocr(
@@ -855,6 +1010,7 @@ class SlotOcrPipeline:
 __all__ = [
     "_clean_numeric_tokens",
     "_is_single_line_flat_box",
+    "should_verify_shop_nameplate",
     "parse_population_text",
     "parse_ocr_decision",
     "SlotOcrPipeline",

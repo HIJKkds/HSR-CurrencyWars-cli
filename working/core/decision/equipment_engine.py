@@ -226,6 +226,18 @@ class EquipmentManager:
             return float(self._rule_item_weight_bonuses[resolved])
         return 1.0
 
+    def _is_item_undroppable(self, item_name: str) -> bool:
+        """装备是否命中统一规则总线的「不可脱改件」集合（零硬编码规则名）。"""
+        if not self._rule_undroppable_items:
+            return False
+        raw = str(item_name or "").strip()
+        if not raw:
+            return False
+        if raw in self._rule_undroppable_items:
+            return True
+        resolved = self.resolve_equipment_name(raw)
+        return bool(resolved and resolved in self._rule_undroppable_items)
+
     def apply_character_equipment_overrides(
         self,
         overrides: Dict[str, List[str]],
@@ -447,6 +459,9 @@ class EquipmentManager:
         equipped_items: Optional[Sequence[str]] = None,
     ) -> bool:
         """校验穿戴装备的角色限定与装备栏约束（如专属模块、随便骰子空装备栏硬约束）。"""
+        if self._is_item_undroppable(item_name):
+            # 不可脱改件（主角光环/伙伴声明）不得被普通装备引擎拖走换装
+            return False
         if equipped_items is not None:
             if self.slot_has_all_slot_item(equipped_items):
                 return False
@@ -977,6 +992,10 @@ class EquipmentManager:
 
             # 分支 B：真正的穿戴装备（基础散件 / 进阶装备 / 特权装备 / 星徽 / 改件 / 羁绊装备）
             if not is_wearable_equipment(it_name):
+                continue
+
+            if self._is_item_undroppable(it_name):
+                # 不可脱改件：严禁通用装备引擎拖走覆盖/换装（改件由光环/伙伴规则自持）
                 continue
 
             it_weight = self.get_equipment_weight(it_name)

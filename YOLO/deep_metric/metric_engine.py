@@ -20,6 +20,7 @@ A:/YOLO/deep_metric/metric_engine.py - 深度度量对比学习引擎 (Deep Metr
    - 专为自走棋卡牌识别、头像判别与装备比对优化。
 """
 
+import hashlib
 import os
 import re
 import sys
@@ -219,16 +220,26 @@ class FaissHNSWIndexer:
 
 class AdaptiveClusterColdStart:
     """
-    未知目标自适应聚类与冷启动发现器：
+    未知目标自适应聚类与冷启动发现器 (默认由引擎 enable_cold_start=False 关闭)：
     当面对赛季新增英雄/皮肤或低置信度未知切片时，在内存特征流中执行增量聚类，
     自动发现未标注的新目标模式，并生成临时聚类中心实现零样本即时冷启动支持。
+    簇数与每簇样本数均有严格上限 (LRU/有界容量)，杜绝长局内存单调增长。
     """
-    def __init__(self, cluster_sim_threshold: float = 0.85, min_cluster_samples: int = 3):
+    def __init__(
+        self,
+        cluster_sim_threshold: float = 0.85,
+        min_cluster_samples: int = 3,
+        max_clusters: int = 64,
+        max_samples_per_cluster: int = 32,
+    ):
         self.cluster_sim_threshold = cluster_sim_threshold
         self.min_cluster_samples = min_cluster_samples
+        self.max_clusters = max(1, int(max_clusters))
+        self.max_samples_per_cluster = max(1, int(max_samples_per_cluster))
         self._lock = threading.Lock()
         self.clusters: Dict[str, Dict[str, Any]] = {}
         self._next_id = 1
+        self._access_counter = 0
 
     def observe(
         self,
@@ -258,12 +269,14 @@ class AdaptiveClusterColdStart:
             if best_sim >= self.cluster_sim_threshold and best_cid is not None:
                 info = self.clusters[best_cid]
                 info["count"] += 1
-                info["samples"].append(v)
+                self._touch(info)
+                self._bounded_append_sample(info, v)
                 new_c = info["centroid"] * (info["count"] - 1) + v
                 info["centroid"] = new_c / max(float(np.linalg.norm(new_c)), 1e-6)
                 if info["count"] >= self.min_cluster_samples:
                     return info["label"]
             else:
+                self._evict_if_full()
                 cid = f"cluster_{self._next_id:03d}"
                 self._next_id += 1
                 self.clusters[cid] = {
@@ -271,7 +284,9 @@ class AdaptiveClusterColdStart:
                     "count": 1,
                     "samples": [v],
                     "label": f"provisional_{cid}",
+                    "last_seen": self._access_counter,
                 }
+                self._access_counter += 1
             return None
 
     def add_sample(
@@ -284,6 +299,29 @@ class AdaptiveClusterColdStart:
     ) -> Optional[str]:
         """规范化冷启动样本添加接口 (observe 的规范别名)。"""
         return self.observe(feature=feature, image_crop=image_crop, feat=feat, crop_img=crop_img)
+
+    def _touch(self, info: Dict[str, Any]) -> None:
+        """更新 LRU 最近访问时间戳。"""
+        info["last_seen"] = self._access_counter
+        self._access_counter += 1
+
+    def _bounded_append_sample(self, info: Dict[str, Any], v: np.ndarray) -> None:
+        """有界追加样本 (仅保留最近 max_samples_per_cluster 个，杜绝无界内存增长)。"""
+        samples = info.get("samples")
+        if not isinstance(samples, list):
+            samples = []
+            info["samples"] = samples
+        samples.append(v)
+        if len(samples) > self.max_samples_per_cluster:
+            del samples[0]
+
+    def _evict_if_full(self) -> None:
+        """簇数量达到上限时，按 LRU 淘汰最久未访问的簇。"""
+        while len(self.clusters) >= self.max_clusters:
+            if not self.clusters:
+                break
+            lru_cid = min(self.clusters, key=lambda c: int(self.clusters[c].get("last_seen", 0)))
+            del self.clusters[lru_cid]
 
     def get_provisional_candidates(self) -> List[Tuple[str, np.ndarray]]:
         """获取已形成稳定模式的候选质心"""
@@ -303,10 +341,21 @@ class AssetGallery:
     素材库特征向量索引与缓存管理器：
     负责扫描 gallery/ 目录下的参考图像，并维护特征矩阵。
     """
-    def __init__(self, gallery_dir: Union[str, Path], embedding_dim: int = 576, cache_prefix: str = ""):
+    def __init__(
+        self,
+        gallery_dir: Union[str, Path],
+        embedding_dim: int = 576,
+        cache_prefix: str = "",
+        model_sha256: Optional[str] = None,
+        input_size: Optional[Tuple[int, int]] = None,
+    ):
         self.gallery_dir = Path(gallery_dir)
         self.embedding_dim = embedding_dim
         self.cache_prefix = cache_prefix
+        self.model_sha256: str = str(model_sha256 or "").strip()
+        self.input_size: Optional[List[int]] = (
+            [int(input_size[0]), int(input_size[1])] if input_size is not None else None
+        )
         prefix = f"_{cache_prefix}" if cache_prefix else ""
         self.cache_file = self.gallery_dir / f"gallery_features{prefix}.npz"
         self.index_meta_file = self.gallery_dir / f"gallery_meta{prefix}.json"
@@ -323,6 +372,8 @@ class AssetGallery:
         self.color_hists: OrderedDict[str, np.ndarray] = OrderedDict()  # 内存 LRU 缓存 HSV 颜色直方图
         self.spatial_hists: OrderedDict[str, np.ndarray] = OrderedDict()  # 2x2 空间核心 HSV 直方图
         self.core_structs: OrderedDict[str, np.ndarray] = OrderedDict()  # 24x24 Lab 核心结构 ZNCC 向量
+        self.lab_hists: OrderedDict[str, np.ndarray] = OrderedDict()  # CIELAB a/b 色度直方图
+        self.sobel_hogs: OrderedDict[str, np.ndarray] = OrderedDict()  # 8x8 Sobel-HOG 梯度描述子
         self.max_color_hists: int = 1024             # 颜色直方图内存缓存容量上限
         self._hist_lock = threading.Lock()
 
@@ -415,11 +466,51 @@ class AssetGallery:
         self.set_core_struct(file_path, vec)
         return vec
 
-    def is_cache_valid(self) -> bool:
-        """检查磁盘缓存是否与当前文件夹中的文件同步。
-        
-        必须使用与 refresh_gallery 完全一致的 VALID_IMAGE_EXTENSIONS 扩展名过滤，
-        杜绝因非图片文件 (如 .json, .txt, .cache) 混入导致缓存校验永久失败的问题。
+    def get_lab_histogram(self, file_path: str, category: Optional[str] = None) -> Optional[np.ndarray]:
+        with self._hist_lock:
+            if file_path in self.lab_hists:
+                self.lab_hists.move_to_end(file_path)
+                return self.lab_hists[file_path]
+        img = imread_unicode(file_path)
+        if img is None:
+            return None
+        vec = DeepMetricEngine.extract_lab_ab_histogram(img, category=category)
+        with self._hist_lock:
+            if file_path in self.lab_hists:
+                self.lab_hists.move_to_end(file_path)
+            else:
+                while len(self.lab_hists) >= self.max_color_hists:
+                    self.lab_hists.popitem(last=False)
+            self.lab_hists[file_path] = vec
+        return vec
+
+    def get_sobel_hog(self, file_path: str, category: Optional[str] = None) -> Optional[np.ndarray]:
+        with self._hist_lock:
+            if file_path in self.sobel_hogs:
+                self.sobel_hogs.move_to_end(file_path)
+                return self.sobel_hogs[file_path]
+        img = imread_unicode(file_path)
+        if img is None:
+            return None
+        vec = DeepMetricEngine.extract_sobel_hog_descriptor(img, category=category)
+        with self._hist_lock:
+            if file_path in self.sobel_hogs:
+                self.sobel_hogs.move_to_end(file_path)
+            else:
+                while len(self.sobel_hogs) >= self.max_color_hists:
+                    self.sobel_hogs.popitem(last=False)
+            self.sobel_hogs[file_path] = vec
+        return vec
+
+    def is_cache_valid(
+        self,
+        *,
+        expected_model_sha256: Optional[str] = None,
+        expected_input_size: Optional[Tuple[int, int]] = None,
+    ) -> bool:
+        """检查磁盘缓存是否与当前文件夹文件、模型 SHA256 与 input_size 同步。
+
+        兼容旧版 gallery_meta*.json：缺失 model_sha256 / input_size 时温和告警并触发按需刷新，不崩溃。
         """
         if not self.gallery_dir.exists() or not self.cache_file.exists() or not self.index_meta_file.exists():
             return False
@@ -429,6 +520,35 @@ class AssetGallery:
                 meta = json.load(f)
             if int(meta.get("schema_version", 1) or 1) != CACHE_SCHEMA_VERSION:
                 return False
+
+            exp_sha = self.model_sha256 if expected_model_sha256 is None else str(expected_model_sha256 or "").strip()
+            exp_size = (
+                self.input_size
+                if expected_input_size is None
+                else [int(expected_input_size[0]), int(expected_input_size[1])]
+            )
+            if exp_sha:
+                meta_sha = str(meta.get("model_sha256") or "").strip()
+                if not meta_sha:
+                    logger.warning(f"旧版缓存元数据缺少 model_sha256 字段 [{self.index_meta_file.name}]，将按需刷新特征索引")
+                    return False
+                if meta_sha != exp_sha:
+                    logger.warning(f"模型 SHA256 指纹已变更 [{self.index_meta_file.name}]，将重建特征索引")
+                    return False
+            if exp_size is not None:
+                raw_size = meta.get("input_size")
+                if not isinstance(raw_size, (list, tuple)) or len(raw_size) != 2:
+                    logger.warning(f"旧版缓存元数据缺少 input_size 字段 [{self.index_meta_file.name}]，将按需刷新特征索引")
+                    return False
+                try:
+                    meta_size = [int(raw_size[0]), int(raw_size[1])]
+                except (TypeError, ValueError):
+                    logger.warning(f"缓存元数据 input_size 非法 [{self.index_meta_file.name}]，将按需刷新特征索引")
+                    return False
+                if meta_size != list(exp_size):
+                    logger.warning(f"模型 input_size 已变更 ({meta_size} != {list(exp_size)})，将重建特征索引")
+                    return False
+
             cached_mtimes = meta.get("mtimes", {})
             skipped_mtimes = meta.get("skipped_mtimes", {})
 
@@ -491,6 +611,9 @@ class AssetGallery:
 
             with open(self.index_meta_file, "r", encoding="utf-8") as f:
                 meta = json.load(f)
+
+            if not meta.get("model_sha256") or not meta.get("input_size"):
+                logger.warning(f"加载旧版缓存元数据（缺少 model_sha256/input_size）: {self.index_meta_file.name}")
 
             labels = meta["labels"]
             categories = meta["categories"]
@@ -604,6 +727,8 @@ class AssetGallery:
             np.savez_compressed(tmp_npz, **save_kwargs)
             meta = {
                 "schema_version": CACHE_SCHEMA_VERSION,
+                "model_sha256": self.model_sha256,
+                "input_size": list(self.input_size) if self.input_size else None,
                 "labels": self.labels,
                 "categories": self.categories,
                 "file_paths": rel_paths,
@@ -648,7 +773,7 @@ class DeepMetricEngine:
         backbone_type: str = "dinov2",
         label_resolver: Optional[Callable[[str, Optional[str]], Optional[str]]] = None,
         gemm_accel: bool = True,
-        use_hnsw: bool = True,
+        use_hnsw: bool = False,
         hnsw_min_candidates: int = 512,
         cluster_sim_threshold: float = 0.85,
         min_cluster_samples: int = 3,
@@ -659,6 +784,7 @@ class DeepMetricEngine:
         hnsw_m: int = 32,
         hnsw_ef_search: int = 64,
         enable_color_verification: Optional[bool] = None,
+        enable_cold_start: bool = False,
     ):
         """
         :param model_path: 模型权重路径 (.pt 或 .onnx)
@@ -679,6 +805,7 @@ class DeepMetricEngine:
         :param hnsw_m: Faiss-HNSW 图邻接度 M
         :param hnsw_ef_search: Faiss-HNSW 搜索队列深度 efSearch
         :param enable_color_verification: fuse_color_score 的兼容别名
+        :param enable_cold_start: 是否启用自适应冷启动增量聚类 (默认关闭，杜绝长局内存单调增长)
         """
         base_dir = Path(__file__).resolve().parent
         self.models_dir = base_dir / "models"
@@ -706,6 +833,7 @@ class DeepMetricEngine:
         eff_fuse = fuse_color_score if enable_color_verification is None else enable_color_verification
         self.fuse_color_score = bool(eff_fuse)
         self.color_score_weight = max(0.0, min(1.0, float(color_score_weight)))
+        self.enable_cold_start = bool(enable_cold_start)
 
         inferred_backbone = backbone_type
         if model_path:
@@ -748,10 +876,17 @@ class DeepMetricEngine:
         self._ort_input_names: Tuple[str, ...] = ()
         self.backend = None
         self._init_model()
+        self.model_sha256 = self._compute_model_sha256()
 
-        # 素材库初始化与特征索引构建 (独立前缀缓存)
+        # 素材库初始化与特征索引构建 (独立前缀缓存，绑定 model_sha256 + input_size)
         cache_prefix = "dinov2" if self.backbone_type == "dinov2" else ""
-        self.gallery = AssetGallery(self.gallery_dir, embedding_dim=self.embedding_dim, cache_prefix=cache_prefix)
+        self.gallery = AssetGallery(
+            self.gallery_dir,
+            embedding_dim=self.embedding_dim,
+            cache_prefix=cache_prefix,
+            model_sha256=self.model_sha256,
+            input_size=self.input_size,
+        )
         self._category_cache: Dict[Optional[str], Any] = {}
         self._category_centering: Dict[Optional[str], Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray]]] = {}
         self._category_hnsw: Dict[Optional[str], FaissHNSWIndexer] = {}
@@ -776,6 +911,7 @@ class DeepMetricEngine:
         fuse_color_score: Optional[bool] = None,
         enable_color_verification: Optional[bool] = None,
         color_score_weight: Optional[float] = None,
+        enable_cold_start: Optional[bool] = None,
     ) -> None:
         """动态更新运行时度量检索与冷启动聚类配置。"""
         if gemm_accel is not None:
@@ -793,10 +929,14 @@ class DeepMetricEngine:
             self.fuse_color_score = bool(eff_fuse)
         if color_score_weight is not None:
             self.color_score_weight = max(0.0, min(1.0, float(color_score_weight)))
+        if enable_cold_start is not None:
+            self.enable_cold_start = bool(enable_cold_start)
 
     def _rebuild_hnsw_indexes(self) -> None:
-        """同步全库 Faiss-HNSW 索引并清理分类子索引缓存。"""
+        """同步全库 Faiss-HNSW 索引并清理分类子索引缓存 (仅在 use_hnsw 启用时构建，默认关闭避免白建图)。"""
         self._category_hnsw.clear()
+        if not getattr(self, "use_hnsw", False):
+            return
         self.hnsw_indexer.reset()
         if self.gallery.features.size > 0:
             self.hnsw_indexer.add(self.gallery.features)
@@ -818,8 +958,43 @@ class DeepMetricEngine:
         logger.info("未找到本地 Torch Hub 且未设置 SR_ALLOW_TORCH_HUB=1，跳过 DINOv2 远程下载")
         return None
 
+    @staticmethod
+    def _compute_file_sha256(file_path: Union[str, Path]) -> str:
+        p = Path(file_path)
+        if not p.is_file():
+            return ""
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            while True:
+                chunk = f.read(1024 * 1024)
+                if not chunk:
+                    break
+                h.update(chunk)
+        return h.hexdigest()
+
+    def _compute_model_sha256(self) -> str:
+        mp = getattr(self, "model_path", None)
+        if mp is not None:
+            digest = self._compute_file_sha256(mp)
+            if digest:
+                return digest
+        return f"builtin:{getattr(self, 'backbone_type', 'unknown')}:{getattr(self, 'embedding_dim', 0)}"
+
+    @staticmethod
+    def _import_select_ort_providers():
+        try:
+            from core.infra.ort_providers import select_ort_providers
+            return select_ort_providers
+        except ImportError:
+            working_dir = Path(__file__).resolve().parents[2] / "working"
+            if working_dir.is_dir() and str(working_dir) not in sys.path:
+                sys.path.insert(0, str(working_dir))
+                from core.infra.ort_providers import select_ort_providers
+                return select_ort_providers
+            raise
+
     def _load_onnx_session(self, onnx_path: Path) -> None:
-        """加载 ONNX Runtime 推理会话并设置线程/图优化及 Provider 回退链。"""
+        """加载 ONNX Runtime 推理会话并设置线程/图优化及 Provider 回退链（统一委托至 core.infra.ort_providers）。"""
         import onnxruntime as ort
         ort.set_default_logger_severity(3)
         sess_opts = ort.SessionOptions()
@@ -828,20 +1003,12 @@ class DeepMetricEngine:
         sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
-        avail = ort.get_available_providers()
         dev_str = str(getattr(self, "device", "cpu")).strip().lower()
-        providers: List[Any] = []
         try:
-            from core.infra.ort_providers import select_ort_providers
-            providers = select_ort_providers(dev_str)
+            select_ort_providers = self._import_select_ort_providers()
+            providers = list(select_ort_providers(dev_str))
         except Exception:
-            if dev_str == "cpu":
-                providers = [p for p in ("OpenVINOExecutionProvider", "CPUExecutionProvider") if p in avail]
-            else:
-                providers = [
-                    p for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "OpenVINOExecutionProvider", "CPUExecutionProvider")
-                    if p in avail
-                ]
+            providers = ["CPUExecutionProvider"]
         if not providers:
             providers = ["CPUExecutionProvider"]
         if any(p == "DmlExecutionProvider" for p in providers):
@@ -972,21 +1139,33 @@ class DeepMetricEngine:
         try:
             has_local_pt = self.pt_model_path.exists()
             net = MetricEmbeddingNet(embedding_dim=self.embedding_dim, pretrained=not has_local_pt)
-            need_save = True
+            # BUG-YOLO-02 修复：仅在确无本地权重 (全新初始化) 时允许首次落盘；
+            # 严禁因加载异常而覆写原仓库权重路径。
+            need_save = not has_local_pt
             if has_local_pt:
                 try:
                     # 安全加固：仅允许加载纯权重张量，禁止 pickle 任意对象反序列化
                     state_dict = torch.load(self.pt_model_path, map_location="cpu", weights_only=True)
                     net.load_state_dict(state_dict, strict=True)
-                    need_save = False
                     logger.info(f"已成功加载本地度量模型权重: {self.pt_model_path}")
                 except Exception as e:
-                    logger.info(f"模型权重维度更新或迁移中: {e}，将重新保存最新骨干权重...")
+                    # 异常回退：打印明确错误日志，绝不 torch.save 写回原模型路径，
+                    # 改用当前全新初始化网络继续运行。
+                    logger.error(
+                        f"加载本地度量模型权重失败 (绝不覆写原路径): {self.pt_model_path} - {e}"
+                    )
+                    need_save = False
 
             if need_save:
+                # 仅首次全新初始化：先写临时文件再原子替换，避免中断写坏原权重。
                 self.models_dir.mkdir(parents=True, exist_ok=True)
-                torch.save(net.state_dict(), self.pt_model_path)
-                logger.info(f"度量模型初始权重已落盘: {self.pt_model_path}")
+                tmp_path = self.pt_model_path.with_suffix(self.pt_model_path.suffix + ".tmp")
+                try:
+                    torch.save(net.state_dict(), tmp_path)
+                    os.replace(tmp_path, self.pt_model_path)
+                    logger.info(f"度量模型初始权重已落盘: {self.pt_model_path}")
+                except Exception as e:
+                    logger.warning(f"度量模型初始权重落盘失败 (继续内存运行): {e}")
 
             net.to(self.device)
             net.eval()
@@ -1097,6 +1276,75 @@ class DeepMetricEngine:
         if norm > 1e-6:
             vec = vec / norm
         return vec
+
+    @staticmethod
+    def extract_lab_ab_histogram(
+        image: np.ndarray,
+        category: Optional[str] = None,
+        bins: Tuple[int, int] = (12, 12),
+    ) -> np.ndarray:
+        """提取核心主体区 CIELAB a/b 2D 色度直方图 (144 维 L2 归一化), 辅助区分同亮异色装备。"""
+        out_dim = int(bins[0]) * int(bins[1])
+        if image is None or image.size == 0:
+            return np.zeros((out_dim,), dtype=np.float32)
+        core = crop_core_region(image, category)
+        if core is None or core.size == 0:
+            return np.zeros((out_dim,), dtype=np.float32)
+        if core.ndim == 2:
+            core = cv2.cvtColor(core, cv2.COLOR_GRAY2BGR)
+        elif core.shape[2] == 4:
+            core = cv2.cvtColor(core, cv2.COLOR_BGRA2BGR)
+        lab = cv2.cvtColor(core, cv2.COLOR_BGR2LAB)
+        l_ch = lab[:, :, 0]
+        mask_u8 = (l_ch > 20).astype(np.uint8) * 255
+        eff_mask = mask_u8 if cv2.countNonZero(mask_u8) > 0 else None
+        hist = cv2.calcHist([lab], [1, 2], eff_mask, list(bins), [0, 256, 0, 256]).reshape(-1).astype(np.float32)
+        norm = float(np.linalg.norm(hist))
+        if norm > 1e-6:
+            hist = hist / norm
+        return np.ascontiguousarray(hist, dtype=np.float32)
+
+    @staticmethod
+    def extract_sobel_hog_descriptor(
+        image: np.ndarray,
+        category: Optional[str] = None,
+        grid: int = 8,
+        orient_bins: int = 8,
+    ) -> np.ndarray:
+        """提取核心主体区 8x8 Sobel-HOG 梯度方向描述子 (512 维 L2 归一化), 区分同色系不同轮廓装备图标。"""
+        out_dim = int(grid) * int(grid) * int(orient_bins)
+        if image is None or image.size == 0:
+            return np.zeros((out_dim,), dtype=np.float32)
+        core = crop_core_region(image, category)
+        if core is None or core.size == 0:
+            return np.zeros((out_dim,), dtype=np.float32)
+        if core.ndim == 2:
+            gray = core
+        elif core.shape[2] == 4:
+            gray = cv2.cvtColor(core, cv2.COLOR_BGRA2GRAY)
+        else:
+            gray = cv2.cvtColor(core, cv2.COLOR_BGR2GRAY)
+        cell_px = 4
+        side = int(grid) * cell_px
+        gray_r = cv2.resize(gray, (side, side), interpolation=cv2.INTER_AREA).astype(np.float32)
+        gx = cv2.Sobel(gray_r, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(gray_r, cv2.CV_32F, 0, 1, ksize=3)
+        mag = np.hypot(gx, gy)
+        ang = np.mod(np.arctan2(gy, gx), np.pi) * (float(orient_bins) / np.pi)
+        bin_idx = np.clip(np.floor(ang).astype(np.int32), 0, orient_bins - 1)
+        desc = np.zeros((grid, grid, orient_bins), dtype=np.float32)
+        for gy_i in range(grid):
+            y0, y1 = gy_i * cell_px, (gy_i + 1) * cell_px
+            for gx_i in range(grid):
+                x0, x1 = gx_i * cell_px, (gx_i + 1) * cell_px
+                b_patch = bin_idx[y0:y1, x0:x1].reshape(-1)
+                m_patch = mag[y0:y1, x0:x1].reshape(-1)
+                np.add.at(desc[gy_i, gx_i], b_patch, m_patch)
+        vec = desc.reshape(-1)
+        norm = float(np.linalg.norm(vec))
+        if norm > 1e-6:
+            vec = vec / norm
+        return np.ascontiguousarray(vec, dtype=np.float32)
 
     @staticmethod
     def extract_shifted_core_structure_vectors(
@@ -1462,6 +1710,10 @@ class DeepMetricEngine:
         self._category_cache.clear()
         self._category_centering.clear()
         self._category_hnsw.clear()
+        if hasattr(self, "model_sha256"):
+            self.gallery.model_sha256 = self.model_sha256
+        if getattr(self, "input_size", None):
+            self.gallery.input_size = [int(self.input_size[0]), int(self.input_size[1])]
         if not force and self.gallery.is_cache_valid():
             if self.gallery.load_cache():
                 self._snapshot_unfiltered_gallery()
@@ -1483,6 +1735,8 @@ class DeepMetricEngine:
                 self.gallery.color_hists.clear()
                 self.gallery.spatial_hists.clear()
                 self.gallery.core_structs.clear()
+                self.gallery.lab_hists.clear()
+                self.gallery.sobel_hogs.clear()
             self.gallery.clear_cache()
             self._rebuild_hnsw_indexes()
             logger.info(f"素材库目录不存在，已清空索引: {self.gallery_dir}")
@@ -1555,6 +1809,8 @@ class DeepMetricEngine:
                 self.gallery.color_hists.clear()  # 索引重构时清理旧直方图缓存
                 self.gallery.spatial_hists.clear()
                 self.gallery.core_structs.clear()
+                self.gallery.lab_hists.clear()
+                self.gallery.sobel_hogs.clear()
             for fp, hist in precomputed_hists.items():
                 self.gallery.set_color_histogram(fp, hist)
             for fp, sh in precomputed_spatial.items():
@@ -1585,6 +1841,8 @@ class DeepMetricEngine:
                 self.gallery.color_hists.clear()
                 self.gallery.spatial_hists.clear()
                 self.gallery.core_structs.clear()
+                self.gallery.lab_hists.clear()
+                self.gallery.sobel_hogs.clear()
             self.gallery.clear_cache()
             self._rebuild_hnsw_indexes()
             logger.info("素材库当前为空，已彻底清空全部特征索引并清理磁盘缓存。")
@@ -1964,7 +2222,7 @@ class DeepMetricEngine:
             if not results[orig_idx] or top_raw < min_similarity:
                 mat_cur = mats[orig_idx]
                 std_sample = mat_cur[::2, ::2] if (mat_cur.shape[0] >= 8 and mat_cur.shape[1] >= 8) else mat_cur
-                if float(np.std(std_sample)) > 8.0:
+                if self.enable_cold_start and float(np.std(std_sample)) > 8.0:
                     prov = self.cold_start_clusterer.observe(feats_full[k], mat_cur)
                     self.last_provisional_labels[orig_idx] = prov
 
@@ -1977,9 +2235,10 @@ class DeepMetricEngine:
         raw_sim: float,
         *,
         q_spatial: Optional[np.ndarray] = None,
+        q_lab_hist: Optional[np.ndarray] = None,
         category: Optional[str] = None,
     ) -> Tuple[float, float]:
-        """计算色彩门禁（全局 HSV + 2x2 空间 HSV）加权融合后的相似度与色彩相关性得分。"""
+        """有界纯乘性色彩门禁（全局 HSV + 2x2 空间 HSV + CIELAB a/b 色度直方图），严禁高分加性抬升。"""
         w = self.color_score_weight
         if not self.fuse_color_score or w <= 0.0:
             return raw_sim, 1.0
@@ -1997,15 +2256,25 @@ class DeepMetricEngine:
                         s_dot = float(np.dot(q_spatial, tpl_spatial))
                         if s_dot > 0.0:
                             spatial_color = min(1.0, max(0.0, s_dot))
-                color_sim = 0.45 * global_color + 0.55 * spatial_color
-                # 默认权重 w=0.25 时保持 (0.75 + 0.25*c) / (1 + 0.08*(c-0.65)) / (0.90 + 0.10*c) 标定比例
+                lab_color = None
+                if q_lab_hist is not None:
+                    tpl_lab = self.gallery.get_lab_histogram(tpl_path, category=category)
+                    if tpl_lab is not None and tpl_lab.shape == q_lab_hist.shape:
+                        l_dot = float(np.dot(q_lab_hist, tpl_lab))
+                        lab_color = min(1.0, max(0.0, l_dot))
+                if lab_color is not None:
+                    color_sim = 0.35 * global_color + 0.40 * spatial_color + 0.25 * lab_color
+                else:
+                    color_sim = 0.45 * global_color + 0.55 * spatial_color
+                # 纯有界乘性重排: 高色相似度仅给微幅乘性 tie-breaker (<=1+0.04*w), 严禁加性抬升低分
                 if color_sim < 0.25:
-                    fused_sim = raw_sim * ((1.0 - w) + w * color_sim)
+                    mult = (1.0 - w) + w * color_sim
                 elif color_sim >= 0.65:
-                    fused_sim = min(1.0, raw_sim * (1.0 + 0.32 * w * (color_sim - 0.65)))
+                    mult = 1.0 + 0.16 * w * (color_sim - 0.65)
                 else:
                     mid_w = 0.4 * w
-                    fused_sim = raw_sim * ((1.0 - mid_w) + mid_w * color_sim)
+                    mult = (1.0 - mid_w) + mid_w * color_sim
+                fused_sim = max(0.0, min(1.0, raw_sim * mult))
         return fused_sim, color_sim
 
     def _fuse_structure_score(
@@ -2014,26 +2283,33 @@ class DeepMetricEngine:
         tpl_path: str,
         base_sim: float,
         *,
+        q_hog: Optional[np.ndarray] = None,
         category: Optional[str] = None,
     ) -> Tuple[float, float]:
-        """核心主体 24x24 Lab 结构 ZNCC 精排，拉开外框相同的星徽/立绘相似度差距。"""
+        """核心主体 24x24 Lab ZNCC + 8x8 Sobel-HOG 乘性精排，拉开同色系不同轮廓图标差距。"""
         if q_struct is None:
             return base_sim, 0.0
         tpl_struct = self.gallery.get_core_struct(tpl_path, category=category)
         if tpl_struct is None or tpl_struct.shape != q_struct.shape:
             return base_sim, 0.0
         st_dot = float(np.dot(q_struct, tpl_struct.astype(np.float32, copy=False)))
-        struct_sim = max(0.0, min(1.0, st_dot))
+        lab_zncc = max(0.0, min(1.0, st_dot))
+        struct_sim = lab_zncc
+        if q_hog is not None and float(np.linalg.norm(q_hog)) > 1e-6:
+            tpl_hog = self.gallery.get_sobel_hog(tpl_path, category=category)
+            if tpl_hog is not None and tpl_hog.shape == q_hog.shape and float(np.linalg.norm(tpl_hog)) > 1e-6:
+                hog_sim = max(0.0, min(1.0, float(np.dot(q_hog, tpl_hog))))
+                struct_sim = 0.65 * lab_zncc + 0.35 * hog_sim
         struct_adj = self._compute_struct_adjustment(struct_sim, category=category)
-        return max(0.0, min(1.0, base_sim + struct_adj)), struct_sim
+        return max(0.0, min(1.0, base_sim * (1.0 + struct_adj))), struct_sim
 
     @staticmethod
     def _compute_struct_adjustment(struct_sim: float, *, category: Optional[str] = None) -> float:
         if category == "items":
-            return max(-0.12, min(0.10, 0.22 * (struct_sim - 0.55)))
+            return max(-0.14, min(0.06, 0.22 * (struct_sim - 0.55)))
         if category == "characters_low":
-            return max(-0.08, min(0.07, 0.14 * (struct_sim - 0.50)))
-        return max(-0.06, min(0.05, 0.09 * (struct_sim - 0.50)))
+            return max(-0.10, min(0.05, 0.14 * (struct_sim - 0.50)))
+        return max(-0.08, min(0.04, 0.09 * (struct_sim - 0.50)))
 
     def _build_query_results(
         self,
@@ -2104,8 +2380,18 @@ class DeepMetricEngine:
             if should_verify_color
             else None
         )
+        q_lab_hist = (
+            self.extract_lab_ab_histogram(orig_img, category=eff_q_cat)
+            if should_verify_color
+            else None
+        )
         q_struct = (
             self.extract_core_structure_vector(orig_img, category=eff_q_cat)
+            if (orig_img is not None and bool(evaluated) and orig_img.shape[0] >= 24 and orig_img.shape[1] >= 24)
+            else None
+        )
+        q_hog = (
+            self.extract_sobel_hog_descriptor(orig_img, category=eff_q_cat)
             if (orig_img is not None and bool(evaluated) and orig_img.shape[0] >= 24 and orig_img.shape[1] >= 24)
             else None
         )
@@ -2120,6 +2406,7 @@ class DeepMetricEngine:
                 tpl_path,
                 raw_sim,
                 q_spatial=q_spatial,
+                q_lab_hist=q_lab_hist,
                 category=tpl_cat or eff_q_cat,
             )
             base_sim = fused_sim
@@ -2127,6 +2414,7 @@ class DeepMetricEngine:
                 q_struct,
                 tpl_path,
                 base_sim,
+                q_hog=q_hog,
                 category=tpl_cat or eff_q_cat,
             )
             scored_items.append({
@@ -2190,7 +2478,7 @@ class DeepMetricEngine:
                                 s_sim, category=item["category"] or eff_q_cat
                             )
                             item["struct_similarity"] = round(s_sim, 4)
-                            item["similarity"] = max(0.0, min(1.0, float(item["_base_sim"]) + s_adj))
+                            item["similarity"] = max(0.0, min(1.0, float(item["_base_sim"]) * (1.0 + s_adj)))
                         scored_items.sort(key=lambda x: x["similarity"], reverse=True)
 
         top1_margin = 1.0

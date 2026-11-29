@@ -1,3 +1,6 @@
+> [!NOTE] 历史归档声明（2026-11-29）
+>
+> 本文档已归档至 `working/docs/archive/`，仅作历史快照参考，不再维护更新。当前权威规范与设计对齐请以 [`docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md`](../../../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md) 为准。
 # CurrencyWar (货币战争) Season 2「入画奇航」全链路审计与可落地规划报告
 
 > **审计范围**：`A:\working`（主工程）、`A:\YOLO`（YOLO / DeepMetric / RapidOCR 视觉子工程与 `.venv`）、`A:\label`（Label Studio 标注与样本数据）  

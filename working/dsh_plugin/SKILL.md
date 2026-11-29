@@ -35,7 +35,7 @@ description: >-
    - 布阵与备战席：`cw_act(action="deploy", params={"bench": 0, "to": "front"}, observe_after=true)`、`cw_act(action="swap", params={"a": "front:0", "b": "front:2"})`、`cw_act(action="sell", params={"bench": 4})`、`cw_act(action="click_item", params={"bench": 8})`（开启武装箱/聘用书）、`cw_act(action="pickup_mineral", params={"index": 0})`
    - 装备与消耗品：`cw_act(action="equip", params={"bag": 0, "to": "front:0"}, observe_after=true)`
    - 弹窗与特惠：`cw_act(action="pick_card", params={"index": 1, "confirm": true}, observe_after=true)`、`cw_act(action="confirm")`、`cw_act(action="open_train_shop")`、`cw_act(action="safe_exit")`
-   - 出战与批量：`cw_act(action="battle")`、`cw_act(action="key", params={"key": "v"})`、`cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2},{"action":"toggle_shop"}]}, observe_after=true)`、`cw_act(action="reset_match")`
+   - 出战与批量：`cw_act(action="focus")`（失焦时显式聚焦游戏窗口）、`cw_act(action="battle")`、`cw_act(action="key", params={"key": "v"})`、`cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2},{"action":"toggle_shop"}]}, observe_after=true)`、`cw_act(action="reset_match")`
 4. **主动同步思考链与下一步打算到悬浮窗（核心交互习惯）**：
    - 独立发言：`cw_overlay(command="say", thinking="当前2-3有42金币，场上已凑4连击，阿格莱雅差一件核心攻速装", next_plan="先买商店里的刻律德菈，再把折叠小刀留给主C合成武器大师", output="继续走连击主C路线，这回合稳血留息")`
    - 零额外往返：也可直接在 `cw_act(..., thought="...", next_plan="...", output="...")` 里附带，操作前自动刷新到悬浮窗。

@@ -20,7 +20,6 @@ core/state_machine/match_state.py - v2 单局全局可更新参数与双轨内�
 """
 from __future__ import annotations
 
-import difflib
 import logging
 import re
 import threading
@@ -32,7 +31,7 @@ from types import MappingProxyType
 from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
 from core.infra.config import get_data_dir
-from core.season.fuzzy_matcher import extract_stage_code
+from core.season.fuzzy_matcher import best_window_ratio, extract_stage_code
 from core.season.repository import get_data_repository
 from core.state_machine.subtasks import extract_detection_ocr_text
 
@@ -1032,14 +1031,7 @@ class MatchRuntimeState:
                     if len(pname) < 2 or pname in seen_pnames:
                         continue
                     seen_pnames.add(pname)
-                    plen = len(pname)
-                    if len(clean) <= plen + 3:
-                        ratio = difflib.SequenceMatcher(None, pname, clean).ratio()
-                    else:
-                        ratio = max(
-                            (difflib.SequenceMatcher(None, pname, clean[i : i + plen]).ratio() for i in range(len(clean) - plen + 1)),
-                            default=0.0,
-                        )
+                    ratio = best_window_ratio(pname, clean, short_margin=3)
                     if ratio >= 0.72 and ratio > best_ratio:
                         best_ratio = ratio
                         best_rec = PartnerRecord(name=pname, variant_id=pname, display_label=pname)

@@ -25,6 +25,8 @@ _EMPTY_NAMES = frozenset({"", "empty", "none", "null", "unknown"})
 
 DEFAULT_SWITCH_SIM = 0.88
 DEFAULT_SWITCH_MARGIN = 0.16
+DEFAULT_SWITCH_PROB = 0.90
+DEFAULT_SWITCH_COS_GAP = 0.10
 DEFAULT_CONFIRM_FRAMES = 2
 DEFAULT_BUCKET = 0.055
 DEFAULT_EMPTY_CLEAR_FRAMES = 2
@@ -73,6 +75,8 @@ class SlotTemporalTracker:
         *,
         switch_sim: float = DEFAULT_SWITCH_SIM,
         switch_margin: float = DEFAULT_SWITCH_MARGIN,
+        switch_prob: float = DEFAULT_SWITCH_PROB,
+        switch_cos_gap: float = DEFAULT_SWITCH_COS_GAP,
         confirm_frames: int = DEFAULT_CONFIRM_FRAMES,
         bucket: float = DEFAULT_BUCKET,
         empty_clear_frames: int = DEFAULT_EMPTY_CLEAR_FRAMES,
@@ -81,6 +85,8 @@ class SlotTemporalTracker:
     ) -> None:
         self.switch_sim = float(switch_sim)
         self.switch_margin = float(switch_margin)
+        self.switch_prob = float(switch_prob)
+        self.switch_cos_gap = float(switch_cos_gap)
         self.confirm_frames = max(1, int(confirm_frames))
         self.bucket = float(bucket)
         self.empty_clear_frames = max(1, int(empty_clear_frames))
@@ -150,6 +156,9 @@ class SlotTemporalTracker:
         *,
         similarity: float = 0.0,
         margin: float = 0.0,
+        cos_gap: Optional[float] = None,
+        prob: Optional[float] = None,
+        backend: Optional[str] = None,
         empty: bool = False,
         ts: Optional[float] = None,
     ) -> Dict[str, Any]:
@@ -270,7 +279,13 @@ class SlotTemporalTracker:
                     "reason": "hold_same",
                 }
 
-            strong = float(similarity) >= self.switch_sim and float(margin) >= self.switch_margin
+            use_cos_gap_lock = cos_gap is not None or str(backend or "").strip().lower() == "arcface_onnx"
+            if use_cos_gap_lock:
+                eff_gap = float(cos_gap if cos_gap is not None else 0.0)
+                eff_prob = float(prob if prob is not None else similarity)
+                strong = eff_gap >= self.switch_cos_gap and eff_prob >= self.switch_prob
+            else:
+                strong = float(similarity) >= self.switch_sim and float(margin) >= self.switch_margin
             if st.get("pending") == name:
                 st["pending_count"] = int(st.get("pending_count", 0)) + 1
             else:

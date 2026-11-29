@@ -1,8 +1,9 @@
 # StarRailAutoChess 统一 Git 仓库与工作区使用指南
 
-> **适用版本**：v3.1.0 Monorepo (`A:\StarRailAutoChess`)  
-> **更新日期**：2026-11-26  
-> **仓库布局**：统一单仓管理 `working/`（决策与控制中枢）与 `YOLO/`（视觉感知底座）
+> **适用版本**：Monorepo (`A:\StarRailAutoChess`)  
+> **远端仓库**：`origin` → `https://github.com/HIJKkds/HSR-CurrencyWars-cli.git`（Private 私有仓库，`main` 分支）  
+> **更新日期**：2026-11-29  
+> **仓库布局**：统一单仓管理 `working/`（决策中枢、Agent 接口层与桌面端）与 `YOLO/`（视觉感知底座）
 
 ---
 
@@ -69,25 +70,28 @@ Remove-Item -Recurse -Force "A:\YOLO"
 
 本仓库采用**“源码 + 配置 + 图库 + 当前生产推理模型全追踪，训练原始数据与构建产物严过滤”**策略：
 
-### 已纳入 Git 追踪的核心推理模型（9 个文件，约 159 MB）
+### 已纳入 Git 追踪的核心推理模型（11 个核心模型/索引文件，约 175 MB）
 
 | 模块 | 文件路径 | 大小 | 说明 |
 | :--- | :--- | ---: | :--- |
-| YOLO 检测 | `YOLO/runs/my_model/weights/best.onnx` | 36.57 MB | 生产端侧 ONNX 检测模型 |
+| YOLO 检测 | `YOLO/runs/my_model/weights/best.onnx` | 36.57 MB | 生产端侧 15 分类 ONNX 检测模型 |
 | YOLO 检测 | `YOLO/runs/my_model/weights/best.pt` | 18.37 MB | 生产 PyTorch 权重 |
-| DeepMetric | `YOLO/deep_metric/models/dinov2_vits14.onnx` | 84.26 MB | DINOv2-Small 特征提取主干 |
-| DeepMetric | `YOLO/deep_metric/models/metric_mobilenetv3.onnx` | 3.57 MB | MobileNetV3 轻量特征模型 |
-| DeepMetric | `YOLO/deep_metric/gallery/gallery_features*.npz` | 0.54 MB | 角色/装备特征向量索引 |
+| ArcFace 分类 | `YOLO/deep_metric/models/arcface_slot_classifier.onnx` | 13.89 MB | L2 槽位角色/装备 ArcFace ONNX 分类器 |
+| DeepMetric | `YOLO/deep_metric/models/dinov2_vits14.onnx` | 84.26 MB | DINOv2-Small 特征提取主干（< 100 MB 限制） |
+| DeepMetric | `YOLO/deep_metric/models/metric_mobilenetv3.onnx` | 6.09 MB | MobileNetV3 轻量特征模型 |
+| DeepMetric | `YOLO/deep_metric/gallery/gallery_features*.npz` | ~4.0 MB | 角色/装备特征向量索引 |
 | RapidOCR | `YOLO/rapid_ocr/models/ch_PP-OCRv4_det_infer.onnx` | 4.53 MB | OCR 文本检测模型 |
 | RapidOCR | `YOLO/rapid_ocr/models/ch_PP-OCRv4_rec_infer.onnx` | 10.35 MB | OCR 文本识别模型 |
 | RapidOCR | `YOLO/rapid_ocr/models/ch_ppocr_mobile_v2.0_cls_infer.onnx` | 0.56 MB | OCR 方向分类模型 |
+| 阵容 ML 排序 | `working/data/ml/models/lineup_ranker.onnx` | 0.67 MB | 40 维账号无关阵容排序器 ONNX 权重 |
 
 ### 已严格忽略的大体积与运行时目录
 - **虚拟环境**：`YOLO/.venv/`（约 5.6 GB）
 - **训练原始图片与压缩包**：`YOLO/my_dataset/images/`、`YOLO/my_dataset/labels.cache`、`*.zip`（`cloud_package*/my_dataset.zip` 合计约 10 GB）
-- **历史训练归档与备份权重**：`YOLO/runs/archive/`、`YOLO/runs/my_model/weights/backups/`、`YOLO/runs/my_model/weights/last.pt`、`YOLO/weights/`
-- **运行时截图与会话状态**：`working/captures/`、`working/data/sessions/`
+- **历史训练归档与备份权重**：`YOLO/runs/archive/`、`YOLO/runs/my_model/weights/backups/`、`YOLO/runs/my_model/weights/last.pt`、`YOLO/weights/`、`YOLO/deep_metric/runs/`
+- **运行时截图、日志与会话状态**：`working/captures/`、`working/logs/`、`working/shot_*.png`、`working/crop_*.png`、`working/data/sessions/`
 - **前端与桌面端构建产物**：`working/desktop/node_modules/`、`working/desktop/dist/`、`working/desktop/src-tauri/target/`
+- **个人规则笔记与未脱敏对局记录**：`working/data/user_special_rule_notes.json`、`working/data/ml/live_match_logs/`、`working/data/ml/user_settlement_matches.jsonl`
 - **Python 缓存与日志**：`__pycache__/`、`.pytest_cache/`、`*.log`
 
 ---

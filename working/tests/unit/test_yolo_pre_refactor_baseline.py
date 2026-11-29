@@ -284,9 +284,14 @@ class TestCustomWeightedDetectionLossBaseline:
         crit_base = CustomWeightedDetectionLoss(model=model, small_target_boost=1.0)
         crit_boost = CustomWeightedDetectionLoss(model=model, small_target_boost=2.5)
 
-        # 小目标: 0.1 * 0.1 = 0.01 < 0.03 (img_area 阈值)
-        p1, b1 = _make_synthetic_preds_and_batch(box_wh=(0.10, 0.10))
-        p2, b2 = _make_synthetic_preds_and_batch(box_wh=(0.10, 0.10))
+        # 小目标: 0.035 * 0.035 = 0.001225 < (48/1280)^2 = 0.00140625 (等效 48x48 @ 1280 阈值)
+        # 将中心置于 stride=8 锚点 (3.5/8=0.4375) 以确保小框覆盖至少一个锚点
+        p1, b1 = _make_synthetic_preds_and_batch(box_wh=(0.035, 0.035))
+        p2, b2 = _make_synthetic_preds_and_batch(box_wh=(0.035, 0.035))
+        b1["bboxes"][0, 0] = 0.4375
+        b1["bboxes"][0, 1] = 0.4375
+        b2["bboxes"][0, 0] = 0.4375
+        b2["bboxes"][0, 1] = 0.4375
         _, loss_small_base, _ = crit_base.get_assigned_targets_and_loss(p1, b1)
         _, loss_small_boost, _ = crit_boost.get_assigned_targets_and_loss(p2, b2)
         assert float(loss_small_boost[0].item()) > float(loss_small_base[0].item())

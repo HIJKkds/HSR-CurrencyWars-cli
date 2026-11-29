@@ -62,9 +62,30 @@ def _load_env_strat_alias_maps() -> Dict[str, Dict[str, Tuple[str, ...]]]:
             break
         return {k: tuple(v) for k, v in alias_map.items()}
 
+    env_map = _build_map(("investment_environment_weights.json",))
+    strat_map = _build_map(("investment_strategy_weights.json", "sr_wiki_investment_strategies.json"))
+    try:
+        from core.season.manager import get_season_manager
+
+        mgr = get_season_manager()
+        for card_cfg in getattr(getattr(mgr, "manifest", None), "strategy_cards", {}).values():
+            cid = str(getattr(card_cfg, "card_id", "") or "").strip()
+            title = str(getattr(card_cfg, "name", "") or "").strip()
+            ctype = str(getattr(card_cfg, "card_type", "") or "").upper()
+            target = env_map if ctype == "ENVIRONMENT" else strat_map
+            if title and cid and cid != title:
+                for a, b in ((title, cid), (cid, title)):
+                    cur = list(target.get(a, (a,)))
+                    if a not in cur:
+                        cur.insert(0, a)
+                    if b not in cur:
+                        cur.append(b)
+                    target[a] = tuple(cur)
+    except Exception:
+        pass
     return {
-        "env": _build_map(("investment_environment_weights.json",)),
-        "strategy": _build_map(("investment_strategy_weights.json", "sr_wiki_investment_strategies.json")),
+        "env": env_map,
+        "strategy": strat_map,
     }
 
 

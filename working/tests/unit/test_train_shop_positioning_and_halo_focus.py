@@ -577,8 +577,8 @@ def test_c03_halo_grant_restricted_to_core_lineup_units(tmp_path: Path) -> None:
     assert "灵砂" in res_free.message
 
 
-def test_c04_halo_falls_back_when_no_core_unit_on_board(tmp_path: Path) -> None:
-    """极端开局：场上 0 名核心阵容角色时允许回退普通场上角色，绝不崩死。"""
+def test_c04_halo_skips_when_no_core_unit_on_board(tmp_path: Path) -> None:
+    """极端开局：场上 0 名核心阵容角色时宁可跳过授予，绝不把光环浪费给凑数挂件。"""
     GLOBAL_MATCH_STATE.reset_for_new_match("unit_test")
     pe = _fresh_engine(main_bond="奇兽花园")
     node = _halo_node(tmp_path, pe)
@@ -594,8 +594,8 @@ def test_c04_halo_falls_back_when_no_core_unit_on_board(tmp_path: Path) -> None:
     ]
     ctx = build_ctx(dets)
     res = node.step(ctx, exe)
-    assert res.success is True
-    assert res.action_type in ("protagonist_role_placed", "protagonist_selected")
+    assert res.success is False
+    assert res.action_type == "protagonist_skip_no_core"
 
 
 def test_c05_core_lineup_roles_prefers_engine_apis(tmp_path: Path) -> None:

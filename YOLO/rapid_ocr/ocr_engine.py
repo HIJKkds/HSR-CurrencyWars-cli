@@ -11,6 +11,8 @@ A:/YOLO/rapid_ocr/ocr_engine.py - RapidOCR 工业级轻量文字识别引擎
 """
 
 import os
+import sys
+import hashlib
 import re
 import time
 import logging
@@ -94,6 +96,23 @@ def compute_phash_fingerprint(image: np.ndarray) -> str:
             small = small[:, :, 0]
     avg = float(small.mean())
     return np.packbits(small > avg).tobytes().hex()
+
+
+def compute_roi_cache_fingerprint(image: np.ndarray) -> str:
+    """计算 ROI 缓存指纹：`hxw` 尺寸 + 64bit Blake2b 内容摘要 + 8x8 pHash。
+
+    相比仅用 8x8 均值 pHash，额外加入 ROI 宽高尺寸与 Blake2b 内容摘要，
+    避免不同宽高比/不同文本内容的切片因 pHash 碰撞而回读旧文本。
+    """
+    if image is None or image.size == 0:
+        return ""
+    h, w = image.shape[:2]
+    phash = compute_phash_fingerprint(image)
+    try:
+        digest = hashlib.blake2b(np.ascontiguousarray(image).tobytes(), digest_size=8).hexdigest()
+    except Exception:
+        digest = ""
+    return f"{h}x{w}:{digest}:{phash}"
 
 
 def clean_numeric_confusion(text: str) -> str:
@@ -182,51 +201,50 @@ class RapidOCREngine:
         return self.intra_op_num_threads
 
     @staticmethod
-    def _is_cuda_provider_available() -> bool:
+    def _import_ort_providers():
+        """导入统一 ORT Provider 路由器；支持脱离 working 目录独立运行 YOLO 脚本时的 sys.path 回退。"""
+        try:
+            from core.infra.ort_providers import is_cuda_ort_usable, select_ort_providers
+            return select_ort_providers, is_cuda_ort_usable
+        except ImportError:
+            working_dir = Path(__file__).resolve().parents[2] / "working"
+            if working_dir.is_dir() and str(working_dir) not in sys.path:
+                sys.path.insert(0, str(working_dir))
+                from core.infra.ort_providers import is_cuda_ort_usable, select_ort_providers
+                return select_ort_providers, is_cuda_ort_usable
+            raise
+
+    @classmethod
+    def _select_providers(cls, device: Optional[str] = None, use_cuda: Optional[bool] = None) -> List[Any]:
+        if ort is None:
+            return ["CPUExecutionProvider"]
+        try:
+            select_ort_providers, _ = cls._import_ort_providers()
+            dev_arg = "auto" if device is None else str(device)
+            return list(select_ort_providers(dev_arg, use_cuda=use_cuda))
+        except Exception:
+            return ["CPUExecutionProvider"]
+
+    @classmethod
+    def _is_cuda_provider_available(cls) -> bool:
         if ort is None:
             return False
         try:
-            from core.infra.ort_providers import _is_cuda_ort_usable
-
-            return bool(_is_cuda_ort_usable())
-        except Exception:
-            pass
-        try:
-            if "CUDAExecutionProvider" not in ort.get_available_providers():
-                return False
-            if os.name == "nt":
-                import ctypes
-
-                ort_ver = tuple(int(x) for x in ort.__version__.split(".")[:2] if x.isdigit())
-                dlls = ("cublasLt64_13.dll",) if ort_ver >= (1, 24) else ("cublasLt64_12.dll", "cublasLt64_11.dll")
-                for dll in dlls:
-                    try:
-                        ctypes.WinDLL(dll)
-                        return True
-                    except OSError:
-                        continue
-                return False
-            return True
-        except Exception:
-            return False
-
-    @staticmethod
-    def _is_dml_provider_available() -> bool:
-        if ort is None:
-            return False
-        try:
-            return "DmlExecutionProvider" in ort.get_available_providers()
+            _, is_cuda_ort_usable = cls._import_ort_providers()
+            return bool(is_cuda_ort_usable())
         except Exception:
             return False
 
     @classmethod
+    def _is_dml_provider_available(cls) -> bool:
+        return "DmlExecutionProvider" in cls._select_providers(device="dml", use_cuda=None)
+
+    @classmethod
     def _resolve_runtime_dml(cls, device: Optional[str] = None, use_cuda: bool = False) -> bool:
-        if use_cuda or not cls._is_dml_provider_available():
+        if use_cuda:
             return False
-        dev_low = str(device or "").strip().lower()
-        if dev_low == "cpu":
-            return False
-        return dev_low in ("", "auto", "gpu", "dml", "directml") or dev_low.startswith("cuda")
+        providers = cls._select_providers(device=device, use_cuda=False if use_cuda else None)
+        return "DmlExecutionProvider" in providers
 
     @classmethod
     def _resolve_runtime_cuda(
@@ -237,7 +255,10 @@ class RapidOCREngine:
         if use_cuda is False:
             return False, "cpu"
         want_cuda = bool(use_cuda is True or (isinstance(device, str) and device.lower().startswith("cuda")))
-        if want_cuda and cls._is_cuda_provider_available():
+        if not want_cuda:
+            return False, "cpu"
+        providers = cls._select_providers(device=device, use_cuda=use_cuda)
+        if "CUDAExecutionProvider" in providers:
             resolved_dev = device if (isinstance(device, str) and device.lower().startswith("cuda")) else "cuda"
             return True, resolved_dev
         return False, "cpu"
@@ -543,7 +564,7 @@ class RapidOCREngine:
 
         cache_key = ""
         if use_cache:
-            fp = compute_phash_fingerprint(roi)
+            fp = compute_roi_cache_fingerprint(roi)
             if fp:
                 cache_key = f"{int(skip_det)}:{fp}"
                 cached = self._cache_get(cache_key)
@@ -555,7 +576,8 @@ class RapidOCREngine:
         if not res[0]:
             return "", 0.0
 
-        if use_cache and cache_key:
+        # 极低置信度结果不写入缓存，避免污染后续同指纹切片
+        if use_cache and cache_key and float(res[1]) >= self.text_score_thresh:
             self._cache_put(cache_key, res)
         text, score = res
         return (_clean_numeric_tokens(text) if clean_confusions else text), score
@@ -592,7 +614,7 @@ class RapidOCREngine:
                 continue
             cache_key = ""
             if use_cache:
-                fp = compute_phash_fingerprint(roi)
+                fp = compute_roi_cache_fingerprint(roi)
                 if fp:
                     cache_key = f"1:{fp}"
                     cached = self._cache_get(cache_key)

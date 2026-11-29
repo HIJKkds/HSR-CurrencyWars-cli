@@ -577,12 +577,18 @@ class MatchRuleBus:
         self._last_cache_key: Optional[Tuple[Any, ...]] = None
         self._last_compiled: Optional[ActiveMatchRules] = None
         self._compile_count: int = 0
+        self._compile_failure_count: int = 0
         self.reload()
 
     @property
     def compile_count(self) -> int:
         with self._lock:
             return self._compile_count
+
+    @property
+    def compile_failure_count(self) -> int:
+        with self._lock:
+            return self._compile_failure_count
 
     @property
     def rules_version(self) -> Tuple[int, int, int, int, int]:
@@ -865,7 +871,68 @@ class MatchRuleBus:
             or getattr(reg, "_strategy_hooks", None)
         )
 
+    def _override_registry_target_level_rank(self, reg_resolved: Any) -> int:
+        """回查特殊覆盖规则的真实 impact_level，避免 getattr 恒缺省为 high 导致静默降级。
+
+        未来版本 ResolvedSpecialOverrides 若携带 impact_level 则直接采用；
+        否则按 matched_rule_ids 回查 YAML 规则 overrides 中声明的 impact_level。
+        """
+        explicit = getattr(reg_resolved, "impact_level", None)
+        if explicit:
+            return _IMPACT_RANK.get(str(explicit).strip().lower(), 1)
+        best_rank = _IMPACT_RANK.get("high", 2)
+        rules_by_id = {
+            getattr(r, "rule_id", ""): r
+            for r in (getattr(self._override_registry, "rules", None) or [])
+        }
+        for rid in (getattr(reg_resolved, "matched_rule_ids", None) or []):
+            rule = rules_by_id.get(str(rid))
+            if rule is None:
+                continue
+            ov = getattr(rule, "overrides", None)
+            if isinstance(ov, dict) and ov.get("target_level_override") is not None:
+                lvl = str(ov.get("impact_level") or "").strip().lower()
+                if lvl:
+                    best_rank = max(best_rank, _IMPACT_RANK.get(lvl, 1))
+        return best_rank
+
     def compile(
+        self,
+        match_state_or_snapshot: Any = None,
+        *,
+        gold: Optional[int] = None,
+        hp: Optional[int] = None,
+        level: Optional[int] = None,
+        stage: Optional[str] = None,
+        board_roles: Sequence[str] = (),
+        main_bond: Optional[str] = None,
+        active_synergies: Optional[Sequence[str]] = None,
+        extra: Optional[Dict[str, Any]] = None,
+        force_recompile: bool = False,
+    ) -> ActiveMatchRules:
+        """编译当前对局已激活的全部规则为不可变 6 槽快照 ActiveMatchRules（带失败告警与计数）。"""
+        try:
+            return self._compile_inner(
+                match_state_or_snapshot,
+                gold=gold,
+                hp=hp,
+                level=level,
+                stage=stage,
+                board_roles=board_roles,
+                main_bond=main_bond,
+                active_synergies=active_synergies,
+                extra=extra,
+                force_recompile=force_recompile,
+            )
+        except Exception as exc:
+            with self._lock:
+                self._compile_failure_count += 1
+            logger.warning(
+                "MatchRuleBus 规则编译失败（累计 %d 次）: %s", self._compile_failure_count, exc
+            )
+            raise
+
+    def _compile_inner(
         self,
         match_state_or_snapshot: Any = None,
         *,
@@ -1208,7 +1275,7 @@ class MatchRuleBus:
         if reg_resolved.reroll_cost_override is not None:
             explicit_reroll_costs.append(max(0, int(reg_resolved.reroll_cost_override)))
         if reg_resolved.target_level_override is not None:
-            explicit_target_levels.append((_IMPACT_RANK.get(getattr(reg_resolved, "impact_level", "high"), 2), max(1, int(reg_resolved.target_level_override))))
+            explicit_target_levels.append((self._override_registry_target_level_rank(reg_resolved), max(1, int(reg_resolved.target_level_override))))
         merged_ov.merge_patch(reg_resolved)
         for rid in reg_resolved.matched_rule_ids:
             if rid not in matched_rule_ids:
@@ -1367,6 +1434,8 @@ class MatchRuleBus:
         # 6.4 硬等级上限钳制
         raw_cap = merged_flags.get("max_level_cap")
         hard_level_cap: Optional[int] = int(raw_cap) if isinstance(raw_cap, (int, float)) and raw_cap > 0 else None
+        # 双处写入保持一致：behavior_flags 与 combat_bidding_overrides 同步同一硬上限
+        merged_flags["max_level_cap"] = hard_level_cap
         if explicit_target_levels:
             _, _, best_target_level = max(
                 ((rank, idx, val) for idx, (rank, val) in enumerate(explicit_target_levels)),

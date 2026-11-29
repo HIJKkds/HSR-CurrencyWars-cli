@@ -747,6 +747,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
         # 核心阵容守卫：光环授予人选严格限定在本局核心阵容角色内（0 名核心角色时回退全场）
         core_lineup_roles = self._get_core_lineup_roles()
         eligible_core_units = [u for u in candidate_units if u["role_name"] in core_lineup_roles]
+        core_missing_on_field = bool(core_lineup_roles) and not eligible_core_units
         selection_pool = eligible_core_units if eligible_core_units else candidate_units
         core_restricted = bool(eligible_core_units) and bool(core_lineup_roles)
         if core_lineup_roles:
@@ -872,6 +873,18 @@ class ProtagonistSelectStateNode(BaseStateNode):
                     action_type="protagonist_refresh_failed",
                     message="主角光环刷新按钮坐标无效或点击失败",
                 )
+
+        # 核心阵容守卫加固：核心阵容已确立但场上无核心角色，宁可跳过也不把光环授予凑数挂件
+        if core_missing_on_field:
+            logger.info(
+                "主角光环核心阵容守卫：核心阵容=%s 但场上无核心角色，跳过授予（优先刷新/等待核心上阵）",
+                sorted(core_lineup_roles),
+            )
+            return ActionResult(
+                success=False,
+                action_type="protagonist_skip_no_core",
+                message="本局核心阵容已确立但场上无核心角色，跳过主角光环授予以避免光环落到凑数挂件",
+            )
 
         # 4. 确定胜出光环与目标主角角色
         # 规则 1：命中「当前场上 slot_front 已拥有且合规适配角色」严格优先于纯高权重光环

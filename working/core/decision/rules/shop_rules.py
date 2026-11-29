@@ -670,41 +670,28 @@ class ShopRules:
                 ]
                 cand_names = [n for n in cand_names if n]
                 if cand_names:
-                    from core.decision.lineup_model_scorer import collect_live_match_context
+                    from core.decision.lineup_model_scorer import build_live_score_kwargs
 
-                    mctx = collect_live_match_context(engine, stage_str=stage_str or None)
-                    plane_num = int(mctx["stage_plane"])
-                    if plane_num == 1 and not stage_str:
-                        try:
-                            from core.state_machine.match_state import GLOBAL_MATCH_STATE
-
-                            has_live_stage = bool(
-                                getattr(GLOBAL_MATCH_STATE, "stage", "")
-                                or getattr(GLOBAL_MATCH_STATE, "plane", None)
-                                or getattr(GLOBAL_MATCH_STATE, "stage_plane", None)
-                            )
-                        except Exception:
-                            has_live_stage = False
-                        if not has_live_stage:
-                            if max_p >= 8:
-                                plane_num = 3
-                            elif max_p >= 6:
-                                plane_num = 2
-                    active_sup_bonds = mctx["support_bonds"] or active_support_bonds
+                    score_kwargs = build_live_score_kwargs(
+                        engine,
+                        ctx=ctx_obj,
+                        ledger=ledger,
+                        board_roles=occupied_field_units,
+                        bench_roles=occupied_bench_units,
+                        stage_code=stage_str or None,
+                        round_num=cur_round,
+                        gold=int(effective_gold),
+                        current_pop=int(cur_p),
+                        max_pop=int(max_p),
+                        main_bond=(engine.main_bond or None),
+                        support_bond=(active_support_bond or None),
+                        support_bonds=active_support_bonds or None,
+                    )
                     model_bonus_map = lm_scorer.score_candidates(
                         board_roles=occupied_field_units,
                         bench_roles=occupied_bench_units,
                         candidate_roles=cand_names,
-                        stage_plane=plane_num,
-                        gold=int(effective_gold),
-                        current_pop=int(cur_p),
-                        max_pop=int(max_p),
-                        main_bond=(mctx["main_bond"] or engine.main_bond or None),
-                        support_bond=(active_support_bond or mctx["support_bond"] or None),
-                        support_bonds=active_sup_bonds,
-                        environment=mctx["environment"],
-                        strategies=mctx["strategies"],
-                        items=mctx["items"],
+                        **score_kwargs,
                     )
             except Exception:
                 model_bonus_map = {}
@@ -1093,6 +1080,12 @@ def score_strategy_card_canonical(
     strategy_matcher: Optional[Any] = None,
     settings: Any = None,
 ) -> float:
+    """[DEPRECATED] 历史策略卡 canonical 评分入口，无生产调用方。
+
+    已被 `core/state_machine/nodes/three_card_selector.py` 取代；仅因
+    `core/decision/rules/__init__.py` 仍 re-export 及历史单元测试引用而保留。
+    新代码请勿调用，后续批次将统一删除并同步清理 re-export。
+    """
     cfg = settings or GLOBAL_SETTINGS
     clean = str(card_name or "").strip()
     if not clean:
@@ -1137,6 +1130,12 @@ def evaluate_environment_options_canonical(
     env_matcher: Optional[Any] = None,
     settings: Any = None,
 ) -> Dict[str, Any]:
+    """[DEPRECATED] 历史环境卡 canonical 选项评估入口，无生产调用方。
+
+    已被 `core/state_machine/nodes/three_card_selector.py` 取代；仅因
+    `core/decision/rules/__init__.py` 仍 re-export 而保留。新代码请勿调用，
+    后续批次将统一删除并同步清理 re-export。
+    """
     cfg = settings or GLOBAL_SETTINGS
     max_env_refreshes = max(0, int(getattr(cfg.strategy, "max_env_refreshes", 1) or 0))
     effective_refreshes = max(parse_refresh_count(has_refreshed), parse_refresh_count(refresh_count))
@@ -1181,6 +1180,12 @@ def evaluate_strategy_options_canonical(
     strategy_matcher: Optional[Any] = None,
     settings: Any = None,
 ) -> Dict[str, Any]:
+    """[DEPRECATED] 历史策略卡 canonical 选项评估入口，无生产调用方。
+
+    已被 `core/state_machine/nodes/three_card_selector.py` 取代；仅因
+    `core/decision/rules/__init__.py` 仍 re-export 而保留。新代码请勿调用，
+    后续批次将统一删除并同步清理 re-export。
+    """
     cfg = settings or GLOBAL_SETTINGS
     if total_refresh_buttons is None:
         total_refresh_buttons = max(0, int(getattr(cfg.strategy, "max_strategy_refreshes", 3) or 0))

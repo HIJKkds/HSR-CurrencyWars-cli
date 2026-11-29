@@ -20,8 +20,15 @@ from __future__ import annotations
 
 import math
 import os
+import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
+
+_YOLO_ROOT = Path(__file__).resolve().parents[1]
+if str(_YOLO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_YOLO_ROOT))
+
+from utils.image_io import imread_unicode as _shared_imread_unicode
 
 import cv2
 import numpy as np
@@ -33,6 +40,7 @@ from arcface_taxonomy import (
     MODELS_DIR,
     PROJECT_ROOT,
     Taxonomy,
+    collect_empty_views,
     resolve_view_path,
 )
 
@@ -60,15 +68,9 @@ _RARITY_BORDER = [
 _BANNER_COLORS = [(255, 236, 150), (255, 210, 120), (150, 244, 255), (120, 220, 255)]
 
 
-def imread_unicode(path: Path) -> Optional[np.ndarray]:
-    """Windows 中文路径安全的图像读取 (BGR)。"""
-    try:
-        buf = np.fromfile(str(path), dtype=np.uint8)
-        if buf.size == 0:
-            return None
-        return cv2.imdecode(buf, cv2.IMREAD_UNCHANGED)
-    except (OSError, ValueError):
-        return None
+def imread_unicode(path: Union[str, Path], flags: int = cv2.IMREAD_UNCHANGED) -> Optional[np.ndarray]:
+    """Windows 中文路径安全的图像读取（委托至 YOLO/utils/image_io.py）。"""
+    return _shared_imread_unicode(path, flags=flags)
 
 
 def to_rgba(img: np.ndarray) -> np.ndarray:
@@ -216,6 +218,7 @@ class SlotRandomizer:
         "equip_icon": 0.38,
         "empty": 1.0,
         "partner": 1.0,
+        "special": 1.0,
     }
 
     def __init__(
@@ -241,7 +244,9 @@ class SlotRandomizer:
         if BOARD_BG_DIR.is_dir():
             self._bg_paths = sorted(BOARD_BG_DIR.glob("*.png"))
         self._bg_canvases: List[np.ndarray] = self._build_bg_pool(int(cache_size), size=int(size))
-        self._empty_views = [v for c in taxonomy.classes if c.category == EMPTY_CATEGORY for v in c.views]
+        tax_empty = list(getattr(taxonomy, "empty_views", None) or [])
+        cls_empty = [v for c in taxonomy.classes if c.category == EMPTY_CATEGORY for v in c.views]
+        self._empty_views = cls_empty or tax_empty or collect_empty_views(GALLERY_DIR)
 
     # ---------------- 资产加载 ----------------
     def _load(self, rel_path: str) -> Optional[np.ndarray]:
@@ -286,6 +291,13 @@ class SlotRandomizer:
             card[..., 3] = 255
             card = self._apply_corner_badges(card, rng, strength)
             card = self._apply_stars(card, rng, strength)
+            return card
+        if kind == "special" and float(art[..., 3].mean()) > 240.0:
+            aspect = art.shape[1] / float(max(1, art.shape[0]))
+            aspect = float(np.clip(aspect * rng.uniform(0.96, 1.04), 0.62, 1.05))
+            card_w = int(round(base_h * aspect))
+            card = _fit_cover(art, card_w, base_h)
+            card[..., 3] = 255
             return card
         if kind in ("portrait", "skin"):
             aspect = float(rng.uniform(0.72, 0.86))
@@ -645,6 +657,28 @@ class SlotRandomizer:
     def sample(self, cls, rng: np.random.Generator, strength: float = 1.0) -> np.ndarray:
         return self.sample_ex(cls, rng, strength=strength)
 
+    def sample_empty_crop(self, rng: np.random.Generator, size: int = 64, strength: float = 1.0) -> np.ndarray:
+        """生成 64x64 空槽正样本 (真实 empty*.png 槽位截切 + 纯棋盘背景 + 半透明特效干扰)。"""
+        if self._empty_views and rng.random() < 0.78:
+            v = self._empty_views[int(rng.integers(0, len(self._empty_views)))]
+            art = self._load(v.path)
+            if art is not None and art.size > 0:
+                base_h = int(round(rng.uniform(160, 220)))
+                aspect = art.shape[1] / float(max(1, art.shape[0]))
+                card_w = max(32, int(round(base_h * float(np.clip(aspect, 0.62, 1.15)))))
+                card = _fit_cover(art, card_w, base_h)
+                card[..., 3] = 255
+                card = self._warp_card(card, rng, strength * 0.7)
+                canvas, bbox = self._paste_on_bg(card, rng, strength)
+                img = self._crop_jitter(canvas, bbox, rng, strength)
+            else:
+                img = self._background(rng, (128, 128))
+        else:
+            img = self._background(rng, (128, 128))
+        img = self._screen_overlay(img, rng, strength * 0.8)
+        img = self._degrade(img, rng, strength)
+        return cv2.resize(img, (int(size), int(size)), interpolation=cv2.INTER_AREA)
+
 
 def _jitter_color(img: np.ndarray, rng: np.random.Generator, gain: float = 1.0) -> np.ndarray:
     """亮度/对比度/饱和度/色温/伽马 联合扰动。"""
@@ -838,3 +872,55 @@ def debug_montage(taxonomy: Taxonomy, out_path: Path, n: int = 12, seed: int = 5
     ok, buf = cv2.imencode(".png", canvas)
     if ok:
         buf.tofile(str(out_path))
+
+class EmptySlotDataset:
+    """64x64 空槽二分类数据集 (0=非空/占用槽位, 1=空槽/纯棋盘背景)。"""
+
+    def __init__(
+        self,
+        taxonomy: Taxonomy,
+        num_samples: int,
+        size: int = 64,
+        strength: float = 1.0,
+        seed: int = 20261129,
+        empty_ratio: float = 0.5,
+    ):
+        self.tax = taxonomy
+        self.num_samples = int(num_samples)
+        self.size = int(size)
+        self.strength = float(strength)
+        self.seed = int(seed)
+        self.empty_ratio = float(empty_ratio)
+        self.non_empty_classes = [c for c in taxonomy.classes if c.category != EMPTY_CATEGORY]
+        self.randomizer = SlotRandomizer(taxonomy, size=max(96, int(size) * 2), cache_size=96, allow_heldout=False)
+        self._rng: Optional[np.random.Generator] = None
+        self._worker_id: int = -1
+
+    def __len__(self) -> int:
+        return self.num_samples
+
+    def _get_rng(self) -> np.random.Generator:
+        try:
+            import torch.utils.data as tud
+
+            info = tud.get_worker_info()
+            wid = info.id if info is not None else 0
+        except Exception:
+            wid = 0
+        if self._rng is None or self._worker_id != wid:
+            self._rng = np.random.default_rng(self.seed + 8191 * wid)
+            self._worker_id = wid
+        return self._rng
+
+    def __getitem__(self, idx: int):
+        rng = self._get_rng()
+        is_empty = rng.random() < self.empty_ratio
+        if is_empty or not self.non_empty_classes:
+            img = self.randomizer.sample_empty_crop(rng, size=self.size, strength=self.strength)
+            label = 1
+        else:
+            cls = self.non_empty_classes[int(rng.integers(0, len(self.non_empty_classes)))]
+            img = self.randomizer.sample(cls, rng, strength=self.strength)
+            img = cv2.resize(img, (self.size, self.size), interpolation=cv2.INTER_AREA)
+            label = 0
+        return preprocess_rgb(img, self.size), int(label)

@@ -47,6 +47,7 @@ for _p in (str(PROJECT_ROOT), str(YOLO_ROOT)):
         sys.path.insert(0, _p)
 
 from core.infra.action import ActionExecutor, ClickMode, EmergencyAbortException, _mouse_input, MOUSEEVENTF_MOVE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_VIRTUALDESK
+from core.infra.atomic_io import atomic_write_json
 from core.infra.capture import get_shared_capture
 from core.infra.config import get_gallery_dir
 from core.infra.elevation import is_admin
@@ -393,11 +394,7 @@ class HaloCodexHarvester:
                 self.by_title[title]["suitable_roles"] = list(roles)
                 updated += 1
 
-        bak = Path(str(self.weights_path) + ".bak")
-        shutil.copy2(self.weights_path, bak)
-        tmp = Path(f"{self.weights_path}.tmp_{os.getpid()}")
-        tmp.write_text(json.dumps(self.weights_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(tmp, self.weights_path)
+        atomic_write_json(self.weights_path, self.weights_data, indent=2, trailing_newline=True, backup=True)
         return updated
 
     def run_live(
@@ -443,7 +440,7 @@ class HaloCodexHarvester:
                 "total_halos": len(self.by_title),
                 "items": harvested,
             }
-            report_path.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+            atomic_write_json(report_path, rep, indent=2)
             if write and harvested:
                 self.write_suitable_roles({k: v["suitable_roles"] for k, v in harvested.items()})
 

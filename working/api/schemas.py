@@ -186,6 +186,8 @@ class UserPreferences(BaseModel):
     auto_show_hud: bool = True
     hud_shop_highlight: bool = True
     minimize_to_tray: bool = False
+    # 注：运行时全局热键已由 Tauri (desktop/src-tauri/src/lib.rs) 与 action.py 轮询熔断接管；
+    # 因前端 TS (desktop/src/pages/SettingsPage.tsx 等) 仍读取展示此字段，保留以维持前后端契约兼容。
     hotkeys: Dict[str, str] = Field(
         default_factory=lambda: {
             "toggle_run": "F7",

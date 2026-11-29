@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 
 from api.event_bus import EventBus
 from api.schemas import ToolSwitches, UserPreferences
+from core.infra.atomic_io import atomic_write_json, read_json_safe
 from core.settings import GLOBAL_SETTINGS
 from core.settings_adapter import SettingsAdapter
 
@@ -36,23 +37,15 @@ class PreferencesService:
         self._tools = self._load_tools()
 
     def _read_raw(self) -> Dict[str, Any]:
-        if not self.file_path.exists():
-            return {}
-        try:
-            data = json.loads(self.file_path.read_text(encoding="utf-8"))
-            return data if isinstance(data, dict) else {}
-        except Exception:
-            return {}
+        data = read_json_safe(self.file_path, default={}, warn_on_error=False)
+        return data if isinstance(data, dict) else {}
 
     def _save_raw(self) -> None:
-        self.file_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "preferences": self._prefs.model_dump(),
             "tools": self._tools.model_dump(),
         }
-        tmp = self.file_path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(self.file_path)
+        atomic_write_json(self.file_path, payload, indent=2)
 
     def _load_preferences(self) -> UserPreferences:
         raw = self._read_raw().get("preferences")

@@ -44,6 +44,7 @@ from core.infra.action import (
 from core.infra.capture import get_shared_capture
 from core.infra.config import get_data_dir
 from core.infra.elevation import is_admin
+from core.infra.geometry import get_anchor_pos, normalized_box_to_pixels
 from core.season.fuzzy_matcher import extract_stage_code
 from core.season.manager import get_season_manager
 from core.season.repository import get_data_repository
@@ -63,6 +64,7 @@ from core.state_machine.subtasks import (
     get_ctx_resolution,
     is_btn_battle_in_action,
 )
+from core.state_machine.subtasks.interaction import verify_local_slot_roi_changed
 
 logger = logging.getLogger("AgentBridge")
 
@@ -98,6 +100,40 @@ _EVAL_STATES: Tuple[StateID, ...] = (
     StateID.PROTAGONIST_SELECT,
     StateID.COMBAT,
 )
+
+
+def _collect_ort_providers(rec: Optional[Any]) -> List[str]:
+    """回读已加载 ONNX Runtime 会话真实生效的 providers（去重、按加载顺序）。
+
+    用于 `status()` 透出「模型真实跑在哪个后端」：GPU 版 ORT 缺 CUDA DLL 时
+    会静默回落 CPU，仅看 `vision_device` 会误导排障，故在此读取各会话真实 providers。
+    """
+    providers: List[str] = []
+    seen: set = set()
+    if rec is None:
+        return providers
+
+    def _add(sess: Optional[Any]) -> None:
+        if sess is None:
+            return
+        try:
+            for p in sess.get_providers():
+                if p and p not in seen:
+                    seen.add(p)
+                    providers.append(p)
+        except Exception:
+            return
+
+    # ArcFace 闭集分类器
+    arc = getattr(rec, "arcface_classifier", None)
+    _add(getattr(arc, "sess", None))
+    # YOLO 检测器（DirectOnnxYoloRunner / ultralytics 回退）
+    yolo = getattr(rec, "yolo_model", None)
+    _add(getattr(yolo, "session", None) or getattr(yolo, "sess", None))
+    # DeepMetric 特征检索引擎
+    me = getattr(rec, "metric_engine", None)
+    _add(getattr(me, "ort_session", None))
+    return providers
 
 
 def _imread_unicode(path: Path) -> Optional[np.ndarray]:
@@ -155,6 +191,7 @@ class CurrencyWarsBridge:
         )
         self.ledger = BoardLedger()
         self._equip_catalog: Optional[EquipmentCatalog] = None
+        self._equip_manager: Optional[Any] = None
         self._policy_engine_hint: Optional[Any] = None
 
         self._frame_seq: int = 0
@@ -193,6 +230,14 @@ class CurrencyWarsBridge:
         if self._equip_catalog is None:
             self._equip_catalog = EquipmentCatalog()
         return self._equip_catalog
+
+    def _ensure_equip_manager(self) -> Any:
+        """懒加载内置装备引擎，供 equip 动作复用「随便骰子零装备铁律」等同源规则守卫。"""
+        if self._equip_manager is None:
+            from core.decision.equipment_engine import EquipmentManager
+
+            self._equip_manager = EquipmentManager()
+        return self._equip_manager
 
     def _ensure_policy_hint(self) -> Any:
         if self._policy_engine_hint is None:
@@ -253,6 +298,7 @@ class CurrencyWarsBridge:
                 is_fg = False
 
             rec = self._recognizer
+            ort_providers = _collect_ort_providers(rec)
             return {
                 "ok": True,
                 "admin": bool(is_admin()),
@@ -269,6 +315,7 @@ class CurrencyWarsBridge:
                 "vision_loaded": rec is not None,
                 "vision_device": str(getattr(rec, "device", "")) if rec is not None else "",
                 "arcface_loaded": bool(getattr(rec, "arcface_classifier", None) is not None) if rec is not None else False,
+                "ort_providers": ort_providers,
                 "frame_seq": self._frame_seq,
                 "last_observe_age_s": round(time.time() - self._last_observe_ts, 2) if self._last_observe_ts > 0 else None,
                 "last_state": (self._last_snapshot or {}).get("state", {}).get("id") if self._last_snapshot else None,
@@ -465,6 +512,9 @@ class CurrencyWarsBridge:
 
         battle_dets = [d for d in dets if d.get("class_name") == "btn_battle"]
         in_action = any(is_btn_battle_in_action(b, ctx) for b in battle_dets)
+        shop_open = any(d.get("class_name") == "slot_shop" for d in dets) or any(
+            d.get("class_name") == "btn_buy_exp" for d in dets
+        )
 
         hud = {
             "stage": stage_code or None,
@@ -475,6 +525,7 @@ class CurrencyWarsBridge:
             "trailblaze_power": int(tp_power) if tp_power is not None else None,
             "modal_title": modal_title or None,
             "in_action": bool(in_action),
+            "shop_open": bool(shop_open),
         }
 
         # 3. 句柄表重置并填充全部可交互槽位与按钮
@@ -645,14 +696,17 @@ class CurrencyWarsBridge:
             return obj
 
         confirm_det = find_confirm_button_by_ocr(ctx) or find_modal_confirm_button(ctx)
-        battle_primary = None
-        for b in sorted(battle_dets, key=lambda d: normalize_box_center(d)[1][0], reverse=True):
-            if confirm_det is not None and b is confirm_det:
-                continue
-            battle_primary = b
-            break
-        if battle_primary is None and battle_dets:
-            battle_primary = battle_dets[0]
+        # battle_primary 严格排除确认按钮：唯一按钮是「点击空白处继续 / 确认」时，
+        # 不得再把同一元素同时赋给 btn:battle 与 btn:confirm。
+        battle_candidates = [
+            b for b in battle_dets
+            if not (confirm_det is not None and b is confirm_det)
+        ]
+        battle_primary = (
+            max(battle_candidates, key=lambda d: normalize_box_center(d)[1][0])
+            if battle_candidates
+            else None
+        )
 
         refresh_dets = sorted(
             [d for d in dets if d.get("class_name") == "btn_refresh"],
@@ -690,7 +744,16 @@ class CurrencyWarsBridge:
         # 4. 可选只读辅助信息（绝不替 Agent 做决定，仅提供参考上下文）
         hints: Optional[Dict[str, Any]] = None
         if with_hints:
-            hints = self._build_read_only_hints(front_list, back_list, bench_list, shop_list, hud)
+            hints = self._build_read_only_hints(
+                front_list,
+                back_list,
+                bench_list,
+                shop_list,
+                hud,
+                ctx=ctx,
+                ledger=self.ledger,
+                bag_list=bag_list,
+            )
 
         self._handle_targets = handles
         raw_all_ocr = str(getattr(ctx, "all_ocr_text", "") or "").strip()
@@ -724,8 +787,12 @@ class CurrencyWarsBridge:
         bench_list: List[Dict[str, Any]],
         shop_list: List[Dict[str, Any]],
         hud: Dict[str, Any],
+        *,
+        ctx: Optional[PerceptionContext] = None,
+        ledger: Optional[Any] = None,
+        bag_list: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        """纯只读参考信息：当前羁绊计数、角色定位与可选 ML 模型参考分（不做任何动作调度）。"""
+        """纯只读参考信息：当前羁绊计数、角色定位与可选 ML 模型参考分（统一走 build_live_score_kwargs）。"""
         pe = self._ensure_policy_hint()
         board_names = [u["name"] for u in front_list + back_list if u.get("occupied") and u.get("name")]
         bench_names = [u["name"] for u in bench_list if u.get("occupied") and u.get("name")]
@@ -737,20 +804,26 @@ class CurrencyWarsBridge:
         shop_scores: Dict[str, float] = {}
         shop_names = [c["name"] for c in shop_list if not c.get("empty") and c.get("name")]
         if shop_names and getattr(pe, "lineup_model_scorer", None) and pe.lineup_model_scorer.is_available:
-            stage_s = str(hud.get("stage") or "")
-            plane = int(stage_s.split("-")[0]) if ("-" in stage_s and stage_s.split("-")[0].isdigit()) else 1
             try:
+                from core.decision.lineup_model_scorer import build_live_score_kwargs
+
+                bag_item_names = [b["name"] for b in (bag_list or ()) if b.get("name")] if bag_list else None
+                score_kwargs = build_live_score_kwargs(
+                    pe,
+                    ctx=ctx,
+                    ledger=ledger if ledger is not None else self.ledger,
+                    hud=hud,
+                    board_roles=board_names,
+                    bench_roles=bench_names,
+                    items=bag_item_names,
+                )
                 shop_scores = {
                     k: round(float(v), 2)
                     for k, v in pe.lineup_model_scorer.score_candidates(
                         board_roles=board_names,
                         bench_roles=bench_names,
                         candidate_roles=shop_names,
-                        stage_plane=max(1, min(3, plane)),
-                        gold=int(hud.get("gold") or 20),
-                        current_pop=int(hud.get("current_pop") or len(board_names)),
-                        max_pop=int(hud.get("max_pop") or max(4, len(board_names))),
-                        main_bond=getattr(pe, "main_bond", None) or None,
+                        **score_kwargs,
                     ).items()
                 }
             except Exception:
@@ -794,6 +867,200 @@ class CurrencyWarsBridge:
 
     def _with_dry_run(self, dry_run: Optional[bool]) -> bool:
         return self.dry_run if dry_run is None else bool(dry_run)
+
+    def _recompute_in_action(self) -> bool:
+        """基于最近一次感知上下文实时重算 `in_action`（不依赖可能为空的过期快照 hud）。
+
+        出战守卫以 `btn_battle` 的实时 OCR 文本为准，结合 `is_btn_battle_in_action`
+        判定是否处于敌方/我方行动中；无 `_last_ctx` 时回退快照 hud 值。
+        """
+        ctx = self._last_ctx
+        if ctx is not None:
+            dets = list(getattr(ctx, "detections", ()) or ())
+            battle_dets = [d for d in dets if d.get("class_name") == "btn_battle"]
+            if battle_dets:
+                return any(is_btn_battle_in_action(b, ctx) for b in battle_dets)
+        hud = (self._last_snapshot or {}).get("hud") or {}
+        return bool(hud.get("in_action", False))
+
+    def _has_live_frame_source(self) -> bool:
+        return bool(
+            self._capturer is not None
+            or "_grab_live_frame" in self.__dict__
+            or type(self)._grab_live_frame is not CurrencyWarsBridge._grab_live_frame
+        )
+
+    def _grab_post_drag_frame(self) -> Optional[np.ndarray]:
+        if "_grab_live_frame" in self.__dict__ or type(self)._grab_live_frame is not CurrencyWarsBridge._grab_live_frame:
+            try:
+                res = self._grab_live_frame(timeout_s=0.35)
+            except TypeError:
+                res = self._grab_live_frame()
+            frame = res[0] if isinstance(res, tuple) else res
+            return frame if (frame is not None and getattr(frame, "size", 0) > 0) else None
+        cap = self._capturer
+        if cap is None:
+            return None
+        frame = None
+        if getattr(cap, "is_running", False) and hasattr(cap, "get_latest_frame"):
+            try:
+                frame = cap.get_latest_frame(timeout=0.2)
+            except TypeError:
+                frame = cap.get_latest_frame()
+        if (frame is None or getattr(frame, "size", 0) == 0) and hasattr(cap, "capture_single_frame"):
+            frame = cap.capture_single_frame()
+        if (frame is None or getattr(frame, "size", 0) == 0) and hasattr(cap, "get_latest_frame"):
+            try:
+                frame = cap.get_latest_frame(timeout=0.2)
+            except TypeError:
+                frame = cap.get_latest_frame()
+        return frame if (frame is not None and getattr(frame, "size", 0) > 0) else None
+
+    def _verify_drag_drop(
+        self,
+        act_kind: str,
+        src: Dict[str, Any],
+        dst: Optional[Dict[str, Any]],
+        pre_ctx: Optional[PerceptionContext],
+        *,
+        settle_s: float = 0.08,
+    ) -> bool:
+        """非 dry_run 实机模式下做轻量局部槽位状态回读，确认拖拽确实落地。"""
+        if not self._has_live_frame_source():
+            return True
+        if settle_s > 0.0:
+            time.sleep(min(0.5, float(settle_s)))
+        post_frame = self._grab_post_drag_frame()
+        if post_frame is None:
+            return True
+
+        rec = self._recognizer
+        if rec is not None:
+            try:
+                if hasattr(rec, "recognize"):
+                    post_report = rec.recognize(post_frame, run_ocr=False, run_metric=True)
+                else:
+                    post_report = rec.process_and_identify(
+                        post_frame, save_session=False, write_preview_file=False, render_annotations=False
+                    )
+                dets = list((post_report or {}).get("detections") or ())
+            except Exception:
+                dets = []
+
+            if dets:
+                alias_map = get_data_repository().get_json("character_alias.json", default={}) or {}
+                season_mgr = get_season_manager()
+
+                def _norm_role(raw_n: Any) -> str:
+                    s = str(raw_n or "").strip()
+                    if not s or s.lower() in ("empty", "none", "null", "空"):
+                        return ""
+                    mapped = alias_map.get(s) or alias_map.get(s.lower())
+                    if mapped:
+                        return str(mapped).strip()
+                    if season_mgr:
+                        res_n = season_mgr.resolve_character_name(s)
+                        if res_n:
+                            return str(res_n).strip()
+                    return s
+
+                def _find_nearest(pt: Any, classes: Tuple[str, ...], max_dist: float = 85.0) -> Optional[Dict[str, Any]]:
+                    if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                        return None
+                    tx, ty = float(pt[0]), float(pt[1])
+                    best_d: Optional[Dict[str, Any]] = None
+                    best_dist = float(max_dist) * float(max_dist)
+                    for d in dets:
+                        if d.get("class_name") not in classes:
+                            continue
+                        _b, c = normalize_box_center(d)
+                        dx, dy = float(c[0]) - tx, float(c[1]) - ty
+                        d2 = dx * dx + dy * dy
+                        if d2 <= best_dist:
+                            best_dist = d2
+                            best_d = d
+                    return best_d
+
+                def _det_empty(d: Dict[str, Any]) -> bool:
+                    rn = str(d.get("name") or "").strip()
+                    return bool(d.get("is_empty", False)) or rn.lower() in ("", "empty", "none", "null", "空")
+
+                src_name = _norm_role(src.get("name"))
+                src_occ = bool(src.get("occupied", bool(src_name)))
+                dst_name = _norm_role(dst.get("name")) if dst else ""
+                dst_occ = bool(dst.get("occupied", bool(dst_name))) if dst else False
+
+                if act_kind == "deploy":
+                    src_det = _find_nearest(src.get("center"), ("slot_bench",))
+                    dst_det = _find_nearest(dst.get("center") if dst else None, ("slot_front",))
+                    if src_det is not None or dst_det is not None:
+                        src_changed = False
+                        if src_det is not None:
+                            src_changed = _det_empty(src_det) or (bool(src_name) and _norm_role(src_det.get("name")) != src_name)
+                        elif any(d.get("class_name") == "slot_bench" for d in dets):
+                            src_changed = True
+                        dst_changed = False
+                        if dst_det is not None:
+                            post_dst_empty = _det_empty(dst_det)
+                            post_dst_name = _norm_role(dst_det.get("name"))
+                            dst_changed = ((not dst_occ) and (not post_dst_empty)) or (
+                                bool(src_name) and post_dst_name == src_name and post_dst_name != dst_name
+                            )
+                        return bool(src_changed or dst_changed)
+
+                elif act_kind == "swap":
+                    src_det = _find_nearest(src.get("center"), ("slot_front", "slot_bench"))
+                    dst_det = _find_nearest(dst.get("center") if dst else None, ("slot_front", "slot_bench"))
+                    if not (src_occ and dst_occ and src_name and src_name == dst_name):
+                        if src_det is not None or dst_det is not None:
+                            src_changed = False
+                            if src_det is not None:
+                                post_src_empty = _det_empty(src_det)
+                                post_src_name = _norm_role(src_det.get("name"))
+                                src_changed = (post_src_empty != (not src_occ)) or (src_occ and post_src_name != src_name)
+                            dst_changed = False
+                            if dst_det is not None:
+                                post_dst_empty = _det_empty(dst_det)
+                                post_dst_name = _norm_role(dst_det.get("name"))
+                                dst_changed = (post_dst_empty != (not dst_occ)) or (dst_occ and post_dst_name != dst_name)
+                            return bool(src_changed or dst_changed)
+
+                elif act_kind == "sell":
+                    src_det = _find_nearest(src.get("center"), ("slot_bench", "slot_front"))
+                    if src_det is not None:
+                        return bool(_det_empty(src_det) or (bool(src_name) and _norm_role(src_det.get("name")) != src_name))
+                    if any(d.get("class_name") in ("slot_bench", "slot_front") for d in dets):
+                        return True
+
+                elif act_kind == "equip":
+                    item_name = str(src.get("name") or "").strip()
+                    sw, _sh = self._resolution()
+                    right_x = int(max(1, sw) * GLOBAL_SETTINGS.equipment.right_zone_x_ratio)
+                    pre_bag_cnt = sum(
+                        1
+                        for b in ((self._last_snapshot or {}).get("bag") or ())
+                        if str(b.get("name") or "").strip() == item_name
+                    )
+                    post_bag_dets = [
+                        d for d in dets
+                        if d.get("class_name") == "slot_item"
+                        and normalize_box_center(d)[1][0] >= right_x
+                        and not _det_empty(d)
+                    ]
+                    src_det = _find_nearest(src.get("center"), ("slot_item",))
+                    if src_det is not None or post_bag_dets or pre_bag_cnt > 0:
+                        post_same_cnt = sum(1 for d in post_bag_dets if str(d.get("name") or "").strip() == item_name)
+                        src_changed = (src_det is None) or _det_empty(src_det) or (str(src_det.get("name") or "").strip() != item_name)
+                        count_dropped = pre_bag_cnt > 0 and post_same_cnt < pre_bag_cnt
+                        return bool(src_changed or count_dropped)
+
+        pre_frame = getattr(pre_ctx, "frame", None) if pre_ctx is not None else None
+        return verify_local_slot_roi_changed(
+            pre_frame,
+            post_frame,
+            src,
+            None if act_kind == "sell" else dst,
+        )
 
     def execute(
         self,
@@ -843,6 +1110,8 @@ class CurrencyWarsBridge:
         act: str,
         p: Dict[str, Any],
         eff_dry: bool,
+        *,
+        depth: int = 0,
     ) -> ActionResponse:
         cap_w, cap_h = self._resolution()
         ctx = self._last_ctx
@@ -866,7 +1135,26 @@ class CurrencyWarsBridge:
                 time.sleep(secs)
             return ActionResponse(ok=True, action=act, message=f"等待 {secs:.2f}s", dry_run=eff_dry, detail={"seconds": secs})
 
+        if act == "focus":
+            if eff_dry:
+                return ActionResponse(ok=True, action=act, message="演练模式：模拟聚焦游戏窗口", dry_run=eff_dry, detail={"dry_run": True})
+            hwnd = self._executor.get_game_hwnd()
+            if not hwnd:
+                return ActionResponse(ok=False, action=act, message="未找到《崩坏：星穹铁道》游戏窗口", dry_run=eff_dry, reason="window_not_found")
+            # ShowWindow(SW_RESTORE) + SetForegroundWindow + 前台回读
+            focused = bool(self._executor.focus_window(hwnd=hwnd))
+            fg = bool(self._executor.is_game_foreground(hwnd=hwnd))
+            return ActionResponse(
+                ok=focused,
+                action=act,
+                message="已聚焦游戏窗口" if focused else "聚焦游戏窗口失败",
+                dry_run=eff_dry,
+                detail={"hwnd": int(hwnd), "foreground": fg},
+            )
+
         if act == "batch":
+            if depth >= 1:
+                return ActionResponse(ok=False, action=act, message="禁止在 batch 内再嵌套 batch", dry_run=eff_dry, reason="nested_batch_not_allowed")
             items = p.get("actions")
             if not isinstance(items, list) or not items:
                 return ActionResponse(ok=False, action=act, message="batch 缺少非空 actions 列表", dry_run=eff_dry, reason="invalid_params")
@@ -882,7 +1170,7 @@ class CurrencyWarsBridge:
                     sub_params = sub.get("params") if isinstance(sub.get("params"), dict) else {
                         k: v for k, v in sub.items() if k not in ("action", "action_type", "dry_run")
                     }
-                    res = self._dispatch_action_locked(sub_act, sub_params, eff_dry).to_dict()
+                    res = self._dispatch_action_locked(sub_act, sub_params, eff_dry, depth=depth + 1).to_dict()
                 results.append(res)
                 if not res.get("ok", False):
                     all_ok = False
@@ -896,12 +1184,18 @@ class CurrencyWarsBridge:
                 message=f"批量执行 {len(results)}/{len(items)} 步" + ("（全部成功）" if all_ok else "（存在失败步）"),
                 dry_run=eff_dry,
                 detail={"results": results},
+                results=results,
+                completed=len(results),
+                total=len(items),
             )
 
         if act == "buy":
             handle = str(p.get("handle") or f"shop:{int(p.get('index', 0))}")
             target = self._resolve_target(handle)
             if not target:
+                hud = (self._last_snapshot or {}).get("hud") or {}
+                if not bool(hud.get("shop_open", False)):
+                    return ActionResponse(ok=False, action=act, message=f"商店未展开，无法购买 {handle}（请先 toggle_shop 展开商店）", dry_run=eff_dry, reason="shop_closed")
                 return ActionResponse(ok=False, action=act, message=f"未找到商店槽位 {handle}（请先 observe）", dry_run=eff_dry, reason="handle_not_found")
             if target.get("empty"):
                 return ActionResponse(ok=False, action=act, message=f"商店槽位 {handle} 为空", dry_run=eff_dry, reason="slot_empty")
@@ -942,7 +1236,11 @@ class CurrencyWarsBridge:
 
         if act == "battle":
             hud = (self._last_snapshot or {}).get("hud") or {}
-            if hud.get("in_action") and not bool(p.get("force", False)):
+            in_action = self._recompute_in_action()
+            force = bool(p.get("force", False))
+            # --force 仅在 dry_run 演练模式生效：实机模式（非 dry_run）始终强制执行 in_action 守卫，
+            # 移除用 force=True 绕过对齐规范 §4.2.1「行动中禁出战」红线的后门。
+            if in_action and (not force or not eff_dry):
                 return ActionResponse(ok=False, action=act, message="当前处于敌方/我方行动中，已安全拦截出战点击", dry_run=eff_dry, skipped=True, reason="in_action")
             target = self._resolve_target("btn:battle")
             if not target:
@@ -992,7 +1290,17 @@ class CurrencyWarsBridge:
                 return ActionResponse(ok=False, action=act, message=f"未找到源槽位 {src_h}", dry_run=eff_dry, reason="handle_not_found")
             if not dst:
                 return ActionResponse(ok=False, action=act, message=f"未找到目标战场槽位 {dst_h}", dry_run=eff_dry, reason="handle_not_found")
-            ok = drag_safe(self._executor, tuple(src["center"]), tuple(dst["center"]), cap_w, cap_h)
+            drag_meta: Dict[str, Any] = {}
+            readback_delay = float(p.get("readback_delay_s", 0.08))
+            ok = drag_safe(
+                self._executor,
+                tuple(src["center"]),
+                tuple(dst["center"]),
+                cap_w,
+                cap_h,
+                verify_fn=lambda: self._verify_drag_drop("deploy", src, dst, ctx, settle_s=readback_delay),
+                result_out=drag_meta,
+            )
             if ok and not eff_dry:
                 self.ledger.record_deploy(
                     str(src.get("name") or ""),
@@ -1000,11 +1308,13 @@ class CurrencyWarsBridge:
                     tuple(dst["center"]),
                     is_replacement=bool(dst.get("occupied", False)),
                 )
+            reason = "" if ok else str(drag_meta.get("reason") or "drag_failed")
             return ActionResponse(
                 ok=ok,
                 action=act,
-                message=f"部署 {src_h}({src.get('name') or ''}) -> {dst.get('handle', dst_h)}",
+                message=f"部署 {src_h}({src.get('name') or ''}) -> {dst.get('handle', dst_h)}" + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""),
                 dry_run=eff_dry,
+                reason=reason,
                 detail={"from": src.get("center"), "to": dst.get("center")},
             )
 
@@ -1015,14 +1325,26 @@ class CurrencyWarsBridge:
             dst = self._resolve_target(b_h)
             if not src or not dst:
                 return ActionResponse(ok=False, action=act, message=f"换位句柄无效: a={a_h}, b={b_h}", dry_run=eff_dry, reason="handle_not_found")
-            ok = drag_safe(self._executor, tuple(src["center"]), tuple(dst["center"]), cap_w, cap_h)
+            drag_meta = {}
+            readback_delay = float(p.get("readback_delay_s", 0.08))
+            ok = drag_safe(
+                self._executor,
+                tuple(src["center"]),
+                tuple(dst["center"]),
+                cap_w,
+                cap_h,
+                verify_fn=lambda: self._verify_drag_drop("swap", src, dst, ctx, settle_s=readback_delay),
+                result_out=drag_meta,
+            )
             if ok and not eff_dry:
                 self.ledger.record_field_swap(tuple(src["center"]), tuple(dst["center"]), role_name=str(src.get("name") or ""))
+            reason = "" if ok else str(drag_meta.get("reason") or "drag_failed")
             return ActionResponse(
                 ok=ok,
                 action=act,
-                message=f"换位 {a_h}({src.get('name') or ''}) <-> {b_h}({dst.get('name') or ''})",
+                message=f"换位 {a_h}({src.get('name') or ''}) <-> {b_h}({dst.get('name') or ''})" + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""),
                 dry_run=eff_dry,
+                reason=reason,
                 detail={"from": src.get("center"), "to": dst.get("center")},
             )
 
@@ -1031,15 +1353,36 @@ class CurrencyWarsBridge:
             src = self._resolve_target(target_h)
             if not src:
                 return ActionResponse(ok=False, action=act, message=f"未找到出售目标槽位 {target_h}", dry_run=eff_dry, reason="handle_not_found")
+            role_name = str(src.get("name") or "").strip()
+            if role_name:
+                try:
+                    from core.decision.mechanics.traits import get_trait_registry
+
+                    if get_trait_registry().is_protected_from_sell(role_name):
+                        return ActionResponse(ok=False, action=act, message=f"「{role_name}」受不可卖保护，已拦截出售", dry_run=eff_dry, skipped=True, reason="protected_unit")
+                except Exception:
+                    pass
             sell_pos = resolve_sell_anchor(ctx)
-            ok = drag_safe(self._executor, tuple(src["center"]), sell_pos, cap_w, cap_h)
+            drag_meta = {}
+            readback_delay = float(p.get("readback_delay_s", 0.08))
+            ok = drag_safe(
+                self._executor,
+                tuple(src["center"]),
+                sell_pos,
+                cap_w,
+                cap_h,
+                verify_fn=lambda: self._verify_drag_drop("sell", src, {"center": list(sell_pos)}, ctx, settle_s=readback_delay),
+                result_out=drag_meta,
+            )
             if ok and not eff_dry:
                 self.ledger.record_shop_sell(str(src.get("name") or ""), tuple(src["center"]))
+            reason = "" if ok else str(drag_meta.get("reason") or "drag_failed")
             return ActionResponse(
                 ok=ok,
                 action=act,
-                message=f"出售 {target_h}({src.get('name') or ''})",
+                message=f"出售 {target_h}({src.get('name') or ''})" + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""),
                 dry_run=eff_dry,
+                reason=reason,
                 detail={"from": src.get("center"), "to": list(sell_pos)},
             )
 
@@ -1050,12 +1393,33 @@ class CurrencyWarsBridge:
             dst = self._resolve_target(dst_h)
             if not src or not dst:
                 return ActionResponse(ok=False, action=act, message=f"穿戴装备句柄无效: from={bag_h}, to={dst_h}", dry_run=eff_dry, reason="handle_not_found")
-            ok = drag_safe(self._executor, tuple(src["center"]), tuple(dst["center"]), cap_w, cap_h)
+            item_name = str(src.get("name") or "").strip()
+            role_name = str(dst.get("name") or "").strip()
+            equipped_items = list(dst.get("items") or [])
+            em = self._ensure_equip_manager()
+            # 复用内置引擎同源规则守卫：随便骰子 / 随便骰子·特权 仅能穿戴给 0 件装备的角色。
+            if not em.can_equip_item_on_role(item_name, role_name, equipped_items=equipped_items):
+                if em.requires_empty_equipment_slots(item_name) or em.slot_has_all_slot_item(equipped_items):
+                    return ActionResponse(ok=False, action=act, message=f"「{item_name}」仅能穿戴给 0 件装备的角色（随便骰子零装备铁律）", dry_run=eff_dry, skipped=True, reason="slot_not_empty")
+                return ActionResponse(ok=False, action=act, message=f"「{item_name}」不适用于角色「{role_name}」", dry_run=eff_dry, skipped=True, reason="equip_not_allowed")
+            drag_meta = {}
+            readback_delay = float(p.get("readback_delay_s", 0.08))
+            ok = drag_safe(
+                self._executor,
+                tuple(src["center"]),
+                tuple(dst["center"]),
+                cap_w,
+                cap_h,
+                verify_fn=lambda: self._verify_drag_drop("equip", src, dst, ctx, settle_s=readback_delay),
+                result_out=drag_meta,
+            )
+            reason = "" if ok else str(drag_meta.get("reason") or "drag_failed")
             return ActionResponse(
                 ok=ok,
                 action=act,
-                message=f"拖拽 {bag_h}【{src.get('name') or ''}】-> {dst_h}【{dst.get('name') or ''}】",
+                message=f"拖拽 {bag_h}【{src.get('name') or ''}】-> {dst_h}【{dst.get('name') or ''}】" + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""),
                 dry_run=eff_dry,
+                reason=reason,
                 detail={"item": src.get("name"), "target_role": dst.get("name"), "from": src.get("center"), "to": dst.get("center")},
             )
 
@@ -1090,8 +1454,9 @@ class CurrencyWarsBridge:
 
         if act == "safe_exit":
             rx, ry = getattr(GLOBAL_SETTINGS.ui, "bench_zone_sell_left", (0.0475, 0.85))
-            px = max(4, int(round(cap_w * float(rx))))
-            py = max(4, int(round(cap_h * float(ry))))
+            ax, ay = get_anchor_pos((float(rx), float(ry)), cap_w, cap_h)
+            px = max(4, int(ax))
+            py = max(4, int(ay))
             target = {"center": (px, py), "box": [px - 12, py - 12, px + 12, py + 12]}
             ok = click_target(self._executor, target, ctx=ctx)
             return ActionResponse(ok=ok, action=act, message=f"点击安全空位 ({px}, {py}) 退出弹窗", dry_run=eff_dry, detail={"center": [px, py]})
@@ -1100,7 +1465,7 @@ class CurrencyWarsBridge:
             if "box" in p and isinstance(p["box"], (list, tuple)) and len(p["box"]) >= 4:
                 box = [float(v) for v in p["box"][:4]]
                 if bool(p.get("normalized", False)):
-                    box = [box[0] * cap_w, box[1] * cap_h, box[2] * cap_w, box[3] * cap_h]
+                    box = [float(v) for v in normalized_box_to_pixels(box, cap_w, cap_h)]
                 rec = self._executor.click_box(box, cap_w=cap_w, cap_h=cap_h)
                 skipped = bool(rec.get("skipped", False))
                 return ActionResponse(ok=not skipped, action=act, message=f"区域点击 {box}", dry_run=eff_dry, skipped=skipped, reason=str(rec.get("reason") or ""), detail={"record": rec})
@@ -1108,7 +1473,8 @@ class CurrencyWarsBridge:
                 return ActionResponse(ok=False, action=act, message="click 需要 x, y 或 box 参数", dry_run=eff_dry, reason="invalid_params")
             x, y = float(p["x"]), float(p["y"])
             if bool(p.get("normalized", False)):
-                x, y = x * cap_w, y * cap_h
+                px, py = get_anchor_pos((x, y), cap_w, cap_h)
+                x, y = float(px), float(py)
             rec = self._executor.click(int(round(x)), int(round(y)), is_capture_coords=True, cap_w=cap_w, cap_h=cap_h)
             skipped = bool(rec.get("skipped", False))
             return ActionResponse(ok=not skipped, action=act, message=f"点击 ({int(round(x))}, {int(round(y))})", dry_run=eff_dry, skipped=skipped, reason=str(rec.get("reason") or ""), detail={"record": rec})
@@ -1119,7 +1485,9 @@ class CurrencyWarsBridge:
                     return ActionResponse(ok=False, action=act, message="drag 需要 x1, y1, x2, y2 参数", dry_run=eff_dry, reason="invalid_params")
             x1, y1, x2, y2 = float(p["x1"]), float(p["y1"]), float(p["x2"]), float(p["y2"])
             if bool(p.get("normalized", False)):
-                x1, y1, x2, y2 = x1 * cap_w, y1 * cap_h, x2 * cap_w, y2 * cap_h
+                px1, py1 = get_anchor_pos((x1, y1), cap_w, cap_h)
+                px2, py2 = get_anchor_pos((x2, y2), cap_w, cap_h)
+                x1, y1, x2, y2 = float(px1), float(py1), float(px2), float(py2)
             ok = drag_safe(self._executor, (int(round(x1)), int(round(y1))), (int(round(x2)), int(round(y2))), cap_w, cap_h)
             return ActionResponse(ok=ok, action=act, message=f"拖拽 ({int(round(x1))},{int(round(y1))}) -> ({int(round(x2))},{int(round(y2))})", dry_run=eff_dry)
 

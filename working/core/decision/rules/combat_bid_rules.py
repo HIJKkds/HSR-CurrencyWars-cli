@@ -1525,12 +1525,23 @@ class CombatBidRules:
             )
 
         scheduler = ActionBidScheduler()
+        # 看门狗键名对齐：unit_row_adjust / unit_row_swap 两个动作键各自注册，
+        # 共享同一次评估结果（memo），避免重复执行 _eval_t42 造成拖拽冷却计数被双计
+        _t42_memo: Dict[int, Optional[ActionBid]] = {}
+
+        def _eval_t42_memo(_c: Any) -> Optional[ActionBid]:
+            key = id(_c)
+            if key not in _t42_memo:
+                _t42_memo[key] = _eval_t42(_c)
+            return _t42_memo[key]
+
         scheduler.register_tier("bench_cleanup_sell", 0.5, _eval_t05)
         scheduler.register_tier("mineral_pickup", 1.0, _eval_t10)
         scheduler.register_tier("unit_deployment", 1.2, _eval_t30)
         scheduler.register_tier("field_low_score_sell", 1.5, _eval_t15)
         scheduler.register_tier("unit_replacement", 4.0, _eval_t40)
-        scheduler.register_tier("unit_row_adjust", 4.2, _eval_t42)
+        scheduler.register_tier("unit_row_adjust", 4.2, _eval_t42_memo)
+        scheduler.register_tier("unit_row_swap", 4.2, _eval_t42_memo)
         scheduler.register_tier("role_replacement_sell", 5.0, _eval_t50)
         scheduler.register_tier("equip_item", 5.2, _eval_t52)
         scheduler.register_tier("reforge_tool_use", 5.25, _eval_t525)

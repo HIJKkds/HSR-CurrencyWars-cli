@@ -20,7 +20,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -193,6 +193,421 @@ def collect_live_match_context(
         "main_bond": main_bond,
         "support_bond": sup_bonds[0] if sup_bonds else "",
         "support_bonds": sup_bonds,
+    }
+
+
+_RE_STAGE_CODE_NORM = re.compile(r"([1-3])\s*[-－—]\s*(\d+)")
+
+
+def _parse_stage_code_and_plane(raw_stage: Any) -> Tuple[str, int]:
+    s = str(raw_stage or "").strip()
+    if not s:
+        return "", 0
+    m = _RE_STAGE_CODE_NORM.search(s)
+    if not m:
+        return "", 0
+    try:
+        plane = max(1, min(3, int(m.group(1))))
+        node = int(m.group(2))
+        return f"{plane}-{node}", plane
+    except ValueError:
+        return "", 0
+
+
+def _count_occupied_roles(units: Optional[Sequence[Any]]) -> int:
+    cnt = 0
+    for u in units or ():
+        if isinstance(u, str):
+            s = u.strip()
+            if s and s.lower() not in ("empty", "none", "null", "空", "unknown"):
+                cnt += 1
+        elif isinstance(u, Mapping):
+            if u.get("is_empty", False) or u.get("is_placeholder", False):
+                continue
+            if "occupied" in u and not u.get("occupied"):
+                continue
+            if "is_occupied" in u and not u.get("is_occupied"):
+                continue
+            rn = str(u.get("role_name") or u.get("name") or "").strip()
+            if rn and rn.lower() not in ("empty", "none", "null", "空", "unknown"):
+                cnt += 1
+        else:
+            if getattr(u, "is_empty", False) or getattr(u, "is_placeholder", False):
+                continue
+            if hasattr(u, "is_occupied") and not getattr(u, "is_occupied"):
+                continue
+            rn = str(getattr(u, "role_name", getattr(u, "name", "")) or "").strip()
+            if rn and rn.lower() not in ("empty", "none", "null", "空", "unknown"):
+                cnt += 1
+    return cnt
+
+
+def _extract_clean_item_names(raw_items: Optional[Sequence[Any]]) -> Tuple[str, ...]:
+    out: List[str] = []
+    for bp in raw_items or ():
+        if isinstance(bp, str):
+            name = bp.strip()
+        elif isinstance(bp, Mapping):
+            name = str(bp.get("item_name") or bp.get("name") or "").strip()
+        else:
+            name = str(getattr(bp, "item_name", getattr(bp, "name", "")) or "").strip()
+        if name and name.lower() not in ("empty", "none", "null", "空", "未知"):
+            out.append(name)
+    return tuple(out)
+
+
+def infer_stage_phase(
+    *,
+    stage_plane: Optional[int] = None,
+    stage_code: Optional[str] = None,
+    stage_str: Optional[str] = None,
+    eval_stage: Optional[str] = None,
+    round_num: Optional[int] = None,
+    max_pop: Optional[int] = None,
+    current_pop: Optional[int] = None,
+    ctx: Optional[Any] = None,
+    ledger: Optional[Any] = None,
+    match_state: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """统一期别推断口径：返回 ``{"stage_plane": 1|2|3, "eval_stage": "early"|"mid"|"late", "stage_code": str}``。"""
+    ms = match_state
+    if ms is None:
+        try:
+            from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+            ms = GLOBAL_MATCH_STATE
+        except Exception:
+            ms = None
+
+    ctx_extra = getattr(ctx, "extra_info", None) if ctx is not None else None
+    if not isinstance(ctx_extra, Mapping):
+        ctx_extra = {}
+
+    stage_candidates: List[Any] = [
+        stage_code,
+        stage_str,
+        ctx_extra.get("stage_code"),
+        ctx_extra.get("stage"),
+        ctx_extra.get("_cached_stage_code"),
+        getattr(ms, "stage", None) if ms is not None else None,
+    ]
+    resolved_code = ""
+    code_plane = 0
+    for cand in stage_candidates:
+        c_code, c_plane = _parse_stage_code_and_plane(cand)
+        if c_plane > 0:
+            resolved_code = c_code
+            code_plane = c_plane
+            break
+    if not resolved_code:
+        for cand in stage_candidates:
+            s = str(cand or "").strip()
+            if s:
+                resolved_code = s
+                break
+
+    plane = 0
+    if stage_plane is not None:
+        try:
+            sp = int(stage_plane)
+            if sp > 0:
+                plane = max(1, min(3, sp))
+        except (TypeError, ValueError):
+            plane = 0
+
+    if plane <= 0 and code_plane > 0:
+        plane = code_plane
+
+    if plane <= 0 and ms is not None:
+        ms_plane = getattr(ms, "plane", None) or getattr(ms, "stage_plane", None)
+        if ms_plane:
+            try:
+                plane = max(1, min(3, int(ms_plane)))
+            except (TypeError, ValueError):
+                plane = 0
+
+    eff_round: Optional[int] = round_num
+    if eff_round is None and ledger is not None:
+        eff_round = getattr(ledger, "round_num", None)
+    if plane <= 0 and eff_round is not None:
+        try:
+            rnd = int(eff_round)
+            if rnd > 1:
+                plane = 1 if rnd <= 6 else (2 if rnd <= 12 else 3)
+        except (TypeError, ValueError):
+            pass
+
+    if plane <= 0 and max_pop is not None:
+        try:
+            mp = int(max_pop)
+            if mp >= 8:
+                plane = 3
+            elif mp >= 6:
+                plane = 2
+            elif mp > 0:
+                plane = 1
+        except (TypeError, ValueError):
+            pass
+
+    if plane <= 0 and eval_stage:
+        es = str(eval_stage).strip().lower()
+        if es in ("late", "final", "3"):
+            plane = 3
+        elif es in ("mid", "middle", "2"):
+            plane = 2
+        elif es in ("early", "1"):
+            plane = 1
+
+    if plane <= 0 and current_pop is not None:
+        try:
+            cp = int(current_pop)
+            if cp >= 8:
+                plane = 3
+            elif cp >= 5:
+                plane = 2
+            elif cp > 0:
+                plane = 1
+        except (TypeError, ValueError):
+            pass
+
+    if plane <= 0:
+        plane = 1
+
+    eff_eval_stage = "early" if plane <= 1 else ("mid" if plane == 2 else "late")
+    return {
+        "stage_plane": plane,
+        "eval_stage": eff_eval_stage,
+        "stage_code": resolved_code,
+    }
+
+
+def build_live_score_kwargs(
+    policy_engine: Optional[Any] = None,
+    ctx_or_engine: Optional[Any] = None,
+    *,
+    ctx: Optional[Any] = None,
+    ledger: Optional[Any] = None,
+    hud: Optional[Mapping[str, Any]] = None,
+    board_roles: Optional[Sequence[Any]] = None,
+    bench_roles: Optional[Sequence[Any]] = None,
+    stage_plane: Optional[int] = None,
+    stage_code: Optional[str] = None,
+    stage_str: Optional[str] = None,
+    eval_stage: Optional[str] = None,
+    round_num: Optional[int] = None,
+    gold: Optional[int] = None,
+    current_pop: Optional[int] = None,
+    max_pop: Optional[int] = None,
+    main_bond: Optional[str] = None,
+    support_bond: Optional[str] = None,
+    support_bonds: Optional[Sequence[str]] = None,
+    environment: Optional[str] = None,
+    strategies: Optional[Sequence[str]] = None,
+    items: Optional[Sequence[str]] = None,
+    locked_guide: Optional[str] = None,
+    lock_context: Optional[Mapping[str, Any]] = None,
+    match_state: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """统一构造 ``LineupModelScorer.score_candidates(...)`` 所需的全部上下文参数，消除 Train-Serve 参数 Skew。"""
+    def _looks_like_ctx(obj: Any) -> bool:
+        if obj is None:
+            return False
+        return (hasattr(obj, "detections") or hasattr(obj, "extra_info")) and not hasattr(obj, "get_character_bonds")
+
+    if ctx is None and ctx_or_engine is not None:
+        if _looks_like_ctx(policy_engine) and not _looks_like_ctx(ctx_or_engine):
+            ctx = policy_engine
+            policy_engine = ctx_or_engine
+        else:
+            ctx = ctx_or_engine
+    elif ctx is None and _looks_like_ctx(policy_engine):
+        ctx = policy_engine
+        policy_engine = None
+
+    ctx_extra = getattr(ctx, "extra_info", None) if ctx is not None else None
+    if not isinstance(ctx_extra, Mapping):
+        ctx_extra = {}
+    eff_hud = hud if isinstance(hud, Mapping) else {}
+
+    eff_ledger = ledger
+    if eff_ledger is None:
+        eff_ledger = ctx_extra.get("_ledger")
+    if eff_ledger is None and policy_engine is not None:
+        eff_ledger = getattr(policy_engine, "board_ledger", None)
+
+    ms = match_state
+    if ms is None:
+        try:
+            from core.state_machine.match_state import GLOBAL_MATCH_STATE
+
+            ms = GLOBAL_MATCH_STATE
+        except Exception:
+            ms = None
+
+    # 1. gold / current_pop / max_pop（严格区分 None 与 0）
+    raw_gold: Any = None
+    for cand in (
+        gold,
+        eff_hud.get("gold"),
+        getattr(ctx, "gold", None) if ctx is not None else None,
+        ctx_extra.get("gold"),
+        getattr(eff_ledger, "current_gold", None) if eff_ledger is not None else None,
+        getattr(ms, "gold", None) if ms is not None else None,
+    ):
+        if cand is not None:
+            raw_gold = cand
+            break
+    try:
+        resolved_gold = max(0, int(raw_gold)) if raw_gold is not None else 20
+    except (TypeError, ValueError):
+        resolved_gold = 20
+
+    raw_cur_pop: Any = None
+    for cand in (
+        current_pop,
+        eff_hud.get("current_pop"),
+        getattr(ctx, "current_pop", None) if ctx is not None else None,
+        ctx_extra.get("current_pop"),
+        getattr(eff_ledger, "current_pop", None) if eff_ledger is not None else None,
+    ):
+        if cand is not None:
+            raw_cur_pop = cand
+            break
+    if raw_cur_pop is not None:
+        try:
+            resolved_cur_pop = max(0, int(raw_cur_pop))
+        except (TypeError, ValueError):
+            resolved_cur_pop = 4
+    elif board_roles is not None:
+        resolved_cur_pop = _count_occupied_roles(board_roles)
+    elif eff_ledger is not None and getattr(eff_ledger, "field_slots", None):
+        resolved_cur_pop = _count_occupied_roles(eff_ledger.field_slots)
+    else:
+        resolved_cur_pop = 4
+
+    raw_max_pop: Any = None
+    for cand in (
+        max_pop,
+        eff_hud.get("max_pop"),
+        getattr(ctx, "max_pop", None) if ctx is not None else None,
+        ctx_extra.get("max_pop"),
+    ):
+        if cand is not None:
+            raw_max_pop = cand
+            break
+    if raw_max_pop is None and eff_ledger is not None:
+        lc_cap = getattr(eff_ledger, "max_capacity", None)
+        if lc_cap is not None and int(lc_cap or 0) > 0:
+            raw_max_pop = lc_cap
+    if raw_max_pop is not None:
+        try:
+            resolved_max_pop = max(1, int(raw_max_pop))
+        except (TypeError, ValueError):
+            resolved_max_pop = max(6, resolved_cur_pop)
+    else:
+        resolved_max_pop = max(6, resolved_cur_pop)
+
+    # 2. 统一期别推断
+    phase = infer_stage_phase(
+        stage_plane=stage_plane,
+        stage_code=stage_code or stage_str or eff_hud.get("stage"),
+        eval_stage=eval_stage,
+        round_num=round_num,
+        max_pop=resolved_max_pop,
+        current_pop=resolved_cur_pop,
+        ctx=ctx,
+        ledger=eff_ledger,
+        match_state=ms,
+    )
+
+    # 3. 环境 / 策略 / 背包散件 / 主副羁绊（透传 ctx.extra_info 并回退 GLOBAL_MATCH_STATE）
+    env_arg: Optional[str] = environment if environment is not None else (ctx_extra.get("environment") or ctx_extra.get("investment_environment") or None)
+    strat_arg: Optional[Sequence[str]] = strategies if strategies is not None else (ctx_extra.get("strategies") or ctx_extra.get("investment_strategies") or None)
+    items_arg: Optional[Sequence[str]]
+    if items is not None:
+        items_arg = _extract_clean_item_names(items)
+    elif "_ledger_bag_items" in ctx_extra:
+        items_arg = _extract_clean_item_names(ctx_extra.get("_ledger_bag_items"))
+    elif ctx_extra.get("items") is not None or ctx_extra.get("bag_items") is not None:
+        items_arg = _extract_clean_item_names(ctx_extra.get("items") or ctx_extra.get("bag_items"))
+    elif eff_ledger is not None and getattr(eff_ledger, "item_slots", None):
+        items_arg = _extract_clean_item_names(eff_ledger.item_slots)
+    else:
+        items_arg = None
+
+    mctx = collect_live_match_context(
+        policy_engine,
+        stage_plane=phase["stage_plane"],
+        stage_str=phase["stage_code"] or None,
+        round_num=round_num,
+        environment=env_arg,
+        strategies=strat_arg,
+        items=items_arg,
+    )
+
+    eff_main_bond = str(
+        main_bond
+        or mctx.get("main_bond")
+        or (getattr(policy_engine, "main_bond", "") if policy_engine is not None else "")
+        or ""
+    ).strip() or None
+
+    merged_sups: List[str] = []
+    raw_sup_sources: List[Any] = []
+    if support_bonds is not None:
+        raw_sup_sources.extend(support_bonds)
+    for sb in mctx.get("support_bonds") or ():
+        raw_sup_sources.append(sb)
+    if support_bond:
+        raw_sup_sources.append(support_bond)
+    elif mctx.get("support_bond"):
+        raw_sup_sources.append(mctx.get("support_bond"))
+    for sb in raw_sup_sources:
+        sbs = str(sb or "").strip()
+        if sbs and sbs != eff_main_bond and sbs not in merged_sups:
+            merged_sups.append(sbs)
+    eff_sup_bonds = tuple(merged_sups)
+    eff_sup_bond = eff_sup_bonds[0] if eff_sup_bonds else None
+
+    # 4. 锁定攻略口径（locked_guide + lock_context）
+    resolved_locked_guide = str(locked_guide or "").strip()
+    resolved_lock_ctx: Optional[Dict[str, Any]] = dict(lock_context) if isinstance(lock_context, Mapping) else None
+    cm = getattr(policy_engine, "lineup_commitment", None) if policy_engine is not None else None
+    if cm is None and policy_engine is not None:
+        scorer_obj = getattr(policy_engine, "lineup_model_scorer", None)
+        cm = getattr(scorer_obj, "commitment", None) if scorer_obj is not None else None
+    cm_state = getattr(cm, "state", None) if cm is not None else None
+    if cm_state is not None:
+        if not resolved_locked_guide:
+            resolved_locked_guide = str(getattr(cm_state, "locked_guide_id", "") or "").strip()
+        if resolved_lock_ctx is None:
+            pc = str(getattr(cm_state, "locked_primary_carry", "") or "").strip()
+            fr = tuple(getattr(cm_state, "target_core_roles", ()) or ())
+            sr = tuple(getattr(cm_state, "stage_roles", ()) or ())
+            mb = str(getattr(cm_state, "locked_main_bond", "") or "").strip()
+            if pc or fr or sr:
+                resolved_lock_ctx = {
+                    "guide_id": resolved_locked_guide,
+                    "primary_carry": pc,
+                    "final_roles": fr,
+                    "stage_roles": sr,
+                    "main_bond": mb,
+                }
+
+    return {
+        "stage_plane": int(phase["stage_plane"]),
+        "stage_code": str(phase["stage_code"] or ""),
+        "gold": int(resolved_gold),
+        "current_pop": int(resolved_cur_pop),
+        "max_pop": int(resolved_max_pop),
+        "main_bond": eff_main_bond,
+        "support_bond": eff_sup_bond,
+        "support_bonds": eff_sup_bonds,
+        "environment": str(mctx.get("environment") or env_arg or "").strip(),
+        "strategies": tuple(mctx.get("strategies") or ()),
+        "items": tuple(mctx.get("items") or ()),
+        "locked_guide": resolved_locked_guide,
+        "lock_context": resolved_lock_ctx,
     }
 
 
@@ -485,7 +900,8 @@ class LineupModelScorer:
         bench_roles: Sequence[Any],
         candidate_roles: Sequence[Any],
         *,
-        stage_plane: int = 1,
+        stage_plane: Optional[int] = None,
+        stage_code: Optional[str] = None,
         gold: int = 20,
         current_pop: int = 4,
         max_pop: int = 6,
@@ -495,6 +911,8 @@ class LineupModelScorer:
         environment: str = "",
         strategies: Sequence[str] = (),
         items: Sequence[str] = (),
+        locked_guide: Optional[str] = None,
+        lock_context: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, float]:
         """批量对候选角色输出克制融合加分 `model_bonus ∈ [-max_neg_penalty, +max_pos_bonus]`。"""
         if not candidate_roles or not self._ensure_loaded() or self._session is None or self._extractor is None:
@@ -518,11 +936,39 @@ class LineupModelScorer:
             if not known_cands:
                 return {}
 
+            eff_stage_plane = (
+                int(stage_plane)
+                if stage_plane is not None
+                else infer_stage_phase(stage_code=stage_code, max_pop=max_pop, current_pop=current_pop)["stage_plane"]
+            )
+            eff_lock_ctx: Optional[Mapping[str, Any]] = lock_context
+            if eff_lock_ctx is None and locked_guide:
+                lg_id = str(locked_guide).strip()
+                cm_state = getattr(self.commitment, "state", None)
+                if cm_state is not None and str(getattr(cm_state, "locked_guide_id", "") or "").strip() == lg_id:
+                    eff_lock_ctx = {
+                        "guide_id": lg_id,
+                        "primary_carry": str(getattr(cm_state, "locked_primary_carry", "") or ""),
+                        "final_roles": tuple(getattr(cm_state, "target_core_roles", ()) or ()),
+                        "stage_roles": tuple(getattr(cm_state, "stage_roles", ()) or ()),
+                        "main_bond": str(getattr(cm_state, "locked_main_bond", "") or ""),
+                    }
+                else:
+                    matched_rec = next((r for r in self._guides if str(r.post_id or "").strip() == lg_id), None)
+                    if matched_rec is not None:
+                        eff_lock_ctx = {
+                            "guide_id": lg_id,
+                            "primary_carry": str((matched_rec.main_carries or [""])[0] or ""),
+                            "final_roles": tuple(matched_rec.get_stage_roles(3)),
+                            "stage_roles": tuple(matched_rec.get_stage_roles(eff_stage_plane)),
+                            "main_bond": str(matched_rec.main_bond or ""),
+                        }
+
             feats = self._extractor.extract_batch(
                 board_roles=board_roles,
                 bench_roles=bench_roles,
                 candidate_roles=known_cands,
-                stage_plane=stage_plane,
+                stage_plane=eff_stage_plane,
                 gold=gold,
                 current_pop=current_pop,
                 max_pop=max_pop,
@@ -532,6 +978,7 @@ class LineupModelScorer:
                 environment=environment,
                 strategies=strategies,
                 items=items,
+                lock_context=eff_lock_ctx,
             )
             logits = self._session.run(["scores"], {"features": feats})[0]
             out: Dict[str, float] = {}
@@ -1188,4 +1635,4 @@ class LineupModelScorer:
         return ""
 
 
-__all__ = ["LineupModelScorer", "collect_live_match_context"]
+__all__ = ["LineupModelScorer", "collect_live_match_context", "infer_stage_phase", "build_live_score_kwargs"]

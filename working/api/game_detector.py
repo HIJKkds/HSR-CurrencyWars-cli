@@ -9,8 +9,6 @@ api/game_detector.py - 《崩坏：星穹铁道》启动与窗口前置检测服
 """
 from __future__ import annotations
 
-import ctypes
-from ctypes import wintypes
 import subprocess
 import sys
 import threading
@@ -20,14 +18,15 @@ from typing import Callable, Optional, Tuple
 from api.event_bus import EventBus
 from api.schemas import GameProcessStatus
 from core.infra.elevation import ensure_system_context, is_admin
+from core.infra.game_window import TARGET_CLASS, TARGET_PROCESS, TARGET_TITLES, probe_game_window
 
 
 class GameProcessDetector:
     """《崩坏：星穹铁道》进程与窗口状态检测器"""
 
-    TARGET_PROCESS = "StarRail.exe"
-    TARGET_TITLES = ("崩坏：星穹铁道", "崩坏: 星穹铁道", "Honkai: Star Rail")
-    TARGET_CLASS = "UnityWndClass"
+    TARGET_PROCESS = TARGET_PROCESS
+    TARGET_TITLES = TARGET_TITLES
+    TARGET_CLASS = TARGET_CLASS
 
     def __init__(
         self,
@@ -202,78 +201,7 @@ class GameProcessDetector:
         )
 
     def _find_game_window_win32(self) -> dict:
-        user32 = ctypes.windll.user32
-        found: Dict_Holder = {
-            "hwnd": None,
-            "title": None,
-            "pid": None,
-            "minimized": False,
-            "is_foreground": False,
-            "w": 0,
-            "h": 0,
-            "client_x": 0,
-            "client_y": 0,
-            "win_x": 0,
-            "win_y": 0,
-            "win_w": 0,
-            "win_h": 0,
-        }
-
-        WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-        def callback(hwnd, _lparam):
-            if not user32.IsWindowVisible(hwnd):
-                return True
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length <= 0:
-                return True
-            title_buf = ctypes.create_unicode_buffer(length + 1)
-            user32.GetWindowTextW(hwnd, title_buf, length + 1)
-            title = title_buf.value
-
-            if not any(t in title for t in self.TARGET_TITLES):
-                return True
-
-            cls_buf = ctypes.create_unicode_buffer(256)
-            user32.GetClassNameW(hwnd, cls_buf, 256)
-            cls_name = cls_buf.value
-            if cls_name != self.TARGET_CLASS:
-                return True
-
-            pid = wintypes.DWORD(0)
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            minimized = bool(user32.IsIconic(hwnd))
-            rect = wintypes.RECT()
-            user32.GetClientRect(hwnd, ctypes.byref(rect))
-            w = max(0, rect.right - rect.left)
-            h = max(0, rect.bottom - rect.top)
-
-            pt_cli = wintypes.POINT(0, 0)
-            user32.ClientToScreen(hwnd, ctypes.byref(pt_cli))
-
-            rc_win = wintypes.RECT()
-            user32.GetWindowRect(hwnd, ctypes.byref(rc_win))
-
-            fg_hwnd = user32.GetForegroundWindow()
-            is_fg = bool(fg_hwnd and int(fg_hwnd) == int(hwnd) and not minimized)
-
-            found["hwnd"] = int(hwnd)
-            found["title"] = title
-            found["pid"] = int(pid.value) if pid.value else None
-            found["minimized"] = minimized
-            found["is_foreground"] = is_fg
-            found["w"] = w
-            found["h"] = h
-            found["client_x"] = int(pt_cli.x)
-            found["client_y"] = int(pt_cli.y)
-            found["win_x"] = int(rc_win.left)
-            found["win_y"] = int(rc_win.top)
-            found["win_w"] = max(0, int(rc_win.right - rc_win.left))
-            found["win_h"] = max(0, int(rc_win.bottom - rc_win.top))
-            return False
-
-        user32.EnumWindows(WNDENUMPROC(callback), 0)
-        return found
+        return probe_game_window(target_titles=self.TARGET_TITLES, target_class=self.TARGET_CLASS)
 
     def _is_process_running_win32(self) -> bool:
         """兜底检测 StarRail.exe 进程是否存在（例如启动器刚拉起窗口尚未显示）"""

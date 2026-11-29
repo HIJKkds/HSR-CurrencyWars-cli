@@ -270,10 +270,10 @@ class TestLineupCommitmentLocking(unittest.TestCase):
             LineupCommitmentManager.select_primary_carry(("三月七",), ("三月七",), **cb),
             "三月七",
         )
-        # 无主 C 定位角色时回退到候选池首位
+        # 无主 C 定位角色时（纯辅助/生存）：排除纯辅助/生存定位，宁可返回空串（不设主 C）
         self.assertEqual(
             LineupCommitmentManager.select_primary_carry(("风堇",), ("风堇",), **cb),
-            "风堇",
+            "",
         )
 
 

@@ -86,7 +86,7 @@ def show_status():
     print(f"   └─ RapidOCR 轻量推理库: {'[就绪]' if ocr_models.exists() else '[未找到]'} ({ocr_models})")
 
     print(f"\n[功能分级目录]:")
-    for d in ["core", "api", "desktop", "data", "web", "tools", "docs", "captures"]:
+    for d in ["core", "api", "desktop", "data", "web", "tools", "docs", "captures", "dsh_plugin", "assets", "tests"]:
         p = ROOT_DIR / d
         exists = p.exists() and p.is_dir()
         items = len(list(p.iterdir())) if exists else 0
@@ -95,8 +95,11 @@ def show_status():
 
 
 def run_web(port: int = 5000):
-    """启动 Web 辅助看板"""
-    print(f"\n正在启动 Web 看板 (http://127.0.0.1:{port})...")
+    """启动旧版 Flask Web 辅助看板（已由 Tauri + FastAPI `--gui` 取代，仅保留兼容）"""
+    print(
+        f"\n[已废弃提示] --web (Flask 旧栈) 已被 Tauri + FastAPI 桌面端 (--gui) 取代，"
+        f"仅保留契约兼容。正在启动兼容模式 (http://127.0.0.1:{port})..."
+    )
     from web.server import app
     app.run(host="127.0.0.1", port=port, debug=False)
 
@@ -142,7 +145,7 @@ def main():
     parser = argparse.ArgumentParser(description="崩坏星穹铁道货币战争自动化主控入口")
     parser.add_argument("--gui", action="store_true", help="启动可视化客户端界面")
     parser.add_argument("--status", action="store_true", help="打印项目架构与数据模型健康状态")
-    parser.add_argument("--web", action="store_true", help="启动 Web 决策辅助看板服务")
+    parser.add_argument("--web", action="store_true", help="[已废弃] 启动旧版 Flask Web 看板（已由 Tauri+FastAPI --gui 取代）")
     parser.add_argument("--port", type=int, default=5000, help="Web 看板端口 (默认 5000)")
     parser.add_argument("--pipeline", action="store_true", help="启动全自动化流水线调度")
     parser.add_argument("--war", "--runner", action="store_true", dest="war", help="启动货币战争新版星型状态机全自动化对局主控 (支持 --dry-run/--no-dry-run)")

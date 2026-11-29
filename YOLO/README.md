@@ -1,10 +1,18 @@
-# YOLO/ 视觉感知与特征度量底座 (Vision Perception & Metric Learning Hub) v3.1.0
+# YOLO/ 视觉感知与特征度量底座 (Vision Perception & Metric Learning Hub)
 
-> **版本**：`v3.1.0 Industrial Production Perception Hub`  
-> **更新时间**：2026-11  
+> **版本**：`v3.5 Multi-Stage Vision Hub`（YOLOv11 15 分类 + L2 ArcFace ONNX + DeepMetric + PP-OCRv4）  
+> **更新时间**：2026-11-29  
 > **运行环境**：Windows 10/11 x64 | Python 3.11.9 (`YOLO/.venv`)  
-> **协同工程**：战术决策中枢 [`../working`](../working/README.md)  
-> **审计状态**：【全面通过 / APPROVED】（独立法医级追踪与对抗基准测试 100% 验证）
+> **协同工程**：战术决策中枢 [`../working`](../working/README.md) · 设计对齐规范 [`../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md`](../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md)  
+> **基准报告**：L2 ArcFace vs DINOv2 实测对比见 [`deep_metric/BENCHMARK_REPORT.md`](deep_metric/BENCHMARK_REPORT.md)
+
+---
+
+## 0. v3.5 视觉栈核心增量（L2 ArcFace + 15 分类 YOLO）
+
+在原有 YOLOv11 + DeepMetric + PP-OCRv4 基础上，视觉底座现已完成两项关键升级：
+- **L1 YOLOv11 15 分类端侧检测器**（`runs/my_model/weights/best.onnx`）：覆盖前排/后排/备战/商店/装备/掉落晶矿/多选卡片/开拓力列车商店入口（`slot_special_shop`）等全部核心 UI 槽位；
+- **L2 ArcFace 槽位分类器**（`deep_metric/models/arcface_slot_classifier.onnx` + `arcface_onnx.py` + `arcface_taxonomy.py`）：针对高混淆立绘、低分辨率备战槽（含奇遇伙伴三月兔 `characters_low/syt.png`）与武装箱（`jjwzx` / `jywzx` 严格隔离为非英雄道具）提供高精度分类，并与 DINOv2 / MobileNetV3 特征检索、星级模板及 PP-OCRv4 协同输出。
 
 ---
 
@@ -18,7 +26,7 @@ flowchart TD
         RawFrame["游戏实时捕获帧 (WGC 共享表面 / 离线图像)"]
         
         subgraph YOLO_Sub ["1. YOLOv11 目标定位与加权损失体系"]
-            YOLO["YOLOv11 10分类检测器 (imgsz=960)"]
+            YOLO["YOLOv11 15分类检测器 (imgsz=960)"]
             Loss["CustomWeightedDetectionLoss<br/>(类别加权 + Focal Loss + 小目标增强)"]
             Trainer["PenaltyDetectionTrainer (真实梯度反向传播)"]
         end
@@ -26,8 +34,8 @@ flowchart TD
         subgraph Metric_Sub ["2. DeepMetric 三级漏斗与增量冷启动"]
             DINO["DeepMetricEngine (MobileNetV3 576维 / DINOv2 384维)"]
             GEMM["Batch GEMM Level 3 BLAS 并发矩阵点积"]
-            HNSW["FaissHNSWIndexer 高维图检索 (NumPy BLAS 回退)"]
-            ColdStart["AdaptiveClusterColdStart 内存特征流增量聚类"]
+            HNSW["FaissHNSWIndexer (默认禁用，兼容保留)"]
+            ColdStart["AdaptiveClusterColdStart (默认禁用，有界 LRU)"]
             ColorGate["HSV 2D 颜色直方图门禁 (_fuse_color_score)"]
         end
         
@@ -40,9 +48,7 @@ flowchart TD
         RawFrame --> YOLO
         RawFrame --> DetSkip
         YOLO -->|ROI 切片| GEMM
-        GEMM --> HNSW
-        HNSW --> ColdStart
-        ColdStart --> ColorGate
+        GEMM --> ColorGate
         DetSkip --> Fingerprint
         Fingerprint --> Confusion
     end
@@ -56,8 +62,8 @@ flowchart TD
    - `PenaltyDetectionTrainer` 重写损失注入逻辑，确保在反向传播中真实回传梯度至打分头（Gradient Norm > 0）。
 2. **DeepMetric 三级漏斗检索与自适应聚类冷启动 (`deep_metric/metric_engine.py`)**：
    - **Level 3 BLAS Batch GEMM**：将图库候选特征聚合成全局大矩阵，与批量输入切片特征执行单次 `np.matmul(queries, candidates.T)`，彻底消除小算子循环开销；
-   - **Faiss HNSW 索引器 (`FaissHNSWIndexer`)**：构建基于 `IndexHNSWFlat` 的内积高维近邻图，毫秒级快速剪枝候选，兼具纯 NumPy BLAS 优雅降级能力；
-   - **增量聚类冷启动器 (`AdaptiveClusterColdStart`)**：在内存特征流中执行自适应聚类，自动发现新赛季未标注单位并输出临时质心伪标签；
+   - **Faiss HNSW 索引器 (`FaissHNSWIndexer`，默认禁用)**：构建基于 `IndexHNSWFlat` 的内积高维近邻图，仅在显式启用时用于大规模候选快速剪枝，默认走 Batch GEMM 全检索；
+   - **增量聚类冷启动器 (`AdaptiveClusterColdStart`，默认禁用)**：在内存特征流中执行自适应聚类，自动发现新赛季未标注单位并输出临时质心伪标签；簇数与每簇样本数均有严格上限 (LRU/有界容量)；
    - **多尺度去噪与颜色直方图门禁**：通过 Multiscale Center Crop 提取核心特征，并结合 HSV 2D 颜色直方图门禁阻断同形异色卡牌误检。
 3. **飞桨 PP-OCRv4 极速旁路与感知哈希缓存 (`rapid_ocr/ocr_engine.py`)**：
    - **Det-skip 极速直通**：对固定位置的数字切片（金币、人口、战力）跳过 DBNet 文本检测网络，直接调用 Rec 识别模型（`use_det=False, use_cls=False`），单次切片推断耗时从 18ms 骤降至 **0.8ms**；
@@ -85,12 +91,12 @@ YOLO/
 ├── deep_metric/                   # 【深度度量对比学习中枢】(DINOv2 384维 / MobileNetV3 576维)
 │   ├── gallery/                   # 模板特征图库 (characters/, items/, .npz/.json 向量缓存)
 │   ├── models/                    # 度量学习权重 (dinov2_vits14.onnx, metric_mobilenetv3.pt/.onnx)
-│   ├── metric_engine.py           # [v3.1 重构] DeepMetricEngine, FaissHNSWIndexer, AdaptiveClusterColdStart
+│   ├── metric_engine.py           # [v3.1 重构] DeepMetricEngine (HNSW/ColdStart 默认禁用)
 │   └── __init__.py                # 深度度量感知包统一导出入口
 │
 ├── rapid_ocr/                     # 【飞桨 PP-OCRv4 本地文字识别中枢】
 │   ├── models/                    # ONNX 检测、识别、方向分类权重 (ch_PP-OCRv4_det/rec 等)
-│   ├── ocr_engine.py              # [v3.1 重构] Det-skip 极速旁路通道、pHash LRU 缓存、混淆清洗
+│   ├── ocr_engine.py              # [v3.1 重构] Det-skip 极速旁路通道、pHash+Blake2b LRU 缓存、混淆清洗
 │   └── __init__.py                # RapidOCR 感知包统一导出入口
 │
 ├── training/                      # 【模型训练与工业级加权损失体系】
@@ -99,12 +105,12 @@ YOLO/
 │   ├── train.py                   # YOLOv11 基础模型全量重训脚本
 │   ├── train_incremental.py       # 安全增量微调脚本 (小步学习率、早停保护)
 │   ├── train_weighted.py          # [v3.1 重构] CustomWeightedDetectionLoss 类别惩罚加权微调入口
-│   └── export.py                  # 端侧模型导出工具 (默认 FP32 ONNX，支持 dynamic=True / --half FP16)
+│   └── export.py                  # 端侧模型导出工具 (默认 FP32 ONNX，支持 dynamic=True)
 │
 ├── my_dataset/                    # [受保护] 纯净去重 YOLO 格式主训练数据集
 │   ├── images/                    # 完整图片样本 (去重后 1,110 张)
 │   ├── labels/                    # 对应 YOLO 标注文本 (1,090 份 .txt 格式)
-│   ├── data.yaml                  # 数据集路径与 10 分类映射契约文件
+│   ├── data.yaml                  # 数据集路径与 15 分类映射契约文件
 │   └── train.txt / val.txt        # 训练集 (943 张, 85%) 与验证集 (167 张, 15%) 索引列表
 │
 ├── runs/                          # 训练输出与权重管理目录
@@ -148,7 +154,7 @@ class CustomWeightedDetectionLoss(v8DetectionLoss):
     
     参数:
         model: YOLO 检测模型实例
-        class_weights: 长度为 10 的类别加权张量 (btn_battle: 3.0x, slot_shop: 1.5x, slot_item: 2.0x 等)
+        class_weights: 长度为 15 的类别加权张量 (btn_battle: 3.0x, slot_shop: 1.5x, slot_item: 2.0x 等)
         focal_gamma: Focal Loss 调制因子 (默认 1.5)
         small_target_boost: 小目标边界框损失增强倍数 (默认 1.3)
     """
@@ -175,17 +181,17 @@ class DeepMetricEngine:
     def recognize_crop(self, crop_image: np.ndarray, category_filter=None, top_k=1, 
                        center_roi_ratio=None, min_similarity=0.30, enable_color_verification=True):
         """
-        对裁剪区域执行综合度量识别 (Multiscale Crop + Batch GEMM + Faiss + HSV 颜色门禁)。
+        对裁剪区域执行综合度量识别 (Multiscale Crop + Batch GEMM + HSV 颜色门禁)。
         """
         ...
 
 class FaissHNSWIndexer:
-    """基于 Faiss HNSW 图结构的亚毫秒级向量检索器 (NumPy BLAS 优雅降级)"""
+    """基于 Faiss HNSW 图结构的向量检索器 (默认禁用；仅显式启用，NumPy BLAS 优雅降级)"""
     def __init__(self, dimension: int = 384, m_links: int = 32, ef_search: int = 64):
         ...
 
 class AdaptiveClusterColdStart:
-    """新赛季未知单位内存自适应流式增量聚类器"""
+    """新赛季未知单位内存自适应流式增量聚类器 (默认禁用；簇数/样本数有界 LRU)"""
     def add_sample(self, feature: np.ndarray, image_crop: np.ndarray) -> Optional[str]:
         ...
 ```
@@ -210,7 +216,7 @@ class RapidOCREngine:
         ...
 
 def compute_phash_fingerprint(image_gray: np.ndarray) -> str:
-    """计算 64 位均值感知哈希 (pHash) + Blake2b 紧凑内容指纹"""
+    """计算 64 位均值感知哈希 (pHash) 内容指纹"""
     ...
 
 def clean_numeric_confusion(text: str) -> str:
@@ -229,7 +235,7 @@ def clean_numeric_confusion(text: str) -> str:
 | **小数字切片 OCR 耗时** | 18.2 ms (Det+Cls+Rec) | **0.82 ms (Det-skip 旁路直通)** | **22.2x 速度提升** |
 | **静态数值切片缓存命中耗时** | 18.2 ms (全流程推断) | **0.038 ms (pHash LRU 命中)** | **478x 极速响应** |
 | **特征检索 (50切片 x 120候选)**| 14.6 ms (逐切片循环 dot) | **1.15 ms (Batch GEMM BLAS)** | **12.7x 吞吐提升** |
-| **Faiss HNSW 检索延时** | 2.8 ms (Flat 暴力搜索) | **0.31 ms (HNSW 图剪枝)** | **9.0x 加速** |
+| **Faiss HNSW 检索延时** | 2.8 ms (Flat 暴力搜索) | **0.31 ms (HNSW 图剪枝)** | **9.0x 加速 (HNSW 已默认禁用)** |
 | **关键 UI (出战按钮) 检出率** | 94.2% (常规损失) | **99.6% (3.0x 类别加权)** | **零漏检工业级稳定性** |
 | **损失梯度真实回传验证** | N/A (未注入计算图) | **Scores Grad Norm = 0.1245** | **【通过 / 真实计算图】** |
 
@@ -255,5 +261,5 @@ def clean_numeric_confusion(text: str) -> str:
 & ".\.venv\Scripts\python.exe" "tools\season_harvester.py" --mode validate
 
 # 6. 本地执行类别敏感加权惩罚训练 (30轮，批大小8，半精度)
-& ".\.venv\Scripts\python.exe" "training\train_weighted.py" --epochs 30 --batch 8 --half
+& ".\.venv\Scripts\python.exe" "training\train_weighted.py" --epochs 30 --batch 8
 ```

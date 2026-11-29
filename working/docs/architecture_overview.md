@@ -1,6 +1,9 @@
 # 《崩坏：星穹铁道》「货币战争：入画奇航」系统架构总览 (Architecture Overview)
 
-> **文档版本**：`v3.1.0 Industrial Production Architecture`  
+> [!NOTE]
+> **v3.5 架构与对齐规范已更新**：最新全仓设计思想、单一主 C 锁定、弹性竞价调度、40 维 ML 排序器、L2 ArcFace 视觉栈以及 AI Agent 插件层（CLI / DSH 原生工具 / UAC 提权 / 置顶思维悬浮窗），请优先参阅 [**设计思想与对齐要求**](../../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md) 与 [**working/README.md**](../README.md)。本文保留 v3.1.0 历史底层设计演进作为补充参考。
+
+> **历史基准版本**：`v3.1.0 Industrial Production Architecture`  
 > **更新时间**：2026-11  
 > **适用项目**：`working/`（战术决策中枢）与 `YOLO/`（视觉感知底座）  
 > **测试基线**：由 `tests/stress_adversarial_harness.py`、`tests/test_optimization_proposals_full.py`、`tests/test_forensic_dynamic_trace.py` 与 `tests/{contract,unit,integration,perf,gui,slow}/` 提供自动化回归保障
@@ -143,7 +146,7 @@ flowchart TD
   - `clean_numeric_confusion` 规则引擎自动修正高频混淆字符（`O/o -> 0`, `I/l/| -> 1`, `S -> 5`, `B -> 8`）。
 
 ### 4.3 战术决策与台账中枢 (`core.decision`)
-- [`production_board_ledger.py`](../core/decision/production_board_ledger.py)：
+- [`board_ledger.py`](../core/decision/board_ledger.py)（原 `production_board_ledger.py` 已收敛并入 `board_ledger.py` + `core/decision/mechanics/`）：
   - `ProductionStarAwareLedger`：强类型实体生命周期全息台账，槽位状态与底层 `ChampionInstance` 解耦，棋子配备全局唯一 UUID（`instance_id`），移动与对调完整持久化星级与装备；
   - 确定性 3 进制代数级联合成：3 张 1★ $\to$ 1 张 2★，3 张 2★ $\to$ 1 张 3★，9 张 1★ 精准合流为 1 张 3★ 并冻结停买标记；
   - 装备合流边界保护：合成单位严格遵从最大 3 件装备上限，超过 3 件的溢出装备安全回弹至未分配池（`unassigned_items`）；
@@ -153,7 +156,7 @@ flowchart TD
   - 四级英雄唯一性去重：引入跨赛季同名互斥英雄组显式根映射表（`_HERO_ROOT_MAPPING`），规避同名跨形态重复计入羁绊漏洞，多张同名卡在场时羁绊贡献恒为 1，自动保留最高星级代表；
   - 转职星徽与通配符二元闭环：非原生角色携带转职星徽精准增计 +1 有效羁绊，动态通配符注入（`set_wildcard_bonus`）；
   - `BoardStateEventBus`：线程安全读写锁保证的 Pub-Sub 观察者模式，台账变动微秒级广播触发重算，单次全盘重算耗时 **39.96 微秒**（设计要求 $\le 50.0\ \mu s$）。
-- [`dag_pipeline.py`](../core/decision/dag_pipeline.py)：
+- [`mechanics/bid_scheduler.py`](../core/decision/mechanics/bid_scheduler.py)（原 `dag_pipeline.py` 已演进为机会式弹性竞价调度 `BidScheduler`）：
   - 声明式强类型调度管线 `DAGPipeline` 与 `DAGNode`；
   - DFS 图合法性自检阻断死锁，Kahn 拓扑排序，节点级超时熔断与 `on_error_node` 自愈分支。
 - [`equipment_reforge_engine.py`](../core/decision/equipment_reforge_engine.py)：
@@ -166,22 +169,19 @@ flowchart TD
 ### 4.4 赛季资产与动态数据子系统 (`core.season`)
 - [`dynamic_schema.py`](../core/season/dynamic_schema.py)：
   - 两层解耦数据表架构：静态不可变底表 (`StaticSynergyDefinition`, `StaticChampionData`) 封存原生数值与断点；局内动态计算态 (`ActiveSynergyState`) 实时捕获在场激活羁绊、品质层级、距下一阶差额与聚合属性。
-- [`season_4_7.py`](../core/season/season_4_7.py)：
+- [`manager.py`](../core/season/manager.py)（原 `season_4_7.py` 已数据驱动化，由 `data/season_rules.yaml` 与 `SeasonAssetManager` 统一加载）：
   - 预置开拓银轨、奇兽花园等 S2（「入画奇航」）核心羁绊底表与阿格莱雅、星期日等全角色矩阵；
   - `ProtagonistHaloEvaluator` 综合战力、费用、星级与装备收益输出主角光环最佳佩戴决策。
 - [`lineup_codec.py`](../core/season/lineup_codec.py)：
   - 强类型 Pydantic 模型 `LineupScheme` 序列化；
   - 集成 4 字节大端序 CRC32 二进制校验和与 URL-Safe Base64 编码，具备位翻转篡改检测与非字典 JSON 类型攻击防御能力。
 
-### 4.5 遥测与表现交互子系统 (`core.telemetry` & `gui`)
+### 4.5 遥测与表现交互子系统 (`core.telemetry`、`desktop` 与 `agent_bridge`)
 - [`telemetry/combat_analytics.py`](../core/telemetry/combat_analytics.py)：
   - `CombatTelemetryCollector` 全程记录轮次、经济、升星轨迹，一键导出独立 HTML 可视化战报。
-- [`gui/ipc_hud.py`](../gui/ipc_hud.py) & [`gui/views/hud_overlay.py`](../gui/views/hud_overlay.py)：
-  - `IPCTransparentHudWindow` 与 `TransparentHudOverlay` 调用 Win32 `WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOPMOST` 样式，实现鼠标点击 100% 穿透至底层游戏，实时呈现阿哈位阶与战术状态胶囊。
-- [`gui/ipc_console.py`](../gui/ipc_console.py)：
-  - `IPCTacticalConsole` PyQt6 现代控制台主窗体，聚合 6 大标签页（含统一高级设置页 `AdvancedSettingsPanel`）及 `BackendBridge` 实时调度桥接。
-- [`gui/tray_manager.py`](../gui/tray_manager.py)：
-  - `SystemTrayManager` 支持后台最小化托盘运行与气泡通知（优先 `pystray`，未安装时自动回退至 PyQt6 `QSystemTrayIcon`）。
+- [`desktop/src/pages/HudOverlayPage.tsx`](../desktop/src/pages/HudOverlayPage.tsx) & [`core/agent_bridge/overlay.py`](../core/agent_bridge/overlay.py)（原 `gui/` 已升级为 Tauri v2 桌面端 + 独立 PyQt6 Agent 思维悬浮窗）：
+  - Tauri v2 穿透 HUD 紧贴游戏窗口右上角实时展示对局状态；
+  - 独立 PyQt6 Agent 思维悬浮窗支持 `WS_EX_TOPMOST | WS_EX_NOACTIVATE` 不抢焦点、`WDA_EXCLUDEFROMCAPTURE` 防截屏遮挡与 `Ctrl+Shift+T` 鼠标穿透切换。
 
 ---
 

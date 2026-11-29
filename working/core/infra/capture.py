@@ -21,6 +21,13 @@ import cv2
 import numpy as np
 
 from core.infra.elevation import ensure_system_context
+from core.infra.game_window import (
+    TARGET_CLASS as _GAME_WINDOW_CLASS,
+    TARGET_PROCESS as _GAME_WINDOW_PROCESS,
+    TARGET_TITLES as _GAME_WINDOW_TITLES,
+    client_rect as _get_window_client_rect,
+    find_game_window as _find_game_window,
+)
 from core.infra.high_performance_capture import GeometryCache, LockFreeTripleBuffer
 from core.settings import GLOBAL_SETTINGS
 
@@ -177,9 +184,9 @@ class _BitBltSurface:
 
 class StarRailCapture:
     """针对《崩坏：星穹铁道》的独立窗口内存捕获器（支持 WGC 主引擎与 Win32 BitBlt 备选）。"""
-    TARGET_TITLES = ("崩坏：星穹铁道", "崩坏: 星穹铁道", "Honkai: Star Rail")
-    TARGET_CLASS = "UnityWndClass"
-    TARGET_PROCESS = "StarRail.exe"
+    TARGET_TITLES = _GAME_WINDOW_TITLES
+    TARGET_CLASS = _GAME_WINDOW_CLASS
+    TARGET_PROCESS = _GAME_WINDOW_PROCESS
 
     def __init__(self, target_title: Optional[str] = None, backend: Optional[str] = None):
         self.user_target_title = target_title
@@ -285,34 +292,13 @@ class StarRailCapture:
     def find_game_window(self) -> Tuple[Optional[int], Optional[str]]:
         """枚举系统顶层窗口，结合窗口标题与类名精确定位游戏主窗口。"""
         self._init_windows_context()
-        user32 = ctypes.windll.user32
-        found_hwnd, found_title = None, None
-
-        WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-        def enum_windows_callback(hwnd, lparam):
-            nonlocal found_hwnd, found_title
-            if not user32.IsWindowVisible(hwnd):
-                return True
-
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length == 0:
-                return True
-            title_buf = ctypes.create_unicode_buffer(length + 1)
-            user32.GetWindowTextW(hwnd, title_buf, length + 1)
-            title = title_buf.value
-
-            cls_buf = ctypes.create_unicode_buffer(256)
-            user32.GetClassNameW(hwnd, cls_buf, 256)
-            cls_name = cls_buf.value
-
-            matched = (self.user_target_title in title) if self.user_target_title else any(t in title for t in self.TARGET_TITLES)
-            if matched and (cls_name == self.TARGET_CLASS or not self.TARGET_CLASS):
-                found_hwnd, found_title = hwnd, title
-                return False
-            return True
-
-        user32.EnumWindows(WNDENUMPROC(enum_windows_callback), 0)
+        found_hwnd, found_title = _find_game_window(
+            target_title=self.user_target_title,
+            target_titles=self.TARGET_TITLES,
+            target_class=self.TARGET_CLASS,
+            require_visible=True,
+            require_non_minimized=False,
+        )
         self.hwnd, self.matched_title = found_hwnd, found_title
         return found_hwnd, found_title
 
@@ -324,9 +310,10 @@ class StarRailCapture:
         if ctypes.windll.user32.IsIconic(target_hwnd):
             return False, "游戏窗口处于最小化状态 (DWM 停止表面渲染)"
 
-        rect = wintypes.RECT()
-        ctypes.windll.user32.GetClientRect(target_hwnd, ctypes.byref(rect))
-        w, h = rect.right - rect.left, rect.bottom - rect.top
+        rect = _get_window_client_rect(target_hwnd)
+        if rect is None:
+            return False, "窗口客户区尺寸异常 (0x0)"
+        _, _, w, h = rect
         if w <= 0 or h <= 0:
             return False, f"窗口客户区尺寸异常 ({w}x{h})"
         return True, f"窗口正常 ({w}x{h})"

@@ -8,22 +8,17 @@ core/infra/high_performance_capture.py - 高性能三缓冲与窗口几何缓存
 """
 from __future__ import annotations
 
-import ctypes
-from ctypes import wintypes
 import logging
 import threading
 import time
 from typing import Any, Callable, Dict, Optional, Tuple, TypeVar
 import numpy as np
 
+from core.infra.game_window import get_window_geometry
+
 logger = logging.getLogger("HighPerformanceCapture")
 
 _T = TypeVar("_T")
-
-try:
-    user32 = ctypes.windll.user32
-except Exception:
-    user32 = None
 
 
 class LockFreeTripleBuffer:
@@ -174,27 +169,7 @@ class GeometryCache:
 
     def get_geometry(self, hwnd: int) -> Optional[Dict[str, Any]]:
         """获取并缓存基础 Win32 窗口几何字典"""
-        def _query(target_hwnd: int) -> Optional[Dict[str, Any]]:
-            if not target_hwnd or user32 is None or not user32.IsWindow(target_hwnd):
-                return None
-            rc_win = wintypes.RECT()
-            rc_cli = wintypes.RECT()
-            pt_org = wintypes.POINT(0, 0)
-
-            user32.GetWindowRect(target_hwnd, ctypes.byref(rc_win))
-            user32.GetClientRect(target_hwnd, ctypes.byref(rc_cli))
-            user32.ClientToScreen(target_hwnd, ctypes.byref(pt_org))
-
-            w = max(1, rc_cli.right - rc_cli.left)
-            h = max(1, rc_cli.bottom - rc_cli.top)
-            return {
-                "hwnd": target_hwnd,
-                "client_origin": (pt_org.x, pt_org.y),
-                "client_size": (w, h),
-                "window_rect": (rc_win.left, rc_win.top, rc_win.right, rc_win.bottom),
-            }
-
-        return self.get_or_compute(hwnd, _query)
+        return self.get_or_compute(hwnd, get_window_geometry)
 
 
 __all__ = [

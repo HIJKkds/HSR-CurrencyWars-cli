@@ -479,6 +479,55 @@ class SeasonAssetManager:
         )
         return normalize_equipment_variant_name(resolved, self.manifest.equipment)
 
+    def resolve_alias(
+        self,
+        name: str,
+        *,
+        kind: str = "auto",
+    ) -> str:
+        """统一别名归一入口：支持 character / equipment / env / strategy / auto。"""
+        clean = str(name or "").strip()
+        if not clean:
+            return ""
+        k = str(kind or "auto").strip().lower()
+        if k in ("char", "character", "role"):
+            return self.resolve_character_name(clean)
+        if k in ("equip", "equipment", "item"):
+            return self.resolve_equipment_name(clean)
+        if k in ("env", "environment", "strategy", "card"):
+            expected_type = (
+                "ENVIRONMENT"
+                if k in ("env", "environment")
+                else ("STRATEGY" if k == "strategy" else None)
+            )
+            card = self.manifest.strategy_cards.get(clean)
+            if card is not None and (expected_type is None or card.card_type == expected_type):
+                return card.name
+            for card_cfg in self.manifest.strategy_cards.values():
+                if expected_type is not None and card_cfg.card_type != expected_type:
+                    continue
+                if card_cfg.card_id == clean or card_cfg.name == clean:
+                    return card_cfg.name
+            return clean
+
+        # auto 模式：优先精确命中，再逐类尝试别名归并
+        if clean in self.manifest.characters or clean in self.manifest.equipment:
+            return clean
+        char_resolved = self.resolve_character_name(clean)
+        if char_resolved in self.manifest.characters or (
+            char_resolved and char_resolved != clean
+        ):
+            return char_resolved
+        eq_resolved = self.resolve_equipment_name(clean)
+        if eq_resolved in self.manifest.equipment or (
+            eq_resolved and eq_resolved != clean
+        ):
+            return eq_resolved
+        for card_cfg in self.manifest.strategy_cards.values():
+            if card_cfg.card_id == clean or card_cfg.name == clean:
+                return card_cfg.name
+        return clean
+
     def get_character(self, name_or_id: str) -> Optional[CharacterConfig]:
         std_name = self.resolve_character_name(name_or_id)
         return self.manifest.characters.get(std_name)
@@ -705,8 +754,23 @@ def get_season_manager() -> SeasonAssetManager:
     return _GLOBAL_SEASON_MGR
 
 
+def resolve_alias(
+    name: str,
+    *,
+    kind: str = "auto",
+    season_mgr: Optional[SeasonAssetManager] = None,
+) -> str:
+    """全局唯一别名归一函数（委托至 SeasonAssetManager.resolve_alias）。"""
+    clean = str(name or "").strip()
+    if not clean:
+        return ""
+    mgr = season_mgr if season_mgr is not None else get_season_manager()
+    return mgr.resolve_alias(clean, kind=kind)
+
+
 __all__ = [
     "SeasonAssetManager",
     "get_season_manager",
+    "resolve_alias",
     "normalize_equipment_variant_name",
 ]

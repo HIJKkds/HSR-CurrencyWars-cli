@@ -25,6 +25,14 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import yaml
 
+from core.infra.atomic_io import (
+    atomic_write_json,
+    atomic_write_text,
+    atomic_write_yaml,
+    read_json_safe,
+    read_yaml_safe,
+)
+
 logger = logging.getLogger("WebStudioIO")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -118,61 +126,24 @@ def resolve_read_file(filename: str, project_root: Optional[Path] = None) -> Pat
 
 
 def _read_json(path: Path, default: Any) -> Any:
-    if not path.exists():
-        return default
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception as exc:
-        logger.warning(f"读取 JSON 失败 {path}: {exc}")
-        return default
+    return read_json_safe(path, default=default)
 
 
 def _read_yaml(path: Path, default: Any) -> Any:
-    if not path.exists():
-        return default
-    try:
-        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
-        return loaded if loaded is not None else default
-    except Exception as exc:
-        logger.warning(f"读取 YAML 失败 {path}: {exc}")
-        return default
+    return read_yaml_safe(path, default=default)
 
 
 def atomic_save_text(file_path: Path, text: str) -> None:
-    """带 .bak 备份的原子文本写入。"""
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    if file_path.exists():
-        bak = Path(str(file_path) + ".bak")
-        try:
-            shutil.copy2(file_path, bak)
-        except Exception as exc:
-            logger.warning(f"备份失败 {file_path}: {exc}")
-
-    tmp = Path(f"{file_path}.tmp_{os.getpid()}_{int(time.time() * 1000)}")
-    try:
-        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, file_path)
-    finally:
-        if tmp.exists():
-            try:
-                tmp.unlink()
-            except Exception:
-                pass
+    """带 .bak 备份的原子文本写入（委托至 core.infra.atomic_io）。"""
+    atomic_write_text(file_path, text, backup=True)
 
 
 def atomic_save_json(file_path: Path, data: Any, indent: int = 2) -> None:
-    text = json.dumps(data, ensure_ascii=False, indent=indent) + "\n"
-    atomic_save_text(file_path, text)
+    atomic_write_json(file_path, data, indent=indent, trailing_newline=True, backup=True)
 
 
 def atomic_save_yaml(file_path: Path, data: Any) -> None:
-    text = yaml.safe_dump(data, allow_unicode=True, sort_keys=False, default_flow_style=False)
-    # 落盘前自检一次确保可被 PyYAML 无损读回
-    yaml.safe_load(text)
-    atomic_save_text(file_path, text)
+    atomic_write_yaml(file_path, data, backup=True)
 
 
 def _scan_gallery_stems(project_root: Optional[Path] = None) -> Dict[str, List[str]]:

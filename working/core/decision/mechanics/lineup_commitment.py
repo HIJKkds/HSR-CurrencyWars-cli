@@ -256,7 +256,8 @@ class LineupCommitmentManager:
         """从攻略 carry_roles / 终局核心角色中选出唯一主 C。
 
         规则（保持攻略声明优先级）：
-        1. 仅保留「主 C 定位」角色；若全都不是主 C 定位则回退到完整候选池；
+        1. 仅保留「主 C 定位」角色；注入定位回调时若全为非主 C（纯辅助/生存），
+           宁可返回空串（不设主 C）也不把辅助误选为唯一主 C；未注入回调时回退完整候选池；
         2. 优先前排 / 前后排主 C，过滤纯后排非主 C 辅助（仅在存在前排/前后排主 C 时过滤）。
         """
         pool = list(_clean_names(list(carry_roles or ()) + list(final_roles or ())))
@@ -280,7 +281,10 @@ class LineupCommitmentManager:
                 return ""
             return raw if raw in _KNOWN_ROWS else ""
 
-        carry_pool = [name for name in pool if _is_carry(name)] or pool
+        carry_pool = [name for name in pool if _is_carry(name)]
+        if not carry_pool and not callable(is_carry_role):
+            # 未注入定位回调时无法甄别主 C，保持向后兼容回退到完整候选池
+            carry_pool = pool
         front_pool = [name for name in carry_pool if _row(name) != _ROW_BACK]
         if not front_pool:
             front_pool = carry_pool

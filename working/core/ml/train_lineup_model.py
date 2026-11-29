@@ -4,7 +4,7 @@ core/ml/train_lineup_model.py - 轻量级 PyTorch 阵容排序小模型训练与
 
 特性：
 1. 零新增依赖：直接使用环境内已有 `torch 2.6.0+cu124`、`onnx` 与 `onnxruntime`。
-2. 架构极轻量：Standardized Residual-MLP（输入 30 维 -> 64 -> ResBlock(64) -> 32 -> 1，~11K 参数），
+2. 架构极轻量：Standardized Residual-MLP（输入 40 维 -> 128 -> ResBlock(128)×2 -> 64 -> 1，80,641 参数），
    将训练集均值/标准差直接烘焙进 ONNX 计算图，推理端零预处理漂移、单次 CPU 延迟 < 0.5 ms。
 3. 联合损失：Pairwise RankNet Loss（优化同一商店内正负样本相对排序）+ 加权 Pointwise BCE（校准打分幅度）。
 4. 自动输出离线验证集 Top-1 命中率、Top-3 命中率、NDCG@3、MRR 与陷阱规避率，并执行 ONNX 数值对齐自检。

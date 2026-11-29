@@ -1,3 +1,6 @@
+> [!NOTE] 历史归档声明（2026-11-29）
+>
+> 本文档已归档至 `working/docs/archive/`，仅作历史快照参考，不再维护更新。当前权威规范与设计对齐请以 [`docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md`](../../../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md) 为准。
 # 《货币战争：入画奇航》核心代码盘点与高稳模块化改造方案
 
 > **文档状态**：v1 全量基线审计盘点（第 1–7 章保留原貌） + **v2 终版 `/grill-me` 架构裁决（见第 8 章，已进入工程实施）**  

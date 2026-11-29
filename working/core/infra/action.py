@@ -434,6 +434,11 @@ class ActionExecutor:
             h = hwnd
             if not self.dry_run:
                 h = self.get_game_hwnd(hwnd)
+                if h is None:
+                    # 空句柄裸点防护：窗口未找到时一律安全跳过，绝不拿原始 capture 像素当屏幕坐标点击
+                    record["skipped"] = True
+                    record["reason"] = "window_not_found"
+                    return record
                 if chosen_mode != ClickMode.BACKGROUND_MSG and self.require_foreground and (h is not None or is_capture_coords):
                     if not self.ensure_foreground_focus(hwnd=h):
                         now = time.monotonic()

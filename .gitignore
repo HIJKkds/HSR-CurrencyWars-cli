@@ -30,5 +30,6 @@ desktop.ini
 *.bak.onnx
 *.bak.jsonl
 
-# Desktop release binary (distributed via Releases, not tracked in Git)
+# Desktop release binary & local export archives (distributed via Releases / Cloud Drive, not tracked in Git)
 currency-war-desktop.exe
+/*.zip

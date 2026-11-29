@@ -32,6 +32,7 @@ logger = logging.getLogger("AliasTunerServer")
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+from core.infra.atomic_io import atomic_write_json as _shared_atomic_write_json
 from core.infra.config import get_gallery_dir
 
 DOCS_DIR = ROOT_DIR / "docs"
@@ -71,35 +72,8 @@ def is_safe_origin(origin_or_referer: Optional[str]) -> bool:
 
 
 def atomic_write_json(file_path: Path, data: Any, indent: int = 2) -> None:
-    """
-    采用临时文件写入 + replace 原子写入机制 (Atomic Write)，并在覆写前自动保留 .bak 备份文件
-    """
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # 1. 自动保留 .bak 备份文件
-    if file_path.exists():
-        bak_file = file_path.with_suffix(file_path.suffix + ".bak")
-        try:
-            shutil.copy2(file_path, bak_file)
-        except Exception as e:
-            logger.warning(f"备份文件失败 ({bak_file}): {e}")
-
-    # 2. 同目录临时文件写入 (同分区保障 os.replace 原子性)
-    tmp_file = file_path.with_suffix(file_path.suffix + f".tmp_{os.getpid()}_{int(time.time() * 1000)}")
-    try:
-        with open(tmp_file, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=indent)
-            f.flush()
-            os.fsync(f.fileno())
-
-        # 3. 原子重命名覆盖目标文件
-        os.replace(tmp_file, file_path)
-    finally:
-        if tmp_file.exists():
-            try:
-                tmp_file.unlink()
-            except Exception:
-                pass
+    """采用统一原子写盘原语并在覆写前自动保留 .bak 备份文件。"""
+    _shared_atomic_write_json(file_path, data, indent=indent, backup=True)
 
 
 class AliasTunerRequestHandler(SimpleHTTPRequestHandler):

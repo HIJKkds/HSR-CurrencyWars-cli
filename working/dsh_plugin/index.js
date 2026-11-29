@@ -20,7 +20,7 @@ export const inject = ['tools', 'systemPrompt'];
 const DEFAULT_WORKING_DIR = process.env.CW_WORKING_DIR || 'A:\\StarRailAutoChess\\working';
 const DEFAULT_PYTHON_BIN = process.env.CW_PYTHON_BIN || 'A:\\StarRailAutoChess\\YOLO\\.venv\\Scripts\\python.exe';
 const DEFAULT_HOST = process.env.CW_DAEMON_HOST || '127.0.0.1';
-const DEFAULT_PORT = Number(process.env.CW_DAEMON_PORT || 18765);
+const DEFAULT_PORT = Number(process.env.CW_DAEMON_PORT || 18766);
 
 let defineToolFn = (spec) => spec;
 try {
@@ -209,7 +209,7 @@ export function apply(ctx, config = {}) {
     defineToolFn({
       name: 'cw_daemon',
       description:
-        'Start, stop, or inspect the local loopback Currency Wars vision+action daemon (127.0.0.1:18765). Keeps YOLO + ArcFace + DeepMetric + PaddleOCR warm in memory (<150ms per frame). When starting in real control mode (`dry_run=false`), automatically requests Windows Administrator privilege via standard UAC prompt so Win32 input works with elevated Honkai: Star Rail without needing DSH itself to run as Admin.',
+        'Start, stop, or inspect the local loopback Currency Wars vision+action daemon (127.0.0.1:18766). Keeps YOLO + ArcFace + DeepMetric + PaddleOCR warm in memory (<150ms per frame). When starting in real control mode (`dry_run=false`), automatically requests Windows Administrator privilege via standard UAC prompt so Win32 input works with elevated Honkai: Star Rail without needing DSH itself to run as Admin.',
       parameters: {
         command: {
           type: 'string',
@@ -377,12 +377,13 @@ export function apply(ctx, config = {}) {
     defineToolFn({
       name: 'cw_act',
       description:
-        'Execute a semantic gameplay action (or atomic `batch`) using handles from the latest `cw_observe`: buy, refresh, buy_exp, toggle_shop, battle, confirm, pick_card, deploy, swap, sell, equip, click_item, pickup_mineral, open_train_shop, safe_exit, click, drag, key, wait, reset_match, batch. Set `observe_after=true` to return the updated snapshot in one round-trip.',
+        'Execute a semantic gameplay action (or atomic `batch`) using handles from the latest `cw_observe`: focus, buy, refresh, buy_exp, toggle_shop, battle, confirm, pick_card, deploy, swap, sell, equip, click_item, pickup_mineral, open_train_shop, safe_exit, click, drag, key, wait, reset_match, batch. Set `observe_after=true` to return the updated snapshot in one round-trip.',
       parameters: {
         action: {
           type: 'string',
           required: true,
           enum: [
+            'focus',
             'buy',
             'refresh',
             'buy_exp',

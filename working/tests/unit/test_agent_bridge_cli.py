@@ -510,4 +510,160 @@ console.log(JSON.stringify(r));
         assert "overlay" in txt.lower() and ("接下来" in txt or "what you plan to do next" in txt)
 
 
+def test_port_default_split_to_18766():
+    from core.agent_bridge.protocol import DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT
+
+    assert DEFAULT_DAEMON_HOST == "127.0.0.1"
+    assert DEFAULT_DAEMON_PORT == 18766
+
+
+def test_battle_force_only_effective_in_dry_run():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    busy_rep = _mock_report()
+    for d in busy_rep["detections"]:
+        if d["class_name"] == "btn_battle":
+            d["ocr_text"] = "敌方行动中"
+    bridge.observe(frame_override=dummy_frame, report_override=busy_rep)
+    assert bridge._last_snapshot["hud"]["in_action"] is True
+
+    # 实机模式（非 dry_run）：force=True 仍必须强制拦截（移除实机 force 后门）
+    real = CurrencyWarsBridge(dry_run=False, lazy_vision=True)
+    real._last_ctx = bridge._last_ctx
+    real._last_snapshot = bridge._last_snapshot
+    real._handle_targets = bridge._handle_targets
+    blocked_real = real.execute("battle", {"force": True})
+    assert blocked_real["ok"] is False and blocked_real["reason"] == "in_action"
+
+    # dry_run 演练模式：force=True 允许绕过（仅演练生效）
+    bypass = bridge.execute("battle", {"force": True})
+    assert bypass["ok"] is True
+
+
+def test_battle_in_action_recomputed_from_last_ctx():
+    # 快照 hud 为空但 _last_ctx 中 btn_battle 实时 OCR 为「行动中」时，仍须拦截出战
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    busy_rep = _mock_report()
+    for d in busy_rep["detections"]:
+        if d["class_name"] == "btn_battle":
+            d["ocr_text"] = "我方行动中"
+    snap = bridge.observe(frame_override=dummy_frame, report_override=busy_rep)
+    assert snap["hud"]["in_action"] is True
+    # 清空快照 hud 以模拟过期/缺失快照，仅凭 _last_ctx 重算
+    bridge._last_snapshot = {"hud": {}}
+    blocked = bridge.execute("battle")
+    assert blocked["ok"] is False and blocked["reason"] == "in_action"
+
+
+def test_equip_random_dice_slot_not_empty_guard():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    bridge._handle_targets = {
+        "bag:0": {"handle": "bag:0", "name": "随便骰子", "box": [1680, 320, 1740, 380], "center": (1710, 350)},
+        "front:0": {"handle": "front:0", "name": "阿格莱雅", "items": ["折叠小刀"], "box": [620, 360, 740, 480], "center": (680, 420)},
+        "back:0": {"handle": "back:0", "name": "星期日", "items": [], "box": [620, 560, 740, 680], "center": (680, 620)},
+    }
+    blocked = bridge.execute("equip", {"bag": 0, "to": "front:0"})
+    assert blocked["ok"] is False and blocked["reason"] == "slot_not_empty"
+    allowed = bridge.execute("equip", {"bag": 0, "to": "back:0"})
+    assert allowed["ok"] is True
+
+
+def test_sell_protected_unit_guard():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    bridge._handle_targets = {
+        "bench:0": {"handle": "bench:0", "name": "杨叔", "items": [], "box": [320, 860, 420, 960], "center": (370, 910)},
+        "bench:1": {"handle": "bench:1", "name": "风堇", "items": [], "box": [440, 860, 540, 960], "center": (490, 910)},
+    }
+    blocked = bridge.execute("sell", {"bench": 0})
+    assert blocked["ok"] is False and blocked["reason"] == "protected_unit"
+    allowed = bridge.execute("sell", {"bench": 1})
+    assert allowed["ok"] is True
+
+
+def test_focus_action_dry_run_and_semantic_handle():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    res = bridge.execute("focus")
+    assert res["ok"] is True and res["action"] == "focus"
+
+
+def test_observe_shop_open_and_buy_shop_closed():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    open_snap = bridge.observe(frame_override=dummy_frame, report_override=_mock_report())
+    assert open_snap["hud"]["shop_open"] is True
+
+    closed_rep = _mock_report()
+    closed_rep["detections"] = [
+        d for d in closed_rep["detections"]
+        if d["class_name"] not in ("slot_shop", "btn_buy_exp")
+    ]
+    closed_snap = bridge.observe(frame_override=dummy_frame, report_override=closed_rep)
+    assert closed_snap["hud"]["shop_open"] is False
+    buy_res = bridge.execute("buy", {"index": 0})
+    assert buy_res["ok"] is False and buy_res["reason"] == "shop_closed"
+
+
+def test_battle_primary_excludes_confirm_button():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    rep = _mock_report()
+    rep["detections"] = [
+        d for d in rep["detections"]
+        if d["class_name"] not in ("btn_battle", "btn_confirm")
+    ] + [{"class_name": "btn_battle", "box": [1680, 650, 1880, 740], "center": (1780, 695), "ocr_text": "确认"}]
+    snap = bridge.observe(frame_override=dummy_frame, report_override=rep)
+    assert snap["buttons"]["battle"] is None
+    assert snap["buttons"]["confirm"] is not None
+    assert snap["buttons"]["confirm"]["ocr"] == "确认"
+
+
+def test_batch_top_level_results_and_nested_batch_forbidden():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    res = bridge.execute(
+        "batch",
+        {"actions": [{"action": "wait", "seconds": 0.01}, {"action": "key", "key": "v"}]},
+    )
+    assert res["ok"] is True
+    assert isinstance(res["results"], list) and len(res["results"]) == 2
+    assert res["completed"] == 2 and res["total"] == 2
+    assert len(res["detail"]["results"]) == 2
+
+    nested = bridge.execute("batch", {"actions": [{"action": "batch", "actions": [{"action": "wait"}]}]})
+    assert nested["ok"] is False
+    assert nested["results"][0]["reason"] == "nested_batch_not_allowed"
+
+
+def test_status_exposes_ort_providers():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    st = bridge.status()
+    assert "ort_providers" in st and st["ort_providers"] == []
+
+    class _FakeSess:
+        def get_providers(self):
+            return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+    class _FakeArc:
+        sess = _FakeSess()
+
+    class _FakeRec:
+        device = "cuda:0"
+        arcface_classifier = _FakeArc()
+        yolo_model = None
+        metric_engine = None
+
+    bridge._recognizer = _FakeRec()
+    st2 = bridge.status()
+    assert st2["ort_providers"] == ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+
+def test_requirements_declare_pyqt6_and_plugin_port():
+    req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+    assert "PyQt6" in req and "win32" in req
+    dsh_index = (ROOT / "dsh_plugin" / "index.js").read_text(encoding="utf-8")
+    assert "18766" in dsh_index
+    assert "'focus'" in dsh_index
+
+
+
 

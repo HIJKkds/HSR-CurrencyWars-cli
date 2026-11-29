@@ -322,24 +322,37 @@ class SupplyRules:
         max_role_score = 0.0
         ov_supply_kws = getattr(engine.special_overrides, "supply_priority_keywords", None) if engine.special_overrides else None
 
-        # 接入阵容推理模型：批量计算补给角色模型加分与目标攻略装备优先级
+        # 接入阵容推理模型：统一通过 build_live_score_kwargs 构造上下文，消除与商店/Agent Hints 的参数 Skew
         supply_role_bonuses: Dict[str, float] = {}
         guide_equip_prio: Optional[Dict[str, Any]] = None
         scorer = getattr(engine, "lineup_model_scorer", None)
         if scorer is not None and (getattr(scorer, "is_available", False) or getattr(scorer, "has_guides", False)):
             try:
-                from core.decision.lineup_model_scorer import collect_live_match_context
+                from core.decision.lineup_model_scorer import build_live_score_kwargs
 
-                stage_plane_num = 1 if eval_stage == "early" else (2 if eval_stage == "mid" else 3)
-                mctx = collect_live_match_context(engine, stage_plane=stage_plane_num)
+                supply_ledger = extra_info.get("_ledger") if isinstance(extra_info, dict) else None
+                explicit_items = (
+                    bag_items_ctx
+                    if (isinstance(extra_info, dict) and "_ledger_bag_items" in extra_info and bag_items_ctx)
+                    else None
+                )
+                score_kwargs = build_live_score_kwargs(
+                    engine,
+                    ctx=ctx,
+                    ledger=supply_ledger,
+                    board_roles=field_units,
+                    bench_roles=bench_units,
+                    eval_stage=eval_stage,
+                    items=explicit_items,
+                )
                 if getattr(scorer, "has_guides", False) and hasattr(scorer, "get_guide_equipment_priorities"):
                     guide_equip_prio = scorer.get_guide_equipment_priorities(
                         owned_roles=list(field_units or ()) + list(bench_units or ()),
-                        stage_plane=mctx["stage_plane"],
-                        environment=mctx["environment"],
-                        strategies=mctx["strategies"],
-                        items=mctx["items"],
-                        main_bond=mctx["main_bond"],
+                        stage_plane=score_kwargs["stage_plane"],
+                        environment=score_kwargs["environment"],
+                        strategies=score_kwargs["strategies"],
+                        items=score_kwargs["items"],
+                        main_bond=score_kwargs["main_bond"] or "",
                         top_k=3,
                     )
                 if getattr(scorer, "is_available", False):
@@ -355,13 +368,7 @@ class SupplyRules:
                             board_roles=field_units or [],
                             bench_roles=bench_units or [],
                             candidate_roles=cand_names,
-                            stage_plane=mctx["stage_plane"],
-                            main_bond=mctx["main_bond"],
-                            support_bond=mctx["support_bond"],
-                            support_bonds=mctx["support_bonds"],
-                            environment=mctx["environment"],
-                            strategies=mctx["strategies"],
-                            items=mctx["items"],
+                            **score_kwargs,
                         )
             except Exception:
                 supply_role_bonuses = {}

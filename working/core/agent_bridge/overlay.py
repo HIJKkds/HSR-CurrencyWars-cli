@@ -37,6 +37,7 @@ from core.agent_bridge.overlay_feed import (
     read_file_feed_snapshot,
 )
 from core.agent_bridge.protocol import DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT
+from core.infra.game_window import find_game_client_rect
 
 # Win32 constants
 GWL_EXSTYLE = -20
@@ -60,56 +61,7 @@ HOTKEY_ID_CLICKTHROUGH = 0x4357  # 'CW'
 
 def _find_star_rail_client_rect() -> Optional[Tuple[int, int, int, int]]:
     """探测《崩坏：星穹铁道》窗口客户区屏幕坐标 (left, top, width, height)。"""
-    if sys.platform != "win32":
-        return None
-    try:
-        user32 = ctypes.windll.user32
-
-        class _RECT(ctypes.Structure):
-            _fields_ = [
-                ("left", ctypes.c_long),
-                ("top", ctypes.c_long),
-                ("right", ctypes.c_long),
-                ("bottom", ctypes.c_long),
-            ]
-
-        class _POINT(ctypes.Structure):
-            _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
-
-        found: List[Tuple[int, int, int, int]] = []
-        WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
-
-        def _cb(hwnd: int, _lparam: int) -> bool:
-            if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
-                return True
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length <= 0:
-                return True
-            buf = ctypes.create_unicode_buffer(length + 1)
-            user32.GetWindowTextW(hwnd, buf, length + 1)
-            title = buf.value
-            if not any(k in title for k in ("崩坏：星穹铁道", "崩坏: 星穹铁道", "Honkai: Star Rail")):
-                return True
-            cls_buf = ctypes.create_unicode_buffer(64)
-            user32.GetClassNameW(hwnd, cls_buf, 64)
-            if cls_buf.value != "UnityWndClass":
-                return True
-            rc = _RECT()
-            if not user32.GetClientRect(hwnd, ctypes.byref(rc)):
-                return True
-            w = int(rc.right - rc.left)
-            h = int(rc.bottom - rc.top)
-            if w < 300 or h < 200:
-                return True
-            pt = _POINT(0, 0)
-            user32.ClientToScreen(hwnd, ctypes.byref(pt))
-            found.append((int(pt.x), int(pt.y), w, h))
-            return False
-
-        user32.EnumWindows(WNDENUMPROC(_cb), 0)
-        return found[0] if found else None
-    except Exception:
-        return None
+    return find_game_client_rect(min_width=300, min_height=200)
 
 
 def _apply_win32_overlay_styles(
@@ -462,7 +414,7 @@ def run_overlay_app(
             outer.addLayout(header)
 
             # 2. Mini HUD bar
-            self.hud_bar = QLabel("等待连接本地守护进程 (127.0.0.1:18765) · Ctrl+Shift+T 切换穿透")
+            self.hud_bar = QLabel(f"等待连接本地守护进程 ({self._host}:{self._port}) · Ctrl+Shift+T 切换穿透")
             self.hud_bar.setStyleSheet(
                 "color: #94a3b8; background: rgba(255,255,255,0.045); "
                 "border: 1px solid rgba(255,255,255,0.08); border-radius: 7px; "

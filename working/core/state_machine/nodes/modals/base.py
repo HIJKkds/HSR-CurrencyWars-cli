@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Protocol, Sequence, Set, Tuple, ru
 
 from core.decision.equipment_engine import is_functional_item
 from core.infra.action import ActionExecutor
+from core.infra.geometry import get_anchor_pos
 from core.season.repository import get_data_repository
 from core.settings import GLOBAL_SETTINGS
 from core.state_machine.base import ActionResult
@@ -244,15 +245,18 @@ def find_modal_confirm_button(ctx: PerceptionContext) -> Optional[Dict[str, Any]
 
 
 def click_safe_exit(executor: ActionExecutor, ctx: PerceptionContext) -> bool:
-    """点击左下角安全空位退出特殊多选弹窗。"""
+    """点击左下角安全空位退出特殊多选弹窗（统一走 16:9 锚点黑边补偿）。"""
     cap_w, cap_h = get_ctx_resolution(ctx)
+    eff_w = int(cap_w or 1920)
+    eff_h = int(cap_h or 1080)
     rx, ry = getattr(GLOBAL_SETTINGS.ui, "bench_zone_sell_left", (0.0475, 0.85))
-    px = max(4, int(round(cap_w * float(rx))))
-    py = max(4, int(round(cap_h * float(ry))))
+    ax, ay = get_anchor_pos((float(rx), float(ry)), eff_w, eff_h)
+    px = max(4, int(ax))
+    py = max(4, int(ay))
     d = 16
     safe_target = {
         "center": (px, py),
-        "box": [max(0, px - d), max(0, py - d), min(cap_w, px + d), min(cap_h, py + d)],
+        "box": [max(0, px - d), max(0, py - d), min(eff_w, px + d), min(eff_h, py + d)],
     }
     return bool(click_target(executor, safe_target, ctx=ctx))
 

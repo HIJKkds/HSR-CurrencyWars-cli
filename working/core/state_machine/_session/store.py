@@ -20,6 +20,7 @@ import weakref
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+from core.infra.atomic_io import atomic_write_json
 from core.infra.config import get_data_dir
 from core.state_machine._session.alias_expander import (
     expand_environment_identifiers,
@@ -233,20 +234,8 @@ class MatchSessionStore:
                     return
                 self.session_dir.mkdir(parents=True, exist_ok=True)
                 self._dir_seen = True
-            tmp_path = self.session_dir / f"{self.STATE_FILENAME}.{os.getpid()}.{threading.get_ident()}.tmp"
-            serialized = json.dumps(state_snap, ensure_ascii=False, indent=2)
-            try:
-                with open(tmp_path, "w", encoding="utf-8") as fp:
-                    fp.write(serialized)
-                    fp.flush()
-                os.replace(tmp_path, self.state_file)
-                self._written_seq = max(self._written_seq, target_seq)
-            finally:
-                if tmp_path.exists():
-                    try:
-                        tmp_path.unlink()
-                    except OSError:
-                        pass
+            atomic_write_json(self.state_file, state_snap, indent=2)
+            self._written_seq = max(self._written_seq, target_seq)
 
     def _persist_state_locked(self) -> None:
         """同步原子落盘（兼容显式落盘调用）。"""

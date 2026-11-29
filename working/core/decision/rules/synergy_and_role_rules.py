@@ -699,8 +699,9 @@ class SynergyAndRoleRules:
                         bv = float(bias_val)
                     except (TypeError, ValueError):
                         continue
-                    if bv > 0.0:
-                        candidates_score[b_name] += bv / 30.0
+                    # 正负偏置统一按权重计入：负偏置同样压低候选羁绊，
+                    # 避免环境声明「避免某羁绊」在主羁绊推导时被静默丢弃
+                    candidates_score[b_name] += bv / 30.0
         rule_flags = (
             getattr(amr, "behavior_flags", None)
             if amr is not None and getattr(amr, "behavior_flags", None)

@@ -14,6 +14,11 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 import cv2
 import numpy as np
 
+try:
+    import xxhash as _xxhash  # type: ignore[import-not-found]
+except ImportError:
+    _xxhash = None
+
 from core.perception.metric_engine import DeepMetricEngine
 from core.perception._recognizer.card_structural_priors import (
     analyze_position_badge,
@@ -186,53 +191,80 @@ class SlotMetricMatcher:
             owner.arcface_classifier = None
 
     @staticmethod
+    def _format_arcface_candidates(
+        cands: Sequence[Dict[str, Any]],
+        cat_default: str,
+    ) -> List[Dict[str, Any]]:
+        formatted: List[Dict[str, Any]] = []
+        for rank, c in enumerate(cands or ()):
+            code = str(c.get("code") or "")
+            disp = str(c.get("name") or code)
+            c_cat = str(c.get("category") or cat_default)
+            is_special = bool(c.get("is_clickable_box", False)) or c_cat == "specials"
+            is_emp_head = c.get("empty_head_empty")
+            is_emp = code.lower() == "empty" or c_cat == "empty" or (rank == 0 and is_emp_head is True)
+            cal_prob = c.get("calibrated_prob")
+            p_val = float(c.get("softmax_prob", c.get("prob", 0.0)) or 0.0)
+            cal_sim = float(cal_prob) if cal_prob is not None else float(c.get("calibrated_sim", p_val) or 0.0)
+            margin_val = float(c.get("margin") if c.get("margin") is not None else 0.0)
+            cos_val = float(c.get("cos_top1", c.get("cos", 0.0)) or 0.0)
+            cos_gap = float(c.get("cos_gap", 0.0) or 0.0)
+            eff_cat = "specials" if is_special else (cat_default or c_cat)
+            entry: Dict[str, Any] = {
+                "name": "empty" if is_emp else code,
+                "canonical_name": "empty" if is_emp else disp,
+                "similarity": 0.0 if is_emp else round(cal_sim, 4),
+                "margin": round(margin_val, 4) if rank == 0 else 0.0,
+                "category": eff_cat,
+                "template_path": f"arcface:{code}",
+                "cos_top1": round(cos_val, 4),
+                "cos_gap": round(cos_gap, 4),
+                "arcface_prob": round(p_val, 4),
+                "softmax_prob": round(p_val, 4),
+                "is_clickable_box": is_special,
+                "backend": "arcface_onnx",
+            }
+            if cal_prob is not None:
+                entry["calibrated_prob"] = round(float(cal_prob), 4)
+            if c.get("decision") is not None:
+                entry["decision"] = str(c["decision"])
+            if c.get("empty_prob") is not None:
+                entry["empty_prob"] = float(c["empty_prob"])
+            if is_emp_head is not None:
+                entry["empty_head_empty"] = bool(is_emp_head)
+            formatted.append(entry)
+        return formatted
+
+    @classmethod
     def _query_arcface_batch(
+        cls,
         clf: Any,
         crops: Sequence[np.ndarray],
         slot_classes: Sequence[str],
         categories: Sequence[str],
         top_k: int = 3,
     ) -> List[List[Dict[str, Any]]]:
-        """按 YOLO 槽位类别分桶执行 ArcFace ONNX 批量推理，输出与 DeepMetricEngine 兼容的 Top-K 候选格式。"""
+        """全槽位单次 Batch Forward 执行 ArcFace ONNX 推理（缺失批接口时优雅退回分桶）。"""
         results: List[List[Dict[str, Any]]] = [[] for _ in range(len(crops))]
         if not crops or clf is None:
             return results
-        grouped: Dict[str, List[int]] = {}
-        for idx, sc in enumerate(slot_classes):
-            key = str(sc or "slot_bench")
-            grouped.setdefault(key, []).append(idx)
+        eff_slot_classes = [str(sc or "slot_bench") for sc in slot_classes]
+        if hasattr(clf, "classify_batch_mixed"):
+            raw_all = clf.classify_batch_mixed(crops, eff_slot_classes, top_k=top_k, min_prob=0.0)
+            for orig_i, cands in enumerate(raw_all):
+                cat_default = categories[orig_i] if orig_i < len(categories) else ""
+                results[orig_i] = cls._format_arcface_candidates(cands, cat_default)
+            return results
 
+        grouped: Dict[str, List[int]] = {}
+        for idx, sc in enumerate(eff_slot_classes):
+            grouped.setdefault(sc, []).append(idx)
         for sc, idxs in grouped.items():
             sub_crops = [crops[i] for i in idxs]
             raw_batch = clf.classify(sub_crops, slot_class=sc, top_k=top_k, min_prob=0.0)
             for orig_i, cands in zip(idxs, raw_batch):
                 cat_default = categories[orig_i] if orig_i < len(categories) else ""
-                formatted: List[Dict[str, Any]] = []
-                for rank, c in enumerate(cands or ()):
-                    code = str(c.get("code") or "")
-                    disp = str(c.get("name") or code)
-                    c_cat = str(c.get("category") or cat_default)
-                    is_emp = code.lower() == "empty" or c_cat == "empty"
-                    cal_sim = float(c.get("calibrated_sim", c.get("prob", 0.0)) or 0.0)
-                    p_val = float(c.get("prob", 0.0) or 0.0)
-                    margin_val = float(c.get("margin") if c.get("margin") is not None else 0.0)
-                    cos_val = float(c.get("cos", 0.0) or 0.0)
-                    cos_gap = float(c.get("cos_gap", 0.0) or 0.0)
-                    formatted.append(
-                        {
-                            "name": "empty" if is_emp else code,
-                            "canonical_name": "empty" if is_emp else disp,
-                            "similarity": 0.0 if is_emp else round(cal_sim, 4),
-                            "margin": round(margin_val, 4) if rank == 0 else 0.0,
-                            "category": cat_default or c_cat,
-                            "template_path": f"arcface:{code}",
-                            "cos_top1": round(cos_val, 4),
-                            "cos_gap": round(cos_gap, 4),
-                            "arcface_prob": round(p_val, 4),
-                            "backend": "arcface_onnx",
-                        }
-                    )
-                results[orig_i] = formatted
+                results[orig_i] = cls._format_arcface_candidates(cands, cat_default)
         return results
 
     @staticmethod
@@ -260,6 +292,54 @@ class SlotMetricMatcher:
                     color_score_weight=cfg_sig[4],
                 )
             owner._last_metric_cfg_sig = cfg_sig
+
+    @staticmethod
+    def _build_match_quality(
+        q_res: Sequence[Dict[str, Any]],
+        top: Dict[str, Any],
+        *,
+        sim: float,
+        is_empty_slot: bool,
+        has_metric_engine: bool,
+    ) -> Dict[str, Any]:
+        """构建商店卡匹配质量诊断对象 (cos_top1, cos_gap, backend, uncertain)。"""
+        raw_backend = str(top.get("backend") or "").strip()
+        is_arcface = raw_backend == "arcface_onnx" or ("cos_top1" in top and "arcface_prob" in top)
+        if is_arcface:
+            backend = raw_backend or "arcface_onnx"
+            cos_top1 = float(top.get("cos_top1", 0.0) or 0.0)
+            cos_gap = float(top.get("cos_gap", 0.0) or 0.0)
+            p_top1 = float(top.get("arcface_prob", sim) or 0.0)
+            dec = top.get("decision")
+            if dec in ("accept", "uncertain", "reject"):
+                uncertain = bool((not is_empty_slot) and (dec == "uncertain" or (dec != "reject" and cos_gap < 0.10)))
+            else:
+                uncertain = bool((not is_empty_slot) and ((cos_gap < 0.10) or (cos_top1 < 0.52) or (p_top1 < 0.85)))
+        else:
+            backend = raw_backend or ("deep_metric" if has_metric_engine else "unknown")
+            cos_top1 = float(top.get("cos_top1", top.get("raw_similarity", sim)) or 0.0)
+            if "cos_gap" in top and top.get("cos_gap") is not None:
+                cos_gap = float(top.get("cos_gap") or 0.0)
+            else:
+                top1_canon = str(top.get("canonical_name") or top.get("name") or "")
+                cos_top2: Optional[float] = None
+                for cand in q_res[1:]:
+                    cand_canon = str(cand.get("canonical_name") or cand.get("name") or "")
+                    if cand_canon != top1_canon:
+                        cos_top2 = float(cand.get("cos_top1", cand.get("raw_similarity", cand.get("similarity", 0.0))) or 0.0)
+                        break
+                if cos_top2 is not None:
+                    cos_gap = max(0.0, cos_top1 - cos_top2)
+                else:
+                    cos_gap = max(0.0, float(top.get("margin", 0.0) or 0.0))
+            uncertain = bool((not is_empty_slot) and ((cos_gap < 0.08) or (cos_top1 < 0.72) or (sim < 0.75)))
+
+        return {
+            "cos_top1": round(float(cos_top1), 4),
+            "cos_gap": round(float(cos_gap), 4),
+            "backend": backend,
+            "uncertain": uncertain,
+        }
 
     @staticmethod
     def make_match_dict(
@@ -460,6 +540,9 @@ class SlotMetricMatcher:
                 top_name,
                 similarity=float(top.get("similarity", 0.0) or 0.0),
                 margin=float(top.get("margin", 0.0) or 0.0),
+                cos_gap=top.get("cos_gap"),
+                prob=top.get("arcface_prob", top.get("softmax_prob")),
+                backend=top.get("backend"),
                 empty=False,
             )
         except Exception:
@@ -497,6 +580,25 @@ class SlotMetricMatcher:
         t_in = cv2.resize(inner, (12, 12), interpolation=cv2.INTER_AREA).astype(np.int16)
         t_bot = cv2.resize(bot, (12, 4), interpolation=cv2.INTER_AREA).astype(np.int16)
         return t_in, t_bot
+
+    @staticmethod
+    def _assemble_metric_results(
+        n_slots: int,
+        memo_hits: Dict[int, List[Dict[str, Any]]],
+        new_metric_results: List[List[Dict[str, Any]]],
+    ) -> List[Optional[List[Dict[str, Any]]]]:
+        """将缓存命中与新一轮查询结果按槽位顺序安全拼接。
+
+        查询结果不足时以 None 降级 (而非抛出 StopIteration)，下游以 `if q_res` 跳过。
+        """
+        out: List[Optional[List[Dict[str, Any]]]] = []
+        q_res_iter = iter(new_metric_results)
+        for i in range(n_slots):
+            if i in memo_hits:
+                out.append(memo_hits[i])
+            else:
+                out.append(next(q_res_iter, None))
+        return out
 
     @classmethod
     def run_metric_stage(
@@ -609,7 +711,10 @@ class SlotMetricMatcher:
                     ch, cw = crop.shape[:2]
                     dim_key = (ch << 16) | (cw & 0xFFFF)
                     sampled = np.ascontiguousarray(crop[::4, ::4])
-                    digest = hashlib.blake2b(memoryview(sampled), digest_size=8).digest()
+                    if _xxhash is not None:
+                        digest = _xxhash.xxh64(memoryview(sampled)).digest()
+                    else:
+                        digest = hashlib.blake2b(memoryview(sampled), digest_size=8).digest()
                     memo_key = (cat, dim_key, fuse_color, color_weight, digest)
                     if memo_key in memo:
                         memo.move_to_end(memo_key)
@@ -617,14 +722,14 @@ class SlotMetricMatcher:
                         memo_hits[i] = memo[memo_key]
                         continue
 
-                    # 2. 抗 YOLO ±3px 框抖动的空间格缩略图缓存（内框 + 底部星标带双 MAD < 5.5 即命中）
+                    # 2. 抗 YOLO ±3px 框抖动的空间格缩略图缓存（内框 + 底部星标带双 MAD < 2.5 即命中）
                     cx_i, cy_i = det_i.get("center", (0, 0))
                     gkey = (cat, int(cx_i) // 44, int(cy_i) // 44, fuse_color, color_weight)
                     t_in, t_bot = cls._compute_jitter_thumbs(crop)
                     prev_g = gmemo.get(gkey)
                     if prev_g is not None:
                         p_in, p_bot, p_res, p_mkey = prev_g
-                        if float(np.abs(t_in - p_in).mean()) < 5.5 and float(np.abs(t_bot - p_bot).mean()) < 5.5:
+                        if float(np.abs(t_in - p_in).mean()) < 2.5 and float(np.abs(t_bot - p_bot).mean()) < 2.5:
                             gmemo.move_to_end(gkey)
                             slot_memo_keys.append(p_mkey)
                             memo_hits[i] = p_res
@@ -646,20 +751,33 @@ class SlotMetricMatcher:
                             pass
 
             new_metric_results: List[List[Dict[str, Any]]] = []
+            prefetched_var_results: Optional[List[List[Dict[str, Any]]]] = None
             if crops_to_query:
                 if arcface_clf is not None:
-                    # 优先走 L2 闭集高精度 ArcFace ONNX（10ms CPU / 2.4ms CUDA），自带 OOD 余弦门禁
+                    # 全槽位单次 Batch Forward (含 ITEM 长宽比变体打包进同一次推理, 消除多轮 ORT 往返)
                     try:
-                        new_metric_results = cls._query_arcface_batch(
-                            arcface_clf,
-                            crops_to_query,
-                            slot_classes_to_query,
-                            cats_to_query,
-                            top_k=3,
-                        )
+                        if extra_var_crops and hasattr(arcface_clf, "classify_batch_mixed"):
+                            packed_crops = list(crops_to_query) + list(extra_var_crops)
+                            packed_slots = list(slot_classes_to_query) + ["slot_item"] * len(extra_var_crops)
+                            packed_cats = list(cats_to_query) + ["items"] * len(extra_var_crops)
+                            packed_res = cls._query_arcface_batch(
+                                arcface_clf, packed_crops, packed_slots, packed_cats, top_k=3
+                            )
+                            n_main = len(crops_to_query)
+                            new_metric_results = packed_res[:n_main]
+                            prefetched_var_results = packed_res[n_main:]
+                        else:
+                            new_metric_results = cls._query_arcface_batch(
+                                arcface_clf,
+                                crops_to_query,
+                                slot_classes_to_query,
+                                cats_to_query,
+                                top_k=3,
+                            )
                     except Exception as exc:
                         logger.warning("ArcFace 批量推理异常，自动回退 DeepMetricEngine: %s", exc)
                         new_metric_results = []
+                        prefetched_var_results = None
 
                     # 对 ArcFace 报低置信/OOD 的极少数非闭集槽位（如闭集外稀有装备），自动用 DeepMetricEngine 二次复核
                     if new_metric_results and has_metric_engine:
@@ -675,6 +793,9 @@ class SlotMetricMatcher:
                             # 装备槽可能存在新/稀有图鉴外图标，低 cos 时回退检索兜底；
                             # 非空棋盘/备战席槽（已过 _is_fast_empty_board_slot）若被闭集 ArcFace 判 empty 或低 cos（如新增奇遇伙伴召唤物 syt.png），
                             # 自动回退 DeepMetricEngine 检索新增模板，无需重训闭集模型
+                            is_sp0 = bool(top0.get("is_clickable_box", False)) or str(top0.get("category") or "") == "specials"
+                            if is_sp0 and cos0 >= 0.46:
+                                continue
                             if sc_q in ITEM_SLOT_CLASSES and (cos0 < 0.50 or p0 < 0.85):
                                 fb_idxs.append(qi)
                             elif sc_q in _BOARD_SLOT_CLASSES and (top0.get("name") == "empty" or cos0 < 0.50):
@@ -783,7 +904,9 @@ class SlotMetricMatcher:
                 # 归一化到正方形窗口后同一装备可达 0.90+，从而杜绝「真装备 -> empty(0.0分)」。
                 if extra_var_crops:
                     var_results: List[List[Dict[str, Any]]] = []
-                    if arcface_clf is not None:
+                    if prefetched_var_results is not None:
+                        var_results = prefetched_var_results
+                    elif arcface_clf is not None:
                         try:
                             var_results = cls._query_arcface_batch(
                                 arcface_clf,
@@ -850,18 +973,11 @@ class SlotMetricMatcher:
                     while len(gmemo) > 256:
                         gmemo.popitem(last=False)
 
-            metric_results: List[List[Dict[str, Any]]] = []
-            q_res_iter = iter(new_metric_results)
-            for i in range(len(slot_crops)):
-                if i in memo_hits:
-                    metric_results.append(memo_hits[i])
-                else:
-                    metric_results.append(next(q_res_iter))
+            metric_results = cls._assemble_metric_results(len(slot_crops), memo_hits, new_metric_results)
 
             for slot_i, (orig_idx, q_res) in enumerate(zip(slot_indices, metric_results)):
                 det = detections[orig_idx]
                 cname = det.get("class_name", "")
-                min_valid_sim = 0.40 if cname in SHOP_CARD_CLASSES else 0.42
 
                 if q_res:
                     top = q_res[0]
@@ -871,14 +987,18 @@ class SlotMetricMatcher:
                     cat = top.get("category", "")
                     tmpl_path = top.get("template_path", "")
 
-                    # L1 结构先验（站位/费用）重排 + L3 跨帧迟滞锁（仅场上/备战席常规角色；武装箱等可点击特殊物品跳过角色结构重排）
+                    # L1 结构先验（站位/费用）重排 + L3 跨帧迟滞锁（仅场上/备战席常规角色；specials 闭集或武装箱等可点击特殊物品跳过角色结构重排）
                     clickable_set = GLOBAL_SETTINGS.equipment.clickable_special_items
                     is_clickable_box = (
-                        str(raw_name).strip() in clickable_set
+                        bool(top.get("is_clickable_box", False))
+                        or str(cat).strip().lower() == "specials"
+                        or str(raw_name).strip() in clickable_set
                         or str(raw_name).strip().lower() in clickable_set
                         or str(canon_name).strip() in clickable_set
                         or str(canon_name).strip().lower() in clickable_set
                     )
+                    if is_clickable_box:
+                        det["is_clickable_box"] = True
                     if cname in _BOARD_SLOT_CLASSES and not is_clickable_box:
                         try:
                             struct_cache_key = slot_memo_keys[slot_i] if slot_i < len(slot_memo_keys) else None
@@ -922,15 +1042,32 @@ class SlotMetricMatcher:
                     det["raw_label"] = raw_name
                     det["similarity"] = round(sim, 4)
                     det["category"] = cat
+                    if top.get("cos_top1") is not None:
+                        det["cos_top1"] = float(top["cos_top1"])
+                    if top.get("cos_gap") is not None:
+                        det["cos_gap"] = float(top["cos_gap"])
+                    if top.get("softmax_prob") is not None:
+                        det["softmax_prob"] = float(top["softmax_prob"])
+                    if top.get("calibrated_prob") is not None:
+                        det["calibrated_prob"] = float(top["calibrated_prob"])
+                    if top.get("decision") is not None:
+                        det["decision"] = str(top["decision"])
+
+                    top_backend = str(top.get("backend") or "").strip().lower()
+                    is_arcface_top = top_backend == "arcface_onnx" or ("cos_top1" in top and "arcface_prob" in top)
+                    # BUG-METRIC-02: 按 backend 拆分门限 (DeepMetric 独立余弦门限 0.35; ArcFace 走 cos_top1/cos_gap/decision/空槽头)
+                    min_valid_sim = (0.40 if cname in SHOP_CARD_CLASSES else 0.42) if is_arcface_top else 0.35
+                    name_is_empty = (
+                        "empty" in raw_name.lower()
+                        or "empty" in canon_name.lower()
+                        or "空" in raw_name
+                        or "空" in canon_name
+                    )
+                    empty_head_flag = top.get("empty_head_empty")
+                    is_arcface_reject = is_arcface_top and (str(top.get("decision") or "") == "reject")
 
                     if cname in ITEM_SLOT_CLASSES:
                         # 补给/装备槽位：low-sim 不再等于空槽；只有视觉确认为空槽才判 empty
-                        name_is_empty = (
-                            "empty" in raw_name.lower()
-                            or "empty" in canon_name.lower()
-                            or "空" in raw_name
-                            or "空" in canon_name
-                        )
                         looks_empty = False
                         try:
                             looks_empty = is_visually_empty_item_crop(
@@ -938,21 +1075,48 @@ class SlotMetricMatcher:
                             )
                         except Exception:
                             looks_empty = False
-                        is_empty_slot = bool(name_is_empty) or looks_empty or sim < _ITEM_EMPTY_SIM_FLOOR
-                        if (not is_empty_slot) and sim < min_valid_sim:
-                            det["low_confidence"] = True
+                        if is_arcface_top:
+                            is_empty_slot = bool(empty_head_flag is True) or bool(name_is_empty) or looks_empty or sim < _ITEM_EMPTY_SIM_FLOOR
+                            if (not is_empty_slot) and (is_arcface_reject or float(top.get("cos_top1", 1.0)) < 0.42):
+                                det["low_confidence"] = True
+                        else:
+                            is_empty_slot = bool(name_is_empty) or looks_empty or sim < _ITEM_EMPTY_SIM_FLOOR
+                            if (not is_empty_slot) and sim < 0.42:
+                                det["low_confidence"] = True
                     else:
-                        is_empty_slot = (
-                            "empty" in raw_name.lower()
-                            or "empty" in canon_name.lower()
-                            or "空" in raw_name
-                            or "空" in canon_name
-                            or sim < min_valid_sim
+                        if is_arcface_top:
+                            if empty_head_flag is not None:
+                                is_empty_slot = bool(empty_head_flag) or bool(name_is_empty)
+                            elif top.get("decision") is not None:
+                                is_empty_slot = bool(name_is_empty)
+                            else:
+                                is_empty_slot = bool(name_is_empty) or sim < min_valid_sim
+                        else:
+                            is_empty_slot = bool(name_is_empty) or sim < min_valid_sim
+                    match_quality: Optional[Dict[str, Any]] = None
+                    if cname in SHOP_CARD_CLASSES:
+                        match_quality = cls._build_match_quality(
+                            q_res,
+                            top,
+                            sim=sim,
+                            is_empty_slot=bool(is_empty_slot),
+                            has_metric_engine=bool(has_metric_engine),
                         )
+                        det["match_quality"] = match_quality
+
                     if is_empty_slot:
                         det["is_empty"] = True
                         det["name"] = "empty"
                         det["match"] = cls.make_match_dict("empty", "empty", "empty", sim, cat, True, tmpl_path)
+                        if match_quality is not None:
+                            det["match"]["match_quality"] = dict(match_quality)
+                    elif is_arcface_reject:
+                        det["is_empty"] = False
+                        det["name"] = "unknown"
+                        det["low_confidence"] = True
+                        det["match"] = cls.make_match_dict("unknown", "unknown", "unknown", sim, cat, False, tmpl_path)
+                        if match_quality is not None:
+                            det["match"]["match_quality"] = dict(match_quality)
                     else:
                         det["is_empty"] = False
                         resolver = (
@@ -977,14 +1141,12 @@ class SlotMetricMatcher:
                         elif str(raw_name).strip().lower() == "syt" or str(canon_name).strip().lower() == "syt":
                             friendly_name = "三月兔"
                         margin = float(top.get("margin", 1.0))
-                        # 商店卡牌底部名牌 OCR 联合校验：当特征匹配置信度一般或 Top1/Top2 差距较窄时，
-                        # 读取底部名牌文本与赛季角色表精准核对（仅命中真实角色名时生效，绝不误放行未知弹窗卡）
-                        # 商店卡放宽 OCR 联合核验触发面（sim<0.96 或 margin<0.15 均核验），
-                        # 底部名牌 OCR 结果按裁切内容摘要缓存，静止卡零重复推理，商店卡极少误买
+                        # 商店卡牌底部名牌 OCR 联合校验：由 SlotOcrPipeline.should_verify_shop_nameplate
+                        # 基于 match_quality (uncertain / cos_gap 偏低区间) 精准门控，避免对高置信卡触发无效 OCR
                         if (
                             cname in SHOP_CARD_CLASSES
                             and getattr(owner, "ocr_engine", None) is not None
-                            and (sim < 0.96 or margin < 0.15)
+                            and SlotOcrPipeline.should_verify_shop_nameplate(match_quality, sim=sim, margin=margin)
                         ):
                             ocr_char, ocr_conf = cls._verify_shop_nameplate_with_ocr(
                                 owner, frame, det.get("box"), season_mgr
@@ -1006,6 +1168,8 @@ class SlotMetricMatcher:
 
                         det["name"] = friendly_name
                         det["match"] = cls.make_match_dict(friendly_name, canon_name, friendly_name, sim, cat, False, tmpl_path)
+                        if match_quality is not None:
+                            det["match"]["match_quality"] = dict(match_quality)
                         # 对场上/备战席非空常规角色自动执行去背景 1~4 星透明模板识别（武装箱等可点击特殊物品跳过）
                         if cname in ("slot_front", "slot_bench") and not is_clickable_box and det.get("box"):
                             try:
@@ -1042,6 +1206,15 @@ class SlotMetricMatcher:
                     det["is_empty"] = True
                     det["name"] = "empty"
                     det["match"] = cls.make_match_dict("empty", "empty", "empty", 0.0, "", True, "")
+                    if cname in SHOP_CARD_CLASSES:
+                        mq_empty = {
+                            "cos_top1": 0.0,
+                            "cos_gap": 0.0,
+                            "backend": "arcface_onnx" if arcface_clf is not None else ("deep_metric" if has_metric_engine else "none"),
+                            "uncertain": False,
+                        }
+                        det["match_quality"] = mq_empty
+                        det["match"]["match_quality"] = dict(mq_empty)
 
         if not metric_applied:
             unprocessed_slot_indices = [
@@ -1056,6 +1229,10 @@ class SlotMetricMatcher:
                 det["name"] = "empty"
                 det["similarity"] = 0.0
                 det["match"] = cls.make_match_dict("empty", "empty", "empty", 0.0, "", True, "")
+                if det.get("class_name") in SHOP_CARD_CLASSES:
+                    mq_unavail = {"cos_top1": 0.0, "cos_gap": 0.0, "backend": "none", "uncertain": False}
+                    det["match_quality"] = mq_unavail
+                    det["match"]["match_quality"] = dict(mq_unavail)
             if getattr(owner, "metric_engine", None) is None or not run_metric or unprocessed_slot_indices:
                 extra_updates["metric_unavailable"] = True
 
@@ -1085,63 +1262,8 @@ class SlotMetricMatcher:
         box: Optional[Sequence[float]],
         season_mgr: Any,
     ) -> Tuple[Optional[str], float]:
-        """对商店角色卡底部名牌区执行轻量 OCR，严格匹配当季已知角色名。"""
-        if frame is None or frame.size == 0 or not box or len(box) < 4:
-            return None, 0.0
-        x1, y1, x2, y2 = [float(v) for v in box[:4]]
-        bw, bh = x2 - x1, y2 - y1
-        if bw < 48 or bh < 48:
-            return None, 0.0
-        name_box = [
-            x1 + bw * 0.03,
-            y1 + bh * 0.72,
-            x2 - bw * 0.03,
-            y2,
-        ]
-        try:
-            raw_res = SlotOcrPipeline.ocr_roi_cached(owner, frame, name_box, mode="text")
-        except Exception:
-            return None, 0.0
-        if not isinstance(raw_res, (tuple, list)) or len(raw_res) < 2:
-            return None, 0.0
-        raw_txt = str(raw_res[0] or "").strip()
-        ocr_conf = float(raw_res[1] or 0.0)
-        if not raw_txt or ocr_conf < 0.55:
-            return None, 0.0
-
-        cleaned = _RE_NAMEPLATE_CLEAN.sub("", raw_txt)
-        if len(cleaned) < 2:
-            return None, 0.0
-
-        chars_obj = getattr(season_mgr, "characters", None) or {}
-        char_names: List[str] = []
-        if isinstance(chars_obj, dict):
-            char_names = [str(k).strip() for k in chars_obj.keys() if str(k).strip()]
-        elif isinstance(chars_obj, list):
-            char_names = [str(c.get("name") or "").strip() for c in chars_obj if isinstance(c, dict) and c.get("name")]
-        if not char_names:
-            return None, 0.0
-
-        # 按角色名长度降序精确包含匹配（优先匹配「丹恒·饮月」「姬子·启行」「星神★阿哈」等长名）
-        best_match: Optional[str] = None
-        for cname in sorted(char_names, key=len, reverse=True):
-            norm_c = _RE_NAMEPLATE_CLEAN.sub("", cname)
-            if len(norm_c) >= 2 and norm_c in cleaned:
-                best_match = cname
-                break
-        if best_match is None:
-            resolved = season_mgr.resolve_character_name(raw_txt)
-            if resolved and resolved in char_names:
-                best_match = resolved
-        if best_match is None and ocr_conf >= 0.65:
-            for cname in sorted(char_names, key=len, reverse=True):
-                norm_c = _RE_NAMEPLATE_CLEAN.sub("", cname)
-                if len(norm_c) >= 3 and abs(len(cleaned) - len(norm_c)) <= 1:
-                    overlap = sum(1 for ch in norm_c if ch in cleaned)
-                    if overlap >= len(norm_c) - 1:
-                        best_match = cname
-                        break
-        return best_match, ocr_conf
+        """兼容委托至 SlotOcrPipeline.verify_shop_nameplate_with_ocr。"""
+        return SlotOcrPipeline.verify_shop_nameplate_with_ocr(owner, frame, box, season_mgr)
 
     @staticmethod
     def estimate_star_from_roi(frame: np.ndarray, box: Sequence[float]) -> Dict[int, float]:

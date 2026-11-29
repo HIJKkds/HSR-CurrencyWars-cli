@@ -611,33 +611,28 @@ def load_character_structure_map(force: bool = False) -> Dict[str, Dict[str, Any
                 al = str(alias or "").strip()
                 if al and al not in table:
                     table[al] = entry
-    alias_map = _load_json_first(("character_alias.json",))
-    if isinstance(alias_map, dict):
-        for key, val in alias_map.items():
-            k = str(key or "").strip()
-            v = str(val or "").strip()
-            if k and v and v in table and k not in table:
-                table[k] = table[v]
     if table:
         with _PRIOR_LOCK:
             _PRIOR_CACHE["by_name"] = table
-            _PRIOR_CACHE["alias"] = alias_map if isinstance(alias_map, dict) else {}
     return table
 
 
 def resolve_structure(candidate_name: str) -> Tuple[Optional[int], Optional[str]]:
-    """按候选名（图库标签或中文名）解析 (cost, position)。"""
+    """按候选名（图库标签或中文名）解析 (cost, position)，别名经 SeasonAssetManager.resolve_alias 归一。"""
     name = str(candidate_name or "").strip()
     if not name:
         return None, None
     table = load_character_structure_map()
     entry = table.get(name)
     if entry is None:
-        with _PRIOR_LOCK:
-            alias_map = _PRIOR_CACHE.get("alias") or {}
-        mapped = str(alias_map.get(name) or "").strip()
-        if mapped:
-            entry = table.get(mapped)
+        try:
+            from core.season.manager import resolve_alias
+
+            mapped = resolve_alias(name, kind="character")
+            if mapped:
+                entry = table.get(mapped)
+        except Exception:
+            pass
     if not isinstance(entry, dict):
         return None, None
     cost = entry.get("cost")

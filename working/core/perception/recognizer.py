@@ -107,6 +107,8 @@ class LiveGameRecognizer:
         self.enable_metric = bool(enable_metric)
         self.enable_ocr = bool(enable_ocr)
         self.enable_sub_recognition = bool(enable_sub_recognition)
+        self.warmup = bool(warmup)
+        self._warmed_up: bool = False
         self.save_session_default = bool(save_session)
         self.write_preview_default: bool = False
 
@@ -170,6 +172,8 @@ class LiveGameRecognizer:
         self._init_metric_engine()
         self._init_ocr_engine()
         self._init_capture()
+        if self.warmup:
+            self.warmup_engines(runs=2)
 
     def _get_cache_lock(self) -> threading.RLock:
         """懒加载缓存互斥锁，兼容测试中通过 __new__ 跳过 __init__ 构造的实例"""
@@ -252,6 +256,59 @@ class LiveGameRecognizer:
 
     def _init_capture(self) -> None:
         YoloRuntime.init_capture(self)
+
+    def warmup_engines(self, runs: int = 2) -> Dict[str, int]:
+        """执行全零张量预热 (默认 2 次)，消除 ORT / CUDA / DirectML 首帧抖动。"""
+        n_runs = max(1, int(runs))
+        counts: Dict[str, int] = {"yolo": 0, "arcface": 0, "empty_head": 0, "metric": 0}
+        yolo = getattr(self, "yolo_model", None)
+        if yolo is not None:
+            detect_fn = getattr(yolo, "detect_boxes", None)
+            if callable(detect_fn):
+                dummy_frame = np.zeros((360, 640, 3), dtype=np.uint8)
+                for _ in range(n_runs):
+                    try:
+                        list(detect_fn(dummy_frame, conf_thresh=self.conf_thresh, btn_battle_conf=self.btn_battle_conf, iou_thresh=self.iou_thresh, imgsz=getattr(self, "yolo_imgsz", None)))
+                        counts["yolo"] += 1
+                    except Exception:
+                        break
+
+        arc = getattr(self, "arcface_classifier", None)
+        if arc is not None:
+            sz = int(getattr(arc, "size", 192) or 192)
+            dummy_crop = np.zeros((sz, sz, 3), dtype=np.uint8)
+            for _ in range(n_runs):
+                try:
+                    if hasattr(arc, "_run_sess"):
+                        arc._run_sess(np.zeros((1, 3, sz, sz), dtype=np.float32))
+                    elif hasattr(arc, "forward"):
+                        arc.forward([dummy_crop])
+                    counts["arcface"] += 1
+                except Exception:
+                    break
+            if getattr(arc, "empty_sess", None) is not None and hasattr(arc, "predict_empty_probs"):
+                e_sz = int(getattr(arc, "empty_size", 64) or 64)
+                dummy_e = np.zeros((e_sz, e_sz, 3), dtype=np.uint8)
+                for _ in range(n_runs):
+                    try:
+                        arc.predict_empty_probs([dummy_e])
+                        counts["empty_head"] += 1
+                    except Exception:
+                        break
+
+        me = getattr(self, "metric_engine", None)
+        if me is not None and hasattr(me, "_forward_batch"):
+            in_sz = getattr(me, "input_size", (224, 224)) or (224, 224)
+            mw, mh = int(in_sz[0]), int(in_sz[1])
+            dummy_m = np.zeros((1, 3, mh, mw), dtype=np.float32)
+            for _ in range(n_runs):
+                try:
+                    me._forward_batch(dummy_m)
+                    counts["metric"] += 1
+                except Exception:
+                    break
+        self._warmed_up = True
+        return counts
 
     def _inference_ctx(self):
         return YoloRuntime.inference_ctx()

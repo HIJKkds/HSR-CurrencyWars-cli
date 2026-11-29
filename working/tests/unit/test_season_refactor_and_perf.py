@@ -42,7 +42,8 @@ class TestSimulatedClickFix(unittest.TestCase):
         exe = ActionExecutor(dry_run=False, default_mode=ClickMode.PHYSICAL, use_clip_cursor=False)
         with mock.patch.object(ActionExecutor, "_send_inputs", return_value=1), \
              mock.patch.object(ActionExecutor, "check_kill_switch"), \
-             mock.patch.object(ActionExecutor, "get_game_hwnd", return_value=None), \
+             mock.patch.object(ActionExecutor, "get_game_hwnd", return_value=12345), \
+             mock.patch.object(ActionExecutor, "ensure_foreground_focus", return_value=True), \
              mock.patch.object(ActionExecutor, "park_cursor_safely") as mock_park, \
              mock.patch("time.sleep"):
             exe.click(500, 500)

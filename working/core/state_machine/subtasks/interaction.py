@@ -8,7 +8,7 @@ import logging
 import math
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.infra.action import ActionExecutor
 from core.settings import GLOBAL_SETTINGS
@@ -238,27 +238,161 @@ def is_same_button(
     return False
 
 
+def _resolve_roi_bounds(
+    box_or_pt: Any,
+    frame_w: int,
+    frame_h: int,
+    patch_radius: int = 32,
+) -> Optional[Tuple[int, int, int, int]]:
+    if box_or_pt is None or frame_w <= 0 or frame_h <= 0:
+        return None
+    if isinstance(box_or_pt, dict):
+        target = box_or_pt.get("box") or box_or_pt.get("center")
+    else:
+        target = box_or_pt
+    if not isinstance(target, (list, tuple)):
+        return None
+    try:
+        if len(target) >= 4:
+            x1, y1, x2, y2 = (int(round(float(v))) for v in target[:4])
+        elif len(target) >= 2:
+            cx, cy = int(round(float(target[0]))), int(round(float(target[1])))
+            r = max(8, int(patch_radius))
+            x1, y1, x2, y2 = cx - r, cy - r, cx + r, cy + r
+        else:
+            return None
+    except (TypeError, ValueError):
+        return None
+    x1 = max(0, min(frame_w - 1, x1))
+    y1 = max(0, min(frame_h - 1, y1))
+    x2 = max(x1 + 1, min(frame_w, x2))
+    y2 = max(y1 + 1, min(frame_h, y2))
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return x1, y1, x2, y2
+
+
+def verify_local_slot_roi_changed(
+    pre_frame: Any,
+    post_frame: Any,
+    src_box_or_pt: Any,
+    dst_box_or_pt: Any = None,
+    *,
+    mad_threshold: float = 2.0,
+    patch_radius: int = 32,
+) -> bool:
+    """轻量局部像素回读：检查源槽/目标槽局部区域在拖拽后是否发生可见变化。"""
+    if pre_frame is None or post_frame is None:
+        return True
+    try:
+        import numpy as np
+
+        pre_arr = np.asarray(pre_frame)
+        post_arr = np.asarray(post_frame)
+    except Exception:
+        return True
+    if pre_arr.size == 0 or post_arr.size == 0 or pre_arr.shape != post_arr.shape:
+        return True
+    if not bool(np.any(pre_arr)) and not bool(np.any(post_arr)):
+        return True
+    fh, fw = int(pre_arr.shape[0]), int(pre_arr.shape[1])
+    checked = False
+    for target in (src_box_or_pt, dst_box_or_pt):
+        bounds = _resolve_roi_bounds(target, fw, fh, patch_radius=patch_radius)
+        if bounds is None:
+            continue
+        x1, y1, x2, y2 = bounds
+        pre_crop = pre_arr[y1:y2, x1:x2].astype(np.float32)
+        post_crop = post_arr[y1:y2, x1:x2].astype(np.float32)
+        if pre_crop.size == 0:
+            continue
+        checked = True
+        mad = float(np.mean(np.abs(pre_crop - post_crop)))
+        if mad >= float(mad_threshold):
+            return True
+    return not checked
+
+
 def drag_safe(
     executor: Optional[ActionExecutor],
     from_pt: Any,
     to_pt: Any,
     cap_w: Optional[int] = None,
     cap_h: Optional[int] = None,
+    *,
+    verify_fn: Optional[Callable[[], bool]] = None,
+    verify_delay_s: float = 0.0,
+    result_out: Optional[Dict[str, Any]] = None,
 ) -> bool:
-    """带起止坐标校验的安全拖拽包装函数"""
+    """带起止坐标校验与可选落点回读校验的安全拖拽包装函数"""
+    def _set_result(ok_val: bool, reason_val: str = "") -> None:
+        if isinstance(result_out, dict):
+            result_out["ok"] = bool(ok_val)
+            result_out["reason"] = str(reason_val or "")
+
     if not executor or not _is_valid_center(from_pt, cap_w=cap_w, cap_h=cap_h) or not _is_valid_center(to_pt, cap_w=cap_w, cap_h=cap_h):
+        _set_result(False, "invalid_drag_coords")
         return False
     sx, sy = int(from_pt[0]), int(from_pt[1])
     ex, ey = int(to_pt[0]), int(to_pt[1])
-    if hasattr(executor, "drag"):
+    if not hasattr(executor, "drag"):
+        _set_result(False, "executor_no_drag")
+        return False
+
+    try:
+        res = executor.drag(sx, sy, ex, ey, cap_w=cap_w, cap_h=cap_h)
+    except TypeError:
+        res = executor.drag(sx, sy, ex, ey)
+
+    if isinstance(res, dict) and res.get("skipped"):
+        _set_result(False, str(res.get("reason") or "drag_skipped"))
+        return False
+    drag_ok = True if res is None else bool(res)
+    if not drag_ok:
+        _set_result(False, str(res.get("reason") if isinstance(res, dict) else "") or "drag_failed")
+        return False
+
+    is_dry = bool(getattr(executor, "dry_run", False))
+    if not is_dry and verify_fn is not None:
+        if verify_delay_s > 0.0:
+            time.sleep(float(verify_delay_s))
         try:
-            res = executor.drag(sx, sy, ex, ey, cap_w=cap_w, cap_h=cap_h)
-        except TypeError:
-            res = executor.drag(sx, sy, ex, ey)
-        if isinstance(res, dict) and res.get("skipped"):
+            landed = bool(verify_fn())
+        except Exception as exc:
+            logger.warning("拖拽落点回读异常，按未落地处理: %s", exc)
+            landed = False
+        if not landed:
+            logger.warning("检测到拖拽未落地（源/目标槽位未发生预期迁移），拒绝提交脏台账: (%d,%d)->(%d,%d)", sx, sy, ex, ey)
+            _set_result(False, "drag_no_drop")
             return False
-        return True if res is None else bool(res)
-    return False
+
+    _set_result(True, "")
+    return True
+
+
+def drag_with_readback(
+    executor: Optional[ActionExecutor],
+    from_pt: Any,
+    to_pt: Any,
+    cap_w: Optional[int] = None,
+    cap_h: Optional[int] = None,
+    *,
+    verify_fn: Optional[Callable[[], bool]] = None,
+    verify_delay_s: float = 0.0,
+) -> Dict[str, Any]:
+    """执行安全拖拽并返回结构化回执 ``{"ok": bool, "reason": str}``。"""
+    meta: Dict[str, Any] = {"ok": False, "reason": ""}
+    ok = drag_safe(
+        executor,
+        from_pt,
+        to_pt,
+        cap_w=cap_w,
+        cap_h=cap_h,
+        verify_fn=verify_fn,
+        verify_delay_s=verify_delay_s,
+        result_out=meta,
+    )
+    return {"ok": bool(ok), "reason": str(meta.get("reason") or ("" if ok else "drag_failed"))}
 
 
 __all__ = [
@@ -269,5 +403,7 @@ __all__ = [
     "_click_card_and_confirm",
     "card_left_axis",
     "is_same_button",
+    "verify_local_slot_roi_changed",
     "drag_safe",
+    "drag_with_readback",
 ]

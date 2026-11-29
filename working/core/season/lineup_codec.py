@@ -39,7 +39,9 @@ def _resolve_character_alias(raw_name: str, season_mgr: Any) -> str:
         return ""
     if season_mgr is not None:
         try:
-            resolved = season_mgr.resolve_character_name(clean)
+            from core.season.manager import resolve_alias
+
+            resolved = resolve_alias(clean, kind="character", season_mgr=season_mgr)
             if resolved:
                 return str(resolved).strip()
         except Exception:
@@ -53,7 +55,9 @@ def _resolve_equipment_alias(raw_name: str, season_mgr: Any) -> str:
         return ""
     if season_mgr is not None:
         try:
-            resolved = season_mgr.resolve_equipment_name(clean)
+            from core.season.manager import resolve_alias
+
+            resolved = resolve_alias(clean, kind="equipment", season_mgr=season_mgr)
             if resolved:
                 return str(resolved).strip()
         except Exception:

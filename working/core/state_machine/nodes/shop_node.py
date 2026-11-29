@@ -35,6 +35,22 @@ from core.state_machine.subtasks import (
 
 logger = logging.getLogger("StateNodes.Shop")
 
+# 买经验扣费 SSOT 常量：默认 4 金（与既有台账语义兼容），可被策略引擎 get_effective_buy_exp_cost 覆盖
+_BUY_EXP_COST_DEFAULT = 4
+
+
+def _resolve_buy_exp_cost(policy_engine: Optional[CurrencyWarPolicyEngine] = None) -> int:
+    """读取买经验扣费（优先策略引擎 SSOT，缺失回退默认 4 金）。"""
+    getter = getattr(policy_engine, "get_effective_buy_exp_cost", None) if policy_engine is not None else None
+    if callable(getter):
+        try:
+            val = getter()
+            if val is not None:
+                return max(0, int(val))
+        except (TypeError, ValueError):
+            pass
+    return _BUY_EXP_COST_DEFAULT
+
 
 class DecisionMakeNode(BaseStateNode):
     """状态 4：多选决策 / 商店展开决策态节点 (绑定 StateID.SHOP_DECISION)"""
@@ -290,7 +306,8 @@ class DecisionMakeNode(BaseStateNode):
                     )
                     return False
                 if self.board_ledger:
-                    self.board_ledger.current_gold = max(0, self.board_ledger.current_gold - 4)
+                    buy_exp_cost = _resolve_buy_exp_cost(self.policy_engine)
+                    self.board_ledger.current_gold = max(0, self.board_ledger.current_gold - buy_exp_cost)
                 outcome_holder["result"] = ActionResult(
                     success=True,
                     action_type="buy_exp",

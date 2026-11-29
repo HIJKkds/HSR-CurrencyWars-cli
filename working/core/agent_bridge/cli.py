@@ -158,7 +158,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub_a.add_parser("toggle-shop", help="点击金币展开/收起商店")
 
     a_bat = sub_a.add_parser("battle", help="点击出战按钮")
-    a_bat.add_argument("--force", action="store_true", help="忽略行动中保护强制点击")
+    a_bat.add_argument("--force", action="store_true", help="忽略行动中保护强制点击（仅 --dry-run 演练模式生效；实机模式始终强制拦截）")
 
     sub_a.add_parser("confirm", help="点击弹窗确认按钮（确认选择/确认）")
 
@@ -216,6 +216,8 @@ def _build_parser() -> argparse.ArgumentParser:
     a_wait.add_argument("--seconds", type=float, default=0.35)
 
     sub_a.add_parser("reset-match", help="新对局开始时清空台账与视觉时序锁")
+
+    sub_a.add_parser("focus", help="显式聚焦《崩坏：星穹铁道》游戏窗口（ShowWindow SW_RESTORE + SetForegroundWindow 并回读前台状态）")
 
     a_batch = sub_a.add_parser("batch", help="单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）")
     a_batch.add_argument("--json", dest="actions_json", required=True, help='JSON 动作数组，如 \'[{"action":"buy","index":0},{"action":"refresh"}]\'')

@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 BRIDGE_SCHEMA_VERSION = "1.0.0"
 DEFAULT_DAEMON_HOST = "127.0.0.1"
-DEFAULT_DAEMON_PORT = 18765
+DEFAULT_DAEMON_PORT = 18766
 
 
 @dataclass
@@ -82,6 +82,9 @@ class ActionResponse:
     reason: str = ""
     detail: Dict[str, Any] = field(default_factory=dict)
     observation: Optional[Dict[str, Any]] = None
+    results: Optional[List[Dict[str, Any]]] = None
+    completed: Optional[int] = None
+    total: Optional[int] = None
 
     def to_dict(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {
@@ -97,6 +100,12 @@ class ActionResponse:
             out["detail"] = self.detail
         if self.observation is not None:
             out["observation"] = self.observation
+        if self.results is not None:
+            out["results"] = self.results
+        if self.completed is not None:
+            out["completed"] = int(self.completed)
+        if self.total is not None:
+            out["total"] = int(self.total)
         return out
 
 
