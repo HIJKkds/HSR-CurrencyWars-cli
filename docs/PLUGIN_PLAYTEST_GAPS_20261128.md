@@ -1,5 +1,7 @@
 # 货币战争插件（dsh-currency-wars）实机试玩完善度反馈
 
+> **[路径迁移声明]** 本文为历史快照，原 `working/` 目录现已正式更名为 `autochess/`，下文涉及 `working/` 的路径请等价理解为 `autochess/`。
+
 > **反馈来源**：DSH Agent 首次「零人工干预」实机接管一局
 > **时间**：2026-11-28 23:48 ~ 23:59（Asia/Shanghai）
 > **操作方式**：全程仅使用 `cw_*` 原生工具 + `working/cw.cmd` CLI，未改任何源码

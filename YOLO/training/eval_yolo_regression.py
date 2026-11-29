@@ -26,10 +26,12 @@ import numpy as np
 
 _YOLO_ROOT = Path(__file__).resolve().parents[1]
 _PROJECT_ROOT = _YOLO_ROOT.parent
-_WORKING_ROOT = _PROJECT_ROOT / "working"
-for _p in (str(_YOLO_ROOT), str(_WORKING_ROOT)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if str(_YOLO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_YOLO_ROOT))
+from deep_metric.paths import get_app_dir
+_APP_ROOT = get_app_dir(_PROJECT_ROOT)
+if str(_APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(_APP_ROOT))
 
 from training.trainer_common import DEFAULT_YOLO_CLASS_NAMES
 

@@ -202,14 +202,15 @@ class RapidOCREngine:
 
     @staticmethod
     def _import_ort_providers():
-        """导入统一 ORT Provider 路由器；支持脱离 working 目录独立运行 YOLO 脚本时的 sys.path 回退。"""
+        """导入统一 ORT Provider 路由器；支持脱离 autochess 目录独立运行 YOLO 脚本时的 sys.path 回退。"""
         try:
             from core.infra.ort_providers import is_cuda_ort_usable, select_ort_providers
             return select_ort_providers, is_cuda_ort_usable
         except ImportError:
-            working_dir = Path(__file__).resolve().parents[2] / "working"
-            if working_dir.is_dir() and str(working_dir) not in sys.path:
-                sys.path.insert(0, str(working_dir))
+            from deep_metric.paths import get_app_dir
+            app_dir = get_app_dir()
+            if app_dir.is_dir() and str(app_dir) not in sys.path:
+                sys.path.insert(0, str(app_dir))
                 from core.infra.ort_providers import is_cuda_ort_usable, select_ort_providers
                 return select_ort_providers, is_cuda_ort_usable
             raise

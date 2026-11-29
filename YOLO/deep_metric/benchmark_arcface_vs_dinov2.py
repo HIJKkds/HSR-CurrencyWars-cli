@@ -43,6 +43,10 @@ from arcface_taxonomy import (  # noqa: E402
     Taxonomy,
     load_or_build_taxonomy,
 )
+try:  # noqa: E402
+    from deep_metric.paths import APP_DIR
+except ImportError:
+    from paths import APP_DIR
 from slot_randomizer import build_stress_images  # noqa: E402
 
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(1, 1, 3)
@@ -56,7 +60,7 @@ GALLERY_DINO_NPZ = GALLERY_DIR / "gallery_features_dinov2.npz"
 GALLERY_MNV3_NPZ = GALLERY_DIR / "gallery_features.npz"
 GALLERY_META = GALLERY_DIR / "gallery_meta.json"
 YOLO_ONNX = PROJECT_ROOT / "YOLO" / "runs" / "my_model" / "weights" / "best.onnx"
-SHOT_DIR = PROJECT_ROOT / "working" / "captures" / "interval_20261128_135852"
+SHOT_DIR = APP_DIR / "captures" / "interval_20261128_135852"
 
 SLOT_CLASSES = {"slot_front", "slot_bench", "slot_shop", "slot_item", "slot_partner"}
 
@@ -199,7 +203,7 @@ class GalleryEmbeddingModel(OrdinalModel):
         if alias_path.is_file():
             alias_cn = json.loads(alias_path.read_text(encoding="utf-8"))
         roster_by_name: Dict[str, str] = {}
-        chars_path = PROJECT_ROOT / "working" / "data" / "characters.json"
+        chars_path = APP_DIR / "data" / "characters.json"
         for c in json.loads(chars_path.read_text(encoding="utf-8")):
             roster_by_name[str(c["name"])] = str(c["id"])
         rid_to_code = {c.roster_id: c.code for c in self.tax.classes if c.roster_id}

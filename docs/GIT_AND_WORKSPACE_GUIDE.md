@@ -3,7 +3,7 @@
 > **适用版本**：Monorepo (`A:\StarRailAutoChess`)  
 > **远端仓库**：`origin` → `https://github.com/HIJKkds/HSR-CurrencyWars-cli.git`（Private 私有仓库，`main` 分支）  
 > **更新日期**：2026-11-29  
-> **仓库布局**：统一单仓管理 `working/`（决策中枢、Agent 接口层与桌面端）与 `YOLO/`（视觉感知底座）
+> **仓库布局**：统一单仓管理 `autochess/`（原 `working/`，决策中枢、Agent 接口层与桌面端）与 `YOLO/`（视觉感知底座）
 
 ---
 
@@ -22,7 +22,7 @@ A:\StarRailAutoChess\
 ├── README.md                     # 仓库总览入口
 ├── docs\
 │   └── GIT_AND_WORKSPACE_GUIDE.md # 本文档
-├── working\                      # 决策与控制中枢
+├── autochess\                    # 决策与控制中枢（原 working/）
 │   ├── .gitignore                # 忽略 captures/、desktop 构建产物等
 │   ├── core\                     # 分层业务核心（infra / perception / season / decision / state_machine）
 │   ├── api\ & web\ & desktop\    # FastAPI 后端、Web 调优台、Tauri 桌面端
@@ -83,15 +83,15 @@ Remove-Item -Recurse -Force "A:\YOLO"
 | RapidOCR | `YOLO/rapid_ocr/models/ch_PP-OCRv4_det_infer.onnx` | 4.53 MB | OCR 文本检测模型 |
 | RapidOCR | `YOLO/rapid_ocr/models/ch_PP-OCRv4_rec_infer.onnx` | 10.35 MB | OCR 文本识别模型 |
 | RapidOCR | `YOLO/rapid_ocr/models/ch_ppocr_mobile_v2.0_cls_infer.onnx` | 0.56 MB | OCR 方向分类模型 |
-| 阵容 ML 排序 | `working/data/ml/models/lineup_ranker.onnx` | 0.67 MB | 40 维账号无关阵容排序器 ONNX 权重 |
+| 阵容 ML 排序 | `autochess/data/ml/models/lineup_ranker.onnx` | 0.67 MB | 40 维账号无关阵容排序器 ONNX 权重 |
 
 ### 已严格忽略的大体积与运行时目录
 - **虚拟环境**：`YOLO/.venv/`（约 5.6 GB）
 - **训练原始图片与压缩包**：`YOLO/my_dataset/images/`、`YOLO/my_dataset/labels.cache`、`*.zip`（`cloud_package*/my_dataset.zip` 合计约 10 GB）
 - **历史训练归档与备份权重**：`YOLO/runs/archive/`、`YOLO/runs/my_model/weights/backups/`、`YOLO/runs/my_model/weights/last.pt`、`YOLO/weights/`、`YOLO/deep_metric/runs/`
-- **运行时截图、日志与会话状态**：`working/captures/`、`working/logs/`、`working/shot_*.png`、`working/crop_*.png`、`working/data/sessions/`
-- **前端与桌面端构建产物**：`working/desktop/node_modules/`、`working/desktop/dist/`、`working/desktop/src-tauri/target/`
-- **个人规则笔记与未脱敏对局记录**：`working/data/user_special_rule_notes.json`、`working/data/ml/live_match_logs/`、`working/data/ml/user_settlement_matches.jsonl`
+- **运行时截图、日志与会话状态**：`autochess/captures/`、`autochess/logs/`、`autochess/shot_*.png`、`autochess/crop_*.png`、`autochess/data/sessions/`
+- **前端与桌面端构建产物**：`autochess/desktop/node_modules/`、`autochess/desktop/dist/`、`autochess/desktop/src-tauri/target/`
+- **个人规则笔记与未脱敏对局记录**：`autochess/data/user_special_rule_notes.json`、`autochess/data/ml/live_match_logs/`、`autochess/data/ml/user_settlement_matches.jsonl`
 - **Python 缓存与日志**：`__pycache__/`、`.pytest_cache/`、`*.log`
 
 ---
@@ -100,7 +100,7 @@ Remove-Item -Recurse -Force "A:\YOLO"
 
 ### 路径编写规范
 - 项目核心代码、测试与工具脚本均已改造为**动态相对路径**（基于 `Path(__file__).resolve()` 及 `core.infra.config.SystemConfig` 自动发现同级 `../YOLO` 目录）。
-- **新增脚本与测试时，请勿硬编码 `A:\working` 或 `A:\YOLO`**，统一使用：
+- **新增脚本与测试时，请勿硬编码 `A:\working`、`A:\StarRailAutoChess\autochess` 或 `A:\YOLO`**，统一使用：
   - Python 业务代码：`from core.infra.config import get_project_root, get_yolo_home`
   - 独立脚本/测试：`Path(__file__).resolve().parents[N]`
   - 批处理脚本：`%~dp0` 相对路径
@@ -112,11 +112,11 @@ Remove-Item -Recurse -Force "A:\YOLO"
 A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe -c "import torch, onnxruntime, cv2, faiss, PyQt6, rapidocr_onnxruntime, fastapi, ultralytics; print('OK', torch.__version__, 'CUDA=', torch.cuda.is_available())"
 
 # 2. 运行单元与桌面端集成测试
-cd A:\StarRailAutoChess\working
+cd A:\StarRailAutoChess\autochess
 ..\YOLO\.venv\Scripts\pytest.exe tests/unit tests/integration/test_desktop_api.py -q
 
 # 3. 启动桌面端（自动调用 ..\YOLO\.venv）
-A:\StarRailAutoChess\working\start_desktop.bat
+A:\StarRailAutoChess\autochess\start_desktop.bat
 ```
 
 ---
@@ -132,7 +132,7 @@ git status -sb
 git diff --stat
 
 # 按功能分组暂存并提交
-git add working/...
+git add autochess/...
 git commit -m "feat(decision): 简明描述本次改动"
 
 # 查看最近提交历史

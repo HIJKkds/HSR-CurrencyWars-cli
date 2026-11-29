@@ -28,11 +28,11 @@ import cv2
 import numpy as np
 
 _YOLO_ROOT = Path(__file__).resolve().parents[1]
-_WORKING_DIR = _YOLO_ROOT.parent / "working"
 if str(_YOLO_ROOT) not in sys.path:
     sys.path.insert(0, str(_YOLO_ROOT))
-if _WORKING_DIR.is_dir() and str(_WORKING_DIR) not in sys.path:
-    sys.path.insert(0, str(_WORKING_DIR))
+from deep_metric.paths import APP_DIR as _APP_DIR
+if _APP_DIR.is_dir() and str(_APP_DIR) not in sys.path:
+    sys.path.insert(0, str(_APP_DIR))
 
 from utils.image_io import imread_unicode, imwrite_unicode
 
@@ -156,7 +156,7 @@ class SeasonHarvester:
             self.season_dir = Path(self.season_mgr.season_dir)
         else:
             self.season_mgr = None
-            self.season_dir = resolved_season_dir or (_WORKING_DIR / "assets" / "seasons" / "season_2")
+            self.season_dir = resolved_season_dir or (_APP_DIR / "assets" / "seasons" / "season_2")
 
         logger.info(f"SeasonHarvester 初始化就绪 [赛季目录: {self.season_dir}]")
 

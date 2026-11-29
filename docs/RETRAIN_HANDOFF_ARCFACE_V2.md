@@ -113,8 +113,8 @@ cd A:\StarRailAutoChess\YOLO\deep_metric
 & $py fit_openset_calibration.py `
   --onnx runs\arcface_v2_candidate\arcface_slot_classifier.onnx `
   --meta runs\arcface_v2_candidate\arcface_slot_classifier_meta.json `
-  --in-dir A:\StarRailAutoChess\working\captures\calib_in_domain `
-  --ood-dir A:\StarRailAutoChess\working\captures\calib_ood_modals `
+  --in-dir A:\StarRailAutoChess\autochess\captures\calib_in_domain `
+  --ood-dir A:\StarRailAutoChess\autochess\captures\calib_ood_modals `
   --use-heldout `
   --out runs\arcface_v2_candidate\arcface_calibration.json `
   --update-meta
@@ -158,7 +158,7 @@ cd A:\StarRailAutoChess\YOLO\deep_metric
 晋升后立即跑完整回归：
 
 ```powershell
-cd A:\StarRailAutoChess\working
+cd A:\StarRailAutoChess\autochess
 & $py -m pytest -q tests/unit/test_p0_arcface_v2_and_calibration.py tests/unit/test_arcface_runtime_integration.py tests/unit/test_structural_priors_and_temporal_lock.py tests/unit/test_vision_safety_fixes_20261129.py tests/unit/test_p1_vision_and_tools.py tests/contract
 ```
 

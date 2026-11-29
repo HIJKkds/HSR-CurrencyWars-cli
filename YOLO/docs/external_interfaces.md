@@ -1,12 +1,12 @@
 # YOLO 模块对外输出接口与参数规范 (YOLO External Interface Specification)
 
-本文档系统梳理 `A:\YOLO` 工程向宿主项目（`A:\working` 等业务系统）输出的所有**代码级 API、模型权重产物、特征图库资产、数据流管道与运行环境接口**，为跨模块解耦、模块调用及重构提供统一的接口契约规范。
+本文档系统梳理 `A:\YOLO` 工程向宿主项目（`A:\StarRailAutoChess\autochess` 等业务系统）输出的所有**代码级 API、模型权重产物、特征图库资产、数据流管道与运行环境接口**，为跨模块解耦、模块调用及重构提供统一的接口契约规范。
 
 ---
 
 ## 1. 架构定位与系统边界
 
-`A:\YOLO` 是整个自动化决策系统的**视觉感知底座与特征度量中枢**。宿主项目（`A:\working`）主要通过 `sys.path.insert(0, str(get_yolo_home()))` 动态挂载该模块，形成由外向内的能力供给关系：
+`A:\YOLO` 是整个自动化决策系统的**视觉感知底座与特征度量中枢**。宿主项目（`A:\StarRailAutoChess\autochess`）主要通过 `sys.path.insert(0, str(get_yolo_home()))` 动态挂载该模块，形成由外向内的能力供给关系：
 
 ```mermaid
 flowchart TD
@@ -22,7 +22,7 @@ flowchart TD
         VENV["独立专用运行环境<br/>A:\YOLO\.venv\Scripts\python.exe"]
     end
 
-    subgraph Working_Project ["A:\working (业务控制系统)"]
+    subgraph Working_Project ["A:\StarRailAutoChess\autochess (业务控制系统)"]
         SYS_CFG["core.infra.config.SystemConfig<br/>(路径探测与环境注入)"]
         PERCEPT["core.perception.recognizer.LiveGameRecognizer<br/>(全要素视觉感知门面)"]
         FSM["core.state_machine / core.infra.action<br/>(状态机决策与闭环执行)"]
@@ -259,7 +259,7 @@ SeasonHarvester(season_dir: Optional[Union[str, Path]] = None)
 ```
 * **参数**：`season_dir` 可缺省。缺省时自动按顺序定位：
   1. `os.environ["SR_PROJECT_ROOT"] / "assets" / "seasons" / "season_2"`
-  2. 邻近相对路径 `A:/working/assets/seasons/season_2`
+  2. 邻近相对路径 `A:/StarRailAutoChess/autochess/assets/seasons/season_2`
   3. `SeasonAssetManager()` 内部默认路径。
 
 ##### 核心方法

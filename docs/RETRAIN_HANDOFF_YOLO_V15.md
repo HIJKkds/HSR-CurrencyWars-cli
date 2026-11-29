@@ -8,7 +8,7 @@
 ## 1. 唯一 15 类真值数据集实测统计
 
 真值源包：[`my_dataset.zip`](<A:/StarRailAutoChess/YOLO/cloud_package_yolo11s_15cls_v3/my_dataset.zip>)（3.05 GB）。  
-类别契约文件：[`data.yaml`](<A:/StarRailAutoChess/YOLO/my_dataset_v15/data.yaml>)（`nc: 15`，与 [`yolo_runtime.py`](<A:/StarRailAutoChess/working/core/perception/_recognizer/yolo_runtime.py>:20-36) 的 `CLASS_NAMES` 逐字一致）。  
+类别契约文件：[`data.yaml`](<A:/StarRailAutoChess/YOLO/my_dataset_v15/data.yaml>)（`nc: 15`，与 [`yolo_runtime.py`](<A:/StarRailAutoChess/autochess/core/perception/_recognizer/yolo_runtime.py>:20-36) 的 `CLASS_NAMES` 逐字一致）。  
 旧 10 类 [`YOLO/my_dataset/data.yaml`](<A:/StarRailAutoChess/YOLO/my_dataset/data.yaml>) 顶部已加 `[DEPRECATED]` 告警，且训练入口已加硬断言拦截。
 
 > **就位提示**：当前仓库已生成 [`YOLO/my_dataset_v15/data.yaml`](<A:/StarRailAutoChess/YOLO/my_dataset_v15/data.yaml>) 与 `classes.txt`；因执行环境的受限目录权限未允许向 `YOLO/my_dataset_v15/images/` 写入 3GB 二进制图片，以下真实统计是在临时解压目录对 `my_dataset.zip` 全量跑 `prepare_dataset_v15.py --fill-empty-labels --stats-only` 实测所得。开始重训前请先执行第 2.1 节第一条命令完成本地解压与校验。
@@ -155,7 +155,7 @@ python training/train_weighted.py \
 1. **15 类全覆盖无盲区**：检查 `YOLO/reports/yolo_per_class.json`，`missing_classes` 必须为空 `[]`，全部 15 类均有非零 `mAP50`；
 2. **长尾与小目标大幅改善**：`slot_item` mAP50 `>= 0.97`、`drop_mineral` / `btn_auto_battle` / `slot_special_shop` mAP50 `>= 0.90`；
 3. **50 帧回归门禁通过**：`eval_yolo_regression.py --strict` 返回退出码 `0`（`gate_passed: true`），`slot_front + slot_bench` 棋盘占用一致率 `>= 94%`，`slot_item` 少检帧数 `= 0`，无任何类别出现零检出；
-4. **实机干跑冒烟**：用 `working` 下测试或离线截图验证 `DirectOnnxYoloRunner` 加载候选 `best.onnx` 正常出框。
+4. **实机干跑冒烟**：用 `autochess` 下测试或离线截图验证 `DirectOnnxYoloRunner` 加载候选 `best.onnx` 正常出框。
 
 ### 3.2 显式晋升生产权重
 
@@ -184,4 +184,4 @@ Copy-Item runs\my_model\weights\best.bak.pt   runs\my_model\weights\best.pt   -F
 - **强制几何锁定**：`fliplr=0.0`、`flipud=0.0`、`degrees=0.0`（任何非零值都会被 `validate_train_hyperparams` 拦截）
 - **防畸变与小目标增强**：`rect=True`、`mosaic=0.2`、`close_mosaic=25`、`scale=0.25`、`hsv_h=0.008`、`hsv_s=0.25`、`hsv_v=0.25`、`mixup=0.10`、`copy_paste=0.12`、`auto_augment=None`
 - **损失权重**：`box=7.5`、`cls=0.6`、`dfl=1.5`、`small_target_boost=1.12`（等效 `<48×48@1280` 面积判定）、`focal_gamma=0.5`、`w_c = normalize(freq_c^-0.5 × biz_c)`
-- **推理分档门限**（[`direct_onnx_yolo.py`](<A:/StarRailAutoChess/working/core/perception/_recognizer/direct_onnx_yolo.py>:27-41)）：`btn_battle conf=0.45`、`slot_item conf=0.20 / iou=0.55`、`num_* conf=0.30`、`slot_front/bench/shop iou=0.60`
+- **推理分档门限**（[`direct_onnx_yolo.py`](<A:/StarRailAutoChess/autochess/core/perception/_recognizer/direct_onnx_yolo.py>:27-41)）：`btn_battle conf=0.45`、`slot_item conf=0.20 / iou=0.55`、`num_* conf=0.30`、`slot_front/bench/shop iou=0.60`

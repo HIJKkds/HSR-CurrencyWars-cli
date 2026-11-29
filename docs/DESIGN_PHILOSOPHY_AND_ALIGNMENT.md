@@ -1,6 +1,6 @@
 # StarRailAutoChess 项目设计思想与核心对齐要求 (Design Philosophy & Alignment Spec)
 
-> **适用仓库**：`A:\StarRailAutoChess`（`working/` + `YOLO/` 统一 Monorepo，GitHub 私有仓库 `HIJKkds/HSR-CurrencyWars-cli`）  
+> **适用仓库**：`A:\StarRailAutoChess`（`autochess/` + `YOLO/` 统一 Monorepo，GitHub 私有仓库 `HIJKkds/HSR-CurrencyWars-cli`）  
 > **适用赛季**：《崩坏：星穹铁道》「货币战争：入画奇航」S2（V4.7）  
 > **更新日期**：2026-11-29  
 > **文档定位**：本文件是项目当前的**最高架构设计原则与玩法/工程对齐规范（Alignment SSOT）**。无论是人类开发者维护代码，还是外部 AI Agent（Antigravity / DeepSeek Harness 等）通过插件接管对局，都应严格遵循以下约束。
@@ -15,8 +15,8 @@
 
 ### 1.2 双轨架构：自治引擎与 Agent 插件彻底解耦
 系统同时支持两种运行范式，并共享同一套视觉感知、赛季 SSOT 数据与安全执行底座：
-1. **自治对局引擎（内置状态机 + 40 维 ML 排序器）**：由 `working/core/state_machine/`、`working/core/decision/` 与 Tauri v2 桌面端（`working/desktop/` + `working/api/`）构成，适合全自动托管与后台挂机。
-2. **外部 AI Agent 决策接口层（`working/core/agent_bridge/`）**：
+1. **自治对局引擎（内置状态机 + 40 维 ML 排序器）**：由 `autochess/core/state_machine/`、`autochess/core/decision/` 与 Tauri v2 桌面端（`autochess/desktop/` + `autochess/api/`）构成，适合全自动托管与后台挂机。
+2. **外部 AI Agent 决策接口层（`autochess/core/agent_bridge/`）**：
    - **插件负责「眼与手」**：截屏、YOLO + ArcFace + DeepMetric + 星级模板 + PP-OCRv4 全套视觉感知、多模态状态判定、语义句柄映射（`front:i` / `back:i` / `bench:i` / `shop:i` / `bag:i` / `card:i` / `btn:*`）、赛季知识库只读查询与拟人键鼠操控。
    - **Agent 负责「大脑」**：只消费紧凑 JSON 快照并下发语义动作（支持 `observe_after` 与原子 `batch`），通过常驻本地守护进程实现零冷启动（单帧 `< 150ms`），同时原生适配 **Antigravity CLI 插件（`currency-wars-cli`）** 与 **DeepSeek Harness 原生 Cordis 插件（`dsh-currency-wars`，7 个原生 `cw_*` 工具）**。
 
@@ -27,7 +27,7 @@
   - **轻量主动播报**：通过 `cw_overlay(command="say")` 或 `cw_act(..., thought="...", next_plan="...")`，引导 Agent 用 **1~3 句简洁思路**主动说明当前判断与「接下来想做什么」，做到操作过程透明可解释，同时支持 `Ctrl+Shift+T` 全局一键鼠标穿透。
 
 ### 1.4 数据驱动与单一事实来源（SSOT）
-- 角色费用、多羁绊/独立羁绊、站位属性（仅前排/仅后排/前后排均可）、装备合成配方、官方高权攻略、投资环境与策略均由 `working/data/` 与 `working/core/season/` 统一驱动。
+- 角色费用、多羁绊/独立羁绊、站位属性（仅前排/仅后排/前后排均可）、装备合成配方、官方高权攻略、投资环境与策略均由 `autochess/data/` 与 `autochess/core/season/` 统一驱动。
 - **禁止臆测数值**：无论是内置策略还是外部 Agent，查询角色/羁绊/装备/配方一律走 SSOT 接口（`cw query` / `cw_query`），禁止硬编码或凭记忆猜测。
 
 ---
@@ -36,11 +36,11 @@
 
 | 维度 | 当前对齐标准 | 关键实现模块 |
 | :--- | :--- | :--- |
-| **多级识别漏斗** | L1 YOLOv11 15 分类定位 (`best.onnx`) → L2 ArcFace ONNX (`arcface_slot_classifier.onnx`) + DeepMetric (`dinov2_vits14.onnx` / `metric_mobilenetv3.onnx`) + 星级模板 + PP-OCRv4。 | `YOLO/runs/my_model/weights/best.onnx`<br>`YOLO/deep_metric/arcface_onnx.py`<br>`working/core/perception/recognizer.py` |
-| **非英雄物体隔离** | 武装箱（`jjwzx` 进阶武装箱 / `jywzx` 简易武装箱）、星徽盲袋、聘用书等可点击道具严禁被误识别为英雄角色或计入羁绊/备战英雄数。 | `working/core/perception/_recognizer/slot_metric_matcher.py`<br>`working/core/decision/mechanics/ledger_sync.py` |
-| **防 OCR 局部误劫持** | 商店卡牌下方携带的羁绊词条（如「奇兽花园」）严禁触发模态窗/羁绊选择状态劫持；模态窗判定需结合“弹窗大标题 + 卡片结构先验 + 确认按钮/位置特征”综合裁决。 | `working/core/state_machine/_scorer/state_rules.py`<br>`working/core/perception/_recognizer/card_structural_priors.py`<br>`working/core/state_machine/nodes/modals/chimera_garden.py` |
-| **未知/新界面 OCR 兜底** | 对奇遇伙伴（如三月兔）、特殊多选商店（如【开拓商店】）等视觉模板外场景，必须支持 OCR 标题与按钮兜底判定，避免陷入 `unknown` 死等。 | `working/core/state_machine/nodes/special_multi_select_node.py`<br>`working/core/state_machine/nodes/modals/train_shop.py` |
-| **时域防抖与自愈** | 引入 `SlotTemporalTracker` 过滤单帧特效遮挡与星级闪烁，台账与视觉冲突时通过贝叶斯/连续帧仲裁自愈。 | `working/core/perception/_recognizer/slot_temporal_tracker.py`<br>`working/core/decision/board_ledger.py` |
+| **多级识别漏斗** | L1 YOLOv11 15 分类定位 (`best.onnx`) → L2 ArcFace ONNX (`arcface_slot_classifier.onnx`) + DeepMetric (`dinov2_vits14.onnx` / `metric_mobilenetv3.onnx`) + 星级模板 + PP-OCRv4。 | `YOLO/runs/my_model/weights/best.onnx`<br>`YOLO/deep_metric/arcface_onnx.py`<br>`autochess/core/perception/recognizer.py` |
+| **非英雄物体隔离** | 武装箱（`jjwzx` 进阶武装箱 / `jywzx` 简易武装箱）、星徽盲袋、聘用书等可点击道具严禁被误识别为英雄角色或计入羁绊/备战英雄数。 | `autochess/core/perception/_recognizer/slot_metric_matcher.py`<br>`autochess/core/decision/mechanics/ledger_sync.py` |
+| **防 OCR 局部误劫持** | 商店卡牌下方携带的羁绊词条（如「奇兽花园」）严禁触发模态窗/羁绊选择状态劫持；模态窗判定需结合“弹窗大标题 + 卡片结构先验 + 确认按钮/位置特征”综合裁决。 | `autochess/core/state_machine/_scorer/state_rules.py`<br>`autochess/core/perception/_recognizer/card_structural_priors.py`<br>`autochess/core/state_machine/nodes/modals/chimera_garden.py` |
+| **未知/新界面 OCR 兜底** | 对奇遇伙伴（如三月兔）、特殊多选商店（如【开拓商店】）等视觉模板外场景，必须支持 OCR 标题与按钮兜底判定，避免陷入 `unknown` 死等。 | `autochess/core/state_machine/nodes/special_multi_select_node.py`<br>`autochess/core/state_machine/nodes/modals/train_shop.py` |
+| **时域防抖与自愈** | 引入 `SlotTemporalTracker` 过滤单帧特效遮挡与星级闪烁，台账与视觉冲突时通过贝叶斯/连续帧仲裁自愈。 | `autochess/core/perception/_recognizer/slot_temporal_tracker.py`<br>`autochess/core/decision/board_ledger.py` |
 
 ---
 
@@ -94,13 +94,13 @@
 1. **行动中禁点出战**：`hud.in_action == True`（如「敌方行动中 / 我方行动中」）时，操控层必须拦截 `battle` 点击。
 2. **物理急停熔断**：用户按下 `Shift + Esc` 或将鼠标移至屏幕极左上角 `(<=2, <=2)` 时，立即抛出 `emergency_abort` 并释放所有键鼠动作。
 3. **受保护业务数据红线**：严禁在未经明确批准的情况下修改或覆写以下核心规则与个人配置资产：
-   - `working/data/role_classifications.json`
-   - `working/data/bond_classifications.json`
-   - `working/data/user_special_rule_notes.json`
+   - `autochess/data/role_classifications.json`
+   - `autochess/data/bond_classifications.json`
+   - `autochess/data/user_special_rule_notes.json`
 4. **契约与回归门禁**：任何涉及核心逻辑、感知、插件或决策的改动，提交前必须保证：
-   - `working/tests/contract` 100% 通过；
-   - 相关 `working/tests/unit` 回归套件 0 失败；
-   - 修改 DSH 插件后必须运行 `node working/dsh_plugin/install_dsh_plugin.mjs` 同步至 `desktop` / `headless` / `web` 三个 profile 及 `~/.agents/skills/currency-wars-cli/SKILL.md`。
+   - `autochess/tests/contract` 100% 通过；
+   - 相关 `autochess/tests/unit` 回归套件 0 失败；
+   - 修改 DSH 插件后必须运行 `node autochess/dsh_plugin/install_dsh_plugin.mjs` 同步至 `desktop` / `headless` / `web` 三个 profile 及 `~/.agents/skills/currency-wars-cli/SKILL.md`。
 
 ---
 
@@ -108,6 +108,6 @@
 
 - 仓库总览与快速入口：[../README.md](../README.md)
 - Git 规范、模型追踪与工作区切换：[GIT_AND_WORKSPACE_GUIDE.md](GIT_AND_WORKSPACE_GUIDE.md)
-- 决策与控制中枢说明：[../working/README.md](../working/README.md)
+- 决策与控制中枢说明：[../autochess/README.md](../autochess/README.md)
 - 视觉感知底座说明：[../YOLO/README.md](../YOLO/README.md)
 - 代码审计与复盘报告：[PROJECT_AUDIT_AND_CODE_REVIEW_20261128.md](PROJECT_AUDIT_AND_CODE_REVIEW_20261128.md)、[PLUGIN_PLAYTEST_GAPS_20261128.md](PLUGIN_PLAYTEST_GAPS_20261128.md)

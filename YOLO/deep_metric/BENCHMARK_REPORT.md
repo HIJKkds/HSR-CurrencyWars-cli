@@ -1,6 +1,6 @@
 # L2 闭集高精度 ArcFace 槽位分类与度量模型 —— 训练 / 导出 / 实机评测报告
 
-> 工程目录: **`YOLO/deep_metric/`**（未触碰 `working/` 下任何并发编辑中的文件）
+> 工程目录: **`YOLO/deep_metric/`**（未触碰 `autochess/` 下任何并发编辑中的文件）
 > 训练环境: RTX 4070 Laptop GPU (CUDA 12.4 / torch 2.6.0+cu124) + Python 3.11
 > 生成时间: 2026-11-28
 
@@ -32,7 +32,7 @@
 
 由 `arcface_taxonomy.py` 从 gallery + 官方素材自动构建，规则：
 
-1. **角色**：gallery 拼音码 → `working/data/character_alias.json` 中文名 → `characters.json` 的 C01..C61 花名册 id；
+1. **角色**：gallery 拼音码 → `autochess/data/character_alias.json` 中文名 → `characters.json` 的 C01..C61 花名册 id；
    同一角色的多码合并（`dh/dhyy`→`dh`、`be/be1`→`be`、`ls/shen`→`ls`）。
    **61 名 S2 角色 100 % 覆盖**，无缺失。
 2. **装备**：`gallery/items/*.png` 去掉 `_v2/_v3` 变体后缀 → **106 个有图装备类**
@@ -70,7 +70,7 @@
 
 | 随机化 | 实现要点 |
 |---|---|
-| 真实星标 1–4★ | 直接贴 `working/assets/templates/stars/star_{1..4}.png` 真透明模板；先抹掉原星标带再贴，模拟「3★ 换星」 |
+| 真实星标 1–4★ | 直接贴 `autochess/assets/templates/stars/star_{1..4}.png` 真透明模板；先抹掉原星标带再贴，模拟「3★ 换星」 |
 | 绿色推荐大拇指 | 4× 超采样程序化绘制（青绿圆底 + 白色拇指 + 星光），随机位置/大小/旋转 |
 | 右上白色角标 | 白/灰方块 + 深色内块，随机位置 |
 | 半透明横幅 / 辉光 | 青蓝或金光高斯横幅（α 0.16–0.50）+ 斜向高光条 + 径向辉光（1/4 分辨率计算），随机条数/角度 |
@@ -136,7 +136,7 @@ embedding **3.1e-07**，远小于 1e-4。动态 batch 已验证（batch 1/8/10 �
 `category_slices`、`empty_index`、`input_size`、`mean/std`、`embedding_dim`、
 `arcface {s,m}`、训练超参与指标、CPU/GPU 实测延迟、数值校验结果。
 
-### 3.1 运行时接入（不改任何 `working/` 文件）
+### 3.1 运行时接入（不改任何 `autochess/` 文件）
 
 新增 `deep_metric/arcface_onnx.py`：零 torch 依赖，按 YOLO 槽位类别自动取候选切片并掩码：
 
@@ -351,5 +351,5 @@ cd A:\StarRailAutoChess\YOLO\deep_metric
 | `models/class_index.json` | 训练与评测共用的类目账本（保证类序一致） |
 | `BENCHMARK_REPORT.md` | 本报告 |
 
-> 未修改 `working/core/perception/_recognizer/slot_metric_matcher.py`、`supply_node.py`、`chimera_garden.py`。
+> 未修改 `autochess/core/perception/_recognizer/slot_metric_matcher.py`、`supply_node.py`、`chimera_garden.py`。
 > 评测脚本对现网 YOLO（`runs/my_model/weights/best.onnx`）与旧度量模型均只读引用。

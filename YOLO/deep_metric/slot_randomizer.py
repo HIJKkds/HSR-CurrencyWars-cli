@@ -5,7 +5,7 @@ deep_metric/slot_randomizer.py
 Asset-Driven Domain Randomization (ADD-R): 面向星铁货币战争 S2 棋盘槽位的高仿真样本合成器。
 
 针对真实棋盘采集链路中会出现的所有域偏移做显式建模:
-  1. 真实 1~4 星透明星标叠加 (working/assets/templates/stars/star_{1,2,3,4}.png);
+  1. 真实 1~4 星透明星标叠加 (autochess/assets/templates/stars/star_{1,2,3,4}.png);
   2. 左上角绿色推荐大拇指角标 / 右上角白色装备角标;
   3. 半透明青蓝/金光提示横幅、辉光、斜向高光条 (备战阶段横幅/护盾/羁绊特效);
   4. 棋盘 3D 透视梯形畸变 (keystone ±12°)、轻微旋转;
@@ -43,8 +43,12 @@ from arcface_taxonomy import (
     collect_empty_views,
     resolve_view_path,
 )
+try:
+    from deep_metric.paths import APP_DIR
+except ImportError:
+    from paths import APP_DIR
 
-STAR_DIR = PROJECT_ROOT / "working" / "assets" / "templates" / "stars"
+STAR_DIR = APP_DIR / "assets" / "templates" / "stars"
 BOARD_BG_DIR = ASSETS_DIR / "board_bg"
 
 # ImageNet 归一化 (与 metric_engine.py 完全一致, 保证与旧链路可对比)

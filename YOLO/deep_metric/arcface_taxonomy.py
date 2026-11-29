@@ -4,18 +4,18 @@ deep_metric/arcface_taxonomy.py
 ==============================
 L2 闭集 ArcFace 槽位分类模型的【类目账本】(Class Taxonomy)。
 
-数据来源(只读引用, 不修改 working/ 下任何文件):
+数据来源(只读引用, 不修改 autochess/ 下任何文件):
   * YOLO/deep_metric/gallery/characters/*.png      : 商店大卡 (slot_shop)
   * YOLO/deep_metric/gallery/characters_low/*.png  : 棋盘/备战席小卡 (slot_front/slot_bench)
   * YOLO/deep_metric/gallery/items/*.png           : 装备图标 (slot_item)
   * YOLO/deep_metric/gallery/partners/*.png        : 奇遇伙伴卡
   * YOLO/deep_metric/gallery/specials/*.png        : 可点击非英雄道具 (武装箱/盲袋/聘用书)
-  * working/captures/codex_gallery/characters_rgba : 61 张官方立绘 (160x160 RGBA)
-  * working/captures/codex_equipment_raw/icons     : 官方装备图标 (147x147)
-  * working/captures/skin_assets                   : 角色头像/半身像补充视角
-  * working/data/character_alias.json              : 拼音码 -> 中文名
-  * working/data/characters.json                   : 61 名 S2 角色花名册
-  * working/data/equipment.json                    : 装备表 (名称 -> 官方图标)
+  * autochess/captures/codex_gallery/characters_rgba : 61 张官方立绘 (160x160 RGBA)
+  * autochess/captures/codex_equipment_raw/icons     : 官方装备图标 (147x147)
+  * autochess/captures/skin_assets                   : 角色头像/半身像补充视角
+  * autochess/data/character_alias.json              : 拼音码 -> 中文名
+  * autochess/data/characters.json                   : 61 名 S2 角色花名册
+  * autochess/data/equipment.json                    : 装备表 (名称 -> 官方图标)
 
 规范化规则:
   1. 角色: gallery 码 -> alias 中文名 -> characters.json 的 C01..C61 花名册 id;
@@ -36,9 +36,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
-DEEP_METRIC_DIR = Path(__file__).resolve().parent
-PROJECT_ROOT = DEEP_METRIC_DIR.parent.parent
-WORKING_DIR = PROJECT_ROOT / "working"
+try:
+    from deep_metric.paths import APP_DIR, DEEP_METRIC_DIR, PROJECT_ROOT
+except ImportError:
+    from paths import APP_DIR, DEEP_METRIC_DIR, PROJECT_ROOT
+
+WORKING_DIR = APP_DIR
 GALLERY_DIR = DEEP_METRIC_DIR / "gallery"
 ASSETS_DIR = DEEP_METRIC_DIR / "assets"
 MODELS_DIR = DEEP_METRIC_DIR / "models"

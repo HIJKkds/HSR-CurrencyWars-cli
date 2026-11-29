@@ -986,9 +986,10 @@ class DeepMetricEngine:
             from core.infra.ort_providers import select_ort_providers
             return select_ort_providers
         except ImportError:
-            working_dir = Path(__file__).resolve().parents[2] / "working"
-            if working_dir.is_dir() and str(working_dir) not in sys.path:
-                sys.path.insert(0, str(working_dir))
+            from deep_metric.paths import get_app_dir
+            app_dir = get_app_dir()
+            if app_dir.is_dir() and str(app_dir) not in sys.path:
+                sys.path.insert(0, str(app_dir))
                 from core.infra.ort_providers import select_ort_providers
                 return select_ort_providers
             raise

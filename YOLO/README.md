@@ -3,7 +3,7 @@
 > **版本**：`v3.5 Multi-Stage Vision Hub`（YOLOv11 15 分类 + L2 ArcFace ONNX + DeepMetric + PP-OCRv4）  
 > **更新时间**：2026-11-29  
 > **运行环境**：Windows 10/11 x64 | Python 3.11.9 (`YOLO/.venv`)  
-> **协同工程**：战术决策中枢 [`../working`](../working/README.md) · 设计对齐规范 [`../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md`](../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md)  
+> **协同工程**：战术决策中枢 [`../autochess`](../autochess/README.md) · 设计对齐规范 [`../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md`](../docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md)  
 > **基准报告**：L2 ArcFace vs DINOv2 实测对比见 [`deep_metric/BENCHMARK_REPORT.md`](deep_metric/BENCHMARK_REPORT.md)
 
 ---
@@ -18,7 +18,7 @@
 
 ## 1. 系统定位与核心能力演进 (System Overview)
 
-`YOLO/` 是自走棋与战术决策系统（`working/`）的**高精度、超低延时多模态视觉感知底座与特征度量中枢**。在 v3.1.0 工业级发布中，系统针对传统单模型目标检测在密集小目标、同类不同形态立绘、以及高频数字切片识别中的物理局限，完成四大维度的颠覆性算法与工程演进：
+`YOLO/` 是自走棋与战术决策系统（`autochess/`）的**高精度、超低延时多模态视觉感知底座与特征度量中枢**。在 v3.1.0 工业级发布中，系统针对传统单模型目标检测在密集小目标、同类不同形态立绘、以及高频数字切片识别中的物理局限，完成四大维度的颠覆性算法与工程演进：
 
 ```mermaid
 flowchart TD
@@ -144,7 +144,7 @@ YOLO/
 
 ## 3. 核心算法与对外接口契约 (External Interfaces)
 
-本项目向宿主项目（`working/` 等决策中枢）提供标准化、高内聚对外接口（详见 [`docs/external_interfaces.md`](docs/external_interfaces.md)）：
+本项目向宿主项目（`autochess/` 等决策中枢）提供标准化、高内聚对外接口（详见 [`docs/external_interfaces.md`](docs/external_interfaces.md)）：
 
 ### 3.1 YOLO 加权损失与训练体系 (`training.train_weighted`)
 ```python

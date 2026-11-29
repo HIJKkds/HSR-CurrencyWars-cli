@@ -4,7 +4,7 @@
 > **审计范围**：全仓（`working/` 决策中枢与 Agent 接口层、`YOLO/` 视觉感知底座、`docs/` 规范与历史报告、`desktop/` Tauri 桌面端、`dsh_plugin/` 原生插件、`data/` 与 `assets/` SSOT 资产）  
 > **审计方式**：主控架构师通读 + 5 路并行只读深度审计（源码逐行核验、ONNX 张量契约实测、内存态数据管线复现、哈希级资产去重、全仓 grep 引用面统计），**全程未修改任何仓库文件**  
 > **评判基准**：[`DESIGN_PHILOSOPHY_AND_ALIGNMENT.md`](<A:/StarRailAutoChess/docs/DESIGN_PHILOSOPHY_AND_ALIGNMENT.md>)（核心设计思想、视觉防误判标准、玩法铁律、安全红线）  
-> **路径说明**：本文所有路径均基于审计当时的 `working/` 目录命名；若已按第 6.3 节完成重命名，请按新目录名（推荐 `autochess/`）等价理解。
+> **路径说明**：本文所有路径均基于审计当时的 `working/` 目录命名；现已按第 6.3 节完成目录重命名，文中 `working/` 请按新目录名 `autochess/` 等价理解。
 
 ---
 

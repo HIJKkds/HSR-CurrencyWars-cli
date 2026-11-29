@@ -4,7 +4,7 @@ A:/YOLO/training/prepare_dataset_v15.py - YOLOv11 15类真值数据集准备、�
 
 核心职责（对应 P0-1 / BUG-YOLO-01 + §3.1.1）：
 1. 从 `cloud_package_yolo11s_15cls_v3/my_dataset.zip` 解压/校验唯一 15 类真值集至 `YOLO/my_dataset_v15/`，
-   生成与 `working/core/perception/_recognizer/yolo_runtime.py::CLASS_NAMES` 逐字一致的标准 `data.yaml`；
+   生成与 `autochess/core/perception/_recognizer/yolo_runtime.py::CLASS_NAMES` 逐字一致的标准 `data.yaml`；
 2. 自动检测并补齐缺失的空 `.txt` 标签文件（纯背景负样本显式落盘，消除 Ultralytics missing label 警告）；
 3. 支持按「采集场次 / 对局前缀 + 时间间隔聚类」分组划分 train/val + MD5 去重校验，输出每类框数统计报告；
 4. 内置离线前景 Copy-Paste 合成扩增（针对 `drop_mineral`, `btn_auto_battle`, `num_pop`, `num_hp`, `slot_special_shop`
@@ -73,7 +73,7 @@ def write_v15_data_yaml(dataset_dir: Path) -> Path:
     yaml_path = dataset_dir / "data.yaml"
     cfg = build_v15_data_yaml_dict(dataset_dir)
     header = (
-        "# 唯一 15 类真值数据集 (对齐 working/core/perception/_recognizer/yolo_runtime.py::CLASS_NAMES)\n"
+        "# 唯一 15 类真值数据集 (对齐 autochess/core/perception/_recognizer/yolo_runtime.py::CLASS_NAMES)\n"
     )
     content = header + yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False)
     tmp_path = yaml_path.with_suffix(".yaml.tmp")

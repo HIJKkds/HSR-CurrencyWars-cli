@@ -1,6 +1,6 @@
 # ==========================================
 # StarRailAutoChess Monorepo Root .gitignore
-# Project layout: working/ + YOLO/
+# Project layout: autochess/ + YOLO/
 # ==========================================
 
 # Python caches & virtual environments
