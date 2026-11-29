@@ -216,11 +216,19 @@ def _rel(p: Path) -> str:
 
 
 def resolve_view_path(rel: str) -> Path:
-    """把账本中记录的相对路径还原为绝对路径。"""
+    """把账本中记录的相对路径还原为绝对路径（兼容旧版 working/ -> autochess/ 重命名回退）。"""
     p = Path(rel)
     if p.is_absolute():
         return p.resolve()
-    return (PROJECT_ROOT / rel).resolve()
+    cand = (PROJECT_ROOT / rel).resolve()
+    if cand.exists():
+        return cand
+    norm = str(rel).replace("\\", "/")
+    if norm.startswith("working/"):
+        alt = (PROJECT_ROOT / ("autochess/" + norm[len("working/"):])).resolve()
+        if alt.exists():
+            return alt
+    return cand
 
 
 def collect_empty_views(gallery_dir: Path = GALLERY_DIR) -> List[AssetView]:

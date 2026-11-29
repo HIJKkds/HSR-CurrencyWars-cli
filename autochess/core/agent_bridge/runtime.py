@@ -101,6 +101,18 @@ _EVAL_STATES: Tuple[StateID, ...] = (
     StateID.COMBAT,
 )
 
+_MODAL_STATE_IDS = frozenset({
+    StateID.ENV_SELECT.value,
+    StateID.STRATEGY_SELECT.value,
+    StateID.PROTAGONIST_SELECT.value,
+    StateID.SPECIAL_MULTI_SELECT.value,
+    StateID.SUPPLY.value,
+    StateID.ENCOUNTER.value,
+    StateID.TEA_BREAK.value,
+    StateID.BOSS_PREVIEW.value,
+    StateID.SETTLEMENT.value,
+})
+
 
 def _collect_ort_providers(rec: Optional[Any]) -> List[str]:
     """回读已加载 ONNX Runtime 会话真实生效的 providers（去重、按加载顺序）。
@@ -227,29 +239,32 @@ class CurrencyWarsBridge:
             return self._capturer
 
     def _ensure_equip_catalog(self) -> EquipmentCatalog:
-        if self._equip_catalog is None:
-            self._equip_catalog = EquipmentCatalog()
-        return self._equip_catalog
+        with self._lock:
+            if self._equip_catalog is None:
+                self._equip_catalog = EquipmentCatalog()
+            return self._equip_catalog
 
     def _ensure_equip_manager(self) -> Any:
         """懒加载内置装备引擎，供 equip 动作复用「随便骰子零装备铁律」等同源规则守卫。"""
-        if self._equip_manager is None:
-            from core.decision.equipment_engine import EquipmentManager
+        with self._lock:
+            if self._equip_manager is None:
+                from core.decision.equipment_engine import EquipmentManager
 
-            self._equip_manager = EquipmentManager()
-        return self._equip_manager
+                self._equip_manager = EquipmentManager()
+            return self._equip_manager
 
     def _ensure_policy_hint(self) -> Any:
-        if self._policy_engine_hint is None:
-            from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+        with self._lock:
+            if self._policy_engine_hint is None:
+                from core.decision.currency_war_policy import CurrencyWarPolicyEngine
 
-            pe = CurrencyWarPolicyEngine()
-            try:
-                pe.enable_lineup_model()
-            except Exception:
-                pass
-            self._policy_engine_hint = pe
-        return self._policy_engine_hint
+                pe = CurrencyWarPolicyEngine()
+                try:
+                    pe.enable_lineup_model()
+                except Exception:
+                    pass
+                self._policy_engine_hint = pe
+            return self._policy_engine_hint
 
     def configure(
         self,
@@ -512,9 +527,20 @@ class CurrencyWarsBridge:
 
         battle_dets = [d for d in dets if d.get("class_name") == "btn_battle"]
         in_action = any(is_btn_battle_in_action(b, ctx) for b in battle_dets)
-        shop_open = any(d.get("class_name") == "slot_shop" for d in dets) or any(
-            d.get("class_name") == "btn_buy_exp" for d in dets
+        confirm_det = find_confirm_button_by_ocr(ctx) or find_modal_confirm_button(ctx)
+        has_buy_exp = any(d.get("class_name") == "btn_buy_exp" for d in dets)
+        has_shop_cards = any(d.get("class_name") == "slot_shop" for d in dets)
+        has_live_board = bool(battle_dets) and any(d.get("class_name") == "slot_front" for d in dets)
+        # 弹窗态判定：状态机命中弹窗类且存在弹窗特征（标题/确认按钮/无买经验控件的选项卡，或非备战棋盘态），
+        # 避免“仅收起商店的常规备战棋盘”被误标为弹窗态。
+        is_modal_state = (top_state_id in _MODAL_STATE_IDS) and (
+            bool(modal_title)
+            or (confirm_det is not None)
+            or not has_live_board
         )
+        # 弹窗态（三选一/奇美拉/补给/策略等）中 YOLO 也会把选项卡片标为 slot_shop，
+        # 仅在非弹窗态（或确有商店买经验控件时）才判定 shop_open=True，避免模型把弹窗误判为商店。
+        shop_open = (not is_modal_state and (has_shop_cards or has_buy_exp)) or (is_modal_state and has_buy_exp)
 
         hud = {
             "stage": stage_code or None,
@@ -526,6 +552,7 @@ class CurrencyWarsBridge:
             "modal_title": modal_title or None,
             "in_action": bool(in_action),
             "shop_open": bool(shop_open),
+            "is_modal": bool(is_modal_state),
         }
 
         # 3. 句柄表重置并填充全部可交互槽位与按钮
@@ -621,19 +648,20 @@ class CurrencyWarsBridge:
                 ch_cfg = season_mgr.get_character(name) if season_mgr else None
                 if ch_cfg is not None:
                     cost_val = getattr(ch_cfg, "cost", None)
-            shop_entry = {
-                "handle": f"shop:{idx}",
-                "index": idx,
-                "name": "" if is_empty else name,
-                "cost": int(cost_val) if cost_val is not None else None,
-                "empty": is_empty,
-                "sim": round(sim, 4),
-                "ocr": ocr_txt[:120] if ocr_txt else "",
-                "box": box,
-                "center": center,
-            }
-            shop_list.append(shop_entry)
-            handles[f"shop:{idx}"] = shop_entry
+            if not is_modal_state or has_buy_exp:
+                shop_entry = {
+                    "handle": f"shop:{idx}",
+                    "index": idx,
+                    "name": "" if is_empty else name,
+                    "cost": int(cost_val) if cost_val is not None else None,
+                    "empty": is_empty,
+                    "sim": round(sim, 4),
+                    "ocr": ocr_txt[:120] if ocr_txt else "",
+                    "box": box,
+                    "center": center,
+                }
+                shop_list.append(shop_entry)
+                handles[f"shop:{idx}"] = shop_entry
 
             card_entry = {
                 "handle": f"card:{idx}",
@@ -695,7 +723,7 @@ class CurrencyWarsBridge:
             handles[handle_name] = obj
             return obj
 
-        confirm_det = find_confirm_button_by_ocr(ctx) or find_modal_confirm_button(ctx)
+        # confirm_det 已在 HUD 弹窗判定阶段计算，此处直接复用
         # battle_primary 严格排除确认按钮：唯一按钮是「点击空白处继续 / 确认」时，
         # 不得再把同一元素同时赋给 btn:battle 与 btn:confirm。
         battle_candidates = [
@@ -1100,9 +1128,12 @@ class CurrencyWarsBridge:
             finally:
                 self._executor.dry_run = prev_dry
 
-            if observe_after and resp.ok and not eff_dry and act != "reset_match":
-                time.sleep(max(0.05, min(2.0, float(observe_delay_s))))
-                resp.observation = self.observe()
+            if observe_after and resp.ok and act != "reset_match":
+                if not eff_dry:
+                    time.sleep(max(0.05, min(2.0, float(observe_delay_s))))
+                    resp.observation = self.observe()
+                else:
+                    resp.detail.setdefault("observe_after_skipped", "dry_run")
             return resp.to_dict()
 
     def _dispatch_action_locked(
@@ -1190,10 +1221,12 @@ class CurrencyWarsBridge:
             )
 
         if act == "buy":
-            handle = str(p.get("handle") or f"shop:{int(p.get('index', 0))}")
+            handle = str(p.get("handle") or p.get("target") or p.get("from") or f"shop:{int(p.get('index', 0))}")
             target = self._resolve_target(handle)
             if not target:
                 hud = (self._last_snapshot or {}).get("hud") or {}
+                if bool(hud.get("is_modal", False)) and not bool(hud.get("shop_open", False)):
+                    return ActionResponse(ok=False, action=act, message=f"当前处于弹窗界面（非商店），请改用 pick_card 选择 card:i 或 confirm 确认", dry_run=eff_dry, reason="modal_active")
                 if not bool(hud.get("shop_open", False)):
                     return ActionResponse(ok=False, action=act, message=f"商店未展开，无法购买 {handle}（请先 toggle_shop 展开商店）", dry_run=eff_dry, reason="shop_closed")
                 return ActionResponse(ok=False, action=act, message=f"未找到商店槽位 {handle}（请先 observe）", dry_run=eff_dry, reason="handle_not_found")
@@ -1258,7 +1291,7 @@ class CurrencyWarsBridge:
             return ActionResponse(ok=ok, action=act, message=f"点击确认按钮【{target.get('ocr') or '确认'}】", dry_run=eff_dry, detail={"target": target})
 
         if act == "pick_card":
-            handle = str(p.get("handle") or f"card:{int(p.get('index', 0))}")
+            handle = str(p.get("handle") or p.get("target") or p.get("card") or f"card:{int(p.get('index', 0))}")
             target = self._resolve_target(handle)
             if not target:
                 return ActionResponse(ok=False, action=act, message=f"未找到选项卡 {handle}", dry_run=eff_dry, reason="handle_not_found")
@@ -1282,8 +1315,8 @@ class CurrencyWarsBridge:
             )
 
         if act == "deploy":
-            src_h = str(p.get("from") or f"bench:{int(p.get('bench', 0))}")
-            dst_h = str(p.get("to") or "front")
+            src_h = str(p.get("from") or p.get("handle") or p.get("target") or f"bench:{int(p.get('bench', 0))}")
+            dst_h = str(p.get("to") or p.get("dst") or "front")
             src = self._resolve_target(src_h)
             dst = self._resolve_target(dst_h)
             if not src:
@@ -1319,8 +1352,8 @@ class CurrencyWarsBridge:
             )
 
         if act == "swap":
-            a_h = str(p.get("a") or p.get("from") or "")
-            b_h = str(p.get("b") or p.get("to") or "")
+            a_h = str(p.get("a") or p.get("from") or p.get("src") or "")
+            b_h = str(p.get("b") or p.get("to") or p.get("dst") or "")
             src = self._resolve_target(a_h)
             dst = self._resolve_target(b_h)
             if not src or not dst:
@@ -1349,7 +1382,12 @@ class CurrencyWarsBridge:
             )
 
         if act == "sell":
-            target_h = str(p.get("target") or (f"bench:{int(p['bench'])}" if "bench" in p else ""))
+            target_h = str(
+                p.get("target")
+                or p.get("handle")
+                or p.get("from")
+                or (f"bench:{int(p['bench'])}" if "bench" in p and p["bench"] is not None else "")
+            )
             src = self._resolve_target(target_h)
             if not src:
                 return ActionResponse(ok=False, action=act, message=f"未找到出售目标槽位 {target_h}", dry_run=eff_dry, reason="handle_not_found")
@@ -1387,8 +1425,8 @@ class CurrencyWarsBridge:
             )
 
         if act == "equip":
-            bag_h = str(p.get("from") or f"bag:{int(p.get('bag', 0))}")
-            dst_h = str(p.get("to") or "")
+            bag_h = str(p.get("from") or p.get("handle") or p.get("item") or f"bag:{int(p.get('bag', 0))}")
+            dst_h = str(p.get("to") or p.get("target") or p.get("dst") or "")
             src = self._resolve_target(bag_h)
             dst = self._resolve_target(dst_h)
             if not src or not dst:
@@ -1397,11 +1435,24 @@ class CurrencyWarsBridge:
             role_name = str(dst.get("name") or "").strip()
             equipped_items = list(dst.get("items") or [])
             em = self._ensure_equip_manager()
-            # 复用内置引擎同源规则守卫：随便骰子 / 随便骰子·特权 仅能穿戴给 0 件装备的角色。
+            # 复用内置引擎同源规则守卫：随便骰子 / 随便骰子·特权 仅能穿戴给 0 件装备的角色（含散件合成路径）。
             if not em.can_equip_item_on_role(item_name, role_name, equipped_items=equipped_items):
                 if em.requires_empty_equipment_slots(item_name) or em.slot_has_all_slot_item(equipped_items):
                     return ActionResponse(ok=False, action=act, message=f"「{item_name}」仅能穿戴给 0 件装备的角色（随便骰子零装备铁律）", dry_run=eff_dry, skipped=True, reason="slot_not_empty")
                 return ActionResponse(ok=False, action=act, message=f"「{item_name}」不适用于角色「{role_name}」", dry_run=eff_dry, skipped=True, reason="equip_not_allowed")
+            if len(equipped_items) > 1 and em.is_basic_item(item_name):
+                for existing_eq in equipped_items:
+                    if em.is_basic_item(existing_eq):
+                        product = em.synthesize_items(item_name, existing_eq)
+                        if product and em.requires_empty_equipment_slots(product):
+                            return ActionResponse(
+                                ok=False,
+                                action=act,
+                                message=f"「{item_name}」与已有「{existing_eq}」将合成「{product}」，该装备要求角色装备槽为空（随便骰子零装备铁律）",
+                                dry_run=eff_dry,
+                                skipped=True,
+                                reason="slot_not_empty",
+                            )
             drag_meta = {}
             readback_delay = float(p.get("readback_delay_s", 0.08))
             ok = drag_safe(
@@ -1424,7 +1475,12 @@ class CurrencyWarsBridge:
             )
 
         if act == "click_item":
-            target_h = str(p.get("target") or (f"bench:{int(p['bench'])}" if "bench" in p else f"bag:{int(p.get('bag', 0))}"))
+            target_h = str(
+                p.get("target")
+                or p.get("handle")
+                or p.get("from")
+                or (f"bench:{int(p['bench'])}" if "bench" in p and p["bench"] is not None else f"bag:{int(p.get('bag', 0))}")
+            )
             target = self._resolve_target(target_h)
             if not target:
                 return ActionResponse(ok=False, action=act, message=f"未找到特殊物品槽位 {target_h}", dry_run=eff_dry, reason="handle_not_found")
@@ -1438,7 +1494,7 @@ class CurrencyWarsBridge:
             )
 
         if act == "pickup_mineral":
-            target_h = f"mineral:{int(p.get('index', 0))}"
+            target_h = str(p.get("handle") or p.get("target") or f"mineral:{int(p.get('index', 0))}")
             target = self._resolve_target(target_h)
             if not target:
                 return ActionResponse(ok=False, action=act, message=f"当前画面未检测到掉落晶矿 {target_h}", dry_run=eff_dry, reason="handle_not_found")

@@ -507,6 +507,32 @@ class SlotMetricMatcher:
         if not q_res:
             return out
         cname = str(det.get("class_name") or "")
+        raw_top = q_res[0]
+        raw_top_name = str(raw_top.get("name") or "").strip()
+        is_already_empty = (
+            raw_top_name.lower() == "empty"
+            or raw_top.get("empty_head_empty") is True
+            or bool(det.get("empty_head_empty") is True)
+        )
+        if is_already_empty:
+            tracker = cls.ensure_temporal_tracker(owner)
+            cx, cy = det.get("center", (0, 0))
+            try:
+                key = normalize_bucket_key(cname, float(cx), float(cy), float(frame_w), float(frame_h))
+                out["temporal"] = tracker.observe(
+                    key,
+                    "empty",
+                    similarity=0.0,
+                    margin=0.0,
+                    cos_gap=raw_top.get("cos_gap"),
+                    prob=raw_top.get("arcface_prob", raw_top.get("softmax_prob")),
+                    backend=raw_top.get("backend"),
+                    empty=True,
+                )
+            except Exception:
+                out["temporal"] = None
+            return out
+
         priors = cls.get_slot_structure_priors(owner, crop, cname, cache_key, lock=lock)
         out["priors"] = priors
 

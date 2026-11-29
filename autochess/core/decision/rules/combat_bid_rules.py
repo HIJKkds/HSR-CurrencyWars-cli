@@ -62,9 +62,11 @@ def _synthesize_vacant_field_pos(
         if prefer_front
         else [("后排", _FALLBACK_BACK_ANCHOR_RATIOS), ("前排", _FALLBACK_FRONT_ANCHOR_RATIOS)]
     )
+    from core.infra.geometry import get_anchor_pos
+
     for row_label, anchors in order:
         for rx, ry in anchors:
-            px, py = int(round(rx * sw)), int(round(ry * sh))
+            px, py = get_anchor_pos((rx, ry), sw, sh)
             if all(abs(px - ox) > min_dist or abs(py - oy) > min_dist for ox, oy in occ_pts):
                 return (px, py), row_label
     return None
@@ -176,7 +178,7 @@ class CombatBidRules:
         scorer = getattr(engine, "lineup_model_scorer", None)
         if scorer is not None and getattr(scorer, "is_available", False):
             try:
-                from core.decision.lineup_model_scorer import collect_live_match_context
+                from core.decision.lineup_model_scorer import build_live_score_kwargs
 
                 bench_known_names = []
                 for bs in bench_slots:
@@ -186,21 +188,26 @@ class CombatBidRules:
                         if std_rn not in bench_known_names:
                             bench_known_names.append(std_rn)
                 if bench_known_names:
-                    mctx = collect_live_match_context(engine)
+                    raw_gold = getattr(ledger_or_bench, "current_gold", None)
+                    raw_max_pop = getattr(ledger_or_bench, "max_capacity", None)
+                    occ_cnt = sum(
+                        1 for f in field_slots_ctx
+                        if (bool(f.get("is_occupied", False)) if isinstance(f, dict) else bool(getattr(f, "is_occupied", False)))
+                    )
+                    score_kwargs = build_live_score_kwargs(
+                        engine,
+                        ledger=ledger_or_bench if hasattr(ledger_or_bench, "field_slots") else None,
+                        board_roles=field_slots_ctx,
+                        bench_roles=bench_slots,
+                        gold=int(raw_gold) if raw_gold is not None else None,
+                        current_pop=occ_cnt,
+                        max_pop=int(raw_max_pop) if raw_max_pop is not None else None,
+                    )
                     evict_model_bonuses = scorer.score_candidates(
                         board_roles=field_slots_ctx,
                         bench_roles=bench_slots,
                         candidate_roles=bench_known_names,
-                        stage_plane=mctx["stage_plane"],
-                        gold=int(getattr(ledger_or_bench, "current_gold", 20) or 20),
-                        current_pop=len([f for f in field_slots_ctx if getattr(f, "is_occupied", False)]),
-                        max_pop=int(getattr(ledger_or_bench, "max_capacity", 6) or 6),
-                        main_bond=mctx["main_bond"],
-                        support_bond=mctx["support_bond"],
-                        support_bonds=mctx["support_bonds"],
-                        environment=mctx["environment"],
-                        strategies=mctx["strategies"],
-                        items=mctx["items"],
+                        **score_kwargs,
                     )
             except Exception:
                 evict_model_bonuses = {}
@@ -388,7 +395,7 @@ class CombatBidRules:
         combat_scorer = getattr(engine, "lineup_model_scorer", None)
         if combat_scorer is not None and (getattr(combat_scorer, "is_available", False) or getattr(combat_scorer, "has_guides", False)):
             try:
-                from core.decision.lineup_model_scorer import collect_live_match_context
+                from core.decision.lineup_model_scorer import build_live_score_kwargs, collect_live_match_context
 
                 stage_plane_num = 1 if eval_stage == "early" else (2 if eval_stage == "mid" else 3)
                 combat_mctx = collect_live_match_context(engine, stage_plane=stage_plane_num)
@@ -401,20 +408,27 @@ class CombatBidRules:
                             if std_rn not in all_cands:
                                 all_cands.append(std_rn)
                     if all_cands:
+                        raw_gold = getattr(ledger, "current_gold", None)
+                        occ_cnt = sum(
+                            1 for f in ledger.field_slots
+                            if (bool(f.get("is_occupied", False)) if isinstance(f, dict) else bool(getattr(f, "is_occupied", False)))
+                        )
+                        score_kwargs = build_live_score_kwargs(
+                            engine,
+                            ctx=ctx,
+                            ledger=ledger,
+                            board_roles=ledger.field_slots,
+                            bench_roles=ledger.bench_slots,
+                            gold=int(raw_gold) if raw_gold is not None else None,
+                            current_pop=occ_cnt,
+                            max_pop=max_cap,
+                            stage_plane=stage_plane_num,
+                        )
                         combat_model_bonuses = combat_scorer.score_candidates(
                             board_roles=ledger.field_slots,
                             bench_roles=ledger.bench_slots,
                             candidate_roles=all_cands,
-                            stage_plane=combat_mctx["stage_plane"],
-                            gold=int(getattr(ledger, "current_gold", 20) or 20),
-                            current_pop=len([f for f in ledger.field_slots if getattr(f, "is_occupied", False)]),
-                            max_pop=max_cap,
-                            main_bond=combat_mctx["main_bond"],
-                            support_bond=combat_mctx["support_bond"],
-                            support_bonds=combat_mctx["support_bonds"],
-                            environment=combat_mctx["environment"],
-                            strategies=combat_mctx["strategies"],
-                            items=combat_mctx["items"],
+                            **score_kwargs,
                         )
             except Exception:
                 combat_model_bonuses = {}

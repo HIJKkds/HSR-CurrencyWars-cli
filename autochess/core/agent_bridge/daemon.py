@@ -31,6 +31,7 @@ from core.agent_bridge.overlay_feed import (
 from core.agent_bridge.protocol import DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT
 from core.agent_bridge.runtime import CurrencyWarsBridge
 from core.infra.action import ClickMode
+from core.infra.atomic_io import atomic_write_json
 from core.infra.config import get_project_root
 from core.infra.elevation import is_admin
 
@@ -54,7 +55,6 @@ def read_daemon_state() -> Optional[Dict[str, Any]]:
 
 def write_daemon_state(host: str, port: int, pid: int, dry_run: bool) -> None:
     p = get_daemon_state_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "host": host,
         "port": int(port),
@@ -62,7 +62,7 @@ def write_daemon_state(host: str, port: int, pid: int, dry_run: bool) -> None:
         "dry_run": bool(dry_run),
         "started_at": time.time(),
     }
-    p.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    atomic_write_json(p, payload)
 
 
 def clear_daemon_state(expected_pid: Optional[int] = None) -> None:

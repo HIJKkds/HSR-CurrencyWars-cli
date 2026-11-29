@@ -544,7 +544,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if client is not None:
                 res = client.post("/overlay/clear", {}, timeout_s=3.0)
             else:
-                res = {"ok": True, "cleared": True}
+                from core.agent_bridge.overlay_feed import get_overlay_feed_path
+                from core.infra.atomic_io import atomic_write_json
+
+                feed_p = get_overlay_feed_path()
+                if feed_p.is_file():
+                    atomic_write_json(feed_p, {"ok": True, "seq": 0, "latest_next_plan": "", "hud": {}, "entries": []})
+                res = {"ok": True, "cleared": True, "file_cleared": True}
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
         if args.overlay_cmd == "say":

@@ -72,7 +72,7 @@ class DirectOnnxYoloRunner:
         self.session, self.active_provider = create_ort_session(
             str(self.onnx_path),
             device=device,
-            cpu_threads=None if str(device).lower() == "cpu" else cpu_threads,
+            cpu_threads=cpu_threads,
         )
         # CPU 后端下将动态矩形输入分辨率上限锚定至 960（兼顾小件/首领/伙伴召回率与推理耗时）
         self._cpu_imgsz_cap: Optional[int] = 960 if self.active_provider == "CPUExecutionProvider" else None

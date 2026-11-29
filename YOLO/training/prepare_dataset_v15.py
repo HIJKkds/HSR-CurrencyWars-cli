@@ -7,8 +7,8 @@ A:/YOLO/training/prepare_dataset_v15.py - YOLOv11 15类真值数据集准备、�
    生成与 `autochess/core/perception/_recognizer/yolo_runtime.py::CLASS_NAMES` 逐字一致的标准 `data.yaml`；
 2. 自动检测并补齐缺失的空 `.txt` 标签文件（纯背景负样本显式落盘，消除 Ultralytics missing label 警告）；
 3. 支持按「采集场次 / 对局前缀 + 时间间隔聚类」分组划分 train/val + MD5 去重校验，输出每类框数统计报告；
-4. 内置离线前景 Copy-Paste 合成扩增（针对 `drop_mineral`, `btn_auto_battle`, `num_pop`, `num_hp`, `slot_special_shop`
-   等长尾类，支持 `--target-min-boxes 400`），仅写入独立增强目录，严禁污染原始标注！
+4. 内置离线前景 Copy-Paste 合成扩增（针对 `btn_refresh`, `num_pop`, `drop_mineral`, `num_hp`,
+   `btn_auto_battle`, `slot_special_shop` 等长尾类，支持 `--target-min-boxes 400` 与 `--tail-classes`），仅写入独立增强目录，严禁污染原始标注！
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import argparse
 import datetime as _dt
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -43,10 +44,11 @@ DEFAULT_ZIP_PATH = _YOLO_ROOT / "cloud_package_yolo11s_15cls_v3" / "my_dataset.z
 DEFAULT_DATASET_V15_DIR = _YOLO_ROOT / "my_dataset_v15"
 DEFAULT_AUG_OUTPUT_DIR = _YOLO_ROOT / "my_dataset_v15_aug"
 DEFAULT_TAIL_CLASSES: Tuple[int, ...] = (
-    9,   # drop_mineral
-    13,  # btn_auto_battle
+    1,   # btn_refresh
     4,   # num_pop
+    9,   # drop_mineral
     10,  # num_hp
+    13,  # btn_auto_battle
     14,  # slot_special_shop
 )
 
@@ -220,15 +222,11 @@ def group_images_by_session(
         gap_td = _dt.timedelta(minutes=max(1.0, float(time_gap_minutes)))
         session_idx = 0
         prev_dt: Optional[_dt.datetime] = None
+        current_key = ""
         for dt, img_p in snapshots:
             if prev_dt is None or (dt - prev_dt) > gap_td:
                 session_idx += 1
-            group_key = f"session_{session_idx:03d}_{dt.strftime('%Y%m%d_%H%M')}"
-            # 同一次循环里同一 session_idx 使用稳定键
-            if prev_dt is not None and (dt - prev_dt) <= gap_td:
-                group_key = current_key  # type: ignore[name-defined]
-            else:
-                current_key = group_key
+                current_key = f"session_{session_idx:03d}_{dt.strftime('%Y%m%d_%H%M')}"
             groups[current_key].append(img_p)
             prev_dt = dt
 
@@ -276,14 +274,214 @@ def _resolve_split_entries(dataset_dir: Path, split_name: str) -> List[Path]:
     return out
 
 
+def _sort_paths_chronologically(paths: Sequence[Path]) -> List[Path]:
+    return sorted(
+        paths,
+        key=lambda p: (_parse_snapshot_dt(p.stem) or _dt.datetime.max, p.name),
+    )
+
+
+def _split_group_into_temporal_windows(
+    group_name: str,
+    group_paths: Sequence[Path],
+    max_window_size: int,
+) -> List[Tuple[str, List[Path]]]:
+    """将超大场次按时间/文件名顺序切分为连续子窗口，兼顾局部时序连续性与比例可控性。"""
+    n = len(group_paths)
+    win_cap = max(1, int(max_window_size))
+    if n <= win_cap:
+        return [(group_name, list(group_paths))]
+
+    ordered = _sort_paths_chronologically(group_paths)
+    n_chunks = max(2, math.ceil(n / float(win_cap)))
+    base_sz, rem = divmod(n, n_chunks)
+    windows: List[Tuple[str, List[Path]]] = []
+    pos = 0
+    for idx in range(n_chunks):
+        sz = base_sz + (1 if idx < rem else 0)
+        chunk = ordered[pos : pos + sz]
+        pos += sz
+        if chunk:
+            windows.append((f"{group_name}__w{idx + 1:02d}", chunk))
+    return windows
+
+
+def _bisect_unit_on_class(
+    unit_name: str,
+    unit_paths: Sequence[Path],
+    labels_dir: Path,
+    target_cid: int,
+) -> Optional[List[Tuple[str, List[Path]]]]:
+    """若单一单元垄断某类别的 >=2 张样本，沿时间中位切分使其分别落入两侧。"""
+    if len(unit_paths) < 2:
+        return None
+    ordered = _sort_paths_chronologically(unit_paths)
+    occ_indices: List[int] = []
+    for idx, ip in enumerate(ordered):
+        boxes = _parse_label_file(labels_dir / f"{ip.stem}.txt")
+        if any(cid == target_cid for cid, *_ in boxes):
+            occ_indices.append(idx)
+    if len(occ_indices) < 2:
+        return None
+    k = len(occ_indices) // 2
+    split_at = (occ_indices[k - 1] + occ_indices[k]) // 2 + 1
+    split_at = max(1, min(len(ordered) - 1, split_at))
+    left = ordered[:split_at]
+    right = ordered[split_at:]
+    if not left or not right:
+        return None
+    return [(f"{unit_name}__a", left), (f"{unit_name}__b", right)]
+
+
+def _compute_unit_class_stats(
+    units: Sequence[Tuple[str, List[Path]]],
+    labels_dir: Path,
+) -> Tuple[Dict[str, Counter], Dict[str, Counter], Counter, Counter]:
+    unit_cls_boxes: Dict[str, Counter] = {}
+    unit_cls_imgs: Dict[str, Counter] = {}
+    total_cls_boxes: Counter = Counter()
+    total_cls_imgs: Counter = Counter()
+    for uname, upaths in units:
+        c_boxes: Counter = Counter()
+        c_imgs: Counter = Counter()
+        for ip in upaths:
+            boxes = _parse_label_file(labels_dir / f"{ip.stem}.txt")
+            if not boxes:
+                continue
+            seen_cids: Set[int] = set()
+            for cid, *_ in boxes:
+                c_boxes[cid] += 1
+                total_cls_boxes[cid] += 1
+                seen_cids.add(cid)
+            for cid in seen_cids:
+                c_imgs[cid] += 1
+                total_cls_imgs[cid] += 1
+        unit_cls_boxes[uname] = c_boxes
+        unit_cls_imgs[uname] = c_imgs
+    return unit_cls_boxes, unit_cls_imgs, total_cls_boxes, total_cls_imgs
+
+
+def _select_val_units(
+    units: Sequence[Tuple[str, List[Path]]],
+    *,
+    unit_cls_boxes: Mapping[str, Counter],
+    unit_cls_imgs: Mapping[str, Counter],
+    total_cls_boxes: Counter,
+    total_cls_imgs: Counter,
+    coverable_classes: Set[int],
+    total_unique: int,
+    target_val: int,
+    min_val: int,
+    max_val: int,
+    max_unit_for_val: int,
+    val_ratio: float,
+    seed: int,
+    enforce_train_survival: bool = True,
+) -> Dict[str, Any]:
+    """从候选单元中挑选验证集，满足规模上限、比例逼近与类别双向覆盖。"""
+    remaining = list(units)
+    rng = random.Random(seed)
+    rng.shuffle(remaining)
+
+    val_imgs: List[Path] = []
+    train_imgs: List[Path] = []
+    val_groups: List[str] = []
+    train_groups: List[str] = []
+    val_cls_boxes: Counter = Counter()
+    val_cls_imgs: Counter = Counter()
+
+    while remaining and len(val_imgs) < max_val and len(remaining) > 1:
+        missing_in_val = {c for c in coverable_classes if val_cls_imgs[c] == 0}
+        need_more_size = len(val_imgs) < min_val
+        if not need_more_size and not missing_in_val and len(val_imgs) >= target_val:
+            break
+
+        best_idx: Optional[int] = None
+        best_score = -1e18
+        dist_before = abs(len(val_imgs) - target_val)
+
+        for idx, (uname, upaths) in enumerate(remaining):
+            u_len = len(upaths)
+            if u_len <= 0 or u_len > max_unit_for_val:
+                continue
+            if len(val_imgs) + u_len > max_val or len(val_imgs) + u_len > total_unique - 1:
+                continue
+
+            u_imgs = unit_cls_imgs[uname]
+            if enforce_train_survival:
+                drains_train = any(
+                    val_cls_imgs[c] + u_imgs[c] >= total_cls_imgs[c]
+                    for c in coverable_classes
+                    if u_imgs[c] > 0
+                )
+                if drains_train:
+                    continue
+
+            u_boxes = unit_cls_boxes[uname]
+            newly_covered = sum(1 for c in missing_in_val if u_imgs[c] > 0)
+            dist_after = abs((len(val_imgs) + u_len) - target_val)
+            if not need_more_size and not missing_in_val and dist_after >= dist_before:
+                continue
+
+            dist_gain = (dist_before - dist_after) / max(1.0, float(target_val))
+            scarcity_gain = sum(1.0 / (1.0 + val_cls_boxes[c]) for c, cnt in u_boxes.items() if cnt > 0)
+            hoard_penalty = 0.0
+            share_limit = max(0.60, val_ratio + 0.35)
+            for c, cnt in u_boxes.items():
+                if cnt > 0 and total_cls_boxes[c] >= 4:
+                    new_share = (val_cls_boxes[c] + cnt) / float(total_cls_boxes[c])
+                    if new_share > share_limit:
+                        hoard_penalty += (new_share - share_limit) * 2.0
+
+            score = newly_covered * 100.0 + dist_gain * 5.0 + scarcity_gain * 0.25 - hoard_penalty
+            if score > best_score:
+                best_score = score
+                best_idx = idx
+
+        if best_idx is None:
+            break
+
+        uname, upaths = remaining.pop(best_idx)
+        val_groups.append(uname)
+        val_imgs.extend(upaths)
+        val_cls_boxes.update(unit_cls_boxes[uname])
+        val_cls_imgs.update(unit_cls_imgs[uname])
+
+    train_cls_imgs: Counter = Counter()
+    for uname, upaths in remaining:
+        train_groups.append(uname)
+        train_imgs.extend(upaths)
+        train_cls_imgs.update(unit_cls_imgs[uname])
+
+    size_ok = (min_val <= len(val_imgs) <= max_val)
+    missing_val_cls = sorted(c for c in coverable_classes if val_cls_imgs[c] == 0)
+    missing_train_cls = sorted(c for c in coverable_classes if train_cls_imgs[c] == 0)
+    cov_ok = (len(missing_val_cls) == 0 and len(missing_train_cls) == 0)
+
+    return {
+        "train_imgs": train_imgs,
+        "val_imgs": val_imgs,
+        "train_groups": train_groups,
+        "val_groups": val_groups,
+        "val_cls_imgs": val_cls_imgs,
+        "train_cls_imgs": train_cls_imgs,
+        "size_ok": size_ok,
+        "cov_ok": cov_ok,
+        "missing_val_cls": missing_val_cls,
+        "missing_train_cls": missing_train_cls,
+    }
+
+
 def deduplicate_and_resplit(
     dataset_dir: Path,
     val_ratio: float = 0.15,
     seed: int = 42,
     time_gap_minutes: float = 20.0,
     dry_run: bool = False,
+    max_val_ratio_tolerance: float = 0.05,
+    oversized_group_factor: float = 1.25,
 ) -> Dict[str, Any]:
-    """MD5 去重 + 按采集场次/对局分组划分 train/val（零同场次/同图 MD5 泄漏）。"""
+    """MD5 去重 + 按采集场次/对局分组划分 train/val（大场次防失衡 + 零 MD5 泄漏 + 全类覆盖）。"""
     dataset_dir = Path(dataset_dir)
     all_imgs = list_dataset_images(dataset_dir)
     md5_map: Dict[str, List[Path]] = defaultdict(list)
@@ -292,69 +490,176 @@ def deduplicate_and_resplit(
 
     unique_imgs: List[Path] = []
     duplicate_groups: List[List[str]] = []
-    for digest, paths in sorted(md5_map.items(), key=lambda kv: kv[1][0].name):
+    for _digest, paths in sorted(md5_map.items(), key=lambda kv: kv[1][0].name):
         paths_sorted = sorted(paths, key=lambda p: p.name)
         unique_imgs.append(paths_sorted[0])
         if len(paths_sorted) > 1:
             duplicate_groups.append([p.name for p in paths_sorted])
 
     session_groups = group_images_by_session(unique_imgs, time_gap_minutes=time_gap_minutes)
-    group_items = list(session_groups.items())
-    rng = random.Random(seed)
-    rng.shuffle(group_items)
-
     total_unique = len(unique_imgs)
-    target_val = max(1, int(round(total_unique * val_ratio))) if total_unique > 1 else 0
-
-    # 为兼顾稀缺类分布，优先按包含尾类的组与整体比例贪心挑选验证组
     labels_dir = dataset_dir / "labels"
-    group_cls_counts: Dict[str, Counter] = {}
-    for gname, gpaths in group_items:
-        c = Counter()
-        for ip in gpaths:
-            for cid, *_ in _parse_label_file(labels_dir / f"{ip.stem}.txt"):
-                c[cid] += 1
-        group_cls_counts[gname] = c
 
-    val_imgs: List[Path] = []
-    train_imgs: List[Path] = []
-    val_groups: List[str] = []
-    train_groups: List[str] = []
+    eff_val_ratio = max(0.0, min(0.95, float(val_ratio)))
+    if total_unique <= 1 or eff_val_ratio == 0.0:
+        train_imgs = sorted(unique_imgs, key=lambda p: p.name)
+        val_imgs: List[Path] = []
+        train_groups = sorted(session_groups.keys())
+        val_groups: List[str] = []
+        split_strategy = "trivial"
+        split_unit_count = len(session_groups)
+    else:
+        target_val = max(1, min(total_unique - 1, int(round(total_unique * eff_val_ratio))))
+        tol_ratio = max(0.0, float(max_val_ratio_tolerance))
+        if total_unique >= 20:
+            tol_frames = max(1, int(math.floor(total_unique * tol_ratio)))
+            min_val = max(1, target_val - tol_frames)
+            max_val = min(total_unique - 1, target_val + tol_frames)
+        else:
+            min_val = 1
+            max_val = min(
+                total_unique - 1,
+                max(target_val, int(round(total_unique * (eff_val_ratio + tol_ratio)))),
+            )
+        max_val = max(target_val, min(total_unique - 1, max_val))
+        min_val = min(min_val, target_val)
+        oversized_limit = max(1, int(math.floor(target_val * max(1.0, float(oversized_group_factor)))))
 
-    # 仅在组数 >= 2 时按组切分；保证至少保留 1 个组在 train
-    val_cls_acc: Counter = Counter()
-    remaining_groups = list(group_items)
-    while remaining_groups and len(val_imgs) < target_val and len(remaining_groups) > 1:
-        # 从前几个随机组中选择能补齐验证集稀缺类的组（确定性打分）
-        best_idx = 0
-        best_score = -1.0
-        probe_limit = min(len(remaining_groups), 6)
-        for idx in range(probe_limit):
-            gname, gpaths = remaining_groups[idx]
-            if len(val_imgs) + len(gpaths) > total_unique - 1:
-                continue
-            gc = group_cls_counts[gname]
-            scarcity_gain = sum(1.0 / (1.0 + val_cls_acc[cid]) for cid, cnt in gc.items() if cnt > 0)
-            size_penalty = abs((len(val_imgs) + len(gpaths)) - target_val) * 0.01
-            score = scarcity_gain - size_penalty
-            if score > best_score:
-                best_score = score
-                best_idx = idx
-        gname, gpaths = remaining_groups.pop(best_idx)
-        if len(val_imgs) + len(gpaths) >= total_unique:
-            train_groups.append(gname)
-            train_imgs.extend(gpaths)
-            break
-        val_groups.append(gname)
-        val_imgs.extend(gpaths)
-        val_cls_acc.update(group_cls_counts[gname])
+        intact_units = list(session_groups.items())
+        u_boxes, u_imgs, tot_boxes, tot_imgs = _compute_unit_class_stats(intact_units, labels_dir)
+        coverable_classes = {cid for cid, cnt in tot_imgs.items() if cnt >= 2}
 
-    for gname, gpaths in remaining_groups:
-        train_groups.append(gname)
-        train_imgs.extend(gpaths)
+        # 阶段 1：优先保持采集场次完整不切分（严禁将 > target_val * 1.25 的超大场次整块塞入 val）
+        best_res = _select_val_units(
+            intact_units,
+            unit_cls_boxes=u_boxes,
+            unit_cls_imgs=u_imgs,
+            total_cls_boxes=tot_boxes,
+            total_cls_imgs=tot_imgs,
+            coverable_classes=coverable_classes,
+            total_unique=total_unique,
+            target_val=target_val,
+            min_val=min_val,
+            max_val=max_val,
+            max_unit_for_val=oversized_limit,
+            val_ratio=eff_val_ratio,
+            seed=seed,
+            enforce_train_survival=True,
+        )
+        split_strategy = "intact_groups"
+        current_units = intact_units
 
-    train_imgs.sort(key=lambda p: p.name)
-    val_imgs.sort(key=lambda p: p.name)
+        # 阶段 2：若完整场次无法同时满足目标验证比例容差与全类双向覆盖，则对超大场次按时间子窗口切分
+        if not (best_res["size_ok"] and best_res["cov_ok"]):
+            split_strategy = "temporal_subwindows"
+            win_cap = max(4, min(oversized_limit, max(6, target_val // 3)))
+            current_units = []
+            for gname, gpaths in intact_units:
+                if len(gpaths) > win_cap:
+                    current_units.extend(_split_group_into_temporal_windows(gname, gpaths, win_cap))
+                else:
+                    current_units.append((gname, list(gpaths)))
+
+            u_boxes, u_imgs, tot_boxes, tot_imgs = _compute_unit_class_stats(current_units, labels_dir)
+            best_res = _select_val_units(
+                current_units,
+                unit_cls_boxes=u_boxes,
+                unit_cls_imgs=u_imgs,
+                total_cls_boxes=tot_boxes,
+                total_cls_imgs=tot_imgs,
+                coverable_classes=coverable_classes,
+                total_unique=total_unique,
+                target_val=target_val,
+                min_val=min_val,
+                max_val=max_val,
+                max_unit_for_val=max(win_cap, oversized_limit),
+                val_ratio=eff_val_ratio,
+                seed=seed,
+                enforce_train_survival=True,
+            )
+
+            # 针对仍被单一子窗口垄断的稀缺类或未达下限的比例做定点细粒度时间二分
+            max_refine = max(6, len(coverable_classes) + 4)
+            for _ in range(max_refine):
+                if best_res["size_ok"] and best_res["cov_ok"]:
+                    break
+                changed = False
+                if not best_res["cov_ok"]:
+                    bad_cids = best_res["missing_val_cls"] + [
+                        c for c in best_res["missing_train_cls"] if c not in best_res["missing_val_cls"]
+                    ]
+                    for cid in bad_cids:
+                        # 优先二分自身拥有 >=2 张含该类样本的单元
+                        mono_cands = [
+                            (uname, upaths)
+                            for uname, upaths in current_units
+                            if u_imgs[uname][cid] >= 2 and len(upaths) >= 2
+                        ]
+                        mono_cands.sort(key=lambda item: (u_imgs[item[0]][cid], len(item[1])), reverse=True)
+                        for uname, upaths in mono_cands:
+                            bisected = _bisect_unit_on_class(uname, upaths, labels_dir, cid)
+                            if bisected is not None:
+                                idx_pos = next(i for i, it in enumerate(current_units) if it[0] == uname)
+                                current_units = current_units[:idx_pos] + bisected + current_units[idx_pos + 1 :]
+                                changed = True
+                                break
+                        if changed:
+                            break
+                if not changed and (not best_res["size_ok"] or not best_res["cov_ok"]):
+                    # 找不到垄断二分点时，细化最大非单帧单元以提供更小粒度凑整
+                    splittable = [item for item in current_units if len(item[1]) > 2]
+                    if splittable:
+                        splittable.sort(key=lambda item: len(item[1]), reverse=True)
+                        uname, upaths = splittable[0]
+                        sub_cap = max(2, len(upaths) // 2)
+                        sub_wins = _split_group_into_temporal_windows(uname, upaths, sub_cap)
+                        if len(sub_wins) > 1:
+                            idx_pos = next(i for i, it in enumerate(current_units) if it[0] == uname)
+                            current_units = current_units[:idx_pos] + sub_wins + current_units[idx_pos + 1 :]
+                            changed = True
+                if not changed:
+                    break
+                u_boxes, u_imgs, tot_boxes, tot_imgs = _compute_unit_class_stats(current_units, labels_dir)
+                best_res = _select_val_units(
+                    current_units,
+                    unit_cls_boxes=u_boxes,
+                    unit_cls_imgs=u_imgs,
+                    total_cls_boxes=tot_boxes,
+                    total_cls_imgs=tot_imgs,
+                    coverable_classes=coverable_classes,
+                    total_unique=total_unique,
+                    target_val=target_val,
+                    min_val=min_val,
+                    max_val=max_val,
+                    max_unit_for_val=max_val,
+                    val_ratio=eff_val_ratio,
+                    seed=seed,
+                    enforce_train_survival=True,
+                )
+
+            if len(best_res["val_imgs"]) == 0:
+                best_res = _select_val_units(
+                    current_units,
+                    unit_cls_boxes=u_boxes,
+                    unit_cls_imgs=u_imgs,
+                    total_cls_boxes=tot_boxes,
+                    total_cls_imgs=tot_imgs,
+                    coverable_classes=coverable_classes,
+                    total_unique=total_unique,
+                    target_val=target_val,
+                    min_val=min_val,
+                    max_val=max_val,
+                    max_unit_for_val=max_val,
+                    val_ratio=eff_val_ratio,
+                    seed=seed,
+                    enforce_train_survival=False,
+                )
+
+        train_imgs = sorted(best_res["train_imgs"], key=lambda p: p.name)
+        val_imgs = sorted(best_res["val_imgs"], key=lambda p: p.name)
+        train_groups = best_res["train_groups"]
+        val_groups = best_res["val_groups"]
+        split_unit_count = len(current_units)
 
     if not dry_run:
         train_lines = [f"images/{p.name}" for p in train_imgs]
@@ -368,8 +673,11 @@ def deduplicate_and_resplit(
         "duplicate_md5_groups": duplicate_groups,
         "duplicate_images_skipped": len(all_imgs) - total_unique,
         "session_group_count": len(session_groups),
+        "split_unit_count": split_unit_count,
+        "split_strategy": split_strategy,
         "train_count": len(train_imgs),
         "val_count": len(val_imgs),
+        "val_ratio_actual": round(len(val_imgs) / max(1, total_unique), 4),
         "train_groups": sorted(train_groups),
         "val_groups": sorted(val_groups),
         "dry_run": dry_run,
@@ -498,7 +806,7 @@ def copy_paste_augment_long_tail(
     tail_classes: Optional[Sequence[int]] = DEFAULT_TAIL_CLASSES,
     seed: int = 42,
     max_pastes_per_image: int = 6,
-    max_synth_images: int = 300,
+    max_synth_images: int = 400,
     copy_base_dataset: bool = True,
 ) -> Dict[str, Any]:
     """
@@ -694,6 +1002,37 @@ def format_stats_report(stats: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def parse_tail_classes_arg(spec: Optional[str]) -> Optional[Tuple[int, ...]]:
+    """解析 CLI `--tail-classes` 参数（逗号/空格分隔的类别 ID 或名称，或 `auto`/`all`）。"""
+    if spec is None:
+        return DEFAULT_TAIL_CLASSES
+    raw = str(spec).strip()
+    if not raw:
+        return DEFAULT_TAIL_CLASSES
+    if raw.lower() in ("auto", "all", "*"):
+        return None
+    name_to_id = {str(v).lower(): int(k) for k, v in DEFAULT_YOLO_CLASS_NAMES.items()}
+    parsed: List[int] = []
+    seen: Set[int] = set()
+    for tok in re.split(r"[,\s]+", raw):
+        t = tok.strip()
+        if not t:
+            continue
+        if t.lstrip("-").isdigit():
+            cid = int(t)
+        else:
+            key = t.lower()
+            if key not in name_to_id:
+                raise ValueError(f"未知的 --tail-classes 类别名称: {t!r}")
+            cid = name_to_id[key]
+        if cid not in DEFAULT_YOLO_CLASS_NAMES:
+            raise ValueError(f"--tail-classes 类别 ID 越界: {cid} (合法范围 0~{len(DEFAULT_YOLO_CLASS_NAMES) - 1})")
+        if cid not in seen:
+            seen.add(cid)
+            parsed.append(cid)
+    return tuple(parsed) if parsed else DEFAULT_TAIL_CLASSES
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="YOLOv11 15类数据集准备、分场次去重划分与 Copy-Paste 长尾扩增")
     parser.add_argument("--dataset", type=str, default=str(DEFAULT_DATASET_V15_DIR), help="目标 15 类数据集目录")
@@ -704,6 +1043,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--val-ratio", type=float, default=0.15, help="验证集比例 (默认 0.15)")
     parser.add_argument("--time-gap-minutes", type=float, default=20.0, help="snapshot 时间戳聚类间隔分钟数")
     parser.add_argument("--target-min-boxes", type=int, default=400, help="长尾类目标最小框数阈值 (默认 400)")
+    parser.add_argument(
+        "--tail-classes",
+        type=str,
+        default="",
+        help="指定 Copy-Paste 扩增的长尾类别 ID 或名称（逗号分隔，或 'auto'/'all'；默认: 1,4,9,10,13,14）",
+    )
+    parser.add_argument("--max-synth-images", type=int, default=400, help="Copy-Paste 最大合成图数量 (默认 400)")
     parser.add_argument("--augment-copy-paste", action="store_true", help="执行离线前景 Copy-Paste 长尾扩增至独立目录")
     parser.add_argument("--aug-output", type=str, default=str(DEFAULT_AUG_OUTPUT_DIR), help="Copy-Paste 独立增强输出目录")
     parser.add_argument("--seed", type=int, default=42, help="随机种子")
@@ -727,16 +1073,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             seed=args.seed,
             time_gap_minutes=args.time_gap_minutes,
         )
-        print(f"[*] 分组去重划分: unique={split_res['unique_md5_images']}, groups={split_res['session_group_count']}, train={split_res['train_count']}, val={split_res['val_count']}")
+        print(
+            f"[*] 分组去重划分: unique={split_res['unique_md5_images']}, "
+            f"groups={split_res['session_group_count']}, units={split_res['split_unit_count']} ({split_res['split_strategy']}), "
+            f"train={split_res['train_count']}, val={split_res['val_count']} ({split_res['val_ratio_actual']:.1%})"
+        )
 
     stats = collect_dataset_stats(dataset_dir, target_min_boxes=args.target_min_boxes)
     print(format_stats_report(stats))
 
     if args.augment_copy_paste and not args.stats_only:
+        tail_classes = parse_tail_classes_arg(args.tail_classes)
         aug_res = copy_paste_augment_long_tail(
             dataset_dir,
             Path(args.aug_output),
             target_min_boxes=args.target_min_boxes,
+            tail_classes=tail_classes,
+            max_synth_images=args.max_synth_images,
             seed=args.seed,
         )
         print(f"[*] Copy-Paste 离线扩增完成: {aug_res}")

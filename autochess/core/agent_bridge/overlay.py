@@ -125,20 +125,17 @@ def _reinforce_topmost(hwnd: int) -> None:
 
 
 def _write_overlay_state(host: str, port: int, pid: int) -> None:
+    from core.infra.atomic_io import atomic_write_json
+
     p = get_overlay_state_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
-        json.dumps(
-            {
-                "pid": int(pid),
-                "host": str(host),
-                "port": int(port),
-                "started_at": round(time.time(), 3),
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
+    atomic_write_json(
+        p,
+        {
+            "pid": int(pid),
+            "host": str(host),
+            "port": int(port),
+            "started_at": round(time.time(), 3),
+        },
     )
 
 
@@ -613,9 +610,11 @@ def run_overlay_app(
             self.stream.setHtml('<div style="color:#64748b;font-size:12px;padding:8px;">已清空记录。</div>')
             _post_http_clear(self._host, self._port)
             try:
+                from core.infra.atomic_io import atomic_write_json
+
                 p = get_overlay_feed_path()
                 if p.is_file():
-                    p.write_text(json.dumps({"ok": True, "seq": self._last_seq, "entries": []}, ensure_ascii=False), encoding="utf-8")
+                    atomic_write_json(p, {"ok": True, "seq": self._last_seq, "entries": []})
             except Exception:
                 pass
 

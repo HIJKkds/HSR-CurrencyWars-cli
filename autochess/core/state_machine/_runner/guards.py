@@ -158,9 +158,10 @@ class RunnerGuardMonitor:
             rx, ry = float(ratio[0]), float(ratio[1])
         except (TypeError, ValueError, IndexError):
             return False
+        from core.infra.geometry import get_anchor_pos
+
         cap_w, cap_h = RunnerGuardMonitor._ctx_resolution(ctx)
-        x = int(round(min(1.0, max(0.0, rx)) * cap_w))
-        y = int(round(min(1.0, max(0.0, ry)) * cap_h))
+        x, y = get_anchor_pos((min(1.0, max(0.0, rx)), min(1.0, max(0.0, ry))), cap_w, cap_h)
         executor = runner.executor
         try:
             res = executor.click(x, y, is_capture_coords=True, cap_w=cap_w, cap_h=cap_h)

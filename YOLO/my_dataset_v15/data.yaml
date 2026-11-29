@@ -1,5 +1,4 @@
-# 唯一 15 类真值数据集 (来源: YOLO/cloud_package_yolo11s_15cls_v3/my_dataset.zip)
-# 类别顺序严格对齐 autochess/core/perception/_recognizer/yolo_runtime.py::CLASS_NAMES
+# 唯一 15 类真值数据集 (对齐 autochess/core/perception/_recognizer/yolo_runtime.py::CLASS_NAMES)
 path: A:/StarRailAutoChess/YOLO/my_dataset_v15
 train: train.txt
 val: val.txt

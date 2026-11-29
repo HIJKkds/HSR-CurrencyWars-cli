@@ -412,3 +412,262 @@ class TestPrepareDatasetAndRegressionGate:
         assert fail_rep["gate_passed"] is False
         assert fail_rep["slot_item_check"]["miss_frames_count"] == 3
         assert fail_rep["board_occupancy"]["exact_match_rate"] == 0.0
+
+    def test_deduplicate_and_resplit_oversized_session_prevents_imbalance(self, tmp_path: Path):
+        """验证超大场次（120帧）+ 小场次（15帧缺失尾类）+ 单帧时，--resplit 不会整块塞入 val 导致比例失衡。"""
+        import datetime as dt
+        from training.prepare_dataset_v15 import collect_dataset_stats, deduplicate_and_resplit, write_v15_data_yaml
+
+        ds = tmp_path / "oversized_ds"
+        imgs_dir = ds / "images"
+        lbls_dir = ds / "labels"
+        imgs_dir.mkdir(parents=True, exist_ok=True)
+        lbls_dir.mkdir(parents=True, exist_ok=True)
+        write_v15_data_yaml(ds)
+
+        def _write_sample(stem: str, boxes: list[tuple[int, float, float, float, float]], uniq_id: int) -> bytes:
+            mat = np.zeros((24, 32, 3), dtype=np.uint8)
+            mat[0, 0] = [uniq_id % 251, (uniq_id * 7) % 251, (uniq_id * 13) % 251]
+            mat[1, 1] = [(uniq_id // 251) % 251, 99, 17]
+            ok, buf = cv2.imencode(".png", mat)
+            assert ok
+            raw = buf.tobytes()
+            (imgs_dir / f"{stem}.png").write_bytes(raw)
+            txt = "\n".join(f"{c} {x} {y} {w} {h}" for c, x, y, w, h in boxes)
+            (lbls_dir / f"{stem}.txt").write_text(txt + ("\n" if txt else ""), encoding="utf-8")
+            return raw
+
+        uid = 1
+        # 超大场次: 120 帧（间隔 10s），包含全部 15 类（其中类 9、13 为稀有簇）
+        t0 = dt.datetime(2026, 11, 18, 20, 0, 0)
+        dup_bytes = None
+        for i in range(120):
+            ts = (t0 + dt.timedelta(seconds=10 * i)).strftime("%Y%m%d_%H%M%S")
+            cid_main = i % 13  # 0..12
+            boxes = [(cid_main, 0.5, 0.5, 0.1, 0.1)]
+            if i in (20, 21, 80):  # 类 9 仅出现在超大场次且集中
+                boxes.append((9, 0.2, 0.2, 0.05, 0.05))
+            if i in (50, 51, 95):  # 类 13 仅出现在超大场次
+                boxes.append((13, 0.8, 0.2, 0.08, 0.08))
+            if i % 15 == 0:
+                boxes.append((14, 0.3, 0.7, 0.1, 0.1))
+            raw = _write_sample(f"snapshot_{ts}", boxes, uid)
+            if dup_bytes is None:
+                dup_bytes = raw
+            uid += 1
+
+        # 插入 2 张 MD5 重复连拍帧，应被去重跳过
+        assert dup_bytes is not None
+        (imgs_dir / "snapshot_20261118_200005.png").write_bytes(dup_bytes)
+        (lbls_dir / "snapshot_20261118_200005.txt").write_text("0 0.5 0.5 0.1 0.1\n", encoding="utf-8")
+
+        # 小场次: 15 帧，缺失类 9/13/14
+        t1 = dt.datetime(2026, 11, 19, 16, 0, 0)
+        for i in range(15):
+            ts = (t1 + dt.timedelta(seconds=15 * i)).strftime("%Y%m%d_%H%M%S")
+            _write_sample(f"snapshot_{ts}", [(i % 12, 0.4, 0.4, 0.1, 0.1)], uid)
+            uid += 1
+
+        # 5 张独立 UUID 帧
+        for i in range(5):
+            _write_sample(f"0000000{i}-0000-0000-0000-00000000000{i}", [(0, 0.5, 0.5, 0.1, 0.1)], uid)
+            uid += 1
+
+        # total unique = 120 + 15 + 5 = 140
+        for sd in (7, 42):
+            res = deduplicate_and_resplit(ds, val_ratio=0.18, seed=sd, time_gap_minutes=20.0, dry_run=False)
+            assert res["unique_md5_images"] == 140
+            assert res["duplicate_images_skipped"] == 1
+            assert res["train_count"] + res["val_count"] == 140
+            actual_vr = res["val_count"] / 140.0
+            assert 0.13 <= actual_vr <= 0.23, f"val_ratio={actual_vr:.3f} 超出 0.18±0.05 容差"
+
+            stats = collect_dataset_stats(ds, check_md5_overlap=True)
+            assert stats["cross_split_md5_leaks"] == 0
+            for row in stats["per_class"]:
+                assert row["train_boxes"] >= 1, f"train 缺失类 {row['class_name']}"
+                assert row["val_boxes"] >= 1, f"val 缺失类 {row['class_name']}"
+
+    def test_deduplicate_and_resplit_keeps_intact_groups_when_feasible(self, tmp_path: Path):
+        """验证存在可凑满目标比例的小场次时，完整保留小场次且不塞入超大场次。"""
+        import datetime as dt
+        from training.prepare_dataset_v15 import collect_dataset_stats, deduplicate_and_resplit, write_v15_data_yaml
+
+        ds = tmp_path / "mixed_ds"
+        imgs_dir = ds / "images"
+        lbls_dir = ds / "labels"
+        imgs_dir.mkdir(parents=True, exist_ok=True)
+        lbls_dir.mkdir(parents=True, exist_ok=True)
+        write_v15_data_yaml(ds)
+
+        uid = 1
+
+        def _add_session(start: dt.datetime, count: int, n_cls: int):
+            nonlocal uid
+            for i in range(count):
+                ts = (start + dt.timedelta(seconds=10 * i)).strftime("%Y%m%d_%H%M%S")
+                mat = np.zeros((16, 16, 3), dtype=np.uint8)
+                mat[0, 0] = [uid % 251, (uid // 251) % 251, 42]
+                ok, buf = cv2.imencode(".png", mat)
+                assert ok
+                (imgs_dir / f"snapshot_{ts}.png").write_bytes(buf.tobytes())
+                cid = i % n_cls
+                (lbls_dir / f"snapshot_{ts}.txt").write_text(f"{cid} 0.5 0.5 0.1 0.1\n", encoding="utf-8")
+                uid += 1
+
+        # 两个超大场次 (140, 120) + 两个中小场次 (32 含全 15 类, 20 含 13 类) = 312
+        _add_session(dt.datetime(2026, 11, 17, 19, 0, 0), 32, 15)
+        _add_session(dt.datetime(2026, 11, 18, 20, 0, 0), 140, 15)
+        _add_session(dt.datetime(2026, 11, 19, 16, 0, 0), 20, 13)
+        _add_session(dt.datetime(2026, 11, 23, 22, 0, 0), 120, 15)
+
+        res = deduplicate_and_resplit(ds, val_ratio=0.18, seed=42, time_gap_minutes=20.0, dry_run=False)
+        assert res["split_strategy"] == "intact_groups"
+        assert res["val_count"] == 52
+        assert res["train_count"] == 260
+        assert 0.13 <= res["val_count"] / 312.0 <= 0.23
+        stats = collect_dataset_stats(ds, check_md5_overlap=True)
+        assert stats["cross_split_md5_leaks"] == 0
+        for row in stats["per_class"]:
+            assert row["train_boxes"] >= 1 and row["val_boxes"] >= 1
+
+    def test_default_tail_classes_and_cli_tail_classes_support(self, tmp_path: Path):
+        """验证 DEFAULT_TAIL_CLASSES 覆盖 btn_refresh(1) 等全部 <400 尾类，且 CLI --tail-classes 可配置。"""
+        from training.prepare_dataset_v15 import (
+            DEFAULT_TAIL_CLASSES,
+            main as prepare_main,
+            parse_tail_classes_arg,
+            write_v15_data_yaml,
+        )
+
+        assert {1, 4, 9, 10, 13, 14}.issubset(set(DEFAULT_TAIL_CLASSES))
+        assert parse_tail_classes_arg("") == DEFAULT_TAIL_CLASSES
+        assert parse_tail_classes_arg("1, btn_auto_battle, 9") == (1, 13, 9)
+        assert parse_tail_classes_arg("auto") is None
+        with pytest.raises(ValueError):
+            parse_tail_classes_arg("unknown_class_xyz")
+
+        ds = self._build_synthetic_dataset(tmp_path / "src_tail")
+        # 额外加入含类 1 (btn_refresh) 的训练图像
+        mat = np.full((240, 320, 3), 128, dtype=np.uint8)
+        ok, buf = cv2.imencode(".png", mat)
+        assert ok
+        (ds / "images" / "snapshot_20261120_100001.png").write_bytes(buf.tobytes())
+        (ds / "labels" / "snapshot_20261120_100001.txt").write_text("1 0.5 0.5 0.1 0.1\n", encoding="utf-8")
+        write_v15_data_yaml(ds)
+        (ds / "train.txt").write_text(
+            "images/snapshot_20261117_190001.png\nimages/snapshot_20261120_100001.png\n",
+            encoding="utf-8",
+        )
+        (ds / "val.txt").write_text("images/snapshot_20261118_200001.png\n", encoding="utf-8")
+
+        aug_out = tmp_path / "aug_tail"
+        rc = prepare_main([
+            "--dataset", str(ds),
+            "--augment-copy-paste",
+            "--aug-output", str(aug_out),
+            "--tail-classes", "btn_refresh",
+            "--target-min-boxes", "4",
+            "--max-synth-images", "10",
+        ])
+        assert rc == 0
+        aug_lbls = sorted((aug_out / "labels").glob("aug_cp_*.txt"))
+        assert len(aug_lbls) >= 1
+        added_c1 = 0
+        for lp in aug_lbls:
+            for row in lp.read_text(encoding="utf-8").splitlines():
+                if row.strip().startswith("1 "):
+                    added_c1 += 1
+        assert added_c1 >= 3
+
+    @pytest.mark.parametrize("static_hw", [(736, 1280), (1280, 1280)])
+    def test_static_shapes_15cls_thresholds_and_eval_regression_compatibility(self, tmp_path: Path, monkeypatch, static_hw):
+        """验证 DirectOnnxYoloRunner 与 eval_yolo_regression 在静态 1280x736 与 1280x1280 下的 15 类分档门限兼容性。"""
+        from core.perception._recognizer.direct_onnx_yolo import DirectOnnxYoloRunner
+        from core.perception._recognizer.yolo_runtime import CLASS_NAMES
+        from training.eval_yolo_regression import run_regression_cli
+
+        th, tw = static_hw
+        onnx_p = _make_minimal_onnx(tmp_path / f"static_{tw}x{th}.onnx", num_classes=15, hw=(th, tw))
+
+        # 1. 真实 ORT 会话静态 shape 验证（含 CPU 960 上限下不破坏静态输入形状）
+        real_runner = DirectOnnxYoloRunner(onnx_p, device="cpu", imgsz=1280, class_names=CLASS_NAMES)
+        assert real_runner._fixed_hw == (th, tw)
+        real_frame = np.zeros((1479, 2562, 3), dtype=np.uint8)
+        blob, scale, pad_x, pad_y = real_runner._preprocess(real_frame, 960)
+        assert blob.shape == (1, 3, th, tw)
+        assert isinstance(real_runner.detect_boxes(real_frame, conf_thresh=0.25, iou_thresh=0.45), list)
+
+        # 2. end-to-end eval_yolo_regression 静态自检兼容性
+        img_dir = tmp_path / f"imgs_{tw}x{th}"
+        img_dir.mkdir(parents=True, exist_ok=True)
+        for i in range(2):
+            ok, buf = cv2.imencode(".png", np.zeros((120, 160, 3), dtype=np.uint8))
+            assert ok
+            (img_dir / f"f_{i}.png").write_bytes(buf.tobytes())
+        rep_out = tmp_path / f"rep_{tw}x{th}.json"
+        rep = run_regression_cli(
+            baseline_onnx=onnx_p,
+            candidate_onnx=onnx_p,
+            images_dir=img_dir,
+            max_frames=2,
+            device="cpu",
+            imgsz=1280,
+            output_path=rep_out,
+        )
+        assert rep["gate_passed"] is True
+        assert rep_out.is_file()
+
+        # 3. 15 类分档 conf/IoU 门限在静态 (th, tw) 下精确过滤与坐标反算
+        n_anchors = 20
+        pred_t = np.zeros((1, 19, n_anchors), dtype=np.float32)  # (1, 4+15, N)
+        # 0: btn_battle (0) conf=0.40 -> 过滤 (<0.45)
+        pred_t[0, :4, 0] = [tw * 0.2, th * 0.2, 60, 30]
+        pred_t[0, 4 + 0, 0] = 0.40
+        # 1: btn_battle (0) conf=0.50 -> 保留
+        pred_t[0, :4, 1] = [tw * 0.4, th * 0.2, 60, 30]
+        pred_t[0, 4 + 0, 1] = 0.50
+        # 2: slot_item (8) conf=0.21 -> 保留 (>=0.20)
+        pred_t[0, :4, 2] = [tw * 0.2, th * 0.5, 24, 24]
+        pred_t[0, 4 + 8, 2] = 0.21
+        # 3: drop_mineral (9) conf=0.26 -> 保留 (默认 0.25)
+        pred_t[0, :4, 3] = [tw * 0.5, th * 0.5, 28, 28]
+        pred_t[0, 4 + 9, 3] = 0.26
+        # 4: num_pop (4) conf=0.28 -> 过滤 (<0.30)
+        pred_t[0, :4, 4] = [tw * 0.7, th * 0.2, 40, 20]
+        pred_t[0, 4 + 4, 4] = 0.28
+        # 5 & 6: slot_bench (6) IoU≈0.54 -> iou=0.60 两者皆保留
+        pred_t[0, :4, 5] = [tw * 0.6, th * 0.7, 100, 100]
+        pred_t[0, 4 + 6, 5] = 0.88
+        pred_t[0, :4, 6] = [tw * 0.6 + 30, th * 0.7, 100, 100]
+        pred_t[0, 4 + 6, 6] = 0.84
+
+        stub = SimpleNamespace(
+            get_inputs=lambda: [SimpleNamespace(name="images", shape=[1, 3, th, tw], type="tensor(float)")],
+            run=lambda _out, feed: (
+                assert_shape(feed["images"].shape, (1, 3, th, tw)),
+                [pred_t],
+            )[1],
+        )
+
+        def assert_shape(got, exp):
+            assert got == exp
+
+        monkeypatch.setattr(
+            "core.perception._recognizer.direct_onnx_yolo.create_ort_session",
+            lambda *a, **kw: (stub, "CPUExecutionProvider"),
+        )
+        runner = DirectOnnxYoloRunner(Path("dummy.onnx"), device="cpu", imgsz=1280, class_names=CLASS_NAMES)
+        dets = runner.detect_boxes(real_frame, conf_thresh=0.25, iou_thresh=0.45)
+        names_kept = {}
+        for cid, conf, box, cname in dets:
+            names_kept.setdefault(cname, []).append(box)
+            x1, y1, x2, y2 = box
+            assert 0 <= x1 < x2 <= 2562
+            assert 0 <= y1 < y2 <= 1479
+
+        assert len(names_kept.get("btn_battle", [])) == 1
+        assert len(names_kept.get("slot_item", [])) == 1
+        assert len(names_kept.get("drop_mineral", [])) == 1
+        assert "num_pop" not in names_kept
+        assert len(names_kept.get("slot_bench", [])) == 2

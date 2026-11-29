@@ -161,11 +161,12 @@ export function apply(ctx, config = {}) {
       name: 'tool:currency-wars',
       order: 155,
       text: [
-        'Use the native `cw_*` tools (`cw_status`, `cw_daemon`, `cw_observe`, `cw_act`, `cw_query`, `cw_config`, `cw_overlay`) to play or analyze Honkai: Star Rail Currency Wars.',
-        'The plugin handles all screen capture, YOLO/ArcFace/DeepMetric/OCR vision, board handle mapping (`front:i`, `back:i`, `bench:i`, `shop:i`, `bag:i`, `card:i`, `btn:*`), and safe Win32 mouse/keyboard execution; you focus purely on gameplay strategy and decision-making.',
-        'Workflow: call `cw_daemon(command="start")` (or `dry_run=true`) and `cw_overlay(command="open")` once so the user can see your live thinking & next-step plan floating above the game window (zero focus steal, invisible to screen capture).',
-        'Actively share brief thoughts and what you plan to do next (1-3 concise sentences of思路, no long essays): attach `thought` and `next_plan` directly to `cw_act(...)` or call `cw_overlay(command="say", thinking="...", next_plan="...", output="...")` at key decisions.',
-        'Never guess bonds, costs, or recipes—call `cw_query(...)`. Respect `hud.in_action` (never force battle during combat) and the `随便骰子` empty-equipment-slot rule.',
+        'Use ONLY the native `cw_*` tools (`cw_status`, `cw_daemon`, `cw_observe`, `cw_act`, `cw_query`, `cw_config`, `cw_overlay`) to play or analyze Honkai: Star Rail Currency Wars—do NOT shell out to `cw.cmd` when these native tools are available.',
+        'The plugin owns screen capture, YOLO/ArcFace/DeepMetric/OCR vision, semantic handle mapping (`front:i`, `back:i`, `bench:i`, `shop:i`, `bag:i`, `card:i`, `mineral:i`, `btn:*`), and Win32 execution; you own strategy and decisions.',
+        'Startup sequence (once per match): (1) `cw_daemon(command="start")` (real mode auto-elevates via UAC; pass `dry_run=true` to rehearse), (2) `cw_overlay(command="open")`, (3) `cw_status()`—verify `window.found==true`, `admin==true` (for live clicks), and if `window.foreground==false` call `cw_act(action="focus")`, (4) `cw_observe(with_hints=true)` before any handle action.',
+        'State routing: if `hud.is_modal==true` (env/strategy/protagonist/supply/encounter/tea_break/boss_preview/settlement), use `pick_card` (`card:i`, `confirm=true`) or `confirm`—never `buy`; if `hud.in_action==true`, never click `battle`—poll with `wait` + `cw_observe()` (or `key("v")` for auto-battle); in prep phase (`shop_decision`/`combat` with `in_action==false`), if `hud.shop_open==false` call `toggle_shop` first.',
+        'Proactively share brief thinking & next-step plan (1-3 concise sentences): pass `thought`/`thinking` and `next_plan` on `cw_act(...)` or call `cw_overlay(command="say", thinking="...", next_plan="...", output="...")`.',
+        'Never guess bonds, costs, or recipes—call `cw_query(...)`. Respect the `随便骰子` 0-item rule and protected-unit sell guard.',
       ].join(' '),
     });
   }
@@ -412,18 +413,26 @@ export function apply(ctx, config = {}) {
           type: 'object',
           additionalProperties: true,
           description:
-            'Action-specific parameters, e.g. {index:0} for buy/refresh/pick_card; {bench:0, to:"front"} for deploy; {a:"front:0", b:"front:2"} for swap; {bench:4} for sell; {bag:0, to:"front:0"} for equip; {actions:[...], delay_s:0.22} for batch.',
+            'Action params: buy={index:0|handle:"shop:0"}; pick_card={index:0|handle:"card:0", confirm:true, delay_s:0.22}; refresh={index:0}; deploy={bench:0|from:"bench:0", to:"front"|"back"|"front:2"}; swap={a:"front:0", b:"front:2"}; sell={bench:4|target:"front:1"|handle:"bench:4"}; equip={bag:0|from:"bag:0", to:"front:0"}; click_item={bench:8|bag:0|target:"bench:8"}; pickup_mineral={index:0}; click={x:0.5, y:0.85, normalized:true}; drag={x1,y1,x2,y2,normalized}; key={key:"v"}; wait={seconds:3.0}; batch={actions:[{action:"buy",index:0},...], delay_s:0.22, stop_on_error:true}.',
         },
         dry_run: { type: 'boolean', description: 'Optional per-call dry-run override.' },
-        observe_after: { type: 'boolean', description: 'Wait briefly and attach a fresh observation snapshot.' },
+        observe_after: { type: 'boolean', description: 'Wait briefly and attach a fresh observation snapshot (live mode only; skipped in dry_run).' },
         observe_delay_s: { type: 'number', description: 'Delay in seconds before post-action observe (default 0.28).' },
         thought: {
           type: 'string',
-          description: 'Optional brief thinking note shown live in the floating overlay before the action executes (1-2 sentences).',
+          description: 'Optional brief thinking note shown live in the floating overlay before the action executes (1-2 sentences). Alias: `thinking`.',
+        },
+        thinking: {
+          type: 'string',
+          description: 'Alias of `thought` for overlay consistency with `cw_overlay`.',
         },
         next_plan: {
           type: 'string',
-          description: 'Optional concise next-step plan pinned at the top of the floating overlay (what you intend to do next).',
+          description: 'Optional concise next-step plan pinned at the top of the floating overlay (what you intend to do next). Alias: `plan`.',
+        },
+        plan: {
+          type: 'string',
+          description: 'Alias of `next_plan`.',
         },
         output: {
           type: 'string',
@@ -448,8 +457,10 @@ export function apply(ctx, config = {}) {
             observe_after: Boolean(args?.observe_after),
             observe_delay_s: typeof args?.observe_delay_s === 'number' ? args.observe_delay_s : 0.28,
           };
-          if (args?.thought) body.thinking = String(args.thought);
-          if (args?.next_plan) body.next_plan = String(args.next_plan);
+          const thoughtVal = args?.thought || args?.thinking;
+          const planVal = args?.next_plan || args?.plan;
+          if (thoughtVal) body.thinking = String(thoughtVal);
+          if (planVal) body.next_plan = String(planVal);
           if (args?.output) body.output = String(args.output);
           return fetchJson(`${live._endpoint.baseUrl}/act`, {
             method: 'POST',

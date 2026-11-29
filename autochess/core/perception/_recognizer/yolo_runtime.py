@@ -205,6 +205,14 @@ class YoloRuntime:
         if getattr(owner, "ocr_engine", None) is not None and hasattr(owner.ocr_engine, "configure_runtime"):
             owner.ocr_engine.configure_runtime(device=owner.device, intra_op_num_threads=owner.cpu_threads)
 
+        if getattr(owner, "arcface_classifier", None) is not None:
+            try:
+                from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
+
+                SlotMetricMatcher.init_arcface_classifier(owner)
+            except Exception as exc:
+                logger.debug("switch_device 重建 ArcFace 分类器失败: %s", exc)
+
         logger.info(f"LiveGameRecognizer 设备已切换 -> device={owner.device}, cpu_threads={owner.cpu_threads}")
 
     @staticmethod

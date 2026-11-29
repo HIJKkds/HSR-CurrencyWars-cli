@@ -665,5 +665,67 @@ def test_requirements_declare_pyqt6_and_plugin_port():
     assert "'focus'" in dsh_index
 
 
+def test_modal_state_disambiguated_from_shop():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    modal_rep = {
+        "resolution": (1920, 1080),
+        "detections": [
+            {"class_name": "slot_shop", "name": "策略A", "is_empty": False, "box": [320, 340, 620, 740], "center": (470, 540), "ocr_text": "投资策略A 连击+1"},
+            {"class_name": "slot_shop", "name": "策略B", "is_empty": False, "box": [800, 340, 1100, 740], "center": (950, 540), "ocr_text": "投资策略B 经济+10"},
+            {"class_name": "slot_shop", "name": "策略C", "is_empty": False, "box": [1280, 340, 1580, 740], "center": (1430, 540), "ocr_text": "投资策略C 装备箱"},
+            {"class_name": "btn_battle", "box": [860, 860, 1060, 930], "center": (960, 895), "ocr_text": "确认选择"},
+        ],
+        "extra_info": {"modal_title_text": "选择投资策略"},
+        "all_ocr_text": "选择投资策略 投资策略A 投资策略B 投资策略C 确认选择",
+    }
+    snap = bridge.observe(frame_override=dummy_frame, report_override=modal_rep)
+    assert snap["hud"]["is_modal"] is True
+    assert snap["hud"]["shop_open"] is False
+    assert snap["shop"] == []
+    assert snap["modal"]["card_count"] == 3
+    assert snap["modal"]["cards"][0]["handle"] == "card:0"
+
+    # 弹窗态误调 buy 必须拦截并提示改用 pick_card
+    bad_buy = bridge.execute("buy", {"index": 0})
+    assert bad_buy["ok"] is False and bad_buy["reason"] == "modal_active"
+    # 正确走 pick_card 成功
+    good_pick = bridge.execute("pick_card", {"handle": "card:1", "confirm": True})
+    assert good_pick["ok"] is True
+
+
+def test_unified_handle_aliases_and_dry_run_observe_after_note():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    bridge.observe(frame_override=dummy_frame, report_override=_mock_report())
+
+    assert bridge.execute("sell", {"handle": "bench:0"})["ok"] is True
+    assert bridge.execute("sell", {"from": "bench:0"})["ok"] is True
+    assert bridge.execute("click_item", {"handle": "bench:1"})["ok"] is True
+    assert bridge.execute("click_item", {"from": "bench:1"})["ok"] is True
+    assert bridge.execute("deploy", {"handle": "bench:0", "dst": "front"})["ok"] is True
+    assert bridge.execute("swap", {"src": "front:0", "dst": "back:0"})["ok"] is True
+    assert bridge.execute("equip", {"handle": "bag:0", "target": "front:0"})["ok"] is True
+    assert bridge.execute("pickup_mineral", {"handle": "mineral:0"})["ok"] is True
+
+    dry_obs = bridge.execute("refresh", {}, observe_after=True)
+    assert dry_obs["ok"] is True
+    assert dry_obs["detail"].get("observe_after_skipped") == "dry_run"
+
+
+def test_unified_skill_md_has_state_routing_and_entry_rule():
+    for sp in (
+        ROOT / "dsh_plugin" / "SKILL.md",
+        pathlib.Path.home() / ".agents" / "skills" / "currency-wars-cli" / "SKILL.md",
+        pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\skills\currency-wars-cli\SKILL.md"),
+    ):
+        txt = sp.read_text(encoding="utf-8")
+        for token in ("is_modal", "shop_open", "in_action", "focus"):
+            assert token in txt, f"{sp} missing {token}"
+        assert ("pick_card" in txt) or ("pick-card" in txt), f"{sp} missing pick_card/pick-card"
+        assert ("reset_match" in txt) or ("reset-match" in txt), f"{sp} missing reset_match/reset-match"
+
+
+
 
 

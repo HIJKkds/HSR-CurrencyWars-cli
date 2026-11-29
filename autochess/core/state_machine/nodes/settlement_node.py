@@ -140,6 +140,13 @@ class SettlementStateNode(BaseStateNode):
                     self.board_ledger.on_settlement_confirmed()
                 else:
                     self.board_ledger.start_new_round()
+            if is_full_match_end:
+                eq_mgr = getattr(self, "equipment_mgr", None)
+                if eq_mgr is not None and hasattr(eq_mgr, "reset_for_new_match"):
+                    try:
+                        eq_mgr.reset_for_new_match()
+                    except Exception as exc:
+                        logger.debug("整局结束重置 equipment_mgr 失败: %s", exc)
             return ActionResult(
                 success=True,
                 action_type="settlement_confirmed",

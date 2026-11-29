@@ -188,7 +188,7 @@ class RapidOCREngine:
         self._cache_lock = threading.Lock()
 
         self.use_cuda, self.device = self._resolve_runtime_cuda(device=device, use_cuda=use_cuda)
-        self.use_dml = self._resolve_runtime_dml(device=device, use_cuda=self.use_cuda)
+        self.use_dml = self._resolve_runtime_dml(device=device, use_cuda=use_cuda, resolved_cuda=self.use_cuda)
         self.ocr = self._build_rapid_ocr()
         logger.info(
             f"RapidOCR 引擎初始化成功 [模型库: {self.models_dir}] [设备: {self.device}, "
@@ -241,10 +241,22 @@ class RapidOCREngine:
         return "DmlExecutionProvider" in cls._select_providers(device="dml", use_cuda=None)
 
     @classmethod
-    def _resolve_runtime_dml(cls, device: Optional[str] = None, use_cuda: bool = False) -> bool:
-        if use_cuda:
+    def _resolve_runtime_dml(
+        cls,
+        device: Optional[str] = None,
+        use_cuda: Optional[bool] = False,
+        *,
+        resolved_cuda: Optional[bool] = None,
+    ) -> bool:
+        if resolved_cuda is True or use_cuda is True:
             return False
-        providers = cls._select_providers(device=device, use_cuda=False if use_cuda else None)
+        dev_low = str(device or "").strip().lower()
+        if dev_low == "cpu":
+            return False
+        # 显式传入 device="cuda*" 且 use_cuda=False 时，表示禁用 GPU 加速，禁止静默回退到 DirectML
+        if use_cuda is False and dev_low.startswith("cuda"):
+            return False
+        providers = cls._select_providers(device=device, use_cuda=False if use_cuda is False else None)
         return "DmlExecutionProvider" in providers
 
     @classmethod
@@ -255,12 +267,20 @@ class RapidOCREngine:
     ) -> Tuple[bool, str]:
         if use_cuda is False:
             return False, "cpu"
-        want_cuda = bool(use_cuda is True or (isinstance(device, str) and device.lower().startswith("cuda")))
+        dev_low = str(device or "").strip().lower()
+        if dev_low in ("cpu", "dml", "directml", "openvino"):
+            return False, dev_low
+        if dev_low == "auto" and use_cuda is None:
+            providers = cls._select_providers(device="auto", use_cuda=None)
+            if providers and providers[0] == "CUDAExecutionProvider":
+                return True, "cuda"
+            return False, "cpu"
+        want_cuda = bool(use_cuda is True or dev_low.startswith("cuda"))
         if not want_cuda:
             return False, "cpu"
         providers = cls._select_providers(device=device, use_cuda=use_cuda)
         if "CUDAExecutionProvider" in providers:
-            resolved_dev = device if (isinstance(device, str) and device.lower().startswith("cuda")) else "cuda"
+            resolved_dev = device if dev_low.startswith("cuda") else "cuda"
             return True, resolved_dev
         return False, "cpu"
 
@@ -313,7 +333,7 @@ class RapidOCREngine:
         target_dml = bool(getattr(self, "use_dml", False))
         if device is not None or use_cuda is not None:
             target_cuda, target_device = self._resolve_runtime_cuda(device=device, use_cuda=use_cuda)
-            target_dml = self._resolve_runtime_dml(device=device, use_cuda=target_cuda)
+            target_dml = self._resolve_runtime_dml(device=device, use_cuda=use_cuda, resolved_cuda=target_cuda)
 
         raw_threads = cpu_threads if cpu_threads is not None else intra_op_num_threads
         target_threads = (

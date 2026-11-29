@@ -432,7 +432,7 @@ class ActionExecutor:
                 return record
 
             h = hwnd
-            if not self.dry_run:
+            if (not self.dry_run) or force:
                 h = self.get_game_hwnd(hwnd)
                 if h is None:
                     # 空句柄裸点防护：窗口未找到时一律安全跳过，绝不拿原始 capture 像素当屏幕坐标点击
@@ -720,12 +720,9 @@ class ActionExecutor:
             end_x, end_y = int(end_x), int(end_y)
 
             h = self.get_game_hwnd(hwnd)
-            if not self.dry_run and self.require_foreground and (h is not None or is_capture_coords):
-                if not self.ensure_foreground_focus(hwnd=h):
-                    now = time.monotonic()
-                    if now - self._last_fg_warn_ts >= 3.0:
-                        self._last_fg_warn_ts = now
-                        logger.info("【前台守护】当前最上方窗口不是《崩坏：星穹铁道》，已跳过拖拽操作。")
+            if not self.dry_run:
+                if h is None and is_capture_coords:
+                    # 空句柄裸拖防护：捕获坐标模式下窗口未找到时一律安全跳过，绝不拿原始 capture 像素在桌面上执行物理拖拽
                     rec = {
                         "action_id": ActionID.ACTION_0_DRAG,
                         "action": "DRAG",
@@ -735,10 +732,29 @@ class ActionExecutor:
                         "steps": steps,
                         "timestamp": time.time(),
                         "skipped": True,
-                        "reason": "foreground_mismatch",
+                        "reason": "window_not_found",
                     }
                     self.action_history.append(rec)
                     return rec
+                if self.require_foreground and (h is not None or is_capture_coords):
+                    if not self.ensure_foreground_focus(hwnd=h):
+                        now = time.monotonic()
+                        if now - self._last_fg_warn_ts >= 3.0:
+                            self._last_fg_warn_ts = now
+                            logger.info("【前台守护】当前最上方窗口不是《崩坏：星穹铁道》，已跳过拖拽操作。")
+                        rec = {
+                            "action_id": ActionID.ACTION_0_DRAG,
+                            "action": "DRAG",
+                            "start": (start_x, start_y),
+                            "end": (end_x, end_y),
+                            "duration": duration,
+                            "steps": steps,
+                            "timestamp": time.time(),
+                            "skipped": True,
+                            "reason": "foreground_mismatch",
+                        }
+                        self.action_history.append(rec)
+                        return rec
 
             if is_capture_coords and h:
                 start_x, start_y = CoordinateTransformer.capture_to_screen(h, start_x, start_y, cap_w=cap_w, cap_h=cap_h)

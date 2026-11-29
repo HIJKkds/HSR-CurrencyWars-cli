@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -21,6 +21,7 @@ pub struct BackendSupervisor {
     port: u16,
     child: Arc<Mutex<Option<Child>>>,
     shutting_down: Arc<AtomicBool>,
+    watchdog_generation: Arc<AtomicU64>,
 }
 
 impl BackendSupervisor {
@@ -32,6 +33,7 @@ impl BackendSupervisor {
             port,
             child,
             shutting_down,
+            watchdog_generation: Arc::new(AtomicU64::new(0)),
         };
 
         // 启动时若健康接口未就绪则拉起 Python 后端，并同步等待其就绪（最多 5.5s）
@@ -77,12 +79,15 @@ impl BackendSupervisor {
         let port = self.port;
         let child_arc = self.child.clone();
         let stopping = self.shutting_down.clone();
+        let gen_arc = self.watchdog_generation.clone();
+        let my_gen = gen_arc.fetch_add(1, Ordering::SeqCst) + 1;
 
         thread::spawn(move || {
             let mut unhealthy_streak: u32 = 0;
+            let stale = || stopping.load(Ordering::SeqCst) || gen_arc.load(Ordering::SeqCst) != my_gen;
             loop {
                 thread::sleep(Duration::from_secs(2));
-                if stopping.load(Ordering::Relaxed) {
+                if stale() {
                     break;
                 }
 
@@ -105,13 +110,24 @@ impl BackendSupervisor {
                 unhealthy_streak += 1;
                 if child_exited || unhealthy_streak >= 2 {
                     unhealthy_streak = 0;
+                    if stale() {
+                        break;
+                    }
+                    // 若仍有存活但不健康的旧 child，先彻底清理以释放端口
+                    if let Ok(mut guard) = child_arc.lock() {
+                        if let Some(mut old) = guard.take() {
+                            kill_process_tree(old.id());
+                            let _ = old.kill();
+                            let _ = old.wait();
+                        }
+                    }
                     if let Some(new_child) = spawn_python_backend(port) {
                         if let Ok(mut guard) = child_arc.lock() {
                             *guard = Some(new_child);
                         }
                         // 给新进程最多 5s 启动时间，防止重复拉起
                         let deadline = Instant::now() + Duration::from_secs(5);
-                        while Instant::now() < deadline && !stopping.load(Ordering::Relaxed) {
+                        while Instant::now() < deadline && !stale() {
                             if is_api_healthy(port) {
                                 break;
                             }
@@ -126,6 +142,7 @@ impl BackendSupervisor {
     /// 优雅通知本地 API 停止引擎与服务，并彻底清理托管子进程树（防止 .venv shim 残留子 python.exe）
     pub fn shutdown(&self, abort_engine: bool) {
         self.shutting_down.store(true, Ordering::SeqCst);
+        self.watchdog_generation.fetch_add(1, Ordering::SeqCst);
         if abort_engine {
             post_local_api(self.port, "/api/v1/engine/abort");
         } else {
@@ -320,8 +337,23 @@ fn is_app_root(dir: &Path) -> bool {
     dir.join("api_server.py").is_file()
 }
 
+/// 剥离 Windows canonicalize() 产生的 `\\?\` / `\\?\UNC\` 前缀
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let s = path.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{}", rest));
+    }
+    if let Some(rest) = s.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    path
+}
+
 fn canonical_or(path: PathBuf) -> PathBuf {
-    path.canonicalize().unwrap_or(path)
+    match path.canonicalize() {
+        Ok(p) => strip_verbatim_prefix(p),
+        Err(_) => path,
+    }
 }
 
 fn scan_dir_for_app_root(base: &Path) -> Option<PathBuf> {
@@ -522,5 +554,12 @@ mod tests {
         assert_eq!(found_autochess, canonical_or(autochess));
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn strip_verbatim_prefix_handles_disk_and_unc() {
+        assert_eq!(strip_verbatim_prefix(PathBuf::from(r"\\?\A:\x\y")), PathBuf::from(r"A:\x\y"));
+        assert_eq!(strip_verbatim_prefix(PathBuf::from(r"\\?\UNC\srv\share\a")), PathBuf::from(r"\\srv\share\a"));
+        assert_eq!(strip_verbatim_prefix(PathBuf::from(r"C:\plain")), PathBuf::from(r"C:\plain"));
     }
 }

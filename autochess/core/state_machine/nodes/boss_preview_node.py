@@ -314,12 +314,14 @@ class BossPreviewStateNode(BaseStateNode):
                 message=f"已记录位面首领 [{boss_summary}] 并点击推进",
             )
 
-        # 未检出按钮时兜底点击底部居中安全继续位置
-        cx = int(0.5 * eff_w)
-        cy = int(0.88 * eff_h)
+        # 未检出按钮时兜底点击底部居中安全继续位置（按 16:9 画面有效区换算，兼容 21:9/16:10 黑边）
+        from core.infra.geometry import get_anchor_pos, normalized_box_to_pixels
+
+        cx, cy = get_anchor_pos((0.5, 0.88), eff_w, eff_h)
+        bx1, by1, bx2, by2 = normalized_box_to_pixels((0.45, 0.85, 0.55, 0.91), eff_w, eff_h)
         fallback_target = {
             "center": (cx, cy),
-            "box": [int(0.45 * eff_w), int(0.85 * eff_h), int(0.55 * eff_w), int(0.91 * eff_h)],
+            "box": [bx1, by1, bx2, by2],
         }
         if not click_target(executor, fallback_target, ctx=ctx):
             return ActionResult(

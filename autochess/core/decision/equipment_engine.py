@@ -1158,6 +1158,9 @@ class EquipmentManager:
                 for r, adv_name in enumerate(optimal_advs):
                     if is_pure_sup and adv_name in carry_opt_advs:
                         continue
+                    # 随便骰子零装备铁律：目标成装要求角色装备槽为空时，已有任意装备的角色严禁预装散件
+                    if total_items > 0 and self.requires_empty_equipment_slots(adv_name):
+                        continue
                     comps = _comps_of(adv_name)
                     if comps and (it_name == comps[0] or it_name == comps[1]):
                         other_c = comps[1] if it_name == comps[0] else comps[0]
@@ -1223,6 +1226,8 @@ class EquipmentManager:
                                 continue
                             syn = self.synthesize_items(it_name, other_b)
                             if syn:
+                                if total_items > 0 and self.requires_empty_equipment_slots(syn):
+                                    continue
                                 sw = self.get_equipment_weight(syn)
                                 if sw > best_any_w:
                                     best_any_w = sw

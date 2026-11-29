@@ -62,7 +62,10 @@ fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
             Ok(())
         }
         Err(msg) => {
-            // 用户在 UAC 中点了取消：恢复当前后端以便继续正常查看界面
+            // 用户在 UAC 中点了取消：恢复单实例锁与当前后端以便继续正常查看界面
+            if let Some(guard) = app.try_state::<SingleInstanceGuard>() {
+                let _ = guard.reacquire();
+            }
             if let Some(sup) = app.try_state::<BackendSupervisor>() {
                 sup.resume_after_cancelled_relaunch();
             }

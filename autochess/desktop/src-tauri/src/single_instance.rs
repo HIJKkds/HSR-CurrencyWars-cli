@@ -70,6 +70,29 @@ mod imp {
                 }
             }
         }
+
+        /// UAC 取消/提权失败时重新获取单实例互斥量，恢复单实例保护
+        pub fn reacquire(&self) -> bool {
+            if let Ok(mut guard) = self.handle.lock() {
+                if *guard != 0 {
+                    return true;
+                }
+                let mutex_name = to_wide("Local\\CurrencyWarDesktop_SingleInstance_v1");
+                unsafe {
+                    let handle = CreateMutexW(ptr::null_mut(), 0, mutex_name.as_ptr());
+                    if handle.is_null() {
+                        return false;
+                    }
+                    if GetLastError() == ERROR_ALREADY_EXISTS {
+                        CloseHandle(handle);
+                        return false;
+                    }
+                    *guard = handle as usize;
+                    return true;
+                }
+            }
+            false
+        }
     }
 
     impl Drop for SingleInstanceGuard {
@@ -152,6 +175,9 @@ mod imp {
 
     impl SingleInstanceGuard {
         pub fn release(&self) {}
+        pub fn reacquire(&self) -> bool {
+            true
+        }
     }
 
     pub fn acquire_or_focus_existing(_api_port: u16) -> Option<SingleInstanceGuard> {
