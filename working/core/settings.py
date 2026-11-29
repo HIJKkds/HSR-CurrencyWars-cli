@@ -268,7 +268,8 @@ class EquipmentSettings:
         "奇美拉投影仪", "奇巧零食",
     })
     clickable_special_items: FrozenSet[str] = frozenset({
-        "jywzx", "jrwzx", "gjwzx", "wzx", "xhmd", "yqmh", "jywqx",
+        "jywzx", "jjwzx", "jrwzx", "gjwzx", "tqwzx", "ahajywzx", "wzx", "xhmd", "yqmh", "jywqx",
+        "1fpys", "2fpys", "3fpys", "4fpys", "5fpys",
         "简易武装箱", "精锐武装箱", "高级武装箱", "进阶武装箱", "特权武装箱",
         "武装箱", "简易武器箱", "阿哈·简易武装箱",
         "星辉漫道", "星徽盲袋", "星徽特典", "星徽秘典", "盲袋", "盲盒", "特典",

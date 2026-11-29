@@ -556,6 +556,24 @@ rules:
   behavior_flags:
     preferred_main_bond: 星核猎手
     starting_emblem_granted: true
+- rule_id: env_2101_invite_xianzhou
+  content_id: 2101
+  title: 仙舟舰队邀请
+  source_type: environment
+  category: bond_and_roster_bias
+  impact_level: high
+  official_description: 获得一个【仙舟舰队星徽】。
+  override_patch:
+    supply_priority_keywords:
+      仙舟舰队星徽: 55.0
+      仙舟舰队: 30.0
+  bond_biases:
+    仙舟舰队: 35.0
+  cost_tier_bonuses: {}
+  behavior_flags:
+    preferred_main_bond: 仙舟舰队
+    starting_emblem_granted: true
+  decision_notes: 开局自带【仙舟舰队星徽】（+1羁绊阶梯），可提前凑出高阶【仙舟舰队】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
   decision_notes: 开局自带【星核猎手】星徽（+1羁绊阶梯），可提前凑出高阶【星核猎手】羁绊，优先向该体系倾斜并尽快给核心副位佩戴星徽。
 - rule_id: env_8591_invite_express
   content_id: 8591

@@ -680,7 +680,8 @@ class BoardLedger:
                     b.instance_id = _new_instance_id(eff_name)
                     b.is_special_entity = is_aha
                     b.special_tier = self.aha_tier if is_aha else 1
-                    self._optimistic_buy_until = time.time() + 0.6
+                    self._optimistic_buy_until = time.time() + 1.0
+                    b.optimistic_buy_until = self._optimistic_buy_until
                     placed = True
                     break
             self._refresh_aha_state()

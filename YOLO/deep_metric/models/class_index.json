@@ -1,0 +1,5261 @@
+{
+ "num_classes": 179,
+ "classes": [
+  {
+   "index": 0,
+   "code": "aha1",
+   "name": "星神★阿哈",
+   "category": "characters",
+   "roster_id": "C01",
+   "aliases": [
+    "aha1",
+    "星神★阿哈"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/aha1.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/aha1_v2.png",
+     "kind": "char_high",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/aha1.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/aha1_v2.png",
+     "kind": "char_low",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/星神★阿哈.png",
+     "kind": "portrait",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/aha1_avatar.png",
+     "kind": "skin",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/aha1_bust.png",
+     "kind": "skin",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "code": "kll",
+   "name": "克拉拉",
+   "category": "characters",
+   "roster_id": "C02",
+   "aliases": [
+    "kll",
+    "克拉拉"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/kll.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/kll.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/克拉拉.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "code": "xy",
+   "name": "雪衣",
+   "category": "characters",
+   "roster_id": "C03",
+   "aliases": [
+    "xy",
+    "雪衣"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/xy.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/xy.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/雪衣.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "code": "pmw",
+   "name": "帕姆王",
+   "category": "characters",
+   "roster_id": "C04",
+   "aliases": [
+    "pmw",
+    "帕姆王"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/pmw.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/pmw.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/帕姆王.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "code": "bst",
+   "name": "不死途",
+   "category": "characters",
+   "roster_id": "C05",
+   "aliases": [
+    "bst",
+    "不死途"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/bst.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/bst.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/bst_v2.png",
+     "kind": "char_low",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/不死途.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "code": "kfk",
+   "name": "卡芙卡",
+   "category": "characters",
+   "roster_id": "C06",
+   "aliases": [
+    "kfk",
+    "卡芙卡"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/kfk.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/kfk.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/卡芙卡.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 6,
+   "code": "fc",
+   "name": "翡翠",
+   "category": "characters",
+   "roster_id": "C07",
+   "aliases": [
+    "fc",
+    "翡翠"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/fc.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/fc.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/翡翠.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 7,
+   "code": "be",
+   "name": "白厄",
+   "category": "characters",
+   "roster_id": "C08",
+   "aliases": [
+    "be",
+    "be1",
+    "白厄"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/be.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/be.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/be1.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/白厄.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 8,
+   "code": "dh",
+   "name": "丹恒·饮月",
+   "category": "characters",
+   "roster_id": "C09",
+   "aliases": [
+    "dh",
+    "dhyy",
+    "丹恒·饮月"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/dh.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/dhyy.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/丹恒·饮月.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 9,
+   "code": "agly",
+   "name": "阿格莱雅",
+   "category": "characters",
+   "roster_id": "C10",
+   "aliases": [
+    "agly",
+    "阿格莱雅"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/agly.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/agly.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/阿格莱雅.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 10,
+   "code": "dhth",
+   "name": "丹恒·腾荒",
+   "category": "characters",
+   "roster_id": "C11",
+   "aliases": [
+    "dhth",
+    "丹恒·腾荒"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/dhth.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/丹恒·腾荒.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 11,
+   "code": "xlw",
+   "name": "希露瓦",
+   "category": "characters",
+   "roster_id": "C12",
+   "aliases": [
+    "xlw",
+    "希露瓦"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/xlw.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/xlw.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/希露瓦.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 12,
+   "code": "hy",
+   "name": "寒鸦",
+   "category": "characters",
+   "roster_id": "C13",
+   "aliases": [
+    "hy",
+    "寒鸦"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/hy.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/hy.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/寒鸦.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 13,
+   "code": "sjxl",
+   "name": "砂金·戏浪",
+   "category": "characters",
+   "roster_id": "C14",
+   "aliases": [
+    "sjxl",
+    "砂金·戏浪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/sjxl.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/sjxl.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/砂金·戏浪.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 14,
+   "code": "qyr",
+   "name": "千冶·刃",
+   "category": "characters",
+   "roster_id": "C15",
+   "aliases": [
+    "qyr",
+    "千冶·刃"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/qyr.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/qyr.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/千冶·刃.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 15,
+   "code": "jzqx",
+   "name": "姬子·启行",
+   "category": "characters",
+   "roster_id": "C16",
+   "aliases": [
+    "jzqx",
+    "姬子·启行"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/jzqx.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/jzqx.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/姬子·启行.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 16,
+   "code": "tb",
+   "name": "缇宝",
+   "category": "characters",
+   "roster_id": "C17",
+   "aliases": [
+    "tb",
+    "缇宝"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/tb.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/tb.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/缇宝.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 17,
+   "code": "xl",
+   "name": "昔涟",
+   "category": "characters",
+   "roster_id": "C18",
+   "aliases": [
+    "xl",
+    "昔涟"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/xl.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/xl.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/昔涟.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 18,
+   "code": "hh",
+   "name": "藿藿",
+   "category": "characters",
+   "roster_id": "C19",
+   "aliases": [
+    "hh",
+    "藿藿"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/hh.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/hh.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/藿藿.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 19,
+   "code": "fj",
+   "name": "风堇",
+   "category": "characters",
+   "roster_id": "C20",
+   "aliases": [
+    "fj",
+    "风堇"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/fj.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/fj_v2.png",
+     "kind": "char_high",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/fj.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/fj_v2.png",
+     "kind": "char_low",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/风堇.png",
+     "kind": "portrait",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/fj_avatar.png",
+     "kind": "skin",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/fj_bust.png",
+     "kind": "skin",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 20,
+   "code": "sj",
+   "name": "砂金",
+   "category": "characters",
+   "roster_id": "C21",
+   "aliases": [
+    "sj",
+    "砂金"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/sj.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/sj.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/砂金.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 21,
+   "code": "r",
+   "name": "刃",
+   "category": "characters",
+   "roster_id": "C22",
+   "aliases": [
+    "r",
+    "刃"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/r.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/r.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/刃.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 22,
+   "code": "hq",
+   "name": "黄泉",
+   "category": "characters",
+   "roster_id": "C23",
+   "aliases": [
+    "hq",
+    "黄泉"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/hq.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/hq.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/黄泉.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 23,
+   "code": "ktz",
+   "name": "开拓者",
+   "category": "characters",
+   "roster_id": "C24",
+   "aliases": [
+    "ktz",
+    "开拓者"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/ktz.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/ktz.png",
+     "kind": "char_low",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 24,
+   "code": "yl999",
+   "name": "银狼LV.999",
+   "category": "characters",
+   "roster_id": "C25",
+   "aliases": [
+    "yl999",
+    "银狼LV.999"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/yl999.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/yl999.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/银狼LV.999.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 25,
+   "code": "dlh",
+   "name": "大丽花",
+   "category": "characters",
+   "roster_id": "C26",
+   "aliases": [
+    "dlh",
+    "大丽花"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/dlh.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/dlh.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/大丽花.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 26,
+   "code": "yg",
+   "name": "爻光",
+   "category": "characters",
+   "roster_id": "C27",
+   "aliases": [
+    "yg",
+    "爻光"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/yg.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/yg.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/爻光.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 27,
+   "code": "xd",
+   "name": "遐蝶",
+   "category": "characters",
+   "roster_id": "C28",
+   "aliases": [
+    "xd",
+    "遐蝶"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/xd.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/xd_v2.png",
+     "kind": "char_high",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/xd.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/xd_v2.png",
+     "kind": "char_low",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/遐蝶.png",
+     "kind": "portrait",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/xd_avatar.png",
+     "kind": "skin",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/xd_bust.png",
+     "kind": "skin",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 28,
+   "code": "fx",
+   "name": "符玄",
+   "category": "characters",
+   "roster_id": "C29",
+   "aliases": [
+    "fx",
+    "符玄"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/fx.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/fx.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/符玄.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 29,
+   "code": "lp",
+   "name": "乱破",
+   "category": "characters",
+   "roster_id": "C30",
+   "aliases": [
+    "lp",
+    "乱破"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/lp.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/lp.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/乱破.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 30,
+   "code": "jl",
+   "name": "镜流",
+   "category": "characters",
+   "roster_id": "C31",
+   "aliases": [
+    "jl",
+    "镜流"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/jl.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/jl.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/镜流.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 31,
+   "code": "jq",
+   "name": "椒丘",
+   "category": "characters",
+   "roster_id": "C32",
+   "aliases": [
+    "jq",
+    "椒丘"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/jq.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/jq.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/椒丘.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 32,
+   "code": "df",
+   "name": "飞霄",
+   "category": "characters",
+   "roster_id": "C33",
+   "aliases": [
+    "df",
+    "飞霄"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/df.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/df.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/飞霄.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 33,
+   "code": "sfe",
+   "name": "赛飞儿",
+   "category": "characters",
+   "roster_id": "C34",
+   "aliases": [
+    "sfe",
+    "赛飞儿"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/sfe.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/sfe.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/赛飞儿.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 34,
+   "code": "lc",
+   "name": "罗刹",
+   "category": "characters",
+   "roster_id": "C35",
+   "aliases": [
+    "lc",
+    "罗刹"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/lc.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/lc.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/罗刹.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 35,
+   "code": "zgnqg",
+   "name": "知更鸟·晴歌",
+   "category": "characters",
+   "roster_id": "C36",
+   "aliases": [
+    "zgnqg",
+    "知更鸟·晴歌"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/zgnqg.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/zgnqg.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/知更鸟·晴歌.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 36,
+   "code": "bl",
+   "name": "白露",
+   "category": "characters",
+   "roster_id": "C37",
+   "aliases": [
+    "bl",
+    "白露"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/bl.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/bl.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/白露.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 37,
+   "code": "fy",
+   "name": "绯英",
+   "category": "characters",
+   "roster_id": "C38",
+   "aliases": [
+    "fy",
+    "绯英"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/fy.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/fy_v2.png",
+     "kind": "char_high",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/fy.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/fy_v2.png",
+     "kind": "char_low",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/绯英.png",
+     "kind": "portrait",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/fy_avatar.png",
+     "kind": "skin",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/fy_bust.png",
+     "kind": "skin",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 38,
+   "code": "sparkle",
+   "name": "花火",
+   "category": "characters",
+   "roster_id": "C39",
+   "aliases": [
+    "sparkle",
+    "花火"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/sparkle.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/sparkle.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/花火.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 39,
+   "code": "ly",
+   "name": "流萤",
+   "category": "characters",
+   "roster_id": "C40",
+   "aliases": [
+    "ly",
+    "流萤"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/ly.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/ly_v2.png",
+     "kind": "char_high",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/ly.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/ly_v2.png",
+     "kind": "char_low",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/流萤.png",
+     "kind": "portrait",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/ly_avatar.png",
+     "kind": "skin",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/ly_bust.png",
+     "kind": "skin",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 40,
+   "code": "hsy",
+   "name": "海瑟音",
+   "category": "characters",
+   "roster_id": "C41",
+   "aliases": [
+    "hsy",
+    "海瑟音"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/hsy.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/hsy.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/海瑟音.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 41,
+   "code": "wd",
+   "name": "万敌",
+   "category": "characters",
+   "roster_id": "C42",
+   "aliases": [
+    "wd",
+    "万敌"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/wd.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/wd.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/万敌.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 42,
+   "code": "zgn",
+   "name": "知更鸟",
+   "category": "characters",
+   "roster_id": "C43",
+   "aliases": [
+    "zgn",
+    "知更鸟"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/zgn.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/zgn.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/知更鸟.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 43,
+   "code": "xqr",
+   "name": "星期日",
+   "category": "characters",
+   "roster_id": "C44",
+   "aliases": [
+    "xqr",
+    "星期日"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/xqr.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/xqr.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/星期日.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 44,
+   "code": "yl",
+   "name": "云璃",
+   "category": "characters",
+   "roster_id": "C45",
+   "aliases": [
+    "yl",
+    "云璃"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/yl.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/yl.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/云璃.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 45,
+   "code": "nts",
+   "name": "娜塔莎",
+   "category": "characters",
+   "roster_id": "C46",
+   "aliases": [
+    "nts",
+    "娜塔莎"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/nts.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/nts.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/娜塔莎.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 46,
+   "code": "dht",
+   "name": "大黑塔",
+   "category": "characters",
+   "roster_id": "C47",
+   "aliases": [
+    "dht",
+    "大黑塔"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/dht.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/dht.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/大黑塔.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 47,
+   "code": "syq",
+   "name": "三月七",
+   "category": "characters",
+   "roster_id": "C48",
+   "aliases": [
+    "syq",
+    "三月七"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/syq.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/syq.png",
+     "kind": "char_low",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 48,
+   "code": "gnf",
+   "name": "桂乃芬",
+   "category": "characters",
+   "roster_id": "C49",
+   "aliases": [
+    "gnf",
+    "桂乃芬"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/gnf.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/gnf.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/桂乃芬.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 49,
+   "code": "zz",
+   "name": "真珠",
+   "category": "characters",
+   "roster_id": "C50",
+   "aliases": [
+    "zz",
+    "真珠"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/zz.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/zz.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/真珠.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 50,
+   "code": "sparxie",
+   "name": "火花",
+   "category": "characters",
+   "roster_id": "C51",
+   "aliases": [
+    "sparxie",
+    "火花"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/sparxie.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/sparxie_v2.png",
+     "kind": "char_high",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/sparxie.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/sparxie_v2.png",
+     "kind": "char_low",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/火花.png",
+     "kind": "portrait",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/sparxie_avatar.png",
+     "kind": "skin",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/skin_assets/sparxie_bust.png",
+     "kind": "skin",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 51,
+   "code": "ls",
+   "name": "灵砂",
+   "category": "characters",
+   "roster_id": "C52",
+   "aliases": [
+    "ls",
+    "shen",
+    "灵砂"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/ls.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/shen.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/shen.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/灵砂.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 52,
+   "code": "nkx",
+   "name": "那刻夏",
+   "category": "characters",
+   "roster_id": "C53",
+   "aliases": [
+    "nkx",
+    "那刻夏"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/nkx.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/nkx.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/那刻夏.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 53,
+   "code": "wet",
+   "name": "瓦尔特",
+   "category": "characters",
+   "roster_id": "C54",
+   "aliases": [
+    "wet",
+    "瓦尔特"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/wet.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/wet.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/瓦尔特.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 54,
+   "code": "bto",
+   "name": "波提欧",
+   "category": "characters",
+   "roster_id": "C55",
+   "aliases": [
+    "bto",
+    "波提欧"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/bto.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/bto.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/波提欧.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 55,
+   "code": "tp",
+   "name": "托帕&账账",
+   "category": "characters",
+   "roster_id": "C56",
+   "aliases": [
+    "tp",
+    "托帕&账账"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/tp.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/tp.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/托帕&账账.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 56,
+   "code": "kldl",
+   "name": "刻律德菈",
+   "category": "characters",
+   "roster_id": "C57",
+   "aliases": [
+    "kldl",
+    "刻律德菈"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/kldl.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/kldl.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/刻律德菈.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 57,
+   "code": "jy",
+   "name": "景元",
+   "category": "characters",
+   "roster_id": "C58",
+   "aliases": [
+    "jy",
+    "景元"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/jy.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/jy.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/景元.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 58,
+   "code": "wgr",
+   "name": "忘归人",
+   "category": "characters",
+   "roster_id": "C59",
+   "aliases": [
+    "wgr",
+    "忘归人"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/wgr.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/wgr.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/忘归人.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 59,
+   "code": "cyy",
+   "name": "长夜月",
+   "category": "characters",
+   "roster_id": "C60",
+   "aliases": [
+    "cyy",
+    "长夜月"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/cyy.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/cyy.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/长夜月.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 60,
+   "code": "hte",
+   "name": "黑天鹅",
+   "category": "characters",
+   "roster_id": "C61",
+   "aliases": [
+    "hte",
+    "黑天鹅"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/hte.png",
+     "kind": "char_high",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/hte.png",
+     "kind": "char_low",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_gallery/characters_rgba/黑天鹅.png",
+     "kind": "portrait",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 61,
+   "code": "bdfhq",
+   "name": "病毒防火墙",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "bdfhq",
+    "病毒防火墙"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/bdfhq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/bdfhq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/bdfhq_v3.png",
+     "kind": "item",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 62,
+   "code": "cdjjzt",
+   "name": "虫洞掘进钻头",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "cdjjzt",
+    "虫洞掘进钻头"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/cdjjzt.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/cdjjzt_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/虫洞掘进钻头.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 63,
+   "code": "cf",
+   "name": "财富",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "cf",
+    "财富"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/cf.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/财富.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 64,
+   "code": "cfbz",
+   "name": "财富宝钻",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "cfbz",
+    "财富宝钻"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/cfbz.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/财富宝钻.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 65,
+   "code": "cxshxh",
+   "name": "持续伤害星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "cxshxh",
+    "持续伤害星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/cxshxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/持续伤害星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 66,
+   "code": "czbs",
+   "name": "拆装扳手",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "czbs",
+    "拆装扳手"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/czbs.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/拆装扳手.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 67,
+   "code": "cznymk",
+   "name": "超载能源模块",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "cznymk",
+    "超载能源模块"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/cznymk.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/超载能源模块.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 68,
+   "code": "dctsq",
+   "name": "电磁弹射器",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "dctsq",
+    "电磁弹射器"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/dctsq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/dctsq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/电磁弹射器.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 69,
+   "code": "ddg",
+   "name": "蝶豆糕",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ddg",
+    "蝶豆糕"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ddg.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/蝶豆糕.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 70,
+   "code": "dnjfj",
+   "name": "动能激发剑",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "dnjfj",
+    "动能激发剑"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/dnjfj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/dnjfj_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/动能激发剑.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 71,
+   "code": "ffzb",
+   "name": "翻飞之币",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ffzb",
+    "翻飞之币"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ffzb.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/翻飞之币.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 72,
+   "code": "fjxh",
+   "name": "反击星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "fjxh",
+    "反击星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/fjxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/反击星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 73,
+   "code": "flxwb",
+   "name": "反螺旋舞步",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "flxwb",
+    "反螺旋舞步"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/flxwb.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/flxwb_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/反螺旋舞步.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 74,
+   "code": "fwxjjq",
+   "name": "反卫星狙击枪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "fwxjjq",
+    "反卫星狙击枪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/fwxjjq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/fwxjjq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/反卫星狙击枪.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 75,
+   "code": "fzlpx",
+   "name": "反重力皮靴",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "fzlpx",
+    "反重力皮靴"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/fzlpx.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/fzlpx_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/反重力皮靴.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 76,
+   "code": "glyst",
+   "name": "管理员手套？！",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "glyst",
+    "管理员手套？！"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/glyst.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/管理员手套？！.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 77,
+   "code": "gndc",
+   "name": "光能电池",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "gndc",
+    "光能电池"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/gndc.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/光能电池.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 78,
+   "code": "gndp",
+   "name": "光能盾牌",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "gndp",
+    "光能盾牌"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/gndp.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/gndp_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/光能盾牌.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 79,
+   "code": "gslxj",
+   "name": "光速螺旋桨",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "gslxj",
+    "光速螺旋桨"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/gslxj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/gslxj_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/光速螺旋桨.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 80,
+   "code": "gzbdj",
+   "name": "高周波电锯",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "gzbdj",
+    "高周波电锯"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/gzbdj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/gzbdj_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/高周波电锯.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 81,
+   "code": "hjdfdxh",
+   "name": "黄金大饭店星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hjdfdxh",
+    "黄金大饭店星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hjdfdxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/黄金大饭店星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 82,
+   "code": "hjljd",
+   "name": "黄金垃圾袋",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hjljd",
+    "黄金垃圾袋"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hjljd.png",
+     "kind": "item",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 83,
+   "code": "hjtc",
+   "name": "欢聚套餐",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hjtc",
+    "欢聚套餐"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hjtc.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/欢聚套餐.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 84,
+   "code": "hlfbc",
+   "name": "火力风暴潮",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hlfbc",
+    "火力风暴潮"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hlfbc.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/hlfbc_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/火力风暴潮.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 85,
+   "code": "hpsq",
+   "name": "和平手枪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hpsq",
+    "和平手枪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hpsq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/和平手枪.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 86,
+   "code": "hsszt",
+   "name": "红烧狮子头",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hsszt",
+    "红烧狮子头"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hsszt.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/红烧狮子头.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 87,
+   "code": "hydj",
+   "name": "很硬的甲",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hydj",
+    "很硬的甲"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hydj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/hydj_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/很硬的甲.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 88,
+   "code": "hykd",
+   "name": "欢愉卡带",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hykd",
+    "欢愉卡带"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hykd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/hykd_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/欢愉卡带.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 89,
+   "code": "hylp",
+   "name": "好运令牌",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hylp",
+    "好运令牌"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hylp.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/好运令牌.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 90,
+   "code": "hyxh",
+   "name": "欢愉星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hyxh",
+    "欢愉星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hyxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/欢愉星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 91,
+   "code": "hyyxkd",
+   "name": "幻月游戏卡带",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hyyxkd",
+    "幻月游戏卡带"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hyyxkd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/hyyxkd_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/幻月游戏卡带.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 92,
+   "code": "hyyxxh",
+   "name": "幻月游戏星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hyyxxh",
+    "幻月游戏星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hyyxxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/幻月游戏星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 93,
+   "code": "hz",
+   "name": "红钻",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hz",
+    "红钻"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hz.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/红钻.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 94,
+   "code": "hzjk",
+   "name": "幻造巨铠",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "hzjk",
+    "幻造巨铠"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/hzjk.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/hzjk_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/幻造巨铠.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 95,
+   "code": "jdrl",
+   "name": "绝对热量",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "jdrl",
+    "绝对热量"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/jdrl.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/jdrl_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/绝对热量.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 96,
+   "code": "jhgzmk",
+   "name": "进化改装模块",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "jhgzmk",
+    "进化改装模块"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/jhgzmk.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/进化改装模块.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 97,
+   "code": "jmczbs",
+   "name": "精密拆装扳手",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "jmczbs",
+    "精密拆装扳手"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/jmczbs.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/精密拆装扳手.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 98,
+   "code": "jpxh",
+   "name": "击破星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "jpxh",
+    "击破星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/jpxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/击破星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 99,
+   "code": "jshm",
+   "name": "救世烩面",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "jshm",
+    "救世烩面"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/jshm.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/救世烩面.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 100,
+   "code": "jycd",
+   "name": "击云掣电",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "jycd",
+    "击云掣电"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/jycd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/击云掣电.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 101,
+   "code": "ktdmd",
+   "name": "开拓的鸣笛",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ktdmd",
+    "开拓的鸣笛"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ktdmd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/开拓的鸣笛.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 102,
+   "code": "ktygxh",
+   "name": "开拓银轨星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ktygxh",
+    "开拓银轨星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ktygxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/开拓银轨星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 103,
+   "code": "lcxzj",
+   "name": "量产型装甲",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "lcxzj",
+    "量产型装甲"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/lcxzj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/量产型装甲.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 104,
+   "code": "lhqz",
+   "name": "领航旗帜",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "lhqz",
+    "领航旗帜"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/lhqz.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/领航旗帜.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 105,
+   "code": "lhx",
+   "name": "轮滑鞋",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "lhx",
+    "轮滑鞋"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/lhx.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/轮滑鞋.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 106,
+   "code": "ljd",
+   "name": "垃圾袋",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ljd",
+    "垃圾袋"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ljd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/垃圾袋.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 107,
+   "code": "ljxh",
+   "name": "连击星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ljxh",
+    "连击星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ljxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/连击星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 108,
+   "code": "lxfy",
+   "name": "流星飞翼",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "lxfy",
+    "流星飞翼"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/lxfy.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/lxfy_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/流星飞翼.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 109,
+   "code": "lxhyq",
+   "name": "冷笑话引擎",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "lxhyq",
+    "冷笑话引擎"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/lxhyq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/lxhyq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/冷笑话引擎.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 110,
+   "code": "lz",
+   "name": "蓝钻",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "lz",
+    "蓝钻"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/lz.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/蓝钻.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 111,
+   "code": "mjjzxh",
+   "name": "梦境交织星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "mjjzxh",
+    "梦境交织星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/mjjzxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/梦境交织星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 112,
+   "code": "mjkhs",
+   "name": "迷境烤红薯",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "mjkhs",
+    "迷境烤红薯"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/mjkhs.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/迷境烤红薯.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 113,
+   "code": "mxsld",
+   "name": "明星苏乐达",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "mxsld",
+    "明星苏乐达"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/mxsld.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/明星苏乐达.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 114,
+   "code": "nlxh",
+   "name": "能量星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "nlxh",
+    "能量星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/nlxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/能量星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 115,
+   "code": "pjxp",
+   "name": "破解芯片",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "pjxp",
+    "破解芯片"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/pjxp.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/pjxp_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/pjxp_v3.png",
+     "kind": "item",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 116,
+   "code": "pmbd",
+   "name": "扑满病毒",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "pmbd",
+    "扑满病毒"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/pmbd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/pmbd_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/扑满病毒.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 117,
+   "code": "qgxh",
+   "name": "群攻星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "qgxh",
+    "群攻星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/qgxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/群攻星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 118,
+   "code": "qmltyy",
+   "name": "奇美拉投影仪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "qmltyy",
+    "奇美拉投影仪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/qmltyy.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/奇美拉投影仪.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 119,
+   "code": "qqls",
+   "name": "奇巧零食",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "qqls",
+    "奇巧零食"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/qqls.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/奇巧零食.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 120,
+   "code": "qshyxh",
+   "name": "奇兽花园星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "qshyxh",
+    "奇兽花园星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/qshyxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/奇兽花园星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 121,
+   "code": "qxshxh",
+   "name": "千星商会星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "qxshxh",
+    "千星商会星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/qxshxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/千星商会星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 122,
+   "code": "qxtqk",
+   "name": "千星特权卡",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "qxtqk",
+    "千星特权卡"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/qxtqk.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/千星特权卡.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 123,
+   "code": "rxftq",
+   "name": "热血沸腾拳",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "rxftq",
+    "热血沸腾拳"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/rxftq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/rxftq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/热血沸腾拳.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 124,
+   "code": "sbtz",
+   "name": "随便骰子",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "sbtz",
+    "随便骰子"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/sbtz.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/sbtz_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/随便骰子.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 125,
+   "code": "sgsld",
+   "name": "闪光手榴弹",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "sgsld",
+    "闪光手榴弹"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/sgsld.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/sgsld_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/闪光手榴弹.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 126,
+   "code": "shxh",
+   "name": "守护星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "shxh",
+    "守护星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/shxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/守护星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 127,
+   "code": "shy",
+   "name": "杀红眼",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "shy",
+    "杀红眼"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/shy.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/shy_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/杀红眼.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 128,
+   "code": "sjkby",
+   "name": "数据拷贝仪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "sjkby",
+    "数据拷贝仪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/sjkby.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/sjkby_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/sjkby_v3.png",
+     "kind": "item",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 129,
+   "code": "slzq",
+   "name": "胜利之旗",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "slzq",
+    "胜利之旗"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/slzq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/slzq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/胜利之旗.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 130,
+   "code": "smh",
+   "name": "生命之环",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "smh",
+    "生命之环"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/smh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/smh_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/生命之环.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 131,
+   "code": "smzh",
+   "name": "生命之花",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "smzh",
+    "生命之花"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/smzh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/生命之花.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 132,
+   "code": "sxstyy",
+   "name": "实习生投影仪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "sxstyy",
+    "实习生投影仪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/sxstyy.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/实习生投影仪.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 133,
+   "code": "sxzjd",
+   "name": "碎星斩舰刀",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "sxzjd",
+    "碎星斩舰刀"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/sxzjd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/sxzjd_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/碎星斩舰刀.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 134,
+   "code": "tjgdp",
+   "name": "天基轨道炮",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "tjgdp",
+    "天基轨道炮"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/tjgdp.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/tjgdp_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/天基轨道炮.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 135,
+   "code": "tjzdxp",
+   "name": "痛觉阻断芯片",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "tjzdxp",
+    "痛觉阻断芯片"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/tjzdxp.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/tjzdxp_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/痛觉阻断芯片.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 136,
+   "code": "tqfyk",
+   "name": "特权赋予卡",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "tqfyk",
+    "特权赋予卡"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/tqfyk.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/特权赋予卡.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 137,
+   "code": "tsjd",
+   "name": "坍缩奇点",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "tsjd",
+    "坍缩奇点"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/tsjd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/坍缩奇点.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 138,
+   "code": "wcmmj",
+   "name": "未唱名面具",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "wcmmj",
+    "未唱名面具"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/wcmmj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/wcmmj_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/未唱名面具.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 139,
+   "code": "wmdzm",
+   "name": "无名的证明",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "wmdzm",
+    "无名的证明"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/wmdzm.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/无名的证明.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 140,
+   "code": "wmtyy",
+   "name": "完美投影仪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "wmtyy",
+    "完美投影仪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/wmtyy.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/完美投影仪.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 141,
+   "code": "wqds",
+   "name": "武器大师",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "wqds",
+    "武器大师"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/wqds.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/wqds_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/武器大师.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 142,
+   "code": "wzfjy",
+   "name": "物质分解液",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "wzfjy",
+    "物质分解液"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/wzfjy.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/wzfjy_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/物质分解液.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 143,
+   "code": "xhlskd",
+   "name": "星核猎手卡带",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xhlskd",
+    "星核猎手卡带"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xhlskd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/xhlskd_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/星核猎手卡带.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 144,
+   "code": "xhlsxh",
+   "name": "星核猎手星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xhlsxh",
+    "星核猎手星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xhlsxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/星核猎手星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 145,
+   "code": "xhx",
+   "name": "星航履",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xhx",
+    "星航履"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xhx.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/xhx_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/星航履.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 146,
+   "code": "xjlrxh",
+   "name": "星间旅人星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xjlrxh",
+    "星间旅人星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xjlrxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/星间旅人星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 147,
+   "code": "xkmj",
+   "name": "炫酷墨镜LV.1",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xkmj",
+    "炫酷墨镜LV.1"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xkmj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/xkmj_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/xkmj_v3.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/炫酷墨镜LV.1.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 148,
+   "code": "xnf",
+   "name": "蓄能帆",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xnf",
+    "蓄能帆"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xnf.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/xnf_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/蓄能帆.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 149,
+   "code": "xxjrxh",
+   "name": "小小巨人星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xxjrxh",
+    "小小巨人星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xxjrxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/小小巨人星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 150,
+   "code": "xxzdd",
+   "name": "行星钻地弹",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xxzdd",
+    "行星钻地弹"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xxzdd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/xxzdd_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/行星钻地弹.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 151,
+   "code": "xxzrq",
+   "name": "信心注入器",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xxzrq",
+    "信心注入器"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xxzrq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/xxzrq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/信心注入器.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 152,
+   "code": "xyx",
+   "name": "幸运星",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xyx",
+    "幸运星"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xyx.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/幸运星.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 153,
+   "code": "xzjdxh",
+   "name": "仙舟舰队星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "xzjdxh",
+    "仙舟舰队星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/xzjdxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/仙舟舰队星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 154,
+   "code": "ydj",
+   "name": "永动机",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ydj",
+    "永动机"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ydj.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/ydj_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/永动机.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 155,
+   "code": "ygtyy",
+   "name": "员工投影仪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ygtyy",
+    "员工投影仪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ygtyy.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/员工投影仪.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 156,
+   "code": "yjl",
+   "name": "冶金炉",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "yjl",
+    "冶金炉"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/yjl.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/冶金炉.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 157,
+   "code": "ytscq",
+   "name": "掩体生成枪",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ytscq",
+    "掩体生成枪"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ytscq.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/ytscq_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/掩体生成枪.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 158,
+   "code": "ytzt",
+   "name": "以太钻头",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "ytzt",
+    "以太钻头"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/ytzt.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/以太钻头.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 159,
+   "code": "zcjhsc",
+   "name": "战场进化手册",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zcjhsc",
+    "战场进化手册"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zcjhsc.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/zcjhsc_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/战场进化手册.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 160,
+   "code": "zdxd",
+   "name": "折叠小刀",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zdxd",
+    "折叠小刀"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zdxd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/折叠小刀.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 161,
+   "code": "zhxh",
+   "name": "召唤星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zhxh",
+    "召唤星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zhxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/召唤星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 162,
+   "code": "zjgh",
+   "name": "幻月·主角光环",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zjgh",
+    "幻月·主角光环"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zjgh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/幻月·主角光环.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 163,
+   "code": "zjxh",
+   "name": "追击星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zjxh",
+    "追击星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zjxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/追击星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 164,
+   "code": "zlxh",
+   "name": "治疗星徽",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zlxh",
+    "治疗星徽"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zlxh.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/治疗星徽.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 165,
+   "code": "zsxd",
+   "name": "斩首行动",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zsxd",
+    "斩首行动"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zsxd.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/zsxd_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/斩首行动.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 166,
+   "code": "zzxc",
+   "name": "追逐星辰",
+   "category": "items",
+   "roster_id": null,
+   "aliases": [
+    "zzxc",
+    "追逐星辰"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/items/zzxc.png",
+     "kind": "item",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/items/zzxc_v2.png",
+     "kind": "item",
+     "heldout": true
+    },
+    {
+     "path": "working/captures/codex_equipment_raw/icons/追逐星辰.png",
+     "kind": "equip_icon",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 167,
+   "code": "bdm",
+   "name": "bdm",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "bdm"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/bdm.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 168,
+   "code": "bsl",
+   "name": "bsl",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "bsl"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/bsl.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 169,
+   "code": "ffh",
+   "name": "ffh",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "ffh"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/ffh.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 170,
+   "code": "ggt",
+   "name": "ggt",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "ggt"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/ggt.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 171,
+   "code": "jqm",
+   "name": "jqm",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "jqm"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/jqm.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 172,
+   "code": "ppl",
+   "name": "ppl",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "ppl"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/ppl.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 173,
+   "code": "syt",
+   "name": "syt",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "syt"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/syt.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 174,
+   "code": "wwd",
+   "name": "wwd",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "wwd"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/wwd.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 175,
+   "code": "ys",
+   "name": "杨叔",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "ys",
+    "杨叔"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/ys.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 176,
+   "code": "ztg",
+   "name": "ztg",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "ztg"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/ztg.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 177,
+   "code": "zzy",
+   "name": "zzy",
+   "category": "partners",
+   "roster_id": null,
+   "aliases": [
+    "zzy"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/partners/zzy.png",
+     "kind": "partner",
+     "heldout": false
+    }
+   ]
+  },
+  {
+   "index": 178,
+   "code": "empty",
+   "name": "空槽",
+   "category": "empty",
+   "roster_id": null,
+   "aliases": [
+    "empty",
+    "空"
+   ],
+   "views": [
+    {
+     "path": "YOLO/deep_metric/gallery/characters/empty1.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/empty2.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/empty3.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/empty4.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters/empty5.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty1.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty2.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty3.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty4.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty5.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty6.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty7.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty8.png",
+     "kind": "empty",
+     "heldout": false
+    },
+    {
+     "path": "YOLO/deep_metric/gallery/characters_low/empty9.png",
+     "kind": "empty",
+     "heldout": false
+    }
+   ]
+  }
+ ],
+ "category_slices": {
+  "characters": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60
+  ],
+  "characters_low": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60
+  ],
+  "characters_all": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60
+  ],
+  "items": [
+   61,
+   62,
+   63,
+   64,
+   65,
+   66,
+   67,
+   68,
+   69,
+   70,
+   71,
+   72,
+   73,
+   74,
+   75,
+   76,
+   77,
+   78,
+   79,
+   80,
+   81,
+   82,
+   83,
+   84,
+   85,
+   86,
+   87,
+   88,
+   89,
+   90,
+   91,
+   92,
+   93,
+   94,
+   95,
+   96,
+   97,
+   98,
+   99,
+   100,
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109,
+   110,
+   111,
+   112,
+   113,
+   114,
+   115,
+   116,
+   117,
+   118,
+   119,
+   120,
+   121,
+   122,
+   123,
+   124,
+   125,
+   126,
+   127,
+   128,
+   129,
+   130,
+   131,
+   132,
+   133,
+   134,
+   135,
+   136,
+   137,
+   138,
+   139,
+   140,
+   141,
+   142,
+   143,
+   144,
+   145,
+   146,
+   147,
+   148,
+   149,
+   150,
+   151,
+   152,
+   153,
+   154,
+   155,
+   156,
+   157,
+   158,
+   159,
+   160,
+   161,
+   162,
+   163,
+   164,
+   165,
+   166
+  ],
+  "partners": [
+   167,
+   168,
+   169,
+   170,
+   171,
+   172,
+   173,
+   174,
+   175,
+   176,
+   177
+  ],
+  "empty": [
+   178
+  ],
+  "all": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39,
+   40,
+   41,
+   42,
+   43,
+   44,
+   45,
+   46,
+   47,
+   48,
+   49,
+   50,
+   51,
+   52,
+   53,
+   54,
+   55,
+   56,
+   57,
+   58,
+   59,
+   60,
+   61,
+   62,
+   63,
+   64,
+   65,
+   66,
+   67,
+   68,
+   69,
+   70,
+   71,
+   72,
+   73,
+   74,
+   75,
+   76,
+   77,
+   78,
+   79,
+   80,
+   81,
+   82,
+   83,
+   84,
+   85,
+   86,
+   87,
+   88,
+   89,
+   90,
+   91,
+   92,
+   93,
+   94,
+   95,
+   96,
+   97,
+   98,
+   99,
+   100,
+   101,
+   102,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   109,
+   110,
+   111,
+   112,
+   113,
+   114,
+   115,
+   116,
+   117,
+   118,
+   119,
+   120,
+   121,
+   122,
+   123,
+   124,
+   125,
+   126,
+   127,
+   128,
+   129,
+   130,
+   131,
+   132,
+   133,
+   134,
+   135,
+   136,
+   137,
+   138,
+   139,
+   140,
+   141,
+   142,
+   143,
+   144,
+   145,
+   146,
+   147,
+   148,
+   149,
+   150,
+   151,
+   152,
+   153,
+   154,
+   155,
+   156,
+   157,
+   158,
+   159,
+   160,
+   161,
+   162,
+   163,
+   164,
+   165,
+   166,
+   167,
+   168,
+   169,
+   170,
+   171,
+   172,
+   173,
+   174,
+   175,
+   176,
+   177,
+   178
+  ]
+ }
+}

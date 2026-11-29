@@ -1,0 +1,382 @@
+# -*- coding: utf-8 -*-
+"""
+deep_metric/arcface_taxonomy.py
+==============================
+L2 闭集 ArcFace 槽位分类模型的【类目账本】(Class Taxonomy)。
+
+数据来源(只读引用, 不修改 working/ 下任何文件):
+  * YOLO/deep_metric/gallery/characters/*.png      : 商店大卡 (slot_shop)
+  * YOLO/deep_metric/gallery/characters_low/*.png  : 棋盘/备战席小卡 (slot_front/slot_bench)
+  * YOLO/deep_metric/gallery/items/*.png           : 装备图标 (slot_item)
+  * YOLO/deep_metric/gallery/partners/*.png        : 奇遇伙伴卡
+  * working/captures/codex_gallery/characters_rgba : 61 张官方立绘 (160x160 RGBA)
+  * working/captures/codex_equipment_raw/icons     : 官方装备图标 (147x147)
+  * working/captures/skin_assets                   : 角色头像/半身像补充视角
+  * working/data/character_alias.json              : 拼音码 -> 中文名
+  * working/data/characters.json                   : 61 名 S2 角色花名册
+  * working/data/equipment.json                    : 装备表 (名称 -> 官方图标)
+
+规范化规则:
+  1. 角色: gallery 码 -> alias 中文名 -> characters.json 的 C01..C61 花名册 id;
+     同一 id 的多个码 (dh/dhyy, be/be1, ls/shen) 合并为同一类;
+  2. 装备: 去掉 _v2/_v3 变体后缀后的 base code 作为类名;
+  3. empty1..empty9 全部合并为单一 empty 类;
+  4. 无 alias 的历史残留图 (bossck/fcsdck/kllck/lcck/mjjzck/zbck) 与 characters_low
+     里的武装箱 (jjwzx/jywzx) 不进入闭集(无法与花名册/装备表对齐, 且运行时白名单会裁剪)。
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+DEEP_METRIC_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = DEEP_METRIC_DIR.parent.parent
+WORKING_DIR = PROJECT_ROOT / "working"
+GALLERY_DIR = DEEP_METRIC_DIR / "gallery"
+ASSETS_DIR = DEEP_METRIC_DIR / "assets"
+MODELS_DIR = DEEP_METRIC_DIR / "models"
+
+CHAR_CATEGORY = "characters"
+ITEM_CATEGORY = "items"
+PARTNER_CATEGORY = "partners"
+EMPTY_CATEGORY = "empty"
+
+# 显式排除的 gallery 码(无 alias, 无法归属花名册/装备表)
+EXCLUDED_CODES = {"bossck", "fcsdck", "kllck", "lcck", "mjjzck", "zbck", "jjwzx", "jywzx"}
+
+_RE_VARIANT = re.compile(r"_v\d+$")
+
+
+@dataclass(frozen=True)
+class AssetView:
+    """单个训练视角(同一身份的另一种画法/分辨率)。"""
+    path: str
+    kind: str                 # char_low / char_high / portrait / skin / item / equip_icon / empty / partner
+    heldout: bool = False     # True: 不进训练, 仅用于真实素材留出验证
+
+
+@dataclass
+class ClassEntry:
+    index: int
+    code: str
+    name: str
+    category: str
+    roster_id: Optional[str]
+    aliases: Tuple[str, ...] = ()
+    views: List[AssetView] = field(default_factory=list)
+
+    def to_json(self) -> Dict[str, object]:
+        return {
+            "index": self.index,
+            "code": self.code,
+            "name": self.name,
+            "category": self.category,
+            "roster_id": self.roster_id,
+            "aliases": list(self.aliases),
+            "views": [{"path": v.path, "kind": v.kind, "heldout": v.heldout} for v in self.views],
+        }
+
+
+@dataclass
+class Taxonomy:
+    classes: List[ClassEntry]
+
+    @property
+    def num_classes(self) -> int:
+        return len(self.classes)
+
+    @property
+    def code_to_index(self) -> Dict[str, int]:
+        return {c.code: c.index for c in self.classes}
+
+    def class_indices(self, category: str) -> List[int]:
+        return [c.index for c in self.classes if c.category == category]
+
+    def slices(self) -> Dict[str, List[int]]:
+        chars = self.class_indices(CHAR_CATEGORY)
+        items = self.class_indices(ITEM_CATEGORY)
+        partners = self.class_indices(PARTNER_CATEGORY)
+        empty = self.class_indices(EMPTY_CATEGORY)
+        return {
+            "characters": chars,
+            "characters_low": list(chars),   # 高/低分辨率角色卡共用同一套 61 类
+            "characters_all": list(chars),
+            "items": items,
+            "partners": partners,
+            "empty": empty,
+            "all": list(range(self.num_classes)),
+        }
+
+    def to_json(self) -> Dict[str, object]:
+        return {
+            "num_classes": self.num_classes,
+            "classes": [c.to_json() for c in self.classes],
+            "category_slices": self.slices(),
+        }
+
+    def save(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(self.to_json(), fh, ensure_ascii=False, indent=1)
+
+
+def _load_json(path: Path):
+    with open(path, "r", encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def _strip_variant(stem: str) -> str:
+    return _RE_VARIANT.sub("", stem)
+
+
+def _list_pngs(path: Path) -> List[str]:
+    if not path.is_dir():
+        return []
+    return sorted(f for f in os.listdir(path) if f.lower().endswith(".png"))
+
+
+def _rel(p: Path) -> str:
+    """相对项目根目录的 posix 路径(跨平台稳定, 统一存 A:/StarRailAutoChess 下的相对路径)。"""
+    return p.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+
+
+def resolve_view_path(rel: str) -> Path:
+    """把账本中记录的相对路径还原为绝对路径。"""
+    return (PROJECT_ROOT / rel).resolve()
+
+
+def _choose_primary_code(codes: Sequence[str], folder_of: Dict[str, set]) -> str:
+    """同一花名册 id 的多个拼音码中选出主码(优先出现在商店大卡目录, 其次更短)。"""
+    def score(code: str) -> Tuple[int, int, str]:
+        folders = folder_of.get(code, set())
+        has_high = 0 if "characters" in folders else 1
+        return (has_high, len(code), code)
+    return sorted(codes, key=score)[0]
+
+
+def build_taxonomy(
+    gallery_dir: Path = GALLERY_DIR,
+    working_dir: Path = WORKING_DIR,
+    include_partners: bool = True,
+    heldout_variants: bool = True,
+) -> Taxonomy:
+    """扫描全部素材, 构建 61 角色 + N 装备 + 11 伙伴 + empty 的闭集账本。"""
+    alias = _load_json(gallery_dir / "character_alias.json")
+    roster = _load_json(working_dir / "data" / "characters.json")
+    name_to_roster = {str(c["name"]): str(c["id"]) for c in roster}
+    roster_meta = {str(c["id"]): c for c in roster}
+
+    # ---------- 1. 角色: 码 -> 花名册 id ----------
+    folder_of: Dict[str, set] = {}
+    char_views: Dict[str, List[AssetView]] = {}
+    code_to_roster: Dict[str, str] = {}
+    for sub, kind in (("characters", "char_high"), ("characters_low", "char_low")):
+        for fname in _list_pngs(gallery_dir / sub):
+            stem = Path(fname).stem
+            base = _strip_variant(stem)
+            folder_of.setdefault(base, set()).add(sub)
+            if base in EXCLUDED_CODES:
+                continue
+            held = bool(heldout_variants and "_v2" in stem)
+            char_views.setdefault(base, []).append(AssetView(_rel(gallery_dir / sub / fname), kind, held))
+            cn = alias.get(base)
+            rid = name_to_roster.get(cn) if cn else None
+            if rid:
+                code_to_roster[base] = rid
+
+    # ---------- 2. 伙伴 ----------
+    partner_views: Dict[str, List[AssetView]] = {}
+    partner_names: Dict[str, str] = {}
+    if include_partners:
+        for fname in _list_pngs(gallery_dir / "partners"):
+            stem = Path(fname).stem
+            partner_views.setdefault(stem, []).append(AssetView(_rel(gallery_dir / "partners" / fname), "partner"))
+            partner_names[stem] = str(alias.get(stem) or stem)
+
+    # ---------- 3. 官方立绘 / 皮肤视角并入角色 ----------
+    portrait_dir = working_dir / "captures" / "codex_gallery" / "characters_rgba"
+    id_to_codes: Dict[str, List[str]] = {}
+    for code, rid in code_to_roster.items():
+        id_to_codes.setdefault(rid, []).append(code)
+
+    merged_views: Dict[str, List[AssetView]] = {}
+    for rid, codes in id_to_codes.items():
+        primary = _choose_primary_code(codes, folder_of)
+        views: List[AssetView] = []
+        for code in codes:
+            views.extend(char_views.get(code, []))
+        cn = alias.get(primary)
+        portrait = (portrait_dir / f"{cn}.png") if cn else None
+        if portrait is not None and portrait.is_file():
+            views.append(AssetView(_rel(portrait), "portrait"))
+        merged_views[primary] = views
+    char_views = merged_views
+
+    skin_dir = working_dir / "captures" / "skin_assets"
+    for fname in _list_pngs(skin_dir):
+        stem = Path(fname).stem
+        for suffix in ("_avatar", "_bust"):
+            if stem.endswith(suffix):
+                code = stem[: -len(suffix)]
+                primary = code if code in char_views else None
+                if primary is None:
+                    rid = code_to_roster.get(code)
+                    if rid and rid in id_to_codes:
+                        primary = _choose_primary_code(id_to_codes[rid], folder_of)
+                if primary and primary in char_views:
+                    char_views[primary].append(AssetView(_rel(skin_dir / fname), "skin"))
+                break
+
+    # ---------- 4. 装备 ----------
+    item_views: Dict[str, List[AssetView]] = {}
+    item_cn: Dict[str, str] = {}
+    for fname in _list_pngs(gallery_dir / "items"):
+        stem = Path(fname).stem
+        base = _strip_variant(stem)
+        if base in EXCLUDED_CODES:
+            continue
+        held = bool(heldout_variants and "_v2" in stem)
+        item_views.setdefault(base, []).append(AssetView(_rel(gallery_dir / "items" / fname), "item", held))
+        cn = alias.get(base)
+        if cn:
+            item_cn[base] = cn
+
+    icon_dir = working_dir / "captures" / "codex_equipment_raw" / "icons"
+    if icon_dir.is_dir():
+        available = {Path(f).stem: f for f in _list_pngs(icon_dir)}
+        for base, cn in item_cn.items():
+            fname = available.get(cn)
+            if fname:
+                item_views[base].append(AssetView(_rel(icon_dir / fname), "equip_icon"))
+
+    # ---------- 5. 空槽 ----------
+    empty_views: List[AssetView] = []
+    for sub, kind in (("characters", "empty"), ("characters_low", "empty")):
+        for fname in _list_pngs(gallery_dir / sub):
+            if Path(fname).stem.startswith("empty"):
+                empty_views.append(AssetView(_rel(gallery_dir / sub / fname), kind))
+
+    # ---------- 6. 组装闭集 ----------
+    entries: List[ClassEntry] = []
+    idx = 0
+    for rid in sorted(roster_meta):
+        codes = sorted(id_to_codes.get(rid, []))
+        if not codes:
+            continue
+        primary = _choose_primary_code(codes, folder_of)
+        meta = roster_meta[rid]
+        entries.append(
+            ClassEntry(
+                index=idx,
+                code=primary,
+                name=str(meta.get("name") or primary),
+                category=CHAR_CATEGORY,
+                roster_id=rid,
+                aliases=tuple(sorted(set(codes) | {str(meta.get("name") or "")} - {""})),
+                views=char_views.get(primary, []),
+            )
+        )
+        idx += 1
+    for code in sorted(item_views):
+        entries.append(
+            ClassEntry(
+                index=idx,
+                code=code,
+                name=str(item_cn.get(code) or code),
+                category=ITEM_CATEGORY,
+                roster_id=None,
+                aliases=tuple(sorted({code, str(item_cn.get(code) or "")} - {""})),
+                views=item_views[code],
+            )
+        )
+        idx += 1
+    for code in sorted(partner_views):
+        entries.append(
+            ClassEntry(
+                index=idx,
+                code=code,
+                name=str(partner_names.get(code) or code),
+                category=PARTNER_CATEGORY,
+                roster_id=None,
+                aliases=tuple(sorted({code, str(partner_names.get(code) or "")} - {""})),
+                views=partner_views[code],
+            )
+        )
+        idx += 1
+    entries.append(
+        ClassEntry(
+            index=idx,
+            code="empty",
+            name="空槽",
+            category=EMPTY_CATEGORY,
+            roster_id=None,
+            aliases=("empty", "空"),
+            views=empty_views,
+        )
+    )
+    return Taxonomy(classes=entries)
+
+
+def load_or_build_taxonomy(path: Optional[Path] = None, **kwargs) -> Taxonomy:
+    """加载已落盘的账本(用于评测与训练保持完全一致的类序)。"""
+    path = Path(path) if path else (MODELS_DIR / "class_index.json")
+    if path.is_file():
+        data = _load_json(path)
+        classes = []
+        for c in data["classes"]:
+            classes.append(
+                ClassEntry(
+                    index=int(c["index"]),
+                    code=str(c["code"]),
+                    name=str(c.get("name") or c["code"]),
+                    category=str(c["category"]),
+                    roster_id=c.get("roster_id"),
+                    aliases=tuple(c.get("aliases") or ()),
+                    views=[AssetView(v["path"], v["kind"], bool(v.get("heldout"))) for v in c.get("views", [])],
+                )
+            )
+        return Taxonomy(classes=classes)
+    tax = build_taxonomy(**kwargs)
+    tax.save(path)
+    return tax
+
+
+def taxonomy_summary(tax: Taxonomy) -> Dict[str, object]:
+    """统计各类目数量与视角覆盖率, 供训练脚本打印/落盘。"""
+    from collections import Counter
+
+    per_cat = Counter(c.category for c in tax.classes)
+    views = Counter()
+    heldout = 0
+    empty_views = 0
+    for c in tax.classes:
+        for v in c.views:
+            views[v.kind] += 1
+            if v.heldout:
+                heldout += 1
+        if not c.views:
+            empty_views += 1
+    return {
+        "num_classes": tax.num_classes,
+        "per_category": dict(per_cat),
+        "views_per_kind": dict(views),
+        "heldout_views": heldout,
+        "classes_without_assets": empty_views,
+        "views_total": int(sum(views.values())),
+    }
+
+
+if __name__ == "__main__":
+    tax = build_taxonomy()
+    tax.save(MODELS_DIR / "class_index.json")
+    print(json.dumps(taxonomy_summary(tax), ensure_ascii=False, indent=2))
+    for c in tax.classes:
+        if c.category != CHAR_CATEGORY:
+            continue
+        kinds = sorted({v.kind for v in c.views})
+        if "portrait" not in kinds:
+            print("NO PORTRAIT:", c.code, c.name, kinds)

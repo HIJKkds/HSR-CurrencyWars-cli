@@ -13,6 +13,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from core.decision.board_ledger import BoardLedger
 from core.decision.equipment_reforge_engine import EquipmentReforgeEngine
 from core.decision.mechanics.bid_scheduler import ActionCooldownTracker
+from core.decision.mechanics.lineup_commitment import LineupCommitmentManager
 from core.decision.rules.combat_bid_rules import CombatBidRules
 from core.decision.rules.shop_rules import ShopRules
 from core.decision.rules.supply_rules import SupplyRules
@@ -50,6 +51,9 @@ class CurrencyWarPolicyEngine:
         self.secondary_bonds: List[str] = []
         self.active_guide_summary: Dict[str, Any] = {}
         self.last_breakdown: Dict[str, Any] = {}
+        # 单主 C + 攻略阵容强锁定（SSOT：商店/装备/站位/主角光环共用同一份锁定状态）
+        self.lineup_commitment: LineupCommitmentManager = LineupCommitmentManager()
+        self._main_bond_roles_cache: Dict[str, Tuple[str, ...]] = {}
 
         self.client_override_characters: Set[str] = set()
         self.client_override_bonds: Set[str] = set()
@@ -165,10 +169,14 @@ class CurrencyWarPolicyEngine:
                 self.lineup_model_scorer = None
 
     def reset_for_new_match(self) -> None:
-        """跨局重置：清空主攻羁绊、搭配辅助羁绊、临时赋能羁绊、实时激活态、规则快照及点击/拖拽冷却"""
+        """跨局重置：清空主攻羁绊、搭配辅助羁绊、临时赋能羁绊、实时激活态、锁定阵容、规则快照及点击/拖拽冷却"""
         self.main_bond = ""
         self.support_bond = ""
+        self.support_bonds = []
         self.secondary_bonds = []
+        self.active_guide_summary = {}
+        self._main_bond_roles_cache.clear()
+        self.lineup_commitment.reset()
         self.active_match_rules = None
         self.special_overrides = None
         if hasattr(self.reforge_engine, "set_rule_overrides"):
@@ -420,6 +428,115 @@ class CurrencyWarPolicyEngine:
 
     def is_main_bond_carry(self, role_name: str) -> bool:
         return SynergyAndRoleRules.is_main_bond_carry(self, role_name, settings=GLOBAL_SETTINGS)
+
+    # ------------------------------------------------------------------
+    # 单主 C + 攻略阵容强锁定：统一查询契约（SSOT，供商店/装备/站位/主角光环复用）
+    # ------------------------------------------------------------------
+    def _get_main_bond_roles_cached(self, bond_name: Optional[str] = None) -> Tuple[str, ...]:
+        """按主羁绊缓存其核心主 C 列表，避免高频决策路径重复推导。"""
+        bond = str(bond_name if bond_name is not None else self.main_bond or "").strip()
+        if not bond:
+            return ()
+        cached = self._main_bond_roles_cache.get(bond)
+        if cached is not None:
+            return cached
+        try:
+            roles = tuple(self.get_main_bond_carries(bond))
+        except Exception:
+            roles = ()
+        if len(self._main_bond_roles_cache) >= 32:
+            self._main_bond_roles_cache.clear()
+        self._main_bond_roles_cache[bond] = roles
+        return roles
+
+    def get_locked_primary_carry(self) -> str:
+        """返回本局唯一指定主 C（未锁定时为空串）。"""
+        try:
+            return str(self.lineup_commitment.get_locked_primary_carry() or "").strip()
+        except Exception:
+            return ""
+
+    def is_locked_primary_carry(self, role_name: str) -> bool:
+        """判断角色是否为本局唯一指定主 C。"""
+        primary = self.get_locked_primary_carry()
+        if not primary:
+            return False
+        raw = str(role_name or "").strip()
+        if not raw or raw == "empty":
+            return False
+        resolved = self.resolve_role_name(raw) or raw
+        if resolved == primary or raw == primary:
+            return True
+        key = _normalize_name_key(resolved)
+        return bool(key) and key == _normalize_name_key(primary)
+
+    def get_core_lineup_roles(
+        self,
+        main_bond_roles: Optional[Iterable[str]] = None,
+        wishlist_roles: Optional[Iterable[str]] = None,
+    ) -> Set[str]:
+        """返回目标核心阵容角色集合（终局核心 + 当前阶段 + 唯一主 C + 主羁绊角色 + 心愿单）。"""
+        if main_bond_roles is None:
+            main_bond_roles = self._get_main_bond_roles_cached()
+        if wishlist_roles is None:
+            wishlist_roles = set(self.client_override_characters or ())
+        try:
+            return self.lineup_commitment.get_core_lineup_roles(main_bond_roles, wishlist_roles)
+        except Exception:
+            return set()
+
+    def is_unrelated_external_carry(self, role_name: str) -> bool:
+        """判断角色是否为「与唯一主 C 毫无羁绊关联的外部纯主 C」。
+
+        注意业务口径：唯一指定主 C 不代表其他带主 C 定位的角色不能上；
+        只要它属于目标核心阵容，或与唯一主 C / 主羁绊存在羁绊交集，就绝不判为无关主 C。
+        """
+        raw = str(role_name or "").strip()
+        if not raw or raw == "empty":
+            return False
+        primary = self.get_locked_primary_carry()
+        if not primary or self.is_locked_primary_carry(raw):
+            return False
+        resolved = self.resolve_role_name(raw) or raw
+        try:
+            role_types = tuple(self.get_character_role_types(resolved) or ())
+        except Exception:
+            role_types = ()
+        if "主c" not in role_types:
+            return False
+        try:
+            role_bonds = self._get_effective_role_bonds(resolved, raw_input=raw)
+            primary_bonds = self._get_effective_role_bonds(primary)
+        except Exception:
+            role_bonds, primary_bonds = [], []
+        return bool(
+            self.lineup_commitment.is_unrelated_external_carry(
+                resolved,
+                is_carry_role=True,
+                role_bonds=role_bonds,
+                primary_carry_bonds=primary_bonds,
+                main_bond=self.main_bond or self.lineup_commitment.get_locked_main_bond(),
+                core_roles=self.get_core_lineup_roles(),
+            )
+        )
+
+    def get_lineup_commitment_inertia(self, guide_id: str, stage_plane: int = 1) -> float:
+        """返回攻略在当前位面的锁定惯性加分（未锁定或非锁定/兄弟攻略时为 0.0）。"""
+        try:
+            return float(self.lineup_commitment.inertia_bonus(guide_id, stage_plane))
+        except Exception:
+            return 0.0
+
+    def get_lineup_commitment_snapshot(self) -> Dict[str, Any]:
+        """返回只读锁定快照（供 Web 面板与其他节点查询，绝不暴露可变引用）。"""
+        try:
+            snapshot = dict(self.lineup_commitment.snapshot())
+        except Exception:
+            snapshot = {}
+        snapshot["core_lineup_roles"] = sorted(self.get_core_lineup_roles())
+        snapshot["locked_primary_carry"] = self.get_locked_primary_carry()
+        snapshot["main_bond"] = str(self.main_bond or "")
+        return snapshot
 
     def enable_lineup_model(
         self,

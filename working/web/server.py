@@ -1569,6 +1569,11 @@ def api_lineup_model_status():
             "support_bond": getattr(pe, "support_bond", ""),
             "support_bonds": list(pe.get_active_support_bonds()) if hasattr(pe, "get_active_support_bonds") else [],
             "active_guide_summary": dict(getattr(pe, "active_guide_summary", None) or {}),
+            "lineup_commitment": (
+                dict(pe.get_lineup_commitment_snapshot())
+                if hasattr(pe, "get_lineup_commitment_snapshot")
+                else {}
+            ),
             "boss_counter_plan": boss_plan_dict,
         })
     except Exception as e:
@@ -1586,6 +1591,7 @@ def api_lineup_model_status():
             "support_bond": "",
             "support_bonds": [],
             "active_guide_summary": {},
+            "lineup_commitment": {},
             "boss_counter_plan": fallback_boss_plan,
         }), 200
 

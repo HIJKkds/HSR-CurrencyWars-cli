@@ -1,0 +1,1280 @@
+# -*- coding: utf-8 -*-
+"""
+core/agent_bridge/runtime.py - 货币战争「视觉感知 + 拟人操控 + 赛季知识库」统一桥接运行时
+
+本模块完全抽离了自动决策循环：
+- 只提供 `observe()`（截屏/读图 -> YOLO+ArcFace+DeepMetric+OCR -> 结构化 JSON + 语义句柄表）
+- 只提供 `execute()`（按语义句柄或坐标执行 Win32 拟人键鼠操作，含前台守护、Kill-Switch 熔断与台账同步）
+- 只提供 `query()`（只读查询赛季角色、羁绊、装备配方、官方攻略等静态知识）
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import cv2
+import numpy as np
+
+from core.agent_bridge.protocol import (
+    ActionResponse,
+    ObservationSnapshot,
+    normalize_box_center,
+)
+from core.decision.board_ledger import BoardLedger
+from core.decision.mechanics.equipment_catalog import (
+    EquipmentCatalog,
+    get_equipment_role_constraints,
+    get_item_kind,
+    is_clickable_special_item,
+)
+from core.decision.placement_engine import PlacementManager
+from core.decision.rules.shop_rules import resolve_sell_anchor
+from core.infra.action import (
+    ActionExecutor,
+    ClickMode,
+    EmergencyAbortException,
+    VK_ESCAPE,
+    VK_RETURN,
+    VK_SPACE,
+    VK_V,
+)
+from core.infra.capture import get_shared_capture
+from core.infra.config import get_data_dir
+from core.infra.elevation import is_admin
+from core.season.fuzzy_matcher import extract_stage_code
+from core.season.manager import get_season_manager
+from core.season.repository import get_data_repository
+from core.settings import GLOBAL_SETTINGS
+from core.state_machine.base import StateID
+from core.state_machine.context import PerceptionContext
+from core.state_machine.match_state import GLOBAL_MATCH_STATE
+from core.state_machine.nodes.modals.base import find_modal_confirm_button, resolve_card_option_text
+from core.state_machine.nodes.modals.train_shop import read_trailblaze_power
+from core.state_machine.scorer import MultiModalScorer
+from core.state_machine.subtasks import (
+    click_target,
+    drag_safe,
+    extract_detection_ocr_text,
+    extract_slots_ocr_if_needed,
+    find_confirm_button_by_ocr,
+    get_ctx_resolution,
+    is_btn_battle_in_action,
+)
+
+logger = logging.getLogger("AgentBridge")
+
+_KEY_VK_MAP: Dict[str, int] = {
+    "v": VK_V,
+    "esc": VK_ESCAPE,
+    "escape": VK_ESCAPE,
+    "space": VK_SPACE,
+    "enter": VK_RETURN,
+    "return": VK_RETURN,
+    "f": 0x46,
+    "d": 0x44,
+    "e": 0x45,
+    "q": 0x51,
+    "r": 0x52,
+    "w": 0x57,
+    "a": 0x41,
+    "s": 0x53,
+    "tab": 0x09,
+}
+
+_EVAL_STATES: Tuple[StateID, ...] = (
+    StateID.SETTLEMENT,
+    StateID.TEA_BREAK,
+    StateID.LOBBY,
+    StateID.BOSS_PREVIEW,
+    StateID.ENV_SELECT,
+    StateID.STRATEGY_SELECT,
+    StateID.SPECIAL_MULTI_SELECT,
+    StateID.SHOP_DECISION,
+    StateID.SUPPLY,
+    StateID.ENCOUNTER,
+    StateID.PROTAGONIST_SELECT,
+    StateID.COMBAT,
+)
+
+
+def _imread_unicode(path: Path) -> Optional[np.ndarray]:
+    if not path.is_file():
+        return None
+    try:
+        raw = np.fromfile(str(path), dtype=np.uint8)
+        if raw.size == 0:
+            return None
+        return cv2.imdecode(raw, cv2.IMREAD_COLOR)
+    except Exception:
+        return None
+
+
+def _imwrite_unicode(path: Path, frame: np.ndarray) -> bool:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        suffix = path.suffix.lower() or ".png"
+        ok, buf = cv2.imencode(suffix, frame)
+        if not ok:
+            return False
+        buf.tofile(str(path))
+        return True
+    except Exception:
+        return False
+
+
+class CurrencyWarsBridge:
+    """面向外部决策 Agent 的视觉感知 + 拟人操控统一运行时。"""
+
+    def __init__(
+        self,
+        *,
+        dry_run: bool = False,
+        click_mode: ClickMode = ClickMode.PHYSICAL,
+        require_foreground: bool = True,
+        device: Optional[str] = None,
+        recognizer: Optional[Any] = None,
+        executor: Optional[ActionExecutor] = None,
+        capturer: Optional[Any] = None,
+        lazy_vision: bool = True,
+    ) -> None:
+        self._lock = threading.RLock()
+        self.dry_run = bool(dry_run)
+        self.click_mode = click_mode
+        self.require_foreground = bool(require_foreground)
+        self.device = device
+
+        self._recognizer: Optional[Any] = recognizer
+        self._capturer: Optional[Any] = capturer
+        self._executor: ActionExecutor = executor or ActionExecutor(
+            dry_run=self.dry_run,
+            default_mode=self.click_mode,
+            require_foreground=self.require_foreground,
+        )
+        self.ledger = BoardLedger()
+        self._equip_catalog: Optional[EquipmentCatalog] = None
+        self._policy_engine_hint: Optional[Any] = None
+
+        self._frame_seq: int = 0
+        self._last_ctx: Optional[PerceptionContext] = None
+        self._last_snapshot: Optional[Dict[str, Any]] = None
+        self._handle_targets: Dict[str, Dict[str, Any]] = {}
+        self._last_observe_ts: float = 0.0
+
+        if not lazy_vision:
+            self._ensure_recognizer()
+
+    # ------------------------------------------------------------------
+    # Lazy component accessors
+    # ------------------------------------------------------------------
+    def _ensure_recognizer(self) -> Any:
+        with self._lock:
+            if self._recognizer is None:
+                from core.perception.recognizer import LiveGameRecognizer
+
+                self._recognizer = LiveGameRecognizer(
+                    device=self.device,
+                    enable_metric=True,
+                    enable_ocr=True,
+                    warmup=True,
+                    save_session=False,
+                )
+            return self._recognizer
+
+    def _ensure_capturer(self) -> Any:
+        with self._lock:
+            if self._capturer is None:
+                self._capturer = get_shared_capture()
+            return self._capturer
+
+    def _ensure_equip_catalog(self) -> EquipmentCatalog:
+        if self._equip_catalog is None:
+            self._equip_catalog = EquipmentCatalog()
+        return self._equip_catalog
+
+    def _ensure_policy_hint(self) -> Any:
+        if self._policy_engine_hint is None:
+            from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+
+            pe = CurrencyWarPolicyEngine()
+            try:
+                pe.enable_lineup_model()
+            except Exception:
+                pass
+            self._policy_engine_hint = pe
+        return self._policy_engine_hint
+
+    def configure(
+        self,
+        *,
+        dry_run: Optional[bool] = None,
+        require_foreground: Optional[bool] = None,
+        click_mode: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        with self._lock:
+            if dry_run is not None:
+                self.dry_run = bool(dry_run)
+                self._executor.dry_run = self.dry_run
+            if require_foreground is not None:
+                self.require_foreground = bool(require_foreground)
+                self._executor.require_foreground = self.require_foreground
+            if click_mode is not None:
+                mode_norm = str(click_mode).strip().lower()
+                for m in ClickMode:
+                    if m.value == mode_norm:
+                        self.click_mode = m
+                        self._executor.default_mode = m
+                        break
+            return self.status()
+
+    def status(self) -> Dict[str, Any]:
+        with self._lock:
+            cap = self._capturer
+            hwnd = None
+            win_title = ""
+            capture_running = False
+            if cap is not None:
+                capture_running = bool(getattr(cap, "is_running", False))
+                try:
+                    hwnd, win_title = cap.find_game_window()
+                except Exception:
+                    hwnd, win_title = None, ""
+            else:
+                try:
+                    hwnd = self._executor.get_game_hwnd()
+                except Exception:
+                    hwnd = None
+            is_fg = False
+            try:
+                is_fg = bool(self._executor.is_game_foreground(hwnd=hwnd)) if hwnd else False
+            except Exception:
+                is_fg = False
+
+            rec = self._recognizer
+            return {
+                "ok": True,
+                "admin": bool(is_admin()),
+                "dry_run": self.dry_run,
+                "click_mode": self.click_mode.value,
+                "require_foreground": self.require_foreground,
+                "window": {
+                    "found": bool(hwnd),
+                    "hwnd": int(hwnd) if hwnd else None,
+                    "title": str(win_title or ""),
+                    "foreground": is_fg,
+                },
+                "capture_running": capture_running,
+                "vision_loaded": rec is not None,
+                "vision_device": str(getattr(rec, "device", "")) if rec is not None else "",
+                "arcface_loaded": bool(getattr(rec, "arcface_classifier", None) is not None) if rec is not None else False,
+                "frame_seq": self._frame_seq,
+                "last_observe_age_s": round(time.time() - self._last_observe_ts, 2) if self._last_observe_ts > 0 else None,
+                "last_state": (self._last_snapshot or {}).get("state", {}).get("id") if self._last_snapshot else None,
+                "ledger_round": int(getattr(self.ledger, "round_num", 1) or 1),
+            }
+
+    def close(self) -> None:
+        with self._lock:
+            if self._recognizer is not None and hasattr(self._recognizer, "release"):
+                try:
+                    self._recognizer.release()
+                except Exception:
+                    pass
+                self._recognizer = None
+
+    # ------------------------------------------------------------------
+    # Vision observation -> structured snapshot + handle map
+    # ------------------------------------------------------------------
+    def _grab_live_frame(self, timeout_s: float = 1.5) -> Tuple[Optional[np.ndarray], str]:
+        cap = self._ensure_capturer()
+        if not getattr(cap, "is_running", False):
+            started = bool(cap.start())
+            if not started:
+                # 回退单帧捕获
+                single = cap.capture_single_frame() if hasattr(cap, "capture_single_frame") else None
+                if single is not None and getattr(single, "size", 0) > 0:
+                    return single, "live:single"
+                return None, "live:window_not_found"
+        deadline = time.monotonic() + max(0.2, float(timeout_s))
+        frame = None
+        while time.monotonic() < deadline:
+            frame = cap.get_latest_frame(timeout=0.15)
+            if frame is not None and getattr(frame, "size", 0) > 0:
+                return frame, "live"
+            time.sleep(0.03)
+        if hasattr(cap, "capture_single_frame"):
+            frame = cap.capture_single_frame()
+            if frame is not None and getattr(frame, "size", 0) > 0:
+                return frame, "live:single"
+        return None, "live:no_frame"
+
+    def observe(
+        self,
+        *,
+        image_path: Optional[str] = None,
+        run_ocr: bool = True,
+        save_annotated: Optional[str] = None,
+        with_hints: bool = False,
+        frame_override: Optional[np.ndarray] = None,
+        report_override: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """采集当前画面（或指定离线图片），运行视觉感知管线并返回结构化观测 JSON。"""
+        with self._lock:
+            t0 = time.perf_counter()
+            source = "live"
+            frame: Optional[np.ndarray] = frame_override
+
+            if frame is None and image_path:
+                img_p = Path(image_path).expanduser().resolve()
+                frame = _imread_unicode(img_p)
+                if frame is None:
+                    return {
+                        "ok": False,
+                        "error": f"无法读取图片文件: {img_p}",
+                    }
+                source = f"image:{img_p}"
+            elif frame is None and report_override is None:
+                frame, source = self._grab_live_frame()
+                if frame is None:
+                    return {
+                        "ok": False,
+                        "error": "未捕获到《崩坏：星穹铁道》游戏画面（请确认游戏已启动且窗口未最小化，或传入 --image 进行离线测试）",
+                        "source": source,
+                    }
+
+            t_cap_ms = (time.perf_counter() - t0) * 1000.0
+            t1 = time.perf_counter()
+
+            if report_override is not None:
+                report = dict(report_override)
+            else:
+                rec = self._ensure_recognizer()
+                if save_annotated:
+                    report = rec.process_and_identify(
+                        frame,
+                        save_session=False,
+                        write_preview_file=False,
+                        render_annotations=True,
+                    )
+                else:
+                    report = rec.recognize(
+                        frame,
+                        run_ocr=bool(run_ocr),
+                        run_metric=True,
+                    )
+
+            t_vis_ms = (time.perf_counter() - t1) * 1000.0
+
+            ctx = PerceptionContext.from_recognizer_report(frame, report)
+            self.ledger.sync_from_perception(ctx)
+
+            annotated_saved: Optional[str] = None
+            if save_annotated:
+                ann_frame = report.get("annotated_frame")
+                if ann_frame is None and frame is not None:
+                    ann_frame = frame
+                if ann_frame is not None:
+                    out_p = Path(save_annotated).expanduser().resolve()
+                    if _imwrite_unicode(out_p, ann_frame):
+                        annotated_saved = str(out_p)
+
+            snapshot = self._build_snapshot(
+                ctx=ctx,
+                report=report,
+                source=source,
+                latency_ms={
+                    "capture": round(t_cap_ms, 1),
+                    "vision": round(t_vis_ms, 1),
+                    "total": round((time.perf_counter() - t0) * 1000.0, 1),
+                },
+                annotated_image=annotated_saved,
+                with_hints=with_hints,
+            )
+            self._frame_seq += 1
+            snapshot.frame_id = self._frame_seq
+            self._last_ctx = ctx
+            self._last_observe_ts = time.time()
+            snap_dict = snapshot.to_dict()
+            snap_dict["ok"] = True
+            self._last_snapshot = snap_dict
+            return snap_dict
+
+    def _build_snapshot(
+        self,
+        *,
+        ctx: PerceptionContext,
+        report: Dict[str, Any],
+        source: str,
+        latency_ms: Dict[str, float],
+        annotated_image: Optional[str],
+        with_hints: bool,
+    ) -> ObservationSnapshot:
+        sw, sh = get_ctx_resolution(ctx)
+        dets = list(getattr(ctx, "detections", ()) or ())
+        extra = dict(getattr(ctx, "extra_info", None) or {})
+        season_mgr = get_season_manager()
+
+        # 1. 多模态状态打分（纯感知分类，不触发任何自动动作；ScorerResult 继承自 float）
+        state_scores: List[Tuple[StateID, float]] = []
+        for sid in _EVAL_STATES:
+            try:
+                res = MultiModalScorer.evaluate_state(sid, ctx)
+                sc = float(res) if res is not None else 0.0
+            except Exception:
+                sc = 0.0
+            if sc > 0.0:
+                state_scores.append((sid, round(sc, 4)))
+        state_scores.sort(key=lambda pair: pair[1], reverse=True)
+        top_state_id = state_scores[0][0].value if state_scores else StateID.UNKNOWN.value
+        top_state_score = state_scores[0][1] if state_scores else 0.0
+
+        alias_map = get_data_repository().get_json("character_alias.json", default={}) or {}
+
+        def _pretty_role_name(raw_n: str) -> str:
+            s = str(raw_n or "").strip()
+            if not s or s.lower() == "empty":
+                return ""
+            mapped = alias_map.get(s) or alias_map.get(s.lower())
+            if mapped:
+                return str(mapped).strip()
+            if season_mgr:
+                res_n = season_mgr.resolve_character_name(s)
+                if res_n:
+                    return str(res_n).strip()
+            return s
+
+        # 2. HUD 字段汇总
+        stage_code = str(extra.get("stage_code") or extra.get("stage") or extra.get("_cached_stage_code") or "").strip()
+        if not stage_code:
+            for d in dets:
+                if d.get("class_name") == "num_stage":
+                    parsed = extract_stage_code(extract_detection_ocr_text(d, ctx))
+                    if parsed:
+                        stage_code = parsed
+                        break
+        hp_val = extra.get("hp")
+        if hp_val is None:
+            hp_val = getattr(GLOBAL_MATCH_STATE, "hp", None)
+        gold_val = ctx.gold if ctx.gold is not None else getattr(self.ledger, "current_gold", None)
+        cur_pop = ctx.current_pop if ctx.current_pop is not None else getattr(self.ledger, "current_pop", None)
+        max_pop = ctx.max_pop if ctx.max_pop is not None else getattr(self.ledger, "max_capacity", None)
+        tp_power = read_trailblaze_power(ctx, fallback_global=False)
+        modal_title = str(extra.get("modal_title_text") or extra.get("_special_header_ocr") or "").strip()
+
+        battle_dets = [d for d in dets if d.get("class_name") == "btn_battle"]
+        in_action = any(is_btn_battle_in_action(b, ctx) for b in battle_dets)
+
+        hud = {
+            "stage": stage_code or None,
+            "gold": int(gold_val) if gold_val is not None else None,
+            "hp": int(hp_val) if hp_val is not None else None,
+            "current_pop": int(cur_pop) if cur_pop is not None else None,
+            "max_pop": int(max_pop) if max_pop is not None else None,
+            "trailblaze_power": int(tp_power) if tp_power is not None else None,
+            "modal_title": modal_title or None,
+            "in_action": bool(in_action),
+        }
+
+        # 3. 句柄表重置并填充全部可交互槽位与按钮
+        handles: Dict[str, Dict[str, Any]] = {}
+
+        # 3a. 场上前排 / 后排槽位（复用 PlacementManager 聚类切分 + BoardLedger 同步态）
+        front_list: List[Dict[str, Any]] = []
+        back_list: List[Dict[str, Any]] = []
+        front_slots = sorted(
+            [s for s in self.ledger.field_slots if getattr(s, "row", "前排") == "前排"],
+            key=lambda s: (s.center[0], s.slot_id),
+        )
+        back_slots = sorted(
+            [s for s in self.ledger.field_slots if getattr(s, "row", "") == "后排"],
+            key=lambda s: (s.center[0], s.slot_id),
+        )
+        for idx, s in enumerate(front_slots):
+            h = f"front:{idx}"
+            box, center = normalize_box_center({"box": s.box, "center": s.center})
+            occ = bool(s.is_occupied and s.role_name and s.role_name != "empty")
+            entry = {
+                "handle": h,
+                "slot_id": int(s.slot_id),
+                "name": _pretty_role_name(s.role_name) if occ else "",
+                "star": int(s.star or 1) if occ else 0,
+                "occupied": occ,
+                "items": list(s.equipped_items or []),
+                "box": box,
+                "center": center,
+            }
+            front_list.append(entry)
+            handles[h] = entry
+
+        for idx, s in enumerate(back_slots):
+            h = f"back:{idx}"
+            box, center = normalize_box_center({"box": s.box, "center": s.center})
+            occ = bool(s.is_occupied and s.role_name and s.role_name != "empty")
+            entry = {
+                "handle": h,
+                "slot_id": int(s.slot_id),
+                "name": _pretty_role_name(s.role_name) if occ else "",
+                "star": int(s.star or 1) if occ else 0,
+                "occupied": occ,
+                "items": list(s.equipped_items or []),
+                "box": box,
+                "center": center,
+            }
+            back_list.append(entry)
+            handles[h] = entry
+
+        # 3b. 备战席槽位
+        bench_list: List[Dict[str, Any]] = []
+        bench_slots = sorted(list(self.ledger.bench_slots), key=lambda s: (s.center[0], s.slot_id))
+        for idx, b in enumerate(bench_slots):
+            h = f"bench:{idx}"
+            box, center = normalize_box_center({"box": b.box, "center": b.center})
+            rname = _pretty_role_name(b.role_name)
+            occ = bool(b.is_occupied and rname and rname != "empty")
+            entry = {
+                "handle": h,
+                "slot_id": int(b.slot_id),
+                "name": rname if occ else "",
+                "star": int(b.star or 1) if occ else 0,
+                "occupied": occ,
+                "clickable_box": bool(occ and is_clickable_special_item(rname)),
+                "items": list(b.equipped_items or []),
+                "box": box,
+                "center": center,
+            }
+            bench_list.append(entry)
+            handles[h] = entry
+
+        # 3c. 商店卡牌 / 弹窗选项卡牌（按 X 从左到右稳定排序；缺失卡内 OCR 且存在实图时按需补齐）
+        raw_shop = [d for d in dets if d.get("class_name") == "slot_shop"]
+        raw_shop.sort(key=lambda d: (normalize_box_center(d)[1][0], normalize_box_center(d)[1][1]))
+        if raw_shop and getattr(ctx, "frame", None) is not None:
+            needs_card_ocr = any(not resolve_card_option_text(c, ctx) for c in raw_shop)
+            if needs_card_ocr:
+                try:
+                    extract_slots_ocr_if_needed(raw_shop, ctx, force_full_det=True)
+                except Exception:
+                    pass
+        shop_list: List[Dict[str, Any]] = []
+        modal_cards: List[Dict[str, Any]] = []
+        for idx, c in enumerate(raw_shop):
+            box, center = normalize_box_center(c)
+            name = str(c.get("name") or "")
+            is_empty = bool(c.get("is_empty", False)) or name.lower() in ("", "empty")
+            sim = float(c.get("similarity") or (c.get("match") or {}).get("similarity") or 0.0)
+            ocr_txt = resolve_card_option_text(c, ctx)
+            cost_val = c.get("cost")
+            if cost_val is None and not is_empty:
+                ch_cfg = season_mgr.get_character(name) if season_mgr else None
+                if ch_cfg is not None:
+                    cost_val = getattr(ch_cfg, "cost", None)
+            shop_entry = {
+                "handle": f"shop:{idx}",
+                "index": idx,
+                "name": "" if is_empty else name,
+                "cost": int(cost_val) if cost_val is not None else None,
+                "empty": is_empty,
+                "sim": round(sim, 4),
+                "ocr": ocr_txt[:120] if ocr_txt else "",
+                "box": box,
+                "center": center,
+            }
+            shop_list.append(shop_entry)
+            handles[f"shop:{idx}"] = shop_entry
+
+            card_entry = {
+                "handle": f"card:{idx}",
+                "index": idx,
+                "name": "" if is_empty else name,
+                "ocr": ocr_txt[:160] if ocr_txt else "",
+                "sim": round(sim, 4),
+                "box": box,
+                "center": center,
+            }
+            modal_cards.append(card_entry)
+            handles[f"card:{idx}"] = card_entry
+
+        # 3d. 右侧背包装备/消耗品/特殊箱
+        right_x = int(sw * GLOBAL_SETTINGS.equipment.right_zone_x_ratio)
+        raw_bag = [
+            d for d in dets
+            if d.get("class_name") == "slot_item" and normalize_box_center(d)[1][0] >= right_x
+        ]
+        raw_bag.sort(key=lambda d: (normalize_box_center(d)[1][1], normalize_box_center(d)[1][0]))
+        bag_list: List[Dict[str, Any]] = []
+        for idx, it in enumerate(raw_bag):
+            box, center = normalize_box_center(it)
+            iname = str(it.get("name") or "")
+            is_empty = bool(it.get("is_empty", False)) or iname.lower() in ("", "empty")
+            if is_empty:
+                continue
+            h = f"bag:{len(bag_list)}"
+            entry = {
+                "handle": h,
+                "index": len(bag_list),
+                "name": iname,
+                "kind": get_item_kind(iname),
+                "sim": round(float(it.get("similarity") or 0.0), 4),
+                "box": box,
+                "center": center,
+            }
+            bag_list.append(entry)
+            handles[h] = entry
+
+        # 3e. 掉落晶矿
+        raw_minerals = [d for d in dets if d.get("class_name") == "drop_mineral"]
+        raw_minerals.sort(key=lambda d: normalize_box_center(d)[1][0])
+        minerals_list: List[Dict[str, Any]] = []
+        for idx, m in enumerate(raw_minerals):
+            box, center = normalize_box_center(m)
+            h = f"mineral:{idx}"
+            entry = {"handle": h, "index": idx, "box": box, "center": center}
+            minerals_list.append(entry)
+            handles[h] = entry
+
+        # 3f. 关键 UI 按钮
+        def _btn_dict(det: Optional[Dict[str, Any]], handle_name: str) -> Optional[Dict[str, Any]]:
+            if det is None:
+                return None
+            box, center = normalize_box_center(det)
+            txt = str(extract_detection_ocr_text(det, ctx) or "").strip()
+            obj = {"handle": handle_name, "ocr": txt, "box": box, "center": center}
+            handles[handle_name] = obj
+            return obj
+
+        confirm_det = find_confirm_button_by_ocr(ctx) or find_modal_confirm_button(ctx)
+        battle_primary = None
+        for b in sorted(battle_dets, key=lambda d: normalize_box_center(d)[1][0], reverse=True):
+            if confirm_det is not None and b is confirm_det:
+                continue
+            battle_primary = b
+            break
+        if battle_primary is None and battle_dets:
+            battle_primary = battle_dets[0]
+
+        refresh_dets = sorted(
+            [d for d in dets if d.get("class_name") == "btn_refresh"],
+            key=lambda d: normalize_box_center(d)[1][0],
+        )
+        refresh_entries: List[Dict[str, Any]] = []
+        for idx, rdet in enumerate(refresh_dets):
+            rd = _btn_dict(rdet, f"refresh:{idx}")
+            if rd is not None:
+                refresh_entries.append(rd)
+
+        buy_exp_det = next((d for d in dets if d.get("class_name") == "btn_buy_exp"), None)
+        gold_det = next((d for d in dets if d.get("class_name") == "num_gold"), None)
+        auto_det = next((d for d in dets if d.get("class_name") == "btn_auto_battle"), None)
+        sp_shop_det = next((d for d in dets if d.get("class_name") == "slot_special_shop"), None)
+
+        buttons = {
+            "battle": _btn_dict(battle_primary, "btn:battle"),
+            "confirm": _btn_dict(confirm_det, "btn:confirm"),
+            "refresh": refresh_entries[0] if refresh_entries else None,
+            "refresh_all": refresh_entries,
+            "buy_exp": _btn_dict(buy_exp_det, "btn:buy_exp"),
+            "gold": _btn_dict(gold_det, "btn:gold"),
+            "auto_battle": _btn_dict(auto_det, "btn:auto_battle"),
+            "special_shop": _btn_dict(sp_shop_det, "btn:special_shop"),
+        }
+
+        modal = {
+            "title": modal_title or None,
+            "card_count": len(modal_cards),
+            "cards": modal_cards,
+            "has_confirm": confirm_det is not None,
+        }
+
+        # 4. 可选只读辅助信息（绝不替 Agent 做决定，仅提供参考上下文）
+        hints: Optional[Dict[str, Any]] = None
+        if with_hints:
+            hints = self._build_read_only_hints(front_list, back_list, bench_list, shop_list, hud)
+
+        self._handle_targets = handles
+        raw_all_ocr = str(getattr(ctx, "all_ocr_text", "") or "").strip()
+        return ObservationSnapshot(
+            timestamp=time.time(),
+            source=source,
+            resolution=[int(sw), int(sh)],
+            state={
+                "id": top_state_id,
+                "score": top_state_score,
+                "candidates": [{"id": sid.value, "score": sc} for sid, sc in state_scores[:4]],
+            },
+            hud=hud,
+            board={"front": front_list, "back": back_list},
+            bench=bench_list,
+            shop=shop_list,
+            bag=bag_list,
+            minerals=minerals_list,
+            buttons=buttons,
+            modal=modal,
+            ocr_summary=raw_all_ocr[:600],
+            latency_ms=latency_ms,
+            annotated_image=annotated_image,
+            hints=hints,
+        )
+
+    def _build_read_only_hints(
+        self,
+        front_list: List[Dict[str, Any]],
+        back_list: List[Dict[str, Any]],
+        bench_list: List[Dict[str, Any]],
+        shop_list: List[Dict[str, Any]],
+        hud: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """纯只读参考信息：当前羁绊计数、角色定位与可选 ML 模型参考分（不做任何动作调度）。"""
+        pe = self._ensure_policy_hint()
+        board_names = [u["name"] for u in front_list + back_list if u.get("occupied") and u.get("name")]
+        bench_names = [u["name"] for u in bench_list if u.get("occupied") and u.get("name")]
+        bond_counts: Dict[str, int] = {}
+        for nm in set(board_names):
+            for b in pe.get_character_bonds(nm) or ():
+                bond_counts[b] = bond_counts.get(b, 0) + 1
+        missing_roles = list(pe.get_missing_lineup_role_types(board_names))
+        shop_scores: Dict[str, float] = {}
+        shop_names = [c["name"] for c in shop_list if not c.get("empty") and c.get("name")]
+        if shop_names and getattr(pe, "lineup_model_scorer", None) and pe.lineup_model_scorer.is_available:
+            stage_s = str(hud.get("stage") or "")
+            plane = int(stage_s.split("-")[0]) if ("-" in stage_s and stage_s.split("-")[0].isdigit()) else 1
+            try:
+                shop_scores = {
+                    k: round(float(v), 2)
+                    for k, v in pe.lineup_model_scorer.score_candidates(
+                        board_roles=board_names,
+                        bench_roles=bench_names,
+                        candidate_roles=shop_names,
+                        stage_plane=max(1, min(3, plane)),
+                        gold=int(hud.get("gold") or 20),
+                        current_pop=int(hud.get("current_pop") or len(board_names)),
+                        max_pop=int(hud.get("max_pop") or max(4, len(board_names))),
+                        main_bond=getattr(pe, "main_bond", None) or None,
+                    ).items()
+                }
+            except Exception:
+                shop_scores = {}
+        return {
+            "active_bond_counts": dict(sorted(bond_counts.items(), key=lambda kv: kv[1], reverse=True)),
+            "missing_role_types": missing_roles,
+            "ml_shop_bonus_reference": shop_scores,
+        }
+
+    # ------------------------------------------------------------------
+    # Action execution layer (Win32 SendInput / WindMouse / Kill-Switch)
+    # ------------------------------------------------------------------
+    def _resolve_target(self, handle_or_pos: Any) -> Optional[Dict[str, Any]]:
+        if isinstance(handle_or_pos, str):
+            key = handle_or_pos.strip().lower()
+            if key in self._handle_targets:
+                return self._handle_targets[key]
+            # 容错简写：front / back 自动挑选首个空槽
+            if key in ("front", "back"):
+                prefix = f"{key}:"
+                cands = [
+                    v for k, v in self._handle_targets.items()
+                    if k.startswith(prefix) and not v.get("occupied", False)
+                ]
+                if cands:
+                    return cands[0]
+                all_row = [v for k, v in self._handle_targets.items() if k.startswith(prefix)]
+                return all_row[0] if all_row else None
+        if isinstance(handle_or_pos, dict) and ("box" in handle_or_pos or "center" in handle_or_pos):
+            return handle_or_pos
+        return None
+
+    def _resolution(self) -> Tuple[int, int]:
+        if self._last_ctx is not None:
+            return get_ctx_resolution(self._last_ctx)
+        res = (self._last_snapshot or {}).get("resolution")
+        if isinstance(res, list) and len(res) >= 2 and res[0] > 0 and res[1] > 0:
+            return int(res[0]), int(res[1])
+        return 1920, 1080
+
+    def _with_dry_run(self, dry_run: Optional[bool]) -> bool:
+        return self.dry_run if dry_run is None else bool(dry_run)
+
+    def execute(
+        self,
+        action: str,
+        params: Optional[Dict[str, Any]] = None,
+        *,
+        dry_run: Optional[bool] = None,
+        observe_after: bool = False,
+        observe_delay_s: float = 0.25,
+    ) -> Dict[str, Any]:
+        """执行 Agent 下发的单条或批量语义化操作。"""
+        act = str(action or "").strip().lower().replace("-", "_")
+        p = dict(params or {})
+        eff_dry = self._with_dry_run(dry_run)
+
+        with self._lock:
+            prev_dry = self._executor.dry_run
+            self._executor.dry_run = eff_dry
+            try:
+                resp = self._dispatch_action_locked(act, p, eff_dry)
+            except EmergencyAbortException as exc:
+                resp = ActionResponse(
+                    ok=False,
+                    action=act,
+                    message=f"触发物理应急熔断 (Shift+ESC/左上角): {exc}",
+                    dry_run=eff_dry,
+                    reason="emergency_abort",
+                )
+            except Exception as exc:
+                resp = ActionResponse(
+                    ok=False,
+                    action=act,
+                    message=f"动作执行异常: {exc}",
+                    dry_run=eff_dry,
+                    reason="exception",
+                )
+            finally:
+                self._executor.dry_run = prev_dry
+
+            if observe_after and resp.ok and not eff_dry and act != "reset_match":
+                time.sleep(max(0.05, min(2.0, float(observe_delay_s))))
+                resp.observation = self.observe()
+            return resp.to_dict()
+
+    def _dispatch_action_locked(
+        self,
+        act: str,
+        p: Dict[str, Any],
+        eff_dry: bool,
+    ) -> ActionResponse:
+        cap_w, cap_h = self._resolution()
+        ctx = self._last_ctx
+
+        if act == "reset_match":
+            self.ledger.reset_for_new_match()
+            GLOBAL_MATCH_STATE.reset_for_new_match()
+            if self._recognizer is not None:
+                try:
+                    from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
+
+                    SlotMetricMatcher.reset_temporal_tracker(self._recognizer)
+                except Exception:
+                    pass
+            self._handle_targets.clear()
+            return ActionResponse(ok=True, action=act, message="已清空台账、时序锁与对局运行态", dry_run=eff_dry)
+
+        if act == "wait":
+            secs = max(0.05, min(5.0, float(p.get("seconds", p.get("sec", 0.3)))))
+            if not eff_dry:
+                time.sleep(secs)
+            return ActionResponse(ok=True, action=act, message=f"等待 {secs:.2f}s", dry_run=eff_dry, detail={"seconds": secs})
+
+        if act == "batch":
+            items = p.get("actions")
+            if not isinstance(items, list) or not items:
+                return ActionResponse(ok=False, action=act, message="batch 缺少非空 actions 列表", dry_run=eff_dry, reason="invalid_params")
+            delay_s = max(0.0, min(2.0, float(p.get("delay_s", 0.22))))
+            stop_on_err = bool(p.get("stop_on_error", True))
+            results: List[Dict[str, Any]] = []
+            all_ok = True
+            for i, sub in enumerate(items):
+                if not isinstance(sub, dict):
+                    res = ActionResponse(ok=False, action="invalid", message="动作项必须为对象", dry_run=eff_dry).to_dict()
+                else:
+                    sub_act = str(sub.get("action") or sub.get("action_type") or "").strip().lower().replace("-", "_")
+                    sub_params = sub.get("params") if isinstance(sub.get("params"), dict) else {
+                        k: v for k, v in sub.items() if k not in ("action", "action_type", "dry_run")
+                    }
+                    res = self._dispatch_action_locked(sub_act, sub_params, eff_dry).to_dict()
+                results.append(res)
+                if not res.get("ok", False):
+                    all_ok = False
+                    if stop_on_err:
+                        break
+                if i < len(items) - 1 and delay_s > 0.0 and not eff_dry:
+                    time.sleep(delay_s)
+            return ActionResponse(
+                ok=all_ok,
+                action=act,
+                message=f"批量执行 {len(results)}/{len(items)} 步" + ("（全部成功）" if all_ok else "（存在失败步）"),
+                dry_run=eff_dry,
+                detail={"results": results},
+            )
+
+        if act == "buy":
+            handle = str(p.get("handle") or f"shop:{int(p.get('index', 0))}")
+            target = self._resolve_target(handle)
+            if not target:
+                return ActionResponse(ok=False, action=act, message=f"未找到商店槽位 {handle}（请先 observe）", dry_run=eff_dry, reason="handle_not_found")
+            if target.get("empty"):
+                return ActionResponse(ok=False, action=act, message=f"商店槽位 {handle} 为空", dry_run=eff_dry, reason="slot_empty")
+            ok = click_target(self._executor, target, ctx=ctx)
+            if ok and not eff_dry:
+                self.ledger.record_shop_buy(str(target.get("name") or ""), cost=int(target.get("cost") or 1))
+            return ActionResponse(
+                ok=ok,
+                action=act,
+                message=f"购买 {handle} 【{target.get('name') or '未知'}】",
+                dry_run=eff_dry,
+                detail={"handle": handle, "name": target.get("name"), "center": target.get("center")},
+            )
+
+        if act == "refresh":
+            idx = int(p.get("index", 0))
+            target = self._resolve_target(f"refresh:{idx}")
+            if not target:
+                return ActionResponse(ok=False, action=act, message=f"当前画面未检测到刷新按钮 refresh:{idx}", dry_run=eff_dry, reason="button_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            return ActionResponse(ok=ok, action=act, message=f"点击刷新按钮 refresh:{idx}", dry_run=eff_dry, detail={"target": target})
+
+        if act == "buy_exp":
+            target = self._resolve_target("btn:buy_exp")
+            if not target:
+                return ActionResponse(ok=False, action=act, message="当前画面未检测到购买经验按钮 btn:buy_exp", dry_run=eff_dry, reason="button_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            if ok and not eff_dry:
+                self.ledger.current_gold = max(0, int(self.ledger.current_gold) - 4)
+            return ActionResponse(ok=ok, action=act, message="点击购买经验", dry_run=eff_dry, detail={"target": target})
+
+        if act == "toggle_shop":
+            target = self._resolve_target("btn:gold")
+            if not target:
+                return ActionResponse(ok=False, action=act, message="当前画面未检测到金币按钮 btn:gold", dry_run=eff_dry, reason="button_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            return ActionResponse(ok=ok, action=act, message="点击金币开关商店", dry_run=eff_dry, detail={"target": target})
+
+        if act == "battle":
+            hud = (self._last_snapshot or {}).get("hud") or {}
+            if hud.get("in_action") and not bool(p.get("force", False)):
+                return ActionResponse(ok=False, action=act, message="当前处于敌方/我方行动中，已安全拦截出战点击", dry_run=eff_dry, skipped=True, reason="in_action")
+            target = self._resolve_target("btn:battle")
+            if not target:
+                return ActionResponse(ok=False, action=act, message="当前画面未检测到出战按钮 btn:battle", dry_run=eff_dry, reason="button_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            if ok and not eff_dry:
+                self.ledger.record_combat_started(str(hud.get("stage") or ""))
+            return ActionResponse(ok=ok, action=act, message="点击出战", dry_run=eff_dry, detail={"target": target})
+
+        if act == "confirm":
+            target = self._resolve_target("btn:confirm")
+            if not target:
+                return ActionResponse(ok=False, action=act, message="当前画面未检测到确认按钮 btn:confirm", dry_run=eff_dry, reason="button_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            return ActionResponse(ok=ok, action=act, message=f"点击确认按钮【{target.get('ocr') or '确认'}】", dry_run=eff_dry, detail={"target": target})
+
+        if act == "pick_card":
+            handle = str(p.get("handle") or f"card:{int(p.get('index', 0))}")
+            target = self._resolve_target(handle)
+            if not target:
+                return ActionResponse(ok=False, action=act, message=f"未找到选项卡 {handle}", dry_run=eff_dry, reason="handle_not_found")
+            ok1 = click_target(self._executor, target, ctx=ctx)
+            if not ok1:
+                return ActionResponse(ok=False, action=act, message=f"点击选项卡 {handle} 失败", dry_run=eff_dry, reason="click_failed")
+            want_confirm = bool(p.get("confirm", False))
+            confirmed = False
+            if want_confirm:
+                cbtn = self._resolve_target("btn:confirm")
+                if cbtn:
+                    if not eff_dry:
+                        time.sleep(max(0.05, min(1.0, float(p.get("delay_s", 0.2)))))
+                    confirmed = bool(click_target(self._executor, cbtn, ctx=ctx))
+            return ActionResponse(
+                ok=True,
+                action=act,
+                message=f"选择选项卡 {handle} 【{target.get('name') or target.get('ocr', '')[:20]}】" + (" 并点击确认" if confirmed else ""),
+                dry_run=eff_dry,
+                detail={"handle": handle, "confirmed": confirmed, "center": target.get("center")},
+            )
+
+        if act == "deploy":
+            src_h = str(p.get("from") or f"bench:{int(p.get('bench', 0))}")
+            dst_h = str(p.get("to") or "front")
+            src = self._resolve_target(src_h)
+            dst = self._resolve_target(dst_h)
+            if not src:
+                return ActionResponse(ok=False, action=act, message=f"未找到源槽位 {src_h}", dry_run=eff_dry, reason="handle_not_found")
+            if not dst:
+                return ActionResponse(ok=False, action=act, message=f"未找到目标战场槽位 {dst_h}", dry_run=eff_dry, reason="handle_not_found")
+            ok = drag_safe(self._executor, tuple(src["center"]), tuple(dst["center"]), cap_w, cap_h)
+            if ok and not eff_dry:
+                self.ledger.record_deploy(
+                    str(src.get("name") or ""),
+                    tuple(src["center"]),
+                    tuple(dst["center"]),
+                    is_replacement=bool(dst.get("occupied", False)),
+                )
+            return ActionResponse(
+                ok=ok,
+                action=act,
+                message=f"部署 {src_h}({src.get('name') or ''}) -> {dst.get('handle', dst_h)}",
+                dry_run=eff_dry,
+                detail={"from": src.get("center"), "to": dst.get("center")},
+            )
+
+        if act == "swap":
+            a_h = str(p.get("a") or p.get("from") or "")
+            b_h = str(p.get("b") or p.get("to") or "")
+            src = self._resolve_target(a_h)
+            dst = self._resolve_target(b_h)
+            if not src or not dst:
+                return ActionResponse(ok=False, action=act, message=f"换位句柄无效: a={a_h}, b={b_h}", dry_run=eff_dry, reason="handle_not_found")
+            ok = drag_safe(self._executor, tuple(src["center"]), tuple(dst["center"]), cap_w, cap_h)
+            if ok and not eff_dry:
+                self.ledger.record_field_swap(tuple(src["center"]), tuple(dst["center"]), role_name=str(src.get("name") or ""))
+            return ActionResponse(
+                ok=ok,
+                action=act,
+                message=f"换位 {a_h}({src.get('name') or ''}) <-> {b_h}({dst.get('name') or ''})",
+                dry_run=eff_dry,
+                detail={"from": src.get("center"), "to": dst.get("center")},
+            )
+
+        if act == "sell":
+            target_h = str(p.get("target") or (f"bench:{int(p['bench'])}" if "bench" in p else ""))
+            src = self._resolve_target(target_h)
+            if not src:
+                return ActionResponse(ok=False, action=act, message=f"未找到出售目标槽位 {target_h}", dry_run=eff_dry, reason="handle_not_found")
+            sell_pos = resolve_sell_anchor(ctx)
+            ok = drag_safe(self._executor, tuple(src["center"]), sell_pos, cap_w, cap_h)
+            if ok and not eff_dry:
+                self.ledger.record_shop_sell(str(src.get("name") or ""), tuple(src["center"]))
+            return ActionResponse(
+                ok=ok,
+                action=act,
+                message=f"出售 {target_h}({src.get('name') or ''})",
+                dry_run=eff_dry,
+                detail={"from": src.get("center"), "to": list(sell_pos)},
+            )
+
+        if act == "equip":
+            bag_h = str(p.get("from") or f"bag:{int(p.get('bag', 0))}")
+            dst_h = str(p.get("to") or "")
+            src = self._resolve_target(bag_h)
+            dst = self._resolve_target(dst_h)
+            if not src or not dst:
+                return ActionResponse(ok=False, action=act, message=f"穿戴装备句柄无效: from={bag_h}, to={dst_h}", dry_run=eff_dry, reason="handle_not_found")
+            ok = drag_safe(self._executor, tuple(src["center"]), tuple(dst["center"]), cap_w, cap_h)
+            return ActionResponse(
+                ok=ok,
+                action=act,
+                message=f"拖拽 {bag_h}【{src.get('name') or ''}】-> {dst_h}【{dst.get('name') or ''}】",
+                dry_run=eff_dry,
+                detail={"item": src.get("name"), "target_role": dst.get("name"), "from": src.get("center"), "to": dst.get("center")},
+            )
+
+        if act == "click_item":
+            target_h = str(p.get("target") or (f"bench:{int(p['bench'])}" if "bench" in p else f"bag:{int(p.get('bag', 0))}"))
+            target = self._resolve_target(target_h)
+            if not target:
+                return ActionResponse(ok=False, action=act, message=f"未找到特殊物品槽位 {target_h}", dry_run=eff_dry, reason="handle_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            return ActionResponse(
+                ok=ok,
+                action=act,
+                message=f"点击开启特殊物品 {target_h}【{target.get('name') or ''}】",
+                dry_run=eff_dry,
+                detail={"handle": target_h, "name": target.get("name"), "center": target.get("center")},
+            )
+
+        if act == "pickup_mineral":
+            target_h = f"mineral:{int(p.get('index', 0))}"
+            target = self._resolve_target(target_h)
+            if not target:
+                return ActionResponse(ok=False, action=act, message=f"当前画面未检测到掉落晶矿 {target_h}", dry_run=eff_dry, reason="handle_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            return ActionResponse(ok=ok, action=act, message=f"拾取晶矿 {target_h}", dry_run=eff_dry, detail={"center": target.get("center")})
+
+        if act == "open_train_shop":
+            target = self._resolve_target("btn:special_shop")
+            if not target:
+                return ActionResponse(ok=False, action=act, message="当前画面未检测到列车商店入口 btn:special_shop", dry_run=eff_dry, reason="button_not_found")
+            ok = click_target(self._executor, target, ctx=ctx)
+            return ActionResponse(ok=ok, action=act, message="点击打开列车商店", dry_run=eff_dry, detail={"target": target})
+
+        if act == "safe_exit":
+            rx, ry = getattr(GLOBAL_SETTINGS.ui, "bench_zone_sell_left", (0.0475, 0.85))
+            px = max(4, int(round(cap_w * float(rx))))
+            py = max(4, int(round(cap_h * float(ry))))
+            target = {"center": (px, py), "box": [px - 12, py - 12, px + 12, py + 12]}
+            ok = click_target(self._executor, target, ctx=ctx)
+            return ActionResponse(ok=ok, action=act, message=f"点击安全空位 ({px}, {py}) 退出弹窗", dry_run=eff_dry, detail={"center": [px, py]})
+
+        if act == "click":
+            if "box" in p and isinstance(p["box"], (list, tuple)) and len(p["box"]) >= 4:
+                box = [float(v) for v in p["box"][:4]]
+                if bool(p.get("normalized", False)):
+                    box = [box[0] * cap_w, box[1] * cap_h, box[2] * cap_w, box[3] * cap_h]
+                rec = self._executor.click_box(box, cap_w=cap_w, cap_h=cap_h)
+                skipped = bool(rec.get("skipped", False))
+                return ActionResponse(ok=not skipped, action=act, message=f"区域点击 {box}", dry_run=eff_dry, skipped=skipped, reason=str(rec.get("reason") or ""), detail={"record": rec})
+            if "x" not in p or "y" not in p:
+                return ActionResponse(ok=False, action=act, message="click 需要 x, y 或 box 参数", dry_run=eff_dry, reason="invalid_params")
+            x, y = float(p["x"]), float(p["y"])
+            if bool(p.get("normalized", False)):
+                x, y = x * cap_w, y * cap_h
+            rec = self._executor.click(int(round(x)), int(round(y)), is_capture_coords=True, cap_w=cap_w, cap_h=cap_h)
+            skipped = bool(rec.get("skipped", False))
+            return ActionResponse(ok=not skipped, action=act, message=f"点击 ({int(round(x))}, {int(round(y))})", dry_run=eff_dry, skipped=skipped, reason=str(rec.get("reason") or ""), detail={"record": rec})
+
+        if act == "drag":
+            for k in ("x1", "y1", "x2", "y2"):
+                if k not in p:
+                    return ActionResponse(ok=False, action=act, message="drag 需要 x1, y1, x2, y2 参数", dry_run=eff_dry, reason="invalid_params")
+            x1, y1, x2, y2 = float(p["x1"]), float(p["y1"]), float(p["x2"]), float(p["y2"])
+            if bool(p.get("normalized", False)):
+                x1, y1, x2, y2 = x1 * cap_w, y1 * cap_h, x2 * cap_w, y2 * cap_h
+            ok = drag_safe(self._executor, (int(round(x1)), int(round(y1))), (int(round(x2)), int(round(y2))), cap_w, cap_h)
+            return ActionResponse(ok=ok, action=act, message=f"拖拽 ({int(round(x1))},{int(round(y1))}) -> ({int(round(x2))},{int(round(y2))})", dry_run=eff_dry)
+
+        if act == "key":
+            raw_k = str(p.get("key") or "").strip().lower()
+            vk = _KEY_VK_MAP.get(raw_k)
+            if vk is None:
+                try:
+                    vk = int(raw_k, 0)
+                except ValueError:
+                    return ActionResponse(ok=False, action=act, message=f"不支持的按键: {raw_k}", dry_run=eff_dry, reason="invalid_key")
+            rec = self._executor.press_key(vk)
+            skipped = bool(rec.get("skipped", False))
+            return ActionResponse(ok=not skipped, action=act, message=f"按键 {raw_k} (vk=0x{vk:X})", dry_run=eff_dry, skipped=skipped, reason=str(rec.get("reason") or ""), detail={"vk": vk})
+
+        return ActionResponse(ok=False, action=act, message=f"未知动作类型: {act}", dry_run=eff_dry, reason="unknown_action")
+
+    # ------------------------------------------------------------------
+    # Read-only Season SSOT Knowledge Queries (for Agent decision brain)
+    # ------------------------------------------------------------------
+    def query(
+        self,
+        kind: str,
+        *,
+        name: str = "",
+        bond: str = "",
+        limit: int = 10,
+    ) -> Dict[str, Any]:
+        """只读查询赛季 SSOT 角色/羁绊/装备/合成树/官方攻略，供外部决策 Agent 参考。"""
+        k = str(kind or "").strip().lower()
+        mgr = get_season_manager()
+        repo = get_data_repository()
+        cat = self._ensure_equip_catalog()
+
+        if k == "summary":
+            return {
+                "ok": True,
+                "season": getattr(mgr, "season_id", "season_2"),
+                "characters_count": len(getattr(mgr, "characters", {}) or {}),
+                "bonds_count": len(getattr(mgr, "bonds", {}) or {}),
+                "equipment_count": len(getattr(mgr, "equipment", {}) or {}),
+                "recipes_count": len(cat.advanced_to_components),
+            }
+
+        if k == "role":
+            std = mgr.resolve_character_name(name) or name
+            ch = mgr.get_character(std)
+            if ch is None:
+                return {"ok": False, "error": f"未找到角色: {name}"}
+            role_cls = repo.get_json("role_classifications.json", default={}) or {}
+            bonds_list = list(getattr(ch, "multi_bonds", ()) or ())
+            indep = getattr(ch, "independent_bond", None)
+            if indep and indep not in bonds_list:
+                bonds_list.append(str(indep))
+            pos_mode = getattr(ch, "position_mode", None)
+            pos_str = str(getattr(pos_mode, "value", pos_mode or "DUAL_ROLE"))
+            return {
+                "ok": True,
+                "role": {
+                    "name": ch.name,
+                    "cost": int(ch.cost),
+                    "bonds": bonds_list,
+                    "position": pos_str,
+                    "is_core_carry": bool(getattr(ch, "is_core_carry", False)),
+                    "role_types": role_cls.get(ch.name) or [],
+                    "optimal_equipments": cat.get_character_optimal_equipments(ch.name),
+                    "official_recommended_items": cat.get_official_recommended_items(ch.name)[:8],
+                },
+            }
+
+        if k == "bond":
+            raw_bonds = repo.get_json("bonds.json", default=[])
+            target = str(name or bond).strip()
+            bond_cls = repo.get_json("bond_classifications.json", default={}) or {}
+            if isinstance(raw_bonds, list):
+                for entry in raw_bonds:
+                    if isinstance(entry, dict) and str(entry.get("name") or "").strip() == target:
+                        return {
+                            "ok": True,
+                            "bond": {
+                                "name": target,
+                                "breakpoints": list(entry.get("breakpoints") or []),
+                                "classification": bond_cls.get(target) or [],
+                                "members": [
+                                    {"name": m.get("name"), "cost": m.get("cost")}
+                                    for m in (entry.get("characters") or [])
+                                    if isinstance(m, dict)
+                                ],
+                            },
+                        }
+            return {"ok": False, "error": f"未找到羁绊: {target}"}
+
+        if k == "item":
+            std = cat.resolve_equipment_name(name) or name
+            comps = cat.get_advanced_item_components(std)
+            return {
+                "ok": True,
+                "item": {
+                    "name": std,
+                    "kind": get_item_kind(std),
+                    "weight": cat.get_equipment_weight(std),
+                    "is_basic": cat.is_basic_item(std),
+                    "components": list(comps) if comps else None,
+                    "recommended_characters": cat.get_official_recommended_roles(std)[:10],
+                    "role_constraints": get_equipment_role_constraints(std),
+                },
+            }
+
+        if k == "recipe":
+            q = cat.resolve_equipment_name(name) or name
+            if not q:
+                return {"ok": True, "recipes": {adv: list(cs) for adv, cs in list(cat.advanced_to_components.items())[: max(1, int(limit))]}}
+            comps = cat.get_advanced_item_components(q)
+            if comps:
+                return {"ok": True, "advanced": q, "components": list(comps)}
+            # 按散件反查可合成成装
+            matches = [
+                {"advanced": adv, "components": list(cs), "weight": cat.get_equipment_weight(adv)}
+                for adv, cs in cat.advanced_to_components.items()
+                if q in cs
+            ]
+            matches.sort(key=lambda x: x["weight"], reverse=True)
+            return {"ok": True, "component": q, "builds_into": matches[: max(1, int(limit))]}
+
+        if k == "guides":
+            from core.ml.dataset_builder import is_achievement_farm_guide
+            from core.ml.schema import load_lineup_records_jsonl
+
+            guides_p = Path(get_data_dir()) / "ml" / "official_curated_lineups.jsonl"
+            recs = [g for g in load_lineup_records_jsonl(guides_p) if not is_achievement_farm_guide(g)]
+            tb = str(bond or name).strip()
+            if tb:
+                recs = [
+                    g for g in recs
+                    if tb in (g.main_bond or "") or tb in (g.title or "") or tb in (g.main_carries or ()) or tb in (g.roles or ())
+                ]
+            recs.sort(key=lambda g: float(g.quality_weight or 0.0), reverse=True)
+            out = [
+                {
+                    "id": g.post_id,
+                    "title": g.title,
+                    "main_bond": g.main_bond,
+                    "support_bond": g.support_bond,
+                    "main_carries": list(g.main_carries or []),
+                    "early_roles": list(g.get_stage_roles(1)),
+                    "mid_roles": list(g.get_stage_roles(2)),
+                    "final_roles": list(g.get_stage_roles(3)),
+                    "equip_priority": list(g.core_equipments or [])[:6],
+                    "quality_weight": round(float(g.quality_weight or 0.0), 2),
+                }
+                for g in recs[: max(1, int(limit))]
+            ]
+            return {"ok": True, "count": len(out), "guides": out}
+
+        return {"ok": False, "error": f"未知查询类型: {kind}（支持 summary/role/bond/item/recipe/guides）"}
+
+
+__all__ = ["CurrencyWarsBridge"]

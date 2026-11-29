@@ -64,6 +64,7 @@ same_hero_equiv_groups:
   - ["砂金", "砂金·戏浪", "砂金戏浪", "sj", "sjxl"]
   - ["知更鸟", "知更鸟·晴歌", "知更鸟晴歌", "zgn", "zgnqg"]
   - ["三月七", "三月七·巡猎", "三月七巡猎", "syq"]
+  - ["丹恒·饮月", "丹恒饮月", "丹恒·腾荒", "丹恒腾荒"]
 
 # 双生同体角色组：同组多个实体同时在场只计 1 人口（如前排丹恒·饮月 + 后排丹恒·腾荒）
 twin_unit_groups:
@@ -142,6 +143,28 @@ role_traits:
     aliases: []
     keywords: ["克拉拉"]
     bond_interaction: "机心巧匠"
+  "杨叔":
+    canonical_id: "ys"
+    aliases: ["ys", "奇遇伙伴·杨叔"]
+    keywords: ["杨叔"]
+    is_special_entity: true
+    protected_from_sell: true
+    bypass_star_roi: true
+    bypass_star_synthesis: true
+    non_star: true
+    exclude_from_team_stars: true
+    preferred_row: "BACK"
+  "三月兔":
+    canonical_id: "syt"
+    aliases: ["syt", "奇遇伙伴·三月兔"]
+    keywords: ["三月兔"]
+    is_special_entity: true
+    protected_from_sell: true
+    bypass_star_roi: true
+    bypass_star_synthesis: true
+    non_star: true
+    exclude_from_team_stars: true
+    preferred_row: "BACK"
 
 # 用户显式指定的特定高费辅助角色名单（默认空列表，仅对显式指定的角色启用高费辅助加成）
 high_cost_support_roles: []
@@ -205,24 +228,26 @@ economy_policy:
   final_stage_code: "3-7"
   exp_interest_buffer: 4
   hp_tiers:
-    healthy_min: 50
-    warning_min: 30
-    danger_min: 16
-    critical_max: 15
+    healthy_min: 60
+    warning_min: 40
+    danger_min: 21
+    critical_max: 20
+    warning_max_spend_floor: 20
+    danger_min_spend_gold: 5
     roll_mult:
       healthy: 1.00
-      warning: 1.15
-      danger: 1.35
-      critical: 1.50
+      warning: 1.25
+      danger: 1.45
+      critical: 1.65
     roll_add:
       healthy: 0.00
-      warning: 0.18
-      danger: 0.42
-      critical: 1.00
+      warning: 0.30
+      danger: 0.65
+      critical: 1.20
     exp_mult:
       healthy: 1.00
-      warning: 0.90
-      danger: 0.45
+      warning: 1.05
+      danger: 0.55
       critical: 0.00
   plane_multipliers:
     "1":
@@ -353,6 +378,14 @@ item_classification:
     "进化改装模块":
       aliases: ["jhgzmk"]
       allowed_roles: ["帕姆王"]
+    "随便骰子":
+      aliases: ["sbtz", "随便骰子·特权", "随便骰子特权"]
+      require_empty_equipment_slots: true
+      occupies_all_slots: true
+    "随便骰子·特权":
+      aliases: ["随便骰子特权"]
+      require_empty_equipment_slots: true
+      occupies_all_slots: true
   wearable_overrides:
     - "红烧狮子头"
     - "hsszt"

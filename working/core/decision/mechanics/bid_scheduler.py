@@ -37,6 +37,8 @@ class ActionBidScheduler:
     def __init__(self) -> None:
         self._tiers: List[Tuple[float, int, str, Callable[[Any], Optional[ActionBid]], bool]] = []
         self._seq: int = 0
+        # 最近一次 evaluate 中因动作熔断而被跳过的 action_type 列表（供调用方打 INFO 日志）
+        self.last_suppressed_skips: List[str] = []
 
     def register_tier(
         self,
@@ -54,19 +56,65 @@ class ActionBidScheduler:
     def unregister_tier(self, name: str) -> None:
         self._tiers = [entry for entry in self._tiers if entry[2] != name]
 
+    @staticmethod
+    def _bid_target_key(bid: ActionBid) -> str:
+        """提取竞价载荷中的目标键，用于可选的按目标槽位熔断。"""
+        payload = bid.payload or {}
+        if not isinstance(payload, dict):
+            return ""
+        for key in ("target_key", "role_name", "item_name", "target_name", "slot_id"):
+            val = payload.get(key)
+            if val is not None and str(val).strip():
+                return str(val).strip()
+        return ""
+
+    @classmethod
+    def _is_bid_suppressed(cls, bid: ActionBid, suppressed: AbstractSet[str]) -> bool:
+        """动作级熔断判定：支持按 action_type 与可选的 action_type:目标键 复合键。"""
+        if not suppressed:
+            return False
+        action = str(bid.action_type or "").strip()
+        if not action:
+            return False
+        if action in suppressed:
+            return True
+        target_key = cls._bid_target_key(bid)
+        return bool(target_key) and f"{action}:{target_key}" in suppressed
+
+    def select(
+        self,
+        context: Any,
+        *,
+        disabled_actions: Optional[AbstractSet[str]] = None,
+        suppressed_actions: Optional[AbstractSet[str]] = None,
+    ) -> Optional[ActionBid]:
+        """向后兼容别名：等价于 evaluate(...)，便于调用方使用 select 语义。"""
+        return self.evaluate(
+            context,
+            disabled_actions=disabled_actions,
+            suppressed_actions=suppressed_actions,
+        )
+
     def evaluate(
         self,
         context: Any,
         *,
         disabled_actions: Optional[AbstractSet[str]] = None,
+        suppressed_actions: Optional[AbstractSet[str]] = None,
     ) -> Optional[ActionBid]:
         disabled = disabled_actions or frozenset()
+        suppressed = suppressed_actions or frozenset()
+        self.last_suppressed_skips = []
         best_bid: Optional[ActionBid] = None
         for _tier, _seq, name, evaluator, enabled in self._tiers:
             if not enabled or name in disabled:
                 continue
             bid = evaluator(context)
             if bid is None or bid.action_type in disabled:
+                continue
+            # 动作熔断：跳过卡死动作，继续评估下一低优先级 Tier，顺延执行首个合法动作
+            if self._is_bid_suppressed(bid, suppressed):
+                self.last_suppressed_skips.append(str(bid.action_type))
                 continue
             if best_bid is None or (bid.tier, bid.priority_tiebreaker) < (
                 best_bid.tier,
@@ -84,9 +132,14 @@ class ActionBidScheduler:
         context: Any,
         *,
         disabled_actions: Optional[AbstractSet[str]] = None,
+        suppressed_actions: Optional[AbstractSet[str]] = None,
         default_bid: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        bid = self.evaluate(context, disabled_actions=disabled_actions)
+        bid = self.evaluate(
+            context,
+            disabled_actions=disabled_actions,
+            suppressed_actions=suppressed_actions,
+        )
         if bid is not None:
             return bid.to_dict()
         return dict(default_bid) if default_bid is not None else {"tier": 999.0, "action_type": "idle"}
@@ -188,8 +241,12 @@ class ActionCooldownTracker:
         return True
 
 
+# 向后/向前兼容别名：通用竞价调度器亦可简称为 BidScheduler
+BidScheduler = ActionBidScheduler
+
 __all__ = [
     "ActionBid",
     "ActionBidScheduler",
     "ActionCooldownTracker",
+    "BidScheduler",
 ]

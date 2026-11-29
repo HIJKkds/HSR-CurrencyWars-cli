@@ -9,6 +9,7 @@ from core.decision.mechanics.bid_scheduler import (
     ActionBid,
     ActionBidScheduler,
     ActionCooldownTracker,
+    BidScheduler,
 )
 from core.decision.mechanics.equipment_catalog import (
     EquipmentCatalog,
@@ -48,6 +49,11 @@ from core.decision.mechanics.ledger_snapshot import (
 from core.decision.mechanics.ledger_sync import (
     LedgerPerceptionSyncer,
 )
+from core.decision.mechanics.lineup_commitment import (
+    GuideCandidate,
+    LineupCommitmentManager,
+    LineupCommitmentState,
+)
 from core.decision.mechanics.traits import (
     SpecialEntityTrait,
     StarLevel,
@@ -73,12 +79,16 @@ __all__ = [
     "match_slot_by_pos",
     "count_effective_population",
     "LedgerPerceptionSyncer",
+    "LineupCommitmentManager",
+    "LineupCommitmentState",
+    "GuideCandidate",
     "LedgerSnapshotSerializer",
     "export_ledger_snapshot",
     "restore_ledger_snapshot",
     "ActionBid",
     "ActionBidScheduler",
     "ActionCooldownTracker",
+    "BidScheduler",
     "EquipmentCatalog",
     "EquipmentTracker",
     "center_grid",

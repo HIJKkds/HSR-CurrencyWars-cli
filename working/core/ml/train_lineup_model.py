@@ -102,17 +102,49 @@ class LineupRankerNet(nn.Module):
         return self.head(h).squeeze(-1)
 
 
-def _build_pairwise_indices(groups: Sequence[RankingGroup]) -> Tuple[np.ndarray, np.ndarray]:
+def _build_pairwise_indices(
+    groups: Sequence[RankingGroup],
+    relevances: Optional[np.ndarray] = None,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     pos_list: List[int] = []
     neg_list: List[int] = []
-    for g in groups:
-        for pi in g.pos_indices:
-            for ni in g.neg_indices:
-                pos_list.append(pi)
-                neg_list.append(ni)
+    pair_w_list: List[float] = []
+    if relevances is not None and len(relevances) > 0:
+        for g in groups:
+            idxs = g.row_indices
+            n = len(idxs)
+            for a in range(n):
+                ia = idxs[a]
+                ra = float(relevances[ia])
+                for b in range(n):
+                    if a == b:
+                        continue
+                    ib = idxs[b]
+                    rb = float(relevances[ib])
+                    gap = ra - rb
+                    if gap >= 0.30:
+                        pos_list.append(ia)
+                        neg_list.append(ib)
+                        # 分层相关性差值作为成对权重：主C > 功能辅助 > 普通终局卡 > 冗余凑羁绊挂件 > 陷阱
+                        pair_w_list.append(min(3.0, max(0.5, gap * 0.55)))
+    else:
+        for g in groups:
+            for pi in g.pos_indices:
+                for ni in g.neg_indices:
+                    pos_list.append(pi)
+                    neg_list.append(ni)
+                    pair_w_list.append(1.0)
     if not pos_list:
-        return np.zeros((0,), dtype=np.int64), np.zeros((0,), dtype=np.int64)
-    return np.array(pos_list, dtype=np.int64), np.array(neg_list, dtype=np.int64)
+        return (
+            np.zeros((0,), dtype=np.int64),
+            np.zeros((0,), dtype=np.int64),
+            np.zeros((0,), dtype=np.float32),
+        )
+    return (
+        np.array(pos_list, dtype=np.int64),
+        np.array(neg_list, dtype=np.int64),
+        np.array(pair_w_list, dtype=np.float32),
+    )
 
 
 def evaluate_ranking_metrics(
@@ -222,9 +254,12 @@ def train_and_export_lineup_model(
     w_tr = w_tr / (w_tr.mean().clamp_min(1e-6))
 
     X_va = torch.from_numpy(ds.X_val).to(device)
-    pos_idx_np, neg_idx_np = _build_pairwise_indices(ds.groups_train)
+    pos_idx_np, neg_idx_np, pair_w_np = _build_pairwise_indices(ds.groups_train, relevances=ds.rel_train)
     pos_idx_t = torch.from_numpy(pos_idx_np).to(device)
     neg_idx_t = torch.from_numpy(neg_idx_np).to(device)
+    pair_w_t = torch.from_numpy(pair_w_np).to(device)
+    if len(pair_w_t) > 0:
+        pair_w_t = pair_w_t / pair_w_t.mean().clamp_min(1e-6)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
     total_epochs = max(1, int(epochs))
@@ -238,7 +273,7 @@ def train_and_export_lineup_model(
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=_lr_lambda)
     bce_none = nn.BCEWithLogitsLoss(reduction="none")
-    bce_pair = nn.BCEWithLogitsLoss()
+    bce_pair_none = nn.BCEWithLogitsLoss(reduction="none")
 
     best_ndcg = -1.0
     best_state: Optional[Dict[str, torch.Tensor]] = None
@@ -251,8 +286,8 @@ def train_and_export_lineup_model(
         loss_point = (bce_none(logits, y_tr) * w_tr).mean()
         if len(pos_idx_t) > 0:
             diff = logits[pos_idx_t] - logits[neg_idx_t]
-            loss_pair = bce_pair(diff, torch.ones_like(diff))
-            loss = 0.65 * loss_pair + 0.35 * loss_point
+            loss_pair = (bce_pair_none(diff, torch.ones_like(diff)) * pair_w_t).mean()
+            loss = 0.68 * loss_pair + 0.32 * loss_point
         else:
             loss = loss_point
         loss.backward()
@@ -309,7 +344,7 @@ def train_and_export_lineup_model(
     max_abs_diff = float(np.max(np.abs(ort_out - torch_out))) if len(probe_x) > 0 else 0.0
 
     meta = {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "model_type": "LineupRankerNet_PreLN_ResMLP",
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "feature_names": list(FEATURE_NAMES),

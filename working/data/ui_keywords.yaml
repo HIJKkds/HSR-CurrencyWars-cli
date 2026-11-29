@@ -102,9 +102,11 @@ tea_break:
     - "点击空白处继续"
     - "点击继续"
     - "空白处继续"
+    - "开启"
     - "继续"
   return_keywords:
     - "返回"
+    - "返回备战界面"
     - "离开"
     - "不了"
     - "算了"
@@ -149,7 +151,11 @@ special_multi_select:
       - "翡翠黑市"
   train_shop:
     trigger_keywords:
+      - "开拓商店"
+      - "列车商店"
       - "星穹列车"
+      - "星穹列车，跃迁"
+      - "跃迁"
       - "列车"
       - "瓦尔特"
       - "三月七"
@@ -212,12 +218,14 @@ special_multi_select:
       - "连击"
       - "守护"
       - "反击"
-  # 【B 类未完成预留占位提醒】奇美拉花园子状态配置
-  # - 真实奇美拉名称、别名与阶段权重写入 data/chimera_garden_weights.json；
+  # 奇兽花园（奇美拉花园）子状态配置
+  # - 真实奇美拉名称、原型角色加成与动态规则写入 data/chimera_garden_weights.json；
   # - 运行时保留 `TODO_` 前缀自动过滤机制。
   chimera_garden:
     todo_prefix: "TODO_"
     trigger_keywords:
+      - "奇兽花园"
+      - "选择奇美拉"
       - "奇美拉"
       - "奇美拉花园"
     confirm_button_keywords:
@@ -242,6 +250,40 @@ three_card_and_modal:
     - "none"
     - "null"
   emblem_suffix: "星徽"
+
+# 渐进式安全脱困与动作熔断 SSOT 词典（由 core/state_machine/_runner/progress_watchdog.py 只读）
+# - safe_advance_keywords: 仅允许点击的安全推进/确认/关闭类文案；
+# - forbidden_click_keywords: 绝对禁止点击的高风险按钮文案；
+# - active_battle_keywords: 判定战斗活跃动画期的特征词，命中期间严禁任何脱困点击。
+unstuck_recovery:
+  safe_advance_keywords:
+    - "确认选择"
+    - "确认"
+    - "确定"
+    - "点击空白处继续"
+    - "点击继续"
+    - "空白处继续"
+    - "继续"
+    - "开启"
+    - "领取"
+    - "下一页"
+    - "关闭"
+    - "返回"
+    - "离开"
+    - "跳过"
+  forbidden_click_keywords:
+    - "出售"
+    - "放弃对局"
+    - "退出对局"
+    - "设置"
+    - "购买经验"
+    - "刷新"
+  active_battle_keywords:
+    - "敌方行动中"
+    - "我方行动中"
+    - "行动中"
+    - "总伤害"
+    - "暴击"
 
 non_character_labels:
   - "jb"

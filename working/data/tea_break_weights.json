@@ -1,12 +1,13 @@
 {
-  "schema_version": "1.0",
-  "_todo_reminder": "【待用户补充】幕间茶歇（幕后茶歇）选项权重配置：请将实机遇到的真实选项名称/关键字填入 by_option（运行时自动跳过 TODO_ 占位项），或直接在 Web 配置台 /studio 的「幕间茶歇选项」页签可视化增改。",
+  "schema_version": "1.1",
+  "description": "幕间茶歇（幕后茶歇）选项权重配置：除返回类按钮外，优先选择任意奇遇伙伴事件或茶歇增益选项，低血时优先回复生命值",
   "confirm_x_ratio": 0.85,
   "zero_btn_fallback_frames": 3,
   "return_base_weight": 10.0,
-  "default_option_weight": 50.0,
+  "default_option_weight": 55.0,
   "return_keywords": [
     "返回",
+    "返回备战界面",
     "离开",
     "不了",
     "算了",
@@ -20,30 +21,71 @@
     "点击空白处继续",
     "点击继续",
     "空白处继续",
+    "开启",
     "继续"
   ],
   "by_option": {
-    "TODO_增益选项示例1": {
-      "weight": 80.0,
-      "aliases": [],
+    "开启": {
+      "weight": 90.0,
+      "aliases": [
+        "领取茶歇奖励"
+      ],
+      "partner": "",
+      "stage_weights": {},
+      "state_rules": {},
+      "description": "领取茶歇奖励界面的开启按钮",
+      "notes": "直接点击领取奖励"
+    },
+    "骇入敌人数据": {
+      "weight": 85.0,
+      "aliases": [
+        "骇入敌人",
+        "变成扑满"
+      ],
+      "partner": "泡泡狼",
+      "stage_weights": {
+        "1-": 88.0,
+        "2-": 85.0,
+        "3-": 80.0
+      },
+      "state_rules": {},
+      "description": "本局后续战斗节点的敌人有概率变成扑满。",
+      "notes": "泡泡狼幕后茶歇实机选项"
+    },
+    "聊一聊": {
+      "weight": 82.0,
+      "aliases": [
+        "骇客之狼"
+      ],
       "partner": "",
       "stage_weights": {
-        "1-": 85.0,
-        "2-": 80.0,
-        "3-": 75.0
+        "1-": 84.0,
+        "2-": 82.0,
+        "3-": 78.0
+      },
+      "state_rules": {},
+      "description": "进入奇遇伙伴幕后茶歇事件对话",
+      "notes": "默认优先与奇遇伙伴互动；低血量时让位于回复生命值茶歇"
+    },
+    "摇一摇": {
+      "weight": 76.0,
+      "aliases": [
+        "享用茶歇",
+        "来杯好茶摇一摇",
+        "回复20小队生命值"
+      ],
+      "partner": "",
+      "stage_weights": {
+        "1-": 74.0,
+        "2-": 76.0,
+        "3-": 80.0
       },
       "state_rules": {
-        "low_hp_threshold": 50,
-        "low_hp_bonus": 0.0,
-        "high_gold_threshold": 40,
-        "high_gold_bonus": 0.0,
-        "low_gold_threshold": 15,
-        "low_gold_bonus": 0.0,
-        "preferred_bonds": [],
-        "preferred_bond_bonus": 15.0
+        "low_hp_threshold": 55,
+        "low_hp_bonus": 20.0
       },
-      "description": "",
-      "notes": "待替换为真实幕间茶歇选项名或关键字；支持按当前对局 hp / gold / stage / 主副羁绊 / partner 动态调权"
+      "description": "享用茶歇并回复20点小队生命值",
+      "notes": "低血量(<=55)时自动提高权重至96优先回血"
     }
   }
 }

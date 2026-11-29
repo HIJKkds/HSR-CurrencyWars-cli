@@ -391,7 +391,7 @@ class TestInterfaceFixes(unittest.TestCase):
         ctx = PerceptionContext(
             resolution=(1920, 1080),
             detections=[
-                {"class_name": "btn_battle", "box": [1100, 1300, 1300, 1400], "center": (1200, 1350),
+                {"class_name": "btn_battle", "box": [1100, 900, 1300, 1000], "center": (1200, 950),
                  "ocr": {"raw_text": "出战", "confidence": 0.95}}
             ],
         )
@@ -431,7 +431,7 @@ class TestInterfaceFixes(unittest.TestCase):
         ctx = PerceptionContext(
             resolution=(1920, 1080),
             detections=[
-                {"class_name": "btn_battle", "box": [1100, 1300, 1300, 1400], "center": (1200, 1350),
+                {"class_name": "btn_battle", "box": [1100, 900, 1300, 1000], "center": (1200, 950),
                  "ocr": {"raw_text": "出战", "confidence": 0.95}}
             ],
         )

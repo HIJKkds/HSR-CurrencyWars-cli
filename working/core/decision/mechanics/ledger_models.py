@@ -122,6 +122,7 @@ class FieldSlotState:
     is_special_entity: bool = False
     special_tier: int = 1
     visual_items_synced: bool = False
+    optimistic_buy_until: float = 0.0
 
     def __post_init__(self) -> None:
         if self.is_occupied and self.role_name and not self.instance_id:
@@ -150,6 +151,7 @@ class BenchSlotState:
     is_special_entity: bool = False
     special_tier: int = 1
     visual_items_synced: bool = False
+    optimistic_buy_until: float = 0.0
 
     def __post_init__(self) -> None:
         if self.is_occupied and self.role_name and not self.instance_id:

@@ -5,6 +5,7 @@ deployment, population/row positioning, bench eviction, and bidding ladder rules
 """
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -23,6 +24,8 @@ from core.decision.rules.shop_rules import (
 )
 from core.decision.rules.synergy_and_role_rules import is_special_protected_unit
 from core.settings import GLOBAL_SETTINGS, extract_slot_center, extract_slot_id, extract_slot_role_name
+
+logger = logging.getLogger("CombatBidRules")
 
 # 16:9 标准战场前后排兜底坐标比例（当 YOLO 漏检空 slot_front 框但人口未满时使用）
 _FALLBACK_FRONT_ANCHOR_RATIOS: Tuple[Tuple[float, float], ...] = (
@@ -212,6 +215,7 @@ class CombatBidRules:
                 for rt in engine.get_character_role_types(u_raw):
                     role_type_counts[rt] = role_type_counts.get(rt, 0) + 1
 
+        now_ts = time.time()
         candidates = []
         for s in bench_slots:
             if leftmost_bench_slot_obj is not None and s is leftmost_bench_slot_obj:
@@ -219,11 +223,16 @@ class CombatBidRules:
             raw_name = engine._extract_unit_raw_name(s)
             if isinstance(s, dict):
                 is_occ = (not s.get("is_empty", False)) and bool(raw_name)
+                opt_until = float(s.get("optimistic_buy_until", 0.0) or 0.0)
             else:
                 is_occ = bool(getattr(s, "is_occupied", True)) and bool(raw_name or getattr(s, "is_placeholder", False))
+                opt_until = float(getattr(s, "optimistic_buy_until", 0.0) or 0.0)
             if not is_occ:
                 continue
             if raw_name and raw_name.strip().lower() == "empty":
+                continue
+            # 严禁在刚买卡动画落地前将「新购角色」占位或乐观买卡槽位当成 0 分杂牌秒卖（防止 买A -> 卖新购角色 死循环）
+            if raw_name == "新购角色" or (opt_until > now_ts):
                 continue
             if is_special_protected_unit(s, raw_name):
                 continue
@@ -513,10 +522,140 @@ class CombatBidRules:
                 return False
             return bool(engine._get_same_character_keys(role_name) & field_role_names)
 
+        # ------------------------------------------------------------------
+        # 前后排严格站位分层（唯一主 C 必占前排 / 纯前排压过灵活前后排 / 严格全序零振荡）
+        # ------------------------------------------------------------------
+        def _resolve_primary_carry() -> str:
+            """解析本局唯一主 C，供站位分层 Tier 3 使用。
+
+            取值优先级：engine.get_locked_primary_carry() -> active_guide_summary 锁定主 C ->
+            场上最高分且被角色分类为主 C、且不限定纯后排的可前排角色。
+            """
+            locked_candidates: List[str] = []
+            getter = getattr(engine, "get_locked_primary_carry", None)
+            if callable(getter):
+                try:
+                    locked_candidates.append(str(getter() or ""))
+                except Exception:
+                    pass
+            commitment = getattr(engine, "lineup_commitment", None)
+            if commitment is not None and hasattr(commitment, "get_locked_primary_carry"):
+                try:
+                    locked_candidates.append(str(commitment.get_locked_primary_carry() or ""))
+                except Exception:
+                    pass
+            for locked_raw in locked_candidates:
+                locked_clean = str(locked_raw or "").strip()
+                if not locked_clean:
+                    continue
+                resolved = engine.resolve_role_name(locked_clean) or locked_clean
+                if resolved:
+                    return resolved
+            guide = getattr(engine, "active_guide_summary", None)
+            if isinstance(guide, dict):
+                for key in ("locked_primary_carry", "primary_carry", "main_carry"):
+                    raw = guide.get(key)
+                    raw_clean = str(raw or "").strip() if isinstance(raw, str) else ""
+                    if raw_clean:
+                        resolved = engine.resolve_role_name(raw_clean) or raw_clean
+                        if resolved:
+                            return resolved
+            # 兜底：仅当场上存在「唯一」可前排主 C 时才升格 Tier 3。
+            # 场上同时存在 2 名及以上主 C 定位角色时不存在唯一主 C，交由
+            # (tier, 主羁绊, 有效权重) 的通用全序自然裁决，避免主 C 判定随模型加分抖动。
+            carry_candidates: List[Tuple[float, str]] = []
+            for field_slot in occupied_fields:
+                role = str(getattr(field_slot, "role_name", "") or "").strip()
+                if not role or not engine.is_known_character(role):
+                    continue
+                if _eff_pos_type(role) == "后排":
+                    continue
+                try:
+                    role_types = tuple(engine.get_character_role_types(role) or ())
+                except Exception:
+                    role_types = ()
+                if "主c" not in role_types:
+                    continue
+                std_role = engine.resolve_role_name(role) or role
+                if any(std_role == existing for _s, existing in carry_candidates):
+                    continue
+                carry_candidates.append((float(_eff_role_score(role)), std_role))
+            if len(carry_candidates) != 1:
+                return ""
+            return carry_candidates[0][1]
+
+        primary_carry_role: str = _resolve_primary_carry()
+
+        def _is_primary_carry(role_name: str) -> bool:
+            """判定角色是否为当前唯一主 C（空主 C 时恒为 False）。"""
+            if not primary_carry_role:
+                return False
+            raw = str(role_name or "").strip()
+            if not raw:
+                return False
+            return (engine.resolve_role_name(raw) or raw) == primary_carry_role
+
+        def _front_standing_priority_key(role_name: str) -> Tuple[int, int, float]:
+            """前后排严格站位全序键 (tier_rank, 主羁绊标记, 有效权重)。
+
+            Tier 3：唯一主 C 且非纯后排（前排/前后排均可，严格压过任何非主 C）；
+            Tier 2：纯前排专用角色（严格压过非主 C 的灵活前后排角色）；
+            Tier 1：非主 C 的灵活前后排角色（前排有空位时进驻，满员时让位）；
+            Tier 0：纯后排专用角色（绝不占用前排）。
+            """
+            pos_type = _eff_pos_type(role_name)
+            if pos_type != "后排" and _is_primary_carry(role_name):
+                tier_rank = 3
+            elif pos_type == "前排":
+                tier_rank = 2
+            elif pos_type == "前后排":
+                tier_rank = 1
+            else:
+                tier_rank = 0
+            return (
+                tier_rank,
+                1 if _has_main_bond(role_name) else 0,
+                float(_eff_role_score(role_name)),
+            )
+
+        def _front_key_strictly_above(
+            key_a: Tuple[int, int, float],
+            key_b: Tuple[int, int, float],
+            tol: float = 1e-4,
+        ) -> bool:
+            """带浮点容差的严格全序比较：仅当 a 严格优于 b 时成立（保证 100% 零振荡）。"""
+            if int(key_a[0]) != int(key_b[0]):
+                return int(key_a[0]) > int(key_b[0])
+            if int(key_a[1]) != int(key_b[1]):
+                return int(key_a[1]) > int(key_b[1])
+            return float(key_a[2]) > float(key_b[2]) + tol
+
         occupied_bench: List[BenchSlotState] = [
             b for b in raw_occupied_bench
             if not is_functional_item(b.role_name) and not is_clickable_special_item(b.role_name)
         ]
+        rule_flags_bid = (
+            getattr(amr, "behavior_flags", None)
+            if amr is not None and getattr(amr, "behavior_flags", None)
+            else combat_ov.get("investment_behavior_flags")
+        )
+        protect_leftmost_bid = bool(
+            isinstance(rule_flags_bid, dict)
+            and (
+                rule_flags_bid.get("protect_leftmost_bench_slot")
+                or rule_flags_bid.get("leftmost_bench_role_driver")
+            )
+        )
+        leftmost_bench_slot_obj: Optional[BenchSlotState] = None
+        if protect_leftmost_bid:
+            occ_bench_with_x = [
+                (extract_slot_center(bs)[0], bs)
+                for bs in occupied_bench
+                if extract_slot_center(bs) != (0, 0)
+            ]
+            if occ_bench_with_x:
+                leftmost_bench_slot_obj = min(occ_bench_with_x, key=lambda pair: pair[0])[1]
+
         deployable_bench = [
             b for b in occupied_bench
             if engine.is_known_character(b.role_name)
@@ -647,7 +786,18 @@ class CombatBidRules:
                 if hasattr(engine, "get_missing_lineup_role_types")
                 else ()
             )
-            all_deploy_candidates = list(deployable_bench) + list(fallback_unknown_bench)
+            raw_deploy_candidates = list(deployable_bench) + list(fallback_unknown_bench)
+            if leftmost_bench_slot_obj is not None:
+                filtered_deploy_candidates = [
+                    b for b in raw_deploy_candidates if b is not leftmost_bench_slot_obj
+                ]
+                all_deploy_candidates = (
+                    filtered_deploy_candidates
+                    if (occupied_fields or filtered_deploy_candidates)
+                    else raw_deploy_candidates
+                )
+            else:
+                all_deploy_candidates = raw_deploy_candidates
             if all_deploy_candidates:
                 def _deploy_prio(b: BenchSlotState) -> Tuple[int, int, int, int, float]:
                     is_known = 1 if engine.is_known_character(b.role_name) else 0
@@ -659,9 +809,15 @@ class CombatBidRules:
                         else ()
                     )
                     fills_gap = 1 if (missing_field_roles and any(t in missing_field_roles for t in rtypes)) else 0
-                    pt = _eff_pos_type(b.role_name)
-                    pos_p = (2 if pt == "前排" else (1 if pt == "前后排" else 0)) if front_has_vacancy else (2 if pt == "后排" else (1 if pt == "前后排" else 0))
-                    return (1, fills_gap, 1 if _has_main_bond(b.role_name) else 0, pos_p, _eff_role_score(b.role_name))
+                    tier_rank, bond_rank, role_score = _front_standing_priority_key(b.role_name)
+                    if front_has_vacancy:
+                        # 前排有空位：严格按站位全序（主 C > 纯前排 > 灵活前后排 > 纯后排）
+                        pos_p = tier_rank
+                    else:
+                        # 前排已满：优先补后排专用角色填后排，避免把纯前排塞进后排
+                        pt = _eff_pos_type(b.role_name)
+                        pos_p = 2 if pt == "后排" else (1 if pt == "前后排" else 0)
+                    return (1, fills_gap, pos_p, bond_rank, role_score)
 
                 any_fit_candidate = False
                 for candidate_bench in sorted(all_deploy_candidates, key=_deploy_prio, reverse=True):
@@ -775,7 +931,8 @@ class CombatBidRules:
                 return None
             bench_valuable = [
                 b for b in deployable_bench
-                if _is_valuable(b.role_name, include_on_field=False)
+                if b is not leftmost_bench_slot_obj
+                and _is_valuable(b.role_name, include_on_field=False)
                 and not _is_already_on_field(b.role_name)
                 and not engine._is_role_forbidden_override(b.role_name)
             ]
@@ -868,27 +1025,30 @@ class CombatBidRules:
                 f for f in occupied_fields
                 if f.row == "后排" and not engine.is_placeholder_unit(f) and engine.is_known_character(f.role_name) and f.center != (0, 0)
             ]
-            back_front_candidates = [
-                f for f in known_occupied_back
-                if _eff_pos_type(f.role_name) == "前排"
-                or (_eff_pos_type(f.role_name) == "前后排" and _eff_is_front(f.role_name, front_row_has_vacancy=True))
-            ]
+            def _can_stand_front(role_name: str) -> bool:
+                """角色是否可站前排：纯前排恒可、纯后排恒不可、唯一主 C 恒可、灵活位按攻略先验/空位。"""
+                pos_type = _eff_pos_type(role_name)
+                if pos_type == "前排":
+                    return True
+                if pos_type == "后排":
+                    return False
+                if _is_primary_carry(role_name):
+                    return True
+                return _eff_is_front(role_name, front_row_has_vacancy=True)
+
+            back_front_candidates = [f for f in known_occupied_back if _can_stand_front(f.role_name)]
             misplaced_in_front = [
                 f for f in known_occupied_front
                 if _eff_pos_type(f.role_name) == "后排"
             ]
 
-            def _front_standing_prio(f: FieldSlotState) -> Tuple[int, float, int]:
-                pt = _eff_pos_type(f.role_name)
-                return (
-                    1 if _has_main_bond(f.role_name) else 0,
-                    _eff_role_score(f.role_name),
-                    1 if pt == "前排" else 0,
-                )
+            def _front_key(f: FieldSlotState) -> Tuple[int, int, float]:
+                return _front_standing_priority_key(f.role_name)
 
             if back_front_candidates:
-                best_back = sorted(back_front_candidates, key=_front_standing_prio, reverse=True)[0]
+                best_back = max(back_front_candidates, key=_front_key)
                 score_b = _eff_role_score(best_back.role_name)
+                key_b = _front_standing_priority_key(best_back.role_name)
 
                 if vacant_front:
                     if engine._drag_allowed("unit_row_adjust", best_back.role_name, best_back.center, vacant_front[0].center):
@@ -905,8 +1065,11 @@ class CombatBidRules:
                         )
 
                 if misplaced_in_front:
-                    victim = sorted(misplaced_in_front, key=lambda f: _eff_role_score(f.role_name))[0]
-                    if engine._drag_allowed("unit_row_swap", best_back.role_name, best_back.center, victim.center):
+                    # 纯后排角色误站前排：任何可站前排的候选（Tier>=1）都严格优先，无条件对调让位
+                    victim = min(misplaced_in_front, key=_front_key)
+                    if _front_key_strictly_above(key_b, _front_key(victim)) and engine._drag_allowed(
+                        "unit_row_swap", best_back.role_name, best_back.center, victim.center
+                    ):
                         return ActionBid(
                             tier=4.2,
                             action_type="unit_row_swap",
@@ -921,30 +1084,15 @@ class CombatBidRules:
                         )
 
                 if known_occupied_front:
-                    worst_front = sorted(known_occupied_front, key=_front_standing_prio)[0]
+                    worst_front = min(known_occupied_front, key=_front_key)
+                    key_f = _front_standing_priority_key(worst_front.role_name)
                     score_f = _eff_role_score(worst_front.role_name)
-                    pt_b = _eff_pos_type(best_back.role_name)
-                    pt_f = _eff_pos_type(worst_front.role_name)
-                    mb_b = _has_main_bond(best_back.role_name)
-                    mb_f = _has_main_bond(worst_front.role_name)
-
-                    if mb_f and not mb_b:
-                        should_yield = False
-                    elif pt_f == "前排" and (pt_b == "前后排" or not mb_f):
-                        should_yield = False
-                    elif mb_b and not mb_f:
-                        should_yield = True
-                    else:
-                        should_yield = (score_b > score_f + 1e-4) or (
-                            abs(score_b - score_f) <= 1e-4 and pt_b == "前排" and pt_f == "前后排"
-                        )
-
-                    if should_yield:
+                    # 严格全序零振荡：仅当 best_back 严格优于 worst_front（tier -> 主羁绊 -> 权重，带 1e-4 容差）才换位
+                    if _front_key_strictly_above(key_b, key_f):
                         if engine._drag_allowed("unit_row_swap", best_back.role_name, best_back.center, worst_front.center):
                             reason = (
-                                f"前排让路对调：低优角色【{worst_front.role_name}】(得分:{score_f:.1f})给高优角色【{best_back.role_name}】(得分:{score_b:.1f})让路"
-                                if score_b > score_f + 1e-4
-                                else f"前排站位优化：灵活角色【{worst_front.role_name}】让路给专用前排角色【{best_back.role_name}】"
+                                f"前排让路对调：低优角色【{worst_front.role_name}】(Tier:{key_f[0]}, 得分:{score_f:.1f})"
+                                f"给高优角色【{best_back.role_name}】(Tier:{key_b[0]}, 得分:{score_b:.1f})让路"
                             )
                             return ActionBid(
                                 tier=4.2,
@@ -1006,7 +1154,8 @@ class CombatBidRules:
                 return None
             filler_bench = [
                 b for b in occupied_bench
-                if not _is_valuable(b.role_name)
+                if b is not leftmost_bench_slot_obj
+                and not _is_valuable(b.role_name)
                 and not is_special_protected_unit(b, b.role_name)
                 and not _is_ov_protected(b.role_name)
             ]
@@ -1254,18 +1403,54 @@ class CombatBidRules:
                     )
             return None
 
+        def _eval_t59(_c: Any) -> Optional[ActionBid]:
+            # 主动打开列车商店：羁绊已激活 + 左上角开拓力徽章可点 + 读数够最低定价 + 防抖冷却
+            # 优先级放在拾取晶矿/基础布阵/卖卡腾位/开店与商店动作之后、出战与保底前排之前，
+            # 保证每回合整备期必然主动点开一次，且不耽误拾晶矿与防满备战席。
+            if "open_train_shop" in disabled_actions:
+                return None
+            if ctx is None:
+                return None
+            try:
+                from core.state_machine.nodes.modals.train_shop import (
+                    should_proactively_open_train_shop,
+                )
+            except Exception:
+                return None
+            try:
+                should_open, target, open_reason = should_proactively_open_train_shop(
+                    ctx, ledger, engine
+                )
+            except Exception:
+                return None
+            if not should_open or not isinstance(target, dict):
+                return None
+            center = extract_slot_center(target)
+            if not center or center == (0, 0):
+                return None
+            if not engine._click_allowed(center, whitelist=True, cooldown_s=2.0):
+                return None
+            return ActionBid(
+                tier=5.9,
+                action_type="open_train_shop",
+                payload={
+                    "target": target,
+                    "center": center,
+                    "box": target.get("box", [0, 0, 0, 0]),
+                    "reason": open_reason,
+                },
+            )
+
         def _eval_t65(_c: Any) -> Optional[ActionBid]:
             known_occupied_fields = [
                 f for f in occupied_fields
                 if engine.is_known_character(f.role_name) and not engine.is_placeholder_unit(f)
             ]
             if len(occupied_front) == 0 and known_occupied_fields and vacant_front:
-                def _front_prio(f: FieldSlotState) -> Tuple[int, float]:
-                    pt = _eff_pos_type(f.role_name)
-                    pt_prio = 2 if pt == "前排" else (1 if pt == "前后排" else 0)
-                    return (pt_prio, _eff_role_score(f.role_name))
-
-                for chosen_to_front in sorted(known_occupied_fields, key=_front_prio, reverse=True):
+                # 与 _eval_t42 共用同一严格站位全序（主 C > 纯前排 > 灵活前后排 > 纯后排）
+                for chosen_to_front in sorted(
+                    known_occupied_fields, key=_front_standing_priority_key, reverse=True
+                ):
                     if engine._drag_allowed("unit_row_adjust", chosen_to_front.role_name, chosen_to_front.center, vacant_front[0].center):
                         return ActionBid(
                             tier=6.5,
@@ -1351,14 +1536,33 @@ class CombatBidRules:
         scheduler.register_tier("reforge_tool_use", 5.25, _eval_t525)
         scheduler.register_tier("shop_open", 5.5, _eval_t55)
         scheduler.register_tier("bench_special_click", 5.8, _eval_t58)
+        scheduler.register_tier("open_train_shop", 5.9, _eval_t59)
         scheduler.register_tier("front_row_fallback", 6.5, _eval_t65)
         scheduler.register_tier("pending_special_wait", 6.8, _eval_t68)
         scheduler.register_tier("combat_ready", 7.0, _eval_t70)
 
-        return scheduler.evaluate_to_dict(
+        # 读取动作级熔断抑制集合：跳过高优空转动作，顺延执行下一顺位合法动作
+        suppressed_actions: Optional[Set[str]] = None
+        ctx_extra = getattr(ctx, "extra_info", None)
+        if isinstance(ctx_extra, dict):
+            raw_suppressed = ctx_extra.get("suppressed_actions")
+            if isinstance(raw_suppressed, (set, frozenset, list, tuple)):
+                suppressed_actions = {
+                    str(action).strip() for action in raw_suppressed if str(action).strip()
+                }
+        result = scheduler.evaluate_to_dict(
             ctx,
+            suppressed_actions=suppressed_actions or None,
             default_bid={"tier": 7, "action_type": "combat_idle", "reason": "整备就绪，等待对局流转", "message": "整备就绪，等待对局流转"},
         )
+        skipped = list(getattr(scheduler, "last_suppressed_skips", []) or [])
+        if skipped:
+            logger.info(
+                "动作熔断跳过，顺延执行下一顺位：已跳过 %s，改选 %s",
+                skipped,
+                result.get("action_type"),
+            )
+        return result
 
 
 __all__ = ["CombatBidRules"]

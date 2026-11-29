@@ -3,23 +3,21 @@
   "season": "season_2",
   "export_time": "2026-11-21T08:29:39.228728Z",
   "type": "investment_environments",
-  "total_count": 71,
+  "total_count": 72,
   "tier_summary": {
-    "T0": 2,
-    "T1": 7,
-    "T2": 29,
     "T3": 33,
-    "T4": 0,
-    "未评级": 0
+    "T2": 30,
+    "T1": 7,
+    "T0": 2
   },
   "rarity_summary": {
-    "棱彩": 9,
-    "黄金": 29,
-    "白银": 33
+    "白银": 33,
+    "黄金": 30,
+    "棱彩": 9
   },
   "category_summary": {
     "概念股": 14,
-    "星徽邀请": 17,
+    "星徽邀请": 18,
     "机制与特权": 32,
     "经济与时代": 8
   },
@@ -732,6 +730,16 @@
       "category": "概念股",
       "description": "开局时获得【能量】角色和初始简易装备，【能量】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/52c1fb0473f16b601ded34db3b58f524_1680251509300918793.png",
+      "notes": ""
+    },
+    "仙舟舰队邀请": {
+      "content_id": 2101,
+      "tier": "T2",
+      "weight": 65,
+      "rarity": "黄金",
+      "category": "星徽邀请",
+      "description": "获得一个【仙舟舰队星徽】。",
+      "icon": "https://act-webstatic.mihoyo.com/darkmatter/hkrpg/prod_gf_cn/item_icon_ubd4re/ae436a589b0754a3d7181084f4610c70.png",
       "notes": ""
     }
   },
@@ -1515,6 +1523,17 @@
       "desc": "开局时获得【能量】角色和初始简易装备，【能量】角色的刷新概率提高。",
       "tier": "T3",
       "weight": 45,
+      "notes": ""
+    },
+    {
+      "title": "仙舟舰队邀请",
+      "content_id": 2101,
+      "tier": "T2",
+      "weight": 65,
+      "rarity": "黄金",
+      "category": "星徽邀请",
+      "description": "获得一个【仙舟舰队星徽】。",
+      "icon": "https://act-webstatic.mihoyo.com/darkmatter/hkrpg/prod_gf_cn/item_icon_ubd4re/ae436a589b0754a3d7181084f4610c70.png",
       "notes": ""
     }
   ]

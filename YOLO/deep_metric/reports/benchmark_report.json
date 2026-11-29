@@ -1,0 +1,2874 @@
+{
+ "generated_at": "2026-11-28T21:27:00",
+ "num_classes": 179,
+ "arcface_meta": {
+  "backbone": "mobilenet_v3_large",
+  "input_size": [
+   192,
+   192
+  ],
+  "embedding_dim": 256,
+  "metrics": {
+   "val_stress_top1": 1.0,
+   "val_stress_top5": 1.0,
+   "val_stress_n": 537,
+   "val_heldout_top1": 1.0,
+   "val_heldout_n": 57
+  },
+  "size_mb": 13.886
+ },
+ "stress": {
+  "n": 1074,
+  "size": 224,
+  "strength": 1.5,
+  "models": {
+   "ArcFace(新)": {
+    "top1": 0.9991,
+    "top5": 1.0,
+    "margin_mean": 0.9992,
+    "n": 1074,
+    "seconds": 3.61,
+    "per_category": {
+     "characters": {
+      "n": 366,
+      "top1": 1.0,
+      "margin_mean": 0.9988
+     },
+     "items": {
+      "n": 636,
+      "top1": 0.9984,
+      "margin_mean": 0.9993
+     },
+     "partners": {
+      "n": 66,
+      "top1": 1.0,
+      "margin_mean": 1.0
+     },
+     "empty": {
+      "n": 6,
+      "top1": 1.0,
+      "margin_mean": 0.9991
+     }
+    },
+    "groups": {
+     "同色系二次元 (zgnqg/kldl/bl/zgn/syq/fj)": {
+      "codes": [
+       "zgnqg",
+       "kldl",
+       "bl",
+       "zgn",
+       "syq",
+       "fj"
+      ],
+      "n": 36,
+      "top1": 1.0,
+      "margin_min": 0.8499,
+      "margin_mean": 0.9958,
+      "errors": {}
+     },
+     "景元系 (jy/shen/jq)": {
+      "codes": [
+       "jy",
+       "ls",
+       "jq"
+      ],
+      "n": 18,
+      "top1": 1.0,
+      "margin_min": 1.0,
+      "margin_mean": 1.0,
+      "errors": {}
+     },
+     "丹恒/瓦尔特系 (wet/dh/dhyy)": {
+      "codes": [
+       "wet",
+       "dh"
+      ],
+      "n": 12,
+      "top1": 1.0,
+      "margin_min": 1.0,
+      "margin_mean": 1.0,
+      "errors": {}
+     }
+    },
+    "worst_classes": [
+     [
+      0.833,
+      "zhxh",
+      6
+     ],
+     [
+      1.0,
+      "agly",
+      6
+     ],
+     [
+      1.0,
+      "aha1",
+      6
+     ],
+     [
+      1.0,
+      "bdfhq",
+      6
+     ],
+     [
+      1.0,
+      "bdm",
+      6
+     ],
+     [
+      1.0,
+      "be",
+      6
+     ],
+     [
+      1.0,
+      "bl",
+      6
+     ],
+     [
+      1.0,
+      "bsl",
+      6
+     ],
+     [
+      1.0,
+      "bst",
+      6
+     ],
+     [
+      1.0,
+      "bto",
+      6
+     ]
+    ]
+   },
+   "DINOv2(旧)": {
+    "top1": 0.3082,
+    "top5": 0.5438,
+    "margin_mean": 0.0315,
+    "n": 1074,
+    "seconds": 49.24,
+    "per_category": {
+     "characters": {
+      "n": 366,
+      "top1": 0.1475,
+      "margin_mean": 0.0183
+     },
+     "items": {
+      "n": 636,
+      "top1": 0.4135,
+      "margin_mean": 0.038
+     },
+     "partners": {
+      "n": 66,
+      "top1": 0.1515,
+      "margin_mean": 0.0405
+     },
+     "empty": {
+      "n": 6,
+      "top1": 0.6667,
+      "margin_mean": 0.048
+     }
+    },
+    "groups": {
+     "同色系二次元 (zgnqg/kldl/bl/zgn/syq/fj)": {
+      "codes": [
+       "zgnqg",
+       "kldl",
+       "bl",
+       "zgn",
+       "syq",
+       "fj"
+      ],
+      "n": 36,
+      "top1": 0.1111,
+      "margin_min": 0.0035,
+      "margin_mean": 0.0226,
+      "errors": {
+       "syq->wd": 5,
+       "fj->kldl": 3,
+       "bl->kldl": 3,
+       "zgn->kldl": 3,
+       "fj->aha1": 2,
+       "zgnqg->kldl": 2
+      }
+     },
+     "景元系 (jy/shen/jq)": {
+      "codes": [
+       "jy",
+       "ls",
+       "jq"
+      ],
+      "n": 18,
+      "top1": 0.1667,
+      "margin_min": 0.0018,
+      "margin_mean": 0.0213,
+      "errors": {
+       "ls->wet": 2,
+       "jy->df": 2,
+       "jy->kldl": 2,
+       "jq->sj": 1,
+       "jq->xl": 1,
+       "jq->wd": 1
+      }
+     },
+     "丹恒/瓦尔特系 (wet/dh/dhyy)": {
+      "codes": [
+       "wet",
+       "dh"
+      ],
+      "n": 12,
+      "top1": 0.3333,
+      "margin_min": 0.0025,
+      "margin_mean": 0.0243,
+      "errors": {
+       "dh->aha1": 3,
+       "dh->wet": 2,
+       "dh->kldl": 1,
+       "wet->kldl": 1,
+       "wet->empty": 1
+      }
+     }
+    },
+    "worst_classes": [
+     [
+      0.0,
+      "agly",
+      6
+     ],
+     [
+      0.0,
+      "be",
+      6
+     ],
+     [
+      0.0,
+      "bl",
+      6
+     ],
+     [
+      0.0,
+      "bsl",
+      6
+     ],
+     [
+      0.0,
+      "bto",
+      6
+     ],
+     [
+      0.0,
+      "cyy",
+      6
+     ],
+     [
+      0.0,
+      "czbs",
+      6
+     ],
+     [
+      0.0,
+      "dh",
+      6
+     ],
+     [
+      0.0,
+      "dht",
+      6
+     ],
+     [
+      0.0,
+      "dhth",
+      6
+     ]
+    ]
+   },
+   "MobileNetV3(旧)": {
+    "top1": 0.5354,
+    "top5": 0.7142,
+    "margin_mean": 0.0714,
+    "n": 1074,
+    "seconds": 2.5,
+    "per_category": {
+     "characters": {
+      "n": 366,
+      "top1": 0.5902,
+      "margin_mean": 0.0657
+     },
+     "items": {
+      "n": 636,
+      "top1": 0.522,
+      "margin_mean": 0.0777
+     },
+     "partners": {
+      "n": 66,
+      "top1": 0.3788,
+      "margin_mean": 0.0464
+     },
+     "empty": {
+      "n": 6,
+      "top1": 0.3333,
+      "margin_mean": 0.0306
+     }
+    },
+    "groups": {
+     "同色系二次元 (zgnqg/kldl/bl/zgn/syq/fj)": {
+      "codes": [
+       "zgnqg",
+       "kldl",
+       "bl",
+       "zgn",
+       "syq",
+       "fj"
+      ],
+      "n": 36,
+      "top1": 0.5278,
+      "margin_min": 0.0022,
+      "margin_mean": 0.0677,
+      "errors": {
+       "zgnqg->hte": 4,
+       "zgn->yl999": 3,
+       "fj->hte": 1,
+       "zgnqg->yl": 1,
+       "bl->hte": 1,
+       "zgn->fx": 1
+      }
+     },
+     "景元系 (jy/shen/jq)": {
+      "codes": [
+       "jy",
+       "ls",
+       "jq"
+      ],
+      "n": 18,
+      "top1": 0.7778,
+      "margin_min": 0.0022,
+      "margin_mean": 0.0623,
+      "errors": {
+       "jq->fj": 2,
+       "jq->xl": 1,
+       "ls->wd": 1
+      }
+     },
+     "丹恒/瓦尔特系 (wet/dh/dhyy)": {
+      "codes": [
+       "wet",
+       "dh"
+      ],
+      "n": 12,
+      "top1": 0.5,
+      "margin_min": 0.0015,
+      "margin_mean": 0.0384,
+      "errors": {
+       "wet->dh": 2,
+       "dh->nkx": 1,
+       "wet->sparkle": 1,
+       "wet->fy": 1,
+       "wet->r": 1
+      }
+     }
+    },
+    "worst_classes": [
+     [
+      0.0,
+      "bdm",
+      6
+     ],
+     [
+      0.0,
+      "hjdfdxh",
+      6
+     ],
+     [
+      0.0,
+      "jshm",
+      6
+     ],
+     [
+      0.0,
+      "xhlsxh",
+      6
+     ],
+     [
+      0.0,
+      "ys",
+      6
+     ],
+     [
+      0.0,
+      "ytzt",
+      6
+     ],
+     [
+      0.0,
+      "zhxh",
+      6
+     ],
+     [
+      0.0,
+      "zzy",
+      6
+     ],
+     [
+      0.167,
+      "bto",
+      6
+     ],
+     [
+      0.167,
+      "dhth",
+      6
+     ]
+    ]
+   }
+  }
+ },
+ "shots": {
+  "shots": [
+   {
+    "file": "shot_0020_135952.png",
+    "size": [
+     2562,
+     1479
+    ],
+    "yolo_ms": 3876.3,
+    "slots": [
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.98,
+      "box": [
+       1837,
+       1159,
+       1992,
+       1344
+      ],
+      "wh": [
+       155,
+       185
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "bl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9621,
+        "top2": "wet",
+        "p2": 0.3582,
+        "margin": 0.6039,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.986,
+        "top2": "wd",
+        "p2": 0.3586,
+        "margin": 0.6274,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.979,
+      "box": [
+       1671,
+       1159,
+       1828,
+       1345
+      ],
+      "wh": [
+       157,
+       186
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "qyr",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9637,
+        "top2": "wet",
+        "p2": 0.3528,
+        "margin": 0.6109,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9883,
+        "top2": "wd",
+        "p2": 0.3652,
+        "margin": 0.6231,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.973,
+      "box": [
+       1507,
+       1161,
+       1663,
+       1344
+      ],
+      "wh": [
+       156,
+       183
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "bl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9398,
+        "top2": "wet",
+        "p2": 0.3447,
+        "margin": 0.5951,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9855,
+        "top2": "wd",
+        "p2": 0.3572,
+        "margin": 0.6283,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.973,
+      "box": [
+       512,
+       1164,
+       658,
+       1339
+      ],
+      "wh": [
+       146,
+       175
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 1.0,
+        "top2": "xy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9228,
+        "top2": "sfe",
+        "p2": 0.8779,
+        "margin": 0.0449,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9577,
+        "top2": "ly",
+        "p2": 0.6922,
+        "margin": 0.2655,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.98,
+      "box": [
+       1341,
+       1165,
+       1495,
+       1343
+      ],
+      "wh": [
+       154,
+       178
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "bl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9168,
+        "top2": "wet",
+        "p2": 0.3614,
+        "margin": 0.5554,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9761,
+        "top2": "wd",
+        "p2": 0.3674,
+        "margin": 0.6087,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.977,
+      "box": [
+       1180,
+       1166,
+       1322,
+       1338
+      ],
+      "wh": [
+       142,
+       172
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 1.0,
+        "top2": "be",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 0.9306,
+        "top2": "hh",
+        "p2": 0.9034,
+        "margin": 0.0271,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 0.991,
+        "top2": "kldl",
+        "p2": 0.6628,
+        "margin": 0.3282,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.973,
+      "box": [
+       1016,
+       1168,
+       1155,
+       1338
+      ],
+      "wh": [
+       139,
+       170
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 1.0,
+        "top2": "nkx",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9054,
+        "top2": "df",
+        "p2": 0.9039,
+        "margin": 0.0014,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9882,
+        "top2": "zz",
+        "p2": 0.687,
+        "margin": 0.3012,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.976,
+      "box": [
+       846,
+       1168,
+       990,
+       1340
+      ],
+      "wh": [
+       144,
+       172
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 1.0,
+        "top2": "xy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9338,
+        "top2": "yl",
+        "p2": 0.876,
+        "margin": 0.0577,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9509,
+        "top2": "fy",
+        "p2": 0.6897,
+        "margin": 0.2612,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.975,
+      "box": [
+       680,
+       1171,
+       822,
+       1339
+      ],
+      "wh": [
+       142,
+       168
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 1.0,
+        "top2": "kll",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 0.9354,
+        "top2": "hy",
+        "p2": 0.8893,
+        "margin": 0.046,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 0.9857,
+        "top2": "kldl",
+        "p2": 0.671,
+        "margin": 0.3146,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.968,
+      "box": [
+       911,
+       486,
+       1078,
+       653
+      ],
+      "wh": [
+       167,
+       167
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "df",
+        "top1_name": "飞霄",
+        "p1": 1.0,
+        "top2": "xl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "df",
+        "top1_name": "飞霄",
+        "p1": 0.9287,
+        "top2": "kldl",
+        "p2": 0.9144,
+        "margin": 0.0142,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "df",
+        "top1_name": "飞霄",
+        "p1": 0.9867,
+        "top2": "zz",
+        "p2": 0.6633,
+        "margin": 0.3234,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.972,
+      "box": [
+       1482,
+       486,
+       1649,
+       655
+      ],
+      "wh": [
+       167,
+       169
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 1.0,
+        "top2": "nkx",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9461,
+        "top2": "fj",
+        "p2": 0.8852,
+        "margin": 0.0609,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9913,
+        "top2": "zz",
+        "p2": 0.6867,
+        "margin": 0.3046,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.981,
+      "box": [
+       1668,
+       828,
+       1845,
+       1012
+      ],
+      "wh": [
+       177,
+       184
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "qyr",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.8535,
+        "top2": "wet",
+        "p2": 0.3913,
+        "margin": 0.4622,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9894,
+        "top2": "aha1",
+        "p2": 0.3343,
+        "margin": 0.6551,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.981,
+      "box": [
+       1478,
+       830,
+       1651,
+       1009
+      ],
+      "wh": [
+       173,
+       179
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "ls",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.92,
+        "top2": "wet",
+        "p2": 0.4104,
+        "margin": 0.5096,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.996,
+        "top2": "xqr",
+        "p2": 0.3503,
+        "margin": 0.6457,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.97,
+      "box": [
+       1289,
+       830,
+       1461,
+       1009
+      ],
+      "wh": [
+       172,
+       179
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "bl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9521,
+        "top2": "aha1",
+        "p2": 0.4481,
+        "margin": 0.504,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9331,
+        "top2": "ls",
+        "p2": 0.3868,
+        "margin": 0.5463,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.98,
+      "box": [
+       723,
+       831,
+       887,
+       1000
+      ],
+      "wh": [
+       164,
+       169
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "syq",
+        "top1_name": "三月七",
+        "p1": 1.0,
+        "top2": "be",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.8965,
+        "top2": "syq",
+        "p2": 0.8952,
+        "margin": 0.0014,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "syq",
+        "top1_name": "三月七",
+        "p1": 0.9888,
+        "top2": "kldl",
+        "p2": 0.6724,
+        "margin": 0.3163,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.967,
+      "box": [
+       908,
+       831,
+       1081,
+       1007
+      ],
+      "wh": [
+       173,
+       176
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "ls",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9311,
+        "top2": "wet",
+        "p2": 0.4217,
+        "margin": 0.5094,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9956,
+        "top2": "sj",
+        "p2": 0.3445,
+        "margin": 0.6511,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.958,
+      "box": [
+       1099,
+       832,
+       1270,
+       1008
+      ],
+      "wh": [
+       171,
+       176
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "bl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9399,
+        "top2": "wd",
+        "p2": 0.4361,
+        "margin": 0.5038,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9556,
+        "top2": "sj",
+        "p2": 0.3623,
+        "margin": 0.5933,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.965,
+      "box": [
+       2412,
+       205,
+       2512,
+       305
+      ],
+      "wh": [
+       100,
+       100
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "czbs",
+        "top1_name": "拆装扳手",
+        "p1": 1.0,
+        "top2": "mjkhs",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "czbs",
+        "top1_name": "拆装扳手",
+        "p1": 0.9247,
+        "top2": "jmczbs",
+        "p2": 0.7293,
+        "margin": 0.1954,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "czbs",
+        "top1_name": "拆装扳手",
+        "p1": 0.9614,
+        "top2": "jmczbs",
+        "p2": 0.6317,
+        "margin": 0.3297,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.962,
+      "box": [
+       2412,
+       316,
+       2507,
+       412
+      ],
+      "wh": [
+       95,
+       96
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "smzh",
+        "top1_name": "生命之花",
+        "p1": 1.0,
+        "top2": "ddg",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "smzh",
+        "top1_name": "生命之花",
+        "p1": 0.8758,
+        "top2": "smh",
+        "p2": 0.4861,
+        "margin": 0.3897,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "smzh",
+        "top1_name": "生命之花",
+        "p1": 0.9778,
+        "top2": "gndp",
+        "p2": 0.4709,
+        "margin": 0.5068,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.874,
+      "box": [
+       2510,
+       374,
+       2562,
+       504
+      ],
+      "wh": [
+       52,
+       130
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9999,
+        "top2": "zlxh",
+        "p2": 0.0,
+        "margin": 0.9999,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "pjxp",
+        "top1_name": "破解芯片",
+        "p1": 0.4806,
+        "top2": "cfbz",
+        "p2": 0.47,
+        "margin": 0.0106,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.6226,
+        "top2": "tjzdxp",
+        "p2": 0.5663,
+        "margin": 0.0563,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.956,
+      "box": [
+       2411,
+       419,
+       2507,
+       515
+      ],
+      "wh": [
+       96,
+       96
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "lcxzj",
+        "top1_name": "量产型装甲",
+        "p1": 1.0,
+        "top2": "empty",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "lcxzj",
+        "top1_name": "量产型装甲",
+        "p1": 0.7801,
+        "top2": "hzjk",
+        "p2": 0.5983,
+        "margin": 0.1819,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "lcxzj",
+        "top1_name": "量产型装甲",
+        "p1": 0.9438,
+        "top2": "hzjk",
+        "p2": 0.4971,
+        "margin": 0.4467,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.962,
+      "box": [
+       2409,
+       520,
+       2510,
+       618
+      ],
+      "wh": [
+       101,
+       98
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "hpsq",
+        "top1_name": "和平手枪",
+        "p1": 1.0,
+        "top2": "tjzdxp",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "hpsq",
+        "top1_name": "和平手枪",
+        "p1": 0.9618,
+        "top2": "sgsld",
+        "p2": 0.51,
+        "margin": 0.4518,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "hpsq",
+        "top1_name": "和平手枪",
+        "p1": 0.9711,
+        "top2": "zsxd",
+        "p2": 0.3791,
+        "margin": 0.592,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_partner",
+      "yolo_conf": 0.929,
+      "box": [
+       41,
+       187,
+       163,
+       314
+      ],
+      "wh": [
+       122,
+       127
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "ppl",
+        "top1_name": "ppl",
+        "p1": 1.0,
+        "top2": "ffh",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "ztg",
+        "top1_name": "ztg",
+        "p1": 0.8492,
+        "top2": "ffh",
+        "p2": 0.8047,
+        "margin": 0.0445,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "ppl",
+        "top1_name": "ppl",
+        "p1": 0.9623,
+        "top2": "bsl",
+        "p2": 0.5898,
+        "margin": 0.3725,
+        "score_kind": "sim"
+       }
+      }
+     }
+    ],
+    "infer_ms": {
+     "ArcFace(新)": 43.9,
+     "DINOv2(旧)": 1042.6,
+     "MobileNetV3(旧)": 51.9
+    }
+   },
+   {
+    "file": "shot_0021_135955.png",
+    "size": [
+     2562,
+     1479
+    ],
+    "yolo_ms": 374.9,
+    "slots": [
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.978,
+      "box": [
+       1839,
+       1162,
+       1992,
+       1344
+      ],
+      "wh": [
+       153,
+       182
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "bl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.942,
+        "top2": "wet",
+        "p2": 0.3472,
+        "margin": 0.5948,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9823,
+        "top2": "wet",
+        "p2": 0.3541,
+        "margin": 0.6282,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.976,
+      "box": [
+       1675,
+       1167,
+       1827,
+       1344
+      ],
+      "wh": [
+       152,
+       177
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "ls",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9366,
+        "top2": "wet",
+        "p2": 0.3541,
+        "margin": 0.5825,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9744,
+        "top2": "wd",
+        "p2": 0.3635,
+        "margin": 0.6109,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.972,
+      "box": [
+       514,
+       1167,
+       657,
+       1337
+      ],
+      "wh": [
+       143,
+       170
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 1.0,
+        "top2": "xy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9141,
+        "top2": "sjxl",
+        "p2": 0.874,
+        "margin": 0.0401,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9548,
+        "top2": "ly",
+        "p2": 0.6765,
+        "margin": 0.2783,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.974,
+      "box": [
+       1183,
+       1168,
+       1321,
+       1334
+      ],
+      "wh": [
+       138,
+       166
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 1.0,
+        "top2": "be",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 0.9342,
+        "top2": "kll",
+        "p2": 0.8986,
+        "margin": 0.0356,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 0.9904,
+        "top2": "kldl",
+        "p2": 0.6687,
+        "margin": 0.3217,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.976,
+      "box": [
+       1344,
+       1168,
+       1493,
+       1340
+      ],
+      "wh": [
+       149,
+       172
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "xy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9185,
+        "top2": "wd",
+        "p2": 0.3306,
+        "margin": 0.5879,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9566,
+        "top2": "xqr",
+        "p2": 0.3677,
+        "margin": 0.5889,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.973,
+      "box": [
+       1510,
+       1168,
+       1660,
+       1342
+      ],
+      "wh": [
+       150,
+       174
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "ls",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9302,
+        "top2": "wet",
+        "p2": 0.3438,
+        "margin": 0.5863,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9608,
+        "top2": "xqr",
+        "p2": 0.3692,
+        "margin": 0.5916,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.976,
+      "box": [
+       1017,
+       1169,
+       1154,
+       1333
+      ],
+      "wh": [
+       137,
+       164
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 1.0,
+        "top2": "lp",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9073,
+        "top2": "df",
+        "p2": 0.9032,
+        "margin": 0.0041,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9871,
+        "top2": "zz",
+        "p2": 0.697,
+        "margin": 0.2901,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.978,
+      "box": [
+       848,
+       1169,
+       989,
+       1336
+      ],
+      "wh": [
+       141,
+       167
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 1.0,
+        "top2": "xy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9248,
+        "top2": "sfe",
+        "p2": 0.8811,
+        "margin": 0.0438,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "gnf",
+        "top1_name": "桂乃芬",
+        "p1": 0.9561,
+        "top2": "fy",
+        "p2": 0.6778,
+        "margin": 0.2783,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_bench",
+      "yolo_conf": 0.975,
+      "box": [
+       683,
+       1171,
+       822,
+       1336
+      ],
+      "wh": [
+       139,
+       165
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 1.0,
+        "top2": "kll",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 0.9203,
+        "top2": "hy",
+        "p2": 0.879,
+        "margin": 0.0413,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 0.9873,
+        "top2": "kldl",
+        "p2": 0.6668,
+        "margin": 0.3204,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.981,
+      "box": [
+       1289,
+       584,
+       1434,
+       733
+      ],
+      "wh": [
+       145,
+       149
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 1.0,
+        "top2": "bto",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 0.8998,
+        "top2": "zgnqg",
+        "p2": 0.8828,
+        "margin": 0.017,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "tp",
+        "top1_name": "托帕&账账",
+        "p1": 0.9423,
+        "top2": "fx",
+        "p2": 0.6856,
+        "margin": 0.2568,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.979,
+      "box": [
+       1449,
+       585,
+       1593,
+       731
+      ],
+      "wh": [
+       144,
+       146
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 1.0,
+        "top2": "nkx",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9327,
+        "top2": "zgnqg",
+        "p2": 0.8917,
+        "margin": 0.041,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "kldl",
+        "top1_name": "刻律德菈",
+        "p1": 0.9695,
+        "top2": "gnf",
+        "p2": 0.7012,
+        "margin": 0.2683,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.977,
+      "box": [
+       967,
+       586,
+       1110,
+       729
+      ],
+      "wh": [
+       143,
+       143
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "df",
+        "top1_name": "飞霄",
+        "p1": 1.0,
+        "top2": "xl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "df",
+        "top1_name": "飞霄",
+        "p1": 0.9233,
+        "top2": "kldl",
+        "p2": 0.9224,
+        "margin": 0.0009,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "df",
+        "top1_name": "飞霄",
+        "p1": 0.9847,
+        "top2": "zz",
+        "p2": 0.6605,
+        "margin": 0.3243,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.978,
+      "box": [
+       1128,
+       589,
+       1271,
+       734
+      ],
+      "wh": [
+       143,
+       145
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 1.0,
+        "top2": "jzqx",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 0.9569,
+        "top2": "dhth",
+        "p2": 0.8756,
+        "margin": 0.0812,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "ls",
+        "top1_name": "灵砂",
+        "p1": 0.9932,
+        "top2": "kldl",
+        "p2": 0.6721,
+        "margin": 0.3211,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.98,
+      "box": [
+       1607,
+       872,
+       1752,
+       1018
+      ],
+      "wh": [
+       145,
+       146
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "qyr",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9037,
+        "top2": "wd",
+        "p2": 0.3855,
+        "margin": 0.5183,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.992,
+        "top2": "aha1",
+        "p2": 0.3378,
+        "margin": 0.6542,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.976,
+      "box": [
+       815,
+       873,
+       950,
+       1013
+      ],
+      "wh": [
+       135,
+       140
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "syq",
+        "top1_name": "三月七",
+        "p1": 1.0,
+        "top2": "cyy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "syq",
+        "top1_name": "三月七",
+        "p1": 0.9281,
+        "top2": "fj",
+        "p2": 0.9018,
+        "margin": 0.0263,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "syq",
+        "top1_name": "三月七",
+        "p1": 0.9893,
+        "top2": "gnf",
+        "p2": 0.6785,
+        "margin": 0.3109,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.974,
+      "box": [
+       1449,
+       876,
+       1588,
+       1012
+      ],
+      "wh": [
+       139,
+       136
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "qyr",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9076,
+        "top2": "aha1",
+        "p2": 0.4514,
+        "margin": 0.4562,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9958,
+        "top2": "xqr",
+        "p2": 0.347,
+        "margin": 0.6488,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.968,
+      "box": [
+       1132,
+       876,
+       1271,
+       1011
+      ],
+      "wh": [
+       139,
+       135
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "qyr",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.962,
+        "top2": "wet",
+        "p2": 0.4067,
+        "margin": 0.5553,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9971,
+        "top2": "xqr",
+        "p2": 0.3497,
+        "margin": 0.6474,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.972,
+      "box": [
+       1290,
+       877,
+       1429,
+       1011
+      ],
+      "wh": [
+       139,
+       134
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "qyr",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9505,
+        "top2": "wet",
+        "p2": 0.3882,
+        "margin": 0.5623,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9895,
+        "top2": "xqr",
+        "p2": 0.3778,
+        "margin": 0.6118,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_front",
+      "yolo_conf": 0.97,
+      "box": [
+       971,
+       878,
+       1112,
+       1011
+      ],
+      "wh": [
+       141,
+       133
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 1.0,
+        "top2": "ls",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9027,
+        "top2": "wet",
+        "p2": 0.4463,
+        "margin": 0.4563,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "empty",
+        "top1_name": "空槽",
+        "p1": 0.9931,
+        "top2": "sj",
+        "p2": 0.3588,
+        "margin": 0.6343,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.964,
+      "box": [
+       2409,
+       204,
+       2515,
+       307
+      ],
+      "wh": [
+       106,
+       103
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "czbs",
+        "top1_name": "拆装扳手",
+        "p1": 1.0,
+        "top2": "mjkhs",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "czbs",
+        "top1_name": "拆装扳手",
+        "p1": 0.9299,
+        "top2": "jmczbs",
+        "p2": 0.735,
+        "margin": 0.1949,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "czbs",
+        "top1_name": "拆装扳手",
+        "p1": 0.9668,
+        "top2": "jmczbs",
+        "p2": 0.626,
+        "margin": 0.3408,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.96,
+      "box": [
+       2412,
+       315,
+       2511,
+       412
+      ],
+      "wh": [
+       99,
+       97
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "smzh",
+        "top1_name": "生命之花",
+        "p1": 1.0,
+        "top2": "ddg",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "smzh",
+        "top1_name": "生命之花",
+        "p1": 0.9304,
+        "top2": "smh",
+        "p2": 0.5176,
+        "margin": 0.4127,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "smzh",
+        "top1_name": "生命之花",
+        "p1": 0.9896,
+        "top2": "cf",
+        "p2": 0.4642,
+        "margin": 0.5254,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.947,
+      "box": [
+       2412,
+       418,
+       2511,
+       516
+      ],
+      "wh": [
+       99,
+       98
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "lcxzj",
+        "top1_name": "量产型装甲",
+        "p1": 1.0,
+        "top2": "hydj",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "lcxzj",
+        "top1_name": "量产型装甲",
+        "p1": 0.9414,
+        "top2": "hzjk",
+        "p2": 0.6073,
+        "margin": 0.3341,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "lcxzj",
+        "top1_name": "量产型装甲",
+        "p1": 0.9864,
+        "top2": "jdrl",
+        "p2": 0.5126,
+        "margin": 0.4739,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.96,
+      "box": [
+       2414,
+       522,
+       2513,
+       618
+      ],
+      "wh": [
+       99,
+       96
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "hpsq",
+        "top1_name": "和平手枪",
+        "p1": 1.0,
+        "top2": "ffzb",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "hpsq",
+        "top1_name": "和平手枪",
+        "p1": 0.9422,
+        "top2": "sgsld",
+        "p2": 0.5666,
+        "margin": 0.3756,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "hpsq",
+        "top1_name": "和平手枪",
+        "p1": 0.978,
+        "top2": "sgsld",
+        "p2": 0.4056,
+        "margin": 0.5724,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.921,
+      "box": [
+       985,
+       729,
+       1034,
+       775
+      ],
+      "wh": [
+       49,
+       46
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "hlfbc",
+        "top1_name": "火力风暴潮",
+        "p1": 1.0,
+        "top2": "rxftq",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "hlfbc",
+        "top1_name": "火力风暴潮",
+        "p1": 0.718,
+        "top2": "slzq",
+        "p2": 0.6136,
+        "margin": 0.1044,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "hlfbc",
+        "top1_name": "火力风暴潮",
+        "p1": 0.6715,
+        "top2": "sxzjd",
+        "p2": 0.6009,
+        "margin": 0.0706,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.948,
+      "box": [
+       1505,
+       730,
+       1554,
+       773
+      ],
+      "wh": [
+       49,
+       43
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "slzq",
+        "top1_name": "胜利之旗",
+        "p1": 1.0,
+        "top2": "wqds",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "slzq",
+        "top1_name": "胜利之旗",
+        "p1": 0.7244,
+        "top2": "bdfhq",
+        "p2": 0.6547,
+        "margin": 0.0697,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "slzq",
+        "top1_name": "胜利之旗",
+        "p1": 0.9115,
+        "top2": "pmbd",
+        "p2": 0.6028,
+        "margin": 0.3087,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.94,
+      "box": [
+       1342,
+       730,
+       1387,
+       771
+      ],
+      "wh": [
+       45,
+       41
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "xyx",
+        "top1_name": "幸运星",
+        "p1": 1.0,
+        "top2": "pjxp",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "xyx",
+        "top1_name": "幸运星",
+        "p1": 0.7709,
+        "top2": "slzq",
+        "p2": 0.6693,
+        "margin": 0.1016,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "xyx",
+        "top1_name": "幸运星",
+        "p1": 0.9212,
+        "top2": "xkmj",
+        "p2": 0.5581,
+        "margin": 0.3631,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_item",
+      "yolo_conf": 0.935,
+      "box": [
+       1036,
+       730,
+       1081,
+       772
+      ],
+      "wh": [
+       45,
+       42
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "xyx",
+        "top1_name": "幸运星",
+        "p1": 1.0,
+        "top2": "jycd",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "xyx",
+        "top1_name": "幸运星",
+        "p1": 0.7701,
+        "top2": "hydj",
+        "p2": 0.6477,
+        "margin": 0.1224,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "xyx",
+        "top1_name": "幸运星",
+        "p1": 0.903,
+        "top2": "hjljd",
+        "p2": 0.5525,
+        "margin": 0.3505,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_partner",
+      "yolo_conf": 0.931,
+      "box": [
+       42,
+       189,
+       163,
+       319
+      ],
+      "wh": [
+       121,
+       130
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "ppl",
+        "top1_name": "ppl",
+        "p1": 1.0,
+        "top2": "ggt",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "ztg",
+        "top1_name": "ztg",
+        "p1": 0.8528,
+        "top2": "ffh",
+        "p2": 0.7918,
+        "margin": 0.061,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "ppl",
+        "top1_name": "ppl",
+        "p1": 0.9747,
+        "top2": "bsl",
+        "p2": 0.6287,
+        "margin": 0.346,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_shop",
+      "yolo_conf": 0.978,
+      "box": [
+       1595,
+       186,
+       1906,
+       527
+      ],
+      "wh": [
+       311,
+       341
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "ly",
+        "top1_name": "流萤",
+        "p1": 1.0,
+        "top2": "sjxl",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "ly",
+        "top1_name": "流萤",
+        "p1": 0.9486,
+        "top2": "jl",
+        "p2": 0.8848,
+        "margin": 0.0638,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "ly",
+        "top1_name": "流萤",
+        "p1": 0.9022,
+        "top2": "jy",
+        "p2": 0.7119,
+        "margin": 0.1903,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_shop",
+      "yolo_conf": 0.974,
+      "box": [
+       1255,
+       186,
+       1567,
+       527
+      ],
+      "wh": [
+       312,
+       341
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "fy",
+        "top1_name": "绯英",
+        "p1": 1.0,
+        "top2": "jy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "fy",
+        "top1_name": "绯英",
+        "p1": 0.9375,
+        "top2": "hq",
+        "p2": 0.8129,
+        "margin": 0.1245,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "fy",
+        "top1_name": "绯英",
+        "p1": 0.9389,
+        "top2": "jy",
+        "p2": 0.7353,
+        "margin": 0.2036,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_shop",
+      "yolo_conf": 0.981,
+      "box": [
+       578,
+       187,
+       886,
+       528
+      ],
+      "wh": [
+       308,
+       341
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "jy",
+        "top1_name": "景元",
+        "p1": 1.0,
+        "top2": "pmw",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "jy",
+        "top1_name": "景元",
+        "p1": 0.9496,
+        "top2": "wgr",
+        "p2": 0.8594,
+        "margin": 0.0902,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "jy",
+        "top1_name": "景元",
+        "p1": 0.9532,
+        "top2": "fx",
+        "p2": 0.6764,
+        "margin": 0.2768,
+        "score_kind": "sim"
+       }
+      }
+     },
+     {
+      "slot": "slot_shop",
+      "yolo_conf": 0.978,
+      "box": [
+       915,
+       187,
+       1226,
+       527
+      ],
+      "wh": [
+       311,
+       340
+      ],
+      "models": {
+       "ArcFace(新)": {
+        "top1": "wet",
+        "top1_name": "瓦尔特",
+        "p1": 1.0,
+        "top2": "hsy",
+        "p2": 0.0,
+        "margin": 1.0,
+        "score_kind": "prob"
+       },
+       "DINOv2(旧)": {
+        "top1": "wet",
+        "top1_name": "瓦尔特",
+        "p1": 0.9262,
+        "top2": "wd",
+        "p2": 0.8592,
+        "margin": 0.067,
+        "score_kind": "sim"
+       },
+       "MobileNetV3(旧)": {
+        "top1": "wet",
+        "top1_name": "瓦尔特",
+        "p1": 0.9264,
+        "top2": "yl999",
+        "p2": 0.6687,
+        "margin": 0.2577,
+        "score_kind": "sim"
+       }
+      }
+     }
+    ],
+    "infer_ms": {
+     "ArcFace(新)": 93.3,
+     "DINOv2(旧)": 1398.3,
+     "MobileNetV3(旧)": 83.7
+    }
+   }
+  ]
+ },
+ "latency": {
+  "cpu_threads": 8,
+  "models": {
+   "ArcFace(新)": {
+    "input_size": 192,
+    "providers": [
+     "CPUExecutionProvider"
+    ],
+    "cpu_batch10_ms": 13.35,
+    "cpu_batch1_ms": 2.36,
+    "cpu_batch10_ms_isolated_median": 12.69,
+    "cpu_batch10_ms_threads4": 16.11,
+    "cpu_batch1_ms_isolated": 2.24
+   },
+   "DINOv2(旧)": {
+    "input_size": 224,
+    "providers": [
+     "CPUExecutionProvider"
+    ],
+    "cpu_batch10_ms": 385.87,
+    "cpu_batch1_ms": 45.4
+   },
+   "MobileNetV3(旧)": {
+    "input_size": 128,
+    "providers": [
+     "CPUExecutionProvider"
+    ],
+    "cpu_batch10_ms": 3.52,
+    "cpu_batch1_ms": 1.2
+   }
+  },
+  "cuda_ep_note": "onnxruntime 的 CUDAExecutionProvider 加载失败(本机 onnxruntime 1.30 需要 CUDA 13 + cuDNN 9.7, 而 torch 环境为 CUDA 12.4), 已回退 CPU EP; GPU 延迟改用 PyTorch CUDA 实测作为参照。",
+  "torch_cuda": {
+   "fp32_eager": {
+    "batch10_ms": 7.42,
+    "batch1_ms": 7.25
+   },
+   "fp16_eager": {
+    "batch10_ms": 8.93,
+    "batch1_ms": 9.04
+   },
+   "fp32_cuda_graph": {
+    "batch10_ms": 2.39,
+    "batch1_ms": 0.66
+   }
+  },
+  "gpu_note": "GPU 侧 eager 逐层 dispatch 是瓶颈(批10 与批1 同为 ~7.4ms); 用 CUDA Graph 捕获后批10=2.39ms/批1=0.66ms, 说明纯算力裕度充足, 生产部署建议 CUDA Graph 或 TensorRT/ORT-CUDA/timm 融合后端。"
+ }
+}

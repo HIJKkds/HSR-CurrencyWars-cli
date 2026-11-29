@@ -381,11 +381,17 @@ def _eval_settlement(ec: StateEvalContext) -> ScorerResult:
     combat_kws = _ui_kw("combat", "battle_start_keywords") + _ui_kw("combat", "battle_in_action_keywords")
     lobby_kws = _ui_kw("lobby", "start_game_keywords")
     non_settle_kws = ("确认选择", "选择") + combat_kws + lobby_kws
+    all_btn_battle_texts = [
+        "".join(str(_extract_card_text(d, ec.ctx) or "").split())
+        for d in ec.ctx.detections
+        if d.get("class_name") == "btn_battle"
+    ]
 
     if (
         ec.extra.get("is_lobby_screen")
         or ec.extra.get("is_match_start_screen")
         or any(k in clean_no_space for k in non_settle_kws if k)
+        or any(k in bt for bt in all_btn_battle_texts for k in lobby_kws if k)
     ):
         return ec.zero_res
 
@@ -567,7 +573,114 @@ def _eval_strategy_select(ec: StateEvalContext) -> ScorerResult:
     )
 
 
+_TRAIN_STRONG_KEYWORDS: Tuple[str, ...] = ("开拓商店", "列车商店", "星穹列车", "星穹列车，跃迁", "星穹列车跃迁", "列车", "帕姆")
+
+
+def _has_train_shop_strong_signal(ec: StateEvalContext) -> bool:
+    """判定当前帧是否命中列车/开拓商店强信号（弹窗标题 OCR / 羁绊激活 / 明确开拓力数值）。"""
+    shop_cnt = _get_non_boss_shop_count(ec)
+    if not (1 <= ec.raw_shop_count <= 5 or 1 <= ec.shop_count <= 5 or 1 <= shop_cnt <= 5):
+        return False
+
+    bl = ec.extra.get("board_ledger") or ec.extra.get("_board_ledger")
+    pe = ec.extra.get("policy_engine") or ec.extra.get("_policy_engine")
+    special_shop_c = ec.counts.get("slot_special_shop", 0)
+    power: Optional[int] = None
+    try:
+        from core.state_machine.nodes.modals.train_shop import (
+            is_regular_hero_shop_with_hud,
+            is_train_shop_bond_active,
+            read_trailblaze_power,
+        )
+
+        # 2 开拓银轨激活后左上角 slot_special_shop 常驻可见：若当前为常规金币角色商店，严禁误判劫持
+        if is_regular_hero_shop_with_hud(ec.ctx, extra=ec.extra):
+            return False
+
+        # 优先检查顶部弹窗标题 / 全局 OCR 是否明确命中「开拓商店 / 列车商店 / 星穹列车」：
+        # 即使弹窗本身遮挡了左上角 slot_special_shop 图标且仅 1 张居中「星穹列车，跃迁！」卡，也立即抢占进入 SPECIAL_MULTI_SELECT！
+        texts = [
+            str(ec.extra.get("_special_header_ocr") or ""),
+            str(ec.extra.get("modal_title_text") or ""),
+            str(getattr(ec.ctx, "all_ocr_text", "") or ""),
+        ]
+        for d in getattr(ec.ctx, "detections", ()) or ():
+            if d.get("class_name") in ("slot_special_shop", "slot_shop"):
+                texts.append(_extract_card_text(d, ec.ctx))
+        combined = "".join("".join(t.split()) for t in texts if t)
+        if combined and any(kw in combined for kw in _TRAIN_STRONG_KEYWORDS):
+            # 仅当无常规商店刷新键，或存在 slot_special_shop 时触发（防止误伤正常商店文字）
+            if special_shop_c >= 1 or ec.counts.get("btn_refresh", 0) == 0:
+                return True
+
+        if special_shop_c < 1:
+            return False
+
+        if is_train_shop_bond_active(ctx=ec.ctx, board_ledger=bl, policy_engine=pe):
+            return True
+        power = read_trailblaze_power(ec.ctx)
+    except Exception:
+        if special_shop_c < 1:
+            return False
+        power = None
+
+    # 未同步羁绊前：若 slot_special_shop 检出明确开拓力数值，且处于整备/弹窗多卡上下文中（非孤立单卡样本），视为列车商店强信号
+    if power is not None and power >= 0:
+        counts = ec.counts
+        bench_c = counts.get("slot_bench", 0)
+        front_c = counts.get("slot_front", 0)
+        battle_c = counts.get("btn_battle", 0)
+        has_prep_or_modal = (
+            bench_c >= 4
+            or (bench_c >= 2 and front_c >= 2)
+            or battle_c >= 1
+            or (2 <= shop_cnt <= 5)
+            or (2 <= ec.raw_shop_count <= 5)
+        )
+        if has_prep_or_modal:
+            return True
+    return False
+
+
+def _detect_modal_confirm_signals(ec: StateEvalContext) -> Tuple[bool, bool]:
+    """返回 (has_modal_confirm, has_modal_confirm_kw)。"""
+    battle_c = ec.counts.get("btn_battle", 0)
+    confirm_c = ec.counts.get("btn_confirm", 0)
+    has_modal_confirm_kw = False
+    modal_kws = _ui_kw("three_card_and_modal", "modal_confirm_keywords")
+    for d in getattr(ec.ctx, "detections", ()) or ():
+        if d.get("class_name") in ("btn_battle", "btn_confirm"):
+            btxt = "".join(str(_extract_card_text(d, ec.ctx) or "").split())
+            if btxt and any(kw in btxt for kw in modal_kws if kw):
+                has_modal_confirm_kw = True
+                break
+    has_modal_confirm = (battle_c >= 2) or (confirm_c >= 1) or has_modal_confirm_kw
+    return has_modal_confirm, has_modal_confirm_kw
+
+
+def _has_instant_modal_override(ec: StateEvalContext) -> bool:
+    """判定是否存在明确即时中断弹窗强信号，用于阻止 SHOP_DECISION / COMBAT 抢跑。"""
+    if _has_train_shop_strong_signal(ec):
+        return True
+    shop_cnt = _get_non_boss_shop_count(ec)
+    if not (2 <= shop_cnt <= 5 or 2 <= ec.raw_shop_count <= 5):
+        return False
+    ref_c = ec.counts.get("btn_refresh", 0)
+    buy_exp_c = ec.counts.get("btn_buy_exp", 0)
+    battle_c = ec.counts.get("btn_battle", 0)
+    confirm_c = ec.counts.get("btn_confirm", 0)
+    _, has_modal_confirm_kw = _detect_modal_confirm_signals(ec)
+    if confirm_c >= 1:
+        return True
+    if ref_c == 0:
+        return has_modal_confirm_kw or battle_c >= 2
+    # 当背景泄漏 1 个 btn_refresh 时，仅在真实商店(btn_buy_exp>=1)伴随明确弹窗确认信号时触发覆盖
+    return ref_c <= 1 and buy_exp_c >= 1 and (has_modal_confirm_kw or battle_c >= 2)
+
+
 def _eval_shop_decision(ec: StateEvalContext) -> ScorerResult:
+    if _has_instant_modal_override(ec):
+        return ec.zero_res
     spec = STATE_SIGNAL_SPECS[StateID.SHOP_DECISION]
     bench_c = ec.counts.get("slot_bench", 0)
     ref_c = ec.counts.get("btn_refresh", 0)
@@ -590,40 +703,45 @@ def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
     bench_c = counts.get("slot_bench", 0)
     front_c = counts.get("slot_front", 0)
     ref_c = counts.get("btn_refresh", 0)
-    special_shop_c = counts.get("slot_special_shop", 0)
     battle_c = counts.get("btn_battle", 0)
-    if ref_c != 0:
-        return ec.zero_res
+
+    # 列车商店强信号：无视背景漏检的 btn_refresh，直接高置信抢占常规商店与战斗整备
+    if _has_train_shop_strong_signal(ec):
+        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.985, ec.has_valid_shop)
+
     has_prep_bg = (
         (bench_c >= 4 or (bench_c >= 2 and front_c >= 2))
         and (counts.get("num_gold", 0) >= 1 or counts.get("btn_buy_exp", 0) >= 1)
         and battle_c >= 1
     )
-    has_modal_confirm = battle_c >= 2
-    if not has_modal_confirm and battle_c >= 1:
-        modal_kws = _ui_kw("three_card_and_modal", "modal_confirm_keywords")
-        for d in ec.ctx.detections:
-            if d.get("class_name") in ("btn_battle", "btn_confirm"):
-                btxt = "".join(str(_extract_card_text(d, ec.ctx) or "").split())
-                if any(kw in btxt for kw in modal_kws if kw):
-                    has_modal_confirm = True
-                    break
-    if special_shop_c >= 1 and (1 <= ec.raw_shop_count <= 5 or 1 <= ec.shop_count <= 5):
-        # 列车商店 (slot_special_shop) 仅当对应羁绊（开拓银轨）已激活时才参与状态检出
-        try:
-            from core.state_machine.nodes.modals.train_shop import is_train_shop_bond_active
+    has_modal_confirm, has_modal_confirm_kw = _detect_modal_confirm_signals(ec)
+    has_cards = 2 <= ec.shop_count <= 5 or 2 <= ec.raw_shop_count <= 5
+    if not has_cards:
+        return ec.zero_res
 
-            train_active = is_train_shop_bond_active(ctx=ec.ctx)
-        except Exception:
-            train_active = False
-        if train_active:
-            return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.97, ec.has_valid_shop)
-    # 无 slot_special_shop 时，必须具备整备背景 (has_prep_bg) 或双按钮弹窗且卡牌内容有效 (battle_c>=2 & has_valid_shop)，
+    # 当半透明背景漏检出 1 个 btn_refresh 时，若存在明确 btn_confirm 或真实商店(btn_buy_exp>=1)伴随弹窗确认信号，仍允许识别为即时弹窗
+    if ref_c != 0:
+        confirm_c = counts.get("btn_confirm", 0)
+        buy_exp_c = counts.get("btn_buy_exp", 0)
+        if ref_c <= 1 and (
+            confirm_c >= 1
+            or (
+                buy_exp_c >= 1
+                and (
+                    (has_prep_bg and has_modal_confirm)
+                    or (has_modal_confirm and battle_c >= 2 and ec.has_valid_shop)
+                )
+            )
+        ):
+            base_s = 0.97 if (has_modal_confirm_kw or confirm_c >= 1) else 0.96
+            return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, base_s, ec.has_valid_shop)
+        return ec.zero_res
+
+    # 无 slot_special_shop 且 ref_c == 0 时，必须具备整备背景 (has_prep_bg) 或双按钮弹窗且卡牌内容有效 (battle_c>=2 & has_valid_shop)，
     # 防止无刷新的单确认键投资环境 (ENV_SELECT) 或含空 OCR 假卡的结算层 (SETTLEMENT) 被误判劫持。
-    if (2 <= ec.shop_count <= 5 or 2 <= ec.raw_shop_count <= 5) and (
-        has_prep_bg or (has_modal_confirm and battle_c >= 2 and ec.has_valid_shop)
-    ):
-        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.96, ec.has_valid_shop)
+    if has_prep_bg or (has_modal_confirm and battle_c >= 2 and ec.has_valid_shop):
+        base_s = 0.97 if has_modal_confirm_kw else 0.96
+        return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, base_s, ec.has_valid_shop)
     return ec.zero_res
 
 
@@ -647,6 +765,8 @@ def _eval_armament_box(ec: StateEvalContext) -> ScorerResult:
 
 
 def _eval_combat(ec: StateEvalContext) -> ScorerResult:
+    if _has_instant_modal_override(ec):
+        return ec.zero_res
     counts = ec.counts
     if _get_non_boss_shop_count(ec) >= 2 or (
         counts.get("btn_refresh", 0) >= 1 and counts.get("btn_buy_exp", 0) >= 1

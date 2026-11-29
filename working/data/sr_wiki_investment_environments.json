@@ -1150,5 +1150,22 @@
       "类型": "投资环境",
       "介绍": "开局时获得【能量】角色和初始简易装备，【能量】角色的刷新概率提高。"
     }
+  },
+  {
+    "content_id": 2101,
+    "title": "仙舟舰队邀请",
+    "url": "https://act.miyoushe.com/sr/event/currency-wars/",
+    "channel": {
+      "parent_id": 209,
+      "parent_name": "货币战争图鉴",
+      "child_id": 239,
+      "child_name": "投资环境"
+    },
+    "icon": "https://act-webstatic.mihoyo.com/darkmatter/hkrpg/prod_gf_cn/item_icon_ubd4re/ae436a589b0754a3d7181084f4610c70.png",
+    "basic_info": {
+      "稀有度": "黄金",
+      "介绍": "获得一个【仙舟舰队星徽】。"
+    },
+    "source": "miyoushe_official_game_config_portal_list"
   }
 ]

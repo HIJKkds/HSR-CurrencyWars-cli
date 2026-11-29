@@ -47,6 +47,66 @@ def _get_modal_forbidden_keywords() -> List[str]:
     return list(GLOBAL_SETTINGS.ocr.confirm_forbidden_keywords)
 
 
+_KNOWN_MODAL_REGISTRY = None
+
+
+def _get_known_modal_registry():
+    global _KNOWN_MODAL_REGISTRY
+    if _KNOWN_MODAL_REGISTRY is None:
+        from core.state_machine.nodes.modals import (
+            ChimeraGardenHandler,
+            DanhengBondSelectHandler,
+            DreamweaveHandler,
+            GalaxyRangerHandler,
+            SpecialModalRegistry,
+            TrainShopHandler,
+        )
+
+        reg = SpecialModalRegistry()
+        reg.register(TrainShopHandler())
+        reg.register(DanhengBondSelectHandler())
+        reg.register(ChimeraGardenHandler())
+        reg.register(DreamweaveHandler())
+        reg.register(GalaxyRangerHandler())
+        _KNOWN_MODAL_REGISTRY = reg
+    return _KNOWN_MODAL_REGISTRY
+
+
+def try_dispatch_known_special_modal(
+    node: Any,
+    ctx: PerceptionContext,
+    executor: ActionExecutor,
+) -> Optional[ActionResult]:
+    """尝试通过 SpecialMultiSelectStateNode 的已知羁绊弹窗插件（列车商店/丹恒4选1/奇美拉/梦境交织/巡海游侠）精准处理，防止回退盲点最左。"""
+    dets = getattr(ctx, "detections", ()) or ()
+    has_shop_cards = any(isinstance(d, dict) and d.get("class_name") == "slot_shop" for d in dets)
+    # 仅有常驻左上角 slot_special_shop（开拓力 HUD 徽章）而无任何 slot_shop 选项卡时，当前并非弹窗态，禁止误触发退出
+    if not has_shop_cards:
+        return None
+    # 若当前为带常驻开拓力 HUD 的常规金币角色商店（无 btn_confirm / 确认选择，且卡面为常规高置信英雄），严禁弹窗插件误劫持
+    try:
+        from core.state_machine.nodes.modals.train_shop import is_regular_hero_shop_with_hud
+
+        if is_regular_hero_shop_with_hud(ctx, extra=getattr(ctx, "extra_info", None)):
+            return None
+    except Exception:
+        pass
+
+    try:
+        from core.state_machine.nodes.special_multi_select_node import SpecialMultiSelectStateNode
+
+        special_node = SpecialMultiSelectStateNode(
+            policy_engine=getattr(node, "policy_engine", None),
+            board_ledger=getattr(node, "board_ledger", None),
+            equipment_mgr=getattr(node, "equipment_mgr", None),
+            modal_registry=_get_known_modal_registry(),
+        )
+        modal_ctx = special_node._build_modal_context(ctx)
+        return special_node.modal_registry.dispatch(modal_ctx, executor)
+    except Exception:
+        return None
+
+
 def handle_low_similarity_modal_cards(
     node: Any,
     ctx: PerceptionContext,
@@ -56,12 +116,19 @@ def handle_low_similarity_modal_cards(
     exp_btn: Optional[Dict[str, Any]] = None,
     refresh_btn: Optional[Dict[str, Any]] = None,
 ) -> Optional[ActionResult]:
-    """统一的弹窗低相似度多选卡片拦截与最左侧选取处理器。"""
+    """统一的弹窗低相似度多选卡片拦截与最左侧选取处理器（已知羁绊弹窗优先按业务策略精准处理）。"""
+    dets = getattr(ctx, "detections", []) or []
+    has_special_shop = any(isinstance(d, dict) and d.get("class_name") == "slot_special_shop" for d in dets)
+    has_shop_cards = bool(shop_cards) or any(isinstance(d, dict) and d.get("class_name") == "slot_shop" for d in dets)
+    if has_special_shop and has_shop_cards:
+        known_res = try_dispatch_known_special_modal(node, ctx, executor)
+        if known_res is not None:
+            return known_res
+
     metric_unavailable = bool((getattr(ctx, "extra_info", None) or {}).get("metric_unavailable", False))
     if metric_unavailable:
         return None
 
-    dets = getattr(ctx, "detections", []) or []
     confirm_btn = find_confirm_button_by_ocr(
         ctx,
         required_keywords=_get_modal_confirm_keywords(),
@@ -123,6 +190,10 @@ def handle_low_similarity_modal_cards(
             return None
         pool = low_sim_cards or modal_cards
 
+    known_res = try_dispatch_known_special_modal(node, ctx, executor)
+    if known_res is not None:
+        return known_res
+
     leftmost_card = sorted(pool, key=card_left_axis)[0]
     pe = getattr(node, "policy_engine", None)
     ov = getattr(pe, "special_overrides", None) if pe is not None else None
@@ -183,4 +254,4 @@ def handle_low_similarity_modal_cards(
     return ActionResult(success=True, action_type="modal_choice_picked", message=msg)
 
 
-__all__ = ["handle_low_similarity_modal_cards"]
+__all__ = ["handle_low_similarity_modal_cards", "try_dispatch_known_special_modal"]

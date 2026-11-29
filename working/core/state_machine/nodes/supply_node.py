@@ -77,6 +77,44 @@ class SupplyStateNode(BaseStateNode):
             rnd = getattr(self.board_ledger, "round_num", 1)
         return f"round:{rnd if rnd is not None else 1}"
 
+    @staticmethod
+    def _has_visible_item_slots(ctx: PerceptionContext) -> bool:
+        """按裁切像素结构复核是否真的存在装备槽位（不依赖特征相似度）。"""
+        dets = getattr(ctx, "detections", []) or []
+        item_dets = [d for d in dets if d.get("class_name") == "slot_item"]
+        if not item_dets:
+            return False
+        frame = getattr(ctx, "frame", None)
+        if frame is None or getattr(frame, "size", 0) == 0:
+            return False
+        fh, fw = frame.shape[:2]
+        try:
+            from core.perception._recognizer.card_structural_priors import is_visually_empty_item_crop
+        except Exception:
+            return False
+        for det in item_dets:
+            box = det.get("box")
+            if not isinstance(box, (list, tuple)) or len(box) < 4:
+                continue
+            try:
+                x1 = max(0, min(fw, int(round(float(box[0])))))
+                y1 = max(0, min(fh, int(round(float(box[1])))))
+                x2 = max(0, min(fw, int(round(float(box[2])))))
+                y2 = max(0, min(fh, int(round(float(box[3])))))
+            except (TypeError, ValueError):
+                continue
+            if x2 - x1 < 16 or y2 - y1 < 16:
+                continue
+            crop = frame[y1:y2, x1:x2]
+            if crop.size == 0:
+                continue
+            try:
+                if not is_visually_empty_item_crop(crop):
+                    return True
+            except Exception:
+                continue
+        return False
+
     def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
         confirm_btn = find_confirm_target(ctx)
         f_units = self.board_ledger.field_slots if self.board_ledger else []
@@ -167,6 +205,10 @@ class SupplyStateNode(BaseStateNode):
         dets = getattr(ctx, "detections", []) or []
         has_shop = any(d.get("class_name") == "slot_shop" for d in dets)
         has_items = any(d.get("class_name") == "slot_item" and not d.get("is_empty", False) for d in dets)
+        if not has_items:
+            # 感知兜底：真装备可能因长宽比失配被特征检索判成 empty，
+            # 此时直接用结构先验复核裁切像素，避免补给阶段空转确认退出。
+            has_items = self._has_visible_item_slots(ctx)
         if not has_shop and has_items:
             try:
                 from core.state_machine.nodes.armament_node import ArmamentBoxStateNode

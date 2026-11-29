@@ -19,7 +19,10 @@ from core.settings import GLOBAL_SETTINGS
 from core.state_machine.base import ActionResult, BaseStateNode, StateID
 from core.state_machine.context import PerceptionContext
 from core.state_machine.flows import BudgetPurchaseLoopFlow, BudgetSnapshot
-from core.state_machine.nodes.modal_guard import handle_low_similarity_modal_cards
+from core.state_machine.nodes.modal_guard import (
+    handle_low_similarity_modal_cards,
+    try_dispatch_known_special_modal,
+)
 from core.state_machine.nodes.shared_helpers import (
     _drag_safe,
     _reset_three_card_refresh_state,
@@ -324,6 +327,10 @@ class DecisionMakeNode(BaseStateNode):
             self._shop_close_wait_count = 0
 
         dets = getattr(ctx, "detections", []) or []
+        if any(isinstance(d, dict) and d.get("class_name") == "slot_special_shop" for d in dets):
+            known_res = try_dispatch_known_special_modal(self, ctx, executor)
+            if known_res is not None:
+                return known_res
 
         live_stage_now = ""
         try:

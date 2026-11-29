@@ -38,6 +38,7 @@ env/
 
 # Temporary screenshot captures and inference dumps
 captures/
+logs/
 runs/
 data/sessions/*.json
 data/sessions/*.jsonl
@@ -46,6 +47,10 @@ rbs/crops/
 wgc_test.png
 test_capture.png
 starrail_memory_captured.png
+c3.png
+c4.png
+crop_*.png
+shot_*.png
 *.log
 *.bak
 

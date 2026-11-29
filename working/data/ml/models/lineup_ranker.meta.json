@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "1.2",
   "model_type": "LineupRankerNet_PreLN_ResMLP",
-  "exported_at": "2026-11-28T10:02:22.347958+00:00",
+  "exported_at": "2026-11-28T14:54:50.856203+00:00",
   "feature_names": [
     "cost_norm",
     "base_score_norm",
@@ -32,35 +32,45 @@
     "guide_is_recommended_carry",
     "stage_plane_norm",
     "gold_norm",
-    "pop_fill_ratio"
+    "pop_fill_ratio",
+    "is_locked_primary_carry",
+    "in_locked_guide_final",
+    "in_locked_guide_stage",
+    "shares_bond_with_primary_carry",
+    "is_unrelated_external_carry",
+    "board_carry_saturation",
+    "global_guide_flex_rate",
+    "is_functional_support_or_sustain",
+    "is_redundant_bond_filler",
+    "carry_support_cooccur_rate"
   ],
-  "feature_dim": 30,
-  "hidden_dim": 160,
-  "num_blocks": 3,
-  "dropout": 0.22,
-  "samples_per_stage": 16,
-  "negatives_per_group": 7,
-  "param_count": 174081,
+  "feature_dim": 40,
+  "hidden_dim": 128,
+  "num_blocks": 2,
+  "dropout": 0.18,
+  "samples_per_stage": 10,
+  "negatives_per_group": 6,
+  "param_count": 80641,
   "device_used": "cuda",
   "train_guides": 186,
   "val_guides": 46,
-  "train_samples": 79593,
-  "val_samples": 19576,
-  "train_groups": 8880,
-  "val_groups": 2176,
+  "train_samples": 44333,
+  "val_samples": 10847,
+  "train_groups": 5550,
+  "val_groups": 1360,
   "train_metrics": {
-    "top1_hit": 0.965,
-    "top3_hit": 0.9999,
-    "ndcg3": 0.9616,
-    "mrr": 0.9822,
-    "trap_avoid_rate": 0.9986
+    "top1_hit": 0.9914,
+    "top3_hit": 0.9984,
+    "ndcg3": 0.9845,
+    "mrr": 0.9951,
+    "trap_avoid_rate": 0.9998
   },
   "val_metrics": {
-    "top1_hit": 0.8566,
-    "top3_hit": 0.9812,
-    "ndcg3": 0.862,
-    "mrr": 0.9182,
-    "trap_avoid_rate": 0.9926
+    "top1_hit": 0.9647,
+    "top3_hit": 0.9875,
+    "ndcg3": 0.9537,
+    "mrr": 0.9778,
+    "trap_avoid_rate": 0.9985
   },
-  "onnx_max_abs_diff": 1.4e-06
+  "onnx_max_abs_diff": 1.9e-06
 }

@@ -46,6 +46,7 @@ _DEFAULT_HALO_RULES_FILENAME = "protagonist_halo_rules.yaml"
 _DEFAULT_PARTNER_RULES_FILENAME = "partner_rules.yaml"
 
 _IMPACT_RANK: Dict[str, int] = {
+    "low": 0,
     "medium": 1,
     "high": 2,
     "critical": 3,
@@ -997,8 +998,28 @@ class MatchRuleBus:
             explicit_gold_floors.append(int(merged_ov.gold_floor_override))
         if merged_ov.reroll_cost_override is not None:
             explicit_reroll_costs.append(int(merged_ov.reroll_cost_override))
-        if merged_ov.target_level_override is not None:
-            explicit_target_levels.append((_IMPACT_RANK.get("medium", 1), int(merged_ov.target_level_override)))
+        inv_target_level_added = False
+        for inv_rule in inv_assessment.matched_rules:
+            inv_patch = getattr(inv_rule, "override_patch", None)
+            if isinstance(inv_patch, dict) and inv_patch.get("target_level_override") is not None:
+                inv_rank = _IMPACT_RANK.get(
+                    str(getattr(inv_rule, "impact_level", "medium") or "medium").strip().lower(),
+                    1,
+                )
+                explicit_target_levels.append((inv_rank, max(1, int(inv_patch["target_level_override"]))))
+                inv_target_level_added = True
+        if merged_ov.target_level_override is not None and not inv_target_level_added:
+            fallback_rank = max(
+                (
+                    _IMPACT_RANK.get(
+                        str(getattr(r, "impact_level", "medium") or "medium").strip().lower(),
+                        1,
+                    )
+                    for r in inv_assessment.matched_rules
+                ),
+                default=_IMPACT_RANK.get("medium", 1),
+            )
+            explicit_target_levels.append((fallback_rank, max(1, int(merged_ov.target_level_override))))
 
         roll_weight_mult = 1.0
         unit_pop_costs: Dict[str, int] = {}

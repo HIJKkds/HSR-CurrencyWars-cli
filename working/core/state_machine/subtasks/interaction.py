@@ -5,6 +5,7 @@ core/state_machine/subtasks/interaction.py - 状态机物理点击、卡片与�
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -27,26 +28,56 @@ def get_ctx_resolution(ctx: Optional[Any]) -> Tuple[Optional[int], Optional[int]
     return None, None
 
 
-def _is_valid_box(box: Any) -> bool:
-    """校验包围盒是否可用于点击：四元组且宽高为正"""
+def _is_valid_box(
+    box: Any,
+    cap_w: Optional[int] = None,
+    cap_h: Optional[int] = None,
+) -> bool:
+    """校验包围盒是否可用于点击：四元组、非负、宽高为正，且落于有效画面边界内"""
     if not isinstance(box, (list, tuple)) or len(box) < 4:
         return False
     try:
-        return float(box[2]) > float(box[0]) and float(box[3]) > float(box[1])
+        x1, y1, x2, y2 = float(box[0]), float(box[1]), float(box[2]), float(box[3])
     except (TypeError, ValueError):
         return False
+    if not (math.isfinite(x1) and math.isfinite(y1) and math.isfinite(x2) and math.isfinite(y2)):
+        return False
+    if x1 < 0.0 or y1 < 0.0 or x2 <= x1 or y2 <= y1:
+        return False
+    cx = (x1 + x2) * 0.5
+    cy = (y1 + y2) * 0.5
+    if cap_w is not None and cap_w > 0:
+        if x1 >= float(cap_w) or cx >= float(cap_w):
+            return False
+    if cap_h is not None and cap_h > 0:
+        if y1 >= float(cap_h) or cy >= float(cap_h):
+            return False
+    return True
 
 
-def _is_valid_center(center: Any) -> bool:
-    """校验中心点是否可用于点击：二元组且非 (0,0) 占位"""
+def _is_valid_center(
+    center: Any,
+    cap_w: Optional[int] = None,
+    cap_h: Optional[int] = None,
+) -> bool:
+    """校验中心点是否可用于点击：二元组、非负、非 (0,0) 占位，且落于有效画面边界内"""
     if not isinstance(center, (list, tuple)) or len(center) != 2:
         return False
     if center[0] is None or center[1] is None:
         return False
     try:
-        return not (float(center[0]) == 0.0 and float(center[1]) == 0.0)
+        cx, cy = float(center[0]), float(center[1])
     except (TypeError, ValueError):
         return False
+    if not (math.isfinite(cx) and math.isfinite(cy)):
+        return False
+    if (cx == 0.0 and cy == 0.0) or cx < 0.0 or cy < 0.0:
+        return False
+    if cap_w is not None and cap_w > 0 and cx >= float(cap_w):
+        return False
+    if cap_h is not None and cap_h > 0 and cy >= float(cap_h):
+        return False
+    return True
 
 
 def _call_click_fallback(
@@ -89,7 +120,7 @@ def click_target(
     box = target.get("box")
     center = target.get("center")
 
-    if _is_valid_box(box):
+    if _is_valid_box(box, cap_w=cap_w, cap_h=cap_h):
         if hasattr(executor, "click_box"):
             res = executor.click_box(box, cap_w=cap_w, cap_h=cap_h)
             if isinstance(res, dict) and res.get("skipped"):
@@ -101,10 +132,14 @@ def click_target(
                 return False
             return True if res is None else bool(res)
 
-    if _is_valid_center(center):
+    if _is_valid_center(center, cap_w=cap_w, cap_h=cap_h):
         cx, cy = int(center[0]), int(center[1])
         if hasattr(executor, "click_box"):
-            res = executor.click_box([cx - 4, cy - 4, cx + 4, cy + 4], use_gaussian_jitter=False, cap_w=cap_w, cap_h=cap_h)
+            bx1 = max(0, cx - 4)
+            by1 = max(0, cy - 4)
+            bx2 = min(cap_w, cx + 4) if (cap_w is not None and cap_w > 0) else (cx + 4)
+            by2 = min(cap_h, cy + 4) if (cap_h is not None and cap_h > 0) else (cy + 4)
+            res = executor.click_box([bx1, by1, bx2, by2], use_gaussian_jitter=False, cap_w=cap_w, cap_h=cap_h)
             if isinstance(res, dict) and res.get("skipped"):
                 return False
             return True if res is None else bool(res)
@@ -211,7 +246,7 @@ def drag_safe(
     cap_h: Optional[int] = None,
 ) -> bool:
     """带起止坐标校验的安全拖拽包装函数"""
-    if not executor or not _is_valid_center(from_pt) or not _is_valid_center(to_pt):
+    if not executor or not _is_valid_center(from_pt, cap_w=cap_w, cap_h=cap_h) or not _is_valid_center(to_pt, cap_w=cap_w, cap_h=cap_h):
         return False
     sx, sy = int(from_pt[0]), int(from_pt[1])
     ex, ey = int(to_pt[0]), int(to_pt[1])

@@ -1,0 +1,21 @@
+{
+  "name": "dsh-currency-wars",
+  "version": "1.0.0",
+  "description": "Native DeepSeek Harness (DSH) Cordis plugin for Honkai: Star Rail Currency Wars. Exposes vision perception (YOLO/ArcFace/DeepMetric/OCR), board state snapshots, SSOT knowledge queries, and safe human-like Win32 input tools (cw_*) so the DSH agent focuses purely on gameplay decision-making.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "dsh": ">=0.2.0-0 <0.3.0"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "currency-wars",
+    "star-rail"
+  ],
+  "license": "MIT"
+}

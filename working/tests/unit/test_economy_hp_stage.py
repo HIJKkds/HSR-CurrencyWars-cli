@@ -30,23 +30,23 @@ def test_parse_stage_progress_and_hp_tiers() -> None:
     st_final = parse_stage_progress("3-7")
     assert st_final is not None and st_final.plane == 3 and st_final.is_boss and st_final.is_final
 
-    # HP 安全线 50，四档按比例压缩：>=50 / 30..49 / 16..29 / <=15
+    # HP 安全线 60，四档更早介入保命：>=60 / 40..59 / 21..39 / <=20
     assert classify_hp_tier(100) == "healthy"
-    assert classify_hp_tier(50) == "healthy"
-    assert classify_hp_tier(49) == "warning"
-    assert classify_hp_tier(30) == "warning"
-    assert classify_hp_tier(29) == "danger"
-    assert classify_hp_tier(16) == "danger"
-    assert classify_hp_tier(15) == "critical"
+    assert classify_hp_tier(60) == "healthy"
+    assert classify_hp_tier(59) == "warning"
+    assert classify_hp_tier(40) == "warning"
+    assert classify_hp_tier(39) == "danger"
+    assert classify_hp_tier(21) == "danger"
+    assert classify_hp_tier(20) == "critical"
     assert classify_hp_tier(1) == "critical"
 
 
 def test_dynamic_min_gold_floor_clears_on_critical_hp_or_final_stage() -> None:
     assert resolve_effective_min_gold(hp=80, stage="1-4") == 10
-    assert resolve_effective_min_gold(hp=35, stage="2-3") == 10
-    assert resolve_effective_min_gold(hp=22, stage="2-4", min_gold_override=30) == 10
-    # 濒死 (hp <= 15) 清零保底
-    assert resolve_effective_min_gold(hp=15, stage="2-4") == 0
+    assert resolve_effective_min_gold(hp=45, stage="2-3") == 10
+    assert resolve_effective_min_gold(hp=30, stage="2-4", min_gold_override=30) == 5
+    # 濒死 (hp <= 20) 清零保底
+    assert resolve_effective_min_gold(hp=20, stage="2-4") == 0
     assert resolve_effective_min_gold(hp=10, stage="1-8", min_gold_override=30) == 0
     # 3-7 终局清零保底
     assert resolve_effective_min_gold(hp=100, stage="3-7") == 0
@@ -79,9 +79,9 @@ def test_early_healthy_saves_interest_and_prefers_exp_over_roll() -> None:
 
 def test_hp_monotonic_pressure_and_critical_all_in() -> None:
     w_healthy = get_spend_willingness(35, hp=80, stage="2-4", max_pop=7, intent="roll")
-    w_warning = get_spend_willingness(35, hp=40, stage="2-4", max_pop=7, intent="roll")
-    w_danger = get_spend_willingness(35, hp=22, stage="2-4", max_pop=7, intent="roll")
-    w_critical = get_spend_willingness(35, hp=12, stage="2-4", max_pop=7, intent="roll")
+    w_warning = get_spend_willingness(35, hp=50, stage="2-4", max_pop=7, intent="roll")
+    w_danger = get_spend_willingness(35, hp=30, stage="2-4", max_pop=7, intent="roll")
+    w_critical = get_spend_willingness(35, hp=15, stage="2-4", max_pop=7, intent="roll")
 
     assert w_healthy < w_warning < w_danger < w_critical
     assert w_critical >= 1.0

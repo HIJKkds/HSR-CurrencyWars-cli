@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from core.decision.mechanics.lineup_commitment import LineupCommitmentManager
 from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor
 from core.ml.schema import GuideLineupRecord
 
@@ -68,6 +69,8 @@ class LineupRankingDataset:
     groups_val: List[RankingGroup]
     train_guide_ids: List[str] = field(default_factory=list)
     val_guide_ids: List[str] = field(default_factory=list)
+    rel_train: Optional[np.ndarray] = None
+    rel_val: Optional[np.ndarray] = None
 
 
 class LineupDatasetBuilder:
@@ -128,10 +131,14 @@ class LineupDatasetBuilder:
         pos_roles: Sequence[str],
         missing_role_types: Tuple[str, ...],
         count: int,
-    ) -> Tuple[List[str], Set[str]]:
+        *,
+        main_bond: str = "",
+        support_bonds: Sequence[str] = (),
+    ) -> Tuple[List[str], Set[str], Set[str]]:
         eng = self.policy_engine
         negs: List[str] = []
         trap_negs: Set[str] = set()
+        filler_negs: Set[str] = set()
         used = set(exclude_set)
 
         # 1. 至少抽 1 个命中用户标注【陷阱】羁绊的困难负样本
@@ -141,6 +148,28 @@ class LineupDatasetBuilder:
             negs.append(pick)
             trap_negs.add(pick)
             used.add(pick)
+
+        # 1b. 显式注入 1~2 个「同主/辅助羁绊但不属于终局阵容的非辅助冗余凑羁绊挂件」困难负样本，
+        # 让模型学会「强力功能辅助/生存 > 同羁绊冗余凑数挂件」
+        target_bonds = {b for b in [main_bond, *list(support_bonds or ())] if b}
+        if target_bonds and len(negs) < count:
+            filler_pool = []
+            for r in self._all_roles:
+                if r in used:
+                    continue
+                rtypes = set(eng.get_character_role_types(r) or ())
+                if "辅助" in rtypes or "生存" in rtypes:
+                    continue
+                rbonds = set(eng.get_character_bonds(r) or ())
+                if rbonds & target_bonds:
+                    filler_pool.append(r)
+            rng.shuffle(filler_pool)
+            for cand in filler_pool[:2]:
+                if len(negs) >= count:
+                    break
+                negs.append(cand)
+                filler_negs.add(cand)
+                used.add(cand)
 
         # 2. 抽 1~2 个同费段非攻略角色（迫使模型学会按羁绊/职责区分，而非只看费用）
         pos_costs = {int(eng._char_costs.get(r, 1) or 1) for r in pos_roles}
@@ -176,7 +205,7 @@ class LineupDatasetBuilder:
             negs.append(cand)
             used.add(cand)
 
-        return negs, trap_negs
+        return negs, trap_negs, filler_negs
 
     def _build_split(
         self,
@@ -184,12 +213,16 @@ class LineupDatasetBuilder:
         extractor: LineupFeatureExtractor,
         rng: random.Random,
         prefix: str,
-    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, List[RankingGroup]]:
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, List[RankingGroup]]:
         X_rows: List[np.ndarray] = []
         y_rows: List[float] = []
         w_rows: List[float] = []
+        rel_rows: List[float] = []
         groups: List[RankingGroup] = []
         eng = self.policy_engine
+        idx_triggers_bp = FEATURE_NAMES.index("triggers_new_breakpoint")
+        idx_is_func_sup = FEATURE_NAMES.index("is_functional_support_or_sustain")
+        idx_is_filler = FEATURE_NAMES.index("is_redundant_bond_filler")
 
         for g_idx, rec in enumerate(guides):
             all_final = set(
@@ -199,6 +232,19 @@ class LineupDatasetBuilder:
             )
             carries_set = {eng.resolve_role_name(r) or r for r in rec.main_carries if r}
             g_weight = max(0.5, min(6.0, float(rec.quality_weight or 1.0)))
+
+            # 单主 C 锁定上下文：完全从本套攻略的 carry_roles / final_stage 派生（零泄露、零账号特征）
+            # 保持攻略声明的主 C 优先级顺序（不排序），与运行时锁定逻辑一致
+            ordered_carries = list(dict.fromkeys(
+                (eng.resolve_role_name(r) or r) for r in (rec.main_carries or ()) if r
+            ))
+            locked_primary = LineupCommitmentManager.select_primary_carry(
+                ordered_carries,
+                sorted(all_final),
+                is_carry_role=lambda n: "主c" in (eng.get_character_role_types(n) or ()),
+                role_position=lambda n: eng.get_role_position_type(n),
+            )
+            lock_core_roles = sorted(set(ordered_carries) | set(all_final))
 
             for plane in (1, 2, 3):
                 stage_roles_raw = rec.get_stage_roles(plane)
@@ -281,15 +327,32 @@ class LineupDatasetBuilder:
 
                     exclude_for_neg = set(stage_roles) | all_final
                     missing_types = eng.get_missing_lineup_role_types(board_roles + bench_roles)
-                    neg_roles, trap_neg_set = self._sample_hard_negatives(
+                    neg_roles, trap_neg_set, filler_neg_set = self._sample_hard_negatives(
                         rng,
                         exclude_set=exclude_for_neg,
                         pos_roles=pos_roles,
                         missing_role_types=missing_types,
                         count=self.negatives_per_group,
+                        main_bond=str(rec.main_bond or ""),
+                        support_bonds=sup_bonds_list,
                     )
                     if not neg_roles:
                         continue
+
+                    # 混合冷启动样本（约 1/4~1/2），让模型在「尚未锁定攻略」时同样稳健
+                    if self.samples_per_stage >= 4:
+                        use_lock_context = (s_idx % 4) != 3
+                    else:
+                        use_lock_context = (s_idx % 2) == 0
+                    lock_context: Optional[Dict[str, Any]] = None
+                    if use_lock_context:
+                        lock_context = {
+                            "primary_carry": locked_primary,
+                            "final_roles": sorted(all_final),
+                            "stage_roles": list(stage_roles),
+                            "main_bond": str(rec.main_bond or ""),
+                            "core_roles": lock_core_roles,
+                        }
 
                     candidates = list(pos_roles) + list(neg_roles)
                     feats = extractor.extract_batch(
@@ -306,6 +369,7 @@ class LineupDatasetBuilder:
                         environment=env_ctx,
                         strategies=strat_ctx,
                         items=item_ctx,
+                        lock_context=lock_context,
                     )
 
                     base_idx = len(X_rows)
@@ -314,19 +378,46 @@ class LineupDatasetBuilder:
                     trap_indices: List[int] = []
                     for ci, cname in enumerate(candidates):
                         row_idx = base_idx + ci
-                        X_rows.append(feats[ci])
+                        f_vec = feats[ci]
+                        X_rows.append(f_vec)
+                        is_func_sup = float(f_vec[idx_is_func_sup]) > 0.5
+                        triggers_bp = float(f_vec[idx_triggers_bp]) > 0.5
+                        is_red_filler = float(f_vec[idx_is_filler]) > 0.5
                         if ci < len(pos_roles):
                             y_rows.append(1.0)
-                            carry_mult = 1.25 if cname in carries_set else 1.0
-                            w_rows.append(g_weight * carry_mult)
+                            if cname == locked_primary:
+                                rel_val = 3.6
+                                mult = 1.40
+                            elif is_func_sup and cname in all_final:
+                                rel_val = 3.0
+                                mult = 1.30
+                            elif triggers_bp and cname in all_final:
+                                rel_val = 2.3
+                                mult = 1.15
+                            elif cname in carries_set:
+                                rel_val = 2.5
+                                mult = 1.25
+                            else:
+                                rel_val = 1.5
+                                mult = 1.0
+                            rel_rows.append(rel_val)
+                            w_rows.append(g_weight * mult)
                             pos_indices.append(row_idx)
                         else:
                             y_rows.append(0.0)
-                            trap_mult = 1.35 if cname in trap_neg_set else 1.0
-                            w_rows.append(g_weight * trap_mult)
-                            neg_indices.append(row_idx)
                             if cname in trap_neg_set:
+                                rel_val = -2.0
+                                mult = 1.50
                                 trap_indices.append(row_idx)
+                            elif cname in filler_neg_set or is_red_filler:
+                                rel_val = -0.35
+                                mult = 1.40
+                            else:
+                                rel_val = 0.0
+                                mult = 1.0
+                            rel_rows.append(rel_val)
+                            w_rows.append(g_weight * mult)
+                            neg_indices.append(row_idx)
 
                     groups.append(
                         RankingGroup(
@@ -343,12 +434,13 @@ class LineupDatasetBuilder:
         if not X_rows:
             empty_x = np.zeros((0, len(FEATURE_NAMES)), dtype=np.float32)
             empty_1d = np.zeros((0,), dtype=np.float32)
-            return empty_x, empty_1d, empty_1d, []
+            return empty_x, empty_1d, empty_1d, empty_1d, []
 
         return (
             np.vstack(X_rows).astype(np.float32, copy=False),
             np.array(y_rows, dtype=np.float32),
             np.array(w_rows, dtype=np.float32),
+            np.array(rel_rows, dtype=np.float32),
             groups,
         )
 
@@ -376,8 +468,8 @@ class LineupDatasetBuilder:
         rng_train = random.Random(self.seed)
         rng_val = random.Random(self.seed + 997)
 
-        X_tr, y_tr, w_tr, g_tr = self._build_split(train_guides, train_ext, rng_train, "tr")
-        X_va, y_va, w_va, g_va = self._build_split(val_guides, val_ext, rng_val, "va")
+        X_tr, y_tr, w_tr, rel_tr, g_tr = self._build_split(train_guides, train_ext, rng_train, "tr")
+        X_va, y_va, w_va, rel_va, g_va = self._build_split(val_guides, val_ext, rng_val, "va")
 
         return LineupRankingDataset(
             feature_names=FEATURE_NAMES,
@@ -391,6 +483,8 @@ class LineupDatasetBuilder:
             groups_val=g_va,
             train_guide_ids=[g.post_id for g in train_guides],
             val_guide_ids=[g.post_id for g in val_guides],
+            rel_train=rel_tr,
+            rel_val=rel_va,
         )
 
 

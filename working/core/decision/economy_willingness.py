@@ -125,9 +125,9 @@ def classify_hp_tier(hp: Optional[int], policy: Optional[Dict[str, Any]] = None)
         return "healthy"
     pol = policy if isinstance(policy, dict) else _get_economy_policy()
     tiers = pol.get("hp_tiers") if isinstance(pol.get("hp_tiers"), dict) else {}
-    healthy_min = int(tiers.get("healthy_min", 50))
-    warning_min = int(tiers.get("warning_min", 30))
-    critical_max = int(tiers.get("critical_max", 15))
+    healthy_min = int(tiers.get("healthy_min", 60))
+    warning_min = int(tiers.get("warning_min", 40))
+    critical_max = int(tiers.get("critical_max", 20))
     if hp_val <= critical_max:
         return "critical"
     if hp_val < warning_min:
@@ -145,7 +145,7 @@ def resolve_effective_min_gold(
     stage_schedule: Optional[Dict[str, Any]] = None,
     policy: Optional[Dict[str, Any]] = None,
 ) -> int:
-    """解析动态保底金币门槛：濒死 (hp<=15) 或终局 (3-7) 清零为 0G，危险血量最多保 10G。"""
+    """解析动态保底金币门槛：濒死 (hp<=20) 或终局 (3-7) 清零为 0G，危险档压低至 <=5G，警觉档压低高额覆盖上限。"""
     pol = policy if isinstance(policy, dict) else _get_economy_policy()
     stage_info = parse_stage_progress(stage, stage_schedule, policy=pol)
     hp_tier = classify_hp_tier(hp, policy=pol)
@@ -155,8 +155,13 @@ def resolve_effective_min_gold(
 
     default_floor = int(pol.get("default_min_spend_gold", _DEFAULT_MIN_SPEND_GOLD))
     base_floor = int(min_gold_override) if min_gold_override is not None else default_floor
+    hp_cfg = pol.get("hp_tiers") if isinstance(pol.get("hp_tiers"), dict) else {}
     if hp_tier == "danger":
-        return max(0, min(base_floor, default_floor))
+        danger_cap = int(hp_cfg.get("danger_min_spend_gold", 5))
+        return max(0, min(base_floor, danger_cap))
+    if hp_tier == "warning":
+        warn_cap = int(hp_cfg.get("warning_max_spend_floor", 20))
+        return max(0, min(base_floor, warn_cap))
     return max(0, base_floor)
 
 
@@ -265,8 +270,8 @@ def get_spend_willingness(
             # 满息溢出余钱：强驱动升级吃高费卡概率
             w_exp_base = 0.95
         else:
-            # 尚未满息或买了会跌破满息线：健康血量下温和压低，优先滚满 50G 利息
-            w_exp_base = w_gold * (0.65 if hp_tier == "healthy" else 0.75)
+            # 尚未满息或买了会跌破满息线：健康血量优先滚满 50G 利息，警觉/危险血量放宽升人口节奏提战力
+            w_exp_base = w_gold * (0.65 if hp_tier == "healthy" else 0.85)
 
         m_plane_exp = _lookup_plane_multiplier(stage_info, "exp", pol)
         m_pop_exp = _lookup_pop_multiplier(max_pop, "exp", pol)
@@ -284,6 +289,11 @@ def get_spend_willingness(
     # 3. 付费刷新通道 (intent == "roll")
     m_plane_roll = _lookup_plane_multiplier(stage_info, "roll", pol)
     m_pop_roll = _lookup_pop_multiplier(max_pop, "roll", pol)
+    # 低血量时解除/放宽低人口(pop<=7)的 0.45 刷店抑制，避免在 25~45 HP 还死守金币暴毙
+    if hp_tier in ("danger", "critical"):
+        m_pop_roll = max(m_pop_roll, 1.0)
+    elif hp_tier == "warning":
+        m_pop_roll = max(m_pop_roll, 0.72)
     roll_mult_map = hp_cfg.get("roll_mult") if isinstance(hp_cfg.get("roll_mult"), dict) else {}
     roll_add_map = hp_cfg.get("roll_add") if isinstance(hp_cfg.get("roll_add"), dict) else {}
     m_hp_roll = float(roll_mult_map.get(hp_tier, 1.0))

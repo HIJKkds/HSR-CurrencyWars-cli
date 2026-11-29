@@ -16,6 +16,10 @@ core/state_machine/nodes/protagonist_node.py - 主角光环选择独立状态节
    - 若靠光环权重高胜出（或仅命中未上场的目标阵容角色），在当前场上全部已拥有 slot_front 角色中
      （含主角位现有角色，排除星神★阿哈等特殊实体）按 calculate_role_score 排序拖动第 2 高者（仅 1 人时兜底第 1 高）；
    - 先完成光环刷新 -> 若最上方主角位 slot_front 还不是目标角色则拖拽就位 -> 点选目标光环 slot_shop 再点 btn_battle 确认。
+4. 核心阵容守卫（绝不把主角光环浪费给无关凑数角色）：
+   - 收集本局核心阵容角色集（锁定主 C + 官方攻略目标角色 + 主羁绊成员 + 心愿单角色）；
+   - 光环适配命中只认核心阵容角色，仅命中凑数角色时显著降权且不触发满意止刷；
+   - 光环授予人选严格限定在场上核心阵容候选内，仅当场上 0 名核心角色时才回退全场。
 """
 from __future__ import annotations
 
@@ -204,6 +208,143 @@ class ProtagonistSelectStateNode(BaseStateNode):
             pass
         return roles
 
+    def _get_bond_member_roles(self, bond_name: str) -> Set[str]:
+        """收集指定羁绊的全部成员角色（引擎 API 优先，回退角色-羁绊反查表）。"""
+        members: Set[str] = set()
+        bond = str(bond_name or "").strip()
+        pe = self.policy_engine
+        if not bond or pe is None:
+            return members
+        getter = getattr(pe, "get_bond_characters", None)
+        if callable(getter):
+            try:
+                for r in getter(bond) or ():
+                    rn = self._resolve_role_name(r)
+                    if rn:
+                        members.add(rn)
+            except Exception:
+                pass
+        if members:
+            return members
+        char_bonds = getattr(pe, "_char_bonds", None)
+        if isinstance(char_bonds, dict):
+            for role, bonds in char_bonds.items():
+                try:
+                    if bond in (bonds or ()):
+                        rn = self._resolve_role_name(role)
+                        if rn:
+                            members.add(rn)
+                except Exception:
+                    continue
+        return members
+
+    def _get_core_lineup_roles(self) -> Set[str]:
+        """收集「本局核心阵容」角色集，供主角光环授予守卫使用。
+
+        数据来源并集（鸭子类型协同：优先消费引擎侧新 API，缺失时平滑回退）：
+        1. engine.get_core_lineup_roles()（Worker 3 新增）；
+        2. 唯一锁定主 C：engine.get_locked_primary_carry() / active_guide_summary 锁定主 C；
+        3. 主羁绊 main_bond 全部成员；
+        4. active_guide_summary 的 final_roles / stage_roles / carry_roles；
+        5. wishlist_roles / target_roles / core_carry_roles。
+
+        仅当「主羁绊 + 官方攻略 + 引擎核心阵容 + 锁定主 C」全部为空时返回空集，
+        表示本局尚未确立阵容，不做过度限制。
+        """
+        empty: Set[str] = set()
+        pe = self.policy_engine
+        if pe is None:
+            return empty
+        guide = getattr(pe, "active_guide_summary", None)
+        guide_dict: Dict[str, Any] = guide if isinstance(guide, dict) else {}
+
+        locked_carry = self._resolve_locked_primary_carry()
+        main_bond = str(getattr(pe, "main_bond", "") or "").strip()
+        bond_members = self._get_bond_member_roles(main_bond) if main_bond else set()
+        wish_roles: Set[str] = set()
+        for attr in ("wishlist_roles", "target_roles", "core_carry_roles"):
+            for r in getattr(pe, attr, None) or ():
+                rn = self._resolve_role_name(r)
+                if rn:
+                    wish_roles.add(rn)
+        guide_roles: Set[str] = set()
+        for key in ("final_roles", "stage_roles", "carry_roles"):
+            for r in guide_dict.get(key) or ():
+                rn = self._resolve_role_name(r)
+                if rn:
+                    guide_roles.add(rn)
+
+        # 引擎侧权威核心阵容（Worker 3 新增 API，兼容 lineup_commitment 提供的同一语义）
+        engine_roles: Set[str] = set()
+        core_getter = getattr(pe, "get_core_lineup_roles", None)
+        if callable(core_getter):
+            try:
+                for r in core_getter() or ():
+                    rn = self._resolve_role_name(r)
+                    if rn:
+                        engine_roles.add(rn)
+            except Exception:
+                pass
+        commitment = getattr(pe, "lineup_commitment", None)
+        if commitment is not None and hasattr(commitment, "get_core_lineup_roles"):
+            try:
+                core_roles_raw = commitment.get_core_lineup_roles(bond_members, wish_roles)
+            except TypeError:
+                try:
+                    core_roles_raw = commitment.get_core_lineup_roles()
+                except Exception:
+                    core_roles_raw = ()
+            except Exception:
+                core_roles_raw = ()
+            for r in core_roles_raw or ():
+                rn = self._resolve_role_name(r)
+                if rn:
+                    engine_roles.add(rn)
+
+        has_lineup_basis = bool(
+            locked_carry or main_bond or guide_roles or wish_roles or engine_roles
+        )
+        if not has_lineup_basis:
+            # 主羁绊与官方攻略均未确定时不做过度限制，保持既有兜底语义
+            return empty
+        roles: Set[str] = set(engine_roles) | bond_members | wish_roles | guide_roles
+        if locked_carry:
+            roles.add(locked_carry)
+        return roles
+
+    def _resolve_locked_primary_carry(self) -> str:
+        """解析本局唯一锁定主 C（引擎 API -> lineup_commitment -> active_guide_summary）。"""
+        pe = self.policy_engine
+        if pe is None:
+            return ""
+        candidates = [""]
+        carry_getter = getattr(pe, "get_locked_primary_carry", None)
+        if callable(carry_getter):
+            try:
+                candidates.append(str(carry_getter() or ""))
+            except Exception:
+                pass
+        commitment = getattr(pe, "lineup_commitment", None)
+        if commitment is not None and hasattr(commitment, "get_locked_primary_carry"):
+            try:
+                candidates.append(str(commitment.get_locked_primary_carry() or ""))
+            except Exception:
+                pass
+        guide = getattr(pe, "active_guide_summary", None)
+        if isinstance(guide, dict):
+            for key in ("locked_primary_carry", "primary_carry", "main_carry"):
+                raw = guide.get(key)
+                if isinstance(raw, str):
+                    candidates.append(raw)
+        for raw in candidates:
+            clean = str(raw or "").strip()
+            if not clean:
+                continue
+            rn = self._resolve_role_name(clean)
+            if rn:
+                return rn
+        return ""
+
     def _pair_refresh_buttons(
         self,
         shop_cards: List[Dict[str, Any]],
@@ -318,8 +459,14 @@ class ProtagonistSelectStateNode(BaseStateNode):
         main_carry_role: str = "",
         current_gold: Optional[int] = None,
         current_hp: Optional[int] = None,
+        core_lineup_roles: Optional[Set[str]] = None,
     ) -> Dict[str, Any]:
-        """识别单张光环卡 OCR，查库并接入 MatchRuleBus 评估角色适配命中、约束防呆与光环权重"""
+        """识别单张光环卡 OCR，查库并接入 MatchRuleBus 评估角色适配命中、约束防呆与光环权重。
+
+        核心阵容守卫（需求：主角光环绝不授予与本局主要阵容无关的凑数角色）：
+        - 适配命中只认「场上合规 ∩ core_lineup_roles」；
+        - 仅命中凑数角色时显著降权且不触发 satisfactory（绝不因此停止刷新）。
+        """
         raw_text = _get_card_ocr_text(card, ctx)
         matched_entry: Optional[Dict[str, Any]] = None
         match_score = 0.0
@@ -419,6 +566,14 @@ class ProtagonistSelectStateNode(BaseStateNode):
         matched_field_roles = [r for r in suitable_roles if r in field_roles_set and r in legal_field_roles]
         matched_target_roles = [r for r in suitable_roles if r in target_roles_set]
 
+        # 核心阵容守卫：适配命中严格限定在本局核心阵容内，命中的无关凑数角色单独记档
+        core_roles: Set[str] = {str(r).strip() for r in (core_lineup_roles or ()) if str(r).strip()}
+        matched_filler_roles: List[str] = []
+        if core_roles:
+            matched_filler_roles = [r for r in matched_field_roles if r not in core_roles]
+            matched_field_roles = [r for r in matched_field_roles if r in core_roles]
+        filler_only = bool(matched_filler_roles) and not matched_field_roles
+
         # 羁绊辅助加分（用于区分同梯度非角色命中光环）
         bond_bonus = 0.0
         main_bond = getattr(self.policy_engine, "main_bond", None) if self.policy_engine else None
@@ -447,13 +602,15 @@ class ProtagonistSelectStateNode(BaseStateNode):
             except Exception:
                 model_halo_bonus = 0.0
 
-        eff_weight = base_weight + bond_bonus + rule_score_delta + model_halo_bonus
+        # 仅命中无关凑数角色时明显降权（-30），鼓励经济允许时刷出适配本局主阵容/主 C 的光环
+        filler_only_penalty = -30.0 if filler_only else 0.0
+        eff_weight = base_weight + bond_bonus + rule_score_delta + model_halo_bonus + filler_only_penalty
         satisfactory = (
             not rule_blocked
             and (
                 bool(matched_field_roles)
-                or (base_weight >= self.satisfactory_weight)
-                or (model_halo_bonus >= 22.0 and eff_weight >= self.satisfactory_weight * 0.85)
+                or (not filler_only and base_weight >= self.satisfactory_weight)
+                or (not filler_only and model_halo_bonus >= 22.0 and eff_weight >= self.satisfactory_weight * 0.85)
             )
         )
 
@@ -474,7 +631,10 @@ class ProtagonistSelectStateNode(BaseStateNode):
             "base_weight": base_weight,
             "effective_weight": eff_weight,
             "matched_field_roles": matched_field_roles,
+            "matched_filler_roles": matched_filler_roles,
             "matched_target_roles": matched_target_roles,
+            "core_lineup_roles": sorted(core_roles),
+            "filler_only_penalty": filler_only_penalty,
             "best_matched_field_role": best_matched_field_role,
             "best_matched_field_role_score": best_matched_field_role_score,
             "satisfactory": satisfactory,
@@ -583,6 +743,19 @@ class ProtagonistSelectStateNode(BaseStateNode):
         candidate_units = eligible_field_units if eligible_field_units else field_units
         field_roles_set = {u["role_name"] for u in candidate_units}
         target_roles_set = {r for r in self._get_target_lineup_roles() if r not in already_haloed_roles}
+
+        # 核心阵容守卫：光环授予人选严格限定在本局核心阵容角色内（0 名核心角色时回退全场）
+        core_lineup_roles = self._get_core_lineup_roles()
+        eligible_core_units = [u for u in candidate_units if u["role_name"] in core_lineup_roles]
+        selection_pool = eligible_core_units if eligible_core_units else candidate_units
+        core_restricted = bool(eligible_core_units) and bool(core_lineup_roles)
+        if core_lineup_roles:
+            logger.info(
+                "主角光环核心阵容守卫：核心阵容=%s，合规核心候选=%s，候选池=%s",
+                sorted(core_lineup_roles),
+                [u["role_name"] for u in eligible_core_units],
+                [u["role_name"] for u in selection_pool],
+            )
         main_carry_role = ""
         if field_units:
             main_carry_role = max(field_units, key=lambda u: (u["score"], -u["center"][0]))["role_name"]
@@ -601,6 +774,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
                 main_carry_role=main_carry_role,
                 current_gold=current_gold_for_eval,
                 current_hp=current_hp_for_eval,
+                core_lineup_roles=core_lineup_roles,
             )
             for card in shop_cards
         ]
@@ -713,7 +887,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
             )
             desired_role_name = winner_eval["best_matched_field_role"]
             # 若目标角色已在主角位优先绑定主角位条目，否则取非主角位条目执行拖拽
-            same_role_units = [u for u in candidate_units if u["role_name"] == desired_role_name]
+            same_role_units = [u for u in selection_pool if u["role_name"] == desired_role_name]
             target_role_entry = next((u for u in same_role_units if u["is_protagonist_slot"]), None) or (
                 same_role_units[0] if same_role_units else None
             )
@@ -732,7 +906,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
             if all_roles_already_haloed:
                 # 极端兜底：场上全部角色均已持有光环，选择最低权重角色避免覆盖主 C 光环
                 unique_all: Dict[str, Dict[str, Any]] = {}
-                for u in candidate_units:
+                for u in selection_pool:
                     rn = u["role_name"]
                     if rn not in unique_all or u["is_protagonist_slot"]:
                         unique_all[rn] = u
@@ -751,10 +925,16 @@ class ProtagonistSelectStateNode(BaseStateNode):
                     or (legal_units and len(legal_units) < len(candidate_units))
                     or any(d > 0.0 for d in role_deltas.values())
                 )
-                if has_rule_constraint and legal_units:
-                    # 存在规则约束（避开主 C / 优先低权重 / 优先主 C / 限定角色或费用）：在全部合法角色中择优选择
+                # 核心阵容守卫优先：规则约束只在核心候选池内生效，绝不把光环让给无关凑数角色；
+                # 仅当核心候选全部被规则禁止（如避开主 C / 费用限制）时，才回退到规则允许的普通角色池，
+                # 绝不为了凑核心阵容而违反规则总线。
+                pool_names = {u["role_name"] for u in selection_pool}
+                legal_pool_units = [u for u in legal_units if u["role_name"] in pool_names]
+                constraint_units = legal_pool_units or legal_units
+                if has_rule_constraint and constraint_units:
+                    # 存在规则约束（避开主 C / 优先低权重 / 优先主 C / 限定角色或费用）：在候选池合法角色中择优选择
                     unique_legal: Dict[str, Dict[str, Any]] = {}
-                    for u in legal_units:
+                    for u in constraint_units:
                         rn = u["role_name"]
                         if rn not in unique_legal or u["is_protagonist_slot"]:
                             unique_legal[rn] = u
@@ -779,7 +959,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
                             ),
                         )
                 else:
-                    target_role_entry = self._choose_second_highest_field_role(candidate_units)
+                    target_role_entry = self._choose_second_highest_field_role(selection_pool)
 
         # 5. 若最上方主角位 slot_front 还不是目标主角角色，则先拖拽目标角色至主角位，下帧确认就位
         if (
@@ -830,6 +1010,9 @@ class ProtagonistSelectStateNode(BaseStateNode):
                 "selected_role": chosen_role,
                 "mode": selection_mode,
                 "weight": winner_eval["base_weight"],
+                "core_restricted": core_restricted,
+                "core_lineup_roles": sorted(core_lineup_roles),
+                "matched_filler_roles": list(winner_eval.get("matched_filler_roles") or ()),
             },
             ctx,
         )
@@ -838,7 +1021,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
             action_type="protagonist_selected",
             message=(
                 f"已选定主角光环【{winner_eval['title']}】"
-                f"(模式={selection_mode}, 主角={chosen_role or '当前主角位'}) 并确认"
+                f"(模式={selection_mode}, 主角={chosen_role or '当前主角位'}, 核心阵容限定={core_restricted}) 并确认"
             ),
         )
 

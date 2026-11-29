@@ -66,8 +66,8 @@ def _make_synthetic_guide(
 
 
 class TestLineupFeatureExtractor:
-    def test_feature_vector_is_strictly_30d_float32_finite(self, policy_engine, sample_roles):
-        assert len(FEATURE_NAMES) == 30
+    def test_feature_vector_is_strictly_40d_float32_finite(self, policy_engine, sample_roles):
+        assert len(FEATURE_NAMES) == 40
         guide = _make_synthetic_guide("g1", sample_roles)
         ext = LineupFeatureExtractor(policy_engine=policy_engine, guide_records=[guide])
 
@@ -81,19 +81,19 @@ class TestLineupFeatureExtractor:
             max_pop=6,
         )
         assert isinstance(vec, np.ndarray)
-        assert vec.shape == (30,)
+        assert vec.shape == (40,)
         assert vec.dtype == np.float32
         assert np.all(np.isfinite(vec))
 
         # Batch extraction and empty batch
         mat = ext.extract_batch(sample_roles[:2], [], sample_roles[2:5], stage_plane=1)
-        assert mat.shape == (3, 30) and mat.dtype == np.float32 and np.all(np.isfinite(mat))
+        assert mat.shape == (3, 40) and mat.dtype == np.float32 and np.all(np.isfinite(mat))
         empty_mat = ext.extract_batch([], [], [])
-        assert empty_mat.shape == (0, 30) and empty_mat.dtype == np.float32
+        assert empty_mat.shape == (0, 40) and empty_mat.dtype == np.float32
 
         # Boundary unknown/empty candidate
         unk = ext.extract_candidate_features([], [], "未知角色XYZ", gold=0, current_pop=0, max_pop=0)
-        assert unk.shape == (30,) and unk.dtype == np.float32 and np.all(np.isfinite(unk))
+        assert unk.shape == (40,) and unk.dtype == np.float32 and np.all(np.isfinite(unk))
 
     def test_feature_extractor_is_strictly_account_profile_agnostic(self, policy_engine, sample_roles):
         src = inspect.getsource(fe_mod)
@@ -204,8 +204,8 @@ class TestLineupDatasetBuilder:
         assert set(ds.train_guide_ids).isdisjoint(set(ds.val_guide_ids))
         assert len(ds.train_guide_ids) == 2 and len(ds.val_guide_ids) == 1
 
-        assert ds.X_train.ndim == 2 and ds.X_train.shape[1] == 30 and ds.X_train.dtype == np.float32
-        assert ds.X_val.ndim == 2 and ds.X_val.shape[1] == 30 and ds.X_val.dtype == np.float32
+        assert ds.X_train.ndim == 2 and ds.X_train.shape[1] == 40 and ds.X_train.dtype == np.float32
+        assert ds.X_val.ndim == 2 and ds.X_val.shape[1] == 40 and ds.X_val.dtype == np.float32
         assert np.all(np.isfinite(ds.X_train)) and np.all(np.isfinite(ds.X_val))
         assert len(ds.groups_train) > 0 and len(ds.groups_val) > 0
 

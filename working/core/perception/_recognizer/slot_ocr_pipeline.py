@@ -52,13 +52,14 @@ def _clean_numeric_tokens(text: str, *, allow_single_alpha: bool = False) -> str
     )
 
 
-def _is_single_line_flat_box(box: Sequence[float]) -> bool:
-    """判定检测框是否为单行扁平文本栏（适合 Det-skip），高耸多行面板需走 DBNet"""
+def _is_single_line_flat_box(box: Sequence[float], frame_h: Optional[int] = None) -> bool:
+    """判定检测框是否为单行扁平文本栏（适合 Det-skip），高耸多行面板需走 DBNet（按分辨率高度自适应缩放）"""
     if not box or len(box) < 4:
         return True
     bw = max(1.0, float(box[2]) - float(box[0]))
     bh = max(1.0, float(box[3]) - float(box[1]))
-    return bh <= 64.0 and (bh / bw) < 0.35
+    scale = max(1.0, float(frame_h) / 1080.0) if frame_h and frame_h > 0 else 1.0
+    return bh <= (64.0 * scale) and (bh / bw) < 0.35
 
 
 def _crop_sub_box(box: Sequence[float], rx1: float, ry1: float, rx2: float, ry2: float) -> List[int]:
@@ -365,9 +366,10 @@ class SlotOcrPipeline:
                 memo = cls._ensure_ocr_memo_locked(owner)
                 for idx_d, det in enumerate(detections):
                     cname_d = det["class_name"]
+                    frame_h_batch = int(frame.shape[0]) if hasattr(frame, "shape") and len(frame.shape) >= 2 else 1080
                     is_batch_target = (
                         cname_d in ("num_gold", "num_hp", "num_pop", "btn_battle", "num_stage")
-                        or (cname_d == "slot_special_shop" and _is_single_line_flat_box(det["box"]))
+                        or (cname_d == "slot_special_shop" and _is_single_line_flat_box(det["box"], frame_h=frame_h_batch))
                     )
                     if is_batch_target:
                         eff_box = _select_hud_single_line_box(cname_d, det["box"])
@@ -617,7 +619,7 @@ class SlotOcrPipeline:
                 if is_tiny_prep_avatar:
                     partner_text, partner_score = "", 0.0
                 else:
-                    use_det_skip = det_skip if _is_single_line_flat_box(pb) else False
+                    use_det_skip = det_skip if _is_single_line_flat_box(pb, frame_h=fh_frame) else False
                     partner_text, partner_score = cls.ocr_roi_cached(
                         owner, frame, pb, mode="text", det_skip_override=use_det_skip
                     )
@@ -642,11 +644,30 @@ class SlotOcrPipeline:
                 sb = det["box"]
                 sbw = max(1.0, float(sb[2]) - float(sb[0])) if len(sb) >= 4 else 0.0
                 sbh = max(1.0, float(sb[3]) - float(sb[1])) if len(sb) >= 4 else 0.0
+                sp_scale = max(1.0, float(fh_frame) / 1080.0) if fh_frame > 0 else 1.0
                 # 备战界面偶发的小图标误检框（无弹窗卡片）跳过 DBNet，避免白耗 200ms CPU
-                if has_prep_board_hud and shop_det_count < 2 and max(sbw, sbh) < 95.0:
+                tiny_sp_limit = 95.0 * sp_scale
+                sp_cx = (float(sb[0]) + float(sb[2])) * 0.5 if len(sb) >= 4 else 0.0
+                sp_cy = (float(sb[1]) + float(sb[3])) * 0.5 if len(sb) >= 4 else 0.0
+                # 备战画面左上角常驻「开拓力」HUD 徽章：框再小也必须读出数值（主动开店的读数闭环）
+                sp_in_prep_hud = bool(
+                    fw_frame > 0 and fh_frame > 0 and sp_cx < fw_frame * 0.35 and sp_cy < fh_frame * 0.45
+                )
+                # 正常开拓力徽章尺寸下限（1080p 基准 24px），更小的才算画面其它位置的极端噪声误检框
+                sp_normal_badge_size = 24.0 * sp_scale
+                is_extreme_tiny_sp = max(sbw, sbh) < sp_normal_badge_size
+                is_flat_sp = _is_single_line_flat_box(sb, frame_h=fh_frame)
+                if (
+                    has_prep_board_hud
+                    and shop_det_count < 2
+                    and max(sbw, sbh) < tiny_sp_limit
+                    and is_extreme_tiny_sp
+                    and not sp_in_prep_hud
+                ):
                     sp_text, sp_score = "", 0.0
                 else:
-                    is_flat_sp = _is_single_line_flat_box(sb)
+                    # HUD 徽章 / 扁平单行栏优先走轻量 Det-skip（复用批量缓存，避免逐帧 DBNet）
+                    prefer_light_det_skip = bool(det_skip and (sp_in_prep_hud or is_flat_sp))
                     sp_text, sp_score = (
                         text_roi_pairs[idx_d]
                         if idx_d in text_roi_pairs
@@ -655,10 +676,11 @@ class SlotOcrPipeline:
                             frame,
                             sb,
                             mode="text",
-                            det_skip_override=(det_skip if is_flat_sp else False),
+                            det_skip_override=(det_skip if prefer_light_det_skip else False),
                         )
                     )
-                    if not str(sp_text or "").strip() and is_flat_sp and idx_d in text_roi_pairs:
+                    if not str(sp_text or "").strip() and prefer_light_det_skip:
+                        # Det-skip 未读出任何文本时回退一次 DBNet（仅裁切后的徽章小 ROI，代价可控）
                         sp_text, sp_score = cls.ocr_roi_cached(
                             owner,
                             frame,
@@ -691,6 +713,58 @@ class SlotOcrPipeline:
                     "score": sp_score,
                     "value": sp_val,
                 })
+
+        # 上半屏低相似度/空占位弹窗卡（且无常规商店 btn_refresh）时，补充一次带缓存的顶部居中弹窗标题栏 OCR，
+        # 精准捕获【开拓商店】/【奇兽花园】/【梦境交织】等覆盖住 slot_special_shop HUD 的弹窗标题（常规战斗帧 0ms 零触发）
+        if fh_frame > 0 and fw_frame > 0 and not any(d.get("class_name") == "btn_refresh" for d in detections):
+            has_upper_modal_shop = False
+            for d in detections:
+                if d.get("class_name") != "slot_shop":
+                    continue
+                b = d.get("box")
+                if not isinstance(b, (list, tuple)) or len(b) < 4:
+                    continue
+                cy_s = (float(b[1]) + float(b[3])) * 0.5
+                sim_s = float(d.get("similarity", 0.0) or 0.0)
+                if cy_s < fh_frame * 0.58 and (bool(d.get("is_empty", False)) or sim_s < 0.70):
+                    has_upper_modal_shop = True
+                    break
+            if has_upper_modal_shop:
+                title_roi = [
+                    int(round(fw_frame * 0.34)),
+                    int(round(fh_frame * 0.05)),
+                    int(round(fw_frame * 0.68)),
+                    int(round(fh_frame * 0.14)),
+                ]
+                mt_text, mt_score = cls.ocr_roi_cached(
+                    owner, frame, title_roi, mode="text", det_skip_override=False
+                )
+                clean_mt = str(mt_text or "").strip()
+                if clean_mt and mt_score >= 0.45:
+                    extra_updates["modal_title_text"] = clean_mt
+                    prev_hdr = str(extra_updates.get("_special_header_ocr") or "").strip()
+                    extra_updates["_special_header_ocr"] = (f"{prev_hdr} {clean_mt}").strip()
+                    ocr_results.append({
+                        "class_name": "modal_title",
+                        "box": title_roi,
+                        "text": clean_mt,
+                        "score": mt_score,
+                    })
+                    # 若命中【开拓商店/列车商店】且尚未读出开拓力，顺手读弹窗左上角开拓力数值栏
+                    if any(k in clean_mt for k in ("开拓商店", "列车商店", "星穹列车")) and "trailblaze_power" not in extra_updates:
+                        pow_roi = [
+                            int(round(fw_frame * 0.22)),
+                            int(round(fh_frame * 0.09)),
+                            int(round(fw_frame * 0.36)),
+                            int(round(fh_frame * 0.15)),
+                        ]
+                        pt_text, _pt_score = cls.ocr_roi_cached(
+                            owner, frame, pow_roi, mode="text", det_skip_override=True
+                        )
+                        p_clean = _clean_numeric_tokens(str(pt_text or "")) if clean_conf else str(pt_text or "")
+                        p_nums = _RE_DIGITS.findall(p_clean)
+                        if p_nums:
+                            extra_updates["trailblaze_power"] = int(p_nums[0])
 
         return ocr_results, extra_updates
 

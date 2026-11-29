@@ -74,6 +74,124 @@ def fuzzy_match_score(keyword: str, text: str) -> float:
     return best
 
 
+# 左侧常驻「羁绊栏」占比上限：该列内的 OCR token 永远不属于任何弹窗卡片内部文本
+_LEFT_PANEL_MAX_X_RATIO = 0.30
+# 卡内文本允许的最长字符数（超出说明卡片裁切框吃进了背景栏文字）
+_MAX_CARD_TEXT_CHARS = 64
+
+
+def _get_frame_shape(ctx: Any) -> Tuple[int, int]:
+    frame = getattr(ctx, "frame", None)
+    if frame is None or getattr(frame, "size", 0) == 0:
+        return (0, 0)
+    try:
+        h, w = frame.shape[:2]
+        return (int(w), int(h))
+    except Exception:
+        return (0, 0)
+
+
+def _card_box(card: Dict[str, Any]) -> Optional[List[float]]:
+    box = card.get("box") if isinstance(card, dict) else None
+    if not isinstance(box, (list, tuple)) or len(box) < 4:
+        return None
+    try:
+        x1, y1, x2, y2 = (float(box[0]), float(box[1]), float(box[2]), float(box[3]))
+    except (TypeError, ValueError):
+        return None
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return [x1, y1, x2, y2]
+
+
+def extract_card_internal_text(
+    card: Dict[str, Any],
+    ctx: Any,
+    *,
+    inset_ratio: float = 0.04,
+    exclude_left_panel: bool = True,
+) -> str:
+    """只取「卡片内部」的 OCR 文本，绝不把左侧常驻羁绊栏文字拼进选项名。
+
+    仅使用 token 中心落在卡片内缩框内的文本；当卡片框横向覆盖到左侧羁绊栏时，
+    该栏（画面最左 30%）内的 token 全部剔除。
+    """
+    box = _card_box(card)
+    tokens = getattr(ctx, "ocr_tokens", None) or []
+    if box is None or not tokens:
+        return ""
+    fw, _fh = _get_frame_shape(ctx)
+    x1, y1, x2, y2 = box
+    bw, bh = x2 - x1, y2 - y1
+    ix1 = x1 + bw * inset_ratio
+    iy1 = y1 + bh * inset_ratio
+    ix2 = x2 - bw * inset_ratio
+    iy2 = y2 - bh * inset_ratio
+    if ix2 <= ix1 or iy2 <= iy1:
+        ix1, iy1, ix2, iy2 = x1, y1, x2, y2
+    panel_x = fw * _LEFT_PANEL_MAX_X_RATIO if (fw > 0 and exclude_left_panel) else -1.0
+    picked: List[Tuple[float, float, str]] = []
+    for tok in tokens:
+        if not isinstance(tok, dict):
+            continue
+        text = str(tok.get("text") or "").strip()
+        if not text:
+            continue
+        center = tok.get("center")
+        if isinstance(center, (list, tuple)) and len(center) >= 2:
+            cx, cy = float(center[0]), float(center[1])
+        else:
+            tb = tok.get("box")
+            if not (isinstance(tb, (list, tuple)) and len(tb) >= 4):
+                continue
+            try:
+                cx = (float(tb[0]) + float(tb[2])) * 0.5
+                cy = (float(tb[1]) + float(tb[3])) * 0.5
+            except (TypeError, ValueError):
+                continue
+        if not (ix1 <= cx <= ix2 and iy1 <= cy <= iy2):
+            continue
+        if panel_x > 0.0 and cx < panel_x and x1 < panel_x:
+            continue
+        picked.append((cy, cx, text))
+    if not picked:
+        return ""
+    picked.sort(key=lambda t: (round(t[0], 1), t[1]))
+    return " ".join(t[2] for t in picked)[:_MAX_CARD_TEXT_CHARS]
+
+
+def resolve_card_option_text(card: Dict[str, Any], ctx: Any) -> str:
+    """弹窗选项卡的可靠文本：优先卡内空间受限 OCR，回退既有卡片 OCR 字段。"""
+    internal = extract_card_internal_text(card, ctx)
+    if internal:
+        return internal
+    if not isinstance(card, dict):
+        return ""
+    for key in ("ocr_text", "text", "raw_text"):
+        val = card.get(key)
+        if val and str(val).strip():
+            return str(val).strip()
+    ocr_val = card.get("ocr")
+    if isinstance(ocr_val, dict):
+        return str(ocr_val.get("raw_text") or ocr_val.get("text") or "").strip()
+    if ocr_val:
+        return str(ocr_val).strip()
+    return ""
+
+
+def clean_option_text(text: str) -> str:
+    """清洗弹窗选项名：去掉数值/评分碎片与空白，只保留可读语义串。"""
+    raw = str(text or "")
+    if not raw:
+        return ""
+    out_chars: List[str] = []
+    for ch in raw:
+        if ch.isdigit() or ch in ".%+-—~:/\\|":
+            continue
+        if ch.isspace():
+            continue
+        out_chars.append(ch)
+    return "".join(out_chars)
 def det_center(det: Dict[str, Any]) -> Tuple[int, int]:
     """提取检测框中心坐标。"""
     c = det.get("center")
@@ -350,8 +468,11 @@ __all__ = [
     "SpecialModalContext",
     "SpecialModalHandler",
     "SpecialModalRegistry",
+    "clean_option_text",
     "click_safe_exit",
     "det_center",
+    "extract_card_internal_text",
+    "resolve_card_option_text",
     "extract_equipment_from_ocr",
     "extract_role_from_ocr",
     "find_modal_confirm_button",

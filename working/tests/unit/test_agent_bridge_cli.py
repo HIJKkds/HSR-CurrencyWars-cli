@@ -1,0 +1,513 @@
+# -*- coding: utf-8 -*-
+"""
+tests/unit/test_agent_bridge_cli.py - 货币战争接口层 & CLI 插件端到端回归测试
+
+覆盖：
+1. ObservationSnapshot 结构化输出与全句柄映射（front/back/bench/shop/bag/card/mineral/buttons）；
+2. 全部语义化操控指令在 dry_run 下的参数校验、坐标解析、台账同步与安全拦截（行动中禁点出战、空槽禁买、批量 batch）；
+3. 赛季 SSOT 只读知识库查询（summary/role/bond/item/recipe/guides）；
+4. 本地常驻守护进程 BridgeDaemonServer + BridgeHttpClient 完整 HTTP JSON 闭环；
+5. CLI 子进程（cw.cmd / python -m core.agent_bridge.cli）纯 UTF-8 JSON 输出校验；
+6. Antigravity 插件目录结构与 plugin.json / SKILL.md 合法性校验。
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+
+import numpy as np
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from core.agent_bridge.daemon import BridgeDaemonServer, BridgeHttpClient
+from core.agent_bridge.protocol import BRIDGE_SCHEMA_VERSION
+from core.agent_bridge.runtime import CurrencyWarsBridge
+
+
+def _mock_report() -> dict:
+    return {
+        "resolution": (1920, 1080),
+        "detections": [
+            # 场上前排 2 槽（1 占位 + 1 空）
+            {"class_name": "slot_front", "name": "阿格莱雅", "star": 2, "is_empty": False, "box": [620, 360, 740, 480], "center": (680, 420), "similarity": 0.96},
+            {"class_name": "slot_front", "name": "empty", "is_empty": True, "box": [780, 360, 900, 480], "center": (840, 420), "similarity": 0.0},
+            # 场上后排 1 槽
+            {"class_name": "slot_front", "name": "星期日", "star": 1, "is_empty": False, "box": [620, 560, 740, 680], "center": (680, 620), "similarity": 0.95},
+            # 备战席 2 槽（1 英雄 + 1 进阶武装箱）
+            {"class_name": "slot_bench", "name": "风堇", "star": 1, "is_empty": False, "box": [320, 860, 420, 960], "center": (370, 910), "similarity": 0.94},
+            {"class_name": "slot_bench", "name": "进阶武装箱", "is_empty": False, "box": [440, 860, 540, 960], "center": (490, 910), "similarity": 0.88},
+            # 商店 2 卡（1 有效 + 1 空）
+            {"class_name": "slot_shop", "name": "刻律德菈", "is_empty": False, "box": [450, 500, 610, 740], "center": (530, 620), "similarity": 0.93, "ocr_text": "刻律德菈 连击 4"},
+            {"class_name": "slot_shop", "name": "empty", "is_empty": True, "box": [650, 500, 810, 740], "center": (730, 620), "similarity": 0.0},
+            # 右侧背包装备 1 件
+            {"class_name": "slot_item", "name": "折叠小刀", "is_empty": False, "box": [1680, 320, 1740, 380], "center": (1710, 350), "similarity": 0.91},
+            # 掉落晶矿
+            {"class_name": "drop_mineral", "box": [920, 400, 980, 460], "center": (950, 430)},
+            # 按钮
+            {"class_name": "btn_battle", "box": [1680, 650, 1880, 740], "center": (1780, 695), "ocr_text": "出战"},
+            {"class_name": "btn_refresh", "box": [1520, 830, 1680, 910], "center": (1600, 870)},
+            {"class_name": "btn_buy_exp", "box": [220, 830, 380, 910], "center": (300, 870)},
+            {"class_name": "num_gold", "box": [1680, 830, 1820, 910], "center": (1750, 870), "extracted_value": 42},
+            {"class_name": "slot_special_shop", "box": [60, 120, 140, 180], "center": (100, 150), "ocr_text": "20"},
+        ],
+        "extra_info": {
+            "gold": 42,
+            "hp": 76,
+            "stage_code": "2-3",
+            "current_pop": 2,
+            "max_pop": 5,
+        },
+        "all_ocr_text": "2-3 金币42 刻律德菈 连击 出战",
+    }
+
+
+def test_bridge_observe_and_semantic_actions_dry_run():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    snap = bridge.observe(frame_override=dummy_frame, report_override=_mock_report(), with_hints=True)
+
+    assert snap["ok"] is True
+    assert snap["schema_version"] == BRIDGE_SCHEMA_VERSION
+    assert snap["resolution"] == [1920, 1080]
+    assert snap["hud"]["gold"] == 42
+    assert snap["hud"]["hp"] == 76
+    assert snap["hud"]["stage"] == "2-3"
+    assert snap["hud"]["in_action"] is False
+    assert snap["state"]["id"] != "unknown"
+    assert snap["state"]["score"] > 0.5
+
+    # 校验全部语义句柄结构
+    assert len(snap["board"]["front"]) == 2
+    assert snap["board"]["front"][0]["handle"] == "front:0"
+    assert snap["board"]["front"][0]["name"] == "阿格莱雅"
+    assert snap["board"]["front"][1]["occupied"] is False
+    assert snap["board"]["back"][0]["handle"] == "back:0"
+    assert snap["board"]["back"][0]["name"] == "星期日"
+
+    assert snap["bench"][0]["handle"] == "bench:0"
+    assert snap["bench"][0]["name"] == "风堇"
+    assert snap["bench"][1]["handle"] == "bench:1"
+    assert snap["bench"][1]["clickable_box"] is True
+
+    assert snap["shop"][0]["handle"] == "shop:0"
+    assert snap["shop"][0]["name"] == "刻律德菈"
+    assert snap["shop"][1]["empty"] is True
+
+    assert snap["bag"][0]["handle"] == "bag:0"
+    assert snap["bag"][0]["name"] == "折叠小刀"
+    assert snap["bag"][0]["kind"] == "equipment"
+    assert snap["minerals"][0]["handle"] == "mineral:0"
+    assert snap["buttons"]["battle"] is not None
+    assert snap["buttons"]["refresh"] is not None
+    assert snap["buttons"]["buy_exp"] is not None
+    assert snap["buttons"]["gold"] is not None
+    assert snap["buttons"]["special_shop"] is not None
+    assert "hints" in snap and isinstance(snap["hints"]["active_bond_counts"], dict)
+
+    # 全部语义动作 dry-run 闭环验证
+    assert bridge.execute("buy", {"index": 0})["ok"] is True
+    empty_buy = bridge.execute("buy", {"index": 1})
+    assert empty_buy["ok"] is False and empty_buy["reason"] == "slot_empty"
+
+    assert bridge.execute("refresh")["ok"] is True
+    assert bridge.execute("buy_exp")["ok"] is True
+    assert bridge.execute("toggle_shop")["ok"] is True
+    assert bridge.execute("deploy", {"bench": 0, "to": "front"})["ok"] is True
+    assert bridge.execute("swap", {"a": "front:0", "b": "back:0"})["ok"] is True
+    assert bridge.execute("sell", {"bench": 0})["ok"] is True
+    assert bridge.execute("equip", {"bag": 0, "to": "front:0"})["ok"] is True
+    assert bridge.execute("click_item", {"bench": 1})["ok"] is True
+    assert bridge.execute("pickup_mineral", {"index": 0})["ok"] is True
+    assert bridge.execute("open_train_shop")["ok"] is True
+    assert bridge.execute("safe_exit")["ok"] is True
+    assert bridge.execute("battle")["ok"] is True
+    assert bridge.execute("click", {"x": 0.5, "y": 0.5, "normalized": True})["ok"] is True
+    assert bridge.execute("drag", {"x1": 400, "y1": 900, "x2": 700, "y2": 420})["ok"] is True
+    assert bridge.execute("key", {"key": "v"})["ok"] is True
+    assert bridge.execute("wait", {"seconds": 0.05})["ok"] is True
+
+    batch_res = bridge.execute(
+        "batch",
+        {"actions": [{"action": "buy", "index": 0}, {"action": "refresh"}, {"action": "toggle_shop"}]},
+    )
+    assert batch_res["ok"] is True
+    assert len(batch_res["detail"]["results"]) == 3
+
+    # 行动中安全拦截：btn_battle 文本为「敌方行动中」时必须拒绝点击出战
+    busy_rep = _mock_report()
+    for d in busy_rep["detections"]:
+        if d["class_name"] == "btn_battle":
+            d["ocr_text"] = "敌方行动中"
+    snap_busy = bridge.observe(frame_override=dummy_frame, report_override=busy_rep)
+    assert snap_busy["hud"]["in_action"] is True
+    blocked_battle = bridge.execute("battle")
+    assert blocked_battle["ok"] is False and blocked_battle["reason"] == "in_action"
+
+    # reset_match 清空状态
+    assert bridge.execute("reset_match")["ok"] is True
+
+
+def test_bridge_ssot_knowledge_queries():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+
+    summary = bridge.query("summary")
+    assert summary["ok"] is True and summary["characters_count"] >= 50
+
+    role = bridge.query("role", name="阿格莱雅")
+    assert role["ok"] is True
+    assert role["role"]["name"] == "阿格莱雅"
+    assert "连击" in role["role"]["bonds"]
+    assert len(role["role"]["optimal_equipments"]) >= 3
+
+    bond = bridge.query("bond", name="连击")
+    assert bond["ok"] is True and len(bond["bond"]["members"]) >= 4
+
+    item = bridge.query("item", name="武器大师")
+    assert item["ok"] is True and item["item"]["components"] is not None
+
+    rec = bridge.query("recipe", name="折叠小刀")
+    assert rec["ok"] is True and len(rec["builds_into"]) >= 3
+
+    guides = bridge.query("guides", bond="连击", limit=3)
+    assert guides["ok"] is True and guides["count"] >= 1
+
+
+def test_daemon_http_roundtrip_and_cli_subprocess():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    srv = BridgeDaemonServer(bridge, host="127.0.0.1", port=0, write_state_file=False)
+    host, port = srv.start(blocking=False)
+    try:
+        client = BridgeHttpClient(host=host, port=port, timeout_s=5.0)
+        health = client.health()
+        assert health is not None and health["ok"] is True
+        assert health["daemon"]["running"] is True
+
+        q_res = client.post("/query", {"kind": "role", "name": "阿格莱雅"})
+        assert q_res["ok"] is True and q_res["role"]["name"] == "阿格莱雅"
+
+        cfg_res = client.post("/config", {"dry_run": True, "require_foreground": False})
+        assert cfg_res["ok"] is True and cfg_res["require_foreground"] is False
+
+        act_res = client.post("/act", {"action": "key", "params": {"key": "v"}, "dry_run": True})
+        assert act_res["ok"] is True and act_res["dry_run"] is True
+
+        # 通过真实 CLI 子进程连接该本地守护进程，验证纯 JSON stdout
+        env = os.environ.copy()
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONPATH"] = str(ROOT)
+        p = subprocess.run(
+            [sys.executable, "-m", "core.agent_bridge.cli", "--host", host, "--port", str(port), "query", "role", "风堇"],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert p.returncode == 0, p.stderr
+        parsed = json.loads(p.stdout)
+        assert parsed["ok"] is True and parsed["role"]["name"] == "风堇"
+    finally:
+        srv.stop()
+
+
+def test_antigravity_plugin_bundle_valid():
+    plugin_dir = pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli")
+    assert plugin_dir.is_dir()
+    manifest_p = plugin_dir / "plugin.json"
+    assert manifest_p.is_file()
+    manifest = json.loads(manifest_p.read_text(encoding="utf-8"))
+    allowed_fields = {
+        "name", "displayName", "version", "description", "logo",
+        "suggestedPrompts", "author", "homepage", "repository", "disabled",
+    }
+    assert set(manifest.keys()).issubset(allowed_fields)
+    assert manifest["name"] == "currency-wars-cli"
+    assert (plugin_dir / manifest["logo"]).is_file()
+    assert (plugin_dir / "scripts" / "cw.cmd").is_file()
+    assert (plugin_dir / "skills" / "currency-wars-cli" / "SKILL.md").is_file()
+
+    # 直接调用插件里的 cw.cmd 执行只读 query summary，验证零环境配置开箱即用
+    p = subprocess.run(
+        ["cmd", "/c", str(plugin_dir / "scripts" / "cw.cmd"), "--direct", "query", "summary"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=20,
+    )
+    assert p.returncode == 0, p.stderr
+    data = json.loads(p.stdout)
+    assert data["ok"] is True and data["characters_count"] >= 50
+
+
+def test_dsh_native_cordis_plugin_installed_and_e2e_callable():
+    import yaml
+
+    dsh_home = pathlib.Path.home() / ".dsh"
+    desktop_prof = dsh_home / "profiles" / "desktop"
+    mod_dir = desktop_prof / "node_modules" / "dsh-currency-wars"
+    assert (mod_dir / "package.json").is_file()
+    assert (mod_dir / "index.js").is_file()
+
+    # 校验 cordis.patch.yml 仍是合法 YAML 且挂载了 dsh-currency-wars
+    patch_p = desktop_prof / "cordis.patch.yml"
+    patch_data = yaml.safe_load(patch_p.read_text(encoding="utf-8"))
+    assert isinstance(patch_data, list)
+    inserted_names = [
+        item.get("name")
+        for entry in patch_data
+        if isinstance(entry, dict) and isinstance(entry.get("insert"), list)
+        for item in entry["insert"]
+        if isinstance(item, dict)
+    ]
+    assert "dsh-currency-wars" in inserted_names
+
+    # 校验 DSH 全局技能已同步
+    dsh_skill = pathlib.Path.home() / ".agents" / "skills" / "currency-wars-cli" / "SKILL.md"
+    assert dsh_skill.is_file()
+    assert "cw_observe" in dsh_skill.read_text(encoding="utf-8")
+
+    # 用真实 Node.js 导入已安装的 dsh-currency-wars 并与本地 BridgeDaemonServer 完成闭环联调
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    srv = BridgeDaemonServer(bridge, host="127.0.0.1", port=0, write_state_file=False)
+    host, port = srv.start(blocking=False)
+    try:
+        node_script = r"""
+import { pathToFileURL } from 'node:url';
+const modUrl = pathToFileURL(process.argv[1]).href;
+const port = Number(process.argv[2]);
+const plugin = await import(modUrl);
+const tools = new Map();
+const prompts = [];
+const mockCtx = {
+  tools: { register: (t) => tools.set(t.name, t) },
+  systemPrompt: { section: (s) => prompts.push(s) },
+  logger: console,
+};
+plugin.apply(mockCtx, { host: '127.0.0.1', port });
+const names = [...tools.keys()].sort();
+const st = await tools.get('cw_status').execute({});
+const q = await tools.get('cw_query').execute({ kind: 'role', name: '阿格莱雅' });
+const act = await tools.get('cw_act').execute({ action: 'key', params: { key: 'v' }, dry_run: true });
+console.log(JSON.stringify({ names, promptCount: prompts.length, stOk: st.ok, roleName: q.role?.name, actOk: act.ok }));
+"""
+        p = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script, str(mod_dir / "index.js"), str(port)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=20,
+        )
+        assert p.returncode == 0, p.stderr
+        res = json.loads(p.stdout.strip())
+        assert res["names"] == ["cw_act", "cw_config", "cw_daemon", "cw_observe", "cw_overlay", "cw_query", "cw_status"]
+        assert res["promptCount"] == 1
+        assert res["stOk"] is True
+        assert res["roleName"] == "阿格莱雅"
+        assert res["actOk"] is True
+    finally:
+        srv.stop()
+
+
+def test_daemon_uac_elevation_policy_and_upgrade(monkeypatch):
+    from core.agent_bridge import daemon as daemon_mod
+
+    # 1. 实机模式 (dry_run=False) 且当前非管理员 -> 自动通过官方 ShellExecuteW("runas") 提权
+    uac_calls = []
+    health_seq = iter([
+        None,  # 初始检查：未运行
+        {"ok": True, "admin": True, "daemon": {"running": True, "pid": 43210}},
+    ])
+
+    monkeypatch.setattr(daemon_mod, "is_admin", lambda: False)
+    monkeypatch.setattr(
+        daemon_mod,
+        "_launch_elevated_uac",
+        lambda exe, args, cwd, show_window=False: (uac_calls.append((exe, args, cwd, show_window)) or (True, 42)),
+    )
+    monkeypatch.setattr(daemon_mod.BridgeHttpClient, "health", lambda self, timeout_s=1.5: next(health_seq, None))
+
+    res = daemon_mod.spawn_daemon_background(dry_run=False, wait_ready_s=5.0)
+    assert res["ok"] is True
+    assert res["elevated_via_uac"] is True
+    assert res["admin"] is True
+    assert res["pid"] == 43210
+    assert len(uac_calls) == 1
+    assert "--log-file" in uac_calls[0][1]
+    assert "-X" in uac_calls[0][1] and "utf8" in uac_calls[0][1]
+
+    # 2. 用户取消 UAC (ret <= 32) -> 清晰返回 uac_cancelled=True，绝不绕过
+    monkeypatch.setattr(daemon_mod, "_launch_elevated_uac", lambda *a, **kw: (False, 5))
+    monkeypatch.setattr(daemon_mod.BridgeHttpClient, "health", lambda self, timeout_s=1.5: None)
+    cancelled = daemon_mod.spawn_daemon_background(dry_run=False, wait_ready_s=5.0)
+    assert cancelled["ok"] is False
+    assert cancelled["uac_cancelled"] is True
+    assert cancelled["shell_execute_code"] == 5
+
+    # 3. 演练模式 (dry_run=True) 默认不触发 UAC，走普通 Popen
+    uac_hit = []
+    popen_hit = []
+
+    class _DummyProc:
+        pid = 12345
+
+        def poll(self):
+            return None
+
+    health_dry = iter([None, {"ok": True, "admin": False, "daemon": {"running": True, "pid": 12345}}])
+    monkeypatch.setattr(daemon_mod, "_launch_elevated_uac", lambda *a, **kw: (uac_hit.append(True) or (True, 42)))
+    monkeypatch.setattr(daemon_mod.subprocess, "Popen", lambda *a, **kw: (popen_hit.append(a[0]) or _DummyProc()))
+    monkeypatch.setattr(daemon_mod.BridgeHttpClient, "health", lambda self, timeout_s=1.5: next(health_dry, None))
+
+    dry_res = daemon_mod.spawn_daemon_background(dry_run=True, wait_ready_s=5.0)
+    assert dry_res["ok"] is True
+    assert dry_res["elevated_via_uac"] is False
+    assert dry_res["admin"] is False
+    assert len(uac_hit) == 0
+    assert len(popen_hit) == 1
+
+    # 4. 已有非管理员守护进程运行时，请求 elevated=True -> 先 /shutdown 旧实例再 UAC 升级
+    shutdown_called = []
+    uac_upgrade = []
+    health_upgrade = iter([
+        {"ok": True, "admin": False, "daemon": {"running": True, "pid": 11111}},  # 旧非管理员实例
+        None,  # 停机完成
+        {"ok": True, "admin": True, "daemon": {"running": True, "pid": 22222}},  # 新管理员实例就绪
+    ])
+    monkeypatch.setattr(daemon_mod.BridgeHttpClient, "health", lambda self, timeout_s=1.5: next(health_upgrade, None))
+    monkeypatch.setattr(
+        daemon_mod.BridgeHttpClient,
+        "post",
+        lambda self, ep, payload=None, timeout_s=None: (shutdown_called.append(ep) or {"ok": True}),
+    )
+    monkeypatch.setattr(
+        daemon_mod,
+        "_launch_elevated_uac",
+        lambda *a, **kw: (uac_upgrade.append(True) or (True, 42)),
+    )
+
+    up_res = daemon_mod.spawn_daemon_background(dry_run=False, elevated=True, wait_ready_s=5.0)
+    assert up_res["ok"] is True
+    assert up_res["elevated_via_uac"] is True
+    assert up_res["upgraded_from_non_admin"] is True
+    assert up_res["admin"] is True
+    assert shutdown_called == ["/shutdown"]
+    assert len(uac_upgrade) == 1
+
+    # 5. 一键管理员启动脚本与 DSH cw_daemon elevated 参数校验
+    assert (ROOT / "cw_admin.cmd").is_file()
+    plugin_admin = pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw_admin.cmd")
+    assert plugin_admin.is_file()
+    dsh_index = (ROOT / "dsh_plugin" / "index.js").read_text(encoding="utf-8")
+    assert "elevated" in dsh_index and "--elevate" in dsh_index
+
+
+def test_overlay_feed_daemon_endpoints_and_dsh_say(tmp_path):
+    import urllib.request
+    from core.agent_bridge.overlay import format_entry_html
+    from core.agent_bridge.overlay_feed import (
+        OverlayFeedStore,
+        push_file_feed_fallback,
+        read_file_feed_snapshot,
+    )
+
+    # 1. OverlayFeedStore 内存 + 原子文件兜底
+    feed_file = tmp_path / "cw_overlay_feed.json"
+    store = OverlayFeedStore(persist_path=feed_file)
+    r1 = store.push(thinking="差一张连击核心", next_plan="买下刻律德菈并留30金币吃息", output="继续连击路线")
+    assert r1["ok"] is True and r1["seq"] == 1
+    store.update_hud({"hud": {"stage": "2-3", "gold": 42, "hp": 76}, "state": {"id": "shop_decision"}, "admin": True})
+    snap0 = store.snapshot(since=0)
+    assert snap0["latest_next_plan"] == "买下刻律德菈并留30金币吃息"
+    assert snap0["hud"]["gold"] == 42 and snap0["hud"]["state_id"] == "shop_decision"
+    assert len(snap0["entries"]) == 1
+    assert store.snapshot(since=1)["entries"] == []
+
+    # 文件兜底读写
+    r2 = push_file_feed_fallback(thinking="离线测试", next_plan="准备拉6人口", persist_path=feed_file)
+    assert r2["ok"] is True and r2["seq"] == 2
+    file_snap = read_file_feed_snapshot(since=1, persist_path=feed_file)
+    assert file_snap is not None and len(file_snap["entries"]) == 1
+    assert file_snap["latest_next_plan"] == "准备拉6人口"
+
+    # 2. HTML 卡片渲染与转义安全
+    card_html = format_entry_html({
+        "time_str": "23:40:00",
+        "kind": "thought",
+        "thinking": "判断 <script>x</script> 经济",
+        "next_plan": "升人口稳血",
+        "output": "已锁阵容",
+    })
+    assert "&lt;script&gt;" in card_html and "升人口稳血" in card_html
+
+    # 3. Daemon /overlay/push + /act 内联思考 + /overlay/feed + /overlay/clear 全闭环
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    srv = BridgeDaemonServer(bridge, host="127.0.0.1", port=0, write_state_file=False)
+    host, port = srv.start(blocking=False)
+    try:
+        client = BridgeHttpClient(host=host, port=port, timeout_s=5.0)
+        p_res = client.post("/overlay/push", {"thinking": "先看商店", "next_plan": "准备凑4连击", "output": "连击开局"})
+        assert p_res["ok"] is True and p_res["seq"] == 1
+
+        # /act 内联 thought & next_plan 自动推送 + 动作记录
+        a_res = client.post(
+            "/act",
+            {
+                "action": "key",
+                "params": {"key": "v"},
+                "dry_run": True,
+                "thought": "切自动战斗防止超时",
+                "next_plan": "本回合结束后看三选一补强",
+            },
+        )
+        assert a_res["ok"] is True
+
+        with urllib.request.urlopen(f"http://{host}:{port}/overlay/feed?since=0", timeout=3.0) as resp:
+            feed = json.loads(resp.read().decode("utf-8"))
+        assert feed["ok"] is True
+        assert feed["latest_next_plan"] == "本回合结束后看三选一补强"
+        assert len(feed["entries"]) >= 3  # push + inline thought + action receipt
+
+        # 验证 DSH 原生工具 cw_overlay(command="say") 端到端推送
+        dsh_mod = pathlib.Path.home() / ".dsh" / "profiles" / "desktop" / "node_modules" / "dsh-currency-wars" / "index.js"
+        if dsh_mod.is_file():
+            node_script = r"""
+import { pathToFileURL } from 'node:url';
+const plugin = await import(pathToFileURL(process.argv[1]).href);
+const tools = new Map();
+plugin.apply({ tools: { register: (t) => tools.set(t.name, t) }, logger: console }, { host: '127.0.0.1', port: Number(process.argv[2]) });
+const r = await tools.get('cw_overlay').execute({ command: 'say', thinking: 'DSH思路测试', next_plan: 'DSH下一步测试', output: 'OK' });
+console.log(JSON.stringify(r));
+"""
+            p = subprocess.run(
+                ["node", "--input-type=module", "-e", node_script, str(dsh_mod), str(port)],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=15,
+            )
+            assert p.returncode == 0, p.stderr
+            dsh_r = json.loads(p.stdout.strip())
+            assert dsh_r["ok"] is True
+
+        clr = client.post("/overlay/clear", {})
+        assert clr["ok"] is True and clr["cleared"] is True
+    finally:
+        srv.stop()
+
+    # 4. 启动脚本与双端 SKILL.md 引导校验
+    assert (ROOT / "cw_overlay.cmd").is_file()
+    assert pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw_overlay.cmd").is_file()
+    for sp in (
+        ROOT / "dsh_plugin" / "SKILL.md",
+        pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\skills\currency-wars-cli\SKILL.md"),
+    ):
+        txt = sp.read_text(encoding="utf-8")
+        assert "overlay" in txt.lower() and ("接下来" in txt or "what you plan to do next" in txt)
+
+
+

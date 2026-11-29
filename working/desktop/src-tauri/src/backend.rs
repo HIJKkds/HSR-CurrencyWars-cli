@@ -342,10 +342,6 @@ pub fn resolve_working_root() -> Option<PathBuf> {
             }
         }
     }
-    let fallback = PathBuf::from(r"A:\StarRailAutoChess\working");
-    if fallback.join("api_server.py").exists() {
-        return Some(fallback);
-    }
     None
 }
 

@@ -135,10 +135,21 @@ class DreamweaveHandler:
             return None
 
         header_hit = any(kw and kw in full_txt for kw in title_kws)
+        full_unavail_hit = any(uk and uk in full_txt for uk in unavailable_kws)
+        if header_hit and full_unavail_hit:
+            return {
+                "matched": [],
+                "weights": dw_weights,
+                "default_w": dw_default_w,
+                "header_hit": True,
+                "unavailable_exit": True,
+            }
+
         all_known_roles = self._collect_all_known_roles(modal_ctx.policy_engine, dw_roles)
 
         dw_matched: List[Tuple[Dict[str, Any], str, bool]] = []
         native_hits = 0
+        unavail_hits = 0
         non_empty_ocr_cards = 0
         all_cards_are_known_roles = True
         for card, txt in modal_ctx.cards_with_ocr:
@@ -150,6 +161,8 @@ class DreamweaveHandler:
             # 实机偶发弹出「当前情况下不可调 / 前置流程未结束，请稍后再试」遮挡或不可选卡：
             # 若该卡未选中且标为不可调，跳过不加入可点击候选，避免卡死反复点击
             is_unavail = (not is_sel) and any(uk and uk in clean_txt for uk in unavailable_kws)
+            if is_unavail:
+                unavail_hits += 1
             # 先匹配原生/星徽梦境角色，未命中再匹配全图鉴角色（兼容佩戴梦境交织星徽但台账尚未记录的角色如昔涟）
             hit_role = extract_role_from_ocr(txt, list(dw_roles))
             if hit_role:
@@ -164,6 +177,24 @@ class DreamweaveHandler:
                 else:
                     all_cards_are_known_roles = False
                     break
+
+        is_dreamweave_cards = (
+            non_empty_ocr_cards >= 2
+            and all_cards_are_known_roles
+            and (
+                header_hit
+                or native_hits == non_empty_ocr_cards
+                or (native_hits >= 1 and native_hits * 2 >= non_empty_ocr_cards)
+            )
+        )
+        if is_dreamweave_cards and (full_unavail_hit or (unavail_hits > 0 and not dw_matched)):
+            return {
+                "matched": [],
+                "weights": dw_weights,
+                "default_w": dw_default_w,
+                "header_hit": header_hit,
+                "unavailable_exit": True,
+            }
 
         if non_empty_ocr_cards < 2 or not all_cards_are_known_roles or not dw_matched:
             return None
@@ -209,6 +240,13 @@ class DreamweaveHandler:
         executor: ActionExecutor,
     ) -> ActionResult:
         ctx = modal_ctx.ctx
+        if matched.get("unavailable_exit"):
+            click_safe_exit(executor, ctx)
+            return ActionResult(
+                success=True,
+                action_type="special_dreamweave_unavailable_exit",
+                message="梦境交织当前不可调整或前置流程未完成，点击安全空位退出",
+            )
         raw_matched = list(matched.get("matched") or ())
         weights_map: Dict[str, float] = dict(matched.get("weights") or {})
         default_w: float = float(matched.get("default_w", 50.0))

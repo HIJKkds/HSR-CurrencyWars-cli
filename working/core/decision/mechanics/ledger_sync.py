@@ -338,17 +338,49 @@ class LedgerPerceptionSyncer:
                     is_special_entity=b_is_spec,
                     special_tier=ledger.aha_tier if b_is_spec else 1,
                     visual_items_synced=b_vis_synced,
+                    optimistic_buy_until=float(getattr(matched_prev_b, "optimistic_buy_until", 0.0) or 0.0) if matched_prev_b else 0.0,
                 ))
             new_occ_count = sum(1 for s in new_slots if s.is_occupied and s.role_name and s.role_name != "empty")
-            if shop_open_now and time.time() < ledger._optimistic_buy_until and len(old_occupied) > new_occ_count:
+            now_ts = time.time()
+            if shop_open_now and now_ts < ledger._optimistic_buy_until and len(old_occupied) > new_occ_count:
                 diff = len(old_occupied) - new_occ_count
+                unmatched_old = [
+                    ob for ob in old_occupied
+                    if not ob.instance_id or ob.instance_id not in used_instance_ids
+                ]
+                unmatched_old.sort(
+                    key=lambda ob: (
+                        float(getattr(ob, "optimistic_buy_until", 0.0) or 0.0),
+                        int(getattr(ob, "slot_id", 0) or 0),
+                    ),
+                    reverse=True,
+                )
                 for s in new_slots:
                     if diff <= 0:
                         break
                     if not s.is_occupied or not s.role_name or s.role_name == "empty":
+                        picked_old = None
+                        for u_idx, ob in enumerate(unmatched_old):
+                            if getattr(ob, "slot_id", None) == s.slot_id:
+                                picked_old = unmatched_old.pop(u_idx)
+                                break
+                        if picked_old is None and unmatched_old:
+                            picked_old = unmatched_old.pop(0)
                         s.is_occupied = True
-                        s.role_name = "新购角色"
-                        s.instance_id = new_instance_id("新购角色")
+                        if picked_old is not None and picked_old.role_name:
+                            s.role_name = picked_old.role_name
+                            s.star = int(getattr(picked_old, "star", 1) or 1)
+                            s.instance_id = picked_old.instance_id or new_instance_id(picked_old.role_name)
+                            s.is_special_entity = bool(getattr(picked_old, "is_special_entity", False))
+                            s.special_tier = int(getattr(picked_old, "special_tier", 1) or 1)
+                            s.optimistic_buy_until = max(
+                                float(getattr(picked_old, "optimistic_buy_until", 0.0) or 0.0),
+                                float(ledger._optimistic_buy_until),
+                            )
+                        else:
+                            s.role_name = "新购角色"
+                            s.instance_id = new_instance_id("新购角色")
+                            s.optimistic_buy_until = float(ledger._optimistic_buy_until)
                         diff -= 1
 
             ledger.bench_slots.clear()

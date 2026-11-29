@@ -66,7 +66,7 @@ class TestFiveUserFixes(unittest.TestCase):
         self.assertAlmostEqual(float(np.dot(st_a, st_a)), 1.0, places=4)
 
         core = crop_core_region(img_a, "items")
-        self.assertEqual(core.shape[:2], (64, 64))
+        self.assertEqual(core.shape[:2], (60, 60))
 
         # 商店卡牌底部名牌 OCR 纠偏（当视觉 Top-1 误判但 Top-3 / OCR 清晰命中真实角色时）
         fake_owner = SimpleNamespace(

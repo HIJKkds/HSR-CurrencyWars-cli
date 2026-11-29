@@ -133,12 +133,13 @@ class PlacementManager:
         e_cfg = GLOBAL_SETTINGS.equipment
         right_zone_x = int(screen_w * e_cfg.right_zone_x_ratio)
         bench_top_y = int(screen_h * p_cfg.bench_top_y_ratio)
-        cluster_tol = float(p_cfg.cluster_tolerance)
+        res_scale = max(0.5, float(screen_h) / 1080.0)
+        cluster_tol = float(p_cfg.cluster_tolerance) * res_scale
         cluster_tol_sq = cluster_tol * cluster_tol
-        equip_y_min = p_cfg.equip_association_y_min
-        equip_y_max = p_cfg.equip_association_y_max
-        half_width_min = p_cfg.equip_half_width_min
-        half_width_margin = p_cfg.equip_half_width_margin
+        equip_y_min = float(p_cfg.equip_association_y_min) * res_scale
+        equip_y_max = float(p_cfg.equip_association_y_max) * res_scale
+        half_width_min = float(p_cfg.equip_half_width_min) * res_scale
+        half_width_margin = float(p_cfg.equip_half_width_margin) * res_scale
         max_non_basic = e_cfg.max_non_basic_per_hero
 
         clusters: List[Dict[str, Any]] = []
@@ -271,10 +272,11 @@ class PlacementManager:
         e_cfg = GLOBAL_SETTINGS.equipment
         right_zone_x = int(screen_w * e_cfg.right_zone_x_ratio)
         bench_top_y = int(screen_h * p_cfg.bench_top_y_ratio)
-        equip_y_min = p_cfg.equip_association_y_min
-        equip_y_max = p_cfg.equip_association_y_max
-        half_width_min = p_cfg.equip_half_width_min
-        half_width_margin = p_cfg.equip_half_width_margin
+        res_scale = max(0.5, float(screen_h) / 1080.0)
+        equip_y_min = float(p_cfg.equip_association_y_min) * res_scale
+        equip_y_max = float(p_cfg.equip_association_y_max) * res_scale
+        half_width_min = float(p_cfg.equip_half_width_min) * res_scale
+        half_width_margin = float(p_cfg.equip_half_width_margin) * res_scale
         max_non_basic = e_cfg.max_non_basic_per_hero
 
         bench_entries: List[Dict[str, Any]] = []

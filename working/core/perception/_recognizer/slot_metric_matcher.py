@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections import OrderedDict
 import hashlib
 import logging
+import math
 import re
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -14,7 +15,18 @@ import cv2
 import numpy as np
 
 from core.perception.metric_engine import DeepMetricEngine
+from core.perception._recognizer.card_structural_priors import (
+    analyze_position_badge,
+    detect_cost_tier_bar,
+    is_visually_empty_item_crop,
+    item_aspect_variants,
+    rerank_candidates_with_priors,
+)
 from core.perception._recognizer.slot_ocr_pipeline import SlotOcrPipeline
+from core.perception._recognizer.slot_temporal_tracker import (
+    SlotTemporalTracker,
+    normalize_bucket_key,
+)
 from core.perception._recognizer.yolo_runtime import (
     BOARD_UNIT_CLASSES,
     CHARACTER_SLOT_CLASSES,
@@ -26,6 +38,14 @@ from core.settings import GLOBAL_SETTINGS
 logger = logging.getLogger("LiveGameRecognizer")
 
 _RE_NAMEPLATE_CLEAN = re.compile(r"[\s·•・\.\-_:：,，!！\?？\[\]【】()（）「」『』0-9]+")
+
+# 场上 / 备战席槽位：唯一启用「结构先验 + 跨帧迟滞锁」的两类槽位
+_BOARD_SLOT_CLASSES: Tuple[str, ...] = ("slot_front", "slot_bench")
+# ITEM 槽位的相似度「判空保底线」：低于此值且视觉确认为空槽才判 empty，
+# 避免补给界面真实装备因长宽比失配（sim 0.35~0.44）被误判成 empty(0.0分)
+_ITEM_EMPTY_SIM_FLOOR = 0.28
+# ITEM 长宽比变体二次检索的最低相似度（放宽以召回真实装备）
+_ITEM_VARIANT_MIN_SIM = 0.22
 
 class SlotMetricMatcher:
     """线程安全的 DeepMetric 批量特征检索通道"""
@@ -62,8 +82,9 @@ class SlotMetricMatcher:
                             v = str(meta.get(k) or "").strip()
                             if v:
                                 roster.add(v)
-            # 保留奇遇伙伴后排常驻召唤单位（如杨叔 ys.png），避免被当季商店角色白名单误裁剪
-            roster.update({"ys", "杨叔", "奇遇伙伴·杨叔"})
+            # 保留奇遇伙伴后排常驻召唤单位（如杨叔 ys.png、三月兔 syt.png）及备战席可点击武装箱/聘用书（jjwzx/jywzx 等），避免被当季商店角色白名单误裁剪
+            roster.update({"ys", "杨叔", "奇遇伙伴·杨叔", "syt", "三月兔", "奇遇伙伴·三月兔"})
+            roster.update(GLOBAL_SETTINGS.equipment.clickable_special_items)
             return roster if roster else None
         except Exception:
             return None
@@ -113,6 +134,106 @@ class SlotMetricMatcher:
         except Exception as exc:
             logger.warning(f"DeepMetricEngine 初始化失败: {exc}")
             owner.metric_engine = None
+        SlotMetricMatcher._init_arcface_classifier(owner)
+
+    @staticmethod
+    def _init_arcface_classifier(owner: Any) -> None:
+        """优先加载 L2 闭集高精度 ArcFace ONNX 分类器（10ms CPU / 2.4ms CUDA），缺失时自动静默回退 DeepMetricEngine。"""
+        if not getattr(owner, "use_arcface", True):
+            owner.arcface_classifier = None
+            return
+        try:
+            from pathlib import Path
+            import sys
+
+            gallery_dir = getattr(owner, "gallery_dir", None)
+            if not gallery_dir:
+                owner.arcface_classifier = None
+                return
+            dm_root = Path(gallery_dir).resolve().parent
+            onnx_p = dm_root / "models" / "arcface_slot_classifier.onnx"
+            meta_p = dm_root / "models" / "arcface_slot_classifier_meta.json"
+            if not (onnx_p.is_file() and meta_p.is_file()):
+                owner.arcface_classifier = None
+                return
+            if str(dm_root) not in sys.path:
+                sys.path.insert(0, str(dm_root))
+            from arcface_onnx import ArcFaceSlotClassifier
+
+            providers = ["CPUExecutionProvider"]
+            try:
+                from core.infra.ort_providers import select_ort_providers
+
+                providers = list(select_ort_providers(str(getattr(owner, "device", "auto") or "auto")))
+            except Exception:
+                providers = ["CPUExecutionProvider"]
+
+            threads = max(1, int(getattr(owner, "cpu_threads", 4) or 4))
+            owner.arcface_classifier = ArcFaceSlotClassifier(
+                onnx_path=onnx_p,
+                meta_path=meta_p,
+                providers=providers,
+                cpu_threads=threads,
+            )
+            logger.info(
+                "🚀 L2 高精度闭集 ArcFace ONNX 分类器已启用 [%s, classes=%d, providers=%s]",
+                onnx_p.name,
+                owner.arcface_classifier.num_classes,
+                providers,
+            )
+        except Exception as exc:
+            logger.warning("ArcFace ONNX 分类器初始化失败，回退至 DeepMetricEngine: %s", exc)
+            owner.arcface_classifier = None
+
+    @staticmethod
+    def _query_arcface_batch(
+        clf: Any,
+        crops: Sequence[np.ndarray],
+        slot_classes: Sequence[str],
+        categories: Sequence[str],
+        top_k: int = 3,
+    ) -> List[List[Dict[str, Any]]]:
+        """按 YOLO 槽位类别分桶执行 ArcFace ONNX 批量推理，输出与 DeepMetricEngine 兼容的 Top-K 候选格式。"""
+        results: List[List[Dict[str, Any]]] = [[] for _ in range(len(crops))]
+        if not crops or clf is None:
+            return results
+        grouped: Dict[str, List[int]] = {}
+        for idx, sc in enumerate(slot_classes):
+            key = str(sc or "slot_bench")
+            grouped.setdefault(key, []).append(idx)
+
+        for sc, idxs in grouped.items():
+            sub_crops = [crops[i] for i in idxs]
+            raw_batch = clf.classify(sub_crops, slot_class=sc, top_k=top_k, min_prob=0.0)
+            for orig_i, cands in zip(idxs, raw_batch):
+                cat_default = categories[orig_i] if orig_i < len(categories) else ""
+                formatted: List[Dict[str, Any]] = []
+                for rank, c in enumerate(cands or ()):
+                    code = str(c.get("code") or "")
+                    disp = str(c.get("name") or code)
+                    c_cat = str(c.get("category") or cat_default)
+                    is_emp = code.lower() == "empty" or c_cat == "empty"
+                    cal_sim = float(c.get("calibrated_sim", c.get("prob", 0.0)) or 0.0)
+                    p_val = float(c.get("prob", 0.0) or 0.0)
+                    margin_val = float(c.get("margin") if c.get("margin") is not None else 0.0)
+                    cos_val = float(c.get("cos", 0.0) or 0.0)
+                    cos_gap = float(c.get("cos_gap", 0.0) or 0.0)
+                    formatted.append(
+                        {
+                            "name": "empty" if is_emp else code,
+                            "canonical_name": "empty" if is_emp else disp,
+                            "similarity": 0.0 if is_emp else round(cal_sim, 4),
+                            "margin": round(margin_val, 4) if rank == 0 else 0.0,
+                            "category": cat_default or c_cat,
+                            "template_path": f"arcface:{code}",
+                            "cos_top1": round(cos_val, 4),
+                            "cos_gap": round(cos_gap, 4),
+                            "arcface_prob": round(p_val, 4),
+                            "backend": "arcface_onnx",
+                        }
+                    )
+                results[orig_i] = formatted
+        return results
 
     @staticmethod
     def sync_metric_config(owner: Any) -> None:
@@ -190,6 +311,183 @@ class SlotMetricMatcher:
         g = cv2.cvtColor(inner, cv2.COLOR_BGR2GRAY)
         return float(g.std()) < 12.0 and float(np.percentile(g, 90)) < 85.0
 
+    # ------------------------------------------------------------------
+    # L1 结构先验 / L3 跨帧迟滞锁 辅助
+    # ------------------------------------------------------------------
+    @staticmethod
+    def ensure_temporal_tracker(owner: Any) -> SlotTemporalTracker:
+        """按 owner 惰性创建槽位时序追踪器（同一识别器实例内跨帧共享）。"""
+        tracker = getattr(owner, "_slot_temporal_tracker", None)
+        if not isinstance(tracker, SlotTemporalTracker):
+            tracker = SlotTemporalTracker()
+            try:
+                owner._slot_temporal_tracker = tracker
+            except Exception:
+                pass
+        return tracker
+
+    @classmethod
+    def reset_temporal_tracker(cls, owner: Any) -> None:
+        """对局切换 / 界面大幅切变 / 手动重置时清空所有槽位身份锁定。"""
+        tracker = getattr(owner, "_slot_temporal_tracker", None)
+        if isinstance(tracker, SlotTemporalTracker):
+            tracker.reset("external")
+        else:
+            try:
+                owner._slot_temporal_tracker = SlotTemporalTracker()
+            except Exception:
+                pass
+
+    @staticmethod
+    def _slot_prior_memo(owner: Any) -> "OrderedDict[Tuple[Any, ...], Dict[str, Any]]":
+        memo = getattr(owner, "_slot_prior_memo", None)
+        if not isinstance(memo, OrderedDict):
+            memo = OrderedDict()
+            try:
+                owner._slot_prior_memo = memo
+            except Exception:
+                pass
+        return memo
+
+    @classmethod
+    def get_slot_structure_priors(
+        cls,
+        owner: Any,
+        crop: np.ndarray,
+        cname: str,
+        cache_key: Tuple[Any, ...],
+        lock: Any = None,
+    ) -> Dict[str, Any]:
+        """带 LRU 缓存的槽位结构先验（站位图标 + 费用色带），静止槽位 0ms 复用。"""
+        memo = cls._slot_prior_memo(owner)
+        if lock is not None:
+            with lock:
+                hit = memo.get(cache_key)
+                if hit is not None:
+                    memo.move_to_end(cache_key)
+                    return hit
+        else:
+            hit = memo.get(cache_key)
+            if hit is not None:
+                memo.move_to_end(cache_key)
+                return hit
+
+        info: Dict[str, Any] = {
+            "position": None,
+            "position_confidence": 0.0,
+            "cost": None,
+            "cost_confidence": 0.0,
+        }
+        if crop is not None and getattr(crop, "size", 0) > 0:
+            if cname in _BOARD_SLOT_CLASSES:
+                try:
+                    badge = analyze_position_badge(crop)
+                    info["position"] = badge.get("position")
+                    info["position_confidence"] = float(badge.get("confidence") or 0.0)
+                except Exception:
+                    pass
+            try:
+                cost, cost_conf = detect_cost_tier_bar(crop)
+                info["cost"] = int(cost) if cost is not None else None
+                info["cost_confidence"] = float(cost_conf)
+            except Exception:
+                pass
+
+        if lock is not None:
+            with lock:
+                memo[cache_key] = info
+                memo.move_to_end(cache_key)
+                while len(memo) > 512:
+                    memo.popitem(last=False)
+        else:
+            memo[cache_key] = info
+            memo.move_to_end(cache_key)
+            while len(memo) > 512:
+                memo.popitem(last=False)
+        return info
+
+    @classmethod
+    def apply_structural_and_temporal(
+        cls,
+        owner: Any,
+        det: Dict[str, Any],
+        q_res: List[Dict[str, Any]],
+        crop: np.ndarray,
+        cache_key: Tuple[Any, ...],
+        frame_w: int,
+        frame_h: int,
+        lock: Any = None,
+    ) -> Dict[str, Any]:
+        """对场上/备战席槽位应用 L1 结构先验重排 + L3 跨帧迟滞锁。
+
+        返回 {"index": 重排后 Top1 下标, "top": 采用候选, "priors": 先验,
+              "temporal": 迟滞决策}。
+        """
+        out: Dict[str, Any] = {"index": 0, "top": q_res[0] if q_res else None, "priors": {}, "temporal": None}
+        if not q_res:
+            return out
+        cname = str(det.get("class_name") or "")
+        priors = cls.get_slot_structure_priors(owner, crop, cname, cache_key, lock=lock)
+        out["priors"] = priors
+
+        ranked = q_res
+        pos = priors.get("position")
+        pos_conf = float(priors.get("position_confidence") or 0.0)
+        cost = priors.get("cost")
+        cost_conf = float(priors.get("cost_confidence") or 0.0)
+        if pos or cost:
+            try:
+                ranked = rerank_candidates_with_priors(
+                    q_res,
+                    detected_position=pos,
+                    position_conf=pos_conf,
+                    detected_cost=cost,
+                    cost_conf=cost_conf,
+                )
+            except Exception:
+                ranked = q_res
+        if not ranked:
+            return out
+        top = ranked[0]
+        top_name = str(top.get("name") or "")
+
+        tracker = cls.ensure_temporal_tracker(owner)
+        cx, cy = det.get("center", (0, 0))
+        try:
+            key = normalize_bucket_key(cname, float(cx), float(cy), float(frame_w), float(frame_h))
+            decision = tracker.observe(
+                key,
+                top_name,
+                similarity=float(top.get("similarity", 0.0) or 0.0),
+                margin=float(top.get("margin", 0.0) or 0.0),
+                empty=False,
+            )
+        except Exception:
+            decision = None
+        out["temporal"] = decision
+        if not decision:
+            out["top"] = top
+            return out
+
+        locked_name = str(decision.get("name") or "")
+        if locked_name and locked_name != top_name:
+            matched_top = None
+            for cand in ranked:
+                cname_c = str(cand.get("canonical_name") or cand.get("name") or "")
+                if cname_c == locked_name:
+                    matched_top = cand
+                    break
+            if matched_top is not None:
+                top = matched_top
+            else:
+                alias = dict(top)
+                alias["name"] = locked_name
+                alias["canonical_name"] = locked_name
+                alias["temporal_only"] = True
+                top = alias
+        out["top"] = top
+        return out
+
     @staticmethod
     def _compute_jitter_thumbs(crop: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """提取 12x12 内框缩略图 + 12x4 底部星标带缩略图，用于抗 YOLO ±3px 抖动缓存命中与合星即时失效。"""
@@ -227,11 +525,41 @@ class SlotMetricMatcher:
                 owner._cached_gallery_cats_sig = cats_sig
             high_cat, low_cat = getattr(owner, "_cached_gallery_cats_pair", ("characters", "characters"))
 
+        fh, fw = frame.shape[:2] if (frame is not None and getattr(frame, "size", 0) > 0) else (0, 0)
+        if fh > 0 and fw > 0:
+            try:
+                cls.ensure_temporal_tracker(owner).begin_frame(fw, fh)
+            except Exception:
+                pass
         for idx, det in enumerate(detections):
             cname = det["class_name"]
             if cname in CHARACTER_SLOT_CLASSES or cname in ITEM_SLOT_CLASSES:
-                x1, y1, x2, y2 = det["box"]
-                crop = frame[y1:y2, x1:x2]
+                box = det.get("box")
+                if not isinstance(box, (list, tuple)) or len(box) < 4 or fh <= 0 or fw <= 0:
+                    continue
+                try:
+                    fx1, fy1, fx2, fy2 = (
+                        float(box[0]),
+                        float(box[1]),
+                        float(box[2]),
+                        float(box[3]),
+                    )
+                except (TypeError, ValueError):
+                    continue
+                if not (
+                    math.isfinite(fx1)
+                    and math.isfinite(fy1)
+                    and math.isfinite(fx2)
+                    and math.isfinite(fy2)
+                ):
+                    continue
+                ix1 = max(0, min(fw, int(round(fx1))))
+                iy1 = max(0, min(fh, int(round(fy1))))
+                ix2 = max(0, min(fw, int(round(fx2))))
+                iy2 = max(0, min(fh, int(round(fy2))))
+                if ix2 <= ix1 or iy2 <= iy1:
+                    continue
+                crop = frame[iy1:iy2, ix1:ix2]
                 if crop.size > 0:
                     slot_indices.append(idx)
                     slot_crops.append(crop)
@@ -245,8 +573,11 @@ class SlotMetricMatcher:
                         slot_categories.append("characters")
 
         metric_applied = False
-        if run_metric and getattr(owner, "metric_engine", None) is not None and slot_crops:
-            cls.sync_metric_config(owner)
+        arcface_clf = getattr(owner, "arcface_classifier", None)
+        has_metric_engine = getattr(owner, "metric_engine", None) is not None
+        if run_metric and (arcface_clf is not None or has_metric_engine) and slot_crops:
+            if has_metric_engine:
+                cls.sync_metric_config(owner)
             metric_applied = True
             dm_cfg = GLOBAL_SETTINGS.deep_metric
             fuse_color = bool(getattr(dm_cfg, "fuse_color_score", True))
@@ -255,9 +586,13 @@ class SlotMetricMatcher:
             memo_hits: Dict[int, List[Dict[str, Any]]] = {}
             crops_to_query: List[np.ndarray] = []
             cats_to_query: List[str] = []
+            slot_classes_to_query: List[str] = []
             query_slot_map: List[int] = []
             slot_memo_keys: List[Tuple[Any, ...]] = []
             slot_grid_info: Dict[int, Tuple[Tuple[Any, ...], np.ndarray, np.ndarray]] = {}
+            # ITEM 竖长/横长裁切的正方形变体（补给界面真实装备召回，避免长宽比失配被判空）
+            extra_var_slots: List[int] = []
+            extra_var_crops: List[np.ndarray] = []
 
             with lock:
                 memo = cls._ensure_metric_memo_locked(owner)
@@ -300,66 +635,203 @@ class SlotMetricMatcher:
                     query_slot_map.append(i)
                     crops_to_query.append(crop)
                     cats_to_query.append(cat)
+                    slot_classes_to_query.append(cname_i)
+                    if cname_i in ITEM_SLOT_CLASSES:
+                        try:
+                            for variant in item_aspect_variants(crop):
+                                if variant is not None and getattr(variant, "size", 0) > 0:
+                                    extra_var_slots.append(i)
+                                    extra_var_crops.append(variant)
+                        except Exception:
+                            pass
 
             new_metric_results: List[List[Dict[str, Any]]] = []
             if crops_to_query:
-                # 自适应两段式特征检索：先全量单尺度 GPU 批量查询 (提速 ~3x)，仅对模糊槽位 (0.38 <= sim < 0.80) 补跑多尺度精查
-                try:
-                    new_metric_results = owner.metric_engine.query_batch(
-                        crops_to_query,
-                        categories=cats_to_query,
-                        top_k=3,
-                        min_similarity=0.35,
-                        multiscale=False,
-                        early_exit_thresh=0.94,
-                        aggregate_canonical=True,
-                        fuse_color_score=fuse_color,
-                    )
-                except TypeError:
-                    new_metric_results = owner.metric_engine.query_batch(
-                        crops_to_query,
-                        categories=cats_to_query,
-                        top_k=3,
-                        min_similarity=0.35,
-                        multiscale=False,
-                        early_exit_thresh=0.94,
-                        aggregate_canonical=True,
-                        enable_color_verification=fuse_color,
-                    )
-                ambig_idxs: List[int] = []
-                for qi, q_res in enumerate(new_metric_results):
-                    if q_res:
-                        top_s = float(q_res[0].get("similarity", 0.0))
-                        if 0.38 <= top_s < 0.80:
-                            ambig_idxs.append(qi)
-                if ambig_idxs:
-                    a_crops = [crops_to_query[qi] for qi in ambig_idxs]
-                    a_cats = [cats_to_query[qi] for qi in ambig_idxs]
+                if arcface_clf is not None:
+                    # 优先走 L2 闭集高精度 ArcFace ONNX（10ms CPU / 2.4ms CUDA），自带 OOD 余弦门禁
                     try:
-                        refined = owner.metric_engine.query_batch(
-                            a_crops,
-                            categories=a_cats,
+                        new_metric_results = cls._query_arcface_batch(
+                            arcface_clf,
+                            crops_to_query,
+                            slot_classes_to_query,
+                            cats_to_query,
+                            top_k=3,
+                        )
+                    except Exception as exc:
+                        logger.warning("ArcFace 批量推理异常，自动回退 DeepMetricEngine: %s", exc)
+                        new_metric_results = []
+
+                    # 对 ArcFace 报低置信/OOD 的极少数非闭集槽位（如闭集外稀有装备），自动用 DeepMetricEngine 二次复核
+                    if new_metric_results and has_metric_engine:
+                        fb_idxs: List[int] = []
+                        for qi, q_res in enumerate(new_metric_results):
+                            sc_q = slot_classes_to_query[qi] if qi < len(slot_classes_to_query) else ""
+                            if not q_res:
+                                fb_idxs.append(qi)
+                                continue
+                            top0 = q_res[0]
+                            cos0 = float(top0.get("cos_top1", 0.0) or 0.0)
+                            p0 = float(top0.get("arcface_prob", 0.0) or 0.0)
+                            # 装备槽可能存在新/稀有图鉴外图标，低 cos 时回退检索兜底；
+                            # 非空棋盘/备战席槽（已过 _is_fast_empty_board_slot）若被闭集 ArcFace 判 empty 或低 cos（如新增奇遇伙伴召唤物 syt.png），
+                            # 自动回退 DeepMetricEngine 检索新增模板，无需重训闭集模型
+                            if sc_q in ITEM_SLOT_CLASSES and (cos0 < 0.50 or p0 < 0.85):
+                                fb_idxs.append(qi)
+                            elif sc_q in _BOARD_SLOT_CLASSES and (top0.get("name") == "empty" or cos0 < 0.50):
+                                fb_idxs.append(qi)
+                            elif sc_q not in SHOP_CARD_CLASSES and top0.get("name") != "empty" and cos0 < 0.46:
+                                fb_idxs.append(qi)
+                        if fb_idxs:
+                            fb_crops = [crops_to_query[qi] for qi in fb_idxs]
+                            fb_cats = [cats_to_query[qi] for qi in fb_idxs]
+                            try:
+                                fb_res_list = owner.metric_engine.query_batch(
+                                    fb_crops,
+                                    categories=fb_cats,
+                                    top_k=3,
+                                    min_similarity=0.35,
+                                    multiscale=False,
+                                    early_exit_thresh=0.94,
+                                    aggregate_canonical=True,
+                                    fuse_color_score=fuse_color,
+                                )
+                            except Exception:
+                                fb_res_list = []
+                            clickable_set = GLOBAL_SETTINGS.equipment.clickable_special_items
+                            for qi, fb_res in zip(fb_idxs, fb_res_list or ()):
+                                if fb_res:
+                                    cur_top = new_metric_results[qi][0] if new_metric_results[qi] else {}
+                                    cur_sim = float(cur_top.get("similarity", 0.0) or 0.0)
+                                    cur_cos = float(cur_top.get("cos_top1", 0.0) or 0.0)
+                                    fb_top = fb_res[0]
+                                    fb_sim = float(fb_top.get("similarity", 0.0) or 0.0)
+                                    fb_raw = str(fb_top.get("name") or "").strip()
+                                    fb_canon = str(fb_top.get("canonical_name") or fb_raw).strip()
+                                    is_fb_clickable = (
+                                        fb_raw in clickable_set
+                                        or fb_raw.lower() in clickable_set
+                                        or fb_canon in clickable_set
+                                        or fb_canon.lower() in clickable_set
+                                    )
+                                    if is_fb_clickable:
+                                        if fb_sim >= 0.58 and (cur_cos < 0.45 or fb_sim > cur_sim + 0.08):
+                                            new_metric_results[qi] = fb_res
+                                    elif fb_sim >= 0.72 and fb_sim > cur_sim + 0.08:
+                                        new_metric_results[qi] = fb_res
+
+                if not new_metric_results and has_metric_engine:
+                    # 原有自适应两段式特征检索回退通道
+                    try:
+                        new_metric_results = owner.metric_engine.query_batch(
+                            crops_to_query,
+                            categories=cats_to_query,
                             top_k=3,
                             min_similarity=0.35,
-                            multiscale=True,
+                            multiscale=False,
                             early_exit_thresh=0.94,
                             aggregate_canonical=True,
                             fuse_color_score=fuse_color,
                         )
                     except TypeError:
-                        refined = owner.metric_engine.query_batch(
-                            a_crops,
-                            categories=a_cats,
+                        new_metric_results = owner.metric_engine.query_batch(
+                            crops_to_query,
+                            categories=cats_to_query,
                             top_k=3,
                             min_similarity=0.35,
-                            multiscale=True,
+                            multiscale=False,
                             early_exit_thresh=0.94,
                             aggregate_canonical=True,
                             enable_color_verification=fuse_color,
                         )
-                    for qi, r_res in zip(ambig_idxs, refined):
-                        if r_res and (not new_metric_results[qi] or float(r_res[0].get("similarity", 0.0)) >= float(new_metric_results[qi][0].get("similarity", 0.0))):
-                            new_metric_results[qi] = r_res
+                    ambig_idxs: List[int] = []
+                    for qi, q_res in enumerate(new_metric_results):
+                        if q_res:
+                            top_s = float(q_res[0].get("similarity", 0.0))
+                            top_margin = float(q_res[0].get("margin", 1.0))
+                            if (0.38 <= top_s < 0.80) or (top_s >= 0.35 and top_margin < 0.08):
+                                ambig_idxs.append(qi)
+                    if ambig_idxs:
+                        a_crops = [crops_to_query[qi] for qi in ambig_idxs]
+                        a_cats = [cats_to_query[qi] for qi in ambig_idxs]
+                        try:
+                            refined = owner.metric_engine.query_batch(
+                                a_crops,
+                                categories=a_cats,
+                                top_k=3,
+                                min_similarity=0.35,
+                                multiscale=True,
+                                early_exit_thresh=0.94,
+                                aggregate_canonical=True,
+                                fuse_color_score=fuse_color,
+                            )
+                        except TypeError:
+                            refined = owner.metric_engine.query_batch(
+                                a_crops,
+                                categories=a_cats,
+                                top_k=3,
+                                min_similarity=0.35,
+                                multiscale=True,
+                                early_exit_thresh=0.94,
+                                aggregate_canonical=True,
+                                enable_color_verification=fuse_color,
+                            )
+                        for qi, r_res in zip(ambig_idxs, refined):
+                            if r_res and (not new_metric_results[qi] or float(r_res[0].get("similarity", 0.0)) >= float(new_metric_results[qi][0].get("similarity", 0.0))):
+                                new_metric_results[qi] = r_res
+
+                # ITEM 长宽比归一化二次检索：竖长补给卡直接检索相似度会塌陷到 0.35~0.44，
+                # 归一化到正方形窗口后同一装备可达 0.90+，从而杜绝「真装备 -> empty(0.0分)」。
+                if extra_var_crops:
+                    var_results: List[List[Dict[str, Any]]] = []
+                    if arcface_clf is not None:
+                        try:
+                            var_results = cls._query_arcface_batch(
+                                arcface_clf,
+                                extra_var_crops,
+                                ["slot_item"] * len(extra_var_crops),
+                                ["items"] * len(extra_var_crops),
+                                top_k=2,
+                            )
+                        except Exception:
+                            var_results = []
+                    elif has_metric_engine:
+                        try:
+                            var_results = owner.metric_engine.query_batch(
+                                extra_var_crops,
+                                categories=["items"] * len(extra_var_crops),
+                                top_k=2,
+                                min_similarity=_ITEM_VARIANT_MIN_SIM,
+                                multiscale=False,
+                                early_exit_thresh=0.94,
+                                aggregate_canonical=True,
+                                fuse_color_score=fuse_color,
+                            )
+                        except TypeError:
+                            try:
+                                var_results = owner.metric_engine.query_batch(
+                                    extra_var_crops,
+                                    categories=["items"] * len(extra_var_crops),
+                                    top_k=2,
+                                    min_similarity=_ITEM_VARIANT_MIN_SIM,
+                                    multiscale=False,
+                                    early_exit_thresh=0.94,
+                                    aggregate_canonical=True,
+                                    enable_color_verification=fuse_color,
+                                )
+                            except Exception:
+                                var_results = []
+                        except Exception:
+                            var_results = []
+                    slot_to_qi = {slot_i: qi for qi, slot_i in enumerate(query_slot_map)}
+                    for var_slot, var_res in zip(extra_var_slots, var_results or []):
+                        qi = slot_to_qi.get(var_slot)
+                        if qi is None or not var_res:
+                            continue
+                        if str(var_res[0].get("name") or "").lower() == "empty":
+                            continue
+                        cur = new_metric_results[qi] if qi < len(new_metric_results) else []
+                        if (not cur) or str(cur[0].get("name") or "").lower() == "empty" or float(var_res[0].get("similarity", 0.0)) > float(cur[0].get("similarity", 0.0)):
+                            new_metric_results[qi] = var_res
                 with lock:
                     memo = cls._ensure_metric_memo_locked(owner)
                     gmemo = cls._ensure_grid_memo_locked(owner)
@@ -399,17 +871,84 @@ class SlotMetricMatcher:
                     cat = top.get("category", "")
                     tmpl_path = top.get("template_path", "")
 
+                    # L1 结构先验（站位/费用）重排 + L3 跨帧迟滞锁（仅场上/备战席常规角色；武装箱等可点击特殊物品跳过角色结构重排）
+                    clickable_set = GLOBAL_SETTINGS.equipment.clickable_special_items
+                    is_clickable_box = (
+                        str(raw_name).strip() in clickable_set
+                        or str(raw_name).strip().lower() in clickable_set
+                        or str(canon_name).strip() in clickable_set
+                        or str(canon_name).strip().lower() in clickable_set
+                    )
+                    if cname in _BOARD_SLOT_CLASSES and not is_clickable_box:
+                        try:
+                            struct_cache_key = slot_memo_keys[slot_i] if slot_i < len(slot_memo_keys) else None
+                            applied = cls.apply_structural_and_temporal(
+                                owner,
+                                det,
+                                q_res,
+                                slot_crops[slot_i] if slot_i < len(slot_crops) else None,
+                                struct_cache_key,
+                                fw,
+                                fh,
+                                lock=lock,
+                            )
+                            chos = applied.get("top")
+                            if isinstance(chos, dict):
+                                top = chos
+                                raw_name = top.get("name", raw_name)
+                                canon_name = top.get("canonical_name", raw_name)
+                                sim = float(top.get("similarity", sim))
+                                cat = top.get("category", cat) or cat
+                                tmpl_path = top.get("template_path", tmpl_path) or tmpl_path
+                            priors = applied.get("priors") or {}
+                            if priors.get("position"):
+                                det["structural_position"] = priors.get("position")
+                                det["structural_position_conf"] = round(float(priors.get("position_confidence") or 0.0), 4)
+                            if priors.get("cost"):
+                                det["structural_cost"] = int(priors.get("cost"))
+                                det["structural_cost_conf"] = round(float(priors.get("cost_confidence") or 0.0), 4)
+                            if top.get("structural_score") is not None:
+                                det["structural_score"] = top.get("structural_score")
+                            temporal = applied.get("temporal") or {}
+                            if temporal:
+                                det["temporal_stabilized"] = bool(temporal.get("temporal_stabilized", False))
+                                det["temporal_switched"] = bool(temporal.get("switched", False))
+                                det["temporal_reason"] = str(temporal.get("reason") or "")
+                                if temporal.get("raw_name") and temporal.get("raw_name") != raw_name:
+                                    det["temporal_raw_name"] = str(temporal.get("raw_name"))
+                        except Exception as exc:
+                            logger.debug("结构先验/时序锁应用失败: %s", exc)
+
                     det["raw_label"] = raw_name
                     det["similarity"] = round(sim, 4)
                     det["category"] = cat
 
-                    is_empty_slot = (
-                        "empty" in raw_name.lower()
-                        or "empty" in canon_name.lower()
-                        or "空" in raw_name
-                        or "空" in canon_name
-                        or sim < min_valid_sim
-                    )
+                    if cname in ITEM_SLOT_CLASSES:
+                        # 补给/装备槽位：low-sim 不再等于空槽；只有视觉确认为空槽才判 empty
+                        name_is_empty = (
+                            "empty" in raw_name.lower()
+                            or "empty" in canon_name.lower()
+                            or "空" in raw_name
+                            or "空" in canon_name
+                        )
+                        looks_empty = False
+                        try:
+                            looks_empty = is_visually_empty_item_crop(
+                                slot_crops[slot_i] if slot_i < len(slot_crops) else None
+                            )
+                        except Exception:
+                            looks_empty = False
+                        is_empty_slot = bool(name_is_empty) or looks_empty or sim < _ITEM_EMPTY_SIM_FLOOR
+                        if (not is_empty_slot) and sim < min_valid_sim:
+                            det["low_confidence"] = True
+                    else:
+                        is_empty_slot = (
+                            "empty" in raw_name.lower()
+                            or "empty" in canon_name.lower()
+                            or "空" in raw_name
+                            or "空" in canon_name
+                            or sim < min_valid_sim
+                        )
                     if is_empty_slot:
                         det["is_empty"] = True
                         det["name"] = "empty"
@@ -418,19 +957,34 @@ class SlotMetricMatcher:
                         det["is_empty"] = False
                         resolver = (
                             season_mgr.resolve_equipment_name
-                            if (cat == "items" or cname == "slot_item")
+                            if (cat == "items" or cname == "slot_item" or is_clickable_box)
                             else season_mgr.resolve_character_name
                         )
                         friendly_name = resolver(canon_name) or canon_name
+                        if is_clickable_box and friendly_name == canon_name:
+                            # 备战席武装箱/聘用书在 character_alias.json 中的友好中文名兜底（如 jjwzx -> 进阶武装箱, jywzx -> 简易武装箱）
+                            try:
+                                from core.season.repository import get_data_repository
+
+                                alias_map = get_data_repository().get_json("character_alias.json", default={}) or {}
+                                mapped = alias_map.get(canon_name) or alias_map.get(str(canon_name).lower())
+                                if mapped:
+                                    friendly_name = str(mapped).strip()
+                            except Exception:
+                                pass
                         if str(raw_name).strip().lower() == "ys" or str(canon_name).strip().lower() == "ys":
                             friendly_name = "杨叔"
+                        elif str(raw_name).strip().lower() == "syt" or str(canon_name).strip().lower() == "syt":
+                            friendly_name = "三月兔"
                         margin = float(top.get("margin", 1.0))
                         # 商店卡牌底部名牌 OCR 联合校验：当特征匹配置信度一般或 Top1/Top2 差距较窄时，
                         # 读取底部名牌文本与赛季角色表精准核对（仅命中真实角色名时生效，绝不误放行未知弹窗卡）
+                        # 商店卡放宽 OCR 联合核验触发面（sim<0.96 或 margin<0.15 均核验），
+                        # 底部名牌 OCR 结果按裁切内容摘要缓存，静止卡零重复推理，商店卡极少误买
                         if (
                             cname in SHOP_CARD_CLASSES
                             and getattr(owner, "ocr_engine", None) is not None
-                            and (sim < 0.92 or margin < 0.08)
+                            and (sim < 0.96 or margin < 0.15)
                         ):
                             ocr_char, ocr_conf = cls._verify_shop_nameplate_with_ocr(
                                 owner, frame, det.get("box"), season_mgr
@@ -443,7 +997,7 @@ class SlotMetricMatcher:
                                 if ocr_char == friendly_name:
                                     sim = max(sim, 0.93)
                                     det["ocr_verified"] = True
-                                elif ocr_char in top3_resolved or ocr_conf >= 0.78:
+                                elif ocr_char in top3_resolved or ocr_conf >= 0.72:
                                     friendly_name = ocr_char
                                     canon_name = ocr_char
                                     sim = max(sim, 0.91)
@@ -452,8 +1006,8 @@ class SlotMetricMatcher:
 
                         det["name"] = friendly_name
                         det["match"] = cls.make_match_dict(friendly_name, canon_name, friendly_name, sim, cat, False, tmpl_path)
-                        # 对场上/备战席非空角色自动执行去背景 1~4 星透明模板识别（按槽位摘要 LRU 缓存，静止槽位 0ms 零重算）
-                        if cname in ("slot_front", "slot_bench") and det.get("box"):
+                        # 对场上/备战席非空常规角色自动执行去背景 1~4 星透明模板识别（武装箱等可点击特殊物品跳过）
+                        if cname in ("slot_front", "slot_bench") and not is_clickable_box and det.get("box"):
                             try:
                                 star_key = slot_memo_keys[slot_i] if slot_i < len(slot_memo_keys) else None
                                 est = None
@@ -505,6 +1059,23 @@ class SlotMetricMatcher:
             if getattr(owner, "metric_engine", None) is None or not run_metric or unprocessed_slot_indices:
                 extra_updates["metric_unavailable"] = True
 
+        if fh > 0 and fw > 0:
+            try:
+                seen_keys: List[Tuple[Any, ...]] = []
+                for det in detections:
+                    cname_d = str(det.get("class_name") or "")
+                    if cname_d not in _BOARD_SLOT_CLASSES:
+                        continue
+                    if det.get("is_empty", False):
+                        continue
+                    cx_d, cy_d = det.get("center", (0, 0))
+                    seen_keys.append(
+                        normalize_bucket_key(cname_d, float(cx_d), float(cy_d), float(fw), float(fh))
+                    )
+                cls.ensure_temporal_tracker(owner).end_frame(seen_keys)
+            except Exception:
+                pass
+
         return metric_applied, extra_updates
 
     @staticmethod
@@ -523,7 +1094,7 @@ class SlotMetricMatcher:
             return None, 0.0
         name_box = [
             x1 + bw * 0.03,
-            y1 + bh * 0.74,
+            y1 + bh * 0.72,
             x2 - bw * 0.03,
             y2,
         ]
@@ -562,6 +1133,14 @@ class SlotMetricMatcher:
             resolved = season_mgr.resolve_character_name(raw_txt)
             if resolved and resolved in char_names:
                 best_match = resolved
+        if best_match is None and ocr_conf >= 0.65:
+            for cname in sorted(char_names, key=len, reverse=True):
+                norm_c = _RE_NAMEPLATE_CLEAN.sub("", cname)
+                if len(norm_c) >= 3 and abs(len(cleaned) - len(norm_c)) <= 1:
+                    overlap = sum(1 for ch in norm_c if ch in cleaned)
+                    if overlap >= len(norm_c) - 1:
+                        best_match = cname
+                        break
         return best_match, ocr_conf
 
     @staticmethod

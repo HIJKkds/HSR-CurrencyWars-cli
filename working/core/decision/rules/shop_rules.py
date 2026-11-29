@@ -394,8 +394,41 @@ class ShopRules:
         )
         is_bench_full = engine.is_bench_full(ledger if ledger is not None else b_units)
 
-        # 1. 备战席满员处理：严格置于商店所有操作之前
+        # 1. 备战席满员处理：若席位中有可开启武装箱/聘用书，先点击开启腾位；否则出售权重最低角色
         if is_bench_full:
+            bench_slots_full = getattr(ledger, "bench_slots", None) if ledger is not None else b_units
+            for b_slot in bench_slots_full or ():
+                is_empty_b = getattr(b_slot, "is_empty", None)
+                if is_empty_b is None:
+                    is_empty_b = not getattr(b_slot, "is_occupied", True) or not getattr(b_slot, "role_name", "")
+                cid_b = getattr(b_slot, "character_id", None) or getattr(b_slot, "role_name", "")
+                bbox_b = getattr(b_slot, "bbox", None) or getattr(b_slot, "box", None)
+                if not is_empty_b and is_clickable_special_item(cid_b) and bbox_b:
+                    center_b = getattr(b_slot, "center", (0, 0))
+                    if not engine._click_allowed(center_b, whitelist=True):
+                        continue
+                    slot_id_b = getattr(b_slot, "slot_id", 0)
+                    reason_msg = f"备战席满且存在特殊物品 [{cid_b}]：优先点击开启释放槽位"
+                    return {
+                        "action": "click_item",
+                        "action_type": "click_item",
+                        "actions": [{
+                            "action": "click_item",
+                            "action_type": "click_item",
+                            "character_id": cid_b,
+                            "target_box": bbox_b,
+                            "box": bbox_b,
+                            "target": {"box": bbox_b, "center": center_b},
+                            "slot_id": slot_id_b,
+                            "center": center_b,
+                            "reason": reason_msg,
+                        }],
+                        "character_id": cid_b,
+                        "target_box": bbox_b,
+                        "box": bbox_b,
+                        "slot_id": slot_id_b,
+                        "reason": reason_msg,
+                    }
             sell_pos = resolve_sell_anchor(ctx_obj, settings=cfg)
             evict = engine.get_eviction_candidate(ledger if ledger is not None else b_units, sell_pos=sell_pos)
             if evict:
@@ -676,6 +709,14 @@ class ShopRules:
             except Exception:
                 model_bonus_map = {}
 
+        # 单主 C 强锁定的商店口径（唯一主 C 稳定核心加权 / 无关外部纯主 C 温和压制）
+        locked_primary_carry = ""
+        if hasattr(engine, "get_locked_primary_carry"):
+            try:
+                locked_primary_carry = str(engine.get_locked_primary_carry() or "").strip()
+            except Exception:
+                locked_primary_carry = ""
+
         actions: List[Dict[str, Any]] = []
         buy_indices: List[int] = []
         remaining_gold = int(effective_gold)
@@ -738,6 +779,17 @@ class ShopRules:
                     and not can_upgrade_card
                 )
             )
+            is_locked_carry = bool(
+                locked_primary_carry
+                and hasattr(engine, "is_locked_primary_carry")
+                and engine.is_locked_primary_carry(std_name or name)
+            )
+            is_unrelated_ext_carry = False
+            if locked_primary_carry and not is_locked_carry and "主c" in card_role_types:
+                try:
+                    is_unrelated_ext_carry = bool(engine.is_unrelated_external_carry(std_name or name))
+                except Exception:
+                    is_unrelated_ext_carry = False
             has_main_bond = bool(engine.main_bond and engine.main_bond in bonds)
             matched_sup_bonds = [b for b in active_support_bonds if b in bonds]
             has_support_bond = bool(matched_sup_bonds)
@@ -751,7 +803,8 @@ class ShopRules:
                 on_field_now and any(field_role_type_counts.get(rt, 0) == 1 for rt in card_role_types)
             )
             is_valuable_role = bool(
-                has_main_bond
+                is_locked_carry
+                or has_main_bond
                 or has_support_bond
                 or bool(fills_missing_roles)
                 or is_sole_field_role_provider
@@ -773,6 +826,8 @@ class ShopRules:
                 "can_upgrade": can_upgrade_card,
                 "fills_missing_roles": fills_missing_roles,
                 "is_wishlist": is_wishlist,
+                "is_locked_carry": is_locked_carry,
+                "is_unrelated_external_carry": is_unrelated_ext_carry,
                 "is_valuable_role": is_valuable_role,
                 "on_field_now": on_field_now,
                 "is_front": engine.is_front_row_role(name),
@@ -783,7 +838,11 @@ class ShopRules:
             })
 
         scored_cards.sort(
-            key=lambda x: (x["score"], 1 if x["is_front"] else 0),
+            key=lambda x: (
+                x["score"],
+                1 if x.get("is_locked_carry") else 0,
+                1 if x["is_front"] else 0,
+            ),
             reverse=True,
         )
 
@@ -879,10 +938,23 @@ class ShopRules:
         for item in scored_cards:
             if item["index"] in buy_indices or item["is_bench_stalled_max"]:
                 continue
+            # 无关外部纯主 C（既不在目标阵容、又与唯一主 C/主羁绊无羁绊交集）不主动加仓：
+            # 仅在已持有需升星或补齐三职责缺口时才放行，避免同时养多个互不相干的主 C
+            if (
+                item.get("is_unrelated_external_carry")
+                and not item.get("on_field_now")
+                and not item.get("has_main_bond")
+                and not item.get("has_support_bond")
+                and not item.get("fills_missing_roles")
+                and not item.get("is_wishlist")
+            ):
+                continue
             eval_score = round(item["score"], 4)
             if eval_score > buy_threshold:
                 reason = f"角色评分达到购买门槛【{eval_score:.1f} > {buy_threshold:.0f}】"
-                if item.get("fills_missing_roles"):
+                if item.get("is_locked_carry"):
+                    reason = f"命中本局唯一主 C【{item['role_name']}】集中养成(评分={eval_score:.1f})"
+                elif item.get("fills_missing_roles"):
                     reason = f"补齐阵容缺失职责【{'/'.join(item['fills_missing_roles'])}】(评分={eval_score:.1f})"
                 elif engine.main_bond and engine.main_bond in item["bonds"]:
                     reason = f"命中主攻羁绊【{engine.main_bond}】且评分达标【{eval_score:.1f} > {buy_threshold:.0f}】"
@@ -907,8 +979,15 @@ class ShopRules:
                 and not it["is_bench_stalled_max"]
                 and it["std_name"] not in all_owned_std_names
             ]
-            # 若金币紧张，优先按“能买得起且评分高/费低”补满人口
-            fill_candidates.sort(key=lambda x: (0 if x["cost"] <= remaining_gold else 1, -x["score"], x["cost"]))
+            # 若金币紧张，优先按“能买得起且评分高/费低”补满人口；无关外部纯主 C 仅作最后兜底
+            fill_candidates.sort(
+                key=lambda x: (
+                    1 if x.get("is_unrelated_external_carry") else 0,
+                    0 if x["cost"] <= remaining_gold else 1,
+                    -x["score"],
+                    x["cost"],
+                )
+            )
             for item in fill_candidates:
                 if remaining_shortage <= 0:
                     break

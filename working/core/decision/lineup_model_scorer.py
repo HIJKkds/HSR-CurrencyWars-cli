@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from core.decision.mechanics.lineup_commitment import GuideCandidate, LineupCommitmentManager
 from core.infra.config import get_data_dir
 from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor
 from core.ml.schema import GuideLineupRecord, load_lineup_records_jsonl
@@ -31,6 +32,9 @@ from core.ml.schema import GuideLineupRecord, load_lineup_records_jsonl
 logger = logging.getLogger("LineupModelScorer")
 
 _NORM_TITLE_RE = re.compile(r"[\s·•・\-—_：:，,。!！?？「」【】\[\]()（）《》]+")
+
+# 开局定向锁定所需的最小已拥有角色数（2 张以内信息不足，避免过早误锁主 C）
+MIN_ROSTER_SIZE_FOR_LOCK: int = 3
 
 
 def _norm_token(text: Any) -> str:
@@ -223,6 +227,9 @@ class LineupModelScorer:
         self._available: bool = False
         self._last_recommended_guide_id: str = ""
         self._last_recommended_guide_title: str = ""
+        # 全局策略引擎上的锁定管理器优先共享；未挂载时退化为私有实例
+        self._commitment: Optional[LineupCommitmentManager] = None
+        self._env_tier_cache: Dict[str, str] = {}
 
     def _ensure_loaded(self) -> bool:
         if self._loaded:
@@ -337,6 +344,137 @@ class LineupModelScorer:
             except Exception:
                 return False
         return False
+
+    # ------------------------------------------------------------------
+    # 0. 单主 C + 攻略阵容强锁定：共享状态、惯性加分与观测入口
+    # ------------------------------------------------------------------
+    @property
+    def commitment(self) -> LineupCommitmentManager:
+        """优先复用策略引擎上的锁定管理器（跨节点共享同一份锁定状态）。"""
+        if self._commitment is None:
+            shared = getattr(self._policy_engine, "lineup_commitment", None)
+            self._commitment = (
+                shared if isinstance(shared, LineupCommitmentManager) else LineupCommitmentManager()
+            )
+        return self._commitment
+
+    def _is_carry_role_fn(self):
+        """构造「是否主 C 定位」回调（全部取自角色配置分类，零硬编码角色名）。"""
+        pe = self._policy_engine
+        if pe is None or not hasattr(pe, "get_character_role_types"):
+            return None
+
+        def _fn(name: str) -> bool:
+            try:
+                return "主c" in (pe.get_character_role_types(name) or ())
+            except Exception:
+                return False
+
+        return _fn
+
+    def _role_position_fn(self):
+        """构造「角色站位」回调（前排/后排/前后排由配置提供）。"""
+        pe = self._policy_engine
+        if pe is None or not hasattr(pe, "get_role_position_type"):
+            return None
+
+        def _fn(name: str) -> str:
+            try:
+                return str(pe.get_role_position_type(name) or "")
+            except Exception:
+                return ""
+
+        return _fn
+
+    def _environment_signal_tokens(self, environment: str) -> Tuple[str, ...]:
+        """把投资环境档位映射为锁定机制可识别的高信号 token（T0 -> critical / T1 -> high）。"""
+        env = str(environment or "").strip()
+        if not env:
+            return ()
+        tier = self._env_tier_cache.get(env)
+        if tier is None:
+            tier = ""
+            try:
+                from core.season.manager import get_season_manager
+
+                matcher = get_season_manager().environment_matcher
+                item, _score = matcher.match(env)
+                if isinstance(item, dict):
+                    tier = str(item.get("tier") or "").strip().upper()
+            except Exception:
+                tier = ""
+            if len(self._env_tier_cache) >= 256:
+                self._env_tier_cache.clear()
+            self._env_tier_cache[env] = tier
+        return {"T0": ("critical",), "T1": ("high",)}.get(tier, ())
+
+    def _guide_candidate(
+        self,
+        rec: GuideLineupRecord,
+        raw_score: float,
+        stage_plane: int,
+    ) -> GuideCandidate:
+        """把攻略记录投影为锁定机制可比较的纯数据视图（含三阶段阵容与主 C）。"""
+        return GuideCandidate(
+            guide_id=str(rec.post_id or "").strip(),
+            title=str(rec.title or "").strip(),
+            main_bond=str(rec.main_bond or "").strip(),
+            score=float(raw_score),
+            carry_roles=tuple(_norm_dot(r) for r in (rec.main_carries or ()) if str(r or "").strip()),
+            final_roles=tuple(_norm_dot(r) for r in rec.get_stage_roles(3) if str(r or "").strip()),
+            stage_roles=tuple(_norm_dot(r) for r in rec.get_stage_roles(stage_plane) if str(r or "").strip()),
+        )
+
+    def observe_commitment(
+        self,
+        scored: Sequence[Tuple[GuideLineupRecord, float]],
+        *,
+        stage_plane: int = 1,
+        has_roster_evidence: bool = True,
+        environment: str = "",
+    ) -> None:
+        """把最新一次攻略契合度排序（原始分）喂给锁定管理器，更新锁阵/换阵状态。"""
+        if not scored:
+            return
+        plane = max(1, min(3, int(stage_plane or 1)))
+        candidates = [self._guide_candidate(rec, raw, plane) for rec, raw in scored]
+        try:
+            self.commitment.observe(
+                candidates,
+                stage_plane=plane,
+                is_carry_role=self._is_carry_role_fn(),
+                role_position=self._role_position_fn(),
+                is_trap_bond=self._is_trap_bond,
+                has_roster_evidence=bool(has_roster_evidence),
+                opening_signals=self._environment_signal_tokens(environment),
+            )
+        except Exception as exc:
+            logger.debug("阵容锁定状态更新异常，已静默跳过: %s", exc)
+
+    def apply_commitment_inertia(
+        self,
+        scored: Sequence[Tuple[GuideLineupRecord, float]],
+        stage_plane: int = 1,
+    ) -> List[Tuple[GuideLineupRecord, float]]:
+        """为锁定攻略与兄弟攻略叠加位面递增的惯性加分（返回对齐后的 (攻略, 分数) 列表）。"""
+        plane = max(1, min(3, int(stage_plane or 1)))
+        cm = self.commitment
+        adjusted: List[Tuple[GuideLineupRecord, float]] = []
+        for rec, raw in scored:
+            bonus = 0.0
+            try:
+                bonus = float(cm.inertia_bonus(rec.post_id, plane))
+            except Exception:
+                bonus = 0.0
+            adjusted.append((rec, round(float(raw) + bonus, 4)))
+        return adjusted
+
+    def get_lineup_commitment_snapshot(self) -> Dict[str, Any]:
+        """返回锁定状态只读快照（供策略引擎 / Web 面板复用）。"""
+        try:
+            return dict(self.commitment.snapshot())
+        except Exception:
+            return {}
 
     # ------------------------------------------------------------------
     # 1. 候选角色批量排序打分（商店买卡 / 备战席淘汰 / 场上替换统一调用）
@@ -466,7 +604,26 @@ class LineupModelScorer:
             scored.append((rec, round(float(total), 4)))
 
         scored.sort(key=lambda pair: (pair[1], pair[0].quality_weight, pair[0].bookmarks), reverse=True)
-        top = scored[: max(1, int(top_k))]
+
+        # 单主 C 强锁定：先用原始分更新锁阵/换阵状态，再叠加位面惯性加分参与排序。
+        # 惯性只在「已存在的锁定」上生效：首次锁定当次严格保持原始排序，避免自举式自我强化。
+        plane_norm = max(1, min(3, int(stage_plane or 1)))
+        had_commitment = bool(str(self.commitment.get_locked_guide_id() or "").strip())
+        self.observe_commitment(
+            scored,
+            stage_plane=plane_norm,
+            # 棋盘证据门槛：至少 3 名在册角色才做开局定向，避免 1~2 张杂牌把唯一主 C 锁歪
+            has_roster_evidence=len(owned_set) >= MIN_ROSTER_SIZE_FOR_LOCK,
+            environment=environment,
+        )
+        adjusted = (
+            self.apply_commitment_inertia(scored, plane_norm) if had_commitment else list(scored)
+        )
+        adjusted.sort(
+            key=lambda pair: (pair[1], pair[0].quality_weight, pair[0].bookmarks),
+            reverse=True,
+        )
+        top = adjusted[: max(1, int(top_k))]
         if top:
             self._last_recommended_guide_id = top[0][0].post_id
             self._last_recommended_guide_title = top[0][0].title
@@ -511,6 +668,10 @@ class LineupModelScorer:
         if not owned and not environment and not strategies and not items:
             return None
 
+        # 记录本次评估前的锁定状态：只有「已经沉淀过的锁定」才反哺主羁绊选型，
+        # 首次锁定当次不改写主攻羁绊（避免与 derive_main_bond 的棋盘滞后逻辑打架）
+        prev_locked_guide_id = str(self.commitment.get_locked_guide_id() or "").strip()
+
         top = self.recommend_top_guides(
             owned,
             stage_plane=stage_plane,
@@ -551,8 +712,34 @@ class LineupModelScorer:
         if not bond_votes:
             return None
 
-        chosen_main, main_vote = max(bond_votes.items(), key=lambda kv: kv[1])
+        # 已锁定攻略的主羁绊优先直接沿用（强滞后：只要仍属可选主攻羁绊且非陷阱就不摇摆）
+        cm = self.commitment
+        locked_main_bond = str(cm.get_locked_main_bond() or "").strip()
+        lock_established = bool(prev_locked_guide_id) and prev_locked_guide_id == str(
+            cm.get_locked_guide_id() or ""
+        ).strip()
+        vote_ceiling = max(bond_votes.values()) if bond_votes else 0.0
+        keep_locked_bond = bool(
+            lock_established
+            and locked_main_bond
+            and locked_main_bond in bond_votes
+            and not self._is_trap_bond(locked_main_bond)
+            and bond_votes[locked_main_bond] >= 0.5 * float(vote_ceiling)
+        )
+        if keep_locked_bond:
+            chosen_main = locked_main_bond
+            main_vote = bond_votes[locked_main_bond]
+        else:
+            chosen_main, main_vote = max(bond_votes.items(), key=lambda kv: kv[1])
         active_rec, active_score = best_guide_for_bond.get(chosen_main, top[0])
+        locked_guide_id = str(cm.get_locked_guide_id() or "").strip()
+        locked_pair = next(((rec, sc) for rec, sc in top if rec.post_id == locked_guide_id), None)
+        if locked_pair is None and locked_guide_id and self._guides:
+            locked_rec = next((r for r in self._guides if r.post_id == locked_guide_id), None)
+            if locked_rec is not None:
+                locked_pair = (locked_rec, float(cm.state.lock_score))
+        if locked_pair is not None and str(locked_pair[0].main_bond or "") == chosen_main:
+            active_rec, active_score = locked_pair
 
         chosen_support_bonds: List[str] = []
         if callable(overlapping_support_fn):
@@ -576,6 +763,10 @@ class LineupModelScorer:
 
         chosen_support = chosen_support_bonds[0] if chosen_support_bonds else ""
         pref_halos, _sec_halos = _iter_guide_halos(active_rec)
+        core_carry_roles = [_norm_dot(r) for r in (active_rec.main_carries or ())]
+        locked_primary = cm.get_locked_primary_carry()
+        if locked_primary:
+            core_carry_roles = [locked_primary] + [c for c in core_carry_roles if c != locked_primary]
         return {
             "main_bond": chosen_main,
             "support_bond": chosen_support,
@@ -588,9 +779,18 @@ class LineupModelScorer:
             "stage_plane": int(stage_plane),
             "stage_roles": [_norm_dot(r) for r in active_rec.get_stage_roles(stage_plane)],
             "final_roles": [_norm_dot(r) for r in active_rec.get_stage_roles(3)],
-            "carry_roles": [_norm_dot(r) for r in active_rec.main_carries],
+            "carry_roles": core_carry_roles,
             "protagonist_halos": [h for _r, h in pref_halos],
             "preferred_strategies": list(active_rec.preferred_strategies),
+            # 单主 C + 强锁定的只读口径（供 Web 面板与各节点复用）
+            "locked_guide_id": str(cm.state.locked_guide_id or ""),
+            "locked_guide_title": str(cm.state.locked_guide_title or ""),
+            "locked_primary_carry": str(locked_primary or ""),
+            "locked_main_bond": str(cm.get_locked_main_bond() or ""),
+            "sibling_guide_ids": list(cm.state.sibling_guide_ids),
+            "core_lineup_roles": sorted(cm.get_core_lineup_roles()),
+            "lock_plane": int(cm.state.lock_plane),
+            "lock_score": round(float(cm.state.lock_score), 4),
         }
 
     def suggest_support_bonds_for_main(

@@ -10,6 +10,18 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 from core.decision.mechanics.equipment_catalog import is_functional_item
 from core.decision.rules.shop_rules import resolve_eval_stage
 
+_EMPTY_ITEM_TOKENS = ("empty", "none", "null", "")
+
+
+def _is_empty_item_name(name: Any) -> bool:
+    """判断装备名是否等价于空槽（绝不把 empty 当成一件装备参与计分与日志展示）。"""
+    s = str(name or "").strip().lower()
+    if s in _EMPTY_ITEM_TOKENS:
+        return True
+    if "empty" in s:
+        return True
+    return s in ("空", "未知")
+
 
 class SupplyRules:
     """Business rules for scoring and selecting supply bundles."""
@@ -31,6 +43,9 @@ class SupplyRules:
             if isinstance(m, dict)
             else ""
         ) or str(item_det.get("name") or item_det.get("item_name") or "")
+        if _is_empty_item_name(raw_name):
+            # 空槽 / 低置信占位：不计分也不进日志标签，避免「装备empty(0.0分)」误导
+            return 0.0, "", False
         std_name = raw_name
         if eq_mgr is not None and hasattr(eq_mgr, "resolve_equipment_name") and raw_name:
             std_name = eq_mgr.resolve_equipment_name(raw_name) or raw_name
@@ -389,7 +404,7 @@ class SupplyRules:
                     guide_equip_prio=guide_equip_prio,
                 )
                 item_score_sum += iscore
-                if iname:
+                if iname and not _is_empty_item_name(iname):
                     item_names.append(iname)
                 if is_hv:
                     any_high_value_item = True

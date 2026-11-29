@@ -49,8 +49,8 @@ CACHE_SCHEMA_VERSION = 2
 CATEGORY_CORE_CROP_RATIOS: Dict[str, Tuple[float, float, float, float]] = {
     "characters": (0.08, 0.06, 0.92, 0.78),
     "characters_high": (0.08, 0.06, 0.92, 0.78),
-    "characters_low": (0.10, 0.14, 0.90, 0.84),
-    "items": (0.18, 0.18, 0.82, 0.82),
+    "characters_low": (0.12, 0.12, 0.88, 0.82),
+    "items": (0.20, 0.20, 0.80, 0.80),
     "partners": (0.10, 0.10, 0.90, 0.90),
 }
 
@@ -530,6 +530,15 @@ class AssetGallery:
                         if len(self.core_structs) >= self.max_color_hists:
                             self.core_structs.popitem(last=False)
                         self.core_structs[fp] = st
+                else:
+                    for fp, cat in zip(self.file_paths, self.categories):
+                        if cat in ("characters_low", "items") and os.path.exists(fp):
+                            img_tmp = imread_unicode(fp)
+                            if img_tmp is not None:
+                                st_vec = DeepMetricEngine.extract_core_structure_vector(img_tmp, category=cat)
+                                if len(self.core_structs) >= self.max_color_hists:
+                                    self.core_structs.popitem(last=False)
+                                self.core_structs[fp] = st_vec
 
             logger.info(f"成功从缓存加载素材库特征索引: {len(self.labels)} 个模板 (维度: {self.features.shape[1]}, core={'yes' if self.core_features.shape[0] == n_rows else 'no'})")
             return True
@@ -744,6 +753,7 @@ class DeepMetricEngine:
         cache_prefix = "dinov2" if self.backbone_type == "dinov2" else ""
         self.gallery = AssetGallery(self.gallery_dir, embedding_dim=self.embedding_dim, cache_prefix=cache_prefix)
         self._category_cache: Dict[Optional[str], Any] = {}
+        self._category_centering: Dict[Optional[str], Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray]]] = {}
         self._category_hnsw: Dict[Optional[str], FaissHNSWIndexer] = {}
         self.hnsw_indexer = FaissHNSWIndexer(
             dimension=self.embedding_dim, m_links=self.hnsw_m, ef_search=self.hnsw_ef_search
@@ -953,6 +963,10 @@ class DeepMetricEngine:
                 self.backbone_type = "mobilenet_v3"
                 self.embedding_dim = 576
                 self.input_size = (128, 128)
+                if self.onnx_model_path.exists():
+                    self.model_path = self.onnx_model_path
+                    self._load_onnx_session(self.model_path)
+                    return
 
         # 5. 默认使用 PyTorch MobileNetV3 模型
         try:
@@ -1083,6 +1097,66 @@ class DeepMetricEngine:
         if norm > 1e-6:
             vec = vec / norm
         return vec
+
+    @staticmethod
+    def extract_shifted_core_structure_vectors(
+        image: np.ndarray,
+        category: Optional[str] = None,
+        grid_size: int = 24,
+        shifts: Tuple[Tuple[int, int], ...] = (
+            (-2, -2), (-2, 0), (-2, 2),
+            (0, -2), (0, 0), (0, 2),
+            (2, -2), (2, 0), (2, 2),
+        ),
+    ) -> np.ndarray:
+        """批量提取 ±2px 平移抗偏移 24x24 CIELAB 零均值单位结构矩阵 (N_shifts, 1728)。"""
+        out_dim = grid_size * grid_size * 3
+        if image is None or image.size == 0:
+            return np.zeros((0, out_dim), dtype=np.float32)
+        h, w = image.shape[:2]
+        if h < 24 or w < 24:
+            vec = DeepMetricEngine.extract_core_structure_vector(image, category=category, grid_size=grid_size)
+            return vec.reshape(1, -1)
+        bgr = image
+        if bgr.ndim == 2:
+            bgr = cv2.cvtColor(bgr, cv2.COLOR_GRAY2BGR)
+        elif bgr.shape[2] == 4:
+            bgr = cv2.cvtColor(bgr, cv2.COLOR_BGRA2BGR)
+
+        rx1, ry1, rx2, ry2 = CATEGORY_CORE_CROP_RATIOS.get(str(category or ""), (0.10, 0.10, 0.90, 0.90))
+        x1 = max(0, min(w - 1, int(round(w * rx1))))
+        y1 = max(0, min(h - 1, int(round(h * ry1))))
+        x2 = max(x1 + 1, min(w, int(round(w * rx2))))
+        y2 = max(y1 + 1, min(h, int(round(h * ry2))))
+        if (x2 - x1) < 16 or (y2 - y1) < 16:
+            x1, y1, x2, y2 = 0, 0, w, h
+
+        cw_box = x2 - x1
+        ch_box = y2 - y1
+        max_dx = max(abs(dx) for dx, _ in shifts) if shifts else 0
+        max_dy = max(abs(dy) for _, dy in shifts) if shifts else 0
+        px1 = max(0, x1 - max_dx)
+        py1 = max(0, y1 - max_dy)
+        px2 = min(w, x2 + max_dx)
+        py2 = min(h, y2 + max_dy)
+        lab_roi = cv2.cvtColor(bgr[py1:py2, px1:px2], cv2.COLOR_BGR2LAB)
+        rh, rw = lab_roi.shape[:2]
+        rel_x1 = x1 - px1
+        rel_y1 = y1 - py1
+        patches = np.empty((len(shifts), grid_size * grid_size, 3), dtype=np.float32)
+        for idx, (dx, dy) in enumerate(shifts):
+            sx1 = max(0, min(rw - cw_box, rel_x1 + dx))
+            sy1 = max(0, min(rh - ch_box, rel_y1 + dy))
+            resized = cv2.resize(lab_roi[sy1:sy1 + ch_box, sx1:sx1 + cw_box], (grid_size, grid_size), interpolation=cv2.INTER_AREA)
+            patches[idx] = resized.reshape(-1, 3)
+        patches -= patches.mean(axis=1, keepdims=True)
+        norms = np.linalg.norm(patches, axis=1, keepdims=True)
+        ch_sqrt = np.array([np.sqrt(0.55), np.sqrt(0.225), np.sqrt(0.225)], dtype=np.float32).reshape(1, 1, 3)
+        patches = np.where(norms > 1e-5, (patches / np.maximum(norms, 1e-5)) * ch_sqrt, 0.0)
+        out = np.transpose(patches, (0, 2, 1)).reshape(len(shifts), out_dim).astype(np.float32)
+        v_norms = np.linalg.norm(out, axis=1, keepdims=True)
+        out = np.where(v_norms > 1e-6, out / np.maximum(v_norms, 1e-6), out)
+        return np.ascontiguousarray(out, dtype=np.float32)
 
     def _preprocess_chw(self, image: np.ndarray) -> np.ndarray:
         """图像归一化预处理核心：Resize + BGR->RGB + 融合 float32 仿射缩放 -> CHW。"""
@@ -1374,6 +1448,7 @@ class DeepMetricEngine:
         if self._unfiltered_gallery_state is None and self.gallery.features.shape[0] > 0:
             self._snapshot_unfiltered_gallery()
         self._category_cache.clear()
+        self._category_centering.clear()
         self._category_hnsw.clear()
         self._restore_unfiltered_gallery()
         self._apply_active_roster_filter()
@@ -1385,6 +1460,7 @@ class DeepMetricEngine:
         :param force: 是否强制全量重算
         """
         self._category_cache.clear()
+        self._category_centering.clear()
         self._category_hnsw.clear()
         if not force and self.gallery.is_cache_valid():
             if self.gallery.load_cache():
@@ -1523,6 +1599,52 @@ class DeepMetricEngine:
         cos_sim = float(np.dot(fA, fB))
         return round(cos_sim, 4)
 
+    @staticmethod
+    def _compute_centering_stats(
+        feats: Optional[np.ndarray],
+        canon_labels: List[str],
+    ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+        """按类别计算均值向量与中心化 L2 归一化矩阵（抑制 DINOv2 锥体坍缩）。"""
+        if feats is None or feats.ndim != 2 or feats.shape[0] < 6:
+            return None, None
+        if len(set(canon_labels)) < 4:
+            return None, None
+        mu = np.mean(feats, axis=0, keepdims=True).astype(np.float32)
+        cf = feats - mu
+        norms = np.linalg.norm(cf, axis=1, keepdims=True)
+        if float(np.median(norms)) < 1e-4:
+            return None, None
+        cf = np.where(norms > 1e-5, cf / np.maximum(norms, 1e-5), feats).astype(np.float32)
+        return mu, np.ascontiguousarray(cf, dtype=np.float32)
+
+    def _get_category_centering(self, category: Optional[str]):
+        if category in self._category_centering:
+            return self._category_centering[category]
+        sub_feats, _lbl, _paths, _cats, sub_canon, sub_core = self._get_category_candidates(category)
+        mu_full, cen_full = self._compute_centering_stats(sub_feats, sub_canon)
+        mu_core, cen_core = self._compute_centering_stats(sub_core, sub_canon)
+        stats = (mu_full, cen_full, mu_core, cen_core)
+        self._category_centering[category] = stats
+        return stats
+
+    @staticmethod
+    def _center_queries(q_feats: np.ndarray, mu: np.ndarray) -> np.ndarray:
+        qc = q_feats - mu
+        norms = np.linalg.norm(qc, axis=1, keepdims=True)
+        qc = np.where(norms > 1e-5, qc / np.maximum(norms, 1e-5), q_feats)
+        return np.ascontiguousarray(qc, dtype=np.float32)
+
+    @staticmethod
+    def _blend_centered_sims(
+        raw_sims: np.ndarray,
+        cen_sims: np.ndarray,
+        cat: Optional[str],
+    ) -> np.ndarray:
+        """平滑融合原始余弦与中心化余弦，保持既有门槛语义并拉开跨类混淆差距。"""
+        alpha = 0.55 if cat == "items" else 0.50
+        cen_clipped = np.clip(cen_sims, -0.25, 1.0)
+        return ((1.0 - alpha) * raw_sims + alpha * cen_clipped).astype(np.float32)
+
     def _get_category_candidates(self, category: Optional[str]):
         """根据规范类别名获取候选特征与元数据子集，并按需构建类别 Faiss-HNSW 索引"""
         if category in self._category_cache:
@@ -1615,6 +1737,9 @@ class DeepMetricEngine:
         if n_q == 0 or n_cand == 0:
             return np.empty((n_q, 0), dtype=np.float32)
 
+        mu_full, cen_full, _mu_core, _cen_core = self._get_category_centering(cat)
+        use_center = mu_full is not None and cen_full is not None and cen_full.shape == cand_features.shape
+
         if self.use_hnsw and (not self.gemm_accel or n_cand >= self.hnsw_min_candidates):
             indexer = self._category_hnsw.get(cat)
             if indexer is None:
@@ -1628,19 +1753,28 @@ class DeepMetricEngine:
             search_k = min(n_cand, max(top_k * 8, 32))
             sims_top, idxs_top = indexer.search(q_feats, top_k=search_k)
             sim_matrix = np.full((n_q, n_cand), -1.0, dtype=np.float32)
+            q_cen = self._center_queries(q_feats, mu_full) if use_center else None
             for r in range(n_q):
                 valid_mask = idxs_top[r] >= 0
                 valid_cols = idxs_top[r][valid_mask]
-                sim_matrix[r, valid_cols] = sims_top[r][valid_mask]
+                if use_center and q_cen is not None and valid_cols.size > 0:
+                    cen_r = np.matmul(q_cen[r], cen_full[valid_cols].T)
+                    sim_matrix[r, valid_cols] = self._blend_centered_sims(sims_top[r][valid_mask], cen_r, cat)
+                else:
+                    sim_matrix[r, valid_cols] = sims_top[r][valid_mask]
             return sim_matrix
 
         if self.gemm_accel:
-            return self.batch_gemm_similarity(q_feats, cat, cand_features=cand_features)
-
-        sim_matrix = np.empty((n_q, n_cand), dtype=np.float32)
-        for r in range(n_q):
-            sim_matrix[r] = np.dot(cand_features, q_feats[r])
-        return sim_matrix
+            raw_matrix = self.batch_gemm_similarity(q_feats, cat, cand_features=cand_features)
+        else:
+            raw_matrix = np.empty((n_q, n_cand), dtype=np.float32)
+            for r in range(n_q):
+                raw_matrix[r] = np.dot(cand_features, q_feats[r])
+        if use_center:
+            q_cen = self._center_queries(q_feats, mu_full)
+            cen_matrix = self.batch_gemm_similarity(q_cen, cat, cand_features=cen_full)
+            return self._blend_centered_sims(raw_matrix, cen_matrix, cat)
+        return raw_matrix
 
     def query_batch(
         self,
@@ -1790,6 +1924,11 @@ class DeepMetricEngine:
                     sim_core_matrix = self.batch_gemm_similarity(
                         q_core_sub, cat, cand_features=cand_core_features
                     )
+                    _mu_full, _cen_full, mu_core, cen_core = self._get_category_centering(cat)
+                    if mu_core is not None and cen_core is not None and cen_core.shape == cand_core_features.shape:
+                        q_core_cen = self._center_queries(q_core_sub, mu_core)
+                        cen_core_matrix = self.batch_gemm_similarity(q_core_cen, cat, cand_features=cen_core)
+                        sim_core_matrix = self._blend_centered_sims(sim_core_matrix, cen_core_matrix, cat)
                     w_core = 0.65 if cat == "items" else 0.55
                     w_full = 1.0 - w_core
                     for row_idx, k in enumerate(k_indices):
@@ -1885,11 +2024,16 @@ class DeepMetricEngine:
             return base_sim, 0.0
         st_dot = float(np.dot(q_struct, tpl_struct.astype(np.float32, copy=False)))
         struct_sim = max(0.0, min(1.0, st_dot))
-        if category == "items":
-            struct_adj = max(-0.08, min(0.06, 0.14 * (struct_sim - 0.55)))
-        else:
-            struct_adj = max(-0.06, min(0.05, 0.09 * (struct_sim - 0.50)))
+        struct_adj = self._compute_struct_adjustment(struct_sim, category=category)
         return max(0.0, min(1.0, base_sim + struct_adj)), struct_sim
+
+    @staticmethod
+    def _compute_struct_adjustment(struct_sim: float, *, category: Optional[str] = None) -> float:
+        if category == "items":
+            return max(-0.12, min(0.10, 0.22 * (struct_sim - 0.55)))
+        if category == "characters_low":
+            return max(-0.08, min(0.07, 0.14 * (struct_sim - 0.50)))
+        return max(-0.06, min(0.05, 0.09 * (struct_sim - 0.50)))
 
     def _build_query_results(
         self,
@@ -1978,10 +2122,11 @@ class DeepMetricEngine:
                 q_spatial=q_spatial,
                 category=tpl_cat or eff_q_cat,
             )
+            base_sim = fused_sim
             fused_sim, struct_sim = self._fuse_structure_score(
                 q_struct,
                 tpl_path,
-                fused_sim,
+                base_sim,
                 category=tpl_cat or eff_q_cat,
             )
             scored_items.append({
@@ -1990,6 +2135,7 @@ class DeepMetricEngine:
                 "variant_name": raw_lbl,
                 "category": tpl_cat,
                 "similarity": fused_sim,
+                "_base_sim": base_sim,
                 "raw_similarity": round(raw_sim, 4),
                 "color_similarity": color_sim,
                 "struct_similarity": round(struct_sim, 4),
@@ -1997,18 +2143,75 @@ class DeepMetricEngine:
             })
 
         scored_items.sort(key=lambda x: x["similarity"], reverse=True)
+
+        # Top-K ±2px 抗偏移核心区 Lab ZNCC 精排重排（零磁盘热路径 I/O，单帧 <1ms）
+        if (
+            orig_img is not None
+            and orig_img.shape[0] >= 24
+            and orig_img.shape[1] >= 24
+            and scored_items
+        ):
+            prelim_top1 = float(scored_items[0]["similarity"])
+            prelim_margin = 1.0
+            top1_c = scored_items[0]["canonical_name"]
+            for nxt in scored_items[1:]:
+                if nxt["canonical_name"] != top1_c:
+                    prelim_margin = max(0.0, prelim_top1 - float(nxt["similarity"]))
+                    break
+            should_shift_rerank = (
+                eff_q_cat in ("items", "characters_low")
+                or prelim_top1 < 0.94
+                or prelim_margin < 0.12
+            )
+            if should_shift_rerank:
+                rerank_targets: List[Tuple[Dict[str, Any], np.ndarray]] = []
+                seen_canons: Set[str] = set()
+                for item in scored_items:
+                    c_name = item["canonical_name"]
+                    if c_name in seen_canons:
+                        continue
+                    seen_canons.add(c_name)
+                    t_vec = self.gallery.get_core_struct(
+                        item["template_path"],
+                        category=item["category"] or eff_q_cat,
+                    )
+                    if t_vec is not None and t_vec.size == 24 * 24 * 3:
+                        rerank_targets.append((item, t_vec.astype(np.float32, copy=False)))
+                    if len(rerank_targets) >= 5:
+                        break
+                if rerank_targets:
+                    q_shifts = self.extract_shifted_core_structure_vectors(orig_img, category=eff_q_cat)
+                    if q_shifts.shape[0] > 0:
+                        t_mat = np.vstack([t for _, t in rerank_targets])
+                        best_znccs = np.max(np.matmul(q_shifts, t_mat.T), axis=0)
+                        for (item, _), zncc_val in zip(rerank_targets, best_znccs):
+                            s_sim = max(0.0, min(1.0, float(zncc_val)))
+                            s_adj = self._compute_struct_adjustment(
+                                s_sim, category=item["category"] or eff_q_cat
+                            )
+                            item["struct_similarity"] = round(s_sim, 4)
+                            item["similarity"] = max(0.0, min(1.0, float(item["_base_sim"]) + s_adj))
+                        scored_items.sort(key=lambda x: x["similarity"], reverse=True)
+
         top1_margin = 1.0
-        if len(scored_items) >= 2:
+        if scored_items:
             top1_canon = scored_items[0]["canonical_name"]
+            found_other = False
             for nxt in scored_items[1:]:
                 if nxt["canonical_name"] != top1_canon:
                     top1_margin = max(0.0, float(scored_items[0]["similarity"]) - float(nxt["similarity"]))
+                    found_other = True
                     break
+            if not found_other and similarities.size >= 2:
+                other_sims = [float(similarities[j]) for j, cl in enumerate(sub_canonical_labels) if cl != top1_canon]
+                if other_sims:
+                    top1_margin = max(0.0, float(scored_items[0]["similarity"]) - max(other_sims))
 
         query_res: List[Dict[str, Any]] = []
         for rank, item in enumerate(scored_items[:top_k], 1):
             if item["similarity"] >= min_similarity:
                 item_copy = dict(item)
+                item_copy.pop("_base_sim", None)
                 item_copy["rank"] = rank
                 item_copy["similarity"] = round(item["similarity"], 4)
                 item_copy["color_similarity"] = round(item["color_similarity"], 4)

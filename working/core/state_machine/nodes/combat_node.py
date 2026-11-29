@@ -7,6 +7,7 @@
 - Tier 1: 拾取晶矿 (mineral_pickup)
 - Tier 1.5 & Tier 2 & Tier 5: 出售角色 (field_low_score_sell, bench_cleanup_sell, role_replacement_sell)
 - Tier 3 / Tier 5.5: 点击金币展开商店 (shop_open)
+- Tier 5.9: 列车羁绊激活时主动点击左上角开拓力徽章打开列车商店 (open_train_shop)
 - Tier 3 & Tier 4 & Tier 6.5: 上阵部署 / 替换 / 站位调整 (unit_deployment, unit_replacement, unit_row_swap, unit_row_adjust)
 - Tier 1.8 & Tier 6: 点击使用特殊物品 (click_item)
 - Tier 6: 拖拽穿戴装备 (equip_item)
@@ -30,6 +31,7 @@ from core.state_machine.subtasks import (
     get_ctx_resolution,
     is_btn_battle_in_action,
 )
+from core.state_machine.nodes.modal_guard import try_dispatch_known_special_modal
 from .shared_helpers import (
     _drag_safe,
     _reset_three_card_refresh_state,
@@ -225,6 +227,12 @@ class CombatStateNode(BaseStateNode):
         # 优先完成弹窗选择/确认，防止弹窗遮挡下误触发整备竞价动作；
         # metric 不可用时严禁按不可信相似度臆断弹窗
         # -------------------------------------------------------------
+        dets = getattr(ctx, "detections", []) or []
+        if any(isinstance(d, dict) and d.get("class_name") in ("slot_special_shop", "slot_shop") for d in dets):
+            known_modal_res = try_dispatch_known_special_modal(self, ctx, executor)
+            if known_modal_res is not None:
+                return known_modal_res
+
         modal_res = handle_low_similarity_modal_cards(self, ctx, executor, is_shop_mode=False)
         if modal_res is not None:
             return modal_res
@@ -311,6 +319,36 @@ class CombatStateNode(BaseStateNode):
                         ) + 1
                     self.board_ledger.needs_recheck_before_battle = True
                     return ActionResult(success=True, action_type="shop_open", message=reason)
+
+            # Tier 5.9: 列车羁绊激活时主动点击左上角开拓力徽章打开列车商店（读数闭环 + 防抖冷却）
+            elif act_type == "open_train_shop":
+                target = bidding.get("target")
+                if not target or not click_target(executor, target, ctx=ctx):
+                    return ActionResult(
+                        success=False,
+                        action_type="train_shop_open_failed",
+                        message="列车商店入口坐标无效或点击失败，跳过记录开店状态",
+                    )
+                try:
+                    from core.state_machine.nodes.modals.train_shop import (
+                        mark_train_shop_open_attempt,
+                        read_trailblaze_power,
+                    )
+
+                    cur_power = read_trailblaze_power(ctx, fallback_global=True)
+                    mark_train_shop_open_attempt(
+                        self.board_ledger,
+                        int(getattr(self.board_ledger, "round_num", 1) or 1),
+                        cur_power,
+                    )
+                except Exception:
+                    pass
+                self.board_ledger.needs_recheck_before_battle = True
+                return ActionResult(
+                    success=True,
+                    action_type="train_shop_opened",
+                    message=reason or "主动点击开拓力徽章打开列车商店",
+                )
 
             # Tier 3 & Tier 4 & Tier 6.5: 上阵部署 / 同排优先替换 / 站位调整
             elif act_type == "unit_deployment":

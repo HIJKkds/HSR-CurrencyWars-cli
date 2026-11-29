@@ -396,9 +396,22 @@ class TestLineupFeatureExtractor(unittest.TestCase):
             self.assertEqual(reloaded[0].get_stage_roles(1), rec.get_stage_roles(1))
             self.assertEqual(reloaded[0].protagonist_halos, rec.protagonist_halos)
 
-        # 30 维阶段感知特征：位面 1 优先匹配前期阵容角色（白露），位面 3 匹配最终 C 位（阿格莱雅）
+        # 40 维阶段感知特征：位面 1 优先匹配前期阵容角色（白露），位面 3 匹配最终 C 位（阿格莱雅）
         extractor = LineupFeatureExtractor(policy_engine=self.engine, guide_records=[rec])
-        self.assertEqual(len(FEATURE_NAMES), 30)
+        self.assertEqual(len(FEATURE_NAMES), 40)
+        for name in (
+            "is_locked_primary_carry",
+            "in_locked_guide_final",
+            "in_locked_guide_stage",
+            "shares_bond_with_primary_carry",
+            "is_unrelated_external_carry",
+            "board_carry_saturation",
+            "global_guide_flex_rate",
+            "is_functional_support_or_sustain",
+            "is_redundant_bond_filler",
+            "carry_support_cooccur_rate",
+        ):
+            self.assertIn(name, FEATURE_NAMES)
         v_early = extractor.extract_candidate_features(
             board_roles=["那刻夏", "星期日"],
             bench_roles=[],

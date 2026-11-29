@@ -19,6 +19,7 @@ from core.state_machine.base import ActionResult, BaseStateNode, StateID
 from core.state_machine.context import PerceptionContext
 from core.state_machine.nodes.modals import (
     ChimeraGardenHandler,
+    resolve_card_option_text,
     DanhengBondSelectHandler,
     DreamweaveHandler,
     GalaxyRangerHandler,
@@ -191,7 +192,9 @@ class SpecialMultiSelectStateNode(BaseStateNode):
         shop_cards = [d for d in dets if d.get("class_name") == "slot_shop"]
         if cards_with_ocr is None:
             _extract_slot_ocr_if_needed(shop_cards, ctx, force_full_det=True)
-            cards_with_ocr = [(c, _get_card_ocr_text(c, ctx)) for c in shop_cards]
+            cards_with_ocr = [
+                (c, resolve_card_option_text(c, ctx) or _get_card_ocr_text(c, ctx)) for c in shop_cards
+            ]
         header_ocr = self._extract_modal_header_ocr(shop_cards, ctx)
         all_card_text = "".join("".join(t.split()) for _, t in cards_with_ocr)
         full_ocr = (

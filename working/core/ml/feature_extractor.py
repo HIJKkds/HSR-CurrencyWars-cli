@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-core/ml/feature_extractor.py - 候选角色稠密特征工程器 (30 维 float32)
+core/ml/feature_extractor.py - 候选角色稠密特征工程器 (36 维 float32)
 
-将当前阵容（场上/备战席）、候选角色、羁绊断点进度与社区攻略先验统一映射为固定顺序的
-`np.float32` 稠密特征向量，供轻量级 MLP/Ranker 与 ONNX 推理使用。
+将当前阵容（场上/备战席）、候选角色、羁绊断点进度、社区攻略先验与「单主 C 攻略锁定」
+统一映射为固定顺序的 `np.float32` 稠密特征向量，供轻量级 MLP/Ranker 与 ONNX 推理使用。
+全部特征 100% 账号无关（不含任何个人星魂/光锥/抽卡配置信息）。
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 
 import numpy as np
 
+from core.decision.mechanics.lineup_commitment import LineupCommitmentManager
 from core.decision.rules.synergy_and_role_rules import normalize_name_key
 from core.ml.schema import GuideLineupRecord
 from core.season.repository import get_data_repository
@@ -47,6 +49,16 @@ FEATURE_NAMES: Tuple[str, ...] = (
     "stage_plane_norm",
     "gold_norm",
     "pop_fill_ratio",
+    "is_locked_primary_carry",
+    "in_locked_guide_final",
+    "in_locked_guide_stage",
+    "shares_bond_with_primary_carry",
+    "is_unrelated_external_carry",
+    "board_carry_saturation",
+    "global_guide_flex_rate",
+    "is_functional_support_or_sustain",
+    "is_redundant_bond_filler",
+    "carry_support_cooccur_rate",
 )
 
 
@@ -88,15 +100,22 @@ class LineupFeatureExtractor:
                     bp_map[bname] = tuple(bps)
         self._bond_breakpoints: Dict[str, Tuple[int, ...]] = bp_map
 
-        # 预处理攻略先验索引（含前/中/后期三阶段角色集、主 C 与量化开局条件）
+        # 预处理攻略先验索引（含前/中/后期三阶段角色集、主 C、跨体系泛用率与主 C-搭档条件共现矩阵）
         self._guide_index: List[Tuple[GuideLineupRecord, frozenset[str], Dict[int, frozenset[str]], frozenset[str], float]] = []
         self._total_guide_weight: float = 0.0
+        self._role_flex_rate: Dict[str, float] = {}
+        self._carry_cooccur_rate: Dict[str, Dict[str, float]] = {}
+        # 纯谓词实例（自身不持有状态）：仅在传入显式锁定上下文时用于判定无关外部主 C
+        self._commitment_predicate = LineupCommitmentManager()
         self.set_guide_records(guide_records or ())
 
     def set_guide_records(self, guide_records: Sequence[Any]) -> None:
-        """更新并预索引攻略阵容先验记录（支持三阶段前期/中期/最终阵容与开局条件匹配）。"""
+        """更新并预索引攻略阵容先验记录（支持三阶段前期/中期/最终阵容、开局条件匹配、泛用辅助率与主C条件共现率）。"""
         indexed: List[Tuple[GuideLineupRecord, frozenset[str], Dict[int, frozenset[str]], frozenset[str], float]] = []
         total_w = 0.0
+        role_weighted_presence: Dict[str, float] = {}
+        carry_total_w: Dict[str, float] = {}
+        carry_pair_w: Dict[str, Dict[str, float]] = {}
         for item in guide_records or ():
             rec = (
                 item
@@ -123,8 +142,34 @@ class LineupFeatureExtractor:
                 continue
             indexed.append((rec, all_ref, stage_sets, carries, w))
             total_w += w
+            final_ref = stage_sets.get(3, all_ref) or all_ref
+            for r in final_ref:
+                role_weighted_presence[r] = role_weighted_presence.get(r, 0.0) + w
+            for c in carries:
+                carry_total_w[c] = carry_total_w.get(c, 0.0) + w
+                cmap = carry_pair_w.setdefault(c, {})
+                for r in final_ref:
+                    if r != c:
+                        cmap[r] = cmap.get(r, 0.0) + w
         self._guide_index = indexed
         self._total_guide_weight = total_w
+        max_pres = max(role_weighted_presence.values()) if role_weighted_presence else 0.0
+        if max_pres > 0.0:
+            self._role_flex_rate = {
+                r: float(np.clip(val / max_pres, 0.0, 1.0))
+                for r, val in role_weighted_presence.items()
+            }
+        else:
+            self._role_flex_rate = {}
+        cooccur: Dict[str, Dict[str, float]] = {}
+        for c, cw in carry_total_w.items():
+            if cw <= 0.0:
+                continue
+            cooccur[c] = {
+                r: float(np.clip(pw / cw, 0.0, 1.0))
+                for r, pw in carry_pair_w.get(c, {}).items()
+            }
+        self._carry_cooccur_rate = cooccur
 
     def _resolve_role(self, unit_or_name: Any) -> str:
         raw = (
@@ -170,6 +215,51 @@ class LineupFeatureExtractor:
             if role_std == c_std or (role_norm and role_norm == normalize_name_key(c_std)):
                 return True
         return False
+
+    def _prepare_lock_context(self, explicit: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+        """构造「单主 C 攻略锁定」特征上下文。
+
+        - `explicit` 为 None 时读取策略引擎上的实时锁定状态（对局内推理路径）；
+        - 传入显式字典时按入参派生（离线训练路径，保证零账号特征、零验证集泄漏）。
+        """
+        primary_raw = ""
+        final_roles: Sequence[Any] = ()
+        stage_roles: Sequence[Any] = ()
+        core_roles: Sequence[Any] = ()
+        main_bond = ""
+        if explicit is None:
+            manager = getattr(self.policy_engine, "lineup_commitment", None)
+            state = getattr(manager, "state", None)
+            if state is None:
+                return {"active": False}
+            primary_raw = str(getattr(state, "locked_primary_carry", "") or "")
+            final_roles = tuple(getattr(state, "target_core_roles", ()) or ())
+            stage_roles = tuple(getattr(state, "stage_roles", ()) or ())
+            main_bond = str(getattr(state, "locked_main_bond", "") or "")
+            core_roles = tuple(final_roles) + tuple(stage_roles)
+        else:
+            primary_raw = str(explicit.get("primary_carry") or "")
+            final_roles = tuple(explicit.get("final_roles") or ())
+            stage_roles = tuple(explicit.get("stage_roles") or ())
+            main_bond = str(explicit.get("main_bond") or "")
+            core_roles = tuple(explicit.get("core_roles") or ()) or (tuple(final_roles) + tuple(stage_roles))
+
+        primary = self._resolve_role(primary_raw) if str(primary_raw).strip() else ""
+        final_names = tuple(r for r in (self._resolve_role(x) for x in final_roles) if r)
+        stage_names = tuple(r for r in (self._resolve_role(x) for x in stage_roles) if r)
+        core_names = tuple(r for r in (self._resolve_role(x) for x in core_roles) if r)
+        active = bool(primary or final_names or stage_names or core_names)
+        primary_bonds = frozenset(self._get_role_bonds(primary)) if primary else frozenset()
+        return {
+            "active": active,
+            "primary_carry": primary,
+            "primary_key": normalize_name_key(primary) if primary else "",
+            "main_bond": main_bond,
+            "primary_bonds": primary_bonds,
+            "final_keys": frozenset(normalize_name_key(x) for x in final_names),
+            "stage_keys": frozenset(normalize_name_key(x) for x in stage_names),
+            "core_roles": core_names,
+        }
 
     def _build_lineup_context(
         self,
@@ -235,6 +325,16 @@ class LineupFeatureExtractor:
         for r in bench_resolved:
             total_counts[r] = total_counts.get(r, 0) + 1
 
+        # 场上已占据的「主 C 定位」去重人数及主 C 列表（供 board_carry_saturation 与 carry_support_cooccur_rate 使用）
+        board_carries: List[str] = []
+        for role_std in set(board_resolved):
+            try:
+                if "主c" in (eng.get_character_role_types(role_std) or ()):
+                    board_carries.append(role_std)
+            except Exception:
+                continue
+        board_carry_count = len(board_carries)
+
         stage_plane_norm = float(np.clip(float(stage_plane) / 3.0, 0.0, 1.0))
         gold_norm = float(np.clip(float(max(0, int(gold))) / 50.0, 0.0, 2.0))
         safe_max_pop = max(1, int(max_pop))
@@ -249,6 +349,8 @@ class LineupFeatureExtractor:
             "missing_types": missing_types,
             "field_counts": field_counts,
             "total_counts": total_counts,
+            "board_carries": tuple(board_carries),
+            "board_carry_count": board_carry_count,
             "stage_plane_norm": stage_plane_norm,
             "gold_norm": gold_norm,
             "pop_fill_ratio": pop_fill_ratio,
@@ -379,6 +481,81 @@ class LineupFeatureExtractor:
             guide_opening_compat = float(np.clip(opening_acc / hit_weight_sum, 0.0, 1.0)) if hit_weight_sum > 0.0 else 0.0
             guide_is_recommended_carry = float(np.clip(carry_acc / norm_denom, 0.0, 1.0))
 
+        # 8. 单主 C + 攻略锁定一致性（36 维扩展，100% 账号无关，零个人配置特征）
+        lock = ctx.get("lock") or {}
+        lock_active = bool(lock.get("active"))
+        cand_key = normalize_name_key(cand_std) if cand_std else ""
+        primary_key = str(lock.get("primary_key") or "")
+        is_locked_primary_carry = 1.0 if (cand_key and primary_key and cand_key == primary_key) else 0.0
+        in_locked_guide_final = 1.0 if (lock_active and cand_key and cand_key in lock["final_keys"]) else 0.0
+        in_locked_guide_stage = 1.0 if (lock_active and cand_key and cand_key in lock["stage_keys"]) else 0.0
+        primary_bonds: Set[str] = set(lock.get("primary_bonds") or ())
+        shares_bond_with_primary_carry = (
+            1.0
+            if (
+                lock_active
+                and primary_bonds
+                and cand_bond_set
+                and (primary_bonds & cand_bond_set)
+                and not is_locked_primary_carry
+            )
+            else 0.0
+        )
+        is_unrelated_external_carry = 0.0
+        if lock_active and cand_std and "主c" in cand_role_types:
+            try:
+                is_unrelated_external_carry = (
+                    1.0
+                    if self._commitment_predicate.is_unrelated_external_carry(
+                        cand_std,
+                        is_carry_role=True,
+                        role_bonds=cand_bonds,
+                        primary_carry_bonds=sorted(primary_bonds),
+                        main_bond=str(lock.get("main_bond") or ctx["eff_main_bond"] or ""),
+                        core_roles=lock.get("core_roles") or (),
+                        primary_carry=str(lock.get("primary_carry") or ""),
+                    )
+                    else 0.0
+                )
+            except Exception:
+                is_unrelated_external_carry = 0.0
+        board_carry_saturation = float(
+            np.clip(float(ctx.get("board_carry_count", 0) or 0) / 3.0, 0.0, 1.0)
+        )
+
+        # 9. 功能辅助优先 vs 冗余凑羁绊挂件（40 维扩展，100% 账号无关）
+        global_guide_flex_rate = float(self._role_flex_rate.get(cand_std, 0.0)) if cand_std else 0.0
+        is_functional_support_or_sustain = 1.0 if (is_role_support > 0.5 or is_role_sustain > 0.5) else 0.0
+        is_redundant_bond_filler = (
+            1.0
+            if (
+                cand_std
+                and is_locked_primary_carry < 0.5
+                and is_main_bond_carry < 0.5
+                and is_functional_support_or_sustain < 0.5
+                and triggers_new_breakpoint < 0.5
+                and not already_unique
+                and (in_main_bond > 0.5 or in_support_bond > 0.5)
+                and in_locked_guide_final < 0.5
+            )
+            else 0.0
+        )
+        carry_support_cooccur_rate = 0.0
+        if cand_std and self._carry_cooccur_rate:
+            ref_carries: List[str] = []
+            locked_p = str(lock.get("primary_carry") or "").strip()
+            if locked_p:
+                ref_carries.append(locked_p)
+            for bc in ctx.get("board_carries") or ():
+                if bc and bc not in ref_carries:
+                    ref_carries.append(bc)
+            for rc in ref_carries:
+                if rc == cand_std:
+                    continue
+                rate = float(self._carry_cooccur_rate.get(rc, {}).get(cand_std, 0.0))
+                if rate > carry_support_cooccur_rate:
+                    carry_support_cooccur_rate = rate
+
         vec = np.array(
             [
                 cost_norm,
@@ -411,6 +588,16 @@ class LineupFeatureExtractor:
                 ctx["stage_plane_norm"],
                 ctx["gold_norm"],
                 ctx["pop_fill_ratio"],
+                is_locked_primary_carry,
+                in_locked_guide_final,
+                in_locked_guide_stage,
+                shares_bond_with_primary_carry,
+                is_unrelated_external_carry,
+                board_carry_saturation,
+                global_guide_flex_rate,
+                is_functional_support_or_sustain,
+                is_redundant_bond_filler,
+                carry_support_cooccur_rate,
             ],
             dtype=np.float32,
         )
@@ -432,6 +619,7 @@ class LineupFeatureExtractor:
         environment: str = "",
         strategies: Sequence[str] = (),
         items: Sequence[str] = (),
+        lock_context: Optional[Mapping[str, Any]] = None,
     ) -> np.ndarray:
         """为单个候选角色提取 1D `np.float32` 特征向量（长度等于 `len(FEATURE_NAMES)`）。"""
         ctx = self._build_lineup_context(
@@ -449,6 +637,7 @@ class LineupFeatureExtractor:
         ctx["environment"] = str(environment or "").strip()
         ctx["strategies"] = tuple(str(s).strip() for s in (strategies or ()) if str(s).strip())
         ctx["items"] = tuple(str(it).strip() for it in (items or ()) if str(it).strip())
+        ctx["lock"] = self._prepare_lock_context(lock_context)
         return self._extract_one(candidate_role, ctx)
 
     def extract_batch(
@@ -479,6 +668,7 @@ class LineupFeatureExtractor:
         ctx["environment"] = str(kwargs.get("environment", "") or "").strip()
         ctx["strategies"] = tuple(str(s).strip() for s in (kwargs.get("strategies") or ()) if str(s).strip())
         ctx["items"] = tuple(str(it).strip() for it in (kwargs.get("items") or ()) if str(it).strip())
+        ctx["lock"] = self._prepare_lock_context(kwargs.get("lock_context"))
         rows = [self._extract_one(cand, ctx) for cand in candidates]
         return np.vstack(rows).astype(np.float32, copy=False)
 

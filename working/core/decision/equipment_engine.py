@@ -36,6 +36,9 @@ logger = logging.getLogger("EquipmentEngine")
 
 BASIC_EQUIPMENT_NAMES: FrozenSet[str] = GLOBAL_SETTINGS.equipment.basic_equipment_names
 
+# 本局唯一指定主 C 的成装集中优先权（满 3 件前生效，避免被无关副 C / 凑数挂件抢走）
+PRIMARY_CARRY_EQUIP_PRIORITY_BONUS: float = 60000.0
+
 
 def _make_click_action(center: Tuple[int, int], box: List[int], name: str, desc: str) -> Dict[str, Any]:
     return {
@@ -419,13 +422,36 @@ class EquipmentManager:
             pass
         return []
 
+    @staticmethod
+    def requires_empty_equipment_slots(item_name: str) -> bool:
+        """查询该装备是否要求目标角色必须完全空装备栏（如随便骰子 / 随便骰子·特权）。"""
+        constraints = get_equipment_role_constraints(item_name)
+        return bool(constraints and constraints.get("require_empty_equipment_slots", False))
+
+    @staticmethod
+    def slot_has_all_slot_item(equipped_items: Optional[Sequence[str]]) -> bool:
+        """检查目标角色是否已穿戴占满全部装备栏的特殊装备（如随便骰子）。"""
+        if not equipped_items:
+            return False
+        for eq in equipped_items:
+            c = get_equipment_role_constraints(str(eq or ""))
+            if c and c.get("occupies_all_slots", False):
+                return True
+        return False
+
     def can_equip_item_on_role(
         self,
         item_name: str,
         role_name: str,
         policy_engine: Optional[Any] = None,
+        equipped_items: Optional[Sequence[str]] = None,
     ) -> bool:
-        """校验穿戴装备的角色限定约束（例如仅限帕姆王穿戴的专属模块）。"""
+        """校验穿戴装备的角色限定与装备栏约束（如专属模块、随便骰子空装备栏硬约束）。"""
+        if equipped_items is not None:
+            if self.slot_has_all_slot_item(equipped_items):
+                return False
+            if self.requires_empty_equipment_slots(item_name) and len(equipped_items) > 0:
+                return False
         constraints = get_equipment_role_constraints(item_name)
         if not constraints:
             return True
@@ -540,6 +566,50 @@ class EquipmentManager:
                 pass
         return GLOBAL_SETTINGS.equipment.default_fallback_score
 
+    def _get_locked_primary_carry(self, policy: Optional[Any] = None) -> str:
+        """读取策略引擎上的本局唯一指定主 C（未锁定时为空串）。"""
+        pe = policy or self.policy_engine
+        getter = getattr(pe, "get_locked_primary_carry", None) if pe is not None else None
+        if not callable(getter):
+            return ""
+        try:
+            return str(getter() or "").strip()
+        except Exception:
+            return ""
+
+    def get_primary_carry_equip_bonus(
+        self,
+        role_name: str,
+        *,
+        total_items: int = 0,
+        policy: Optional[Any] = None,
+    ) -> float:
+        """核心输出成装向唯一主 C 集中的加权（满 3 件前生效，其余角色恒为 0.0）。"""
+        pe = policy or self.policy_engine
+        if pe is None:
+            return 0.0
+        max_non_basic = int(GLOBAL_SETTINGS.equipment.max_non_basic_per_hero)
+        if int(total_items) >= max_non_basic:
+            return 0.0
+        primary = self._get_locked_primary_carry(pe)
+        if not primary:
+            return 0.0
+        raw = str(role_name or "").strip()
+        if not raw:
+            return 0.0
+        same_fn = getattr(pe, "is_same_character", None)
+        is_primary = False
+        if callable(same_fn):
+            try:
+                is_primary = bool(same_fn(raw, primary))
+            except Exception:
+                is_primary = False
+        if not is_primary:
+            resolve_fn = getattr(pe, "resolve_role_name", None)
+            std_raw = str(resolve_fn(raw) or raw) if callable(resolve_fn) else raw
+            is_primary = std_raw == primary
+        return PRIMARY_CARRY_EQUIP_PRIORITY_BONUS if is_primary else 0.0
+
     def _sort_field_candidates(
         self,
         candidates: List[FieldSlotState],
@@ -557,7 +627,17 @@ class EquipmentManager:
         except Exception:
             pass
 
-        valid_candidates = [s for s in candidates if not self.is_slot_full_non_basic(s)]
+        valid_candidates = [
+            s
+            for s in candidates
+            if not self.is_slot_full_non_basic(s)
+            and self.can_equip_item_on_role(
+                item_name,
+                s.role_name,
+                policy_engine=pe,
+                equipped_items=self.get_hero_equipped_items(s),
+            )
+        ]
 
         def _prio(slot: FieldSlotState) -> Tuple[int, int, float]:
             rname = slot.role_name
@@ -747,6 +827,103 @@ class EquipmentManager:
                     comps_cache[adv_name] = raw_c
             return comps_cache[adv_name]
 
+        # 主 C 装备保留与集中策略（Carry-First Equipment Reserve）：
+        # 当本局唯一主 C 尚未满 3 件（或尚未搜到上场）且背包未濒临溢出时，
+        # 严禁为了清空背包把主 C 核心成装/散件随手丢给纯辅助/生存位。
+        primary_carry_name = self._get_locked_primary_carry(pe)
+        if not primary_carry_name and pe is not None and hasattr(pe, "get_character_role_types"):
+            carry_field_cands: List[Tuple[float, str]] = []
+            for s, is_f in eval_candidates:
+                if not is_f:
+                    continue
+                try:
+                    rtypes = set(pe.get_character_role_types(s.role_name) or ())
+                except Exception:
+                    rtypes = set()
+                if "主c" in rtypes:
+                    carry_field_cands.append((self._get_hero_score(s.role_name, policy=pe), s.role_name))
+            if carry_field_cands:
+                carry_field_cands.sort(key=lambda x: x[0], reverse=True)
+                primary_carry_name = carry_field_cands[0][1]
+
+        def _is_same_hero(a: str, b: str) -> bool:
+            if not a or not b:
+                return False
+            if pe is not None and hasattr(pe, "is_same_character"):
+                try:
+                    if pe.is_same_character(a, b):
+                        return True
+                except Exception:
+                    pass
+            ra = (pe.resolve_role_name(a) if pe and hasattr(pe, "resolve_role_name") else "") or self.resolve_character_name(a) or a
+            rb = (pe.resolve_role_name(b) if pe and hasattr(pe, "resolve_role_name") else "") or self.resolve_character_name(b) or b
+            return ra == rb
+
+        primary_carry_full = False
+        if primary_carry_name:
+            for s in list(ledger.field_slots) + list(ledger.bench_slots):
+                if not getattr(s, "is_occupied", False) or not getattr(s, "role_name", ""):
+                    continue
+                if _is_same_hero(s.role_name, primary_carry_name):
+                    eqs_p = self.get_hero_equipped_items(s)
+                    non_basic_p = sum(1 for x in eqs_p if not self.is_basic_item(x))
+                    if non_basic_p >= GLOBAL_SETTINGS.equipment.max_non_basic_per_hero:
+                        primary_carry_full = True
+                        break
+
+        carry_opt_advs: Set[str] = set()
+        carry_needed_basics: Set[str] = set()
+        if primary_carry_name and not primary_carry_full:
+            raw_carry_opts = [
+                self.resolve_equipment_name(eq) or eq
+                for eq in self.get_character_optimal_equipments(primary_carry_name)
+                if eq
+            ]
+            carry_opt_advs = set(raw_carry_opts)
+            for adv in raw_carry_opts[:4]:
+                comps = _comps_of(adv)
+                if comps and len(comps) == 2:
+                    carry_needed_basics.add(comps[0])
+                    carry_needed_basics.add(comps[1])
+
+        wearable_bag_count = sum(
+            1
+            for it in planning_items
+            if is_wearable_equipment(
+                self.resolve_equipment_name(getattr(it, "item_name", "")) or getattr(it, "item_name", "")
+            )
+        )
+        bag_near_overflow = wearable_bag_count >= 6
+        carry_reserve_active = bool(primary_carry_name and not primary_carry_full and not bag_near_overflow)
+
+        def _is_pure_support_or_sustain(hero_n: str) -> bool:
+            if not hero_n or (primary_carry_name and _is_same_hero(hero_n, primary_carry_name)):
+                return False
+            if pe is None or not hasattr(pe, "get_character_role_types"):
+                return False
+            try:
+                rtypes = set(pe.get_character_role_types(hero_n) or ())
+            except Exception:
+                rtypes = set()
+            if not rtypes:
+                return False
+            return ("主c" not in rtypes) and bool({"辅助", "生存"} & rtypes)
+
+        def _is_emblem_gear(item_n: str) -> bool:
+            if not item_n:
+                return False
+            if "星徽" in item_n:
+                return True
+            try:
+                from core.season.manager import get_season_manager
+
+                mgr_e = get_season_manager()
+                if mgr_e and mgr_e.get_emblem_bond(item_n):
+                    return True
+            except Exception:
+                pass
+            return False
+
         for it_idx, it in enumerate(planning_items):
             raw_it_name = getattr(it, "item_name", "")
             it_name = self.resolve_equipment_name(raw_it_name) or raw_it_name
@@ -811,9 +988,11 @@ class EquipmentManager:
                     continue
 
                 hero_name = target_slot.role_name
-                if not self.can_equip_item_on_role(it_name, hero_name, policy_engine=pe):
-                    continue
                 curr_equipped = equipped_cache[id(target_slot)]
+                if not self.can_equip_item_on_role(
+                    it_name, hero_name, policy_engine=pe, equipped_items=curr_equipped
+                ):
+                    continue
                 non_basic_count = sum(1 for x in curr_equipped if not self.is_basic_item(x))
                 basic_on_hero = [x for x in curr_equipped if self.is_basic_item(x)]
                 total_items = len(curr_equipped)
@@ -833,16 +1012,27 @@ class EquipmentManager:
                     continue
 
                 hero_score = self._get_hero_score(hero_name, policy=pe)
+                # 本局唯一主 C：满 3 件前成装集中优先（避免被无关副 C/凑数挂件抢走）
+                carry_equip_bonus = self.get_primary_carry_equip_bonus(
+                    hero_name, total_items=total_items, policy=pe
+                )
                 optimal_advs = opt_map.get(hero_name)
                 if optimal_advs is None:
                     optimal_advs = self.get_character_optimal_equipments(hero_name)
                     opt_map[hero_name] = optimal_advs
+
+                is_pure_sup = carry_reserve_active and _is_pure_support_or_sustain(hero_name)
 
                 if not is_it_basic:
                     if total_items >= 3:
                         continue
                     is_priv_variant = it_name.endswith("·特权")
                     base_it_name = it_name[:-3] if is_priv_variant else it_name
+                    is_emblem_it = _is_emblem_gear(it_name)
+                    if is_pure_sup and not is_emblem_it:
+                        # 保留主 C 核心推荐成装：严禁在主 C 未满 3 件/未到场且背包未满时被纯辅助/生存抢穿
+                        if it_name in carry_opt_advs or base_it_name in carry_opt_advs:
+                            continue
                     matched_opt_name = (
                         it_name
                         if it_name in optimal_advs
@@ -851,7 +1041,7 @@ class EquipmentManager:
                     if matched_opt_name:
                         rank = optimal_advs.index(matched_opt_name)
                         priv_bonus = 2500.0 if is_priv_variant else 0.0
-                        score = 100000.0 + (6 - rank) * 10000.0 + priv_bonus + it_weight * 500.0 + hero_score
+                        score = 100000.0 + (6 - rank) * 10000.0 + priv_bonus + it_weight * 500.0 + hero_score + carry_equip_bonus
                         candidate_moves.append({
                             "score": score,
                             "it_idx": it_idx,
@@ -863,7 +1053,11 @@ class EquipmentManager:
                         })
                         continue
 
-                    codex_bonus = 25000.0 if self.is_official_recommended_for(it_name, hero_name) else 0.0
+                    codex_recommended = self.is_official_recommended_for(it_name, hero_name)
+                    if is_pure_sup and not is_emblem_it and not codex_recommended:
+                        # 非辅助推荐的通用/输出向成装留给主 C 或后续输出位，不为了清背包随手塞给纯辅助
+                        continue
+                    codex_bonus = 25000.0 if codex_recommended else 0.0
                     emblem_bonus = 0.0
                     try:
                         from core.season.manager import get_season_manager
@@ -871,12 +1065,16 @@ class EquipmentManager:
                         mgr = get_season_manager()
                         if mgr and pe and hasattr(pe, "get_character_bonds"):
                             ebond = mgr.get_emblem_bond(it_name)
-                            if ebond and ebond in pe.get_character_bonds(hero_name):
-                                emblem_bonus = 5000.0
+                            if ebond:
+                                hero_bonds = pe.get_character_bonds(hero_name)
+                                if ebond not in hero_bonds:
+                                    emblem_bonus = 5000.0
+                                else:
+                                    emblem_bonus = -5000.0
                     except Exception:
                         pass
 
-                    score = 10000.0 + codex_bonus + emblem_bonus + it_weight * 100.0 + hero_score
+                    score = 10000.0 + codex_bonus + emblem_bonus + it_weight * 100.0 + hero_score + carry_equip_bonus
                     candidate_moves.append({
                         "score": score,
                         "it_idx": it_idx,
@@ -892,10 +1090,18 @@ class EquipmentManager:
                     held_basic = basic_on_hero[0]
                     synthesized_adv = self.synthesize_items(held_basic, it_name)
                     if synthesized_adv:
+                        # 合成产物若要求空装备栏（如 幸运星+幸运星 -> 随便骰子），除该散件外不可持有任何其他装备
+                        if self.requires_empty_equipment_slots(synthesized_adv) and total_items > 1:
+                            continue
+                        if is_pure_sup and (
+                            synthesized_adv in carry_opt_advs
+                            or (it_name in carry_needed_basics and synthesized_adv not in optimal_advs)
+                        ):
+                            continue
                         adv_weight = self.get_equipment_weight(synthesized_adv)
                         if synthesized_adv in optimal_advs:
                             rank = optimal_advs.index(synthesized_adv)
-                            score = 90000.0 + (6 - rank) * 10000.0 + adv_weight * 500.0 + it_weight * 100.0 + hero_score
+                            score = 90000.0 + (6 - rank) * 10000.0 + adv_weight * 500.0 + it_weight * 100.0 + hero_score + carry_equip_bonus
                             candidate_moves.append({
                                 "score": score,
                                 "it_idx": it_idx,
@@ -906,7 +1112,9 @@ class EquipmentManager:
                                 "reason": f"使用【{it_name}】与持有【{held_basic}】立即合成【{hero_name}】最优第{rank + 1}顺位【{synthesized_adv}】",
                             })
                             continue
-                        score = 20000.0 + adv_weight * 200.0 + it_weight * 50.0 + hero_score
+                        if is_pure_sup:
+                            continue
+                        score = 20000.0 + adv_weight * 200.0 + it_weight * 50.0 + hero_score + carry_equip_bonus
                         candidate_moves.append({
                             "score": score,
                             "it_idx": it_idx,
@@ -922,12 +1130,20 @@ class EquipmentManager:
                 if total_items >= 3:
                     continue
 
+                # 主 C 所需核心散件留给主 C：背包未濒临溢出时，禁止预装到纯辅助/生存位身上
+                if is_pure_sup and it_name in carry_needed_basics:
+                    continue
+
                 remaining_slots = GLOBAL_SETTINGS.equipment.max_non_basic_per_hero - total_items
                 matched_ranks: List[Tuple[int, str, str]] = []
                 for r, adv_name in enumerate(optimal_advs):
+                    if is_pure_sup and adv_name in carry_opt_advs:
+                        continue
                     comps = _comps_of(adv_name)
                     if comps and (it_name == comps[0] or it_name == comps[1]):
                         other_c = comps[1] if it_name == comps[0] else comps[0]
+                        if is_pure_sup and other_c in carry_needed_basics:
+                            continue
                         matched_ranks.append((r, adv_name, other_c))
 
                 if matched_ranks:
@@ -939,7 +1155,7 @@ class EquipmentManager:
                         has_both = backpack_basic_counts.get(other_comp, 0) >= 1
 
                     if has_both:
-                        score = 70000.0 + (6 - best_rank) * 8000.0 + adv_weight * 500.0 + it_weight * 100.0 + hero_score
+                        score = 70000.0 + (6 - best_rank) * 8000.0 + adv_weight * 500.0 + it_weight * 100.0 + hero_score + carry_equip_bonus
                         candidate_moves.append({
                             "score": score,
                             "it_idx": it_idx,
@@ -950,7 +1166,7 @@ class EquipmentManager:
                             "reason": f"背包原料齐备，为【{hero_name}】预装【{it_name}】以合成最优第{best_rank + 1}顺位【{target_adv}】",
                         })
                     elif remaining_slots >= 2:
-                        score = 5000.0 + (6 - best_rank) * 500.0 + adv_weight * 100.0 + it_weight * 20.0 + hero_score
+                        score = 5000.0 + (6 - best_rank) * 500.0 + adv_weight * 100.0 + it_weight * 20.0 + hero_score + carry_equip_bonus
                         candidate_moves.append({
                             "score": score,
                             "it_idx": it_idx,
@@ -962,8 +1178,12 @@ class EquipmentManager:
                         })
                     continue
 
+                # 纯辅助/生存位在背包未濒临溢出时，不做「为了清背包而盲塞无推荐基础散件」的兜底穿戴
+                if is_pure_sup:
+                    continue
+
                 if not optimal_advs and remaining_slots >= 2:
-                    score = 1000.0 + it_weight * 10.0 + hero_score
+                    score = 1000.0 + it_weight * 10.0 + hero_score + carry_equip_bonus
                     candidate_moves.append({
                         "score": score,
                         "it_idx": it_idx,
@@ -989,7 +1209,7 @@ class EquipmentManager:
                                     best_any_w = sw
                                     best_any_adv = syn
                         if best_any_adv:
-                            score = 2500.0 + best_any_w * 50.0 + it_weight * 10.0 + hero_score
+                            score = 2500.0 + best_any_w * 50.0 + it_weight * 10.0 + hero_score + carry_equip_bonus
                             candidate_moves.append({
                                 "score": score,
                                 "it_idx": it_idx,

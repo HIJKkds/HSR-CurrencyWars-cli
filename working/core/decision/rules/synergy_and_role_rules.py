@@ -32,6 +32,11 @@ _NON_CHARACTER_LABELS = frozenset({
     "jb", "金币", "empty", "empty1", "empty2", "empty3", "empty4", "empty5", "空", "limao",
 })
 
+# 单主 C 强锁定：唯一主 C 稳定核心加权 / 无关外部纯主 C 温和压制
+# （同体系内带主 C 定位的协战/凑羁绊角色完全正常买、正常上，绝不受压制）
+LOCKED_PRIMARY_CARRY_SCORE_BONUS: float = 18.0
+UNRELATED_EXTERNAL_CARRY_SCORE_PENALTY: float = 10.0
+
 
 def normalize_name_key(name: Any) -> str:
     """Normalize character/bond name key by stripping separators and lowercasing."""
@@ -412,8 +417,18 @@ class SynergyAndRoleRules:
         }
         keys.discard("")
         for grp in engine._same_hero_equiv_groups:
-            if keys & grp:
-                keys |= grp
+            grp_expanded: Set[str] = set()
+            for member in grp:
+                ms = str(member or "").strip()
+                if not ms:
+                    continue
+                grp_expanded.add(ms)
+                grp_expanded.add(ms.lower())
+                nk = normalize_name_key(ms)
+                if nk:
+                    grp_expanded.add(nk)
+            if keys & grp_expanded:
+                keys |= grp_expanded
         if len(engine._same_char_keys_cache) >= 4096:
             engine._same_char_keys_cache.clear()
         engine._same_char_keys_cache[raw] = frozenset(keys)
@@ -739,6 +754,12 @@ class SynergyAndRoleRules:
                 model_suggestion = scorer.suggest_dual_bonds(**suggest_kwargs)
                 if isinstance(model_suggestion, dict):
                     engine.active_guide_summary = dict(model_suggestion)
+                    commitment = getattr(engine, "lineup_commitment", None)
+                    if commitment is not None and hasattr(commitment, "as_summary"):
+                        try:
+                            engine.active_guide_summary.update(commitment.as_summary())
+                        except Exception:
+                            pass
                     sug_mb = str(model_suggestion.get("main_bond") or "").strip()
                     sug_conf = float(model_suggestion.get("confidence") or 0.0)
                     if sug_mb and sug_mb in candidates_score and sug_conf >= 0.25:
@@ -1329,6 +1350,49 @@ class SynergyAndRoleRules:
         return round(max(0.0, score), 4)
 
     @staticmethod
+    def get_lineup_commitment_score_delta(engine: Any, role_name: str) -> float:
+        """单主 C 强锁定的统一评分增量：唯一主 C 稳定加权 + 无关外部纯主 C 温和压制。
+
+        业务口径：唯一指定主 C 不代表其他带主 C 定位的角色不能上；
+        只要该角色在目标核心阵容内、或与主 C/主羁绊存在羁绊交集，就绝不被压制。
+        """
+        raw = str(role_name or "").strip()
+        if not raw or raw == "empty":
+            return 0.0
+        if getattr(engine, "lineup_commitment", None) is None:
+            return 0.0
+        getter = getattr(engine, "get_locked_primary_carry", None)
+        primary = str(getter() or "").strip() if callable(getter) else ""
+        if not primary:
+            return 0.0
+        delta = 0.0
+        checker = getattr(engine, "is_locked_primary_carry", None)
+        if callable(checker):
+            try:
+                is_primary = bool(checker(raw))
+            except Exception:
+                is_primary = False
+        else:
+            resolved = engine.resolve_role_name(raw) or raw
+            is_primary = normalize_name_key(resolved) == normalize_name_key(primary)
+        if is_primary:
+            return LOCKED_PRIMARY_CARRY_SCORE_BONUS
+        try:
+            role_types = tuple(engine.get_character_role_types(raw) or ())
+        except Exception:
+            role_types = ()
+        if "主c" not in role_types:
+            return 0.0
+        unrelated_checker = getattr(engine, "is_unrelated_external_carry", None)
+        if callable(unrelated_checker):
+            try:
+                if bool(unrelated_checker(raw)):
+                    delta -= UNRELATED_EXTERNAL_CARRY_SCORE_PENALTY
+            except Exception:
+                delta = 0.0
+        return delta
+
+    @staticmethod
     def evaluate_unified_role_score(
         engine: Any,
         role_name: str,
@@ -1361,6 +1425,7 @@ class SynergyAndRoleRules:
         if base <= 0.0:
             return 0.0
         total = float(base) + float(extra_bonus) + float(ml_bonus) * float(ml_weight)
+        total += SynergyAndRoleRules.get_lineup_commitment_score_delta(engine, role_name)
         return round(max(0.0, total), 4)
 
     @staticmethod

@@ -13,8 +13,9 @@ import numpy as np
 
 from core.infra.action import ActionExecutor
 from core.settings import GLOBAL_SETTINGS
-from core.state_machine.base import ActionResult
+from core.state_machine.base import ActionResult, StateID
 from core.state_machine.context import PerceptionContext
+from core.state_machine.subtasks import click_target
 
 logger = logging.getLogger("CurrencyWarRunner.Guards")
 
@@ -134,6 +135,223 @@ class RunnerGuardMonitor:
                     return True
 
         return False
+
+    # ------------------------------------------------------------------
+    # 渐进式安全脱困执行器
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _ctx_resolution(ctx: PerceptionContext) -> tuple[int, int]:
+        res = getattr(ctx, "resolution", None)
+        if isinstance(res, (tuple, list)) and len(res) >= 2:
+            try:
+                w, h = int(res[0]), int(res[1])
+                if w > 0 and h > 0:
+                    return w, h
+            except (TypeError, ValueError):
+                pass
+        return 1920, 1080
+
+    @staticmethod
+    def _click_ratio_point(runner: Any, ctx: PerceptionContext, ratio: Any) -> bool:
+        """按归一化比例坐标点击（1080p / 2K / 4K 全兼容）。"""
+        try:
+            rx, ry = float(ratio[0]), float(ratio[1])
+        except (TypeError, ValueError, IndexError):
+            return False
+        cap_w, cap_h = RunnerGuardMonitor._ctx_resolution(ctx)
+        x = int(round(min(1.0, max(0.0, rx)) * cap_w))
+        y = int(round(min(1.0, max(0.0, ry)) * cap_h))
+        executor = runner.executor
+        try:
+            res = executor.click(x, y, is_capture_coords=True, cap_w=cap_w, cap_h=cap_h)
+        except TypeError:
+            res = executor.click(x, y)
+        if isinstance(res, dict) and res.get("skipped"):
+            return False
+        return True
+
+    @staticmethod
+    def save_unstuck_diagnostic(
+        runner: Any,
+        ctx: PerceptionContext,
+        plan: Any,
+        *,
+        throttle_s: float = 20.0,
+    ) -> None:
+        """Level 4 诊断快照：限流保存当前帧与 OCR 摘要到 captures/bad_cases/。"""
+        now = time.monotonic()
+        last_ts = float(getattr(runner, "_last_unstuck_diag_ts", 0.0) or 0.0)
+        if now - last_ts < float(throttle_s):
+            return
+        frame = getattr(ctx, "frame", None)
+        if frame is None or getattr(frame, "size", 0) <= 0:
+            return
+        try:
+            import datetime as _dt
+            import json
+            import cv2
+            from core.infra.config import get_project_root
+
+            bad_dir = Path(get_project_root()) / "captures" / "bad_cases"
+            bad_dir.mkdir(parents=True, exist_ok=True)
+            ts = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+            ok, buf = cv2.imencode(".png", frame)
+            if ok:
+                buf.tofile(str(bad_dir / f"unstuck_l4_{ts}.png"))
+            meta = {
+                "timestamp": ts,
+                "state": str(getattr(getattr(runner, "state_machine", None), "current_state", "unknown")),
+                "plan": plan.to_dict() if hasattr(plan, "to_dict") else str(plan),
+                "all_ocr": str(getattr(ctx, "all_ocr_text", "") or "")[:600],
+                "detections": len(getattr(ctx, "detections", ()) or ()),
+            }
+            (bad_dir / f"unstuck_l4_{ts}.json").write_text(
+                json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            runner._last_unstuck_diag_ts = now
+        except Exception as exc:
+            logger.debug("保存 L4 脱困诊断快照失败: %s", exc)
+
+    @staticmethod
+    def execute_unstuck_plan(
+        runner: Any,
+        plan: Any,
+        ctx: PerceptionContext,
+    ) -> Optional[ActionResult]:
+        """执行看门狗返回的某一级安全脱困计划，返回带 [unstuck_Lx] 前缀的 ActionResult。"""
+        level = int(getattr(plan, "level", 0) or 0)
+        action = str(getattr(plan, "action", "") or "")
+        reason = str(getattr(plan, "reason", "") or "")
+        target = getattr(plan, "target", {}) or {}
+        executor = runner.executor
+        sm = getattr(runner, "state_machine", None)
+
+        if level == 1 and action == "scan_safe_button":
+            safe_target = target.get("target") if isinstance(target, dict) else None
+            clicked = bool(safe_target) and click_target(executor, safe_target, ctx=ctx)
+            text = str((target or {}).get("text") or "")
+            if not clicked:
+                return ActionResult(
+                    success=False,
+                    action_type="unstuck_L1",
+                    message=f"{reason}，但安全推进按钮【{text}】点击失败，保持观察",
+                )
+            center = (safe_target or {}).get("center") or (0, 0)
+            return ActionResult(
+                success=True,
+                action_type="unstuck_L1",
+                message=f"{reason} -> 已点击安全推进按钮【{text}】{center}",
+            )
+
+        if level == 2 and action == "soft_state_fallback":
+            state_value = str((target or {}).get("state") or "")
+            node = None
+            try:
+                sid = StateID(state_value)
+                if sm is not None and hasattr(sm, "get_state"):
+                    node = sm.get_state(sid)
+            except (ValueError, TypeError):
+                node = None
+            if node is None:
+                return ActionResult(
+                    success=False,
+                    action_type="unstuck_L2",
+                    message=f"{reason}，但软阈值状态[{state_value}]无可用节点，放弃本次放行",
+                )
+            try:
+                node_res = node.step(ctx, executor)
+            except Exception as exc:
+                logger.debug("软阈值状态节点执行异常: %s", exc)
+                return ActionResult(
+                    success=False,
+                    action_type="unstuck_L2",
+                    message=f"{reason}，但软阈值状态[{state_value}]执行异常: {exc}",
+                )
+            ok = bool(getattr(node_res, "success", False))
+            detail = str(getattr(node_res, "message", "") or "")
+            return ActionResult(
+                success=ok,
+                action_type="unstuck_L2",
+                message=f"{reason} -> 软放行状态[{state_value}]执行结果: {detail}",
+            )
+
+        if level == 3 and action == "click_safe_blank":
+            primary = (target or {}).get("ratio") or (0.08, 0.88)
+            fallback = (target or {}).get("fallback_ratio") or (0.50, 0.86)
+            if RunnerGuardMonitor._click_ratio_point(runner, ctx, primary) or RunnerGuardMonitor._click_ratio_point(
+                runner, ctx, fallback
+            ):
+                return ActionResult(
+                    success=True,
+                    action_type="unstuck_L3",
+                    message=f"{reason} -> 已点击安全空白点",
+                )
+            return ActionResult(
+                success=False,
+                action_type="unstuck_L3",
+                message=f"{reason}，但安全空白点点击失败",
+            )
+
+        if level == 4 and action == "save_diagnostic_and_cooldown":
+            RunnerGuardMonitor.save_unstuck_diagnostic(runner, ctx, plan)
+            clicked = False
+            if bool((target or {}).get("allow_blank_click")):
+                clicked = RunnerGuardMonitor._click_ratio_point(
+                    runner, ctx, (target or {}).get("ratio") or (0.50, 0.86)
+                )
+            tail = "并补发一次安全空白点" if clicked else "进入冷却观察"
+            return ActionResult(
+                success=True,
+                action_type="unstuck_L4",
+                message=f"{reason} -> 已记录诊断快照，{tail}",
+            )
+        return None
+
+    @staticmethod
+    def maybe_execute_unstuck(
+        runner: Any,
+        ctx: PerceptionContext,
+        current_state_val: str = "unknown",
+        *,
+        productive: bool = False,
+    ) -> Optional[ActionResult]:
+        """仅在实际静止且非战斗活跃时规划并执行一级脱困；每级至多一次。"""
+        watchdog = getattr(runner, "progress_watchdog", None)
+        if watchdog is None or productive:
+            return None
+        observation = getattr(watchdog, "last_observation", None)
+        if observation is not None and getattr(observation, "is_active_battle", False):
+            return None
+        signature = getattr(watchdog, "last_signature", None)
+        if signature is not None and getattr(signature, "active_battle_hud", False):
+            return None
+        sm = getattr(runner, "state_machine", None)
+        state_id = getattr(sm, "current_state", StateID.UNKNOWN) if sm is not None else StateID.UNKNOWN
+        try:
+            plan = watchdog.plan_unstuck(
+                state_id=state_id,
+                detections=getattr(ctx, "detections", None),
+                ocr_tokens=getattr(ctx, "ocr_tokens", None),
+                resolution=getattr(ctx, "resolution", None),
+                breakdowns=getattr(sm, "last_breakdowns", None) if sm is not None else None,
+                available_states=set(getattr(sm, "nodes", {}) or {}) if sm is not None else None,
+            )
+        except Exception as exc:
+            logger.debug("脱困规划异常: %s", exc)
+            return None
+        if plan is None:
+            return None
+        result = RunnerGuardMonitor.execute_unstuck_plan(runner, plan, ctx)
+        if result is not None:
+            try:
+                watchdog.record_action(
+                    state_id,
+                    f"unstuck_L{getattr(plan, 'level', 0)}",
+                    target_sig=str(getattr(plan, "action", "")),
+                )
+            except Exception:
+                pass
+        return result
 
     @staticmethod
     def bind_hotkey_manager(

@@ -17,6 +17,7 @@ from core.infra.action import ActionExecutor, ClickMode, EmergencyAbortException
 from core.infra.capture import get_shared_capture
 from core.settings import GLOBAL_SETTINGS
 from core.state_machine._runner import (
+    ActionProgressWatchdog,
     MatchLifecycleCoordinator,
     RunnerGuardMonitor,
     RunnerTelemetryHook,
@@ -42,6 +43,14 @@ _INTERACTIVE_UI_CLASSES = frozenset({
     "btn_auto_battle",
 })
 _NON_AUTO_INTERACTIVE_CLASSES = _INTERACTIVE_UI_CLASSES - {"btn_auto_battle"}
+_IDLE_ACTION_TYPES = frozenset({
+    "idle",
+    "none",
+    "combat_running",
+    "combat_idle",
+    "combat_in_progress",
+    "auto_battle_toggled_v",
+})
 
 
 class CurrencyWarGameRunner:
@@ -78,6 +87,10 @@ class CurrencyWarGameRunner:
             executor if executor is not None else ActionExecutor(dry_run=self.dry_run, default_mode=self.click_mode)
         )
         self.capture_device = get_shared_capture()
+        # 折中弹性调度：动作熔断跳过 + 进度看门狗 + 渐进式安全脱困
+        self.progress_watchdog: ActionProgressWatchdog = (
+            kwargs.get("progress_watchdog") or ActionProgressWatchdog()
+        )
 
         self._running: bool = False
         self._paused: bool = False
@@ -260,6 +273,12 @@ class CurrencyWarGameRunner:
 
     def _reset_runtime_for_new_match(self) -> None:
         MatchLifecycleCoordinator.reset_runtime_for_new_match(self)
+        watchdog = getattr(self, "progress_watchdog", None)
+        if watchdog is not None:
+            try:
+                watchdog.reset()
+            except Exception as exc:
+                logger.debug("重置进度看门狗失败: %s", exc)
 
     def _sync_match_lifecycle_and_partner(
         self,
@@ -278,6 +297,72 @@ class CurrencyWarGameRunner:
 
     def _check_unknown_timeout_snapshot(self, frame: Any, current_state_val: str) -> None:
         RunnerGuardMonitor.check_unknown_timeout_snapshot(self, frame, current_state_val)
+
+    def _observe_progress_watchdog(self, ctx: PerceptionContext) -> Any:
+        """每 tick 将本帧与上一步执行结果喂给看门狗，并把熔断动作集合写入 ctx.extra_info。"""
+        watchdog = getattr(self, "progress_watchdog", None)
+        if watchdog is None:
+            return None
+        try:
+            sm = self.state_machine
+            ledger = self.board_ledger
+            observation = watchdog.record_frame(
+                getattr(ctx, "frame", None),
+                getattr(ctx, "detections", None) or [],
+                state_id=getattr(sm, "current_state", StateID.UNKNOWN),
+                round_num=getattr(ledger, "round_num", None),
+                ocr_tokens=getattr(ctx, "ocr_tokens", None),
+                resolution=getattr(ctx, "resolution", None),
+                arbiter_breakdowns=getattr(sm, "last_breakdowns", None),
+                available_states=set(getattr(sm, "nodes", {}) or {}),
+                ocr_text=str(getattr(ctx, "all_ocr_text", "") or ""),
+            )
+        except Exception as exc:
+            logger.debug("进度看门狗帧观测失败: %s", exc)
+            return None
+        try:
+            suppressed = watchdog.get_suppressed_actions()
+            if isinstance(getattr(ctx, "extra_info", None), dict):
+                ctx.extra_info["suppressed_actions"] = sorted(suppressed)
+        except Exception:
+            pass
+        return observation
+
+    def _record_progress_action(self, ctx: PerceptionContext, act_res: Optional[ActionResult]) -> None:
+        """记录刚刚执行的原子动作，供下一次帧观测比较执行前后画面指纹。"""
+        watchdog = getattr(self, "progress_watchdog", None)
+        if watchdog is None or act_res is None:
+            return
+        action_type = str(getattr(act_res, "action_type", "") or "")
+        if not action_type or action_type in ("idle", "none"):
+            return
+        target_sig = str(getattr(act_res, "message", "") or action_type)
+        try:
+            watchdog.record_action(
+                getattr(self.state_machine, "current_state", StateID.UNKNOWN),
+                action_type,
+                target_sig=target_sig,
+            )
+        except Exception as exc:
+            logger.debug("进度看门狗动作记录失败: %s", exc)
+
+    def _maybe_run_unstuck(
+        self,
+        ctx: PerceptionContext,
+        current_state_val: str = "unknown",
+        *,
+        productive: bool = False,
+    ) -> Optional[ActionResult]:
+        """在非活跃战斗、真静止且无进展时执行一级渐进式安全脱困并打印清晰日志。"""
+        result = RunnerGuardMonitor.maybe_execute_unstuck(
+            self,
+            ctx,
+            current_state_val,
+            productive=productive,
+        )
+        if result is not None and getattr(result, "message", ""):
+            self.log(result.message)
+        return result
 
     def _grab_frame(self, allow_desktop_fallback: bool = True, fallback_timeout: float = 0.5):
         """优先取常驻捕获最新帧；未注入自定义识别器时不因空桌面提前加载重模型。"""
@@ -421,6 +506,8 @@ class CurrencyWarGameRunner:
                     dets = ctx.detections
                     # 帧入口集中更新 1 次 GLOBAL_MATCH_STATE（arbiter.step 检测到已标记帧将跳过重复扫描）
                     self._sync_match_lifecycle_and_partner(ctx)
+                    # 进度看门狗：帧指纹 + 动作熔断集合（写入 ctx.extra_info 供竞价调度跳过卡死动作）
+                    self._observe_progress_watchdog(ctx)
 
                     has_interactive_ui = any(
                         d.get("class_name") in _INTERACTIVE_UI_CLASSES for d in dets
@@ -429,11 +516,17 @@ class CurrencyWarGameRunner:
                         guard_res = self._combat_in_progress_guard(ctx)
                         self.state_machine.current_state = StateID.UNKNOWN
                         self._check_unknown_timeout_snapshot(frame, "unknown")
+                        unstuck_res = self._maybe_run_unstuck(ctx, "unknown")
+                        last_desc = (
+                            unstuck_res.message
+                            if unstuck_res is not None and getattr(unstuck_res, "message", "")
+                            else guard_res.message
+                        )
                         cur_hp = self._resolve_current_hp(ctx, self.board_ledger)
                         self._emit_status(
                             tick_count=tick_count,
                             current_state="unknown",
-                            last_action_desc=guard_res.message,
+                            last_action_desc=last_desc,
                             gold=getattr(ctx, "gold", None),
                             current_pop=getattr(ctx, "current_pop", None),
                             max_pop=getattr(ctx, "max_pop", None),
@@ -500,6 +593,23 @@ class CurrencyWarGameRunner:
                         act_msg = getattr(act_res, "message", "") if act_res else ""
                         if act_msg:
                             self.log(f"[{current_state_val}] {act_type}: {act_msg}")
+
+                    # 记录动作执行前画面指纹，供下一帧判定是否空转熔断
+                    self._record_progress_action(ctx, act_res)
+                    productive = bool(
+                        act_res is not None
+                        and getattr(act_res, "success", False)
+                        and act_type
+                        and act_type not in _IDLE_ACTION_TYPES
+                    )
+                    unstuck_res = self._maybe_run_unstuck(
+                        ctx,
+                        current_state_val or "unknown",
+                        productive=productive,
+                    )
+                    if unstuck_res is not None:
+                        act_type = getattr(unstuck_res, "action_type", "") or act_type
+                        act_msg = getattr(unstuck_res, "message", "") or act_msg
 
                     RunnerTelemetryHook.persist_action_if_needed(
                         self, current_state_val, act_type, act_msg

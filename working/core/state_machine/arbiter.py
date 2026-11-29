@@ -31,6 +31,33 @@ from core.telemetry.combat_analytics import CombatTelemetryCollector
 
 logger = logging.getLogger("StarStateMachine")
 
+_STATE_PREEMPTION_TIER: Dict[StateID, int] = {
+    StateID.SETTLEMENT: 3,
+    StateID.TEA_BREAK: 3,
+    StateID.BOSS_PREVIEW: 3,
+    StateID.PROTAGONIST_SELECT: 3,
+    StateID.SPECIAL_MULTI_SELECT: 3,
+    StateID.ENV_SELECT: 2,
+    StateID.STRATEGY_SELECT: 2,
+    StateID.ENCOUNTER: 2,
+    StateID.SUPPLY: 2,
+    StateID.ARMAMENT_BOX: 2,
+    StateID.SHOP_DECISION: 1,
+    StateID.COMBAT: 1,
+    StateID.LOBBY: 1,
+}
+
+_INSTANT_MODAL_STATES = frozenset({
+    StateID.SETTLEMENT,
+    StateID.TEA_BREAK,
+    StateID.BOSS_PREVIEW,
+    StateID.PROTAGONIST_SELECT,
+    StateID.SPECIAL_MULTI_SELECT,
+})
+
+# 核心格局类：这些检测框数量稳定时，大 L1 差异只可能来自 slot_front/slot_item/drop_mineral 等微图标抖动
+_CORE_LAYOUT_CLASSES = ("btn_battle", "btn_refresh", "btn_buy_exp", "slot_shop")
+
 
 class StarStateMachine:
     """星型状态机仲裁器：纯反应式单帧评估 + 前后帧差距收敛一致性拦截"""
@@ -71,6 +98,8 @@ class StarStateMachine:
         self._stable_frames: int = 0
         self._inconsistent_streak: int = 0
         self.last_best_score: float = 0.0
+        # 最近一次 evaluate_all 的全量置信度明细，供看门狗软阈值降级查询
+        self.last_breakdowns: Dict[str, Any] = {}
         self._last_candidate_state: StateID = StateID.UNKNOWN
         self._same_candidate_streak: int = 0
 
@@ -91,6 +120,7 @@ class StarStateMachine:
         self._last_vector = None
         self._stable_frames = 0
         self._inconsistent_streak = 0
+        self.last_breakdowns = {}
         self._last_candidate_state = StateID.UNKNOWN
         self._same_candidate_streak = 0
 
@@ -132,6 +162,11 @@ class StarStateMachine:
             l1_diff += diff_c
 
         ctx.extra_info["frame_l1_diff"] = l1_diff
+        # 核心格局类差异总和：用于识别“大 L1 仅由 slot_item/drop_mineral 微图标抖动引起”的软一致性放行
+        core_diff = 0
+        for core_cls in _CORE_LAYOUT_CLASSES:
+            core_diff += abs(current_vec.get(core_cls, 0) - self._last_vector.get(core_cls, 0))
+        ctx.extra_info["frame_core_layout_diff"] = core_diff
         self._last_vector = current_vec
 
         if l1_diff <= self.max_l1_diff_threshold:
@@ -161,10 +196,20 @@ class StarStateMachine:
     def evaluate_all(
         self, ctx: PerceptionContext
     ) -> Tuple[Optional[BaseStateNode], float, Dict[str, Any]]:
-        """纯反应式评估所有已注册节点，返回置信度最高的候选节点及全量 breakdown"""
+        """纯反应式评估所有已注册节点，按抢占层级与置信度返回最优候选节点及全量 breakdown"""
+        extra = getattr(ctx, "extra_info", None)
+        if isinstance(extra, dict):
+            if self.board_ledger is not None and "board_ledger" not in extra:
+                extra["board_ledger"] = self.board_ledger
+            if self.policy_engine is not None and "policy_engine" not in extra:
+                extra["policy_engine"] = self.policy_engine
+
         best_node: Optional[BaseStateNode] = None
         best_score = 0.0
+        best_tier = 0
         breakdowns: Dict[str, Any] = {}
+        # 先置空，确保看门狗在评估异常时也不会读到上一帧陈旧明细
+        self.last_breakdowns = breakdowns
 
         for sid, node in self.nodes.items():
             if hasattr(node, "evaluate_confidence"):
@@ -174,6 +219,7 @@ class StarStateMachine:
                 score, details = (float(raw[0]), dict(raw[1])) if isinstance(raw, (tuple, list)) else (float(raw), {})
 
             score_f = float(score)
+            cand_tier = _STATE_PREEMPTION_TIER.get(sid, 0)
             breakdowns[sid.value] = {
                 "confidence": score_f,
                 "yolo_score": float(details.get("yolo_score", score_f)),
@@ -182,12 +228,35 @@ class StarStateMachine:
                 "penalty": float(details.get("penalty", 0.0)),
                 "eff_ocr_w": float(details.get("eff_ocr_w", 0.0)),
                 "best_keyword": str(details.get("best_keyword", "")),
+                "preemption_tier": cand_tier,
             }
 
-            if score_f > best_score:
+            if best_node is None:
+                if score_f > best_score:
+                    best_score = score_f
+                    best_node = node
+                    best_tier = cand_tier
+                continue
+
+            if score_f >= self.confidence_threshold and best_score >= self.confidence_threshold:
+                if cand_tier > best_tier and score_f >= best_score - 0.05:
+                    best_score = score_f
+                    best_node = node
+                    best_tier = cand_tier
+                elif cand_tier == best_tier and score_f > best_score:
+                    best_score = score_f
+                    best_node = node
+                    best_tier = cand_tier
+                elif cand_tier < best_tier and score_f > best_score + 0.05:
+                    best_score = score_f
+                    best_node = node
+                    best_tier = cand_tier
+            elif score_f > best_score:
                 best_score = score_f
                 best_node = node
+                best_tier = cand_tier
 
+        self.last_breakdowns = breakdowns
         return best_node, best_score, breakdowns
 
     def decide(
@@ -207,11 +276,24 @@ class StarStateMachine:
         is_consistent = self.check_interframe_consistency(ctx) if enforce_consistency else True
         l1_diff = ctx.extra_info.get("frame_l1_diff", 0)
 
-        # 连续 2 帧以上识别为同一个高置信度状态且 l1_diff <= 6：视为同状态内 3D 角色待机晃动/图标抖动，放行流转
-        if not is_consistent and self._same_candidate_streak >= 2 and l1_diff <= 6:
-            is_consistent = True
-            ctx.is_stable = True
-            ctx.extra_info["is_layout_stable"] = True
+        # 连续 2 帧以上识别为同一个高置信度状态：
+        # 1) l1_diff <= 6：视为同状态内 3D 角色待机晃动/图标抖动，放行流转；
+        # 2) 即时中断弹窗态（如 SPECIAL_MULTI_SELECT / SETTLEMENT 等）且置信度 >= 0.90：允许跳过大 L1 波动快速收敛放行（仍保留首帧滑入动画保护）。
+        if not is_consistent and self._same_candidate_streak >= 2:
+            is_fast_modal = cand_state in _INSTANT_MODAL_STATES and best_score >= 0.90
+            # 核心格局类（btn_battle / btn_refresh / btn_buy_exp / slot_shop）前后帧差异总和 <= 1：
+            # 说明大 L1 只是 slot_front / slot_item / drop_mineral 等微图标闪烁，直接收敛放行，
+            # 避免备战界面反复打印“界面元素正在动态加载/切换中”导致操作卡顿。
+            core_layout_stable = (
+                self._same_candidate_streak >= 2
+                and best_score >= 0.85
+                and int(ctx.extra_info.get("frame_core_layout_diff", 999) or 0) <= 1
+            )
+            if l1_diff <= 6 or is_fast_modal or core_layout_stable:
+                is_consistent = True
+                self._inconsistent_streak = 0
+                ctx.is_stable = True
+                ctx.extra_info["is_layout_stable"] = True
 
         if enforce_consistency and not is_consistent:
             diff = ctx.extra_info.get("frame_l1_diff", 0)
