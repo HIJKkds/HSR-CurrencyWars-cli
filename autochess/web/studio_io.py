@@ -27,7 +27,6 @@ import yaml
 
 from core.infra.atomic_io import (
     atomic_write_json,
-    atomic_write_text,
     atomic_write_yaml,
     read_json_safe,
     read_yaml_safe,
@@ -131,11 +130,6 @@ def _read_json(path: Path, default: Any) -> Any:
 
 def _read_yaml(path: Path, default: Any) -> Any:
     return read_yaml_safe(path, default=default)
-
-
-def atomic_save_text(file_path: Path, text: str) -> None:
-    """带 .bak 备份的原子文本写入（委托至 core.infra.atomic_io）。"""
-    atomic_write_text(file_path, text, backup=True)
 
 
 def atomic_save_json(file_path: Path, data: Any, indent: int = 2) -> None:

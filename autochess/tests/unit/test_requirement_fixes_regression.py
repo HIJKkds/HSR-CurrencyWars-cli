@@ -381,7 +381,7 @@ class TestDecisionAndSeasonFixes(unittest.TestCase):
     def test_equipment_reforge_dp_optimality_and_policy_wiring(self):
         from core.decision.currency_war_policy import CurrencyWarPolicyEngine
         from core.decision.equipment_reforge_engine import EquipmentReforgeEngine, ReforgeActionType
-        from core.decision.rules.shop_rules import score_strategy_card_canonical
+        from core.decision.rules.shop_rules import score_cards_with_matcher
         from core.season.manager import get_season_manager
         from core.season.strategy_matcher import StrategyMatcher
 
@@ -428,11 +428,14 @@ class TestDecisionAndSeasonFixes(unittest.TestCase):
         # 场上已有该角色且备战席滞留 >= 2 张同名卡时停买
         self.assertNotEqual(shop_plan.get("action"), "shop_buy")
 
-        # 规范策略卡评分非硬编码占位值
-        self.assertNotEqual(
-            score_strategy_card_canonical("不存在的无关杂牌", target_strategies=["高额利息"]),
-            score_strategy_card_canonical("高额利息", target_strategies=["高额利息"]),
-        )
+        # 规范策略卡评分非硬编码占位值（直接校验 SSOT score_cards_with_matcher）
+        def _score_strategy(name: str) -> float:
+            scored = score_cards_with_matcher(
+                [{"ocr": name}], StrategyMatcher(), ["高额利息"], "策略卡", "T3", 30.0
+            )
+            return float(scored[0]["score"]) if scored else 0.0
+
+        self.assertNotEqual(_score_strategy("不存在的无关杂牌"), _score_strategy("高额利息"))
 
         # 赛季静态底表加载
         syns, champs = get_season_manager().get_static_synergy_dataset()

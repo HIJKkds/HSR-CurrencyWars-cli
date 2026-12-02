@@ -1,6 +1,6 @@
 # YOLOv11 15 类（P2 小目标头升级版）重训交接文档
 
-> **对应任务**：[`PROJECT_FULL_AUDIT_AND_RUST_ROADMAP_20261129.md`](<A:/StarRailAutoChess/docs/PROJECT_FULL_AUDIT_AND_RUST_ROADMAP_20261129.md>) P0-1（`BUG-YOLO-01` + §3.1）  
+> **对应模块**：`YOLO/` 15 类检测生产链路（P0-1：数据划分与训练损失）  
 > **安全承诺**：当前生产权重 [`best.onnx`](<A:/StarRailAutoChess/YOLO/runs/my_model/weights/best.onnx>)（SHA256 前缀 `840aa4f00ca1cecf`）与 [`best.pt`](<A:/StarRailAutoChess/YOLO/runs/my_model/weights/best.pt>)（SHA256 前缀 `4e2cf0c7c0947bfc`）保持 **100% 原样未动**；所有训练脚本默认输出至独立候选目录 `YOLO/runs/v15_p2_candidate/`，**仅在人工/CI 门禁通过后显式传入 `--promote-to-prod` 才原子备份并替换生产权重**。
 
 ---

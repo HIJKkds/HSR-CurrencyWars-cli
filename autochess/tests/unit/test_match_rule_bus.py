@@ -660,5 +660,84 @@ def test_user_natural_language_eight_halo_rules() -> None:
     assert ev_yz_low.allowed is True and ev_yz_low.prefer_low_weight_role is True
 
 
+def test_procurement_specialist_leftmost_anchor_never_sold_or_deployed() -> None:
+    """采购专员·彩 的 leftmost_bench_role_driver：最左备战格是费用锚点，淘汰逻辑严禁卖它，
+    场上留有空人口时也不得把它拖上场。"""
+    GLOBAL_MATCH_STATE.reset_for_new_match("test_procurement_anchor")
+    try:
+        GLOBAL_MATCH_STATE.add_investment_strategy("采购专员·彩")
+        pe = CurrencyWarPolicyEngine()
+        pe.set_account_profile(None)
+        pe.main_bond = "欢愉"
+
+        bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+        amr = bus.compile(GLOBAL_MATCH_STATE, board_roles=("爻光", "火花"))
+        assert bool(amr.behavior_flags.get("leftmost_bench_role_driver"))
+        pe.apply_active_match_rules(amr)
+
+        # 最左格 (x=180) 放 1 星低分 5 费锚点卡昔涟，右侧 8 格放其它卡 -> 淘汰绝不落到最左格
+        bench = [
+            BenchSlotState(slot_id=0, role_name="昔涟", is_occupied=True, center=(180, 920)),
+            BenchSlotState(slot_id=1, role_name="黑塔", is_occupied=True, center=(290, 920)),
+            BenchSlotState(slot_id=2, role_name="黑塔", is_occupied=True, center=(400, 920)),
+            BenchSlotState(slot_id=3, role_name="三月七", is_occupied=True, center=(510, 920)),
+            BenchSlotState(slot_id=4, role_name="佩拉", is_occupied=True, center=(620, 920)),
+            BenchSlotState(slot_id=5, role_name="娜塔莎", is_occupied=True, center=(730, 920)),
+            BenchSlotState(slot_id=6, role_name="希露瓦", is_occupied=True, center=(840, 920)),
+            BenchSlotState(slot_id=7, role_name="青雀", is_occupied=True, center=(950, 920)),
+            BenchSlotState(slot_id=8, role_name="艾丝妲", is_occupied=True, center=(1060, 920)),
+        ]
+        evict = pe.get_eviction_candidate(bench)
+        assert evict is not None
+        assert getattr(evict, "slot_id", None) != 0, "采购专员激活时绝对不能卖掉最左锚点格"
+
+        # 场上留 1 个空人口 + 备战席只有最左锚点昔涟 -> 不得把 (180, 920) 拖上场
+        ledger = BoardLedger(policy_engine=pe)
+        ledger.field_slots.clear()
+        ledger.bench_slots.clear()
+        ledger.update_field_slot(0, role_name="爻光", row="前排", is_occupied=True, center=(500, 430))
+        ledger.update_field_slot(1, role_name="", row="前排", is_occupied=False, center=(700, 430))
+        ledger.update_bench_slot(0, role_name="昔涟", is_occupied=True, center=(180, 920))
+        ledger.current_gold = 30
+        ledger.max_capacity = 2
+        ledger.current_pop = 1
+        ledger.round_num = 5
+        act = pe.evaluate_combat_action_bidding(ledger, ctx=None)
+        if isinstance(act, dict) and act.get("action_type") in ("unit_deployment", "unit_replacement"):
+            assert act.get("from_pos") != (180, 920), "采购专员最左格锚点不应被拖上场"
+    finally:
+        GLOBAL_MATCH_STATE.reset_for_new_match("test_procurement_anchor_teardown")
+
+
+def test_eight_stacked_protagonist_halos_compile_lock_block_pop_and_equip() -> None:
+    """8 条主角光环叠加编译：锁装、禁上阵、占 2 人口与特殊规则命中同时生效。"""
+    GLOBAL_MATCH_STATE.reset_for_new_match("test_eight_halos")
+    try:
+        GLOBAL_MATCH_STATE.update_hp(12)
+        GLOBAL_MATCH_STATE.update_stage("3-6")
+        halos = [
+            ("昔涟", "五冕之王"),
+            ("火花", "全阶共鸣"),
+            ("风堇", "与死神赛跑"),
+            ("爻光", "未来增援"),
+            ("刃", "风眼骑士"),
+            ("白厄", "闭关"),
+            ("万敌", "高傲巨人"),
+            ("遐蝶", "共生战衣"),
+        ]
+        for role, title in halos:
+            GLOBAL_MATCH_STATE.assign_protagonist_halo(role, title)
+
+        bus = MatchRuleBus(override_registry=SpecialOverrideRegistry())
+        amr = bus.compile(GLOBAL_MATCH_STATE, board_roles=("昔涟", "火花", "风堇", "遐蝶"))
+        assert "白厄" in amr.locked_bench_roles
+        assert "白厄" in amr.blocked_deploy_roles
+        assert amr.unit_pop_costs.get("万敌") == 2
+        assert "遐蝶" in amr.locked_equip_roles
+        assert "halo_biguan" in amr.matched_rule_ids
+    finally:
+        GLOBAL_MATCH_STATE.reset_for_new_match("test_eight_halos_teardown")
+
+
 
 

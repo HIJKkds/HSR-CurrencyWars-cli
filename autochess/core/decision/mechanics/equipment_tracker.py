@@ -10,11 +10,17 @@ import logging
 import threading
 from typing import AbstractSet, Any, Dict, List, Optional, Sequence, Set, Tuple
 
+import time
+
 from core.decision.mechanics.equip_consensus import DirtyMask, MultiFrameEquipConsensus
 from core.decision.mechanics.equipment_catalog import EquipmentCatalog
 from core.settings import GLOBAL_SETTINGS
 
 logger = logging.getLogger("EquipmentTracker")
+
+# 刚成功穿戴的装备记忆 TTL：部分装备（黄金大饭店菜品等小图标）视觉识别长期缺失，
+# 必须用「实际拖拽成功」的写后记忆兜底，否则会反复重复穿戴同一件装备触发看门狗。
+RECENT_EQUIP_TTL_S = 180.0
 
 
 def center_grid(center: Any) -> Tuple[int, int]:
@@ -49,6 +55,8 @@ class EquipmentTracker:
         self.pending_dirty_mask: DirtyMask = DirtyMask.ALL
         self.prev_frame_bag_names: collections.Counter = collections.Counter()
         self.has_prev_frame_bag: bool = False
+        # (角色标准名, 装备标准名) -> 成功穿戴时间戳（monotonic）
+        self.recent_equips: Dict[Tuple[str, str], float] = {}
 
     def reset_for_new_match(self) -> None:
         with self._lock:
@@ -66,6 +74,7 @@ class EquipmentTracker:
             self.pending_dirty_mask = DirtyMask.ALL
             self.prev_frame_bag_names.clear()
             self.has_prev_frame_bag = False
+            self.recent_equips.clear()
 
     def reset_for_round(
         self,
@@ -95,6 +104,42 @@ class EquipmentTracker:
             for r in list(self.hero_equipped_items_by_role.keys()):
                 if r not in active_roles:
                     del self.hero_equipped_items_by_role[r]
+            for key in list(self.recent_equips.keys()):
+                if key[0] and key[0] not in active_roles:
+                    self.recent_equips.pop(key, None)
+
+    def record_recent_equip(self, role_name: str, item_name: str, *, ts: Optional[float] = None) -> None:
+        """记录一次已确认成功的穿戴（写后记忆），供视觉漏检时兜底避免重复穿戴。"""
+        role = str(role_name or "").strip()
+        item = str(item_name or "").strip()
+        if not role or not item:
+            return
+        now = float(ts if ts is not None else time.monotonic())
+        with self._lock:
+            self.recent_equips[(role, item)] = now
+
+    def recent_equips_for_role(
+        self,
+        role_name: str,
+        *,
+        ts: Optional[float] = None,
+        ttl_s: float = RECENT_EQUIP_TTL_S,
+    ) -> List[str]:
+        """返回该角色在 TTL 内已确认穿上的装备（按时间先后去重）。"""
+        role = str(role_name or "").strip()
+        if not role:
+            return []
+        now = float(ts if ts is not None else time.monotonic())
+        out: List[str] = []
+        with self._lock:
+            for (r_name, item), ts0 in sorted(self.recent_equips.items(), key=lambda kv: kv[1]):
+                if r_name != role:
+                    continue
+                if ttl_s > 0 and (now - ts0) > float(ttl_s):
+                    continue
+                if item and item not in out:
+                    out.append(item)
+        return out
 
     @staticmethod
     def extract_bag_item_name(item: Any, catalog: EquipmentCatalog) -> str:
@@ -159,24 +204,31 @@ class EquipmentTracker:
         char_name = catalog.resolve_character_name(str(raw_char), default_policy=policy)
         target_grid = center_grid(getattr(slot, "center", (0, 0)))
 
+        # 写后记忆：成功穿戴但视觉长期漏检的装备（黄金大饭店菜品等小图标）必须参与合并，
+        # 否则规划器会认为目标仍缺该装备而反复穿戴，触发 ProgressWatchdog 动作熔断。
+        recent_role_items: Sequence[str] = tuple(self.recent_equips_for_role(char_name)) if char_name else ()
+
+        tracked_role: Sequence[str] = ()
+        consensus_role: Sequence[str] = ()
+        tracked_grid: Sequence[str] = ()
+        temp_table_items: Sequence[str] = ()
+
         if is_vis_synced:
-            sources: Sequence[Sequence[str]] = (detected,)
+            sources: Sequence[Sequence[str]] = (detected, recent_role_items)
         else:
             with self._lock:
-                tracked_role: Sequence[str] = (
+                tracked_role = (
                     tuple(self.hero_equipped_items_by_role.get(char_name, ())) if char_name else ()
                 )
-                consensus_role: Sequence[str] = (
+                consensus_role = (
                     tuple(self.equip_consensus.get_confirmed(char_name)) if char_name else ()
                 )
-                tracked_grid: Sequence[str] = ()
                 if not char_name:
                     if slot_id is not None and slot_id in self.hero_equipped_items:
                         tracked_grid = tuple(self.hero_equipped_items.get(slot_id, ()))
                     elif target_grid != (0, 0) and target_grid in self.hero_equipped_items:
                         tracked_grid = tuple(self.hero_equipped_items.get(target_grid, ()))
             # 优先读取局内临时表 (GLOBAL_MATCH_STATE) 中已确认的多帧共识装备，再合并视觉与记忆
-            temp_table_items: Sequence[str] = ()
             if char_name:
                 try:
                     from core.state_machine.match_state import GLOBAL_MATCH_STATE
@@ -188,7 +240,7 @@ class EquipmentTracker:
                         temp_table_items = tuple(str(e).strip() for e in eqs if e and str(e).strip())
                 except Exception:
                     temp_table_items = ()
-            sources = (temp_table_items, consensus_role, detected, tracked_role, tracked_grid)
+            sources = (temp_table_items, consensus_role, detected, tracked_role, tracked_grid, recent_role_items)
 
         seen_order: List[str] = []
         seen_set: Set[str] = set()
@@ -343,6 +395,8 @@ class EquipmentTracker:
                     self.hero_equipped_items_by_role[target_role] = _update_items_list(
                         self.hero_equipped_items_by_role.get(target_role, [])
                     )
+                    # 写后记忆：视觉可能长期漏检（黄金大饭店菜品等小图标），成功穿戴必须被记住
+                    self.record_recent_equip(target_role, last_item)
 
             self.pending_pair = None
             self.pending_unassigned = -1

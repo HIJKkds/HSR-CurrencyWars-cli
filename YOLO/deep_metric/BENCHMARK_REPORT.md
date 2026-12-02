@@ -328,7 +328,7 @@ cd A:\StarRailAutoChess\YOLO\deep_metric
 
 产物：
 - `reports/benchmark_report.json`：全部原始指标（逐类最差类、易混组错误对、逐槽位概率）
-- `reports/benchmark_tables.md`：脚本自动生成的表格
+- `reports/benchmark_tables.md`（可选产物：需用时由 `benchmark_arcface_vs_dinov2.py --out-dir reports` 重新生成，仓库内不再保留副本）：脚本自动生成的表格
 - `reports/slot_predictions.png`：实机逐槽位裁切 + 三模型预测对照拼图
 - `reports/verify_shot0020.png`：预测 vs gallery 参考图（名牌）人工核对图
 - `reports/detect_shot_*.jpg`：YOLO 检测框可视化

@@ -570,11 +570,13 @@ def test_c03_halo_grant_restricted_to_core_lineup_units(tmp_path: Path) -> None:
     assert "阿格莱雅" in res.message
     assert "灵砂" not in res.message, "绝不可把光环授予无关凑数角色"
 
-    # 对照组：放开核心阵容限制后回落旧语义（第 2 高角色 = 灵砂），证明守卫确实生效
+    # 对照组：放开核心阵容限制后仍由「确定性 Top-1」守卫兜底（主c/前排 阿格莱雅 压过后台生存位 灵砂），
+    # 旧「取第 2 名」逻辑已删除，故不再回落到 灵砂
     node2 = _halo_node(tmp_path, pe)
     with mock.patch.object(node2, "_get_core_lineup_roles", return_value=set()):
         res_free = node2.step(ctx, exe)
-    assert "灵砂" in res_free.message
+    assert "阿格莱雅" in res_free.message
+    assert "灵砂" not in res_free.message, "确定性 Top-1 也不得把前台光环让给后台纯生存位"
 
 
 def test_c04_halo_skips_when_no_core_unit_on_board(tmp_path: Path) -> None:

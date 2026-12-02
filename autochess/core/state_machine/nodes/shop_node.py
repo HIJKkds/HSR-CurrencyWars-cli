@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -22,6 +22,10 @@ from core.state_machine.flows import BudgetPurchaseLoopFlow, BudgetSnapshot
 from core.state_machine.nodes.modal_guard import (
     handle_low_similarity_modal_cards,
     try_dispatch_known_special_modal,
+)
+from core.state_machine._runner.progress_watchdog import (
+    extract_suppressed_actions,
+    is_action_suppressed,
 )
 from core.state_machine.nodes.shared_helpers import (
     _drag_safe,
@@ -76,6 +80,109 @@ class DecisionMakeNode(BaseStateNode):
         self._shop_slot_fail_counts: Dict[Tuple[int, str], int] = {}
         self._last_shop_round: int = -1
         self._shop_close_wait_count: int = 0
+        self._suppressed_log_ts: Dict[str, float] = {}
+
+    def _log_suppression_skip(self, action_name: str, suppressed: Set[str]) -> None:
+        """动作熔断跳过日志（按动作+抑制集合 10s 去重，避免刷屏）。"""
+        key = f"{action_name}|{','.join(sorted(suppressed))}"
+        now = time.time()
+        if now - float(self._suppressed_log_ts.get(key, 0.0) or 0.0) < 10.0:
+            return
+        self._suppressed_log_ts[key] = now
+        logger.info(
+            "动作熔断：商店计划动作[%s] 处于看门狗抑制期 %s，跳过并顺延下一顺位（无剩余可执行动作时优雅收起商店）",
+            action_name,
+            sorted(suppressed),
+        )
+
+    @staticmethod
+    def _pick_shop_dock_buttons(
+        dets: Sequence[Dict[str, Any]],
+        ctx: PerceptionContext,
+    ) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
+        """稳健选取商店功能按钮 `(exp_btn, refresh_btn, gold_btn)`，避免右下角 `num_gold` 误标为 `btn_refresh` 导致错点或找不到收起键。"""
+        cap_w, cap_h = get_ctx_resolution(ctx)
+        sw = float(cap_w if cap_w > 0 else 1920)
+        sh = float(cap_h if cap_h > 0 else 1080)
+
+        def _det_conf(d: Dict[str, Any]) -> float:
+            try:
+                return float(d.get("conf", d.get("confidence", 0.0)) or 0.0)
+            except (TypeError, ValueError):
+                return 0.0
+
+        def _det_box(d: Dict[str, Any]) -> Optional[Tuple[float, float, float, float]]:
+            b = d.get("box")
+            if isinstance(b, (list, tuple)) and len(b) >= 4:
+                try:
+                    x1, y1, x2, y2 = float(b[0]), float(b[1]), float(b[2]), float(b[3])
+                    if x2 > x1 and y2 > y1:
+                        return (x1, y1, x2, y2)
+                except (TypeError, ValueError):
+                    return None
+            return None
+
+        def _iou(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> float:
+            ix1, iy1 = max(a[0], b[0]), max(a[1], b[1])
+            ix2, iy2 = min(a[2], b[2]), min(a[3], b[3])
+            iw, ih = max(0.0, ix2 - ix1), max(0.0, iy2 - iy1)
+            if iw <= 0.0 or ih <= 0.0:
+                return 0.0
+            inter = iw * ih
+            union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+            return inter / union if union > 0.0 else 0.0
+
+        exp_cands = [d for d in dets if isinstance(d, dict) and d.get("class_name") == "btn_buy_exp"]
+        ref_cands = [d for d in dets if isinstance(d, dict) and d.get("class_name") == "btn_refresh"]
+        gold_cands = [d for d in dets if isinstance(d, dict) and d.get("class_name") == "num_gold"]
+        battle_cands = [d for d in dets if isinstance(d, dict) and d.get("class_name") == "btn_battle"]
+
+        exp_btn = max(exp_cands, key=_det_conf, default=None)
+        gold_btn = max(gold_cands, key=_det_conf, default=None)
+
+        gold_boxes = [b for b in (_det_box(g) for g in gold_cands) if b is not None]
+        battle_y2s = [b[3] for b in (_det_box(bt) for bt in battle_cands) if b is not None]
+        exp_box = _det_box(exp_btn) if exp_btn is not None else None
+        exp_cy = ((exp_box[1] + exp_box[3]) * 0.5) if exp_box is not None else None
+
+        has_upper_refresh = any(
+            (b is not None and ((b[1] + b[3]) * 0.5) < 0.72 * sh)
+            for b in (_det_box(r) for r in ref_cands)
+        )
+
+        real_refs: List[Dict[str, Any]] = []
+        dock_shadow_refs: List[Dict[str, Any]] = []
+        for r in ref_cands:
+            rb = _det_box(r)
+            if rb is None:
+                real_refs.append(r)
+                continue
+            cx = (rb[0] + rb[2]) * 0.5
+            cy = (rb[1] + rb[3]) * 0.5
+            overlaps_gold = any(
+                _iou(rb, gb) >= 0.35 or (gb[0] <= cx <= gb[2] and gb[1] <= cy <= gb[3])
+                for gb in gold_boxes
+            )
+            if overlaps_gold:
+                dock_shadow_refs.append(r)
+                continue
+            is_dock_shadow = (
+                has_upper_refresh
+                and cx >= 0.74 * sw
+                and cy >= 0.75 * sh
+                and rb[1] >= 0.70 * sh
+                and (exp_cy is None or abs(cy - exp_cy) <= 0.10 * sh)
+                and (not battle_y2s or any(cy > by2 for by2 in battle_y2s))
+            )
+            if is_dock_shadow:
+                dock_shadow_refs.append(r)
+                continue
+            real_refs.append(r)
+
+        refresh_btn = max(real_refs, key=_det_conf, default=None)
+        if gold_btn is None and dock_shadow_refs:
+            gold_btn = max(dock_shadow_refs, key=_det_conf, default=None)
+        return exp_btn, refresh_btn, gold_btn
 
     def _run_shop_budget_flow(
         self,
@@ -117,6 +224,9 @@ class DecisionMakeNode(BaseStateNode):
             and bool(np.any(ctx.frame))
         )
         outcome_holder: Dict[str, ActionResult] = {}
+        # 看门狗动作熔断 SSOT：规则层计划名(refresh_shop/buy/buy_exp/bench_cleanup_sell)
+        # 与执行器动作名(shop_refreshed/shop_buy/...)统一映射后过滤，绝不绕过抑制连点
+        suppressed_actions: Set[str] = extract_suppressed_actions(ctx)
 
         def _budget_reader(_c: PerceptionContext) -> BudgetSnapshot:
             return BudgetSnapshot(
@@ -150,6 +260,9 @@ class DecisionMakeNode(BaseStateNode):
             now = time.time()
             for act in actions_list or ():
                 act_type = act.get("action_type") or act.get("action")
+                if act_type and is_action_suppressed(suppressed_actions, act_type):
+                    self._log_suppression_skip(str(act_type), suppressed_actions)
+                    continue
                 if act_type == "buy":
                     idx = int(act.get("shop_index", 0))
                     rname = act.get("role_name", "")
@@ -163,6 +276,17 @@ class DecisionMakeNode(BaseStateNode):
                         )
                     ):
                         continue
+                    # 余位感知：备战席已满时仅放行可直接三合一升星的买牌，其余拦截避免满席硬点
+                    if (
+                        not bool(act.get("immediate_merge", False))
+                        and self.policy_engine is not None
+                        and self.board_ledger is not None
+                    ):
+                        try:
+                            if self.policy_engine.is_bench_full(self.board_ledger):
+                                continue
+                        except Exception:
+                            pass
                     return {
                         "action_type": "buy",
                         "raw_act": act,
@@ -192,6 +316,8 @@ class DecisionMakeNode(BaseStateNode):
                     }
                 if act_type == "shop_close":
                     return {"stop": True, "reason": "shop_close"}
+            if suppressed_actions:
+                return {"stop": True, "reason": "suppressed_no_action"}
             return {"stop": True, "reason": "no_shop_action"}
 
         def _action_runner(
@@ -218,8 +344,26 @@ class DecisionMakeNode(BaseStateNode):
                 self._shop_slot_fail_counts[fail_key] = cnt + 1
                 self._last_shop_click_key = fail_key
                 self._last_shop_click_ts = time.time()
+                placed = False
+                is_immediate_merge = bool(act.get("immediate_merge", False))
                 if self.board_ledger:
-                    self.board_ledger.record_shop_buy(rname, cost=int(act.get("cost", 1)))
+                    try:
+                        placed = self.board_ledger.record_shop_buy(
+                            rname,
+                            cost=int(act.get("cost", 1)),
+                            allow_merge=is_immediate_merge,
+                        )
+                    except TypeError:
+                        placed = self.board_ledger.record_shop_buy(rname, cost=int(act.get("cost", 1)))
+                if not placed:
+                    # 买牌无效果（备战席已满无空位落子）：立即记为满额失败，1 次即止损，不再反复满席硬点
+                    self._shop_slot_fail_counts[fail_key] = max(2, cnt + 1)
+                    outcome_holder["result"] = ActionResult(
+                        success=False,
+                        action_type="shop_buy_ineffective",
+                        message=f"购买【{rname}】无效（备战席无空位落子），本帧止损避免满席硬点",
+                    )
+                    return False
                 msg = f"购买角色【{rname}】" + (f" ({act.get('reason')})" if act.get("reason") else "")
                 outcome_holder["result"] = ActionResult(success=True, action_type="shop_buy", message=msg)
                 return True
@@ -228,19 +372,53 @@ class DecisionMakeNode(BaseStateNode):
                 self._shop_slot_fail_counts.clear()
                 from_pt = act.get("from_pos", (0, 0))
                 to_pt = act.get("to_pos", (0, 0))
+                role_sell = str(act.get("role_name", "") or "")
+
+                def _record_sell_drag_attempt() -> None:
+                    pe = self.policy_engine
+                    if pe is None:
+                        return
+                    try:
+                        std_r = pe.resolve_role_name(role_sell) if hasattr(pe, "resolve_role_name") else role_sell
+                        std_r = std_r or role_sell
+                        if hasattr(pe, "_drag_attempt_counts") and hasattr(pe, "_cell_grid"):
+                            dkey = ("bench_cleanup_sell", std_r, pe._cell_grid(from_pt), pe._cell_grid(to_pt))
+                            pe._drag_attempt_counts[dkey] = pe._drag_attempt_counts.get(dkey, 0) + 1
+                    except Exception:
+                        pass
+
                 cap_w, cap_h = get_ctx_resolution(cur_ctx)
                 if not _drag_safe(exe, from_pt, to_pt, cap_w, cap_h):
+                    _record_sell_drag_attempt()
+                    if self.board_ledger and hasattr(self.board_ledger, "mark_sell_attempt"):
+                        try:
+                            self.board_ledger.mark_sell_attempt(role_sell, from_pt)
+                        except Exception:
+                            pass
                     outcome_holder["result"] = ActionResult(
                         success=False,
                         action_type="drag_failed",
-                        message="拖拽坐标非法，跳过记账",
+                        message="拖拽坐标非法，跳过记账并记录失败以防满席循环",
                     )
                     return False
-                self.board_ledger.record_shop_sell(
-                    act.get("role_name", ""),
+                sold_ok = self.board_ledger.record_shop_sell(
+                    role_sell,
                     from_pt,
                     refund=GLOBAL_SETTINGS.economy.shop_sell_refund,
                 )
+                if not sold_ok:
+                    _record_sell_drag_attempt()
+                    if self.board_ledger and hasattr(self.board_ledger, "mark_sell_attempt"):
+                        try:
+                            self.board_ledger.mark_sell_attempt(role_sell, from_pt)
+                        except Exception:
+                            pass
+                    outcome_holder["result"] = ActionResult(
+                        success=False,
+                        action_type="bench_cleanup_sell_blocked",
+                        message=f"备战席出售【{role_sell or '未知角色'}】未生效或受保护，记录防抖避免满席死循环",
+                    )
+                    return False
                 outcome_holder["result"] = ActionResult(
                     success=True,
                     action_type="bench_cleanup_sell",
@@ -369,9 +547,7 @@ class DecisionMakeNode(BaseStateNode):
             self.board_ledger.sync_from_perception(ctx)
 
         shop_cards = [d for d in dets if d.get("class_name") == "slot_shop"]
-        exp_btn = next((d for d in dets if d.get("class_name") == "btn_buy_exp"), None)
-        refresh_btn = next((d for d in dets if d.get("class_name") == "btn_refresh"), None)
-        gold_btn = next((d for d in dets if d.get("class_name") == "num_gold"), None)
+        exp_btn, refresh_btn, gold_btn = self._pick_shop_dock_buttons(dets, ctx)
 
         modal_act = handle_low_similarity_modal_cards(
             self,

@@ -26,6 +26,28 @@ from core.decision.mechanics.traits import TraitRegistry, get_trait_registry
 from core.settings import GLOBAL_SETTINGS
 
 
+def _canonical_role_name(ledger: Any, name: Any) -> str:
+    """统一角色标准名：拼音码/别名与中文名归并为同一实体，避免同一张卡被当成两张。"""
+    raw = str(name or "").strip()
+    if not raw:
+        return raw
+    pe = getattr(ledger, "policy_engine", None)
+    if pe is None:
+        return raw
+    try:
+        is_known = getattr(pe, "is_known_character", None)
+        if callable(is_known) and not bool(is_known(raw)):
+            return raw
+        resolver = getattr(pe, "resolve_role_name", None)
+        if callable(resolver):
+            resolved = str(resolver(raw) or "").strip()
+            if resolved:
+                return resolved
+    except Exception:
+        pass
+    return raw
+
+
 class LedgerPerceptionSyncer:
     """Thread-safe synchronizer translating PerceptionContext detections into BoardLedger state."""
 
@@ -117,7 +139,7 @@ class LedgerPerceptionSyncer:
             }
             for idx, p_slot in enumerate(ordered_slots):
                 c_pt = tuple(p_slot.get("center", (0, 0)))
-                r_name = p_slot.get("role_name", "")
+                r_name = _canonical_role_name(ledger, p_slot.get("role_name", ""))
                 is_occ = bool(p_slot.get("is_occupied", False))
                 is_ph = bool(p_slot.get("is_placeholder", False))
                 matched_prev = None
@@ -281,6 +303,8 @@ class LedgerPerceptionSyncer:
                     name = "未知角色"
                 elif not is_occ:
                     name = ""
+                elif name:
+                    name = _canonical_role_name(ledger, name)
                 matched_prev_b = None
                 if is_occ and name and center != (0, 0):
                     b_cands = [

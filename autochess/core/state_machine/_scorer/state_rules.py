@@ -658,6 +658,113 @@ def _detect_modal_confirm_signals(ec: StateEvalContext) -> Tuple[bool, bool]:
     return has_modal_confirm, has_modal_confirm_kw
 
 
+def _det_box_xyxy(det: Dict[str, Any]) -> Optional[Tuple[float, float, float, float]]:
+    box = det.get("box")
+    if isinstance(box, (list, tuple)) and len(box) >= 4:
+        try:
+            x1, y1, x2, y2 = float(box[0]), float(box[1]), float(box[2]), float(box[3])
+            if x2 > x1 and y2 > y1:
+                return (x1, y1, x2, y2)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _box_iou_f(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float]) -> float:
+    ix1 = max(a[0], b[0])
+    iy1 = max(a[1], b[1])
+    ix2 = min(a[2], b[2])
+    iy2 = min(a[3], b[3])
+    iw = max(0.0, ix2 - ix1)
+    ih = max(0.0, iy2 - iy1)
+    if iw <= 0.0 or ih <= 0.0:
+        return 0.0
+    inter = iw * ih
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return (inter / union) if union > 0.0 else 0.0
+
+
+def _get_effective_refresh_count(ec: StateEvalContext) -> int:
+    """统计有效 `btn_refresh` 数量，过滤与右下角 `num_gold`（收起/金币）重叠或错位的假重复刷新框。"""
+    cached = ec.extra.get("_cached_eff_refresh_count")
+    if isinstance(cached, int):
+        return cached
+
+    raw_ref_c = int(ec.counts.get("btn_refresh", 0) or 0)
+    if raw_ref_c <= 0:
+        ec.extra["_cached_eff_refresh_count"] = 0
+        return 0
+
+    bench_c = int(ec.counts.get("slot_bench", 0) or 0)
+    buy_exp_c = int(ec.counts.get("btn_buy_exp", 0) or 0)
+    battle_c = int(ec.counts.get("btn_battle", 0) or 0)
+    if bench_c < 4 or (buy_exp_c < 1 and battle_c < 1):
+        ec.extra["_cached_eff_refresh_count"] = raw_ref_c
+        return raw_ref_c
+
+    dets = getattr(ec.ctx, "detections", None) or ()
+    res = getattr(ec.ctx, "resolution", (1920, 1080))
+    sw = float(res[0]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[0] > 0 else 1920.0
+    sh = float(res[1]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[1] > 0 else 1080.0
+
+    gold_boxes: list[Tuple[float, float, float, float]] = []
+    exp_cys: list[float] = []
+    battle_y2s: list[float] = []
+    bench_y1s: list[float] = []
+    ref_boxes: list[Optional[Tuple[float, float, float, float]]] = []
+    for d in dets:
+        if not isinstance(d, dict):
+            continue
+        cn = d.get("class_name")
+        b = _det_box_xyxy(d)
+        if cn == "btn_refresh":
+            ref_boxes.append(b)
+        elif b is not None:
+            if cn == "num_gold":
+                gold_boxes.append(b)
+            elif cn == "btn_buy_exp":
+                exp_cys.append((b[1] + b[3]) * 0.5)
+            elif cn == "btn_battle":
+                battle_y2s.append(b[3])
+            elif cn == "slot_bench":
+                bench_y1s.append(b[1])
+
+    if not ref_boxes:
+        ec.extra["_cached_eff_refresh_count"] = raw_ref_c
+        return raw_ref_c
+
+    has_upper_refresh = any(
+        b is not None and ((b[1] + b[3]) * 0.5) < 0.72 * sh
+        for b in ref_boxes
+    )
+    min_bench_y1 = min(bench_y1s) if bench_y1s else sh
+
+    eff_cnt = 0
+    for b in ref_boxes:
+        if b is None:
+            eff_cnt += 1
+            continue
+        cx = (b[0] + b[2]) * 0.5
+        cy = (b[1] + b[3]) * 0.5
+        if any(
+            _box_iou_f(b, gb) >= 0.35 or (gb[0] <= cx <= gb[2] and gb[1] <= cy <= gb[3])
+            for gb in gold_boxes
+        ):
+            continue
+        if has_upper_refresh and cx >= 0.74 * sw and cy >= 0.75 * sh and b[1] >= 0.70 * sh:
+            aligned_dock = (
+                any(abs(cy - ecy) <= 0.10 * sh for ecy in exp_cys)
+                or cy >= (min_bench_y1 - 0.03 * sh)
+            )
+            below_battle = (not battle_y2s) or any(cy > by2 for by2 in battle_y2s)
+            if aligned_dock and below_battle:
+                continue
+        eff_cnt += 1
+
+    ec.extra["_cached_eff_refresh_count"] = eff_cnt
+    return eff_cnt
+
+
 def _has_instant_modal_override(ec: StateEvalContext) -> bool:
     """判定是否存在明确即时中断弹窗强信号，用于阻止 SHOP_DECISION / COMBAT 抢跑。"""
     if _has_train_shop_strong_signal(ec):
@@ -665,7 +772,7 @@ def _has_instant_modal_override(ec: StateEvalContext) -> bool:
     shop_cnt = _get_non_boss_shop_count(ec)
     if not (2 <= shop_cnt <= 5 or 2 <= ec.raw_shop_count <= 5):
         return False
-    ref_c = ec.counts.get("btn_refresh", 0)
+    ref_c = _get_effective_refresh_count(ec)
     buy_exp_c = ec.counts.get("btn_buy_exp", 0)
     battle_c = ec.counts.get("btn_battle", 0)
     confirm_c = ec.counts.get("btn_confirm", 0)
@@ -683,12 +790,18 @@ def _eval_shop_decision(ec: StateEvalContext) -> ScorerResult:
         return ec.zero_res
     spec = STATE_SIGNAL_SPECS[StateID.SHOP_DECISION]
     bench_c = ec.counts.get("slot_bench", 0)
-    ref_c = ec.counts.get("btn_refresh", 0)
+    raw_ref_c = ec.counts.get("btn_refresh", 0)
+    ref_c = _get_effective_refresh_count(ec)
     buy_exp_c = ec.counts.get("btn_buy_exp", 0)
     shop_cnt = _get_non_boss_shop_count(ec)
+    has_gold_anchor = (
+        ec.counts.get("num_gold", 0) >= 1
+        or buy_exp_c >= 1
+        or raw_ref_c > ref_c
+    )
     has_prep = (
         bench_c >= 5
-        and (ec.counts.get("num_gold", 0) >= 1 or buy_exp_c >= 1)
+        and has_gold_anchor
         and ec.counts.get("btn_battle", 0) >= 1
     )
     if not has_prep or ref_c != 1 or not (1 <= shop_cnt <= 5 or buy_exp_c >= 1):
@@ -702,7 +815,7 @@ def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
     counts = ec.counts
     bench_c = counts.get("slot_bench", 0)
     front_c = counts.get("slot_front", 0)
-    ref_c = counts.get("btn_refresh", 0)
+    ref_c = _get_effective_refresh_count(ec)
     battle_c = counts.get("btn_battle", 0)
 
     # 列车商店强信号：无视背景漏检的 btn_refresh，直接高置信抢占常规商店与战斗整备
@@ -747,11 +860,25 @@ def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
 
 def _eval_supply(ec: StateEvalContext) -> ScorerResult:
     counts = ec.counts
+    # 战斗中检出 btn_auto_battle 时严禁误判为补给页面
+    if counts.get("btn_auto_battle", 0) > 0:
+        return ec.zero_res
     if counts.get("slot_bench", 0) >= 4 or counts.get("slot_front", 0) >= 4 or counts.get("num_pop", 0) > 0:
         return ec.zero_res
     item_c = counts.get("slot_item", 0)
     is_stage_supply = _match_stage_schedule(ec, "supply_stages")
     if 0 <= ec.raw_shop_count <= 5 and 1 <= item_c <= 10:
+        # 纯装备补给 (raw_shop_count == 0) 防止战斗/切屏单帧误检 1 个孤立 slot_item 即以 0.96 强抢占：
+        # 必须至少满足以下之一：>=2 个装备槽、存在底部确认/刷新按钮、或当前正处于已知补给阶段
+        if ec.raw_shop_count == 0 and item_c < 2:
+            has_supply_anchor = (
+                counts.get("btn_battle", 0) >= 1
+                or counts.get("btn_refresh", 0) >= 1
+                or counts.get("btn_confirm", 0) >= 1
+                or is_stage_supply
+            )
+            if not has_supply_anchor:
+                return ec.zero_res
         base_s = 0.98 if is_stage_supply else 0.96
         return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, base_s, ec.has_valid_shop)
     if ec.raw_shop_count >= 5:

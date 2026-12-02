@@ -11,14 +11,46 @@ import logging
 from collections import Counter
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
 
 import numpy as np
 
+from core.decision.mechanics.equip_transfer_reservation import (
+    EquipTransferLedger,
+    get_default_equip_transfer_ledger,
+)
 from core.decision.mechanics.equipment_catalog import EquipmentCatalog
 from core.settings import GLOBAL_SETTINGS
 
 logger = logging.getLogger("EquipmentReforgeEngine")
+
+# 纯辅助 / 生存向成装（效果依赖对我方施放技能/治疗/护盾/光环，除非明确在主 C 推荐榜内，否则在主 C 身上属于不适配占位装）
+SUPPORT_ONLY_NON_CARRY_ITEMS: FrozenSet[str] = frozenset({
+    "信心注入器",
+    "痛觉阻断芯片",
+    "掩体生成枪",
+    "光能盾牌",
+    "绝对热量",
+    "很硬的甲",
+    "生命之环",
+    "胜利之旗",
+    "闪光手榴弹",
+    "流星飞翼",
+})
+
+
+def _strip_priv_suffix(item_name: str) -> str:
+    s = str(item_name or "").strip()
+    return s[:-3] if s.endswith("·特权") else s
+
+
+def is_support_only_non_carry_item(item_name: str, desired_items: Optional[List[str]] = None) -> bool:
+    """判断装备是否属于主 C 不适配的纯辅助/生存装（若显式在主 C 推荐清单内则视为适配）。"""
+    base = _strip_priv_suffix(item_name)
+    if not base or base not in SUPPORT_ONLY_NON_CARRY_ITEMS:
+        return False
+    desired_bases = {_strip_priv_suffix(x) for x in (desired_items or ()) if x}
+    return base not in desired_bases
 
 
 class ReforgeActionType(str, Enum):
@@ -36,6 +68,9 @@ class ReforgeDecision:
     target_slot_index: int = -1
     target_role_name: str = ""
     reason: str = ""
+    # 被剥离的具体装备名（供上层建立「神装定向转移预留」）
+    detached_item_name: str = ""
+    target_carry_name: str = ""
 
 
 class SynthesisMatrixCompiler:
@@ -145,6 +180,7 @@ class EquipmentReforgeEngine:
         self,
         item_recipes: Optional[Dict[str, Tuple[str, str]]] = None,
         max_bag_slots: int = 10,
+        transfer_ledger: Optional[EquipTransferLedger] = None,
     ) -> None:
         self.item_recipes: Dict[str, Tuple[str, str]] = (
             dict(item_recipes) if item_recipes is not None else self._load_real_recipes()
@@ -153,6 +189,8 @@ class EquipmentReforgeEngine:
         self.matrix_compiler = SynthesisMatrixCompiler(self.item_recipes)
         self.locked_equip_roles: Set[str] = set()
         self.undroppable_items: Set[str] = set()
+        # 与 EquipmentManager 共享的神装定向转移预留台账（未注入时使用进程默认单例）
+        self.transfer_ledger: EquipTransferLedger = transfer_ledger or get_default_equip_transfer_ledger()
 
     def set_rule_overrides(
         self,
@@ -174,10 +212,16 @@ class EquipmentReforgeEngine:
         field_units: List[Dict[str, Any]],
         main_carry_name: str,
         desired_completed_items: List[str],
+        *,
+        round_num: Optional[int] = None,
+        ts: Optional[float] = None,
     ) -> ReforgeDecision:
         season_cfg = getattr(GLOBAL_SETTINGS, "season", None)
         allow_czbs = bool(getattr(season_cfg, "czbs", True))
         allow_yjl = bool(getattr(season_cfg, "yjl", True))
+
+        # 回合推进时先按 TTL 清理过期的神装定向转移预留
+        self.transfer_ledger.on_round_change(round_num, ts=ts)
 
         wrench_slot = self._find_tool_slot(bag_items, self.WRENCH_IDENTIFIERS)
         furnace_slot = self._find_tool_slot(bag_items, self.FURNACE_IDENTIFIERS)
@@ -204,24 +248,130 @@ class EquipmentReforgeEngine:
                     for it in u_items:
                         if it in self.undroppable_items:
                             continue
-                        if it in missing_items:
-                            logger.info(f"【拆装扳手触发】从过渡角色【{u_name}】剥离核心神装【{it}】转移至主 C【{main_carry_name}】")
-                            return ReforgeDecision(
-                                action_type=ReforgeActionType.USE_WRENCH_DETACH,
-                                tool_name="czbs",
-                                tool_slot_index=wrench_slot,
-                                target_slot_index=int(u.get("slot_id", u_idx)),
-                                target_role_name=u_name,
-                                reason=f"剥离神装 {it} 赋能主 C",
+                        if it not in missing_items:
+                            continue
+                        # 已处于定向转移预留中的神装：既不重复剥离，也绝不再作为剥离源
+                        if self.transfer_ledger.is_reserved(it, ts=ts, round_num=round_num):
+                            logger.info(
+                                "【拆装扳手跳过】神装【%s】已处于定向转移预留中（目标主 C【%s】），本次不再重复剥离【%s】",
+                                it,
+                                main_carry_name,
+                                u_name,
                             )
+                            continue
+                        logger.info(f"【拆装扳手触发】从过渡角色【{u_name}】剥离核心神装【{it}】转移至主 C【{main_carry_name}】")
+                        # 底层登记定向转移预留：禁止重新穿回 source_role，优先分配给目标主 C
+                        self.transfer_ledger.reserve(
+                            it,
+                            main_carry_name,
+                            u_name,
+                            round_num=round_num,
+                            ts=ts,
+                            reason=f"拆装扳手剥离 {it} 转移至主 C",
+                        )
+                        return ReforgeDecision(
+                            action_type=ReforgeActionType.USE_WRENCH_DETACH,
+                            tool_name="czbs",
+                            tool_slot_index=wrench_slot,
+                            target_slot_index=int(u.get("slot_id", u_idx)),
+                            target_role_name=u_name,
+                            reason=f"剥离神装 {it} 赋能主 C",
+                            detached_item_name=str(it),
+                            target_carry_name=str(main_carry_name or ""),
+                        )
 
         components_in_bag = [
             (idx, it) for idx, it in enumerate(bag_items)
             if it.get("item_name") and not self._is_tool_item(it.get("item_name", ""))
         ]
-
         bag_comp_names = [str(it.get("item_name", "")).strip() for _idx, it in components_in_bag]
         craftable = self.optimal_item_assignment_dp(bag_comp_names, missing_items)
+
+        # 模式 B：主 C 自身穿戴了不适配装备（如大黑塔穿了信心注入器，或满 3 格被非心愿装占坑且背包有心愿成装/可合成）
+        # 条件：本回合尚无指向主 C 的在途转移预留（防止同回合连烧两把扳手），且要么背包已有可替换升级装、要么主 C 已满 3 格被错装卡死！
+        has_pending_for_carry = any(
+            self.transfer_ledger.is_target(r.item_name, main_carry_name, ts=ts, round_num=round_num)
+            for r in self.transfer_ledger.active_reservations(ts=ts, round_num=round_num)
+        )
+        if (
+            allow_czbs
+            and wrench_slot is not None
+            and main_carry is not None
+            and not carry_equip_locked
+            and not has_pending_for_carry
+            and carry_equipped
+        ):
+            desired_bases = {_strip_priv_suffix(x) for x in (desired_completed_items or ()) if x}
+            missing_bases = {_strip_priv_suffix(x) for x in missing_items if x}
+            bag_has_desired_adv = any(
+                _strip_priv_suffix(n) in missing_bases and not self.matrix_compiler.is_basic(n)
+                for n in bag_comp_names
+            )
+            bag_has_upgrade = bag_has_desired_adv or bool(craftable)
+
+            hard_mismatches: List[str] = []
+            soft_non_desired: List[str] = []
+            for eq in carry_equipped:
+                eq_s = str(eq or "").strip()
+                if not eq_s or self.matrix_compiler.is_basic(eq_s) or eq_s in self.undroppable_items or "星徽" in eq_s:
+                    continue
+                if self.transfer_ledger.is_reserved(eq_s, ts=ts, round_num=round_num):
+                    continue
+                base_eq = _strip_priv_suffix(eq_s)
+                if is_support_only_non_carry_item(eq_s, desired_completed_items):
+                    hard_mismatches.append(eq_s)
+                elif desired_bases and base_eq not in desired_bases:
+                    soft_non_desired.append(eq_s)
+
+            # 找出可承接被拆下不适配装备的友军（优先非主 C 且装备未满 3 件）
+            non_carry_allies = [
+                u for u in field_units
+                if u.get("role_name") and u.get("role_name") != main_carry_name
+                and u.get("role_name") not in self.locked_equip_roles
+            ]
+            open_ally = next(
+                (u for u in non_carry_allies if len(u.get("equipped_items") or []) < 3),
+                None,
+            )
+
+            items_to_evict: List[str] = []
+            if hard_mismatches and (bag_has_upgrade or (len(carry_equipped) >= 3 and open_ally is not None)):
+                items_to_evict = list(hard_mismatches)
+            elif len(carry_equipped) >= 3 and soft_non_desired and bag_has_upgrade:
+                items_to_evict = list(soft_non_desired)
+
+            if items_to_evict:
+                need_free = max(2, len(carry_equipped))
+                if free_bag_slots < need_free:
+                    logger.warning(
+                        f"【主C错装拆解守卫】背包剩余空槽 ({free_bag_slots}) < 主 C 已穿件数 ({need_free})，暂缓拆解防溢出！"
+                    )
+                else:
+                    target_ally_name = str((open_ally or (non_carry_allies[0] if non_carry_allies else {})).get("role_name") or "__non_carry__")
+                    for bad_it in items_to_evict:
+                        self.transfer_ledger.reserve(
+                            bad_it,
+                            target_ally_name,
+                            main_carry_name,
+                            round_num=round_num,
+                            ts=ts,
+                            reason=f"拆装扳手清理主 C【{main_carry_name}】不适配装备 {bad_it}，禁止回穿",
+                        )
+                    carry_idx = next((i for i, u in enumerate(field_units) if u is main_carry), 0)
+                    logger.info(
+                        f"【主C错装拆解触发】对主 C【{main_carry_name}】使用拆装扳手，剥离不适配装备 {items_to_evict}（禁止回穿并分流至【{target_ally_name}】）"
+                    )
+                    return ReforgeDecision(
+                        action_type=ReforgeActionType.USE_WRENCH_DETACH,
+                        tool_name="czbs",
+                        tool_slot_index=wrench_slot,
+                        target_slot_index=int(main_carry.get("slot_id", carry_idx)),
+                        target_role_name=main_carry_name,
+                        reason=f"清理主 C 不适配装备 {','.join(items_to_evict)} 腾位换装",
+                        detached_item_name=items_to_evict[0],
+                        target_carry_name=str(main_carry_name or ""),
+                    )
+
         if craftable and main_carry is not None and not carry_equip_locked and len(carry_equipped) < 3:
             target_adv, c1, _c2 = craftable[0]
             first_pair = next(((idx, it) for idx, it in components_in_bag if it.get("item_name") == c1), None)

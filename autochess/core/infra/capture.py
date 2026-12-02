@@ -188,12 +188,21 @@ class StarRailCapture:
     TARGET_CLASS = _GAME_WINDOW_CLASS
     TARGET_PROCESS = _GAME_WINDOW_PROCESS
 
-    def __init__(self, target_title: Optional[str] = None, backend: Optional[str] = None):
+    def __init__(
+        self,
+        target_title: Optional[str] = None,
+        backend: Optional[str] = None,
+        max_fps_override: Optional[float] = None,
+    ):
         self.user_target_title = target_title
         self._explicit_backend: Optional[str] = (
             normalize_capture_backend(backend) if backend is not None else None
         )
         self._active_backend: str = self.get_capture_backend()
+        self._max_fps_override: Optional[float] = (
+            max(0.2, float(max_fps_override)) if max_fps_override is not None else None
+        )
+        self._last_publish_mono: float = 0.0
         self.matched_title: Optional[str] = None
         self.hwnd: Optional[int] = None
         self.is_running: bool = False
@@ -221,6 +230,11 @@ class StarRailCapture:
         self.current_fps: float = 0.0
 
         self._init_windows_context()
+
+    def set_max_fps_override(self, max_fps: Optional[float]) -> Optional[float]:
+        """设置或清除捕获帧率上限（None 表示跟随全局配置，CLI 场景可设为 1~3 FPS 降载）。"""
+        self._max_fps_override = max(0.2, float(max_fps)) if max_fps is not None else None
+        return self._max_fps_override
 
     def get_capture_backend(self) -> str:
         """返回当前生效的截屏方式 ('wgc' 或 'bitblt')。"""
@@ -368,6 +382,14 @@ class StarRailCapture:
         """统一处理 BGRA 原始帧：按需转换 BGRA->BGR，写入三缓冲/复用缓冲并唤醒消费者。"""
         if bgra_buf is None or bgra_buf.size == 0:
             return
+        now_mono = time.monotonic()
+        if (
+            self._max_fps_override is not None
+            and self._latest_frame is not None
+            and (now_mono - self._last_publish_mono) < (1.0 / self._max_fps_override)
+        ):
+            return
+        self._last_publish_mono = now_mono
         now = time.time()
         h, w = bgra_buf.shape[:2]
         cap_cfg = GLOBAL_SETTINGS.capture
@@ -473,7 +495,9 @@ class StarRailCapture:
                     self._publish_bgra_frame(bgra_buf)
 
                 cap_cfg = GLOBAL_SETTINGS.capture
-                target_fps = max(1, min(120, int(getattr(cap_cfg, "max_fps", 60) or 60)))
+                target_fps = max(1.0, min(120.0, float(getattr(cap_cfg, "max_fps", 60) or 60)))
+                if self._max_fps_override is not None:
+                    target_fps = min(target_fps, self._max_fps_override)
                 frame_interval = 1.0 / target_fps
                 # 长时间无消费者时降频休眠，降低 GDI 轮询开销
                 if self._latest_frame is not None and (time.time() - self._last_consumed_ts >= 0.50):

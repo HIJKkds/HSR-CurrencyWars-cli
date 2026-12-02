@@ -74,7 +74,7 @@ $CW = "A:\StarRailAutoChess\autochess\cw.cmd"
 
 **安装/同步 DeepSeek Harness (DSH) 原生插件（`dsh-currency-wars`）**：
 ```powershell
-node A:\StarRailAutoChess\autochess\dsh_plugin\install_dsh_plugin.mjs
+node A:\StarRailAutoChess\cli_plugin\dsh\install_dsh_plugin.mjs
 ```
 同步后在 DSH 中直接提供 7 个原生工具：`cw_status`、`cw_daemon`、`cw_config`、`cw_observe`、`cw_act`、`cw_query`、`cw_overlay`，并同步技能到 `~/.agents/skills/currency-wars-cli/SKILL.md`。
 
@@ -115,7 +115,6 @@ autochess/
 │   │                      # 模块化节点与弹窗处理器 (train_shop / chimera_garden / dreamweave / galaxy_ranger 等)
 │   ├── ml/                # 40 维账号无关阵容排序器特征抽取、数据集构造与 ONNX 训练导出
 │   └── telemetry/         # 局内遥测与战报导出
-├── dsh_plugin/            # DSH 原生 Cordis 插件源码、安装器与 SKILL.md
 ├── api/ & web/ & desktop/ # FastAPI 后端、Flask 调参看板、Tauri v2 + React 桌面客户端
 ├── data/                  # 声明式赛季规则、攻略/环境/策略表、权重配置与 lineup_ranker.onnx
 ├── docs/                  # 专项技术分析、压力测试与差距报告

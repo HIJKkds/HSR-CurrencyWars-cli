@@ -9,12 +9,14 @@ core/state_machine/nodes/protagonist_node.py - 主角光环选择独立状态节
    - 2 个 btn_refresh 按水平 x 坐标一一配对左右 2 张光环卡；
    - 空库或两张光环均未命中知识库时，禁止花金币盲刷，直接进入兜底选角确认；
    - 停止刷新条件（逻辑或 OR）：任一光环「命中当前场上/目标阵容适配角色」或「自身打分权重 >= 满意阈值」；
-   - 未满足停止条件时，读取 num_gold 并调用全局 check_gold_intention(extra_weight=+0.20)（遵守保底金币门槛），
+   - 未满足停止条件时，读取 num_gold 并调用全局 check_gold_intention(intent="protagonist_roll",
+     extra_weight=+0.20)（走主角光环独立通道，遵守保底金币门槛与单节点刷新上限），
      通过则保留高分卡、点击分数较低那张卡对应的 btn_refresh；
 3. 主角拖拽与光环确认：
    - 命中「当前场上 slot_front 已拥有适配角色」严格优先于纯高权重光环（多名命中时拖 score 最高者）；
-   - 若靠光环权重高胜出（或仅命中未上场的目标阵容角色），在当前场上全部已拥有 slot_front 角色中
-     （含主角位现有角色，排除星神★阿哈等特殊实体）按 calculate_role_score 排序拖动第 2 高者（仅 1 人时兜底第 1 高）；
+   - 若靠光环权重高胜出（或仅命中未上场的目标阵容角色），按 SSOT（锁定主 C / 职责 主c·辅助·生存 /
+     前后排站位）做确定性 Top-1 选人：前台/输出/默认光环优先唯一锁定主 C 与核心主 C，后台纯生存位
+     （如符玄）绝不抢占前台输出光环；同一目标拖拽后进入等待感知，避免 2-cycle 互拖死循环；
    - 先完成光环刷新 -> 若最上方主角位 slot_front 还不是目标角色则拖拽就位 -> 点选目标光环 slot_shop 再点 btn_battle 确认。
 4. 核心阵容守卫（绝不把主角光环浪费给无关凑数角色）：
    - 收集本局核心阵容角色集（锁定主 C + 官方攻略目标角色 + 主羁绊成员 + 心愿单角色）；
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from core.decision.board_ledger import BoardLedger
@@ -55,6 +58,15 @@ logger = logging.getLogger("StateNodes.Protagonist")
 _RE_INT = re.compile(r"\d+")
 _DEFAULT_SATISFACTORY_WEIGHT = 80.0
 _DEFAULT_GOLD_WILLINGNESS_EXTRA_WEIGHT = 0.20
+_MAX_PROTAGONIST_REFRESHES = 4  # 单次主角光环选择安全刷新上限：防刷空
+_DRAG_REPEAT_GUARD_S = 1.2  # 单目标重复拖拽保护窗口（秒）
+# 主角光环确定性 Top-1 选人分层（仅用于分层排序，不改变角色原始评分）
+_PICK_TIER_BACKROW_SURVIVAL_BLOCKED = -1.0e6  # 后台纯生存位（如符玄）绝不可抢前台/输出光环
+_PICK_TIER_LOCKED_PRIMARY_CARRY = 1.0e5  # 未持有光环的唯一锁定主 C
+_PICK_TIER_MAIN_CARRY = 1.0e3  # SSOT 职责为「主c」
+_PICK_TIER_FRONT_ROW = 1.0e2  # 非主 c 但站前排的输出位
+_PICK_TIER_SURVIVAL_ONLY = 1.0e3  # 防御/生存向光环：优先生存位
+_PICK_TIER_SUPPORT = 5.0e2  # 防御/生存向光环：其次辅助位
 
 
 def _det_center(det: Dict[str, Any]) -> Tuple[int, int]:
@@ -119,6 +131,16 @@ class ProtagonistSelectStateNode(BaseStateNode):
             else float(getattr(self.halo_matcher, "default_satisfactory_weight", _DEFAULT_SATISFACTORY_WEIGHT))
         )
         self.gold_willingness_extra_weight = float(gold_willingness_extra_weight)
+        # 单次选择会话的刷新计数与单目标防重复拖拽状态
+        self._protagonist_refresh_count: int = 0
+        self._last_drag_target_role: Optional[str] = None
+        self._last_drag_target_ts: float = 0.0
+
+    def reset_runtime_state(self) -> None:
+        """重置单次主角光环选择的刷新计数与防重复拖拽状态（新局或新一轮选择前调用）。"""
+        self._protagonist_refresh_count = 0
+        self._last_drag_target_role = None
+        self._last_drag_target_ts = 0.0
 
     def _resolve_role_name(self, raw_name: str) -> str:
         clean = str(raw_name or "").strip()
@@ -457,6 +479,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
         field_units: Optional[List[Dict[str, Any]]] = None,
         already_haloed_roles: Optional[Set[str]] = None,
         main_carry_role: str = "",
+        locked_carry_role: str = "",
         current_gold: Optional[int] = None,
         current_hp: Optional[int] = None,
         core_lineup_roles: Optional[Set[str]] = None,
@@ -605,14 +628,32 @@ class ProtagonistSelectStateNode(BaseStateNode):
         # 仅命中无关凑数角色时明显降权（-30），鼓励经济允许时刷出适配本局主阵容/主 C 的光环
         filler_only_penalty = -30.0 if filler_only else 0.0
         eff_weight = base_weight + bond_bonus + rule_score_delta + model_halo_bonus + filler_only_penalty
-        satisfactory = (
-            not rule_blocked
-            and (
-                bool(matched_field_roles)
-                or (not filler_only and base_weight >= self.satisfactory_weight)
-                or (not filler_only and model_halo_bonus >= 22.0 and eff_weight >= self.satisfactory_weight * 0.85)
-            )
+
+        # 满意止刷判定：唯一锁定主 C 尚无光环时收紧——仅「命中主 C 适配」或「高阶 T0 输出光环」才止刷，
+        # 其他光环继续积极刷新，避免早早止损错失主 C 专属光环。
+        locked_carry_pending = bool(
+            locked_carry_role
+            and locked_carry_role not in haloed_set
+            and any(u["role_name"] == locked_carry_role for u in (field_units or ()))
         )
+        if locked_carry_pending:
+            carry_hit = locked_carry_role in matched_field_roles
+            high_tier_output = bool(
+                not filler_only
+                and not avoid_main_carry
+                and not prefer_low_weight_role
+                and base_weight >= max(90.0, self.satisfactory_weight * 1.15)
+            )
+            satisfactory = bool(not rule_blocked and (carry_hit or high_tier_output))
+        else:
+            satisfactory = (
+                not rule_blocked
+                and (
+                    bool(matched_field_roles)
+                    or (not filler_only and base_weight >= self.satisfactory_weight)
+                    or (not filler_only and model_halo_bonus >= 22.0 and eff_weight >= self.satisfactory_weight * 0.85)
+                )
+            )
 
         # 若命中多名场上适配角色，按 calculate_role_score 选权重最高者
         best_matched_field_role: Optional[str] = None
@@ -647,29 +688,73 @@ class ProtagonistSelectStateNode(BaseStateNode):
             "center": _det_center(card),
         }
 
-    def _choose_second_highest_field_role(
+    def _choose_highest_field_role(
         self,
         field_units: List[Dict[str, Any]],
+        *,
+        locked_carry: str = "",
+        offensive: bool = True,
     ) -> Optional[Dict[str, Any]]:
-        """以光环高权重判定时：在当前场上全部已拥有 slot_front 角色（含主角位现有角色）中
-        按 calculate_role_score 排序取第 2 高者；仅 1 人时兜底取第 1 高。"""
-        # 按角色名去重保留最高分条目（若同角色多槽，优先保留已在主角位的，避免无意义拖拽）
+        """确定性 Top-1 选人（替代旧「取第 2 名」，从数学上杜绝互拖乒乓）。
+
+        消费已有 SSOT（get_character_role_types / is_front_row_role / 锁定主 C）：
+        - 默认/输出/前台类光环（offensive=True）：优先未持有光环的唯一锁定主 C，其次是核心
+          主c / 前排输出；后台纯生存位（非主c，如符玄）不得抢占前台/输出光环。
+        - 仅当光环规则显式属于 avoid_main_carry / prefer_low_weight_role / 生存防御向时
+          （offensive=False），才按职责优先匹配生存/辅助位。
+        """
         unique_by_role: Dict[str, Dict[str, Any]] = {}
         for u in field_units:
             rn = u["role_name"]
-            if rn not in unique_by_role or u["is_protagonist_slot"]:
+            if rn not in unique_by_role:
                 unique_by_role[rn] = u
-
-        ranked = sorted(
-            unique_by_role.values(),
-            key=lambda x: (x["score"], 1 if x["is_protagonist_slot"] else 0, -x["center"][0]),
-            reverse=True,
-        )
-        if not ranked:
+        if not unique_by_role:
             return None
-        if len(ranked) >= 2:
-            return ranked[1]
-        return ranked[0]
+
+        pe = self.policy_engine
+
+        def _role_types(rn: str) -> Set[str]:
+            try:
+                return set(pe.get_character_role_types(rn) or ()) if pe is not None else set()
+            except Exception:
+                return set()
+
+        def _is_front(rn: str) -> bool:
+            try:
+                return bool(pe.is_front_row_role(rn)) if pe is not None else True
+            except Exception:
+                return True
+
+        def _rank_key(u: Dict[str, Any]) -> Tuple[float, float, float]:
+            rn = u["role_name"]
+            types = _role_types(rn)
+            is_main_c = "主c" in types
+            is_survival_only = ("生存" in types) and not is_main_c
+            is_back = not _is_front(rn)
+            locked = 1.0 if (locked_carry and rn == locked_carry) else 0.0
+            cx = -float(u["center"][0])
+            if offensive:
+                if is_back and is_survival_only:
+                    # 后台纯生存位（如符玄）不得抢占前台/输出光环：压至最末
+                    return (_PICK_TIER_BACKROW_SURVIVAL_BLOCKED, float(u["score"]), cx)
+                base = float(u["score"])
+                if locked:
+                    base += _PICK_TIER_LOCKED_PRIMARY_CARRY
+                elif is_main_c:
+                    base += _PICK_TIER_MAIN_CARRY
+                elif not is_back:
+                    base += _PICK_TIER_FRONT_ROW
+                return (base, 0.0 if is_back else 1.0, cx)
+            # 防御/生存向：优先生存/辅助位，避免把防御光环浪费给主 C
+            base = float(u["score"])
+            if is_survival_only:
+                base += _PICK_TIER_SURVIVAL_ONLY
+            elif "辅助" in types:
+                base += _PICK_TIER_SUPPORT
+            return (base, 0.0 if is_back else 1.0, cx)
+
+        ranked = sorted(unique_by_role.values(), key=_rank_key, reverse=True)
+        return ranked[0] if ranked else None
 
     def _record_session_event(self, event_type: str, payload: Dict[str, Any], ctx: PerceptionContext) -> None:
         if self.session_store is None or not hasattr(self.session_store, "record_event"):
@@ -757,8 +842,10 @@ class ProtagonistSelectStateNode(BaseStateNode):
                 [u["role_name"] for u in eligible_core_units],
                 [u["role_name"] for u in selection_pool],
             )
-        main_carry_role = ""
-        if field_units:
+        # 消费 SSOT：优先使用唯一锁定主 C（get_locked_primary_carry）；未锁定时回退场上最高分角色
+        locked_carry_role = self._resolve_locked_primary_carry()
+        main_carry_role = locked_carry_role
+        if not main_carry_role and field_units:
             main_carry_role = max(field_units, key=lambda u: (u["score"], -u["center"][0]))["role_name"]
         current_gold_for_eval = self._read_current_gold(ctx)
         current_hp_for_eval = self._read_current_hp(ctx)
@@ -773,6 +860,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
                 field_units=candidate_units,
                 already_haloed_roles=set() if all_roles_already_haloed else already_haloed_roles,
                 main_carry_role=main_carry_role,
+                locked_carry_role=locked_carry_role,
                 current_gold=current_gold_for_eval,
                 current_hp=current_hp_for_eval,
                 core_lineup_roles=core_lineup_roles,
@@ -786,7 +874,8 @@ class ProtagonistSelectStateNode(BaseStateNode):
         any_matched_in_db = any(e["matched"] for e in evals)
         any_satisfactory = any(e["satisfactory"] for e in evals)
 
-        if halo_db_nonempty and any_matched_in_db and not any_satisfactory and refresh_btns:
+        can_refresh_more = self._protagonist_refresh_count < _MAX_PROTAGONIST_REFRESHES
+        if halo_db_nonempty and any_matched_in_db and not any_satisfactory and refresh_btns and can_refresh_more:
             current_gold = self._read_current_gold(ctx)
             pe = self.policy_engine
             min_gold_ov = (
@@ -837,7 +926,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
                 hp=live_hp,
                 stage=live_stage,
                 max_pop=live_max_pop,
-                intent="roll",
+                intent="protagonist_roll",
             )
             if wants_refresh:
                 # 保留更高分那张兜底，只刷当前分数较低那张光环卡对应的 btn_refresh
@@ -851,6 +940,7 @@ class ProtagonistSelectStateNode(BaseStateNode):
                 )
                 target_refresh_btn = refresh_map.get(weak_idx) or refresh_btns[0]
                 if click_target(executor, target_refresh_btn, ctx=ctx):
+                    self._protagonist_refresh_count += 1
                     self._record_session_event(
                         "protagonist_rerolled",
                         {
@@ -972,7 +1062,16 @@ class ProtagonistSelectStateNode(BaseStateNode):
                             ),
                         )
                 else:
-                    target_role_entry = self._choose_second_highest_field_role(selection_pool)
+                    # 确定性 Top-1 选人：优先唯一锁定主 C / 核心主c / 前排输出，后台纯生存不抢前台输出光环
+                    offensive = not (
+                        winner_eval.get("avoid_main_carry", False)
+                        or winner_eval.get("prefer_low_weight_role", False)
+                    )
+                    target_role_entry = self._choose_highest_field_role(
+                        selection_pool,
+                        locked_carry=locked_carry_role,
+                        offensive=offensive,
+                    )
 
         # 5. 若最上方主角位 slot_front 还不是目标主角角色，则先拖拽目标角色至主角位，下帧确认就位
         if (
@@ -981,22 +1080,38 @@ class ProtagonistSelectStateNode(BaseStateNode):
             and not target_role_entry["is_protagonist_slot"]
             and target_role_entry["role_name"] != protagonist_slot_role
         ):
+            target_role_name = target_role_entry["role_name"]
+            now_ts = time.time()
+            # 单节点单目标防重复拖拽：同一目标在保护窗口内再次命中时，不再重复拖拽，等待感知刷新
+            if (
+                self._last_drag_target_role == target_role_name
+                and (now_ts - self._last_drag_target_ts) < _DRAG_REPEAT_GUARD_S
+            ):
+                return ActionResult(
+                    success=False,
+                    action_type="protagonist_awaiting_placement",
+                    message=(
+                        f"目标主角【{target_role_name}】已拖拽待就位，等待感知刷新后确认，避免重复拖拽"
+                    ),
+                )
             from_pt = target_role_entry["center"]
             to_pt = _det_center(protagonist_slot)
             cap_w, cap_h = get_ctx_resolution(ctx)
             if _drag_safe(executor, from_pt, to_pt, cap_w, cap_h):
+                self._last_drag_target_role = target_role_name
+                self._last_drag_target_ts = now_ts
                 return ActionResult(
                     success=True,
                     action_type="protagonist_role_placed",
                     message=(
-                        f"已将目标主角【{target_role_entry['role_name']}】({selection_mode}) "
+                        f"已将目标主角【{target_role_name}】({selection_mode}) "
                         f"拖至最上方主角位，等待下帧确认选定光环【{winner_eval['title']}】"
                     ),
                 )
             return ActionResult(
                 success=False,
                 action_type="protagonist_drag_failed",
-                message=f"拖拽角色【{target_role_entry['role_name']}】至主角位坐标非法",
+                message=f"拖拽角色【{target_role_name}】至主角位坐标非法",
             )
 
         # 6. 主角已就位 -> 点选胜出光环 slot_shop 并点击确认按钮 btn_battle
@@ -1029,6 +1144,10 @@ class ProtagonistSelectStateNode(BaseStateNode):
             },
             ctx,
         )
+        # 重置单节点刷新计数与拖拽保护，为下一次主角光环选择做准备
+        self._protagonist_refresh_count = 0
+        self._last_drag_target_role = None
+        self._last_drag_target_ts = 0.0
         return ActionResult(
             success=True,
             action_type="protagonist_selected",

@@ -621,6 +621,7 @@ class LineupModelScorer:
         model_path: Optional[Path] = None,
         meta_path: Optional[Path] = None,
         guides_path: Optional[Path] = None,
+        prior_path: Optional[Path] = None,
         max_pos_bonus: float = 45.0,
         max_neg_penalty: float = 25.0,
         enabled: bool = True,
@@ -629,6 +630,7 @@ class LineupModelScorer:
         self.model_path = Path(model_path) if model_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.onnx")
         self.meta_path = Path(meta_path) if meta_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.meta.json")
         self.guides_path = Path(guides_path) if guides_path is not None else (data_dir / "ml" / "official_curated_lineups.jsonl")
+        self.prior_path = Path(prior_path) if prior_path is not None else (data_dir / "ml" / "models" / "self_play_prior.json")
         self.max_pos_bonus = float(max_pos_bonus)
         self.max_neg_penalty = float(max_neg_penalty)
         self.enabled = bool(enabled)
@@ -636,6 +638,7 @@ class LineupModelScorer:
         self._policy_engine = policy_engine
         self._session: Optional[Any] = None
         self._meta: Dict[str, Any] = {}
+        self._self_play_prior: Dict[str, Any] = {}
         self._guides: List[GuideLineupRecord] = []
         self._extractor: Optional[LineupFeatureExtractor] = None
         self._loaded: bool = False
@@ -692,16 +695,25 @@ class LineupModelScorer:
                 providers=["CPUExecutionProvider"],
             )
             self._meta = meta
+            self._self_play_prior = {}
+            if self.prior_path.is_file():
+                try:
+                    raw_prior = json.loads(self.prior_path.read_text(encoding="utf-8"))
+                    if isinstance(raw_prior, dict):
+                        self._self_play_prior = raw_prior
+                except Exception as pexc:
+                    logger.warning("加载自博弈先验文件失败 (%s)，继续使用纯 ONNX 模式: %s", self.prior_path, pexc)
             self._extractor = LineupFeatureExtractor(
                 policy_engine=self._policy_engine,
                 guide_records=self._guides,
             )
             self._available = True
             logger.info(
-                "LineupModelScorer 已就绪 [ONNX=%s, guides=%d, val_ndcg3=%s]",
+                "LineupModelScorer 已就绪 [ONNX=%s, guides=%d, val_ndcg3=%s, self_play_prior=%s]",
                 self.model_path.name,
                 len(self._guides),
                 (meta.get("val_metrics") or {}).get("ndcg3"),
+                "loaded" if self._self_play_prior else "none",
             )
         except Exception as exc:
             logger.warning("加载 ONNX 阵容推理模型失败，自动回退规则模式: %s", exc)
@@ -722,7 +734,129 @@ class LineupModelScorer:
         self._loaded = False
         self._available = False
         self._session = None
+        self._self_play_prior = {}
         return self._ensure_loaded()
+
+    def get_self_play_prior_summary(self) -> Dict[str, Any]:
+        """返回已同步的自博弈迭代先验摘要（只读，供状态面板与单测校验）。"""
+        self._ensure_loaded()
+        sp = self._self_play_prior
+        if not sp:
+            return {"loaded": False}
+        return {
+            "loaded": True,
+            "source": sp.get("source"),
+            "synced_at": sp.get("synced_at"),
+            "role_count": len(sp.get("role_bias") or {}),
+            "bond_count": len(sp.get("bond_bias") or {}),
+            "synergy_count": len(sp.get("synergy_bias") or {}),
+            "metadata": dict(sp.get("metadata") or {}),
+        }
+
+    def _compute_self_play_prior_delta(
+        self,
+        cand_name: str,
+        owned_names: Set[str],
+        cand_bonds: Sequence[str],
+        *,
+        primary_carry: str = "",
+        primary_carry_bonds: Sequence[str] = (),
+        cand_role_types: Sequence[str] = (),
+        stage_plane: int = 2,
+    ) -> float:
+        """计算自博弈迭代学到的克制融合偏置（严格聚焦 主C↔辅助/生存 适配性与单纯主C排他，零延迟）。"""
+        sp = self._self_play_prior
+        if not sp:
+            return 0.0
+        cn = _norm_dot(cand_name)
+        if not cn:
+            return 0.0
+        pc = _norm_dot(primary_carry)
+
+        fcfg = sp.get("fusion_config") or {}
+        role_scale = float(fcfg.get("role_bias_scale", 1.0))
+        bond_scale = float(fcfg.get("bond_bias_scale", 0.45))
+        syn_scale = float(fcfg.get("synergy_bias_scale", 0.75))
+        partner_bonus = float(fcfg.get("partner_binding_bonus", 9.0))
+        rev_carry_bonus = float(fcfg.get("reverse_carry_bonus", 5.5))
+        unmatched_pen = float(fcfg.get("unmatched_conditional_penalty", -10.0))
+        unrel_pure_pen = float(fcfg.get("unrelated_pure_carry_penalty", -12.0))
+        max_delta = abs(float(fcfg.get("max_prior_delta", 14.0)))
+
+        rts = set(cand_role_types or ())
+        bset = set(cand_bonds or ())
+        non_combat_b = {"奇兽花园", "治疗", "守护", "护盾", "存护"}
+        is_cand_carry = ("主c" in rts) or ("输出" in rts)
+        is_cand_support = "辅助" in rts
+        is_cand_sustain = ("生存" in rts) or bool({"治疗", "守护"} & bset)
+        is_cand_pure_carry = bool(is_cand_carry and not is_cand_support and not is_cand_sustain)
+
+        delta = 0.0
+        role_bias = sp.get("role_bias") or {}
+        if cn in role_bias:
+            delta += float(role_bias[cn]) * role_scale
+
+        bond_bias = sp.get("bond_bias") or {}
+        if bond_bias and cand_bonds:
+            best_b = max((float(bond_bias.get(b, 0.0)) for b in cand_bonds), default=0.0)
+            delta += best_b * bond_scale
+
+        # 仅按「核心主 C ↔ 辅助/生存」应用残差适配权重，杜绝无关角色间的偶然共现污染
+        synergy_bias = sp.get("synergy_bias") or {}
+        if synergy_bias and owned_names:
+            if pc and pc != cn:
+                if (is_cand_support or is_cand_sustain or not rts) and not is_cand_pure_carry:
+                    pair_key = f"{cn}|{pc}" if cn < pc else f"{pc}|{cn}"
+                    delta += float(synergy_bias.get(pair_key, 0.0)) * syn_scale
+            elif not is_cand_pure_carry or not pc:
+                best_syn = 0.0
+                for owned in owned_names:
+                    if owned == cn:
+                        continue
+                    pair_key = f"{cn}|{owned}" if cn < owned else f"{owned}|{cn}"
+                    w = float(synergy_bias.get(pair_key, 0.0))
+                    if abs(w) > abs(best_syn):
+                        best_syn = w
+                delta += best_syn * syn_scale
+
+        carry_partners = sp.get("carry_partners") or {}
+        cond_supports = sp.get("conditional_supports") or {}
+        partner_matched = False
+        if pc:
+            pc_partners = carry_partners.get(pc) or ()
+            if any(_norm_dot(p) == cn for p in pc_partners):
+                delta += partner_bonus
+                partner_matched = True
+        else:
+            for carry_name, partners in carry_partners.items():
+                if _norm_dot(carry_name) in owned_names and any(_norm_dot(p) == cn for p in (partners or ())):
+                    delta += partner_bonus
+                    partner_matched = True
+                    break
+
+        if cn in cond_supports:
+            targets = {_norm_dot(t) for t in (cond_supports.get(cn) or ())}
+            if pc:
+                if pc not in targets:
+                    delta += unmatched_pen
+            elif not (owned_names & targets):
+                delta += unmatched_pen
+        elif not partner_matched and (not pc or cn == pc):
+            for sup_name, targets in cond_supports.items():
+                if _norm_dot(sup_name) in owned_names and any(_norm_dot(t) == cn for t in (targets or ())):
+                    delta += rev_carry_bonus
+                    break
+
+        # 单核纯主 C 排他门控：已锁定核心主 C 后，与主 C 无共同战斗机制羁绊且非搭档的纯主 C 严厉扣分（促使其不买/尽早换下）
+        mech_bonds = {"群攻", "击破", "连击", "追击", "召唤", "持续伤害", "能量", "欢愉", "反击", "双龙吟", "盗火行者", "巡海游侠", "机心巧匠"}
+        if pc and cn != pc and is_cand_pure_carry and not partner_matched:
+            pc_mech = set(primary_carry_bonds or ()) & mech_bonds
+            cand_mech = bset & mech_bonds
+            if not (pc_mech & cand_mech):
+                plane_scale = 0.60 if int(stage_plane or 2) <= 1 else (1.0 if int(stage_plane or 2) == 2 else 1.25)
+                delta += unrel_pure_pen * plane_scale
+
+        return max(-max_delta, min(max_delta, delta))
 
     def _resolve_role_names(self, units: Sequence[Any]) -> Set[str]:
         out: Set[str] = set()
@@ -981,10 +1115,42 @@ class LineupModelScorer:
                 lock_context=eff_lock_ctx,
             )
             logits = self._session.run(["scores"], {"features": feats})[0]
+            owned_std = self._resolve_role_names(list(board_roles or ()) + list(bench_roles or ())) if self._self_play_prior else set()
+            char_bonds_map = getattr(pe, "_char_bonds", None) if pe is not None else None
+            locked_pc = ""
+            if pe is not None and hasattr(pe, "get_locked_primary_carry"):
+                try:
+                    locked_pc = _norm_dot(pe.get_locked_primary_carry() or "")
+                except Exception:
+                    locked_pc = ""
+            if not locked_pc and isinstance(eff_lock_ctx, dict):
+                locked_pc = _norm_dot(eff_lock_ctx.get("primary_carry") or "")
+            locked_pc_bonds = (
+                (char_bonds_map.get(locked_pc) or ()) if (locked_pc and isinstance(char_bonds_map, dict)) else ()
+            )
             out: Dict[str, float] = {}
             for name, raw_logit in zip(known_cands, logits.tolist()):
                 scaled = float(np.tanh(float(raw_logit) / 2.0))
                 bonus = scaled * (self.max_pos_bonus if scaled >= 0.0 else self.max_neg_penalty)
+                if self._self_play_prior:
+                    std_n = _norm_dot(pe.resolve_role_name(name) if (pe is not None and hasattr(pe, "resolve_role_name")) else name)
+                    c_bonds = (char_bonds_map.get(std_n) or char_bonds_map.get(name) or ()) if isinstance(char_bonds_map, dict) else ()
+                    c_rtypes = ()
+                    if pe is not None and hasattr(pe, "get_character_role_types"):
+                        try:
+                            c_rtypes = tuple(pe.get_character_role_types(std_n or name) or ())
+                        except Exception:
+                            c_rtypes = ()
+                    bonus += self._compute_self_play_prior_delta(
+                        std_n,
+                        owned_std,
+                        c_bonds,
+                        primary_carry=locked_pc,
+                        primary_carry_bonds=locked_pc_bonds,
+                        cand_role_types=c_rtypes,
+                        stage_plane=eff_stage_plane,
+                    )
+                    bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
                 out[name] = round(bonus, 3)
             return out
         except Exception as exc:

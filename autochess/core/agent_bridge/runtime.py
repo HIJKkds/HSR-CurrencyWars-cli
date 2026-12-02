@@ -9,7 +9,10 @@ core/agent_bridge/runtime.py - 货币战争「视觉感知 + 拟人操控 + 赛�
 """
 from __future__ import annotations
 
+import difflib
 import logging
+import shutil
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -160,6 +163,45 @@ def _imread_unicode(path: Path) -> Optional[np.ndarray]:
         return None
 
 
+def get_cli_temp_captures_dir() -> Path:
+    """CLI / 插件标注截图专用临时目录（位于系统 TEMP，不污染 autochess/ 仓库，关闭守护进程时自动清理）。"""
+    d = Path(tempfile.gettempdir()) / "currency_wars_cli_captures"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def cleanup_cli_temp_captures() -> None:
+    """清理 CLI / 插件临时标注截图目录。"""
+    d = Path(tempfile.gettempdir()) / "currency_wars_cli_captures"
+    if d.is_dir():
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def resolve_cli_annotated_output_path(save_annotated: Any) -> Optional[Path]:
+    """将 CLI / 插件的 save_annotated 参数解析为安全的临时落盘路径。
+
+    与本体程序 `live_preview.jpg` 单文件覆盖策略保持一致：
+    - 传入 True / "temp" / "auto" -> 写入 `%TEMP%/currency_wars_cli_captures/live_annotated.jpg`（覆盖写，零堆积）；
+    - 若 Agent 误传 `autochess/` 仓库内路径 -> 自动重定向至 `%TEMP%/currency_wars_cli_captures/<basename>`，防止历史截图堆积；
+    - 显式传入仓库外临时路径（如单元测试 tmp_path）则尊重调用方路径。
+    """
+    if not save_annotated:
+        return None
+    temp_dir = get_cli_temp_captures_dir()
+    if save_annotated is True or str(save_annotated).strip().lower() in ("true", "1", "temp", "auto"):
+        return temp_dir / "live_annotated.jpg"
+    raw_p = Path(str(save_annotated)).expanduser().resolve()
+    try:
+        from core.infra.config import get_project_root
+
+        proj_root = Path(get_project_root()).resolve()
+        raw_p.relative_to(proj_root)
+        # 路径落在 autochess/ 仓库内 -> 强制改写到系统 TEMP 覆盖目录，防止历史截图堆积
+        return temp_dir / (raw_p.name or "live_annotated.jpg")
+    except Exception:
+        return raw_p
+
+
 def _imwrite_unicode(path: Path, frame: np.ndarray) -> bool:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -187,12 +229,20 @@ class CurrencyWarsBridge:
         executor: Optional[ActionExecutor] = None,
         capturer: Optional[Any] = None,
         lazy_vision: bool = True,
+        capture_mode: str = "on_demand",
+        capture_fps: float = 2.0,
+        capture_min_interval_s: float = 0.35,
     ) -> None:
         self._lock = threading.RLock()
         self.dry_run = bool(dry_run)
         self.click_mode = click_mode
         self.require_foreground = bool(require_foreground)
         self.device = device
+        mode_norm = str(capture_mode or "on_demand").strip().lower()
+        self.capture_mode: str = "stream" if mode_norm == "stream" else "on_demand"
+        self.capture_fps: float = max(0.2, min(30.0, float(capture_fps or 2.0)))
+        self.capture_min_interval_s: float = max(0.0, min(5.0, float(capture_min_interval_s)))
+        self._last_live_grab_mono: float = 0.0
 
         self._recognizer: Optional[Any] = recognizer
         self._capturer: Optional[Any] = capturer
@@ -205,6 +255,7 @@ class CurrencyWarsBridge:
         self._equip_catalog: Optional[EquipmentCatalog] = None
         self._equip_manager: Optional[Any] = None
         self._policy_engine_hint: Optional[Any] = None
+        self._guides_cache: Optional[Tuple[str, int, List[Any]]] = None
 
         self._frame_seq: int = 0
         self._last_ctx: Optional[PerceptionContext] = None
@@ -235,7 +286,10 @@ class CurrencyWarsBridge:
     def _ensure_capturer(self) -> Any:
         with self._lock:
             if self._capturer is None:
-                self._capturer = get_shared_capture()
+                cap = get_shared_capture(max_fps_override=self.capture_fps)
+                if hasattr(cap, "set_max_fps_override"):
+                    cap.set_max_fps_override(self.capture_fps)
+                self._capturer = cap
             return self._capturer
 
     def _ensure_equip_catalog(self) -> EquipmentCatalog:
@@ -272,6 +326,9 @@ class CurrencyWarsBridge:
         dry_run: Optional[bool] = None,
         require_foreground: Optional[bool] = None,
         click_mode: Optional[str] = None,
+        capture_mode: Optional[str] = None,
+        capture_fps: Optional[float] = None,
+        capture_min_interval_s: Optional[float] = None,
     ) -> Dict[str, Any]:
         with self._lock:
             if dry_run is not None:
@@ -287,6 +344,21 @@ class CurrencyWarsBridge:
                         self.click_mode = m
                         self._executor.default_mode = m
                         break
+            if capture_mode is not None:
+                cm = str(capture_mode).strip().lower()
+                if cm in ("on_demand", "stream"):
+                    self.capture_mode = cm
+                    if cm == "on_demand" and self._capturer is not None and getattr(self._capturer, "is_running", False):
+                        try:
+                            self._capturer.stop()
+                        except Exception:
+                            pass
+            if capture_fps is not None:
+                self.capture_fps = max(0.2, min(30.0, float(capture_fps)))
+                if self._capturer is not None and hasattr(self._capturer, "set_max_fps_override"):
+                    self._capturer.set_max_fps_override(self.capture_fps)
+            if capture_min_interval_s is not None:
+                self.capture_min_interval_s = max(0.0, min(5.0, float(capture_min_interval_s)))
             return self.status()
 
     def status(self) -> Dict[str, Any]:
@@ -327,6 +399,9 @@ class CurrencyWarsBridge:
                     "foreground": is_fg,
                 },
                 "capture_running": capture_running,
+                "capture_mode": self.capture_mode,
+                "capture_fps": self.capture_fps,
+                "capture_min_interval_s": self.capture_min_interval_s,
                 "vision_loaded": rec is not None,
                 "vision_device": str(getattr(rec, "device", "")) if rec is not None else "",
                 "arcface_loaded": bool(getattr(rec, "arcface_classifier", None) is not None) if rec is not None else False,
@@ -339,36 +414,72 @@ class CurrencyWarsBridge:
 
     def close(self) -> None:
         with self._lock:
+            if self._capturer is not None:
+                try:
+                    if getattr(self._capturer, "is_running", False) and hasattr(self._capturer, "stop"):
+                        self._capturer.stop()
+                except Exception:
+                    pass
+                self._capturer = None
             if self._recognizer is not None and hasattr(self._recognizer, "release"):
                 try:
                     self._recognizer.release()
                 except Exception:
                     pass
                 self._recognizer = None
+            cleanup_cli_temp_captures()
 
     # ------------------------------------------------------------------
     # Vision observation -> structured snapshot + handle map
     # ------------------------------------------------------------------
-    def _grab_live_frame(self, timeout_s: float = 1.5) -> Tuple[Optional[np.ndarray], str]:
+    def _grab_live_frame(self, timeout_s: float = 2.0) -> Tuple[Optional[np.ndarray], str]:
+        """CLI 低频按需抓帧：默认 `on_demand` 单帧捕获（空闲 0% 截屏开销），流模式上限 2 FPS。"""
         cap = self._ensure_capturer()
+        if self.capture_min_interval_s > 0.0 and self._last_live_grab_mono > 0.0:
+            gap = self.capture_min_interval_s - (time.monotonic() - self._last_live_grab_mono)
+            if gap > 0.0:
+                time.sleep(min(gap, self.capture_min_interval_s))
+
+        # 1. 默认 on_demand 模式：仅在 observe 时按需抓取单帧，不常驻后台 60fps WGC/BitBlt 线程
+        if self.capture_mode == "on_demand":
+            if hasattr(cap, "capture_single_frame"):
+                try:
+                    single = cap.capture_single_frame(timeout=max(0.5, float(timeout_s)))
+                except TypeError:
+                    single = cap.capture_single_frame()
+                if single is not None and getattr(single, "size", 0) > 0:
+                    self._last_live_grab_mono = time.monotonic()
+                    return single, "live:on_demand"
+            if getattr(cap, "is_running", False) and hasattr(cap, "get_latest_frame"):
+                frame = cap.get_latest_frame(timeout=0.25)
+                if frame is not None and getattr(frame, "size", 0) > 0:
+                    self._last_live_grab_mono = time.monotonic()
+                    return frame, "live:stream"
+            return None, "live:window_not_found"
+
+        # 2. 低频 stream 模式（由 max_fps_override 限速，默认 2 FPS）
+        if hasattr(cap, "set_max_fps_override"):
+            cap.set_max_fps_override(self.capture_fps)
         if not getattr(cap, "is_running", False):
             started = bool(cap.start())
             if not started:
-                # 回退单帧捕获
                 single = cap.capture_single_frame() if hasattr(cap, "capture_single_frame") else None
                 if single is not None and getattr(single, "size", 0) > 0:
+                    self._last_live_grab_mono = time.monotonic()
                     return single, "live:single"
                 return None, "live:window_not_found"
         deadline = time.monotonic() + max(0.2, float(timeout_s))
         frame = None
         while time.monotonic() < deadline:
-            frame = cap.get_latest_frame(timeout=0.15)
+            frame = cap.get_latest_frame(timeout=0.25)
             if frame is not None and getattr(frame, "size", 0) > 0:
-                return frame, "live"
-            time.sleep(0.03)
+                self._last_live_grab_mono = time.monotonic()
+                return frame, "live:low_fps_stream"
+            time.sleep(0.05)
         if hasattr(cap, "capture_single_frame"):
             frame = cap.capture_single_frame()
             if frame is not None and getattr(frame, "size", 0) > 0:
+                self._last_live_grab_mono = time.monotonic()
                 return frame, "live:single"
         return None, "live:no_frame"
 
@@ -379,6 +490,7 @@ class CurrencyWarsBridge:
         run_ocr: bool = True,
         save_annotated: Optional[str] = None,
         with_hints: bool = False,
+        compact: bool = False,
         frame_override: Optional[np.ndarray] = None,
         report_override: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
@@ -438,8 +550,8 @@ class CurrencyWarsBridge:
                 if ann_frame is None and frame is not None:
                     ann_frame = frame
                 if ann_frame is not None:
-                    out_p = Path(save_annotated).expanduser().resolve()
-                    if _imwrite_unicode(out_p, ann_frame):
+                    out_p = resolve_cli_annotated_output_path(save_annotated)
+                    if out_p is not None and _imwrite_unicode(out_p, ann_frame):
                         annotated_saved = str(out_p)
 
             snapshot = self._build_snapshot(
@@ -453,6 +565,7 @@ class CurrencyWarsBridge:
                 },
                 annotated_image=annotated_saved,
                 with_hints=with_hints,
+                compact=compact,
             )
             self._frame_seq += 1
             snapshot.frame_id = self._frame_seq
@@ -472,6 +585,7 @@ class CurrencyWarsBridge:
         latency_ms: Dict[str, float],
         annotated_image: Optional[str],
         with_hints: bool,
+        compact: bool = False,
     ) -> ObservationSnapshot:
         sw, sh = get_ctx_resolution(ctx)
         dets = list(getattr(ctx, "detections", ()) or ())
@@ -672,7 +786,10 @@ class CurrencyWarsBridge:
                 "box": box,
                 "center": center,
             }
-            modal_cards.append(card_entry)
+            # 正常备战商店态不再把商店 5 张卡重复塞入 modal.cards（防误判弹窗并省 Token）；
+            # 但句柄表始终保留 card:i 以兼容极端未判别弹窗的 pick_card 兜底。
+            if is_modal_state or not shop_open:
+                modal_cards.append(card_entry)
             handles[f"card:{idx}"] = card_entry
 
         # 3d. 右侧背包装备/消耗品/特殊箱
@@ -785,6 +902,39 @@ class CurrencyWarsBridge:
 
         self._handle_targets = handles
         raw_all_ocr = str(getattr(ctx, "all_ocr_text", "") or "").strip()
+
+        def _strip_coords(item: Dict[str, Any]) -> Dict[str, Any]:
+            return {k: v for k, v in item.items() if k not in ("box", "center")}
+
+        if compact:
+            out_front = [_strip_coords(e) for e in front_list]
+            out_back = [_strip_coords(e) for e in back_list]
+            out_bench = [_strip_coords(e) for e in bench_list]
+            out_shop = [_strip_coords(e) for e in shop_list]
+            out_bag = [_strip_coords(e) for e in bag_list]
+            out_minerals = [_strip_coords(e) for e in minerals_list]
+            out_modal = {
+                **modal,
+                "cards": [_strip_coords(c) for c in modal_cards],
+            }
+            out_buttons: Dict[str, Any] = {}
+            for bk, bv in buttons.items():
+                if isinstance(bv, dict):
+                    out_buttons[bk] = _strip_coords(bv)
+                elif isinstance(bv, list):
+                    out_buttons[bk] = [_strip_coords(x) if isinstance(x, dict) else x for x in bv]
+                else:
+                    out_buttons[bk] = bv
+        else:
+            out_front = front_list
+            out_back = back_list
+            out_bench = bench_list
+            out_shop = shop_list
+            out_bag = bag_list
+            out_minerals = minerals_list
+            out_modal = modal
+            out_buttons = buttons
+
         return ObservationSnapshot(
             timestamp=time.time(),
             source=source,
@@ -795,13 +945,13 @@ class CurrencyWarsBridge:
                 "candidates": [{"id": sid.value, "score": sc} for sid, sc in state_scores[:4]],
             },
             hud=hud,
-            board={"front": front_list, "back": back_list},
-            bench=bench_list,
-            shop=shop_list,
-            bag=bag_list,
-            minerals=minerals_list,
-            buttons=buttons,
-            modal=modal,
+            board={"front": out_front, "back": out_back},
+            bench=out_bench,
+            shop=out_shop,
+            bag=out_bag,
+            minerals=out_minerals,
+            buttons=out_buttons,
+            modal=out_modal,
             ocr_summary=raw_all_ocr[:600],
             latency_ms=latency_ms,
             annotated_image=annotated_image,
@@ -856,10 +1006,82 @@ class CurrencyWarsBridge:
                 }
             except Exception:
                 shop_scores = {}
+        # 纯只读事实补充：利息档位、商店卡牌羁绊/站位/已有张数（是否对子/三合一）、背包可直合配方
+        interest_info: Optional[Dict[str, int]] = None
+        gold_val = hud.get("gold")
+        if isinstance(gold_val, int) and gold_val >= 0:
+            tier = min(50, (gold_val // 10) * 10)
+            interest_info = {
+                "tier": tier,
+                "gold_above_tier": gold_val - tier,
+                "next_tier_gap": (tier + 10 - gold_val) if tier < 50 else 0,
+            }
+
+        owned_total: Dict[str, int] = {}
+        owned_1star: Dict[str, int] = {}
+        for slot in front_list + back_list + bench_list:
+            if not slot.get("occupied"):
+                continue
+            nm = str(slot.get("name") or "").strip()
+            if not nm:
+                continue
+            st = int(slot.get("star") or 1)
+            owned_total[nm] = owned_total.get(nm, 0) + (1 if st <= 1 else (3 if st == 2 else 9))
+            if st <= 1:
+                owned_1star[nm] = owned_1star.get(nm, 0) + 1
+
+        season_mgr = get_season_manager()
+        shop_info: List[Dict[str, Any]] = []
+        for c in shop_list:
+            if c.get("empty") or not c.get("name"):
+                continue
+            nm = str(c["name"])
+            ch_cfg = season_mgr.get_character(nm) if season_mgr else None
+            pos_mode = getattr(ch_cfg, "position_mode", None) if ch_cfg else None
+            pos_str = str(getattr(pos_mode, "value", pos_mode or "DUAL_ROLE")) if ch_cfg else ""
+            bonds_list = list(pe.get_character_bonds(nm) or ())
+            shop_info.append({
+                "handle": c.get("handle"),
+                "name": nm,
+                "cost": c.get("cost"),
+                "bonds": bonds_list,
+                "position": pos_str,
+                "owned_copies": owned_total.get(nm, 0),
+                "upgrades_on_buy": owned_1star.get(nm, 0) >= 2,
+            })
+
+        craftable_recipes: List[Dict[str, Any]] = []
+        if bag_list:
+            cat = self._ensure_equip_catalog()
+            bag_basics = [
+                cat.resolve_equipment_name(str(b.get("name") or "")) or str(b.get("name") or "")
+                for b in bag_list
+                if b.get("name")
+            ]
+            bag_basics = [bn for bn in bag_basics if cat.is_basic_item(bn)]
+            seen_pairs: set = set()
+            for i in range(len(bag_basics)):
+                for j in range(i + 1, len(bag_basics)):
+                    a, b = sorted((bag_basics[i], bag_basics[j]))
+                    if (a, b) in seen_pairs:
+                        continue
+                    prod = cat.synthesis_recipes.get((a, b)) or cat.synthesis_recipes.get((b, a))
+                    if prod:
+                        seen_pairs.add((a, b))
+                        craftable_recipes.append({
+                            "components": [a, b],
+                            "product": prod,
+                            "weight": round(float(cat.get_equipment_weight(prod)), 2),
+                        })
+            craftable_recipes.sort(key=lambda x: x["weight"], reverse=True)
+
         return {
             "active_bond_counts": dict(sorted(bond_counts.items(), key=lambda kv: kv[1], reverse=True)),
             "missing_role_types": missing_roles,
             "ml_shop_bonus_reference": shop_scores,
+            "interest": interest_info,
+            "shop_info": shop_info,
+            "craftable_recipes": craftable_recipes[:10],
         }
 
     # ------------------------------------------------------------------
@@ -1098,6 +1320,8 @@ class CurrencyWarsBridge:
         dry_run: Optional[bool] = None,
         observe_after: bool = False,
         observe_delay_s: float = 0.25,
+        observe_with_hints: bool = False,
+        observe_compact: bool = False,
     ) -> Dict[str, Any]:
         """执行 Agent 下发的单条或批量语义化操作。"""
         act = str(action or "").strip().lower().replace("-", "_")
@@ -1131,7 +1355,10 @@ class CurrencyWarsBridge:
             if observe_after and resp.ok and act != "reset_match":
                 if not eff_dry:
                     time.sleep(max(0.05, min(2.0, float(observe_delay_s))))
-                    resp.observation = self.observe()
+                    resp.observation = self.observe(
+                        with_hints=bool(observe_with_hints),
+                        compact=bool(observe_compact),
+                    )
                 else:
                     resp.detail.setdefault("observe_after_skipped", "dry_run")
             return resp.to_dict()
@@ -1220,6 +1447,31 @@ class CurrencyWarsBridge:
                 total=len(items),
             )
 
+        _HANDLE_ACTIONS = (
+            "buy",
+            "refresh",
+            "buy_exp",
+            "toggle_shop",
+            "battle",
+            "confirm",
+            "pick_card",
+            "deploy",
+            "swap",
+            "sell",
+            "equip",
+            "click_item",
+            "pickup_mineral",
+            "open_train_shop",
+        )
+        if act in _HANDLE_ACTIONS and not self._handle_targets and self._frame_seq == 0:
+            return ActionResponse(
+                ok=False,
+                action=act,
+                message=f"尚未执行 observe（句柄表为空），无法执行 {act}；请先调用 observe 构建语义句柄表",
+                dry_run=eff_dry,
+                reason="not_observed",
+            )
+
         if act == "buy":
             handle = str(p.get("handle") or p.get("target") or p.get("from") or f"shop:{int(p.get('index', 0))}")
             target = self._resolve_target(handle)
@@ -1302,10 +1554,27 @@ class CurrencyWarsBridge:
             confirmed = False
             if want_confirm:
                 cbtn = self._resolve_target("btn:confirm")
+                delay_s = max(0.05, min(1.0, float(p.get("delay_s", 0.2))))
                 if cbtn:
                     if not eff_dry:
-                        time.sleep(max(0.05, min(1.0, float(p.get("delay_s", 0.2)))))
+                        time.sleep(delay_s)
                     confirmed = bool(click_target(self._executor, cbtn, ctx=ctx))
+                elif not eff_dry and self._has_live_frame_source() and self._recognizer is not None:
+                    # 某些弹窗（如投资策略/主角选择）需先点卡片才亮出「确认选择」按钮，按需补扫一帧
+                    time.sleep(delay_s)
+                    post_frame = self._grab_post_drag_frame()
+                    if post_frame is not None:
+                        try:
+                            post_rep = self._recognizer.recognize(post_frame, run_ocr=True, run_metric=False)
+                            post_ctx = PerceptionContext.from_recognizer_report(post_frame, post_rep)
+                            post_cbtn = find_confirm_button_by_ocr(post_ctx) or find_modal_confirm_button(post_ctx)
+                            if post_cbtn is not None:
+                                _b, _c = normalize_box_center(post_cbtn)
+                                confirmed = bool(
+                                    click_target(self._executor, {"box": _b, "center": _c}, ctx=post_ctx)
+                                )
+                        except Exception:
+                            pass
             return ActionResponse(
                 ok=True,
                 action=act,
@@ -1323,6 +1592,20 @@ class CurrencyWarsBridge:
                 return ActionResponse(ok=False, action=act, message=f"未找到源槽位 {src_h}", dry_run=eff_dry, reason="handle_not_found")
             if not dst:
                 return ActionResponse(ok=False, action=act, message=f"未找到目标战场槽位 {dst_h}", dry_run=eff_dry, reason="handle_not_found")
+            pos_warning = ""
+            src_role_name = str(src.get("name") or "").strip()
+            dst_handle_str = str(dst.get("handle") or dst_h).strip().lower()
+            if src_role_name:
+                try:
+                    smgr = get_season_manager()
+                    ch_cfg = smgr.get_character(src_role_name) if smgr else None
+                    pm = str(getattr(getattr(ch_cfg, "position_mode", None), "value", getattr(ch_cfg, "position_mode", "")) or "").upper()
+                    if pm == "FRONT_ONLY" and dst_handle_str.startswith("back"):
+                        pos_warning = f"「{src_role_name}」为 FRONT_ONLY 角色，部署到后排会大幅降低战力"
+                    elif pm == "BACK_ONLY" and dst_handle_str.startswith("front"):
+                        pos_warning = f"「{src_role_name}」为 BACK_ONLY 角色，部署到前排会大幅降低战力"
+                except Exception:
+                    pass
             drag_meta: Dict[str, Any] = {}
             readback_delay = float(p.get("readback_delay_s", 0.08))
             ok = drag_safe(
@@ -1342,13 +1625,16 @@ class CurrencyWarsBridge:
                     is_replacement=bool(dst.get("occupied", False)),
                 )
             reason = "" if ok else str(drag_meta.get("reason") or "drag_failed")
+            detail_out: Dict[str, Any] = {"from": src.get("center"), "to": dst.get("center")}
+            if pos_warning:
+                detail_out["position_warning"] = pos_warning
             return ActionResponse(
                 ok=ok,
                 action=act,
                 message=f"部署 {src_h}({src.get('name') or ''}) -> {dst.get('handle', dst_h)}" + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""),
                 dry_run=eff_dry,
                 reason=reason,
-                detail={"from": src.get("center"), "to": dst.get("center")},
+                detail=detail_out,
             )
 
         if act == "swap":
@@ -1589,11 +1875,40 @@ class CurrencyWarsBridge:
             }
 
         if k == "role":
-            std = mgr.resolve_character_name(name) or name
+            q_name = str(name or "").strip()
+            q_bond = str(bond or "").strip()
+            role_cls = repo.get_json("role_classifications.json", default={}) or {}
+            all_chars = getattr(mgr, "characters", {}) or {}
+            if not q_name:
+                listed: List[Dict[str, Any]] = []
+                for cname, ch_obj in all_chars.items():
+                    bl = list(getattr(ch_obj, "multi_bonds", ()) or ())
+                    indep = getattr(ch_obj, "independent_bond", None)
+                    if indep and indep not in bl:
+                        bl.append(str(indep))
+                    if q_bond and q_bond not in bl:
+                        continue
+                    pm = getattr(ch_obj, "position_mode", None)
+                    listed.append({
+                        "name": ch_obj.name,
+                        "cost": int(ch_obj.cost),
+                        "bonds": bl,
+                        "position": str(getattr(pm, "value", pm or "DUAL_ROLE")),
+                        "role_types": role_cls.get(ch_obj.name) or [],
+                    })
+                listed.sort(key=lambda x: (x["cost"], x["name"]))
+                return {"ok": True, "count": len(listed), "roles": listed[: max(1, int(limit))]}
+
+            std = mgr.resolve_character_name(q_name) or q_name
             ch = mgr.get_character(std)
             if ch is None:
-                return {"ok": False, "error": f"未找到角色: {name}"}
-            role_cls = repo.get_json("role_classifications.json", default={}) or {}
+                cands = list(all_chars.keys())
+                sub_hits = [c for c in cands if q_name.lower() in c.lower()]
+                if len(sub_hits) == 1:
+                    ch = mgr.get_character(sub_hits[0])
+                else:
+                    sugg = sub_hits[:5] or difflib.get_close_matches(q_name, cands, n=5, cutoff=0.35)
+                    return {"ok": False, "error": f"未找到角色: {q_name}", "suggestions": sugg}
             bonds_list = list(getattr(ch, "multi_bonds", ()) or ())
             indep = getattr(ch, "independent_bond", None)
             if indep and indep not in bonds_list:
@@ -1618,26 +1933,63 @@ class CurrencyWarsBridge:
             raw_bonds = repo.get_json("bonds.json", default=[])
             target = str(name or bond).strip()
             bond_cls = repo.get_json("bond_classifications.json", default={}) or {}
-            if isinstance(raw_bonds, list):
-                for entry in raw_bonds:
-                    if isinstance(entry, dict) and str(entry.get("name") or "").strip() == target:
-                        return {
-                            "ok": True,
-                            "bond": {
-                                "name": target,
-                                "breakpoints": list(entry.get("breakpoints") or []),
-                                "classification": bond_cls.get(target) or [],
-                                "members": [
-                                    {"name": m.get("name"), "cost": m.get("cost")}
-                                    for m in (entry.get("characters") or [])
-                                    if isinstance(m, dict)
-                                ],
-                            },
-                        }
-            return {"ok": False, "error": f"未找到羁绊: {target}"}
+            bond_entries = [e for e in (raw_bonds if isinstance(raw_bonds, list) else []) if isinstance(e, dict) and e.get("name")]
+            if not target:
+                summary_bonds = [
+                    {
+                        "name": str(e["name"]).strip(),
+                        "breakpoints": list(e.get("breakpoints") or []),
+                        "classification": bond_cls.get(str(e["name"]).strip()) or [],
+                        "member_count": len(e.get("characters") or []),
+                    }
+                    for e in bond_entries
+                ]
+                return {"ok": True, "count": len(summary_bonds), "bonds": summary_bonds}
+
+            matched_entry = next((e for e in bond_entries if str(e.get("name") or "").strip() == target), None)
+            if matched_entry is None:
+                sub_entries = [e for e in bond_entries if target.lower() in str(e.get("name") or "").strip().lower()]
+                if len(sub_entries) == 1:
+                    matched_entry = sub_entries[0]
+                else:
+                    all_bnames = [str(e.get("name") or "").strip() for e in bond_entries]
+                    sugg = [str(e["name"]).strip() for e in sub_entries[:5]] or difflib.get_close_matches(target, all_bnames, n=5, cutoff=0.35)
+                    return {"ok": False, "error": f"未找到羁绊: {target}", "suggestions": sugg}
+
+            bname = str(matched_entry.get("name") or "").strip()
+            return {
+                "ok": True,
+                "bond": {
+                    "name": bname,
+                    "breakpoints": list(matched_entry.get("breakpoints") or []),
+                    "classification": bond_cls.get(bname) or [],
+                    "members": [
+                        {"name": m.get("name"), "cost": m.get("cost")}
+                        for m in (matched_entry.get("characters") or [])
+                        if isinstance(m, dict)
+                    ],
+                },
+            }
 
         if k == "item":
-            std = cat.resolve_equipment_name(name) or name
+            raw_q = str(name or "").strip()
+            known_items: set = (
+                set(cat.basic_items)
+                | set(cat.advanced_items)
+                | set(cat.equipment_weights.keys())
+                | set(cat.advanced_to_components.keys())
+                | set(cat.codex_item_to_roles.keys())
+                | set((getattr(mgr, "equipment", {}) or {}).keys())
+            )
+            std = cat.resolve_equipment_name(raw_q) or raw_q
+            if not raw_q or (std not in known_items and not is_clickable_special_item(std)):
+                cands = sorted(known_items)
+                sub_hits = [c for c in cands if raw_q and raw_q.lower() in c.lower()]
+                if len(sub_hits) == 1:
+                    std = sub_hits[0]
+                else:
+                    sugg = sub_hits[:5] or (difflib.get_close_matches(raw_q, cands, n=5, cutoff=0.35) if raw_q else cands[:10])
+                    return {"ok": False, "error": f"未找到装备: {raw_q}", "suggestions": sugg}
             comps = cat.get_advanced_item_components(std)
             return {
                 "ok": True,
@@ -1673,7 +2025,14 @@ class CurrencyWarsBridge:
             from core.ml.schema import load_lineup_records_jsonl
 
             guides_p = Path(get_data_dir()) / "ml" / "official_curated_lineups.jsonl"
-            recs = [g for g in load_lineup_records_jsonl(guides_p) if not is_achievement_farm_guide(g)]
+            cache_key = str(guides_p)
+            mtime_ns = guides_p.stat().st_mtime_ns if guides_p.is_file() else -1
+            if self._guides_cache is not None and self._guides_cache[0] == cache_key and self._guides_cache[1] == mtime_ns:
+                all_recs = self._guides_cache[2]
+            else:
+                all_recs = [g for g in load_lineup_records_jsonl(guides_p) if not is_achievement_farm_guide(g)]
+                self._guides_cache = (cache_key, mtime_ns, all_recs)
+            recs = list(all_recs)
             tb = str(bond or name).strip()
             if tb:
                 recs = [

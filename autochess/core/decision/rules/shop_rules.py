@@ -6,7 +6,7 @@ star-upgrade, and canonical strategy/environment card scoring rules.
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from core.decision.economy_willingness import classify_hp_tier, parse_stage_progress
 from core.decision.mechanics.equipment_catalog import is_clickable_special_item
@@ -45,6 +45,53 @@ def resolve_eval_stage(max_pop: int, cur_round: int, stage: Optional[str] = None
     if max_pop >= 8 or cur_round >= 10:
         return "late"
     return "mid"
+
+
+def get_bench_occupancy(engine: Any, ledger_or_bench: Any, settings: Any = None) -> Tuple[int, int]:
+    """统一备战席占用真源：返回 `(occupied_count, capacity)`。
+
+    消除 `ShopRules.plan_shop_decision`（按 `raw_name != ""` 计数）与
+    `CombatBidRules.is_bench_full`（按 `is_occupied / is_empty` 计数）两套占用口径冲突，
+    供商店决策与战斗整备两处共用。
+    """
+    cfg = settings or GLOBAL_SETTINGS
+    bench_slots: List[Any] = []
+    ledger_cap = None
+    if hasattr(ledger_or_bench, "bench_slots"):
+        bench_slots = list(ledger_or_bench.bench_slots)
+        ledger_cap = getattr(ledger_or_bench, "max_bench_capacity", None)
+    elif isinstance(ledger_or_bench, (list, tuple)):
+        bench_slots = list(ledger_or_bench)
+    else:
+        return (0, 0)
+
+    if not bench_slots:
+        # 空席列表（尚未检出/空备席）：占用 0，容量按台账上限或配置默认值兜底
+        if ledger_cap in (8, 9):
+            return (0, int(ledger_cap))
+        return (0, max(1, int(cfg.bench.capacity_limit)))
+
+    if len(bench_slots) >= 9:
+        cap = 9
+    elif ledger_cap in (8, 9):
+        cap = int(ledger_cap)
+    elif len(bench_slots) == 8:
+        cap = 8
+    else:
+        cap = max(1, int(cfg.bench.capacity_limit))
+
+    def _is_slot_occupied(s: Any) -> bool:
+        raw_name = engine._extract_unit_raw_name(s)
+        if raw_name and raw_name.strip().lower() != "empty":
+            return True
+        if isinstance(s, dict):
+            if s.get("is_empty") is False and not s.get("is_placeholder", False):
+                return True
+            return bool(s.get("is_occupied", False))
+        return bool(getattr(s, "is_occupied", False))
+
+    occupied_count = sum(1 for s in bench_slots if _is_slot_occupied(s))
+    return (occupied_count, cap)
 
 
 def count_existing_field_roles(
@@ -260,8 +307,14 @@ class ShopRules:
                 "buy_indices": [],
             }
 
-        # 人口 >= 9、危险/濒死锁血 (hp < 30)、或 3-7 终局：优先评估刷店搜高费核心/强力辅助与保命战力
-        prefer_roll_first = bool(is_final_stage or hp_tier in ("danger", "critical") or max_p >= 9)
+        # 仅真正危急态才优先刷店：濒死锁血 (critical)、3-7 终局、人口 >= 9，或危险档且人口已 >= 7；
+        # 避免 hp=38, pop=6 这类「危险但低人口」局面放弃升人口死刷低费卡。
+        prefer_roll_first = bool(
+            is_final_stage
+            or hp_tier == "critical"
+            or max_p >= 9
+            or (hp_tier == "danger" and max_p >= 7)
+        )
 
         if prefer_roll_first:
             if effective_gold >= reroll_cost and engine.check_gold_intention(
@@ -387,14 +440,16 @@ class ShopRules:
             )
         max_p = max_pop if max_pop is not None else (cur_p + 1)
 
-        bench_limit = int(
-            getattr(ledger, "max_bench_capacity", None)
-            if getattr(ledger, "max_bench_capacity", None) in (8, 9)
-            else (len(b_units) if len(b_units) in (8, 9) else cfg.bench.capacity_limit)
+        bench_occupied, bench_limit = get_bench_occupancy(
+            engine, ledger if ledger is not None else b_units, settings=cfg
         )
-        is_bench_full = engine.is_bench_full(ledger if ledger is not None else b_units)
+        is_bench_full = bench_limit > 0 and bench_occupied >= bench_limit
 
-        # 1. 备战席满员处理：若席位中有可开启武装箱/聘用书，先点击开启腾位；否则出售权重最低角色
+        # 1. 备战席满员处理：
+        #    (1) 若席位中有可开启武装箱/聘用书，先点击开启腾位；
+        #    (2) 若商店中存在可「直接三合一升星」的已持有核心/上场/高价值角色，先直接购买合成（免占备战槽且自动腾位）；
+        #    (3) 否则出售权重最低角色腾位；
+        #    (4) 若无可售角色，按经济意向买经验或收起商店。
         if is_bench_full:
             bench_slots_full = getattr(ledger, "bench_slots", None) if ledger is not None else b_units
             for b_slot in bench_slots_full or ():
@@ -429,13 +484,125 @@ class ShopRules:
                         "slot_id": slot_id_b,
                         "reason": reason_msg,
                     }
+
+            # (2) 满席即时三合一升星快通道：拥有 >=2 张同名 1★（未满 3★）时，直接购买不占备战席且可原地腾位
+            if s_cards and effective_gold >= 0:
+                full_field_keys: Set[str] = set()
+                for fu in occupied_field_units:
+                    f_raw = engine._extract_unit_raw_name(fu)
+                    if f_raw and engine.is_known_character(f_raw) and not engine.is_placeholder_unit(fu):
+                        full_field_keys |= set(engine._get_same_character_keys(f_raw)) | {engine.resolve_role_name(f_raw) or f_raw}
+
+                full_max_star: Dict[str, int] = {}
+                full_one_star_cnt: Dict[str, int] = {}
+                for u in list(occupied_field_units) + list(occupied_bench_units):
+                    raw_u = engine._extract_unit_raw_name(u)
+                    if not raw_u or raw_u == "empty" or engine.is_placeholder_unit(u):
+                        continue
+                    std_u = engine.resolve_role_name(raw_u) or raw_u
+                    raw_s = u.get("star", 1) if isinstance(u, dict) else getattr(u, "star", 1)
+                    try:
+                        u_star = max(1, int(raw_s or 1))
+                    except (TypeError, ValueError):
+                        u_star = 1
+                    eq_keys = set(engine._get_same_character_keys(std_u)) | {std_u}
+                    for k in eq_keys:
+                        if u_star > full_max_star.get(k, 0):
+                            full_max_star[k] = u_star
+                        if u_star == 1:
+                            full_one_star_cnt[k] = full_one_star_cnt.get(k, 0) + 1
+
+                full_stage_tmp = kwargs.get("stage")
+                if full_stage_tmp is None and ctx_obj is not None:
+                    ce_tmp = getattr(ctx_obj, "extra_info", None)
+                    if isinstance(ce_tmp, dict):
+                        full_stage_tmp = ce_tmp.get("stage_code") or ce_tmp.get("stage")
+                full_round_tmp = int(round_num if round_num is not None else kwargs.get("round_num", 1) or 1)
+                full_eval_stage = resolve_eval_stage(max_p, full_round_tmp, stage=str(full_stage_tmp or "").strip() or None)
+                full_buy_threshold = float(cfg.shop.buy_score_threshold)
+                full_protected = {
+                    engine.resolve_role_name(n) or n
+                    for n in engine.get_protected_support_names(occupied_field_units, occupied_bench_units)
+                    if n
+                }
+                full_sup_bonds = tuple(engine.get_active_support_bonds()) if hasattr(engine, "get_active_support_bonds") else ()
+
+                merge_candidates: List[Dict[str, Any]] = []
+                for idx_m, card_m in enumerate(s_cards):
+                    cname_m = engine._extract_unit_raw_name(card_m)
+                    if not cname_m or not engine.is_known_character(cname_m):
+                        continue
+                    std_m = engine.resolve_role_name(cname_m) or cname_m
+                    if engine._is_role_forbidden_override(cname_m, std_m):
+                        continue
+                    cost_m = int(card_m.get("cost") or engine._char_costs.get(std_m, 1))
+                    if cost_m > effective_gold:
+                        continue
+                    ckeys_m = set(engine._get_same_character_keys(std_m)) | {std_m}
+                    if any(full_max_star.get(k, 1) >= 3 for k in ckeys_m):
+                        continue
+                    if max((full_one_star_cnt.get(k, 0) for k in ckeys_m), default=0) < 2:
+                        continue
+                    on_field_m = bool(ckeys_m & full_field_keys)
+                    bonds_m = list(card_m.get("bonds") or engine._get_effective_role_bonds(std_m, raw_input=cname_m))
+                    has_main_m = bool(engine.main_bond and engine.main_bond in bonds_m)
+                    has_sup_m = bool(full_sup_bonds and any(b in full_sup_bonds for b in bonds_m))
+                    is_wish_m = bool(
+                        cname_m in engine.client_override_characters
+                        or std_m in engine.client_override_characters
+                        or engine._is_role_preferred_override(cname_m, std_m)
+                        or (engine.client_override_bonds and any(b in engine.client_override_bonds for b in bonds_m))
+                    )
+                    score_m = float(engine._score_role_effective(cname_m, stage=full_eval_stage))
+                    is_val_m = bool(
+                        on_field_m
+                        or has_main_m
+                        or has_sup_m
+                        or is_wish_m
+                        or score_m > full_buy_threshold
+                        or std_m in full_protected
+                        or engine.is_qualified_support(cname_m)
+                    )
+                    if not is_val_m:
+                        continue
+                    merge_candidates.append({
+                        "index": idx_m,
+                        "role_name": cname_m,
+                        "std_name": std_m,
+                        "score": score_m,
+                        "on_field": on_field_m,
+                        "cost": cost_m,
+                        "center": card_m.get("center", (0, 0)),
+                        "box": card_m.get("box", [0, 0, 0, 0]),
+                    })
+
+                if merge_candidates:
+                    merge_candidates.sort(key=lambda x: (1 if x["on_field"] else 0, x["score"]), reverse=True)
+                    best_m = merge_candidates[0]
+                    logger.info(
+                        f"备战席已满({bench_occupied}/{bench_limit})，但【{best_m['role_name']}】可直接三合一升星，免占槽位优先购买"
+                    )
+                    return {
+                        "actions": [{
+                            "action_type": "buy",
+                            "shop_index": best_m["index"],
+                            "role_name": best_m["role_name"],
+                            "center": best_m["center"],
+                            "box": best_m["box"],
+                            "cost": best_m["cost"],
+                            "immediate_merge": True,
+                            "reason": f"备战席已满但购买【{best_m['role_name']}】可直接三合一升星，免占备战席位",
+                        }],
+                        "buy_indices": [best_m["index"]],
+                    }
+
             sell_pos = resolve_sell_anchor(ctx_obj, settings=cfg)
             evict = engine.get_eviction_candidate(ledger if ledger is not None else b_units, sell_pos=sell_pos)
             if evict:
                 evict_name = engine._extract_unit_raw_name(evict)
                 evict_center = extract_slot_center(evict)
                 logger.info(
-                    f"备战席已满({len(occupied_bench_units)}/{bench_limit})，出售权重最低角色【{evict_name}】(多个最低选最靠右)腾位"
+                    f"备战席已满({bench_occupied}/{bench_limit})，出售权重最低角色【{evict_name}】(多个最低选最靠右)腾位"
                 )
                 return {
                     "actions": [{
@@ -707,7 +874,7 @@ class ShopRules:
         actions: List[Dict[str, Any]] = []
         buy_indices: List[int] = []
         remaining_gold = int(effective_gold)
-        remaining_bench_slots = max(0, bench_limit - len(occupied_bench_units))
+        remaining_bench_slots = max(0, bench_limit - bench_occupied)
 
         scored_cards = []
         for idx, card in enumerate(s_cards):
@@ -998,6 +1165,16 @@ class ShopRules:
             rname = item["role_name"]
             sname = item["std_name"] or rname
             if engine.is_qualified_support(rname):
+                # A3「强力辅助/副羁绊外援」必须统一遵守 buy_score_threshold：
+                # 绝不因标签或“补缺职责”旁路评分门槛，把低于门槛的无关卡塞进当前阵容。
+                if float(item["score"]) <= buy_threshold:
+                    logger.debug(
+                        "A3 外援补入被购买门槛拦截：%s 得分 %.1f <= %.0f",
+                        rname,
+                        float(item["score"]),
+                        buy_threshold,
+                    )
+                    continue
                 if (
                     sname in existing_all_std
                     or len(protected_supports) < engine.max_support_units
@@ -1072,164 +1249,9 @@ def score_cards_with_matcher(
     return scored
 
 
-def score_strategy_card_canonical(
-    card_name: str,
-    *,
-    main_bond: Optional[str] = None,
-    target_strategies: Sequence[str] = (),
-    strategy_matcher: Optional[Any] = None,
-    settings: Any = None,
-) -> float:
-    """[DEPRECATED] 历史策略卡 canonical 评分入口，无生产调用方。
-
-    已被 `core/state_machine/nodes/three_card_selector.py` 取代；仅因
-    `core/decision/rules/__init__.py` 仍 re-export 及历史单元测试引用而保留。
-    新代码请勿调用，后续批次将统一删除并同步清理 re-export。
-    """
-    cfg = settings or GLOBAL_SETTINGS
-    clean = str(card_name or "").strip()
-    if not clean:
-        return 0.0
-    matcher = strategy_matcher
-    if matcher is None:
-        from core.season.manager import get_season_manager
-
-        matcher = get_season_manager().strategy_matcher
-    scored = score_cards_with_matcher(
-        [{"ocr": clean}],
-        matcher,
-        list(target_strategies),
-        "策略卡",
-        "T3",
-        float(cfg.strategy.strat_default_base_score),
-        lambda name, _tier: (
-            float(cfg.strategy.main_bond_synergy_score)
-            if (main_bond and main_bond in name)
-            else 0.0
-        ),
-        settings=cfg,
-    )
-    return float(scored[0]["score"]) if scored else 0.0
-
-
-def parse_refresh_count(value: Any) -> int:
-    if isinstance(value, bool):
-        return 1 if value else 0
-    try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
-        return 0
-
-
-def evaluate_environment_options_canonical(
-    cards: Sequence[Dict[str, Any]],
-    *,
-    has_refreshed: Union[bool, int] = False,
-    refresh_count: int = 0,
-    target_environments: Sequence[str] = (),
-    env_matcher: Optional[Any] = None,
-    settings: Any = None,
-) -> Dict[str, Any]:
-    """[DEPRECATED] 历史环境卡 canonical 选项评估入口，无生产调用方。
-
-    已被 `core/state_machine/nodes/three_card_selector.py` 取代；仅因
-    `core/decision/rules/__init__.py` 仍 re-export 而保留。新代码请勿调用，
-    后续批次将统一删除并同步清理 re-export。
-    """
-    cfg = settings or GLOBAL_SETTINGS
-    max_env_refreshes = max(0, int(getattr(cfg.strategy, "max_env_refreshes", 1) or 0))
-    effective_refreshes = max(parse_refresh_count(has_refreshed), parse_refresh_count(refresh_count))
-
-    matcher = env_matcher
-    if matcher is None:
-        from core.season.manager import get_season_manager
-
-        matcher = get_season_manager().environment_matcher
-    scored = score_cards_with_matcher(
-        cards,
-        matcher,
-        list(target_environments),
-        "环境卡",
-        "T2",
-        cfg.strategy.env_default_base_score_reroll,
-        lambda _name, tier: cfg.strategy.env_t0_bonus if tier == "T0" else 0.0,
-        settings=cfg,
-    )
-    has_t0 = any(c["tier"] == "T0" or c["score"] >= cfg.strategy.env_high_tier_score for c in scored)
-    if not has_t0 and effective_refreshes < max_env_refreshes:
-        return {
-            "action_type": "env_refresh",
-            "refresh_index": effective_refreshes,
-            "reason": f"未刷出 T0 最高权重环境，执行第 {effective_refreshes + 1} 次刷新（上限 {max_env_refreshes} 次）",
-        }
-    best = max(scored, key=lambda c: c["score"], default=None)
-    return {
-        "action_type": "env_selected",
-        "best_card": best,
-        "reason": f"选定环境【{best['name']}】(评分: {best['score']})" if best else "无可用环境卡",
-    }
-
-
-def evaluate_strategy_options_canonical(
-    cards: Sequence[Dict[str, Any]],
-    *,
-    refresh_buttons_clicked: int = 0,
-    total_refresh_buttons: Optional[int] = None,
-    main_bond: Optional[str] = None,
-    target_strategies: Sequence[str] = (),
-    strategy_matcher: Optional[Any] = None,
-    settings: Any = None,
-) -> Dict[str, Any]:
-    """[DEPRECATED] 历史策略卡 canonical 选项评估入口，无生产调用方。
-
-    已被 `core/state_machine/nodes/three_card_selector.py` 取代；仅因
-    `core/decision/rules/__init__.py` 仍 re-export 而保留。新代码请勿调用，
-    后续批次将统一删除并同步清理 re-export。
-    """
-    cfg = settings or GLOBAL_SETTINGS
-    if total_refresh_buttons is None:
-        total_refresh_buttons = max(0, int(getattr(cfg.strategy, "max_strategy_refreshes", 3) or 0))
-    total_refresh_buttons = max(0, int(total_refresh_buttons))
-
-    matcher = strategy_matcher
-    if matcher is None:
-        from core.season.manager import get_season_manager
-
-        matcher = get_season_manager().strategy_matcher
-    scored = score_cards_with_matcher(
-        cards,
-        matcher,
-        list(target_strategies),
-        "策略卡",
-        "T3",
-        cfg.strategy.strat_default_base_score,
-        lambda name, _tier: cfg.strategy.main_bond_synergy_score if (main_bond and main_bond in name) else 0.0,
-        settings=cfg,
-    )
-    has_high_tier = any(
-        c["tier"] in ("T0", "T1") or c["score"] >= cfg.strategy.strat_high_tier_score for c in scored
-    )
-    if not has_high_tier and refresh_buttons_clicked < total_refresh_buttons:
-        return {
-            "action_type": "strategy_refreshed",
-            "refresh_index": refresh_buttons_clicked,
-            "reason": f"未出现 T1 及以上策略，刷新第 {refresh_buttons_clicked + 1} 个骰子",
-        }
-    best = max(scored, key=lambda c: c["score"], default=None)
-    return {
-        "action_type": "strategy_selected",
-        "best_card": best,
-        "reason": f"选定策略【{best['name']}】(评分: {best['score']})" if best else "无可用策略卡",
-    }
-
-
 __all__ = [
     "ShopRules",
     "resolve_sell_anchor",
     "resolve_eval_stage",
     "score_cards_with_matcher",
-    "score_strategy_card_canonical",
-    "evaluate_environment_options_canonical",
-    "evaluate_strategy_options_canonical",
-    "parse_refresh_count",
 ]

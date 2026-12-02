@@ -85,6 +85,100 @@ class TestPolicyShop(LedgerCase):
         self.assertEqual(plan_shop["actions"][0]["action_type"], "bench_cleanup_sell")
         self.assertEqual(plan_shop["actions"][0]["role_name"], "unknown_npc")
 
+    def test_opening_with_three_field_roles_skips_shop_spending(self):
+        """开局场上已有 3 人：整备态直接出战；商店态即使刷出高分主羁绊卡也不买，直接 shop_close。"""
+        from core.decision.board_ledger import BoardLedger
+        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+        from core.state_machine.context import PerceptionContext
+
+        pe = CurrencyWarPolicyEngine()
+        pe.main_bond = "开拓银轨"
+        ledger = BoardLedger(policy_engine=pe)
+        ledger.round_num = 1
+        ledger.current_gold = 8
+        ledger.current_pop = 3
+        ledger.max_capacity = 3
+        ledger.round_shop_opened = False
+        ledger.update_field_slot(0, role_name="三月七", is_occupied=True, center=(400, 420), row="前排")
+        ledger.update_field_slot(1, role_name="瓦尔特", is_occupied=True, center=(550, 420), row="前排")
+        ledger.update_field_slot(2, role_name="黑天鹅", is_occupied=True, center=(500, 620), row="后排")
+
+        combat_ctx = PerceptionContext(
+            resolution=(1920, 1080),
+            extra_info={"stage_code": "1-1"},
+            detections=[
+                {"class_name": "num_gold", "box": [800, 950, 880, 990], "center": (840, 970), "extracted_value": 8},
+                {"class_name": "btn_battle", "box": [1650, 920, 1850, 1000], "center": (1750, 960), "ocr_text": "出战"},
+            ],
+        )
+        # 整备态：不触发 shop_open，直接进入出战
+        self.assertEqual(pe.evaluate_combat_action_bidding(ledger, combat_ctx).get("action_type"), "combat_started")
+
+        # 商店态：即使刷出高分主羁绊付费卡，开局场上已有 3 人也不花钱购买，直接收起商店
+        shop_plan = pe.plan_shop_decision(
+            bench_units=[],
+            field_units=ledger.field_slots,
+            shop_cards=[{"class_name": "slot_shop", "name": "星期日", "cost": 2, "center": (400, 750)}],
+            current_gold=8,
+            current_pop=3,
+            max_pop=3,
+            round_num=1,
+            stage="1-1",
+            ctx=combat_ctx,
+        )
+        self.assertEqual(shop_plan["buy_indices"], [])
+        self.assertEqual(shop_plan["actions"][0]["action_type"], "shop_close")
+
+    def test_population_backfill_priority_when_no_empty_slot_detected(self):
+        """YOLO 漏检空 slot_front 时，current_pop < max_capacity 且有可上阵角色 -> 优先上满人口，
+        绝不先卖场上角色或直接点击出战。"""
+        from core.decision.board_ledger import BoardLedger
+        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+        from core.state_machine.context import PerceptionContext
+
+        pe = CurrencyWarPolicyEngine()
+        ledger = BoardLedger(policy_engine=pe)
+        ledger.current_gold = 10
+        ledger.current_pop = 2
+        ledger.max_capacity = 4
+        ledger.round_shop_opened = True
+        ledger.update_field_slot(0, role_name="三月七", is_occupied=True, center=(400, 440), row="前排")
+        ledger.update_field_slot(1, role_name="瓦尔特", is_occupied=True, center=(600, 440), row="前排")
+        ledger.update_bench_slot(1, role_name="流萤", is_occupied=True, center=(300, 880))
+
+        ctx = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_battle", "box": [1650, 920, 1850, 1000], "center": (1750, 960), "ocr_text": "出战"},
+            ],
+        )
+        bid = pe.evaluate_combat_action_bidding(ledger, ctx)
+        self.assertEqual(bid.get("action_type"), "unit_deployment")
+        self.assertEqual(bid.get("role_name"), "流萤")
+        self.assertNotEqual(bid.get("to_pos"), (0, 0))
+
+    def test_shop_buys_all_missing_population_cards_after_one_purchase(self):
+        """缺 2 人口时，即使 3.1 已买 1 张主羁绊卡，仍须补买第 2 张非重名卡以填满人口。"""
+        from core.decision.board_ledger import FieldSlotState
+        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+
+        pe = CurrencyWarPolicyEngine()
+        pe.main_bond = "开拓银轨"
+        plan = pe.plan_shop_decision(
+            bench_units=[],
+            field_units=[FieldSlotState(slot_id=0, role_name="三月七", is_occupied=True)],
+            shop_cards=[
+                {"class_name": "slot_shop", "name": "瓦尔特", "cost": 1, "center": (300, 750)},
+                {"class_name": "slot_shop", "name": "黑天鹅", "cost": 1, "center": (500, 750)},
+            ],
+            current_gold=10,
+            current_pop=1,
+            max_pop=3,
+            round_num=2,
+            stage="1-4",
+        )
+        self.assertEqual(sorted(plan["buy_indices"]), [0, 1])
+
     def test_strategy_select_three_refresh_buttons_sequential(self):
         """投资策略三选一刷新逻辑：3个刷新按钮严格从左到右(0, 1, 2)各点击一次，绝不重复点击同列"""
         from core.state_machine.nodes import StrategySelectStateNode, _reset_three_card_refresh_state, _three_card_refresh_state

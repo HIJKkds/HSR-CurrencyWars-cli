@@ -1,5 +1,5 @@
 {
- "num_classes": 179,
+ "num_classes": 180,
  "classes": [
   {
    "index": 0,
@@ -33,17 +33,17 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/星神★阿哈.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/星神★阿哈.png",
      "kind": "portrait",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/aha1_avatar.png",
+     "path": "autochess/captures/skin_assets/aha1_avatar.png",
      "kind": "skin",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/aha1_bust.png",
+     "path": "autochess/captures/skin_assets/aha1_bust.png",
      "kind": "skin",
      "heldout": false
     }
@@ -71,7 +71,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/克拉拉.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/克拉拉.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -99,7 +99,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/雪衣.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/雪衣.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -127,7 +127,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/帕姆王.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/帕姆王.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -160,7 +160,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/不死途.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/不死途.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -188,7 +188,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/卡芙卡.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/卡芙卡.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -216,7 +216,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/翡翠.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/翡翠.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -250,7 +250,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/白厄.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/白厄.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -279,7 +279,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/丹恒·饮月.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/丹恒·饮月.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -307,7 +307,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/阿格莱雅.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/阿格莱雅.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -330,7 +330,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/丹恒·腾荒.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/丹恒·腾荒.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -358,7 +358,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/希露瓦.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/希露瓦.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -386,7 +386,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/寒鸦.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/寒鸦.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -414,7 +414,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/砂金·戏浪.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/砂金·戏浪.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -442,7 +442,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/千冶·刃.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/千冶·刃.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -470,7 +470,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/姬子·启行.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/姬子·启行.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -498,7 +498,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/缇宝.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/缇宝.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -526,7 +526,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/昔涟.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/昔涟.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -554,7 +554,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/藿藿.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/藿藿.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -592,17 +592,17 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/风堇.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/风堇.png",
      "kind": "portrait",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/fj_avatar.png",
+     "path": "autochess/captures/skin_assets/fj_avatar.png",
      "kind": "skin",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/fj_bust.png",
+     "path": "autochess/captures/skin_assets/fj_bust.png",
      "kind": "skin",
      "heldout": false
     }
@@ -630,7 +630,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/砂金.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/砂金.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -658,7 +658,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/刃.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/刃.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -686,7 +686,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/黄泉.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/黄泉.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -737,7 +737,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/银狼LV.999.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/银狼LV.999.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -765,7 +765,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/大丽花.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/大丽花.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -793,7 +793,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/爻光.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/爻光.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -831,17 +831,17 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/遐蝶.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/遐蝶.png",
      "kind": "portrait",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/xd_avatar.png",
+     "path": "autochess/captures/skin_assets/xd_avatar.png",
      "kind": "skin",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/xd_bust.png",
+     "path": "autochess/captures/skin_assets/xd_bust.png",
      "kind": "skin",
      "heldout": false
     }
@@ -869,7 +869,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/符玄.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/符玄.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -897,7 +897,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/乱破.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/乱破.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -925,7 +925,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/镜流.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/镜流.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -953,7 +953,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/椒丘.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/椒丘.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -981,7 +981,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/飞霄.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/飞霄.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1009,7 +1009,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/赛飞儿.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/赛飞儿.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1037,7 +1037,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/罗刹.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/罗刹.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1065,7 +1065,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/知更鸟·晴歌.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/知更鸟·晴歌.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1093,7 +1093,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/白露.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/白露.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1131,17 +1131,17 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/绯英.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/绯英.png",
      "kind": "portrait",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/fy_avatar.png",
+     "path": "autochess/captures/skin_assets/fy_avatar.png",
      "kind": "skin",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/fy_bust.png",
+     "path": "autochess/captures/skin_assets/fy_bust.png",
      "kind": "skin",
      "heldout": false
     }
@@ -1169,7 +1169,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/花火.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/花火.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1207,17 +1207,17 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/流萤.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/流萤.png",
      "kind": "portrait",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/ly_avatar.png",
+     "path": "autochess/captures/skin_assets/ly_avatar.png",
      "kind": "skin",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/ly_bust.png",
+     "path": "autochess/captures/skin_assets/ly_bust.png",
      "kind": "skin",
      "heldout": false
     }
@@ -1245,7 +1245,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/海瑟音.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/海瑟音.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1273,7 +1273,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/万敌.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/万敌.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1301,7 +1301,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/知更鸟.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/知更鸟.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1329,7 +1329,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/星期日.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/星期日.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1357,7 +1357,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/云璃.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/云璃.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1385,7 +1385,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/娜塔莎.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/娜塔莎.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1413,7 +1413,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/大黑塔.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/大黑塔.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1464,7 +1464,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/桂乃芬.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/桂乃芬.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1492,7 +1492,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/真珠.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/真珠.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1530,17 +1530,17 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/火花.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/火花.png",
      "kind": "portrait",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/sparxie_avatar.png",
+     "path": "autochess/captures/skin_assets/sparxie_avatar.png",
      "kind": "skin",
      "heldout": false
     },
     {
-     "path": "working/captures/skin_assets/sparxie_bust.png",
+     "path": "autochess/captures/skin_assets/sparxie_bust.png",
      "kind": "skin",
      "heldout": false
     }
@@ -1574,7 +1574,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/灵砂.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/灵砂.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1602,7 +1602,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/那刻夏.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/那刻夏.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1630,7 +1630,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/瓦尔特.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/瓦尔特.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1658,7 +1658,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/波提欧.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/波提欧.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1686,7 +1686,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/托帕&账账.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/托帕&账账.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1714,7 +1714,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/刻律德菈.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/刻律德菈.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1742,7 +1742,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/景元.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/景元.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1770,7 +1770,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/忘归人.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/忘归人.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1798,7 +1798,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/长夜月.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/长夜月.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1826,7 +1826,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_gallery/characters_rgba/黑天鹅.png",
+     "path": "autochess/captures/codex_gallery/characters_rgba/黑天鹅.png",
      "kind": "portrait",
      "heldout": false
     }
@@ -1882,7 +1882,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/虫洞掘进钻头.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/虫洞掘进钻头.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -1905,7 +1905,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/财富.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/财富.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -1928,7 +1928,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/财富宝钻.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/财富宝钻.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -1951,7 +1951,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/持续伤害星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/持续伤害星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -1974,7 +1974,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/拆装扳手.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/拆装扳手.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -1997,7 +1997,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/超载能源模块.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/超载能源模块.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2025,7 +2025,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/电磁弹射器.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/电磁弹射器.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2048,7 +2048,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/蝶豆糕.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/蝶豆糕.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2076,7 +2076,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/动能激发剑.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/动能激发剑.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2099,7 +2099,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/翻飞之币.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/翻飞之币.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2122,7 +2122,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/反击星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/反击星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2150,7 +2150,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/反螺旋舞步.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/反螺旋舞步.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2178,7 +2178,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/反卫星狙击枪.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/反卫星狙击枪.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2206,7 +2206,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/反重力皮靴.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/反重力皮靴.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2229,7 +2229,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/管理员手套？！.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/管理员手套？！.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2252,7 +2252,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/光能电池.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/光能电池.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2280,7 +2280,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/光能盾牌.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/光能盾牌.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2308,7 +2308,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/光速螺旋桨.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/光速螺旋桨.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2336,7 +2336,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/高周波电锯.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/高周波电锯.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2359,7 +2359,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/黄金大饭店星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/黄金大饭店星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2400,7 +2400,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/欢聚套餐.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/欢聚套餐.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2428,7 +2428,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/火力风暴潮.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/火力风暴潮.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2451,7 +2451,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/和平手枪.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/和平手枪.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2474,7 +2474,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/红烧狮子头.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/红烧狮子头.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2502,7 +2502,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/很硬的甲.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/很硬的甲.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2530,7 +2530,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/欢愉卡带.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/欢愉卡带.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2553,7 +2553,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/好运令牌.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/好运令牌.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2576,7 +2576,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/欢愉星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/欢愉星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2604,7 +2604,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/幻月游戏卡带.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/幻月游戏卡带.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2627,7 +2627,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/幻月游戏星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/幻月游戏星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2650,7 +2650,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/红钻.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/红钻.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2678,7 +2678,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/幻造巨铠.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/幻造巨铠.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2706,7 +2706,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/绝对热量.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/绝对热量.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2729,7 +2729,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/进化改装模块.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/进化改装模块.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2752,7 +2752,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/精密拆装扳手.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/精密拆装扳手.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2775,7 +2775,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/击破星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/击破星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2798,7 +2798,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/救世烩面.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/救世烩面.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2821,7 +2821,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/击云掣电.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/击云掣电.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2844,7 +2844,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/开拓的鸣笛.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/开拓的鸣笛.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2867,7 +2867,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/开拓银轨星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/开拓银轨星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2890,7 +2890,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/量产型装甲.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/量产型装甲.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2913,7 +2913,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/领航旗帜.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/领航旗帜.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2936,7 +2936,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/轮滑鞋.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/轮滑鞋.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2959,7 +2959,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/垃圾袋.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/垃圾袋.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -2982,7 +2982,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/连击星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/连击星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3010,7 +3010,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/流星飞翼.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/流星飞翼.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3038,7 +3038,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/冷笑话引擎.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/冷笑话引擎.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3061,7 +3061,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/蓝钻.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/蓝钻.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3084,7 +3084,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/梦境交织星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/梦境交织星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3107,7 +3107,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/迷境烤红薯.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/迷境烤红薯.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3130,7 +3130,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/明星苏乐达.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/明星苏乐达.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3153,7 +3153,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/能量星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/能量星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3209,7 +3209,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/扑满病毒.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/扑满病毒.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3232,7 +3232,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/群攻星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/群攻星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3255,7 +3255,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/奇美拉投影仪.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/奇美拉投影仪.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3278,7 +3278,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/奇巧零食.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/奇巧零食.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3301,7 +3301,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/奇兽花园星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/奇兽花园星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3324,7 +3324,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/千星商会星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/千星商会星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3347,7 +3347,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/千星特权卡.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/千星特权卡.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3375,7 +3375,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/热血沸腾拳.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/热血沸腾拳.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3403,7 +3403,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/随便骰子.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/随便骰子.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3431,7 +3431,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/闪光手榴弹.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/闪光手榴弹.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3454,7 +3454,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/守护星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/守护星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3482,7 +3482,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/杀红眼.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/杀红眼.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3538,7 +3538,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/胜利之旗.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/胜利之旗.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3566,7 +3566,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/生命之环.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/生命之环.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3589,7 +3589,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/生命之花.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/生命之花.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3612,7 +3612,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/实习生投影仪.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/实习生投影仪.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3640,7 +3640,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/碎星斩舰刀.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/碎星斩舰刀.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3668,7 +3668,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/天基轨道炮.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/天基轨道炮.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3696,7 +3696,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/痛觉阻断芯片.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/痛觉阻断芯片.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3719,7 +3719,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/特权赋予卡.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/特权赋予卡.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3742,7 +3742,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/坍缩奇点.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/坍缩奇点.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3770,7 +3770,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/未唱名面具.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/未唱名面具.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3793,7 +3793,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/无名的证明.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/无名的证明.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3816,7 +3816,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/完美投影仪.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/完美投影仪.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3844,7 +3844,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/武器大师.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/武器大师.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3872,7 +3872,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/物质分解液.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/物质分解液.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3900,7 +3900,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/星核猎手卡带.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/星核猎手卡带.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3923,7 +3923,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/星核猎手星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/星核猎手星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3951,7 +3951,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/星航履.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/星航履.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -3974,7 +3974,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/星间旅人星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/星间旅人星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4007,7 +4007,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/炫酷墨镜LV.1.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/炫酷墨镜LV.1.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4035,7 +4035,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/蓄能帆.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/蓄能帆.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4058,7 +4058,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/小小巨人星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/小小巨人星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4086,7 +4086,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/行星钻地弹.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/行星钻地弹.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4114,7 +4114,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/信心注入器.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/信心注入器.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4137,7 +4137,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/幸运星.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/幸运星.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4160,7 +4160,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/仙舟舰队星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/仙舟舰队星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4188,7 +4188,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/永动机.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/永动机.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4211,7 +4211,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/员工投影仪.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/员工投影仪.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4234,7 +4234,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/冶金炉.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/冶金炉.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4262,7 +4262,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/掩体生成枪.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/掩体生成枪.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4285,7 +4285,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/以太钻头.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/以太钻头.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4313,7 +4313,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/战场进化手册.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/战场进化手册.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4336,7 +4336,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/折叠小刀.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/折叠小刀.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4359,7 +4359,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/召唤星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/召唤星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4382,7 +4382,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/幻月·主角光环.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/幻月·主角光环.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4405,7 +4405,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/追击星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/追击星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4428,7 +4428,7 @@
      "heldout": false
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/治疗星徽.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/治疗星徽.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4456,7 +4456,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/斩首行动.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/斩首行动.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4484,7 +4484,7 @@
      "heldout": true
     },
     {
-     "path": "working/captures/codex_equipment_raw/icons/追逐星辰.png",
+     "path": "autochess/captures/codex_equipment_raw/icons/追逐星辰.png",
      "kind": "equip_icon",
      "heldout": false
     }
@@ -4595,11 +4595,12 @@
   {
    "index": 173,
    "code": "syt",
-   "name": "syt",
+   "name": "三月兔",
    "category": "partners",
    "roster_id": null,
    "aliases": [
-    "syt"
+    "syt",
+    "三月兔"
    ],
    "views": [
     {
@@ -4680,83 +4681,36 @@
   },
   {
    "index": 178,
-   "code": "empty",
-   "name": "空槽",
-   "category": "empty",
+   "code": "jjwzx",
+   "name": "进阶武装箱",
+   "category": "specials",
    "roster_id": null,
    "aliases": [
-    "empty",
-    "空"
+    "jjwzx",
+    "进阶武装箱"
    ],
    "views": [
     {
-     "path": "YOLO/deep_metric/gallery/characters/empty1.png",
-     "kind": "empty",
+     "path": "YOLO/deep_metric/gallery/characters_low/jjwzx.png",
+     "kind": "special",
      "heldout": false
-    },
+    }
+   ]
+  },
+  {
+   "index": 179,
+   "code": "jywzx",
+   "name": "简易武装箱",
+   "category": "specials",
+   "roster_id": null,
+   "aliases": [
+    "jywzx",
+    "简易武装箱"
+   ],
+   "views": [
     {
-     "path": "YOLO/deep_metric/gallery/characters/empty2.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters/empty3.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters/empty4.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters/empty5.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty1.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty2.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty3.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty4.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty5.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty6.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty7.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty8.png",
-     "kind": "empty",
-     "heldout": false
-    },
-    {
-     "path": "YOLO/deep_metric/gallery/characters_low/empty9.png",
-     "kind": "empty",
+     "path": "YOLO/deep_metric/gallery/characters_low/jywzx.png",
+     "kind": "special",
      "heldout": false
     }
    ]
@@ -5073,9 +5027,11 @@
    176,
    177
   ],
-  "empty": [
-   178
+  "specials": [
+   178,
+   179
   ],
+  "empty": [],
   "all": [
    0,
    1,
@@ -5255,7 +5211,80 @@
    175,
    176,
    177,
-   178
+   178,
+   179
   ]
- }
+ },
+ "empty_views": [
+  {
+   "path": "YOLO/deep_metric/gallery/characters/empty1.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters/empty2.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters/empty3.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters/empty4.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters/empty5.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty1.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty2.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty3.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty4.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty5.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty6.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty7.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty8.png",
+   "kind": "empty",
+   "heldout": false
+  },
+  {
+   "path": "YOLO/deep_metric/gallery/characters_low/empty9.png",
+   "kind": "empty",
+   "heldout": false
+  }
+ ]
 }

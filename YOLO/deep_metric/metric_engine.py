@@ -20,6 +20,7 @@ A:/YOLO/deep_metric/metric_engine.py - 深度度量对比学习引擎 (Deep Metr
    - 专为自走棋卡牌识别、头像判别与装备比对优化。
 """
 
+import gc
 import hashlib
 import os
 import re
@@ -1063,6 +1064,57 @@ class DeepMetricEngine:
                 pass
         self._init_model()
         logger.info(f"DeepMetricEngine 设备已切换 -> device={self.device}, cpu_threads={self.cpu_threads}, backend={self.backend}")
+
+    @staticmethod
+    def _empty_cuda_cache() -> None:
+        """清空 PyTorch CUDA 缓存分配器并回收跨进程 IPC 显存句柄（无 CUDA 时静默跳过）。"""
+        try:
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                ipc_collect = getattr(torch.cuda, "ipc_collect", None)
+                if callable(ipc_collect):
+                    try:
+                        ipc_collect()
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    def release(self) -> None:
+        """释放模型 / ONNX 会话 / 素材库特征索引与 CUDA 显存缓存（幂等，可重复调用）。
+
+        供对局停止、识别器热切换或引擎服务清理时彻底归还 DINOv2 常驻显存，
+        杜绝「停止后仍被 CUDA 独占」与「双识别器显存翻倍」。
+        """
+        self.model = None
+        self.ort_session = None
+        self._ort_input_names = ()
+        self.backend = None
+        # 断开素材库特征矩阵 / 类别索引引用，让大规模 numpy 缓存可被 GC 立即回收
+        self.gallery = None
+        for cache_name in (
+            "_category_cache",
+            "_category_centering",
+            "_category_hnsw",
+            "last_provisional_labels",
+        ):
+            cache = getattr(self, cache_name, None)
+            clear = getattr(cache, "clear", None)
+            if callable(clear):
+                try:
+                    clear()
+                except Exception:
+                    pass
+        indexer = getattr(self, "hnsw_indexer", None)
+        reset = getattr(indexer, "reset", None)
+        if callable(reset):
+            try:
+                reset()
+            except Exception:
+                pass
+        gc.collect()
+        self._empty_cuda_cache()
+        logger.info("DeepMetricEngine 资源已释放（模型 / ORT 会话 / 特征缓存 / CUDA 缓存）")
 
     def _init_model(self):
         """初始化推理模型后端 (尊重显式 model_path，支持 DINOv2、MobileNetV3 与 ONNX)"""

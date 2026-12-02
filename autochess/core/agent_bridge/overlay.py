@@ -22,6 +22,7 @@ import html
 import json
 import os
 import sys
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -295,6 +296,14 @@ def run_overlay_app(
             self._drag_offset: Optional[QPoint] = None
             self._html_blocks: List[str] = []
             self._capture_excluded = False
+            self._last_hud_text: str = ""
+            self._last_dot_connected: Optional[bool] = None
+            self._last_plan_text: str = ""
+            self._feed_lock = threading.Lock()
+            self._pending_snap: Optional[Dict[str, Any]] = None
+            self._pending_connected: bool = False
+            self._stop_poller = threading.Event()
+            self._poller_seq = 0
 
             # 无边框 + 置顶 + 工具窗（不占任务栏）+ 不接收焦点
             self.setWindowFlags(
@@ -314,7 +323,15 @@ def run_overlay_app(
             self._build_ui()
             self._position_initial()
 
-            # 轮询定时器 (220ms)
+            # 后台非阻塞拉取线程（守护进程离线时自适应退避，绝不卡死 Qt 主线程拖动/点击）
+            self._poller_thread = threading.Thread(
+                target=self._poll_worker_loop,
+                daemon=True,
+                name="CWOverlayFeedPoller",
+            )
+            self._poller_thread.start()
+
+            # UI 刷新定时器 (220ms，纯内存消费后台拉取结果，零 I/O 阻塞)
             self._poll_timer = QTimer(self)
             self._poll_timer.setInterval(220)
             self._poll_timer.timeout.connect(self._poll_feed)
@@ -506,6 +523,7 @@ def run_overlay_app(
                     pass
 
         def closeEvent(self, event: Any) -> None:
+            self._stop_poller.set()
             if sys.platform == "win32":
                 try:
                     ctypes.windll.user32.UnregisterHotKey(int(self.winId()), HOTKEY_ID_CLICKTHROUGH)
@@ -606,6 +624,7 @@ def run_overlay_app(
 
         def _clear_feed(self) -> None:
             self._html_blocks.clear()
+            self._last_plan_text = ""
             self.plan_text.setText("等待 Agent 观察当前局面并同步下一步思路…")
             self.stream.setHtml('<div style="color:#64748b;font-size:12px;padding:8px;">已清空记录。</div>')
             _post_http_clear(self._host, self._port)
@@ -614,56 +633,122 @@ def run_overlay_app(
 
                 p = get_overlay_feed_path()
                 if p.is_file():
-                    atomic_write_json(p, {"ok": True, "seq": self._last_seq, "entries": []})
+                    atomic_write_json(p, {"ok": True, "seq": self._last_seq, "latest_next_plan": "", "entries": []})
             except Exception:
                 pass
 
         def _render_hud(self, hud: Dict[str, Any], connected: bool) -> None:
-            if connected:
-                self.dot_label.setStyleSheet("color: #52be8c; font-size: 11px;")
-            else:
-                self.dot_label.setStyleSheet("color: #e09f5a; font-size: 11px;")
+            if self._last_dot_connected is not connected:
+                self._last_dot_connected = connected
+                if connected:
+                    self.dot_label.setStyleSheet("color: #52be8c; font-size: 11px;")
+                else:
+                    self.dot_label.setStyleSheet("color: #e09f5a; font-size: 11px;")
 
             if not hud:
-                if connected:
-                    self.hud_bar.setText("已连接守护进程 · 等待首次 observe")
-                else:
-                    self.hud_bar.setText(f"等待守护进程 ({self._host}:{self._port}) · 本地文件模式")
-                return
+                text = (
+                    "已连接守护进程 · 等待首次 observe"
+                    if connected
+                    else f"等待守护进程 ({self._host}:{self._port}) · 本地文件模式"
+                )
+            else:
+                chunks: List[str] = []
+                if hud.get("stage"):
+                    chunks.append(f"阶段 {hud['stage']}")
+                if hud.get("gold") is not None:
+                    chunks.append(f"💰{hud['gold']}")
+                if hud.get("hp") is not None:
+                    chunks.append(f"❤️{hud['hp']}")
+                if hud.get("current_pop") is not None and hud.get("max_pop") is not None:
+                    chunks.append(f"👥{hud['current_pop']}/{hud['max_pop']}")
+                if hud.get("state_id"):
+                    chunks.append(str(hud["state_id"]))
+                if hud.get("dry_run") is True:
+                    chunks.append("演练")
+                elif hud.get("admin") is True:
+                    chunks.append("管理员")
+                text = "  ·  ".join(chunks) if chunks else "已连接守护进程"
 
-            chunks: List[str] = []
-            if hud.get("stage"):
-                chunks.append(f"阶段 {hud['stage']}")
-            if hud.get("gold") is not None:
-                chunks.append(f"💰{hud['gold']}")
-            if hud.get("hp") is not None:
-                chunks.append(f"❤️{hud['hp']}")
-            if hud.get("current_pop") is not None and hud.get("max_pop") is not None:
-                chunks.append(f"👥{hud['current_pop']}/{hud['max_pop']}")
-            if hud.get("state_id"):
-                chunks.append(str(hud["state_id"]))
-            if hud.get("dry_run") is True:
-                chunks.append("演练")
-            elif hud.get("admin") is True:
-                chunks.append("管理员")
-            self.hud_bar.setText("  ·  ".join(chunks) if chunks else "已连接守护进程")
+            if text != self._last_hud_text:
+                self._last_hud_text = text
+                self.hud_bar.setText(text)
+
+        def _poll_worker_loop(self) -> None:
+            """后台拉取线程：连接时 220ms 极速增量轮询，离线时 HTTP 退避至 1.5s + 按文件 mtime 按需读兜底。"""
+            next_http_try = 0.0
+            last_file_mtime_ns = -1
+            feed_path = get_overlay_feed_path()
+
+            while not self._stop_poller.is_set():
+                now = time.monotonic()
+                with self._feed_lock:
+                    cur_seq = self._poller_seq
+
+                snap: Optional[Dict[str, Any]] = None
+                connected = False
+
+                if now >= next_http_try:
+                    snap = _fetch_http_feed(self._host, self._port, cur_seq, timeout_s=0.35 if self._pending_connected else 0.18)
+                    if snap is not None and snap.get("ok"):
+                        connected = True
+                    else:
+                        next_http_try = now + 1.5
+
+                if not connected:
+                    try:
+                        mtime_ns = feed_path.stat().st_mtime_ns if feed_path.is_file() else -1
+                    except Exception:
+                        mtime_ns = -1
+                    if mtime_ns != last_file_mtime_ns and mtime_ns >= 0:
+                        last_file_mtime_ns = mtime_ns
+                        snap = read_file_feed_snapshot(since=cur_seq, persist_path=feed_path)
+
+                if snap is not None and snap.get("ok"):
+                    remote_seq = int(snap.get("seq") or 0)
+                    with self._feed_lock:
+                        if remote_seq < self._poller_seq:
+                            self._poller_seq = 0
+                        new_entries = snap.get("entries") or []
+                        if self._pending_snap is not None and self._pending_snap.get("entries") and new_entries:
+                            merged = list(self._pending_snap["entries"])
+                            seen_s = {int(e.get("seq") or 0) for e in merged}
+                            for e in new_entries:
+                                es = int(e.get("seq") or 0)
+                                if es not in seen_s:
+                                    merged.append(e)
+                                    seen_s.add(es)
+                            snap = {**snap, "entries": merged}
+                        for e in new_entries:
+                            es = int(e.get("seq") or 0)
+                            if es > self._poller_seq:
+                                self._poller_seq = es
+                        self._pending_snap = snap
+                        self._pending_connected = connected
+                else:
+                    with self._feed_lock:
+                        self._pending_connected = connected
+
+                self._stop_poller.wait(0.22)
 
         def _poll_feed(self) -> None:
-            snap = _fetch_http_feed(self._host, self._port, self._last_seq)
-            if snap is not None and snap.get("ok"):
-                self._connected_http = True
-            else:
-                self._connected_http = False
-                snap = read_file_feed_snapshot(since=self._last_seq)
+            with self._feed_lock:
+                snap = self._pending_snap
+                self._pending_snap = None
+                connected = self._pending_connected
 
+            self._connected_http = connected
             if not snap or not snap.get("ok"):
-                self._render_hud({}, connected=self._connected_http)
+                if not connected and not self._last_hud_text:
+                    self._render_hud({}, connected=False)
+                elif self._last_dot_connected is not connected:
+                    self._render_hud({}, connected=connected)
                 return
 
-            self._render_hud(snap.get("hud") or {}, connected=self._connected_http)
+            self._render_hud(snap.get("hud") or {}, connected=connected)
 
             latest_plan = str(snap.get("latest_next_plan") or "").strip()
-            if latest_plan:
+            if latest_plan and latest_plan != self._last_plan_text:
+                self._last_plan_text = latest_plan
                 self.plan_text.setText(latest_plan)
 
             remote_seq = int(snap.get("seq") or 0)

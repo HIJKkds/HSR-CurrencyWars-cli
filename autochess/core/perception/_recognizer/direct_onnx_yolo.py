@@ -5,7 +5,7 @@ core/perception/_recognizer/direct_onnx_yolo.py - 零 PyTorch/Ultralytics 开销
 特性：
 - 直接调用 `onnxruntime` 运行动态/静态 `best.onnx`（矩形 stride-32 Letterbox，默认 800/960 或静态 1280×736），
   实测纯 CPU 耗时从 ultralytics 的 320ms 降至 ~49ms（6.5× 提速），小物品/首领/伙伴召回率 100% 对齐 1280；
-- 支持按类分档置信度与 IoU 门限（btn_battle conf=0.45, slot_item conf=0.20/iou=0.55,
+- 支持按类分档置信度与 IoU 门限（btn_battle conf=0.45, slot_front conf=0.60, slot_item conf=0.20/iou=0.55,
   num_* conf=0.30, slot_front/bench/shop iou=0.60），并完全向后兼容既有参数；
 - 自动通过 `core.infra.ort_providers` 适配 CUDA / DirectML（Intel/AMD/NVIDIA 核显独显通用）/ OpenVINO / CPU；
 - 仅依赖 `onnxruntime + opencv + numpy`，公开发布可彻底脱离 PyTorch 与 Ultralytics。
@@ -26,6 +26,7 @@ logger = logging.getLogger("LiveGameRecognizer")
 
 DEFAULT_CLASS_CONF_THRESHOLDS: Dict[str, float] = {
     "btn_battle": 0.45,
+    "slot_front": 0.40,
     "slot_item": 0.20,
     "num_gold": 0.30,
     "num_pop": 0.30,
@@ -39,6 +40,29 @@ DEFAULT_CLASS_IOU_THRESHOLDS: Dict[str, float] = {
     "slot_bench": 0.60,
     "slot_shop": 0.60,
 }
+
+
+def is_degenerate_yolo_box(
+    cname: str,
+    x1: int,
+    y1: int,
+    x2: int,
+    y2: int,
+    frame_w: int = 0,
+    frame_h: int = 0,
+) -> bool:
+    """过滤明显违反几何先验的畸形误检框（例如屏幕边缘 18×133 细条被误检为近正方形 slot_item）。"""
+    bw = x2 - x1
+    bh = y2 - y1
+    if bw <= 0 or bh <= 0:
+        return True
+    if cname == "slot_item":
+        if bw < 12 or bh < 12:
+            return True
+        ratio = bw / float(bh)
+        if ratio < 0.42 or ratio > 2.35:
+            return True
+    return False
 
 
 class DirectOnnxYoloRunner:
@@ -281,6 +305,8 @@ class DirectOnnxYoloRunner:
             y1 = max(0, min(h - 1, int(round((float(by[idx]) - pad_y) * inv_scale))))
             x2 = max(x1 + 1, min(w, int(round((float(bx[idx] + bw[idx]) - pad_x) * inv_scale))))
             y2 = max(y1 + 1, min(h, int(round((float(by[idx] + bh[idx]) - pad_y) * inv_scale))))
+            if is_degenerate_yolo_box(cname, x1, y1, x2, y2, w, h):
+                continue
             results.append((cid, conf, (x1, y1, x2, y2), cname))
         return results
 
@@ -289,4 +315,5 @@ __all__ = [
     "DEFAULT_CLASS_CONF_THRESHOLDS",
     "DEFAULT_CLASS_IOU_THRESHOLDS",
     "DirectOnnxYoloRunner",
+    "is_degenerate_yolo_box",
 ]

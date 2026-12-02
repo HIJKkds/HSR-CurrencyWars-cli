@@ -34,6 +34,9 @@ from core.settings import GLOBAL_SETTINGS
 
 logger = logging.getLogger("BoardLedger")
 
+# 同角色/同槽位连续卖牌防抖窗口：防止「中文名卖一次、拼音别名再卖一次」的重复出售
+SELL_DUPLICATE_GUARD_S = 6.0
+
 
 def _is_aha_role(role_name: str) -> bool:
     """判定角色是否属于特殊实体（由 TraitRegistry / season_rules.yaml 驱动，零硬编码）。"""
@@ -43,13 +46,6 @@ def _is_aha_role(role_name: str) -> bool:
 def get_twin_unit_groups() -> Tuple[Tuple[str, ...], ...]:
     """从 TraitRegistry 获取当前赛季的双生同体角色组配置。"""
     return get_trait_registry().get_twin_unit_groups()
-
-
-class _LazyTwinGroupsProxy(tuple):
-    """兼容旧 TWIN_UNIT_GROUPS 读取的只读代理，实时委托 TraitRegistry。"""
-
-    def __new__(cls) -> "_LazyTwinGroupsProxy":
-        return super().__new__(cls, get_twin_unit_groups())
 
 
 TWIN_UNIT_GROUPS: Tuple[Tuple[str, ...], ...] = get_twin_unit_groups()
@@ -95,6 +91,8 @@ class BoardLedger:
         self._optimistic_buy_until: float = 0.0
         self._combat_dispatched_in_round: bool = False
         self._settlement_advanced_in_round: bool = False
+        # 最近卖牌尝试：(角色标准名, 槽位网格, 时间戳, 原始名)；用于同卡重复出售防抖
+        self._recent_sell_attempts: List[Tuple[str, Tuple[int, int], float, str]] = []
         self.aha_present: bool = False
         self.aha_tier: int = 4
         self.aha_props_inventory: List[str] = []
@@ -203,6 +201,75 @@ class BoardLedger:
         with self._lock:
             if callback in self._listeners:
                 self._listeners.remove(callback)
+
+    @staticmethod
+    def _sell_guard_grid(center: Any) -> Tuple[int, int]:
+        try:
+            return (int(center[0]) // 40, int(center[1]) // 40)
+        except (TypeError, ValueError, IndexError):
+            return (0, 0)
+
+    def _canonical_role_for_guard(self, role_name: Any) -> str:
+        raw = str(role_name or "").strip()
+        if not raw:
+            return ""
+        pe = getattr(self, "policy_engine", None)
+        resolver = getattr(pe, "resolve_role_name", None) if pe is not None else None
+        if callable(resolver):
+            try:
+                resolved = str(resolver(raw) or "").strip()
+                if resolved:
+                    return resolved
+            except Exception:
+                pass
+        return raw
+
+    def mark_sell_attempt(
+        self,
+        role_name: Any,
+        center: Any,
+        *,
+        ts: Optional[float] = None,
+    ) -> None:
+        """记录一次卖牌尝试（供同卡重复出售防抖）。"""
+        canon = self._canonical_role_for_guard(role_name)
+        grid = self._sell_guard_grid(center)
+        now = float(ts if ts is not None else time.time())
+        with self._lock:
+            self._recent_sell_attempts.append((canon, grid, now, str(role_name or "")))
+            if len(self._recent_sell_attempts) > 32:
+                self._recent_sell_attempts = self._recent_sell_attempts[-32:]
+
+    def is_sell_blocked(
+        self,
+        role_name: Any,
+        center: Any,
+        *,
+        ts: Optional[float] = None,
+        cooldown_s: float = SELL_DUPLICATE_GUARD_S,
+    ) -> bool:
+        """同一张卡（标准名 + 槽位网格）在冷却窗口内是否已尝试出售过。"""
+        canon = self._canonical_role_for_guard(role_name)
+        grid = self._sell_guard_grid(center)
+        now = float(ts if ts is not None else time.time())
+        window = max(0.0, float(cooldown_s))
+        with self._lock:
+            for c_name, c_grid, c_ts, _raw in self._recent_sell_attempts:
+                if (now - c_ts) > window:
+                    continue
+                if c_grid != grid:
+                    continue
+                if c_name and canon:
+                    if c_name == canon:
+                        return True
+                elif c_grid == grid:
+                    # 角色名未知时退化为位置防抖
+                    return True
+        return False
+
+    def clear_sell_attempts(self) -> None:
+        with self._lock:
+            self._recent_sell_attempts.clear()
 
     def _notify_board_changed(self) -> None:
         try:
@@ -611,7 +678,19 @@ class BoardLedger:
                 return False
 
             target_hit = field_hit if field_hit is not None else bench_hit
+            # 重复卖出空槽位（同一张卡中文名售出后又被拼音别名/延迟帧召回）绝不再次记账加金币
+            hit_occupied = bool(getattr(target_hit, "role_name", "")) or bool(
+                getattr(target_hit, "is_occupied", False)
+            )
+            if not hit_occupied:
+                logger.debug(
+                    "重复卖出空槽位已拦截（角色已售出）: pos=%s role=%s", actual_pos, actual_role
+                )
+                return False
             hit_role = getattr(target_hit, "role_name", "") or actual_role
+            # 卖牌动作记录：同一张卡的中文名/拼音别名共享同一标准名 + 槽位网格防抖
+            guard_pos = actual_pos if tuple(actual_pos) != (0, 0) else tuple(getattr(target_hit, "center", (0, 0)) or (0, 0))
+            self.mark_sell_attempt(hit_role, guard_pos)
             reg = get_trait_registry()
             is_protected_special = reg.is_protected_from_sell(
                 hit_role,
@@ -658,8 +737,10 @@ class BoardLedger:
             self._notify_board_changed()
             return True
 
-    def record_shop_buy(self, role_name: str, cost: int = 1) -> bool:
-        """记录商店买牌：即时扣减台账金币，并将首个空闲备战席槽位乐观标记为占用"""
+    def record_shop_buy(self, role_name: str, cost: int = 1, allow_merge: bool = False) -> bool:
+        """记录商店买牌：即时扣减台账金币，并将首个空闲备战席槽位乐观标记为占用；
+        备战席已满但购买后可直接三合一升星（或 allow_merge=True）时，按即时合成处理并释放被消耗的备战槽位。
+        """
         with self._lock:
             self._combat_dispatched_in_round = False
             self.current_gold = max(0, self.current_gold - max(0, int(cost)))
@@ -684,6 +765,56 @@ class BoardLedger:
                     b.optimistic_buy_until = self._optimistic_buy_until
                     placed = True
                     break
+
+            if not placed and not is_aha and eff_name and eff_name != "新购角色":
+                canon_target = self._canonical_role_for_guard(eff_name) or eff_name
+
+                def _same_role(slot_obj: Any) -> bool:
+                    rn = str(getattr(slot_obj, "role_name", "") or "").strip()
+                    if not rn or rn == "empty":
+                        return False
+                    if rn == eff_name:
+                        return True
+                    return bool(canon_target) and (self._canonical_role_for_guard(rn) == canon_target)
+
+                f1 = [
+                    f for f in self.field_slots
+                    if getattr(f, "is_occupied", False)
+                    and int(getattr(f, "star", 1) or 1) == 1
+                    and _same_role(f)
+                ]
+                b1 = [
+                    b for b in self.bench_slots
+                    if getattr(b, "is_occupied", False)
+                    and int(getattr(b, "star", 1) or 1) == 1
+                    and _same_role(b)
+                ]
+                if (len(f1) + len(b1)) >= 2:
+                    # 优先升级场上 1★，否则升级首个备战席 1★，并清空被合成消耗的备战席槽位
+                    if f1:
+                        target_slot = f1[0]
+                        consumed = (f1[1:] + b1)[:1]
+                    else:
+                        target_slot = b1[0]
+                        consumed = b1[1:2]
+                    target_slot.star = min(3, max(2, int(getattr(target_slot, "star", 1) or 1) + 1))
+                    for c_slot in consumed:
+                        c_slot.role_name, c_slot.is_occupied = "", False
+                        c_slot.star = 1
+                        c_slot.equipped_items = []
+                        c_slot.instance_id = ""
+                        c_slot.is_special_entity = False
+                        c_slot.special_tier = 1
+                        c_slot.optimistic_buy_until = 0.0
+                    self._optimistic_buy_until = time.time() + 1.0
+                    if hasattr(target_slot, "optimistic_buy_until"):
+                        target_slot.optimistic_buy_until = self._optimistic_buy_until
+                    placed = True
+                elif allow_merge:
+                    # 决策层已确认该牌可触发满席直接合成（允许别名/延迟帧容错）
+                    self._optimistic_buy_until = time.time() + 1.0
+                    placed = True
+
             self._refresh_aha_state()
             self._notify_board_changed()
             return placed
@@ -753,6 +884,7 @@ class BoardLedger:
             self.needs_recheck_before_battle = False
             self._combat_dispatched_in_round = False
             self._settlement_advanced_in_round = False
+            self._recent_sell_attempts.clear()
             self.aha_present = False
             self.aha_tier = 4
 
@@ -775,6 +907,7 @@ class BoardLedger:
             self._bench_miss_frames = 0
             self._optimistic_buy_until = 0.0
             self.aha_props_inventory.clear()
+            self._recent_sell_attempts.clear()
             self.arbiter.clear()
             self._notify_board_changed()
 

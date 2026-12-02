@@ -22,7 +22,7 @@ from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 import yaml
 
 _FALLBACK_CANDIDATE_MAIN_BONDS: Tuple[str, ...] = (
-    "开拓银轨", "幻月游戏", "仙舟舰队", "千星商会", "奇兽花园",
+    "开拓银轨", "幻月游戏", "仙舟舰队", "千星商会",
     "梦境交织", "黄金大饭店", "云上五骁", "小小巨人", "少女乐队",
     "星核猎手", "星间旅人", "追击", "连击", "召唤", "反击",
     "群攻", "能量", "击破", "持续伤害", "欢愉", "守护", "治疗",
@@ -119,7 +119,7 @@ def _default_economy_policy() -> Dict[str, Any]:
             "critical_max": 15,
             "roll_mult": {"healthy": 1.00, "warning": 1.15, "danger": 1.35, "critical": 1.50},
             "roll_add": {"healthy": 0.00, "warning": 0.18, "danger": 0.42, "critical": 1.00},
-            "exp_mult": {"healthy": 1.00, "warning": 0.90, "danger": 0.45, "critical": 0.00},
+            "exp_mult": {"healthy": 1.00, "warning": 0.90, "danger": 0.70, "critical": 0.00},
         },
         "plane_multipliers": {
             "1": {"roll": 0.70, "exp": 0.95},
@@ -129,7 +129,7 @@ def _default_economy_policy() -> Dict[str, Any]:
         "pop_multipliers": {
             "low_max_pop": 7,
             "roll": {"low": 0.45, "lv8": 0.90, "lv9": 1.20, "lv10": 1.30},
-            "exp": {"low": 1.35, "lv8": 1.15, "lv9": 0.65, "lv10": 0.00},
+            "exp": {"low": 1.55, "lv8": 1.30, "lv9": 0.65, "lv10": 0.00},
         },
         "stage_node_bonuses": {
             "encounter_roll_add": 0.10,
@@ -197,7 +197,7 @@ class ShopSettings:
     card_dedup_iou_x: float = 0.50
     card_dedup_iou_y: float = 0.40
     low_similarity_threshold: float = 85.0
-    buy_score_threshold: float = 105.0  # 角色购买评分门槛：score 大于该值即可购买
+    buy_score_threshold: float = 120.0  # 角色购买评分门槛：score 大于该值即可购买
 
 
 @dataclass(frozen=True)
@@ -363,6 +363,8 @@ class StrategySettings:
     env_high_tier_score: float = 95.0
     strat_high_tier_score: float = 85.0
     dual_pool_min_conf: float = 0.70
+    # 策略/环境确认点击后的状态退出冷却（秒）：防止弹窗淡出动画帧误点免费刷新
+    confirm_cooldown_s: float = 2.0
     env_default_base_score_reroll: float = 60.0
     env_default_base_score_node: float = 50.0
     strat_default_base_score: float = 50.0

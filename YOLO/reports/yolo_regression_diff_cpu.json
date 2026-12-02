@@ -1,0 +1,637 @@
+{
+  "generated_at": "2026-11-30T10:19:53",
+  "frame_count": 50,
+  "gt_label_frames": 50,
+  "board_occupancy": {
+    "exact_match_frames": 47,
+    "exact_match_rate": 0.94,
+    "mismatches": [
+      {
+        "image": "snapshot_20261117_190606.png",
+        "ref_board_count": 10,
+        "baseline_board_count": 11,
+        "candidate_board_count": 11,
+        "ref_source": "gt_label"
+      },
+      {
+        "image": "snapshot_20261117_194903.png",
+        "ref_board_count": 18,
+        "baseline_board_count": 19,
+        "candidate_board_count": 19,
+        "ref_source": "gt_label"
+      },
+      {
+        "image": "snapshot_20261118_210306.png",
+        "ref_board_count": 18,
+        "baseline_board_count": 17,
+        "candidate_board_count": 17,
+        "ref_source": "gt_label"
+      }
+    ]
+  },
+  "slot_item_check": {
+    "ref_total": 341,
+    "candidate_matched_total": 341,
+    "recall_vs_ref": 1.0,
+    "miss_frames_count": 0,
+    "misses": []
+  },
+  "latency_ms": {
+    "baseline_avg_ms": 347.236,
+    "candidate_avg_ms": 547.0
+  },
+  "zero_candidate_classes": [],
+  "per_class_diff": [
+    {
+      "class_id": 0,
+      "class_name": "btn_battle",
+      "baseline_total": 29,
+      "candidate_total": 29,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 30
+    },
+    {
+      "class_id": 1,
+      "class_name": "btn_refresh",
+      "baseline_total": 20,
+      "candidate_total": 20,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 20
+    },
+    {
+      "class_id": 2,
+      "class_name": "btn_buy_exp",
+      "baseline_total": 24,
+      "candidate_total": 23,
+      "delta": -1,
+      "mean_abs_diff_per_frame": 0.02,
+      "gt_total": 23
+    },
+    {
+      "class_id": 3,
+      "class_name": "num_gold",
+      "baseline_total": 25,
+      "candidate_total": 25,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 25
+    },
+    {
+      "class_id": 4,
+      "class_name": "num_pop",
+      "baseline_total": 12,
+      "candidate_total": 12,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 12
+    },
+    {
+      "class_id": 5,
+      "class_name": "slot_front",
+      "baseline_total": 255,
+      "candidate_total": 255,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.04,
+      "gt_total": 254
+    },
+    {
+      "class_id": 6,
+      "class_name": "slot_bench",
+      "baseline_total": 217,
+      "candidate_total": 215,
+      "delta": -2,
+      "mean_abs_diff_per_frame": 0.04,
+      "gt_total": 215
+    },
+    {
+      "class_id": 7,
+      "class_name": "slot_shop",
+      "baseline_total": 69,
+      "candidate_total": 69,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 69
+    },
+    {
+      "class_id": 8,
+      "class_name": "slot_item",
+      "baseline_total": 346,
+      "candidate_total": 354,
+      "delta": 8,
+      "mean_abs_diff_per_frame": 0.16,
+      "gt_total": 341
+    },
+    {
+      "class_id": 9,
+      "class_name": "drop_mineral",
+      "baseline_total": 1,
+      "candidate_total": 1,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 1
+    },
+    {
+      "class_id": 10,
+      "class_name": "num_hp",
+      "baseline_total": 12,
+      "candidate_total": 13,
+      "delta": 1,
+      "mean_abs_diff_per_frame": 0.02,
+      "gt_total": 12
+    },
+    {
+      "class_id": 11,
+      "class_name": "num_stage",
+      "baseline_total": 24,
+      "candidate_total": 24,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 24
+    },
+    {
+      "class_id": 12,
+      "class_name": "slot_partner",
+      "baseline_total": 25,
+      "candidate_total": 24,
+      "delta": -1,
+      "mean_abs_diff_per_frame": 0.02,
+      "gt_total": 26
+    },
+    {
+      "class_id": 13,
+      "class_name": "btn_auto_battle",
+      "baseline_total": 3,
+      "candidate_total": 3,
+      "delta": 0,
+      "mean_abs_diff_per_frame": 0.0,
+      "gt_total": 3
+    },
+    {
+      "class_id": 14,
+      "class_name": "slot_special_shop",
+      "baseline_total": 19,
+      "candidate_total": 18,
+      "delta": -1,
+      "mean_abs_diff_per_frame": 0.02,
+      "gt_total": 19
+    }
+  ],
+  "per_frame": [
+    {
+      "image": "03743b50-76b9-4ae3-97b1-eff08a2f38a1.png",
+      "baseline_total_boxes": 2,
+      "candidate_total_boxes": 2,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261117_190606.png",
+      "baseline_total_boxes": 21,
+      "candidate_total_boxes": 22,
+      "board_occupancy_ref": 10,
+      "board_occupancy_candidate": 11,
+      "slot_item_ref": 4,
+      "slot_item_candidate": 5
+    },
+    {
+      "image": "snapshot_20261117_191103.png",
+      "baseline_total_boxes": 7,
+      "candidate_total_boxes": 7,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261117_193056.png",
+      "baseline_total_boxes": 22,
+      "candidate_total_boxes": 24,
+      "board_occupancy_ref": 11,
+      "board_occupancy_candidate": 11,
+      "slot_item_ref": 5,
+      "slot_item_candidate": 7
+    },
+    {
+      "image": "snapshot_20261117_194903.png",
+      "baseline_total_boxes": 42,
+      "candidate_total_boxes": 42,
+      "board_occupancy_ref": 18,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 14,
+      "slot_item_candidate": 15
+    },
+    {
+      "image": "snapshot_20261117_201543.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261117_202148.png",
+      "baseline_total_boxes": 36,
+      "candidate_total_boxes": 36,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 5,
+      "slot_item_candidate": 5
+    },
+    {
+      "image": "snapshot_20261118_205616.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_210016.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_210306.png",
+      "baseline_total_boxes": 36,
+      "candidate_total_boxes": 36,
+      "board_occupancy_ref": 18,
+      "board_occupancy_candidate": 17,
+      "slot_item_ref": 4,
+      "slot_item_candidate": 7
+    },
+    {
+      "image": "snapshot_20261118_210526.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_210756.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_211416.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_211526.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_211716.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_212416.png",
+      "baseline_total_boxes": 43,
+      "candidate_total_boxes": 41,
+      "board_occupancy_ref": 18,
+      "board_occupancy_candidate": 18,
+      "slot_item_ref": 16,
+      "slot_item_candidate": 17
+    },
+    {
+      "image": "snapshot_20261118_212806.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_213346.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_213516.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_213636.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_214036.png",
+      "baseline_total_boxes": 50,
+      "candidate_total_boxes": 50,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 19,
+      "slot_item_candidate": 19
+    },
+    {
+      "image": "snapshot_20261118_214646.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_214806.png",
+      "baseline_total_boxes": 47,
+      "candidate_total_boxes": 47,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 20,
+      "slot_item_candidate": 20
+    },
+    {
+      "image": "snapshot_20261118_215036.png",
+      "baseline_total_boxes": 47,
+      "candidate_total_boxes": 47,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 19,
+      "slot_item_candidate": 20
+    },
+    {
+      "image": "snapshot_20261118_215256.png",
+      "baseline_total_boxes": 36,
+      "candidate_total_boxes": 36,
+      "board_occupancy_ref": 15,
+      "board_occupancy_candidate": 15,
+      "slot_item_ref": 12,
+      "slot_item_candidate": 12
+    },
+    {
+      "image": "snapshot_20261118_215356.png",
+      "baseline_total_boxes": 50,
+      "candidate_total_boxes": 50,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 19,
+      "slot_item_candidate": 19
+    },
+    {
+      "image": "snapshot_20261118_215436.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_215546.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261118_215706.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261119_163224.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261119_163555.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261119_163744.png",
+      "baseline_total_boxes": 0,
+      "candidate_total_boxes": 0,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261123_224516.png",
+      "baseline_total_boxes": 39,
+      "candidate_total_boxes": 39,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 8,
+      "slot_item_candidate": 8
+    },
+    {
+      "image": "snapshot_20261123_225141.png",
+      "baseline_total_boxes": 30,
+      "candidate_total_boxes": 30,
+      "board_occupancy_ref": 15,
+      "board_occupancy_candidate": 15,
+      "slot_item_ref": 5,
+      "slot_item_candidate": 5
+    },
+    {
+      "image": "snapshot_20261123_225511.png",
+      "baseline_total_boxes": 39,
+      "candidate_total_boxes": 41,
+      "board_occupancy_ref": 18,
+      "board_occupancy_candidate": 18,
+      "slot_item_ref": 14,
+      "slot_item_candidate": 16
+    },
+    {
+      "image": "snapshot_20261123_225821.png",
+      "baseline_total_boxes": 1,
+      "candidate_total_boxes": 1,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261123_230311.png",
+      "baseline_total_boxes": 7,
+      "candidate_total_boxes": 7,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261123_231126.png",
+      "baseline_total_boxes": 35,
+      "candidate_total_boxes": 35,
+      "board_occupancy_ref": 16,
+      "board_occupancy_candidate": 16,
+      "slot_item_ref": 11,
+      "slot_item_candidate": 11
+    },
+    {
+      "image": "snapshot_20261123_231156.png",
+      "baseline_total_boxes": 42,
+      "candidate_total_boxes": 42,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 11,
+      "slot_item_candidate": 11
+    },
+    {
+      "image": "snapshot_20261123_231451.png",
+      "baseline_total_boxes": 38,
+      "candidate_total_boxes": 38,
+      "board_occupancy_ref": 19,
+      "board_occupancy_candidate": 19,
+      "slot_item_ref": 11,
+      "slot_item_candidate": 11
+    },
+    {
+      "image": "snapshot_20261123_232016.png",
+      "baseline_total_boxes": 44,
+      "candidate_total_boxes": 44,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 16,
+      "slot_item_candidate": 16
+    },
+    {
+      "image": "snapshot_20261123_232116.png",
+      "baseline_total_boxes": 41,
+      "candidate_total_boxes": 41,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 13,
+      "slot_item_candidate": 13
+    },
+    {
+      "image": "snapshot_20261123_232326.png",
+      "baseline_total_boxes": 45,
+      "candidate_total_boxes": 45,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 13,
+      "slot_item_candidate": 13
+    },
+    {
+      "image": "snapshot_20261123_232421.png",
+      "baseline_total_boxes": 42,
+      "candidate_total_boxes": 43,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 16,
+      "slot_item_candidate": 16
+    },
+    {
+      "image": "snapshot_20261123_232851.png",
+      "baseline_total_boxes": 45,
+      "candidate_total_boxes": 45,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 17,
+      "slot_item_candidate": 17
+    },
+    {
+      "image": "snapshot_20261123_233437.png",
+      "baseline_total_boxes": 42,
+      "candidate_total_boxes": 41,
+      "board_occupancy_ref": 18,
+      "board_occupancy_candidate": 18,
+      "slot_item_ref": 15,
+      "slot_item_candidate": 16
+    },
+    {
+      "image": "snapshot_20261123_234242.png",
+      "baseline_total_boxes": 2,
+      "candidate_total_boxes": 2,
+      "board_occupancy_ref": 0,
+      "board_occupancy_candidate": 0,
+      "slot_item_ref": 0,
+      "slot_item_candidate": 0
+    },
+    {
+      "image": "snapshot_20261123_234727.png",
+      "baseline_total_boxes": 51,
+      "candidate_total_boxes": 51,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 19,
+      "slot_item_candidate": 19
+    },
+    {
+      "image": "snapshot_20261123_234807.png",
+      "baseline_total_boxes": 50,
+      "candidate_total_boxes": 50,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 18,
+      "slot_item_candidate": 18
+    },
+    {
+      "image": "snapshot_20261123_234922.png",
+      "baseline_total_boxes": 49,
+      "candidate_total_boxes": 50,
+      "board_occupancy_ref": 20,
+      "board_occupancy_candidate": 20,
+      "slot_item_ref": 17,
+      "slot_item_candidate": 18
+    }
+  ],
+  "gate_passed": true,
+  "gate_failures": [],
+  "baseline_onnx": "A:\\StarRailAutoChess\\YOLO\\runs\\my_model\\weights\\best.onnx",
+  "candidate_onnx": "A:\\StarRailAutoChess\\YOLO\\runs\\v15_p2_candidate\\weights\\best_cpu_1024x576.onnx"
+}

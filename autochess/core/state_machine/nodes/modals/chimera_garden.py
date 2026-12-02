@@ -8,7 +8,9 @@ core/state_machine/nodes/modals/chimera_garden.py - 奇兽花园（奇美拉花�
 - 支持 `prototype_role` + `prototype_on_field_bonus`（原型角色在场额外协同加权）；
 - 支持 `avoid_from_stage` + `avoid_score`（例如画饼王 1-7 及以后禁选）；
 - 支持 `swap_hp_gold_rule`（例如严酷恶魔高金币禁选、低血量远低于金币时保命加权或开局特判）；
-- 支持阶段权重 `stage_weights` 与「确认选择」btn_battle 点击及已选奇美拉登记。
+- 支持阶段权重 `stage_weights` 与「确认选择」btn_battle 点击及已选奇美拉登记；
+- 支持低优先兜底项（如 `fallback_only: true` 的「奇美拉投影仪」）：权重显著低于常规奇美拉，
+  仅当界面无更优奇美拉或其余候选全为避雷项时兜底选择，常规情况下绝不盖过正常奇美拉。
 """
 from __future__ import annotations
 
@@ -220,6 +222,12 @@ def score_chimera_candidate(
         proto_bonus = float(entry.get("prototype_on_field_bonus", 20.0) or 0.0)
         if proto_bonus != 0.0 and any(proto_role in h or h in proto_role for h in field_heroes if h):
             score += proto_bonus
+
+    # 5. 低优先兜底项封顶：`fallback_only`（如「奇美拉投影仪」）即便被配置了阶段/原型加成，
+    #    也绝不允许盖过常规奇美拉；仅当其分数高于纯避雷项时才作为最后兜底被选中。
+    if bool(entry.get("fallback_only")):
+        cap = float(chimera_cfg.get("fallback_only_score_cap", 15.0) or 15.0)
+        score = min(score, cap)
 
     return round(score, 2)
 

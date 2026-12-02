@@ -845,13 +845,14 @@ class SynergyAndRoleRules:
         shop_characters: Sequence[Any] = (),
         auto_commit: bool = True,
     ) -> List[str]:
-        """从全部非陷阱【辅助】羁绊中软性加权推演本局搭配辅助羁绊列表（不限个数，允许无基础交集）。
+        """从全部非陷阱【辅助】羁绊中软性加权推演本局精选辅助羁绊列表（有上限，最多 Top-3）。
 
-        选择依据（软性加权，不以“基础角色交集”一票否决）：
-        1. 场上已有角色数 (+1.0/人) + active_synergies 星徽/通配计数 (+1.0) + 备战席/商店已刷出 (+0.45/人)；
-        2. 与当前 `main_bond` 存在基础角色交叉给予软加分 (+0.6)，无交集但商店/棋盘/攻略先刷出同样可选用；
+        选择依据（软性加权排序，精选取舍）：
+        1. 排序分：场上已有角色数 (+1.0/人) + 星徽/通配计数 (+1.0) + 备战席/商店先刷出 (+0.45/人，仅作排序微调)；
+        2. 与当前 `main_bond` 存在基础角色交叉给予软加分 (+0.6)；
         3. 阵容推理模型针对当前 `main_bond` 的 Top-K 官方攻略共识投票（最高 +1.5）；
-        4. 不限个数：所有场上/商店已刷出或攻略强共识推荐的非陷阱【辅助】羁绊均纳入激活。
+        4. 精选条件（三类之一）：① 场上已形成数量 (>=1)；② 与主羁绊有交叉且模型强共识 (>=0.50)；
+           ③ 首领硬克制必需的辅助羁绊。最终收敛至 Top-3，杜绝「商店刷出即算副羁绊」的泛滥条件。
         """
         mb = str(getattr(engine, "main_bond", "") or "").strip()
         if not mb:
@@ -987,18 +988,20 @@ class SynergyAndRoleRules:
             reverse=True,
         )
 
-        # 不限个数：保留全部在场已有 (>=1)、备战/商店先刷出 (>=1)、模型强共识推荐 (>=0.45) 或强机制首领克制必需的非陷阱辅助羁绊
+        # 收敛副羁绊：删除「备战席/商店刷出即算副羁绊」的泛滥条件，仅保留三类精选——
+        # ① 场上已形成数量 (>=1)；② 与主羁绊有基础交集且阵容模型强共识 (>=0.50)；
+        # ③ 首领硬克制必需的辅助羁绊。最终收敛至 Top-3，杜绝一局挂满 9 个副羁绊白拿加分。
         chosen_list = [
             b for b in ranked
             if (
                 board_counts.get(b, 0) >= 1
-                or bench_shop_counts.get(b, 0) >= 1
-                or float(model_sup_votes.get(b, 0.0)) >= 0.45
+                or (b in overlapping_set and float(model_sup_votes.get(b, 0.0)) >= 0.50)
                 or (boss_plan_sup is not None and boss_plan_sup.get_bond_adjustment(b) >= 6.0)
             )
         ]
         if not chosen_list:
             chosen_list = [ranked[0]]
+        chosen_list = chosen_list[:3]
 
         if auto_commit:
             engine.support_bonds = list(chosen_list)

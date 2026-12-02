@@ -1,0 +1,150 @@
+{
+  "generated_at": "2026-11-30T01:19:36",
+  "num_classes": 15,
+  "present_classes_count": 15,
+  "missing_classes": [],
+  "overall": {
+    "precision": 0.921622,
+    "recall": 0.932218,
+    "map50": 0.933018,
+    "map50_95": 0.78605,
+    "inference_ms": 18.1236
+  },
+  "per_class": [
+    {
+      "class_id": 0,
+      "class_name": "btn_battle",
+      "present_in_val": true,
+      "precision": 0.990483,
+      "recall": 0.853074,
+      "map50": 0.912589,
+      "map50_95": 0.769606
+    },
+    {
+      "class_id": 1,
+      "class_name": "btn_refresh",
+      "present_in_val": true,
+      "precision": 0.90949,
+      "recall": 0.94804,
+      "map50": 0.929249,
+      "map50_95": 0.816295
+    },
+    {
+      "class_id": 2,
+      "class_name": "btn_buy_exp",
+      "present_in_val": true,
+      "precision": 0.993954,
+      "recall": 1.0,
+      "map50": 1.0,
+      "map50_95": 0.984246
+    },
+    {
+      "class_id": 3,
+      "class_name": "num_gold",
+      "present_in_val": true,
+      "precision": 0.932098,
+      "recall": 1.0,
+      "map50": 0.949742,
+      "map50_95": 0.917412
+    },
+    {
+      "class_id": 4,
+      "class_name": "num_pop",
+      "present_in_val": true,
+      "precision": 0.986537,
+      "recall": 1.0,
+      "map50": 1.0,
+      "map50_95": 0.985754
+    },
+    {
+      "class_id": 5,
+      "class_name": "slot_front",
+      "present_in_val": true,
+      "precision": 0.951597,
+      "recall": 0.977273,
+      "map50": 0.986224,
+      "map50_95": 0.926956
+    },
+    {
+      "class_id": 6,
+      "class_name": "slot_bench",
+      "present_in_val": true,
+      "precision": 0.999372,
+      "recall": 0.997354,
+      "map50": 0.995727,
+      "map50_95": 0.979094
+    },
+    {
+      "class_id": 7,
+      "class_name": "slot_shop",
+      "present_in_val": true,
+      "precision": 0.966387,
+      "recall": 0.974588,
+      "map50": 0.985414,
+      "map50_95": 0.949665
+    },
+    {
+      "class_id": 8,
+      "class_name": "slot_item",
+      "present_in_val": true,
+      "precision": 0.873626,
+      "recall": 0.895592,
+      "map50": 0.945875,
+      "map50_95": 0.781615
+    },
+    {
+      "class_id": 9,
+      "class_name": "drop_mineral",
+      "present_in_val": true,
+      "precision": 0.872855,
+      "recall": 0.79251,
+      "map50": 0.899521,
+      "map50_95": 0.573907
+    },
+    {
+      "class_id": 10,
+      "class_name": "num_hp",
+      "present_in_val": true,
+      "precision": 0.622606,
+      "recall": 1.0,
+      "map50": 0.885627,
+      "map50_95": 0.587114
+    },
+    {
+      "class_id": 11,
+      "class_name": "num_stage",
+      "present_in_val": true,
+      "precision": 0.842023,
+      "recall": 0.95122,
+      "map50": 0.859362,
+      "map50_95": 0.613906
+    },
+    {
+      "class_id": 12,
+      "class_name": "slot_partner",
+      "present_in_val": true,
+      "precision": 0.949333,
+      "recall": 0.740741,
+      "map50": 0.72373,
+      "map50_95": 0.507377
+    },
+    {
+      "class_id": 13,
+      "class_name": "btn_auto_battle",
+      "present_in_val": true,
+      "precision": 1.0,
+      "recall": 0.943784,
+      "map50": 1.0,
+      "map50_95": 0.748564
+    },
+    {
+      "class_id": 14,
+      "class_name": "slot_special_shop",
+      "present_in_val": true,
+      "precision": 0.933961,
+      "recall": 0.909091,
+      "map50": 0.922207,
+      "map50_95": 0.649234
+    }
+  ]
+}

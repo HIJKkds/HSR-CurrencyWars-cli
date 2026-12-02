@@ -12,7 +12,12 @@ import numpy as np
 import pytest
 
 import core.infra.ort_providers as ort_providers
-from core.perception._recognizer.direct_onnx_yolo import DirectOnnxYoloRunner
+from core.perception._recognizer.direct_onnx_yolo import (
+    DEFAULT_CLASS_CONF_THRESHOLDS,
+    DirectOnnxYoloRunner,
+    is_degenerate_yolo_box,
+)
+from core.perception._recognizer.yolo_runtime import YoloRuntime
 
 
 @pytest.fixture(autouse=True)
@@ -272,3 +277,70 @@ class TestDirectOnnxYoloRunner:
         runner, _ = _make_runner(monkeypatch, output=bad_output, provider="CUDAExecutionProvider", imgsz=640)
         frame = np.zeros((640, 640, 3), dtype=np.uint8)
         assert runner.detect_boxes(frame, conf_thresh=0.25, btn_battle_conf=0.25) == []
+
+    def test_default_class_conf_includes_slot_front_threshold(self):
+        assert DEFAULT_CLASS_CONF_THRESHOLDS["slot_front"] == pytest.approx(0.40)
+        assert DEFAULT_CLASS_CONF_THRESHOLDS["slot_item"] == pytest.approx(0.20)
+
+    def test_degenerate_slot_item_sliver_box_filtered(self):
+        # Right-edge 18x133 sliver misdetected as slot_item during battle -> rejected
+        assert is_degenerate_yolo_box("slot_item", 2543, 879, 2561, 1012, 2562, 1479) is True
+        # Tiny 8x8 noise -> rejected
+        assert is_degenerate_yolo_box("slot_item", 100, 100, 108, 108, 1920, 1080) is True
+        # Normal square-ish equipment slot -> kept
+        assert is_degenerate_yolo_box("slot_item", 100, 100, 172, 174, 1920, 1080) is False
+        # Non-item wide button -> kept
+        assert is_degenerate_yolo_box("btn_battle", 1000, 1180, 1500, 1280, 2562, 1479) is False
+
+    def test_supply_guard_blocks_isolated_battle_slot_item_false_positive(self):
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.scorer import MultiModalScorer
+
+        # Battle frame with btn_auto_battle + 1 false slot_item -> must NOT score as SUPPLY
+        ctx_battle = PerceptionContext(
+            detections=[
+                {"class_name": "btn_auto_battle", "conf": 0.98, "box": [2090, 1155, 2298, 1371]},
+                {"class_name": "slot_item", "conf": 0.67, "box": [2400, 880, 2460, 940]},
+            ],
+            resolution=(2562, 1479),
+        )
+        assert float(MultiModalScorer.evaluate_state(StateID.SUPPLY, ctx_battle)) == 0.0
+
+        # Non-supply frame with only 1 isolated slot_item and no confirm/refresh/shop -> must NOT score as SUPPLY
+        ctx_single = PerceptionContext(
+            detections=[
+                {"class_name": "slot_item", "conf": 0.35, "box": [513, 456, 580, 520]},
+            ],
+            resolution=(2562, 1479),
+        )
+        assert float(MultiModalScorer.evaluate_state(StateID.SUPPLY, ctx_single)) == 0.0
+
+        # Real pure-equipment supply (2+ items or confirm button present) -> still triggers SUPPLY
+        ctx_real_supply = PerceptionContext(
+            detections=[
+                {"class_name": "slot_item", "conf": 0.85, "box": [600, 500, 670, 570]},
+                {"class_name": "slot_item", "conf": 0.85, "box": [900, 500, 970, 570]},
+                {"class_name": "btn_battle", "conf": 0.90, "box": [1100, 950, 1400, 1020], "ocr_text": "确认选择"},
+            ],
+            resolution=(2562, 1479),
+        )
+        assert float(MultiModalScorer.evaluate_state(StateID.SUPPLY, ctx_real_supply)) >= 0.90
+
+    def test_yolo_runtime_resolve_onnx_weight_path_dual_model_routing(self, tmp_path):
+        best_pt = tmp_path / "best.pt"
+        best_onnx = tmp_path / "best.onnx"
+        best_cpu_onnx = tmp_path / "best_cpu.onnx"
+        best_pt.write_bytes(b"pt")
+        best_onnx.write_bytes(b"gpu")
+
+        # Without best_cpu.onnx -> CPU falls back to best.onnx
+        assert YoloRuntime.resolve_onnx_weight_path(best_pt, "cpu") == best_onnx
+
+        # With best_cpu.onnx -> CPU routes to best_cpu.onnx; GPU/DML/OpenVINO keep best.onnx
+        best_cpu_onnx.write_bytes(b"cpu")
+        assert YoloRuntime.resolve_onnx_weight_path(best_pt, "cpu") == best_cpu_onnx
+        assert YoloRuntime.resolve_onnx_weight_path(best_pt, "CPU") == best_cpu_onnx
+        assert YoloRuntime.resolve_onnx_weight_path(best_pt, "cuda:0") == best_onnx
+        assert YoloRuntime.resolve_onnx_weight_path(best_pt, "dml") == best_onnx
+        assert YoloRuntime.resolve_onnx_weight_path(best_pt, "openvino") == best_onnx

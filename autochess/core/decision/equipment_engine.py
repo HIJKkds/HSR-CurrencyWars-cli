@@ -12,6 +12,8 @@ import logging
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
 from core.decision.board_ledger import BoardLedger, FieldSlotState
+from core.decision.equipment_reforge_engine import is_support_only_non_carry_item
+from core.decision.mechanics.equip_transfer_reservation import EquipTransferLedger
 from core.decision.mechanics.equipment_catalog import (
     EquipmentCatalog,
     get_consumable_constraints,
@@ -38,6 +40,8 @@ BASIC_EQUIPMENT_NAMES: FrozenSet[str] = GLOBAL_SETTINGS.equipment.basic_equipmen
 
 # 本局唯一指定主 C 的成装集中优先权（满 3 件前生效，避免被无关副 C / 凑数挂件抢走）
 PRIMARY_CARRY_EQUIP_PRIORITY_BONUS: float = 60000.0
+# 神装定向转移预留：被拆装扳手剥离的神装优先分配给目标主 C 的额外权重
+EQUIP_TRANSFER_TARGET_BONUS: float = 120000.0
 
 
 def _make_click_action(center: Tuple[int, int], box: List[int], name: str, desc: str) -> Dict[str, Any]:
@@ -97,6 +101,8 @@ class EquipmentManager:
         self._rule_locked_equip_roles: Set[str] = set()
         self._rule_undroppable_items: Set[str] = set()
         self._rule_item_weight_bonuses: Dict[str, float] = {}
+        # 神装定向转移预留台账（优先复用策略引擎共享实例，缺失时惰性创建）
+        self._equip_transfer_ledger: Optional[EquipTransferLedger] = None
 
     @property
     def _last_round_num(self) -> int:
@@ -201,6 +207,23 @@ class EquipmentManager:
             except (TypeError, ValueError):
                 continue
         self._rule_item_weight_bonuses = cleaned_bonuses
+
+    def _resolve_equip_transfer_ledger(self, policy: Optional[Any] = None) -> EquipTransferLedger:
+        """获取与拆装扳手共享的神装定向转移预留台账，并同步角色归一化函数。"""
+        pe = policy or self.policy_engine
+        ledger = getattr(pe, "equip_transfer_ledger", None) if pe is not None else None
+        if ledger is None:
+            ledger = self._equip_transfer_ledger
+        if ledger is None:
+            ledger = EquipTransferLedger()
+            self._equip_transfer_ledger = ledger
+        resolver = getattr(pe, "resolve_role_name", None) if pe is not None else None
+        if callable(resolver) and hasattr(ledger, "set_role_resolver"):
+            try:
+                ledger.set_role_resolver(resolver)
+            except Exception:
+                pass
+        return ledger
 
     def _is_role_equip_locked(self, role_name: str) -> bool:
         if not self._rule_locked_equip_roles:
@@ -719,6 +742,22 @@ class EquipmentManager:
         self._tracker.update_unassigned_count(actionable_count)
 
         pe = policy_engine or self.policy_engine
+        try:
+            cur_round_int = int(cur_round)
+        except (TypeError, ValueError):
+            cur_round_int = -1
+        transfer_ledger = self._resolve_equip_transfer_ledger(pe)
+        try:
+            transfer_ledger.on_round_change(cur_round_int)
+            # 目标主 C 已实际穿上预留神装 -> 预留完成自动清除
+            for s in list(ledger.field_slots) + list(ledger.bench_slots):
+                if not getattr(s, "is_occupied", False) or not getattr(s, "role_name", ""):
+                    continue
+                for eq in self.get_hero_equipped_items(s):
+                    transfer_ledger.on_target_equipped(eq, s.role_name)
+        except Exception as exc:
+            logger.debug("同步神装定向转移预留失败: %s", exc)
+
         raw_candidates = [
             s for s in ledger.field_slots
             if s.is_occupied and s.role_name and s.center != (0, 0)
@@ -1007,6 +1046,9 @@ class EquipmentManager:
                     continue
 
                 hero_name = target_slot.role_name
+                # 神装定向转移预留：严禁把刚剥离的神装重新穿回 source_role（斩断拆装死循环）
+                if transfer_ledger.is_source_excluded(it_name, hero_name, round_num=cur_round_int):
+                    continue
                 curr_equipped = equipped_cache[id(target_slot)]
                 if not self.can_equip_item_on_role(
                     it_name, hero_name, policy_engine=pe, equipped_items=curr_equipped
@@ -1073,7 +1115,20 @@ class EquipmentManager:
                         continue
 
                     codex_recommended = self.is_official_recommended_for(it_name, hero_name)
-                    if is_pure_sup and not is_emblem_it and not codex_recommended:
+                    is_carry_mismatch = bool(
+                        carry_equip_bonus > 0.0
+                        and not codex_recommended
+                        and is_support_only_non_carry_item(it_name, optimal_advs)
+                    )
+                    if is_carry_mismatch:
+                        # 主 C 严禁借着 +60000 主 C 集中加权把纯辅助/生存装（如信心注入器）抢到自己身上
+                        has_other_field_ally = any(
+                            is_f and not _is_same_hero(s_other.role_name, hero_name)
+                            for s_other, is_f in eval_candidates
+                        )
+                        if has_other_field_ally:
+                            continue
+                    if is_pure_sup and not is_emblem_it and not codex_recommended and not is_support_only_non_carry_item(it_name, carry_opt_advs):
                         # 非辅助推荐的通用/输出向成装留给主 C 或后续输出位，不为了清背包随手塞给纯辅助
                         continue
                     codex_bonus = 25000.0 if codex_recommended else 0.0
@@ -1093,7 +1148,8 @@ class EquipmentManager:
                     except Exception:
                         pass
 
-                    score = 10000.0 + codex_bonus + emblem_bonus + it_weight * 100.0 + hero_score + carry_equip_bonus
+                    eff_carry_bonus = 0.0 if is_carry_mismatch else carry_equip_bonus
+                    score = 10000.0 + codex_bonus + emblem_bonus + it_weight * 100.0 + hero_score + eff_carry_bonus
                     candidate_moves.append({
                         "score": score,
                         "it_idx": it_idx,
@@ -1132,6 +1188,9 @@ class EquipmentManager:
                             })
                             continue
                         if is_pure_sup:
+                            continue
+                        # 防止主 C 兜底把两件散件合成为不适配的纯辅助/生存装（如 折叠小刀+量产型装甲 -> 信心注入器）
+                        if carry_equip_bonus > 0.0 and is_support_only_non_carry_item(synthesized_adv, optimal_advs):
                             continue
                         score = 20000.0 + adv_weight * 200.0 + it_weight * 50.0 + hero_score + carry_equip_bonus
                         candidate_moves.append({
@@ -1228,6 +1287,8 @@ class EquipmentManager:
                             if syn:
                                 if total_items > 0 and self.requires_empty_equipment_slots(syn):
                                     continue
+                                if carry_equip_bonus > 0.0 and is_support_only_non_carry_item(syn, optimal_advs):
+                                    continue
                                 sw = self.get_equipment_weight(syn)
                                 if sw > best_any_w:
                                     best_any_w = sw
@@ -1246,6 +1307,21 @@ class EquipmentManager:
 
         if not candidate_moves:
             return None
+
+        # 神装定向转移预留：被剥离神装优先分配给目标主 C（大幅加权，压过普通最优推荐分）
+        for move in candidate_moves:
+            if move.get("is_consumable"):
+                continue
+            try:
+                raw_m_item = getattr(move.get("item"), "item_name", "")
+                canon_m_item = self.resolve_equipment_name(raw_m_item) or raw_m_item
+                if transfer_ledger.is_target(
+                    canon_m_item, getattr(move.get("slot"), "role_name", ""), round_num=cur_round_int
+                ):
+                    move["score"] = float(move["score"]) + EQUIP_TRANSFER_TARGET_BONUS
+                    move["reason"] = str(move.get("reason", "")) + "（神装定向转移预留 -> 目标主 C 优先）"
+            except Exception:
+                continue
 
         candidate_moves.sort(key=lambda m: (m["score"], -m["it_idx"], m["hero_score"]), reverse=True)
         best = candidate_moves[0]

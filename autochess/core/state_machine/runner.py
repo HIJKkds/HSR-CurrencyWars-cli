@@ -50,6 +50,8 @@ _IDLE_ACTION_TYPES = frozenset({
     "combat_idle",
     "combat_in_progress",
     "auto_battle_toggled_v",
+    "strategy_confirm_cooldown",
+    "env_confirm_cooldown",
 })
 
 
@@ -100,6 +102,8 @@ class CurrencyWarGameRunner:
         self._lifecycle_lock = threading.RLock()
         self._stop_event = threading.Event()
         self._last_state_name: str = ""
+        # 最近一次自动战斗证据时间戳（monotonic）：UNKNOWN 超时守卫据此区分正常战斗期与真正卡死
+        self._last_combat_activity_ts: float = 0.0
         self.hotkey_settings = getattr(GLOBAL_SETTINGS, "hotkey", None)
         self._hotkey_manager: Optional[Any] = None
 
@@ -279,6 +283,8 @@ class CurrencyWarGameRunner:
                 watchdog.reset()
             except Exception as exc:
                 logger.debug("重置进度看门狗失败: %s", exc)
+        self._last_combat_activity_ts = 0.0
+        self._last_combat_unknown_log_ts = 0.0
 
     def _sync_match_lifecycle_and_partner(
         self,
@@ -321,9 +327,23 @@ class CurrencyWarGameRunner:
             logger.debug("进度看门狗帧观测失败: %s", exc)
             return None
         try:
-            suppressed = watchdog.get_suppressed_actions()
+            # 统一出口：短时抑制 + 动作隔离 + 执行器/计划动作名别名展开
+            blocked = (
+                watchdog.get_blocked_actions()
+                if hasattr(watchdog, "get_blocked_actions")
+                else watchdog.get_suppressed_actions()
+            )
             if isinstance(getattr(ctx, "extra_info", None), dict):
-                ctx.extra_info["suppressed_actions"] = sorted(suppressed)
+                ctx.extra_info["suppressed_actions"] = sorted(blocked)
+                quarantined = (
+                    watchdog.get_quarantined_actions()
+                    if hasattr(watchdog, "get_quarantined_actions")
+                    else set()
+                )
+                ctx.extra_info["progress_watchdog"] = {
+                    "suppressed_actions": sorted(blocked),
+                    "quarantined_actions": sorted(quarantined),
+                }
         except Exception:
             pass
         return observation
@@ -336,6 +356,9 @@ class CurrencyWarGameRunner:
         action_type = str(getattr(act_res, "action_type", "") or "")
         if not action_type or action_type in ("idle", "none"):
             return
+        if action_type == "combat_started":
+            # 出战即进入自动战斗窗口：UNKNOWN 超时守卫不得在此期间落盘截图
+            self._last_combat_activity_ts = time.monotonic()
         target_sig = str(getattr(act_res, "message", "") or action_type)
         try:
             watchdog.record_action(

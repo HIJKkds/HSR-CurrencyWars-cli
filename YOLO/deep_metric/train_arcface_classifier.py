@@ -286,10 +286,11 @@ def train_and_export_empty_head(
     opt = torch.optim.AdamW(net.parameters(), lr=float(args.empty_lr), weight_decay=1e-3)
     crit = nn.CrossEntropyLoss()
 
-    # 构建固定验证集 (200 张)
+    # 构建固定验证集 (200 张；单次采样配对 (x, y)，避免二次调用 __getitem__ 导致标签与图像错配！)
     val_ds = EmptySlotDataset(tax, num_samples=200, size=size, strength=1.1, seed=args.seed + 999)
-    vx = np.stack([val_ds[i][0] for i in range(len(val_ds))]).astype(np.float32)
-    vy = np.array([val_ds[i][1] for i in range(len(val_ds))], dtype=np.int64)
+    val_pairs = [val_ds[i] for i in range(len(val_ds))]
+    vx = np.stack([p[0] for p in val_pairs]).astype(np.float32)
+    vy = np.array([p[1] for p in val_pairs], dtype=np.int64)
 
     best_acc = -1.0
     best_state = None

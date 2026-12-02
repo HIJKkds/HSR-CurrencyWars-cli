@@ -7,7 +7,6 @@ candidate_main_bonds:
   - "幻月游戏"
   - "仙舟舰队"
   - "千星商会"
-  - "奇兽花园"
   - "梦境交织"
   - "黄金大饭店"
   - "云上五骁"
@@ -247,7 +246,7 @@ economy_policy:
     exp_mult:
       healthy: 1.00
       warning: 1.05
-      danger: 0.55
+      danger: 0.70
       critical: 0.00
   plane_multipliers:
     "1":
@@ -267,8 +266,8 @@ economy_policy:
       lv9: 1.20
       lv10: 1.30
     exp:
-      low: 1.35
-      lv8: 1.15
+      low: 1.55
+      lv8: 1.30
       lv9: 0.65
       lv10: 0.00
   stage_node_bonuses:

@@ -362,6 +362,53 @@ class TestM1StateLifecycle(unittest.TestCase):
         self.assertIn("按键 V", statuses[0]["last_action_desc"])
         self.assertFalse(any("未匹配到高置信度对局状态" in m for m in logs))
 
+    def test_round_advance_idempotency_on_combat_and_settlement(self):
+        """同一回合内连续点击出战 / 连续结算确认绝不重复 +1 回合。"""
+        from core.decision.board_ledger import BoardLedger
+
+        ledger = BoardLedger()
+        self.assertEqual(ledger.round_num, 1)
+
+        # 同一回合内连续点击出战按钮：仅首次推进回合 1 -> 2
+        self.assertTrue(ledger.advance_round_on_combat())
+        self.assertEqual(ledger.round_num, 2)
+        self.assertFalse(ledger.advance_round_on_combat())
+        self.assertEqual(ledger.round_num, 2)
+
+        # 随后进入结算界面点击确认（含多页连续点击）：解锁回合锁但绝不重复 +1
+        self.assertFalse(ledger.on_settlement_confirmed())
+        self.assertEqual(ledger.round_num, 2)
+        self.assertFalse(ledger.on_settlement_confirmed())
+        self.assertEqual(ledger.round_num, 2)
+
+        # 下一回合再次点击出战：正常推进 2 -> 3
+        self.assertTrue(ledger.advance_round_on_combat())
+        self.assertEqual(ledger.round_num, 3)
+
+    def test_armament_box_node_prefers_carry_top_equipment_by_pinyin_alias(self):
+        """兵装箱节点能解析拼音代号（fzlpx）并优先选择场上主 C 的 Top 推荐成装。"""
+        from core.decision.board_ledger import BoardLedger
+        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+        from core.state_machine.nodes.armament_node import ArmamentBoxStateNode
+
+        pe = CurrencyWarPolicyEngine()
+        pe.main_bond = "奇兽花园"
+        ledger = BoardLedger()
+        ledger.update_field_slot(0, role_name="阿格莱雅", star=2, is_occupied=True)
+        arm_node = ArmamentBoxStateNode(policy_engine=pe, board_ledger=ledger)
+        arm_ctx = PerceptionContext(
+            detections=[
+                {"class_name": "slot_item", "name": "拳套", "box": [400, 400, 500, 500], "center": (450, 450)},
+                {"class_name": "slot_item", "name": "fzlpx", "box": [700, 400, 800, 500], "center": (750, 450)},
+                {"class_name": "btn_battle", "box": [850, 800, 1050, 860], "center": (950, 830), "ocr_text": "确认选择"},
+            ]
+        )
+        exe = ActionExecutor(dry_run=True)
+        res = arm_node.step(arm_ctx, exe)
+        self.assertTrue(res.success)
+        # fzlpx (反重力皮靴) 是阿格莱雅的 Top 推荐成装，评分显著高于普通散件拳套
+        self.assertIn("反重力皮靴", res.message)
+
     def test_partner_record_injection_into_match_state_and_session_store(self):
         rec = PartnerRecord(name="绯绯狐", variant_id="feifeihu_1", display_label="绯绯狐1号")
         with tempfile.TemporaryDirectory() as tmpdir:

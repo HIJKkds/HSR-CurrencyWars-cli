@@ -45,6 +45,10 @@ ACTION_BREAKER_MIN_REPEATS = 3
 PINGPONG_WINDOW_S = 18.0
 PINGPONG_MIN_TRIGGERS = 3
 SUPPRESSION_TTL_S = 15.0
+# 动作隔离期（quarantine）：动作级熔断判定的「强信号」置信窗口。
+# 与短时抑制不同，隔离期内即使画面出现刷新/动画造成的显著变化也不解除（只由状态切换/回合切换/新对局清除），
+# 从而避免「刷新 -> 画面变化 -> 抑制被清 -> 再刷新」的 22 连刷死循环。
+QUARANTINE_TTL_S = 15.0
 
 # 渐进式脱困阶梯
 UNSTUCK_L1_DELAY_S = 6.0
@@ -66,6 +70,122 @@ SAFE_BLANK_SECONDARY = (0.50, 0.86)
 CONFIRM_CLASSES = ('btn_battle', 'btn_confirm')
 BATTLE_HUD_CLASSES = ('btn_auto_battle', 'battle_progress', 'combat_progress', 'total_damage', 'damage_panel')
 DEFAULT_PINGPONG_ACTIONS = ('unit_row_adjust', 'unit_row_swap', 'unit_replacement')
+
+# ----------------------------------------------------------------------
+# 动作名统一映射（SSOT）
+#
+# 看门狗记录的是「执行器真实动作名」（如 shop_refreshed / shop_buy / settlement_confirmed），
+# 而商店/结算等节点的计划动作名是「规则层计划名」（如 refresh_shop / buy / settlement_confirm）。
+# 二者必须在同一处统一映射，否则抑制集合永远无法被节点消费（实测曾连刷 22 次店）。
+# 每个元组是同一语义动作的全部别名，首项为规范名。
+# ----------------------------------------------------------------------
+ACTION_ALIAS_GROUPS: Tuple[Tuple[str, ...], ...] = (
+    ('equip_item', 'equip_failed'),
+    ('reforge_tool_use', 'use_wrench_detach', 'use_furnace_reforge'),
+    ('click_item', 'click_item_failed'),
+    ('refresh_shop', 'shop_refreshed', 'shop_refresh_failed'),
+    ('buy', 'shop_buy', 'shop_buy_failed', 'shop_buy_ineffective'),
+    ('buy_exp', 'buy_exp_failed'),
+    ('bench_cleanup_sell', 'unit_sell', 'bench_sell_failed'),
+    ('shop_close', 'shop_close_failed', 'shop_close_wait'),
+    ('settlement_confirm', 'settlement_confirmed', 'settlement_click_failed'),
+    ('strategy_refresh', 'strategy_refreshed', 'strategy_refresh_failed'),
+    ('strategy_pick', 'strategy_selected', 'strategy_click_failed', 'strategy_confirm_failed'),
+    ('env_refresh', 'env_refreshed', 'env_refresh_failed'),
+    ('env_pick', 'env_selected', 'env_click_failed', 'env_confirm_failed'),
+    ('combat_started', 'combat_start', 'battle_started'),
+)
+
+
+def _build_action_alias_map() -> Dict[str, Tuple[str, ...]]:
+    alias_map: Dict[str, Tuple[str, ...]] = {}
+    for group in ACTION_ALIAS_GROUPS:
+        cleaned = tuple(str(name).strip() for name in group if str(name).strip())
+        if not cleaned:
+            continue
+        for name in cleaned:
+            alias_map[name] = cleaned
+    return alias_map
+
+
+ACTION_ALIAS_MAP: Dict[str, Tuple[str, ...]] = _build_action_alias_map()
+
+
+def action_alias_names(action_type: Any) -> Tuple[str, ...]:
+    """返回某动作的全部等价动作名（含自身）；未知动作仅返回自身。"""
+    action = str(action_type or '').strip()
+    if not action:
+        return ()
+    return ACTION_ALIAS_MAP.get(action, (action,))
+
+
+def actions_equivalent(action_a: Any, action_b: Any) -> bool:
+    """判断计划名与执行器动作名是否属于同一语义动作。"""
+    names_a = set(action_alias_names(action_a))
+    if not names_a:
+        return False
+    return bool(names_a & set(action_alias_names(action_b)))
+
+
+def extract_suppressed_actions(source: Any) -> Set[str]:
+    """从 PerceptionContext / ctx.extra_info / 快照字典 / 集合中统一提取熔断抑制动作集合。"""
+    raw: Any = None
+    if source is None:
+        return set()
+    if isinstance(source, (set, frozenset, list, tuple)):
+        raw = source
+    else:
+        extra = None
+        if isinstance(source, Mapping):
+            extra = source.get('extra_info') if 'extra_info' in source else source
+        else:
+            extra = getattr(source, 'extra_info', None)
+        if not isinstance(extra, Mapping):
+            return set()
+        raw = extra.get('suppressed_actions')
+        if raw is None:
+            watchdog_snapshot = extra.get('progress_watchdog')
+            if isinstance(watchdog_snapshot, Mapping):
+                raw = watchdog_snapshot.get('suppressed_actions')
+    if not isinstance(raw, (set, frozenset, list, tuple)):
+        return set()
+    return {str(action).strip() for action in raw if str(action).strip()}
+
+
+def is_action_suppressed(suppressed: Any, action_type: Any) -> bool:
+    """判断计划动作是否被看门狗熔断（自动兼容规则计划名与执行器动作名）。"""
+    suppressed_set: Set[str]
+    if isinstance(suppressed, (set, frozenset)):
+        suppressed_set = {str(a).strip() for a in suppressed if str(a).strip()}
+    else:
+        suppressed_set = extract_suppressed_actions(suppressed)
+    if not suppressed_set:
+        return False
+    target = str(action_type or '').strip()
+    if not target:
+        return False
+    for name in action_alias_names(target):
+        if name in suppressed_set:
+            return True
+    return False
+
+
+def filter_suppressed_action_names(
+    actions: Iterable[Any],
+    suppressed: Any,
+) -> Tuple[List[str], List[str]]:
+    """拆分动作名为 (可执行, 被熔断跳过) 两组，供节点计划过滤使用。"""
+    allowed: List[str] = []
+    skipped: List[str] = []
+    for action in actions or ():
+        name = str(action or '').strip()
+        if not name:
+            continue
+        if is_action_suppressed(suppressed, name):
+            skipped.append(name)
+        else:
+            allowed.append(name)
+    return allowed, skipped
 
 UNSTUCK_KEYWORD_KEYS = ('safe_advance_keywords', 'forbidden_click_keywords', 'active_battle_keywords')
 
@@ -333,6 +453,7 @@ class ActionCircuitBreaker:
         pingpong_window_s: float = PINGPONG_WINDOW_S,
         pingpong_min_triggers: int = PINGPONG_MIN_TRIGGERS,
         suppression_ttl_s: float = SUPPRESSION_TTL_S,
+        quarantine_ttl_s: float = QUARANTINE_TTL_S,
         pingpong_actions: Optional[Sequence[str]] = None,
         max_history: int = 96,
     ) -> None:
@@ -341,11 +462,14 @@ class ActionCircuitBreaker:
         self.pingpong_window_s = float(pingpong_window_s)
         self.pingpong_min_triggers = max(2, int(pingpong_min_triggers))
         self.suppression_ttl_s = float(suppression_ttl_s)
+        self.quarantine_ttl_s = float(quarantine_ttl_s)
         self.pingpong_actions = tuple(pingpong_actions or DEFAULT_PINGPONG_ACTIONS)
         self.max_history = max(8, int(max_history))
 
         self._history: List[ActionRecord] = []
         self._suppressed: Dict[str, float] = {}
+        # 动作隔离：熔断判定的强信号，画面变化不清除，仅状态/回合切换或 TTL 到期解除
+        self._quarantine: Dict[str, float] = {}
         self._last_state_key: Optional[str] = None
         self._last_round: Optional[int] = None
         self._last_counts: Tuple[Tuple[str, int], ...] = ()
@@ -486,6 +610,8 @@ class ActionCircuitBreaker:
         action = str(action_type or '').strip()
         if not action:
             return False
+        # 动作隔离与短时抑制解耦：只要被判为死循环，就刷新隔离 TTL（即使是重复触发）
+        self._quarantine[action] = now + self.quarantine_ttl_s
         until = self._suppressed.get(action, 0.0)
         if until > now + 0.05:
             return False
@@ -504,6 +630,11 @@ class ActionCircuitBreaker:
             return False
         return True
 
+    def _expire_quarantine(self, now: float) -> None:
+        expired = [action for action, until in self._quarantine.items() if until <= now]
+        for action in expired:
+            self._quarantine.pop(action, None)
+
     def get_suppressed_actions(self, ts: Optional[float] = None) -> Set[str]:
         now = float(ts if ts is not None else time.monotonic())
         expired = [action for action, until in self._suppressed.items() if until <= now]
@@ -511,13 +642,43 @@ class ActionCircuitBreaker:
             self._suppressed.pop(action, None)
         return set(self._suppressed)
 
+    def get_quarantined_actions(self, ts: Optional[float] = None) -> Set[str]:
+        '''返回仍在动作隔离期内的动作名（画面变化不解除，仅状态/回合切换或 TTL 到期）。'''
+        now = float(ts if ts is not None else time.monotonic())
+        self._expire_quarantine(now)
+        return set(self._quarantine)
+
+    def get_blocked_actions(self, ts: Optional[float] = None) -> Set[str]:
+        '''返回统一「禁止重复执行」动作集合：短时抑制 ∪ 动作隔离，并展开全部等价别名。
+
+        关键：执行器真实动作名（shop_refreshed / settlement_confirmed）与规则层计划名
+        （refresh_shop / settlement_confirm）必须在此一次性展开，节点才能正确消费熔断结果。
+        '''
+        blocked_raw = self.get_suppressed_actions(ts) | self.get_quarantined_actions(ts)
+        expanded: Set[str] = set()
+        for action in blocked_raw:
+            expanded.update(action_alias_names(action))
+        return expanded
+
+    def is_blocked(self, action_type: str, ts: Optional[float] = None) -> bool:
+        return is_action_suppressed(self.get_blocked_actions(ts), action_type)
+
     def clear_suppressions(self, reason: str = '') -> None:
-        if self._suppressed:
-            logger.debug('清空动作熔断抑制集合 (reason=%s)', reason)
+        if self._suppressed or self._quarantine:
+            logger.debug(
+                '清空动作熔断抑制/隔离集合 (reason=%s, suppressed=%d, quarantine=%d)',
+                reason,
+                len(self._suppressed),
+                len(self._quarantine),
+            )
         self._suppressed.clear()
+        self._quarantine.clear()
 
     def notify_visual_change(self, reason: str = 'frame_change') -> None:
-        self.clear_suppressions(reason)
+        '''画面显著变化只解除「短时抑制」，绝不解除熔断判定的强信号动作隔离。'''
+        if self._suppressed:
+            logger.debug('画面变化解除短时抑制集合 (reason=%s)', reason)
+        self._suppressed.clear()
 
     def notify_state_change(self, state_id: Any, ts: Optional[float] = None) -> None:
         key = _state_key(state_id)
@@ -562,6 +723,7 @@ class ActionCircuitBreaker:
     def reset(self) -> None:
         self._history.clear()
         self._suppressed.clear()
+        self._quarantine.clear()
         self._last_state_key = None
         self._last_round = None
         self._last_counts = ()
@@ -1086,6 +1248,16 @@ class ActionProgressWatchdog:
     def get_suppressed_actions(self, ts: Optional[float] = None) -> Set[str]:
         return self.breaker.get_suppressed_actions(self._now(ts))
 
+    def get_quarantined_actions(self, ts: Optional[float] = None) -> Set[str]:
+        return self.breaker.get_quarantined_actions(self._now(ts))
+
+    def get_blocked_actions(self, ts: Optional[float] = None) -> Set[str]:
+        '''统一对外出口：短时抑制 + 动作隔离 + 等价别名展开，供 Runner 写入 ctx 供节点消费。'''
+        return self.breaker.get_blocked_actions(self._now(ts))
+
+    def is_action_blocked(self, action_type: Any, ts: Optional[float] = None) -> bool:
+        return self.breaker.is_blocked(str(action_type or ''), self._now(ts))
+
     # ----------------------------------------------------------------
     # 脱困规划
     # ----------------------------------------------------------------
@@ -1161,6 +1333,7 @@ __all__ = [
     'ACTION_BREAKER_MIN_REPEATS',
     'PINGPONG_WINDOW_S',
     'SUPPRESSION_TTL_S',
+    'QUARANTINE_TTL_S',
     'UNSTUCK_L1_DELAY_S',
     'UNSTUCK_L2_DELAY_S',
     'UNSTUCK_L3_DELAY_S',
@@ -1178,4 +1351,11 @@ __all__ = [
     'compute_frame_signature',
     'compute_frame_mad',
     'find_safe_advance_target',
+    'ACTION_ALIAS_GROUPS',
+    'ACTION_ALIAS_MAP',
+    'action_alias_names',
+    'actions_equivalent',
+    'extract_suppressed_actions',
+    'is_action_suppressed',
+    'filter_suppressed_action_names',
 ]

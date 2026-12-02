@@ -265,7 +265,7 @@
     "小小巨人邀请": {
       "content_id": 8593,
       "tier": "T2",
-      "weight": 65,
+      "weight": 75.0,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【小小巨人星微】。",
@@ -1016,7 +1016,7 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e2d36bfad8e0e5a02e5864447bed0f8e_1546634819240315771.png",
       "desc": "获得一个【小小巨人星微】。",
       "tier": "T2",
-      "weight": 65,
+      "weight": 75.0,
       "notes": ""
     },
     {

@@ -1,0 +1,831 @@
+{
+  "schema_version": "1.0",
+  "season": "season_2",
+  "count": 53,
+  "affixes": [
+    {
+      "name": "首领强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "首领敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "随从强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 30,
+        "hp_pct": 20
+      },
+      "description": "普通和精英敌人获得强化，速度提高30%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "第一位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 20,
+        "hp_pct": 20
+      },
+      "description": "第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "第二位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 40,
+        "hp_pct": 25
+      },
+      "description": "第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。",
+      "source": "wiki"
+    },
+    {
+      "name": "第三位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•随从强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "普通和精英敌人有概率被贪饕侵蚀。普通和精英敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•第一位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 20,
+        "hp_pct": 20
+      },
+      "description": "第一位面中的敌人有概率被贪饕侵蚀。第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•第二位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 40,
+        "hp_pct": 25
+      },
+      "description": "第二位面中的敌人有概率被贪饕侵蚀。第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•第三位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "第三位面中的敌人有概率被贪饕侵蚀。第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "沉重脚步",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人攻击我方队员后，使受到攻击的我方队员行动延后8%。",
+      "source": "wiki"
+    },
+    {
+      "name": "额外打击",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方队员每有1个空缺装备栏，受到敌人攻击后，额外受到本次攻击伤害8%的真实伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "复仇心切",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 8
+      },
+      "description": "非首领敌人被消灭时，使在场的其他敌方目标造成的伤害提高8%，持续1回合，可叠加。",
+      "source": "wiki"
+    },
+    {
+      "name": "一鼓作气",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人首次行动后，行动提前100%。",
+      "source": "wiki"
+    },
+    {
+      "name": "霸凌弱者",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 20
+      },
+      "description": "敌人对1星的我方队员造成的伤害提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "前台熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方前台造成伤害时只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    {
+      "name": "后台熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方后台造成伤害时只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    {
+      "name": "软弱无力",
+      "category": "mechanic",
+      "params": {},
+      "description": "没有穿戴3件装备的角色及其忆灵，造成的伤害为原伤害的80%。",
+      "source": "wiki"
+    },
+    {
+      "name": "榜样激励",
+      "category": "mechanic",
+      "params": {},
+      "description": "伤害统计排名第一的队员造成的伤害为原伤害的75%，其他队员造成的伤害为原伤害的110%。",
+      "source": "wiki"
+    },
+    {
+      "name": "决战在即",
+      "category": "mechanic",
+      "params": {},
+      "description": "首领节点的倒计时减少30，但遭遇节点的倒计时增加20。",
+      "source": "wiki"
+    },
+    {
+      "name": "战个痛快",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点的倒计时减少30，但首领节点的倒计时增加20。",
+      "source": "wiki"
+    },
+    {
+      "name": "冷冻冬眠",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队受到致命攻击时，若未陷入无法战斗状态，则会陷入冻结状态，持续2回合。",
+      "source": "wiki"
+    },
+    {
+      "name": "免死金牌",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到攻击期间，若生命值百分比小于1%，使当前生命值变为生命上限的10%，并在本次攻击内不会降低至该值以下，每名敌人只能触发1次该效果。",
+      "source": "wiki"
+    },
+    {
+      "name": "丢失幸运",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队的幸运一击率降低25%。",
+      "source": "wiki"
+    },
+    {
+      "name": "应激反应",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人的生命值百分比降低至小于50%时，行动提前100%。",
+      "source": "wiki"
+    },
+    {
+      "name": "忍无可忍",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到7次攻击后，行动提前100%。",
+      "source": "wiki"
+    },
+    {
+      "name": "正当防卫",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到我方前台攻击时，对施放攻击的我方目标造成等同于100%攻击力的伤害，该伤害无法消灭我方目标。",
+      "source": "wiki"
+    },
+    {
+      "name": "能量逃逸",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到攻击后，使攻击者能量降低4点，如果能量达到上限则不降低。",
+      "source": "wiki"
+    },
+    {
+      "name": "重症难题",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方前台受到攻击后，治疗强度和护盾强度降低50%，持续1回合。",
+      "source": "wiki"
+    },
+    {
+      "name": "净化身心",
+      "category": "mechanic",
+      "params": {},
+      "description": "当敌人生命值百分比首次小于50%时，解除所有负面效果并回复等同于生命上限10%的生命值，每解除1个负面效果，额外回复2%。",
+      "source": "wiki"
+    },
+    {
+      "name": "同步行动",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队获得行动提前效果时，随机使一名精英/首领敌人行动提前20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "永久创伤",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，最多降低生命上限的60%。",
+      "source": "wiki"
+    },
+    {
+      "name": "灼热轰炸",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方前台在场的第一位角色受到攻击的概率大幅提高。敌人施放攻击后，使攻击目标陷入灼烧状态，回合开始时受到等同于生命上限12%的火属性持续伤害，持续3回合，该灼烧状态可叠加。",
+      "source": "wiki"
+    },
+    {
+      "name": "时间刺客",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点会出现时间刺客，它的攻击会削减7点倒计时。",
+      "source": "wiki"
+    },
+    {
+      "name": "忽快忽慢",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗开始时，速度增幅最高的两名我方角色降低40%速度增幅，最低的两名我方角色提高25%速度增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "坠入陷阱",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗开始时，我方前台有40%基础概率陷入禁锢、纠缠状态，使其行动延后20%，持续1回合。",
+      "source": "wiki"
+    },
+    {
+      "name": "紧急止血",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方目标进入战斗时受到20%生命上限的伤害，行动后回复15%生命上限的生命值，最多3次。",
+      "source": "wiki"
+    },
+    {
+      "name": "成长的烦恼",
+      "category": "mechanic",
+      "params": {},
+      "description": "在你达到8级后，每次购买经验会损失1金币。",
+      "source": "wiki"
+    },
+    {
+      "name": "变宝为废",
+      "category": "mechanic",
+      "params": {},
+      "description": "每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋。",
+      "source": "wiki"
+    },
+    {
+      "name": "开局不利",
+      "category": "mechanic",
+      "params": {},
+      "description": "游戏开始时，小队生命值减少20点。",
+      "source": "wiki"
+    },
+    {
+      "name": "区别对待",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队1/2/3星及以上队员，造成等同于80%/90%/105%原伤害的伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "库藏生锈",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 3
+      },
+      "description": "备战席的物品栏中每有一件装备没有被穿戴，敌方造成的伤害提高3%，受到的伤害降低4%，最多计入10件。",
+      "source": "wiki"
+    },
+    {
+      "name": "过热保护",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方前台角色连续行动后，有24%概率陷入冻结状态。",
+      "source": "wiki"
+    },
+    {
+      "name": "破而后立",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 40
+      },
+      "description": "敌方目标被击破后，行动提前20%，造成的伤害提高40%。",
+      "source": "wiki"
+    },
+    {
+      "name": "追忆时耗",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方召唤忆灵时，削减5点倒计时。",
+      "source": "wiki"
+    },
+    {
+      "name": "笑面可惩",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方目标攻击后，减少10笑点。",
+      "source": "wiki"
+    },
+    {
+      "name": "重复熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方全体每共计行动7次后，使我方全体熄火，下次攻击只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    {
+      "name": "兵临城下",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 10
+      },
+      "description": "敌方目标回合开始时，使敌方全体造成的伤害提高10%，上限10层。",
+      "source": "wiki"
+    },
+    {
+      "name": "小队生命刺客",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点会出现小队生命刺客，它的攻击会削减2点小队生命值。",
+      "source": "wiki"
+    },
+    {
+      "name": "恶意狂化",
+      "category": "mechanic",
+      "params": {},
+      "description": "每个位面额外使一个节点变为狂化节点，狂化敌人的生命/速度/造成的伤害额外提高20%/20%/20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "霸占舞台",
+      "category": "mechanic",
+      "params": {},
+      "description": "【主角光环】持有者造成105%原伤害，其他角色造成80%原伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "融资危机",
+      "category": "mechanic",
+      "params": {},
+      "description": "刷新商店的基础价格变为3金币，刷新30次或达到9级后恢复为2金币。",
+      "source": "wiki"
+    },
+    {
+      "name": "供不应求",
+      "category": "mechanic",
+      "params": {},
+      "description": "商店中有10%概率出现【卖掉了】，【卖掉了】将占用一个商店栏位。",
+      "source": "wiki"
+    },
+    {
+      "name": "吸星魔王",
+      "category": "mechanic",
+      "params": {
+        "speed_pct": 30,
+        "dmg_pct": 30
+      },
+      "description": "禁用该词缀左侧的所有词缀，每禁用一个，使首领节点敌人生命提高30%，速度提高30%，造成的伤害提高30%。",
+      "source": "wiki"
+    }
+  ],
+  "by_name": {
+    "首领强化": {
+      "name": "首领强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "首领敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    "随从强化": {
+      "name": "随从强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 30,
+        "hp_pct": 20
+      },
+      "description": "普通和精英敌人获得强化，速度提高30%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    "第一位面强化": {
+      "name": "第一位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 20,
+        "hp_pct": 20
+      },
+      "description": "第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    "第二位面强化": {
+      "name": "第二位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 40,
+        "hp_pct": 25
+      },
+      "description": "第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。",
+      "source": "wiki"
+    },
+    "第三位面强化": {
+      "name": "第三位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    "侵蚀•随从强化": {
+      "name": "侵蚀•随从强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "普通和精英敌人有概率被贪饕侵蚀。普通和精英敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    "侵蚀•第一位面强化": {
+      "name": "侵蚀•第一位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 20,
+        "hp_pct": 20
+      },
+      "description": "第一位面中的敌人有概率被贪饕侵蚀。第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    "侵蚀•第二位面强化": {
+      "name": "侵蚀•第二位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 40,
+        "hp_pct": 25
+      },
+      "description": "第二位面中的敌人有概率被贪饕侵蚀。第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。",
+      "source": "wiki"
+    },
+    "侵蚀•第三位面强化": {
+      "name": "侵蚀•第三位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "第三位面中的敌人有概率被贪饕侵蚀。第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    "沉重脚步": {
+      "name": "沉重脚步",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人攻击我方队员后，使受到攻击的我方队员行动延后8%。",
+      "source": "wiki"
+    },
+    "额外打击": {
+      "name": "额外打击",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方队员每有1个空缺装备栏，受到敌人攻击后，额外受到本次攻击伤害8%的真实伤害。",
+      "source": "wiki"
+    },
+    "复仇心切": {
+      "name": "复仇心切",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 8
+      },
+      "description": "非首领敌人被消灭时，使在场的其他敌方目标造成的伤害提高8%，持续1回合，可叠加。",
+      "source": "wiki"
+    },
+    "一鼓作气": {
+      "name": "一鼓作气",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人首次行动后，行动提前100%。",
+      "source": "wiki"
+    },
+    "霸凌弱者": {
+      "name": "霸凌弱者",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 20
+      },
+      "description": "敌人对1星的我方队员造成的伤害提高20%。",
+      "source": "wiki"
+    },
+    "前台熄火": {
+      "name": "前台熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方前台造成伤害时只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    "后台熄火": {
+      "name": "后台熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方后台造成伤害时只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    "软弱无力": {
+      "name": "软弱无力",
+      "category": "mechanic",
+      "params": {},
+      "description": "没有穿戴3件装备的角色及其忆灵，造成的伤害为原伤害的80%。",
+      "source": "wiki"
+    },
+    "榜样激励": {
+      "name": "榜样激励",
+      "category": "mechanic",
+      "params": {},
+      "description": "伤害统计排名第一的队员造成的伤害为原伤害的75%，其他队员造成的伤害为原伤害的110%。",
+      "source": "wiki"
+    },
+    "决战在即": {
+      "name": "决战在即",
+      "category": "mechanic",
+      "params": {},
+      "description": "首领节点的倒计时减少30，但遭遇节点的倒计时增加20。",
+      "source": "wiki"
+    },
+    "战个痛快": {
+      "name": "战个痛快",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点的倒计时减少30，但首领节点的倒计时增加20。",
+      "source": "wiki"
+    },
+    "冷冻冬眠": {
+      "name": "冷冻冬眠",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队受到致命攻击时，若未陷入无法战斗状态，则会陷入冻结状态，持续2回合。",
+      "source": "wiki"
+    },
+    "免死金牌": {
+      "name": "免死金牌",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到攻击期间，若生命值百分比小于1%，使当前生命值变为生命上限的10%，并在本次攻击内不会降低至该值以下，每名敌人只能触发1次该效果。",
+      "source": "wiki"
+    },
+    "丢失幸运": {
+      "name": "丢失幸运",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队的幸运一击率降低25%。",
+      "source": "wiki"
+    },
+    "应激反应": {
+      "name": "应激反应",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人的生命值百分比降低至小于50%时，行动提前100%。",
+      "source": "wiki"
+    },
+    "忍无可忍": {
+      "name": "忍无可忍",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到7次攻击后，行动提前100%。",
+      "source": "wiki"
+    },
+    "正当防卫": {
+      "name": "正当防卫",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到我方前台攻击时，对施放攻击的我方目标造成等同于100%攻击力的伤害，该伤害无法消灭我方目标。",
+      "source": "wiki"
+    },
+    "能量逃逸": {
+      "name": "能量逃逸",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到攻击后，使攻击者能量降低4点，如果能量达到上限则不降低。",
+      "source": "wiki"
+    },
+    "重症难题": {
+      "name": "重症难题",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方前台受到攻击后，治疗强度和护盾强度降低50%，持续1回合。",
+      "source": "wiki"
+    },
+    "净化身心": {
+      "name": "净化身心",
+      "category": "mechanic",
+      "params": {},
+      "description": "当敌人生命值百分比首次小于50%时，解除所有负面效果并回复等同于生命上限10%的生命值，每解除1个负面效果，额外回复2%。",
+      "source": "wiki"
+    },
+    "同步行动": {
+      "name": "同步行动",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队获得行动提前效果时，随机使一名精英/首领敌人行动提前20%。",
+      "source": "wiki"
+    },
+    "永久创伤": {
+      "name": "永久创伤",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，最多降低生命上限的60%。",
+      "source": "wiki"
+    },
+    "灼热轰炸": {
+      "name": "灼热轰炸",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方前台在场的第一位角色受到攻击的概率大幅提高。敌人施放攻击后，使攻击目标陷入灼烧状态，回合开始时受到等同于生命上限12%的火属性持续伤害，持续3回合，该灼烧状态可叠加。",
+      "source": "wiki"
+    },
+    "时间刺客": {
+      "name": "时间刺客",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点会出现时间刺客，它的攻击会削减7点倒计时。",
+      "source": "wiki"
+    },
+    "忽快忽慢": {
+      "name": "忽快忽慢",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗开始时，速度增幅最高的两名我方角色降低40%速度增幅，最低的两名我方角色提高25%速度增幅。",
+      "source": "wiki"
+    },
+    "坠入陷阱": {
+      "name": "坠入陷阱",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗开始时，我方前台有40%基础概率陷入禁锢、纠缠状态，使其行动延后20%，持续1回合。",
+      "source": "wiki"
+    },
+    "紧急止血": {
+      "name": "紧急止血",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方目标进入战斗时受到20%生命上限的伤害，行动后回复15%生命上限的生命值，最多3次。",
+      "source": "wiki"
+    },
+    "成长的烦恼": {
+      "name": "成长的烦恼",
+      "category": "mechanic",
+      "params": {},
+      "description": "在你达到8级后，每次购买经验会损失1金币。",
+      "source": "wiki"
+    },
+    "变宝为废": {
+      "name": "变宝为废",
+      "category": "mechanic",
+      "params": {},
+      "description": "每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋。",
+      "source": "wiki"
+    },
+    "开局不利": {
+      "name": "开局不利",
+      "category": "mechanic",
+      "params": {},
+      "description": "游戏开始时，小队生命值减少20点。",
+      "source": "wiki"
+    },
+    "区别对待": {
+      "name": "区别对待",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队1/2/3星及以上队员，造成等同于80%/90%/105%原伤害的伤害。",
+      "source": "wiki"
+    },
+    "库藏生锈": {
+      "name": "库藏生锈",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 3
+      },
+      "description": "备战席的物品栏中每有一件装备没有被穿戴，敌方造成的伤害提高3%，受到的伤害降低4%，最多计入10件。",
+      "source": "wiki"
+    },
+    "过热保护": {
+      "name": "过热保护",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方前台角色连续行动后，有24%概率陷入冻结状态。",
+      "source": "wiki"
+    },
+    "破而后立": {
+      "name": "破而后立",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 40
+      },
+      "description": "敌方目标被击破后，行动提前20%，造成的伤害提高40%。",
+      "source": "wiki"
+    },
+    "追忆时耗": {
+      "name": "追忆时耗",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方召唤忆灵时，削减5点倒计时。",
+      "source": "wiki"
+    },
+    "笑面可惩": {
+      "name": "笑面可惩",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方目标攻击后，减少10笑点。",
+      "source": "wiki"
+    },
+    "重复熄火": {
+      "name": "重复熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方全体每共计行动7次后，使我方全体熄火，下次攻击只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    "兵临城下": {
+      "name": "兵临城下",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 10
+      },
+      "description": "敌方目标回合开始时，使敌方全体造成的伤害提高10%，上限10层。",
+      "source": "wiki"
+    },
+    "小队生命刺客": {
+      "name": "小队生命刺客",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点会出现小队生命刺客，它的攻击会削减2点小队生命值。",
+      "source": "wiki"
+    },
+    "恶意狂化": {
+      "name": "恶意狂化",
+      "category": "mechanic",
+      "params": {},
+      "description": "每个位面额外使一个节点变为狂化节点，狂化敌人的生命/速度/造成的伤害额外提高20%/20%/20%。",
+      "source": "wiki"
+    },
+    "霸占舞台": {
+      "name": "霸占舞台",
+      "category": "mechanic",
+      "params": {},
+      "description": "【主角光环】持有者造成105%原伤害，其他角色造成80%原伤害。",
+      "source": "wiki"
+    },
+    "融资危机": {
+      "name": "融资危机",
+      "category": "mechanic",
+      "params": {},
+      "description": "刷新商店的基础价格变为3金币，刷新30次或达到9级后恢复为2金币。",
+      "source": "wiki"
+    },
+    "供不应求": {
+      "name": "供不应求",
+      "category": "mechanic",
+      "params": {},
+      "description": "商店中有10%概率出现【卖掉了】，【卖掉了】将占用一个商店栏位。",
+      "source": "wiki"
+    },
+    "吸星魔王": {
+      "name": "吸星魔王",
+      "category": "mechanic",
+      "params": {
+        "speed_pct": 30,
+        "dmg_pct": 30
+      },
+      "description": "禁用该词缀左侧的所有词缀，每禁用一个，使首领节点敌人生命提高30%，速度提高30%，造成的伤害提高30%。",
+      "source": "wiki"
+    }
+  }
+}

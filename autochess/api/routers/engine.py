@@ -28,12 +28,9 @@ def get_state(request: Request):
 def get_lineup_model_status(request: Request):
     """返回当前统一阵容推理模型（ONNX + 官方三阶段攻略库）的实时状态、验证指标与激活攻略摘要。"""
     ctx = request.app.state.ctx
-    runner = getattr(ctx.engine_service, "_runner", None)
-    pe = getattr(runner, "policy_engine", None) if runner is not None else None
-    if pe is None:
-        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
-
-        pe = CurrencyWarPolicyEngine()
+    # 运行时复用 Runner 的 policy_engine；空闲态复用服务级缓存单例，
+    # 绝不在每次 5 秒轮询时重复 new CurrencyWarPolicyEngine()（ONNX 会话内存泄漏根因）。
+    pe = ctx.engine_service.get_readonly_policy_engine()
     scorer = getattr(pe, "lineup_model_scorer", None)
     available = bool(scorer is not None and getattr(scorer, "is_available", False))
     meta = dict(getattr(scorer, "_meta", None) or {}) if scorer is not None else {}

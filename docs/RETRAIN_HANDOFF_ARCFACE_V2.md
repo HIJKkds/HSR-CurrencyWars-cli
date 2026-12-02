@@ -1,6 +1,6 @@
 # ArcFace v2 重训、64×64 空槽头与 Open-Set 实机校准交接手册
 
-> **对应审计项**：[`PROJECT_FULL_AUDIT_AND_RUST_ROADMAP_20261129.md`](<A:/StarRailAutoChess/docs/PROJECT_FULL_AUDIT_AND_RUST_ROADMAP_20261129.md>) **P0-2**（BUG-METRIC-01 + BUG-METRIC-02 + §3.2）  
+> **对应模块**：`YOLO/deep_metric/` ArcFace 槽位分类生产链路（P0-2：度量引擎与校准）  
 > **生产权重保护**：当前线上 `YOLO/deep_metric/models/arcface_slot_classifier.onnx`（v1 179 类）保持原样未修改；全部重训、校准产物默认写入候选目录 `YOLO/deep_metric/runs/arcface_v2_candidate/`，仅在验收通过并显式执行 `--promote-to-prod` / `--promote-only` 时才会备份并原子替换生产模型。
 
 ---

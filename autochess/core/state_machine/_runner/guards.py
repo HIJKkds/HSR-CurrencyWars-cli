@@ -19,6 +19,66 @@ from core.state_machine.subtasks import click_target
 
 logger = logging.getLogger("CurrencyWarRunner.Guards")
 
+# UNKNOWN 超时快照参数
+UNKNOWN_TIMEOUT_S = 12.0
+UNKNOWN_SNAPSHOT_INTERVAL_S = 30.0
+# 正常自动战斗期：画面会长时间无交互 UI（属预期），大幅拉长静默窗且绝不落盘截图
+COMBAT_UNKNOWN_GRACE_S = 240.0
+# captures/bad_cases/ 文件滚动上限（防止 4.5MB PNG 撑爆硬盘）
+BAD_CASE_MAX_FILES = 30
+BAD_CASE_FILE_SUFFIXES = (".png", ".jpg", ".jpeg", ".json")
+
+
+def _bad_case_dir() -> Path:
+    from core.infra.config import get_project_root
+
+    return Path(get_project_root()) / "captures" / "bad_cases"
+
+
+def prune_bad_case_captures(bad_dir: Optional[Path] = None, max_files: int = BAD_CASE_MAX_FILES) -> int:
+    """按修改时间滚动清理 captures/bad_cases/，仅保留最新 max_files 个文件。"""
+    try:
+        target = Path(bad_dir) if bad_dir is not None else _bad_case_dir()
+        if not target.is_dir():
+            return 0
+        limit = max(1, int(max_files))
+        files = [
+            p for p in target.iterdir()
+            if p.is_file() and p.suffix.lower() in BAD_CASE_FILE_SUFFIXES
+        ]
+        if len(files) <= limit:
+            return 0
+        files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        removed = 0
+        for stale in files[limit:]:
+            try:
+                stale.unlink()
+                removed += 1
+            except OSError:
+                continue
+        if removed:
+            logger.info("bad_cases 滚动清理：保留最新 %d 个，删除 %d 个旧文件", limit, removed)
+        return removed
+    except Exception as exc:
+        logger.debug("滚动清理 bad_cases 失败: %s", exc)
+        return 0
+
+
+def combat_window_active(runner: Any, now: Optional[float] = None) -> bool:
+    """当前是否仍处于正常自动战斗静默窗（最近一次出战/自动战斗证据在宽限期内）。"""
+    ts_now = float(now if now is not None else time.monotonic())
+    candidates = [float(getattr(runner, "_last_combat_activity_ts", 0.0) or 0.0)]
+    ledger = getattr(runner, "board_ledger", None)
+    if ledger is not None:
+        candidates.append(float(getattr(ledger, "last_combat_started_ts", 0.0) or 0.0))
+    latest = max(candidates)
+    if latest <= 0.0:
+        return False
+    grace = float(getattr(runner, "combat_unknown_grace_s", COMBAT_UNKNOWN_GRACE_S) or COMBAT_UNKNOWN_GRACE_S)
+    if grace <= 0.0:
+        return False
+    return (ts_now - latest) <= grace
+
 
 class RunnerGuardMonitor:
     """运行器安全守护监视器：自动战斗按 V 防抖、UNKNOWN 12s 截图、16x MAD 视觉过渡锁与热键联动。"""
@@ -29,6 +89,8 @@ class RunnerGuardMonitor:
         dets = getattr(ctx, "detections", []) or []
         if any(d.get("class_name") == "btn_auto_battle" for d in dets):
             now = time.monotonic()
+            # 记录自动战斗证据时间戳：UNKNOWN 超时守卫据此区分正常战斗期与真正卡死
+            runner._last_combat_activity_ts = now
             last_v = float(getattr(runner, "_last_auto_v_ts", 0.0) or 0.0)
             if now - last_v >= 1.5:
                 runner._last_auto_v_ts = now
@@ -43,32 +105,44 @@ class RunnerGuardMonitor:
 
     @staticmethod
     def check_unknown_timeout_snapshot(runner: Any, frame: Any, current_state_val: str) -> None:
-        """连续处于 UNKNOWN 超过 12 秒时绝不乱点，仅记录告警日志并低频保存 1 张现场截图方便排查。"""
+        """连续 UNKNOWN 超时观察：正常自动战斗期静默（绝不落盘），真正卡死才低频保存 1 张现场截图。"""
         now = time.monotonic()
         if current_state_val != "unknown":
             runner._unknown_since_ts = None
             return
+
+        # 正常自动战斗期：长时间无交互 UI 属预期，重置计时并仅在极低频日志提示，绝不保存截图
+        if combat_window_active(runner, now):
+            runner._unknown_since_ts = now
+            last_combat_log = float(getattr(runner, "_last_combat_unknown_log_ts", 0.0) or 0.0)
+            if (now - last_combat_log) >= 60.0:
+                runner._last_combat_unknown_log_ts = now
+                logger.info("自动战斗进行中：画面暂无交互 UI 属正常，已暂停 UNKNOWN 超时截图落盘")
+            return
+
         if getattr(runner, "_unknown_since_ts", None) is None:
             runner._unknown_since_ts = now
             return
         elapsed = now - float(runner._unknown_since_ts)
         last_snap = float(getattr(runner, "_last_unknown_snap_ts", 0.0) or 0.0)
-        if elapsed >= 12.0 and (now - last_snap) >= 30.0:
+        if elapsed >= UNKNOWN_TIMEOUT_S and (now - last_snap) >= UNKNOWN_SNAPSHOT_INTERVAL_S:
             runner._last_unknown_snap_ts = now
             runner.log(f"[告警] 已连续 {elapsed:.1f}s 处于 UNKNOWN（不执行盲点），正在保存现场排查截图...")
             if frame is not None and getattr(frame, "size", 0) > 0:
                 try:
                     import datetime as _dt
                     import cv2
-                    from core.infra.config import get_project_root
 
-                    bad_dir = Path(get_project_root()) / "captures" / "bad_cases"
+                    bad_dir = _bad_case_dir()
                     bad_dir.mkdir(parents=True, exist_ok=True)
                     ts = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
                     out_p = bad_dir / f"unknown_timeout_{ts}.png"
                     ok, buf = cv2.imencode(".png", frame)
                     if ok:
                         buf.tofile(str(out_p))
+                    prune_bad_case_captures(
+                        bad_dir, int(getattr(runner, "bad_case_max_files", BAD_CASE_MAX_FILES))
+                    )
                 except Exception as exc:
                     logger.debug("保存 UNKNOWN 超时截图失败: %s", exc)
 
@@ -191,9 +265,8 @@ class RunnerGuardMonitor:
             import datetime as _dt
             import json
             import cv2
-            from core.infra.config import get_project_root
 
-            bad_dir = Path(get_project_root()) / "captures" / "bad_cases"
+            bad_dir = _bad_case_dir()
             bad_dir.mkdir(parents=True, exist_ok=True)
             ts = _dt.datetime.now().strftime("%Y%m%d_%H%M%S")
             ok, buf = cv2.imencode(".png", frame)
@@ -210,6 +283,9 @@ class RunnerGuardMonitor:
                 json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
             )
             runner._last_unstuck_diag_ts = now
+            prune_bad_case_captures(
+                bad_dir, int(getattr(runner, "bad_case_max_files", BAD_CASE_MAX_FILES))
+            )
         except Exception as exc:
             logger.debug("保存 L4 脱困诊断快照失败: %s", exc)
 
@@ -381,4 +457,10 @@ class RunnerGuardMonitor:
             hotkey_mgr.register_callback(snap_id, on_snapshot, foreground_only=fg_only)
 
 
-__all__ = ["RunnerGuardMonitor"]
+__all__ = [
+    "RunnerGuardMonitor",
+    "prune_bad_case_captures",
+    "combat_window_active",
+    "BAD_CASE_MAX_FILES",
+    "COMBAT_UNKNOWN_GRACE_S",
+]

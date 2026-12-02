@@ -8,6 +8,7 @@ core/state_machine/nodes/three_card_selector.py - 投资环境/投资策略三�
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
@@ -30,6 +31,37 @@ from core.state_machine.subtasks.ocr_guards import extract_detection_ocr_text
 
 logger = logging.getLogger("StateNodes.ThreeCardSelector")
 
+# 确认后淡出冷却：策略/环境确认点击后 ~2s 内拦截同状态免费刷新/重入点击，
+# 防止弹窗淡出动画帧被误判为「仍需刷新」而白嫖一次刷新。
+DEFAULT_CONFIRM_COOLDOWN_S = 2.0
+
+
+def _confirm_cooldown_s() -> float:
+    value = getattr(GLOBAL_SETTINGS.strategy, "confirm_cooldown_s", DEFAULT_CONFIRM_COOLDOWN_S)
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return DEFAULT_CONFIRM_COOLDOWN_S
+
+
+def _mark_three_card_confirm(refresh_state: Dict[str, Any], mode: str, ts: Optional[float] = None) -> None:
+    """记录一次确认点击（策略/环境），启动淡出冷却窗口。"""
+    if not isinstance(refresh_state, dict):
+        return
+    refresh_state["last_confirm_ts"] = float(ts if ts is not None else time.monotonic())
+    refresh_state["last_confirm_mode"] = str(mode or "")
+
+
+def _confirm_cooldown_remaining(refresh_state: Dict[str, Any], ts: Optional[float] = None) -> float:
+    """返回确认后淡出冷却剩余秒数（<=0 表示冷却结束）。"""
+    if not isinstance(refresh_state, dict):
+        return 0.0
+    last_ts = float(refresh_state.get("last_confirm_ts", 0.0) or 0.0)
+    if last_ts <= 0.0:
+        return 0.0
+    now = float(ts if ts is not None else time.monotonic())
+    return max(0.0, _confirm_cooldown_s() - (now - last_ts))
+
 
 class ThreeCardRefreshTracker(dict):
     """三选一跨帧刷新状态封装器（支持实例级隔离并兼容字典接口）"""
@@ -47,6 +79,8 @@ class ThreeCardRefreshTracker(dict):
             "in_strat_flow": False,
             "last_clicked_card_center": None,
             "last_clicked_card_ts": 0.0,
+            "last_confirm_ts": 0.0,
+            "last_confirm_mode": "",
         })
 
 
@@ -88,6 +122,8 @@ def _reset_three_card_refresh_state(target: Any = None) -> None:
         tracker["in_strat_flow"] = False
         tracker["last_clicked_card_center"] = None
         tracker["last_clicked_card_ts"] = 0.0
+        tracker["last_confirm_ts"] = 0.0
+        tracker["last_confirm_mode"] = ""
 
 
 def _get_card_ocr_text(card: Dict[str, Any], ctx: PerceptionContext) -> str:
@@ -306,6 +342,23 @@ def _execute_three_card_select(
     prefer_mode: str = "auto",
 ) -> ActionResult:
     """投资环境与投资策略统一双池 OCR 分流决策引擎（基于 RefreshQuotaThenPickFlow + PickTopKAndConfirmFlow）。"""
+    refresh_state = _get_refresh_state(node)
+
+    # 确认后淡出冷却：确认点击后的 ~2s 内绝不重复刷新/重入点击（防止动画帧误点免费刷新）
+    cooldown_remaining = _confirm_cooldown_remaining(refresh_state)
+    if cooldown_remaining > 0.0:
+        mode = str(refresh_state.get("last_confirm_mode") or "").strip()
+        if not mode:
+            mode = "env" if prefer_mode == "env" else "strategy"
+        logger.debug(
+            "%s 确认后淡出冷却中（剩余 %.2fs），拦截免费刷新/重入点击", mode, cooldown_remaining
+        )
+        return ActionResult(
+            success=True,
+            action_type=f"{mode}_confirm_cooldown",
+            message=f"{mode} 确认后淡出冷却中（剩余 {cooldown_remaining:.1f}s），拦截免费刷新与重入点击",
+        )
+
     dets = getattr(ctx, "detections", []) or []
     cap_w, cap_h = get_ctx_resolution(ctx)
     eff_w = float(cap_w or 1920)
@@ -461,7 +514,6 @@ def _execute_three_card_select(
             "conf": strat_conf,
         })
 
-    refresh_state = _get_refresh_state(node)
     min_conf = GLOBAL_SETTINGS.strategy.dual_pool_min_conf
     if len(refresh_btns) >= 2 or refresh_state.get("in_strat_flow"):
         is_strategy_mode = True
@@ -479,7 +531,7 @@ def _execute_three_card_select(
     )
 
     if is_strategy_mode:
-        return _run_strategy_flow(
+        strat_res = _run_strategy_flow(
             ctx,
             executor,
             cards,
@@ -489,7 +541,10 @@ def _execute_three_card_select(
             refresh_state,
             has_real_frame,
         )
-    return _run_env_flow(
+        if strat_res.action_type == "strategy_selected" and confirm_btn is not None:
+            _mark_three_card_confirm(refresh_state, "strategy")
+        return strat_res
+    env_res = _run_env_flow(
         ctx,
         executor,
         cards,
@@ -499,6 +554,9 @@ def _execute_three_card_select(
         refresh_state,
         has_real_frame,
     )
+    if env_res.action_type == "env_selected" and confirm_btn is not None:
+        _mark_three_card_confirm(refresh_state, "env")
+    return env_res
 
 
 def _run_strategy_flow(
@@ -761,4 +819,6 @@ __all__ = [
     "_get_dual_matchers",
     "_get_refresh_button_col",
     "_execute_three_card_select",
+    "_mark_three_card_confirm",
+    "_confirm_cooldown_remaining",
 ]

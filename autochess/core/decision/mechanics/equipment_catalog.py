@@ -70,6 +70,18 @@ def _get_item_classification_cfg() -> Dict[str, Any]:
     return {}
 
 
+def _wearable_override_items() -> FrozenSet[str]:
+    """season_rules.yaml item_classification.wearable_overrides：
+
+    黄金大饭店菜品等「装备栏内可穿戴、但图鉴归类为消耗品」的物品必须显式声明为可穿戴装备，
+    否则会被错误地按消耗品/功能道具分流，导致反复拖拽无法识别或永不穿戴。
+    """
+    raw = _get_item_classification_cfg().get("wearable_overrides")
+    if not isinstance(raw, (list, tuple, set)):
+        return frozenset()
+    return frozenset(str(x).strip() for x in raw if str(x).strip())
+
+
 def _match_classified_table(
     item_name: str,
     table: Any,
@@ -162,6 +174,9 @@ def is_consumable_item(item_name: str) -> bool:
         return False
     if is_functional_item(item_name) or is_clickable_special_item(item_name):
         return False
+    # 显式可穿戴覆盖（黄金大饭店菜品等）优先于消耗品判定
+    if matches_item_set(item_name, _wearable_override_items()):
+        return False
     if matches_item_set(item_name, getattr(GLOBAL_SETTINGS.equipment, "consumable_items", frozenset())):
         return True
     return get_consumable_constraints(item_name) is not None
@@ -184,6 +199,9 @@ def is_wearable_equipment(item_name: str) -> bool:
     """Return True if a non-empty slot_item is true wearable equipment (excludes tools, boxes, and consumables)."""
     if not item_name or _is_empty_label(item_name):
         return False
+    # 显式可穿戴覆盖优先：菜品等图鉴归类为消耗品但实际占用装备栏
+    if matches_item_set(item_name, _wearable_override_items()):
+        return True
     return not (
         is_functional_item(item_name)
         or is_clickable_special_item(item_name)

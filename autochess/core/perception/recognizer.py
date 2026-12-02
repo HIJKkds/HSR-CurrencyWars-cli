@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+import weakref
 
 import numpy as np
 
@@ -60,6 +61,111 @@ from core.settings import GLOBAL_SETTINGS
 logger = logging.getLogger("LiveGameRecognizer")
 
 
+class _LazyMetricGalleryView:
+    """延迟加载期间对外暴露的最小素材库视图。
+
+    slot_metric_matcher.run_metric_stage 每帧都会读取 metric_engine.gallery.categories
+    推断角色卡类别：此处直接返回空元组，避免为了读一个分类列表而把 DINOv2 拉进 CUDA。
+    一旦真正需要素材库（其他成员访问），才触发懒加载并透明转发。
+    """
+
+    __slots__ = ("_proxy",)
+
+    def __init__(self, proxy: "_LazyMetricEngineProxy") -> None:
+        self._proxy = proxy
+
+    @property
+    def categories(self) -> Tuple[str, ...]:
+        return ()
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return getattr(self._proxy._ensure_engine().gallery, name)
+
+
+class _LazyMetricEngineProxy:
+    """metric_engine 透明延迟代理：首次真正调用引擎方法时才构建 DeepMetricEngine。
+
+    设计目标（100% 向后兼容）：
+    - 对 is not None / bool() / isinstance(..., object) 等检查保持「已存在」语义；
+    - 读取 gallery 返回轻量占位视图，绝不触发 CUDA 初始化；
+    - 读取任意真实方法/属性（query_batch / configure / switch_device / _forward_batch …）时
+      才通过宿主识别器的 _ensure_metric_engine() 按需初始化并转发；
+    - _lazy_release() 只断开引用，释放流程绝不反向触发加载。
+    """
+
+    __slots__ = ("_owner_ref", "_gallery_view")
+
+    def __init__(self, owner: "LiveGameRecognizer") -> None:
+        self._owner_ref: Optional["weakref.ReferenceType[LiveGameRecognizer]"] = weakref.ref(owner)
+        self._gallery_view = _LazyMetricGalleryView(self)
+
+    # ---- 内部 ----
+    def _owner(self) -> "LiveGameRecognizer":
+        owner = self._owner_ref() if self._owner_ref is not None else None
+        if owner is None:
+            raise RuntimeError("延迟度量引擎的宿主识别器已被回收")
+        return owner
+
+    def _ensure_engine(self) -> Any:
+        engine = self._owner()._ensure_metric_engine()
+        if engine is None:
+            raise RuntimeError("DeepMetricEngine 当前不可用（素材库或依赖缺失）")
+        return engine
+
+    def _lazy_release(self) -> None:
+        """释放流程专用：仅断开引用，不初始化引擎。"""
+        self._owner_ref = None
+        self._gallery_view = None
+
+    def _lazy_is_deferred(self) -> bool:
+        return True
+
+    # ---- 对外透明代理 ----
+    @property
+    def gallery(self) -> _LazyMetricGalleryView:
+        return self._gallery_view
+
+    @staticmethod
+    def _unavailable_attr(name: str) -> Any:
+        """懒加载失败后的安全替身：query_batch 返回空候选，其余方法静默 no-op。"""
+        if name == "query_batch":
+            def _empty_query(crops: Any = None, *args: Any, **kwargs: Any) -> Any:
+                try:
+                    count = len(crops) if crops is not None else 0
+                except TypeError:
+                    count = 0
+                return [[] for _ in range(max(0, count))]
+
+            return _empty_query
+        if name in ("query", "query_batch_single"):
+            return lambda *args, **kwargs: []
+
+        def _noop(*args: Any, **kwargs: Any) -> None:
+            return None
+
+        return _noop
+
+    def __getattr__(self, name: str) -> Any:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        engine = self._owner()._ensure_metric_engine()
+        if engine is None:
+            return self._unavailable_attr(name)
+        return getattr(engine, name)
+
+    def __bool__(self) -> bool:
+        return True
+
+    def __repr__(self) -> str:
+        pending = self._owner_ref is not None
+        return f"<LazyMetricEngineProxy {'pending' if pending else 'released'}>"
+
+
 class LiveGameRecognizer:
     """视觉感知层门面：YOLO 目标定位 + DeepMetric 批量特征检索 + 局部/按需 OCR"""
 
@@ -82,6 +188,7 @@ class LiveGameRecognizer:
         cpu_threads: Optional[int] = None,
         prefer_onnx: Optional[bool] = None,
         yolo_imgsz: Optional[int] = None,
+        lazy_metric: Optional[bool] = None,
     ) -> None:
         self.yolo_weights = Path(yolo_weights or get_yolo_weights())
         self.gallery_dir = Path(gallery_dir or get_gallery_dir())
@@ -153,6 +260,11 @@ class LiveGameRecognizer:
 
         self.yolo_model: Any = None
         self._yolo_loaded_from_weights: bool = False
+        # metric_engine 懒加载：ArcFace 可用时默认推迟 DINOv2/DeepMetric 初始化，杜绝常驻 CUDA 显存；
+        # 显式 lazy_metric=False 时保持旧行为（构造即加载），兼容旧的测试与专家调试用法。
+        self._lazy_metric_default: bool = True if lazy_metric is None else bool(lazy_metric)
+        self._metric_engine_deferred: bool = False
+        self._metric_engine_init_failed: bool = False
         self.metric_engine: Any = None
         self.ocr_engine: Any = None
         self.capturer: Any = None
@@ -209,7 +321,111 @@ class LiveGameRecognizer:
         YoloRuntime.init_model(self)
 
     def _init_metric_engine(self) -> None:
-        SlotMetricMatcher.init_metric_engine(self)
+        """度量引擎初始化：ArcFace ONNX 可用时默认懒加载 DINOv2/DeepMetric（按需回退才占显存）。"""
+        self._metric_engine_deferred = False
+        self._metric_engine_init_failed = False
+        self.metric_engine = None
+        if not bool(getattr(self, "enable_metric", True)):
+            return
+        try:
+            SlotMetricMatcher._init_arcface_classifier(self)
+        except Exception as exc:
+            logger.warning("ArcFace ONNX 分类器初始化异常: %s", exc)
+            self.arcface_classifier = None
+        if self._should_defer_metric_engine():
+            self._defer_metric_engine()
+            return
+        # ArcFace 不可用（或显式禁用懒加载）：保持旧行为，立即构建 DeepMetricEngine 兜底
+        prev_arcface = self.__dict__.get("arcface_classifier", None)
+        prev_use_arcface = getattr(self, "use_arcface", True)
+        self.use_arcface = False  # ArcFace 结果已确定，避免 init_metric_engine 内重复构建
+        try:
+            SlotMetricMatcher.init_metric_engine(self)
+        finally:
+            self.use_arcface = prev_use_arcface
+            if prev_arcface is not None:
+                self.arcface_classifier = prev_arcface
+
+    def _should_defer_metric_engine(self) -> bool:
+        """ArcFace 闭集分类器已接管绝大多数识别时，DINOv2 不再需要常驻显存。"""
+        if not bool(getattr(self, "_lazy_metric_default", True)):
+            return False
+        if not bool(getattr(self, "enable_metric", True)):
+            return False
+        return getattr(self, "arcface_classifier", None) is not None
+
+    def _defer_metric_engine(self) -> None:
+        """以透明代理占位，首次真正回退识别时才构建 DeepMetricEngine。"""
+        lock = self._get_cache_lock()
+        with lock:
+            self._metric_engine_deferred = True
+            self._metric_engine_init_failed = False
+            self.metric_engine = _LazyMetricEngineProxy(self)
+            dm_cfg = getattr(GLOBAL_SETTINGS, "deep_metric", None)
+            # 预先写入配置签名，避免首帧 sync_metric_config 通过 hasattr(proxy, "configure") 提前触发加载
+            self._last_metric_cfg_sig = (
+                bool(getattr(dm_cfg, "gemm_accel", True)),
+                float(getattr(dm_cfg, "cluster_sim_threshold", 0.8)),
+                int(getattr(dm_cfg, "min_cluster_samples", 3)),
+                bool(getattr(dm_cfg, "fuse_color_score", True)),
+                float(getattr(dm_cfg, "color_score_weight", 0.25)),
+            )
+        logger.info(
+            "DeepMetricEngine 已启用懒加载：ArcFace 命中时不再常驻 DINOv2 CUDA 显存，首次回退识别时按需初始化"
+        )
+
+    def _peek_metric_engine(self) -> Any:
+        """返回已真实实例化的 metric_engine（绝不触发懒加载）；未加载时返回 None。"""
+        engine = self.__dict__.get("metric_engine", None)
+        if isinstance(engine, _LazyMetricEngineProxy):
+            return None
+        return engine
+
+    def _ensure_metric_engine(self) -> Any:
+        """按需构建真正的 DeepMetricEngine（幂等、线程安全、失败安全降级）。
+
+        构建失败时保持代理占位并记录失败标记，后续调用直接走空候选替身，
+        绝不向识别主链路抛异常（保证 ArcFace 主路径始终可用）。
+        """
+        lock = self._get_cache_lock()
+        with lock:
+            engine = self._peek_metric_engine()
+            if engine is not None:
+                return engine
+            if getattr(self, "_metric_engine_init_failed", False):
+                return None
+            if not bool(getattr(self, "enable_metric", True)):
+                self.metric_engine = None
+                self._metric_engine_deferred = False
+                return None
+            if getattr(self, "gallery_dir", None) is None:
+                self._metric_engine_init_failed = True
+                return None
+            prev_placeholder = self.__dict__.get("metric_engine", None)
+            prev_arcface = self.__dict__.get("arcface_classifier", None)
+            prev_use_arcface = getattr(self, "use_arcface", True)
+            self.metric_engine = None
+            if prev_arcface is not None:
+                self.use_arcface = False  # 复用已加载的 ArcFace，避免懒加载时重复构建闭集分类器
+            try:
+                SlotMetricMatcher.init_metric_engine(self)
+            except Exception as exc:
+                logger.warning("DeepMetricEngine 懒加载异常，已降级为仅 ArcFace 通道: %s", exc)
+            finally:
+                self.use_arcface = prev_use_arcface
+                if prev_arcface is not None:
+                    self.arcface_classifier = prev_arcface
+            engine = self._peek_metric_engine()
+            if engine is None:
+                # 保留代理占位，避免调用方二次访问 owner.metric_engine 拿到 None 而报 AttributeError
+                if prev_placeholder is not None:
+                    self.metric_engine = prev_placeholder
+                self._metric_engine_init_failed = True
+                logger.warning("DeepMetricEngine 不可用：回退检索将返回空候选，不影响 ArcFace 主识别路径")
+                return None
+            self._metric_engine_deferred = False
+            logger.info("DeepMetricEngine 首次回退识别需求已触发，按需初始化完成")
+            return engine
 
     def _sync_metric_config(self) -> None:
         SlotMetricMatcher.sync_metric_config(self)
@@ -296,7 +512,8 @@ class LiveGameRecognizer:
                     except Exception:
                         break
 
-        me = getattr(self, "metric_engine", None)
+        # 懒加载代理未实例化时不做零张量预热，避免无谓地把 DINOv2 拉进 CUDA 显存
+        me = self._peek_metric_engine()
         if me is not None and hasattr(me, "_forward_batch"):
             in_sz = getattr(me, "input_size", (224, 224)) or (224, 224)
             mw, mh = int(in_sz[0]), int(in_sz[1])

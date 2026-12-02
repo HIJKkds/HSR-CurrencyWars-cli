@@ -100,7 +100,7 @@
 4. **契约与回归门禁**：任何涉及核心逻辑、感知、插件或决策的改动，提交前必须保证：
    - `autochess/tests/contract` 100% 通过；
    - 相关 `autochess/tests/unit` 回归套件 0 失败；
-   - 修改 DSH 插件后必须运行 `node autochess/dsh_plugin/install_dsh_plugin.mjs` 同步至 `desktop` / `headless` / `web` 三个 profile 及 `~/.agents/skills/currency-wars-cli/SKILL.md`。
+   - 修改 DSH 插件后必须运行 `node cli_plugin/dsh/install_dsh_plugin.mjs` 同步至 `desktop` / `headless` / `web` 三个 profile 及 `~/.agents/skills/currency-wars-cli/SKILL.md`。
 
 ---
 
@@ -110,4 +110,4 @@
 - Git 规范、模型追踪与工作区切换：[GIT_AND_WORKSPACE_GUIDE.md](GIT_AND_WORKSPACE_GUIDE.md)
 - 决策与控制中枢说明：[../autochess/README.md](../autochess/README.md)
 - 视觉感知底座说明：[../YOLO/README.md](../YOLO/README.md)
-- 代码审计与复盘报告：[PROJECT_AUDIT_AND_CODE_REVIEW_20261128.md](PROJECT_AUDIT_AND_CODE_REVIEW_20261128.md)、[PLUGIN_PLAYTEST_GAPS_20261128.md](PLUGIN_PLAYTEST_GAPS_20261128.md)
+- 模型重训交接手册：[RETRAIN_HANDOFF_YOLO_V15.md](RETRAIN_HANDOFF_YOLO_V15.md)、[RETRAIN_HANDOFF_ARCFACE_V2.md](RETRAIN_HANDOFF_ARCFACE_V2.md)

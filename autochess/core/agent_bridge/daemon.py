@@ -79,6 +79,12 @@ def clear_daemon_state(expected_pid: Optional[int] = None) -> None:
         pass
 
 
+class _ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
+    """Windows 上关闭 SO_REUSEADDR 避免双进程同时绑定同一回环端口导致脑裂。"""
+
+    allow_reuse_address = sys.platform != "win32"
+
+
 class BridgeDaemonServer:
     """基于 stdlib ThreadingHTTPServer 的本地常驻视觉+操控服务端。"""
 
@@ -124,6 +130,10 @@ class BridgeDaemonServer:
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(body)
+                try:
+                    self.wfile.flush()
+                except Exception:
+                    pass
 
             def _read_json(self) -> Dict[str, Any]:
                 raw_len = int(self.headers.get("Content-Length") or "0")
@@ -174,6 +184,7 @@ class BridgeDaemonServer:
                             run_ocr=bool(body.get("run_ocr", True)),
                             save_annotated=body.get("save_annotated"),
                             with_hints=bool(body.get("with_hints", False)),
+                            compact=bool(body.get("compact", False)),
                         )
                         if isinstance(res, dict) and res.get("ok"):
                             server_ref.overlay_feed.update_hud(
@@ -193,6 +204,7 @@ class BridgeDaemonServer:
                             if k not in (
                                 "action", "action_type", "dry_run",
                                 "observe_after", "observe_delay_s",
+                                "observe_with_hints", "observe_compact",
                                 "thought", "thinking", "next_plan", "plan", "output",
                             )
                         }
@@ -215,6 +227,8 @@ class BridgeDaemonServer:
                             dry_run=body.get("dry_run"),
                             observe_after=bool(body.get("observe_after", False)),
                             observe_delay_s=float(body.get("observe_delay_s", 0.25)),
+                            observe_with_hints=bool(body.get("observe_with_hints", False)),
+                            observe_compact=bool(body.get("observe_compact", False)),
                         )
                         if isinstance(res, dict):
                             summary_msg = str(res.get("message") or act).strip()
@@ -271,6 +285,9 @@ class BridgeDaemonServer:
                             dry_run=body.get("dry_run"),
                             require_foreground=body.get("require_foreground"),
                             click_mode=body.get("click_mode"),
+                            capture_mode=body.get("capture_mode"),
+                            capture_fps=body.get("capture_fps"),
+                            capture_min_interval_s=body.get("capture_min_interval_s"),
                         )
                         self._send_json(200, res)
                         return
@@ -278,7 +295,12 @@ class BridgeDaemonServer:
                     if path == "/shutdown":
                         self._send_json(200, {"ok": True, "message": "daemon shutting down"})
                         server_ref._shutdown_requested.set()
-                        threading.Thread(target=server_ref.stop, daemon=True).start()
+
+                        def _deferred_stop() -> None:
+                            time.sleep(0.05)
+                            server_ref.stop()
+
+                        threading.Thread(target=_deferred_stop, daemon=True).start()
                         return
 
                     self._send_json(404, {"ok": False, "error": f"Unknown endpoint: {self.path}"})
@@ -290,7 +312,7 @@ class BridgeDaemonServer:
     def start(self, *, blocking: bool = False) -> Tuple[str, int]:
         if self._httpd is not None:
             return self.host, self.bound_port
-        self._httpd = ThreadingHTTPServer((self.host, self.port), self._make_handler())
+        self._httpd = _ExclusiveThreadingHTTPServer((self.host, self.port), self._make_handler())
         self._httpd.daemon_threads = True
         actual_port = int(self._httpd.server_address[1])
         if self.write_state_file:
@@ -363,8 +385,76 @@ class BridgeHttpClient:
             headers={"Content-Type": "application/json; charset=utf-8"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=float(timeout_s or self.timeout_s)) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=float(timeout_s or self.timeout_s)) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raw = b""
+            try:
+                raw = exc.read()
+            except Exception:
+                pass
+            if raw:
+                try:
+                    parsed = json.loads(raw.decode("utf-8"))
+                    if isinstance(parsed, dict):
+                        parsed.setdefault("ok", False)
+                        parsed.setdefault("http_status", int(exc.code))
+                        return parsed
+                except Exception:
+                    pass
+            return {
+                "ok": False,
+                "error": f"HTTP {exc.code}: {exc.reason}",
+                "http_status": int(exc.code),
+                "reason": "http_error",
+            }
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            return {
+                "ok": False,
+                "error": f"无法连接本地守护进程 ({self.host}:{self.port}): {exc}",
+                "reason": "connection_error",
+            }
+
+
+def stop_daemon_gracefully(
+    *,
+    host: str = DEFAULT_DAEMON_HOST,
+    port: int = DEFAULT_DAEMON_PORT,
+    wait_stop_s: float = 4.0,
+) -> Dict[str, Any]:
+    """优雅关闭常驻守护进程，等待端口释放并清理过期状态文件（幂等）。"""
+    client = BridgeHttpClient(host=host, port=port)
+    live = client.health(timeout_s=1.0)
+    if live is None:
+        st = read_daemon_state()
+        stale_cleaned = False
+        if st and int(st.get("port") or 0) == int(port):
+            pid = int(st.get("pid") or 0)
+            if not _is_pid_alive(pid):
+                clear_daemon_state(expected_pid=pid or None)
+                stale_cleaned = True
+        return {
+            "ok": True,
+            "stopped": False,
+            "stale_state_cleaned": stale_cleaned,
+            "message": f"守护进程未运行 ({host}:{port})",
+        }
+
+    detail = client.post("/shutdown", {}, timeout_s=3.0)
+    deadline = time.monotonic() + max(0.5, float(wait_stop_s))
+    while time.monotonic() < deadline:
+        if client.health(timeout_s=0.35) is None:
+            return {"ok": True, "stopped": True, "detail": detail}
+        time.sleep(0.12)
+
+    return {
+        "ok": True,
+        "stopped": True,
+        "shutdown_pending": True,
+        "detail": detail,
+        "message": f"已发送关闭指令，但端口 {host}:{port} 在 {wait_stop_s:.1f}s 内尚未完全释放",
+    }
 
 
 def _launch_elevated_uac(
@@ -403,6 +493,10 @@ def spawn_daemon_background(
     port: int = DEFAULT_DAEMON_PORT,
     dry_run: bool = False,
     require_foreground: bool = True,
+    click_mode: Optional[str] = None,
+    capture_mode: str = "on_demand",
+    capture_fps: float = 2.0,
+    capture_min_interval_s: float = 0.35,
     device: Optional[str] = None,
     eager_vision: bool = True,
     elevated: Optional[bool] = None,
@@ -467,6 +561,14 @@ def spawn_daemon_background(
         py_args.append("--dry-run")
     if not require_foreground:
         py_args.append("--no-foreground-guard")
+    if click_mode:
+        py_args.extend(["--click-mode", str(click_mode)])
+    if capture_mode:
+        py_args.extend(["--capture-mode", str(capture_mode)])
+    if capture_fps is not None:
+        py_args.extend(["--capture-fps", str(float(capture_fps))])
+    if capture_min_interval_s is not None:
+        py_args.extend(["--capture-interval", str(float(capture_min_interval_s))])
     if device:
         py_args.extend(["--device", str(device)])
     if not eager_vision:
@@ -737,6 +839,7 @@ __all__ = [
     "write_daemon_state",
     "clear_daemon_state",
     "spawn_daemon_background",
+    "stop_daemon_gracefully",
     "get_overlay_status",
     "spawn_overlay_background",
     "stop_overlay_process",

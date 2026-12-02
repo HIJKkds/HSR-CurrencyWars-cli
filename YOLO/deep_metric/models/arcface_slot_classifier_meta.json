@@ -1,6 +1,6 @@
 {
- "schema_version": "1.0",
- "created_at": "2026-11-28T21:15:57",
+ "schema_version": "2.0",
+ "created_at": "2026-11-30T08:27:02",
  "model_file": "arcface_slot_classifier.onnx",
  "backbone": "mobilenet_v3_large",
  "input_size": [
@@ -20,7 +20,7 @@
   0.225
  ],
  "embedding_dim": 256,
- "num_classes": 179,
+ "num_classes": 180,
  "class_names": [
   "aha1",
   "kll",
@@ -200,7 +200,8 @@
   "ys",
   "ztg",
   "zzy",
-  "empty"
+  "jjwzx",
+  "jywzx"
  ],
  "class_display_names": [
   "星神★阿哈",
@@ -376,12 +377,13 @@
   "ggt",
   "jqm",
   "ppl",
-  "syt",
+  "三月兔",
   "wwd",
   "杨叔",
   "ztg",
   "zzy",
-  "空槽"
+  "进阶武装箱",
+  "简易武装箱"
  ],
  "class_categories": [
   "characters",
@@ -562,7 +564,8 @@
   "partners",
   "partners",
   "partners",
-  "empty"
+  "specials",
+  "specials"
  ],
  "class_roster_ids": [
   "C01",
@@ -626,6 +629,7 @@
   "C59",
   "C60",
   "C61",
+  null,
   null,
   null,
   null,
@@ -1436,7 +1440,8 @@
    "ppl"
   ],
   "syt": [
-   "syt"
+   "syt",
+   "三月兔"
   ],
   "wwd": [
    "wwd"
@@ -1451,9 +1456,13 @@
   "zzy": [
    "zzy"
   ],
-  "empty": [
-   "empty",
-   "空"
+  "jjwzx": [
+   "jjwzx",
+   "进阶武装箱"
+  ],
+  "jywzx": [
+   "jywzx",
+   "简易武装箱"
   ]
  },
  "category_slices": {
@@ -1767,9 +1776,11 @@
    176,
    177
   ],
-  "empty": [
-   178
+  "specials": [
+   178,
+   179
   ],
+  "empty": [],
   "all": [
    0,
    1,
@@ -1949,25 +1960,66 @@
    175,
    176,
    177,
-   178
+   178,
+   179
   ]
  },
- "empty_index": 178,
+ "empty_index": null,
+ "empty_head_file": "empty_slot_head.onnx",
+ "empty_head_meta_file": "empty_slot_head_meta.json",
+ "empty_head_metrics": {
+  "schema_version": "2.0",
+  "created_at": "2026-11-30T08:24:32",
+  "model_file": "empty_slot_head.onnx",
+  "input_size": [
+   64,
+   64
+  ],
+  "mean": [
+   0.485,
+   0.456,
+   0.406
+  ],
+  "std": [
+   0.229,
+   0.224,
+   0.225
+  ],
+  "classes": [
+   "occupied",
+   "empty"
+  ],
+  "empty_index": 1,
+  "empty_threshold": 0.5,
+  "params": 8802,
+  "val_acc": 0.535,
+  "latency": {
+   "cpu_b1_ms": 0.13,
+   "cpu_b10_ms": 0.368
+  },
+  "numeric_diff": 1.9073486328125e-06
+ },
+ "prototypes_file": "arcface_prototypes.npz",
+ "prototype_k": 4,
+ "prototype_count": 720,
  "outputs": {
-  "logits": "N x 179 (s*cos, 可直接 softmax 作为校准闭集概率)",
+  "logits": "N x 180 (s*max_k cos)",
   "embedding": "N x 256 (L2 归一化 ArcFace 特征)"
  },
  "arcface": {
   "s": 32.0,
-  "m": 0.35
+  "m": 0.35,
+  "sub_centers": 3,
+  "adaface": true,
+  "adaface_h": 0.333
  },
  "taxonomy_summary": {
-  "num_classes": 179,
+  "num_classes": 180,
   "per_category": {
    "characters": 61,
    "items": 106,
    "partners": 11,
-   "empty": 1
+   "specials": 2
   },
   "views_per_kind": {
    "char_high": 67,
@@ -1977,56 +2029,48 @@
    "item": 154,
    "equip_icon": 102,
    "partner": 11,
-   "empty": 14
+   "special": 2
   },
   "heldout_views": 57,
   "classes_without_assets": 0,
-  "views_total": 488
+  "views_total": 476,
+  "empty_views_pool": 14
  },
  "training": {
-  "steps": 9000,
-  "best_step": 4500,
-  "batch": 40,
-  "seed": 20261128,
+  "steps": 24000,
+  "best_step": 18000,
+  "batch": 48,
+  "seed": 20261129,
   "aug_strength": 1.0,
   "mixup_prob": 0.12,
   "label_smoothing": 0.05,
   "freeze_blocks": 2,
   "lr_backbone": 0.0004,
   "lr_head": 0.004,
-  "params": 3641904,
-  "run_dir": "A:\\StarRailAutoChess\\YOLO\\deep_metric\\runs\\arcface_mnv3l_192"
+  "params": 3734320,
+  "run_dir": "runs\\arcface_v2_candidate",
+  "out_dir": "runs\\arcface_v2_candidate"
  },
  "metrics": {
   "val_stress_top1": 1.0,
   "val_stress_top5": 1.0,
-  "val_stress_n": 537,
+  "val_stress_n": 540,
   "val_heldout_top1": 1.0,
   "val_heldout_n": 57
  },
  "latency": {
   "cpu_threads": 8,
-  "cpu_batch10_ms": 10.28,
-  "cpu_batch1_ms": 2.0,
-  "cpu_batch10_ms_threads4": 16.11,
-  "cpu_batch1_ms_threads4": 2.7,
-  "cuda_batch10_ms": null,
-  "cuda_batch1_ms": null,
-  "cuda_torch_eager_batch10_ms": 7.42,
-  "cuda_torch_cuda_graph_batch10_ms": 2.39,
-  "cuda_torch_cuda_graph_batch1_ms": 0.66,
-  "note": "8 线程 CPU: 批10 中位 10.28 ms (5 次重复 8.5~12.4)，批1 2.0 ms；4 线程约 16.1 ms。onnxruntime 1.30 的 CUDA EP 需 CUDA 13+cuDNN 9.7，本机 torch 为 CUDA 12.4，已回退 CPU EP；GPU 用同权重 PyTorch CUDA 实测 eager 7.42ms、CUDA Graph 2.39ms(批10)。",
-  "cpu_batch10_ms_isolated_median": 10.28
+  "cpu_batch10_ms": 30.74,
+  "cpu_batch1_ms": 4.49
  },
  "numeric_check": {
-  "torch_vs_ort_cpu_logits": 1.53e-05,
-  "torch_vs_ort_cpu_embedding": 3.13e-07,
-  "ort_cpu_vs_cuda": null,
-  "note": "ORT CUDA EP 不可用(依赖 CUDA 13)，改以 torch CUDA 与 ORT CPU 的对比等价验证；均远小于 1e-4"
+  "torch_vs_ort_cpu_logits": 2.6702880859375e-05,
+  "torch_vs_ort_cpu_embedding": 1.7881393432617188e-07,
+  "ort_cpu_vs_cuda_logits": null
  },
  "onnx": {
   "opset": 17,
   "dynamic_batch": true,
-  "size_mb": 14.561
+  "size_mb": 14.241
  }
 }

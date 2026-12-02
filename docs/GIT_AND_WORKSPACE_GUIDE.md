@@ -42,31 +42,7 @@ A:\StarRailAutoChess\
 
 ---
 
-## 2. 切换 IDE 工作区与清理旧目录（重要！）
-
-为防止后续编辑落入旧目录造成**双目录分叉**，请务必按以下步骤完成切换：
-
-### 第一步：将 IDE 工作区切换为唯一目录
-1. 关闭当前打开旧路径（`A:\working`、`A:\YOLO`）的 IDE 窗口和占用终端；
-2. 在 Antigravity / VS Code 中选择 **打开文件夹** -> **`A:\StarRailAutoChess`**；
-3. 如仍需使用标注目录，可按需额外添加 `A:\label` 到多根工作区，但**不要再打开旧的 `A:\working` 或 `A:\YOLO`**；
-4. 在左侧源代码管理（Source Control）面板确认识别到 `A:\StarRailAutoChess`（分支 `main`）。
-
-### 第二步：核对后删除旧目录（可释放约 23 GB 空间）
-在确认 `A:\StarRailAutoChess` 下测试与启动均正常后，执行以下 PowerShell 命令删除旧目录：
-
-```powershell
-# 删除前建议先确认无未同步改动
-Remove-Item -Recurse -Force "A:\working"
-Remove-Item -Recurse -Force "A:\YOLO"
-```
-
-> [!TIP]
-> 若提示文件被占用，先关闭所有打开旧目录的 IDE 窗口、终端或后台 `python.exe` 进程，再执行删除即可。
-
----
-
-## 3. Git 追踪与忽略策略
+## 2. Git 追踪与忽略策略
 
 本仓库采用**“源码 + 配置 + 图库 + 当前生产推理模型全追踪，训练原始数据与构建产物严过滤”**策略：
 
@@ -96,7 +72,7 @@ Remove-Item -Recurse -Force "A:\YOLO"
 
 ---
 
-## 4. 环境、路径规范与日常验证
+## 3. 环境、路径规范与日常验证
 
 ### 路径编写规范
 - 项目核心代码、测试与工具脚本均已改造为**动态相对路径**（基于 `Path(__file__).resolve()` 及 `core.infra.config.SystemConfig` 自动发现同级 `../YOLO` 目录）。
@@ -121,7 +97,7 @@ A:\StarRailAutoChess\autochess\start_desktop.bat
 
 ---
 
-## 5. 日常 Git 工作流与远程推送说明
+## 4. 日常 Git 工作流与远程推送说明
 
 ### 日常提交建议
 ```powershell

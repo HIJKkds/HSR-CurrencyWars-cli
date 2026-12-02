@@ -86,7 +86,7 @@ def show_status():
     print(f"   └─ RapidOCR 轻量推理库: {'[就绪]' if ocr_models.exists() else '[未找到]'} ({ocr_models})")
 
     print(f"\n[功能分级目录]:")
-    for d in ["core", "api", "desktop", "data", "web", "tools", "docs", "captures", "dsh_plugin", "assets", "tests"]:
+    for d in ["core", "api", "desktop", "data", "web", "tools", "docs", "captures", "assets", "tests"]:
         p = ROOT_DIR / d
         exists = p.exists() and p.is_dir()
         items = len(list(p.iterdir())) if exists else 0

@@ -28,6 +28,7 @@ from core.agent_bridge.daemon import (
     read_daemon_state,
     spawn_daemon_background,
     spawn_overlay_background,
+    stop_daemon_gracefully,
     stop_overlay_process,
 )
 from core.agent_bridge.overlay_feed import push_file_feed_fallback
@@ -88,179 +89,229 @@ def _try_daemon_client(args: argparse.Namespace) -> Optional[BridgeHttpClient]:
     return None
 
 
+class _CliUsageError(Exception):
+    """CLI 参数解析错误，供主入口统一转换为纯 UTF-8 JSON 错误回执。"""
+
+
+class _JsonArgumentParser(argparse.ArgumentParser):
+    """覆盖默认 stderr 纯文本退出，抛出可控异常以便 stdout 严格保持 JSON 协议。"""
+
+    def error(self, message: str) -> None:
+        raise _CliUsageError(message)
+
+
+def _add_daemon_start_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--dry-run", action="store_true", help="以安全演练模式启动（不发送真实键鼠输入，默认不触发 UAC）")
+    parser.add_argument("--no-foreground-guard", action="store_true", help="关闭前台窗口校验")
+    parser.add_argument("--device", default=None, help="推理设备（auto / cuda / cpu）")
+    parser.add_argument("--click-mode", default="physical", choices=["physical", "fast_restore", "background_msg"])
+    parser.add_argument("--capture-mode", default="on_demand", choices=["on_demand", "stream"], help="CLI 截屏模式：on_demand=按需单帧低开销（默认），stream=低频常驻流")
+    parser.add_argument("--capture-fps", type=float, default=2.0, help="低频流模式下的截屏帧率上限（默认 2.0 FPS）")
+    parser.add_argument("--capture-interval", type=float, default=0.35, help="连续实时截屏最小间隔秒数（默认 0.35s，降低 DWM/GDI 占用）")
+    parser.add_argument("--lazy-vision", action="store_true", help="延迟到首次 observe 时再加载视觉模型")
+    parser.add_argument("--elevate", dest="elevated", action="store_true", default=None, help="强制通过 Windows UAC 以管理员权限启动守护进程")
+    parser.add_argument("--no-elevate", dest="elevated", action="store_false", help="禁用 UAC 提权，以当前普通权限启动守护进程")
+    parser.add_argument("--overlay", action="store_true", help="守护进程就绪后同步打开置顶 Agent 思维悬浮窗")
+    parser.add_argument("--log-file", default=None, help="前台守护进程日志文件路径（内部使用）")
+    parser.add_argument("--foreground", action="store_true", help="在前台阻塞运行（默认后台守护启动）")
+    parser.add_argument("--wait-ready", type=float, default=40.0, help="后台启动等待就绪超时秒数")
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    p = _JsonArgumentParser(
         prog="cw",
         description="崩坏：星穹铁道「货币战争」视觉感知与拟人操控 CLI 插件（Agent 决策层专用接口）",
     )
     p.add_argument("--host", default=None, help=f"守护进程地址（默认 {DEFAULT_DAEMON_HOST}）")
     p.add_argument("--port", type=int, default=None, help=f"守护进程端口（默认 {DEFAULT_DAEMON_PORT}）")
-    p.add_argument("--direct", action="store_true", help="跳过常驻守护进程，直接在当前进程执行（适合离线单图测试）")
-    p.add_argument("--pretty", action="store_true", help="格式化缩进输出 JSON")
-    p.add_argument("--verbose", action="store_true", help="向 stderr 输出详细诊断日志")
+    p.add_argument("--direct", action="store_true", default=False, help="跳过常驻守护进程，直接在当前进程执行（适合离线单图测试）")
+    p.add_argument("--pretty", action="store_true", default=False, help="格式化缩进输出 JSON")
+    p.add_argument("--verbose", action="store_true", default=False, help="向 stderr 输出详细诊断日志")
+
+    # 子命令共享父解析器（使用 SUPPRESS 避免覆盖前置参数，实现全局/动作参数前后置皆可）
+    global_sub = _JsonArgumentParser(add_help=False)
+    global_sub.add_argument("--host", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    global_sub.add_argument("--port", type=int, default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    global_sub.add_argument("--direct", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    global_sub.add_argument("--pretty", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    global_sub.add_argument("--verbose", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+
+    act_sub_parent = _JsonArgumentParser(add_help=False)
+    act_sub_parent.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--observe-after", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--observe-delay", type=float, default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--observe-with-hints", "--with-hints", dest="observe_with_hints", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--observe-compact", "--compact", dest="observe_compact", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--thought", "--thinking", dest="thought", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--next-plan", "--plan", dest="next_plan", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--output", dest="output_text", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
 
     sub = p.add_subparsers(dest="command", required=True)
 
     # 1. daemon
-    p_daemon = sub.add_parser("daemon", help="管理常驻视觉+操控后台守护进程（避免每次冷启动加载模型）")
+    p_daemon = sub.add_parser("daemon", parents=[global_sub], help="管理常驻视觉+操控后台守护进程（避免每次冷启动加载模型）")
     sub_d = p_daemon.add_subparsers(dest="daemon_cmd", required=True)
 
-    p_ds = sub_d.add_parser("start", help="启动常驻守护进程（实机模式默认通过 Windows UAC 提权为管理员）")
-    p_ds.add_argument("--dry-run", action="store_true", help="以安全演练模式启动（不发送真实键鼠输入，默认不触发 UAC）")
-    p_ds.add_argument("--no-foreground-guard", action="store_true", help="关闭前台窗口校验")
-    p_ds.add_argument("--device", default=None, help="推理设备（auto / cuda / cpu）")
-    p_ds.add_argument("--click-mode", default="physical", choices=["physical", "fast_restore", "background_msg"])
-    p_ds.add_argument("--lazy-vision", action="store_true", help="延迟到首次 observe 时再加载视觉模型")
-    p_ds.add_argument("--elevate", dest="elevated", action="store_true", default=None, help="强制通过 Windows UAC 以管理员权限启动守护进程")
-    p_ds.add_argument("--no-elevate", dest="elevated", action="store_false", help="禁用 UAC 提权，以当前普通权限启动守护进程")
-    p_ds.add_argument("--overlay", action="store_true", help="守护进程就绪后同步打开置顶 Agent 思维悬浮窗")
-    p_ds.add_argument("--log-file", default=None, help="前台守护进程日志文件路径（内部使用）")
-    p_ds.add_argument("--foreground", action="store_true", help="在前台阻塞运行（默认后台守护启动）")
-    p_ds.add_argument("--wait-ready", type=float, default=40.0, help="后台启动等待就绪超时秒数")
+    p_ds = sub_d.add_parser("start", parents=[global_sub], help="启动常驻守护进程（实机模式默认通过 Windows UAC 提权为管理员）")
+    _add_daemon_start_args(p_ds)
 
-    sub_d.add_parser("status", help="查看常驻守护进程状态")
-    sub_d.add_parser("stop", help="停止常驻守护进程")
+    p_dr = sub_d.add_parser("restart", parents=[global_sub], help="优雅重启常驻守护进程（先停旧实例再按新参数启动）")
+    _add_daemon_start_args(p_dr)
+
+    sub_d.add_parser("status", parents=[global_sub], help="查看常驻守护进程状态")
+    sub_d.add_parser("stop", parents=[global_sub], help="停止常驻守护进程")
 
     # 2. status / config
-    sub.add_parser("status", help="查询游戏窗口、捕获状态、视觉模型与权限状态")
+    sub.add_parser("status", parents=[global_sub], help="查询游戏窗口、捕获状态、视觉模型与权限状态")
 
-    p_cfg = sub.add_parser("config", help="动态修改运行中守护进程的安全/操控配置")
+    p_cfg = sub.add_parser("config", parents=[global_sub], help="动态修改运行中守护进程的安全/操控配置")
     p_cfg.add_argument("--dry-run", choices=["true", "false"], default=None)
     p_cfg.add_argument("--require-foreground", choices=["true", "false"], default=None)
     p_cfg.add_argument("--click-mode", choices=["physical", "fast_restore", "background_msg"], default=None)
+    p_cfg.add_argument("--capture-mode", choices=["on_demand", "stream"], default=None)
+    p_cfg.add_argument("--capture-fps", type=float, default=None)
+    p_cfg.add_argument("--capture-interval", type=float, default=None)
 
     # 3. observe
-    p_obs = sub.add_parser("observe", help="捕获游戏画面（或读取离线图片）并返回结构化视觉感知 JSON")
+    p_obs = sub.add_parser("observe", parents=[global_sub], help="捕获游戏画面（或读取离线图片）并返回结构化视觉感知 JSON")
     p_obs.add_argument("--image", default=None, help="离线图片路径（不传则实时捕获游戏窗口）")
     p_obs.add_argument("--no-ocr", action="store_true", help="跳过 OCR（提速，仅保留 YOLO + 特征匹配）")
-    p_obs.add_argument("--with-hints", action="store_true", help="附加只读参考信息（羁绊统计与 40 维 ML 评分参考，不执行动作）")
-    p_obs.add_argument("--save-annotated", default=None, help="将带检测框标注图保存至指定路径")
+    p_obs.add_argument("--with-hints", action="store_true", help="附加只读参考信息（羁绊统计、合成配方、利息与 40 维 ML 评分参考，不执行动作）")
+    p_obs.add_argument("--compact", action="store_true", help="紧凑模式：省略语义槽位冗余像素坐标 (box/center)，大幅节省 Agent 上下文 Token")
+    p_obs.add_argument("--save-annotated", nargs="?", const="temp", default=None, help="保存带检测框标注图（不传值默认写入系统临时覆盖文件 temp）")
     p_obs.add_argument("--auto-daemon", action="store_true", help="若守护进程未运行则自动后台拉起")
 
     # 4. act
-    p_act = sub.add_parser("act", help="按语义句柄或坐标执行拟人模拟操作")
-    p_act.add_argument("--dry-run", action="store_true", help="本次动作仅演练校验，不发送真实键鼠事件")
-    p_act.add_argument("--observe-after", action="store_true", help="动作执行完毕后自动延迟并附带最新 observe 快照")
+    p_act = sub.add_parser("act", parents=[global_sub], help="按语义句柄或坐标执行拟人模拟操作")
+    p_act.add_argument("--dry-run", action="store_true", default=False, help="本次动作仅演练校验，不发送真实键鼠事件")
+    p_act.add_argument("--observe-after", action="store_true", default=False, help="动作执行完毕后自动延迟并附带最新 observe 快照")
     p_act.add_argument("--observe-delay", type=float, default=0.28, help="--observe-after 的等待延迟秒数")
+    p_act.add_argument("--observe-with-hints", "--with-hints", dest="observe_with_hints", action="store_true", default=False, help="--observe-after 时顺带附带 hints 参考信息")
+    p_act.add_argument("--observe-compact", "--compact", dest="observe_compact", action="store_true", default=False, help="--observe-after 时返回紧凑模式快照")
     p_act.add_argument("--thought", "--thinking", dest="thought", default=None, help="顺带推送到悬浮窗的简要思考链")
     p_act.add_argument("--next-plan", "--plan", dest="next_plan", default=None, help="顺带更新到悬浮窗的「接下来想做什么」思路")
     p_act.add_argument("--output", dest="output_text", default=None, help="顺带推送到悬浮窗的简短输出说明")
     sub_a = p_act.add_subparsers(dest="act_cmd", required=True)
+    act_parents = [global_sub, act_sub_parent]
 
-    a_buy = sub_a.add_parser("buy", help="购买商店槽位卡牌")
+    a_buy = sub_a.add_parser("buy", parents=act_parents, help="购买商店槽位卡牌")
     a_buy.add_argument("--index", type=int, default=0, help="商店卡索引 0..4")
-    a_buy.add_argument("--handle", default=None, help="显式句柄如 shop:2")
+    a_buy.add_argument("--handle", "--target", dest="handle", default=None, help="显式句柄如 shop:2")
 
-    a_ref = sub_a.add_parser("refresh", help="点击刷新按钮")
+    a_ref = sub_a.add_parser("refresh", parents=act_parents, help="点击刷新按钮")
     a_ref.add_argument("--index", type=int, default=0, help="多刷新按钮场景索引（默认 0）")
 
-    sub_a.add_parser("buy-exp", help="点击购买经验")
-    sub_a.add_parser("toggle-shop", help="点击金币展开/收起商店")
+    sub_a.add_parser("buy-exp", parents=act_parents, help="点击购买经验")
+    sub_a.add_parser("toggle-shop", parents=act_parents, help="点击金币展开/收起商店")
 
-    a_bat = sub_a.add_parser("battle", help="点击出战按钮")
+    a_bat = sub_a.add_parser("battle", parents=act_parents, help="点击出战按钮")
     a_bat.add_argument("--force", action="store_true", help="忽略行动中保护强制点击（仅 --dry-run 演练模式生效；实机模式始终强制拦截）")
 
-    sub_a.add_parser("confirm", help="点击弹窗确认按钮（确认选择/确认）")
+    sub_a.add_parser("confirm", parents=act_parents, help="点击弹窗确认按钮（确认选择/确认）")
 
-    a_pick = sub_a.add_parser("pick-card", help="选择多选弹窗/三选一/奇美拉/补给/茶歇卡片")
+    a_pick = sub_a.add_parser("pick-card", parents=act_parents, help="选择多选弹窗/三选一/奇美拉/补给/茶歇卡片")
     a_pick.add_argument("--index", type=int, default=0, help="卡片索引 0..N（从左到右）")
-    a_pick.add_argument("--handle", default=None, help="显式句柄如 card:1")
+    a_pick.add_argument("--handle", "--target", dest="handle", default=None, help="显式句柄如 card:1")
     a_pick.add_argument("--confirm", action="store_true", help="选卡后自动点击确认按钮")
     a_pick.add_argument("--delay", type=float, default=0.22, help="选卡到确认之间的延迟秒数")
 
-    a_dep = sub_a.add_parser("deploy", help="从备战席拖拽部署角色上场")
+    a_dep = sub_a.add_parser("deploy", parents=act_parents, help="从备战席拖拽部署角色上场")
     a_dep.add_argument("--bench", type=int, default=0, help="备战席索引 0..8")
-    a_dep.add_argument("--from", dest="src_handle", default=None, help="显式源句柄如 bench:2")
+    a_dep.add_argument("--from", "--handle", dest="src_handle", default=None, help="显式源句柄如 bench:2")
     a_dep.add_argument("--to", default="front", help="目标槽位句柄（front / back / front:2 / back:1）")
 
-    a_swap = sub_a.add_parser("swap", help="交换场上两个槽位站位")
+    a_swap = sub_a.add_parser("swap", parents=act_parents, help="交换场上两个槽位站位")
     a_swap.add_argument("--a", required=True, help="槽位 A 句柄（如 front:0）")
     a_swap.add_argument("--b", required=True, help="槽位 B 句柄（如 front:3 / back:1）")
 
-    a_sell = sub_a.add_parser("sell", help="拖拽角色至出售区卖出")
-    a_sell.add_argument("--target", default=None, help="目标句柄（如 bench:4 或 front:1）")
+    a_sell = sub_a.add_parser("sell", parents=act_parents, help="拖拽角色至出售区卖出")
+    a_sell.add_argument("--target", "--handle", "--from", dest="target", default=None, help="目标句柄（如 bench:4 或 front:1）")
     a_sell.add_argument("--bench", type=int, default=None, help="备战席索引简写")
 
-    a_eq = sub_a.add_parser("equip", help="将右侧背包装备/消耗品拖拽给目标角色")
+    a_eq = sub_a.add_parser("equip", parents=act_parents, help="将右侧背包装备/消耗品拖拽给目标角色")
     a_eq.add_argument("--bag", type=int, default=0, help="背包索引 0..N")
-    a_eq.add_argument("--from", dest="src_handle", default=None, help="显式源句柄如 bag:0")
-    a_eq.add_argument("--to", required=True, help="目标角色句柄（如 front:0 / bench:2）")
+    a_eq.add_argument("--from", "--handle", dest="src_handle", default=None, help="显式源句柄如 bag:0")
+    a_eq.add_argument("--to", "--target", dest="to", required=True, help="目标角色句柄（如 front:0 / bench:2）")
 
-    a_ci = sub_a.add_parser("click-item", help="点击开启武装箱/星徽盲袋/聘用书")
-    a_ci.add_argument("--target", default=None, help="目标句柄（如 bench:8 或 bag:0）")
+    a_ci = sub_a.add_parser("click-item", parents=act_parents, help="点击开启武装箱/星徽盲袋/聘用书")
+    a_ci.add_argument("--target", "--handle", "--from", dest="target", default=None, help="目标句柄（如 bench:8 或 bag:0）")
     a_ci.add_argument("--bench", type=int, default=None)
     a_ci.add_argument("--bag", type=int, default=None)
 
-    a_min = sub_a.add_parser("pickup-mineral", help="拾取掉落晶矿")
+    a_min = sub_a.add_parser("pickup-mineral", parents=act_parents, help="拾取掉落晶矿")
     a_min.add_argument("--index", type=int, default=0)
+    a_min.add_argument("--handle", "--target", dest="handle", default=None, help="显式晶矿句柄如 mineral:0")
 
-    sub_a.add_parser("open-train-shop", help="点击左上角开拓力徽章打开列车商店")
-    sub_a.add_parser("safe-exit", help="点击左下角安全空位退出特殊弹窗")
+    sub_a.add_parser("open-train-shop", parents=act_parents, help="点击左上角开拓力徽章打开列车商店")
+    sub_a.add_parser("safe-exit", parents=act_parents, help="点击左下角安全空位退出特殊弹窗")
 
-    a_clk = sub_a.add_parser("click", help="原始坐标点击（默认捕获帧像素坐标）")
+    a_clk = sub_a.add_parser("click", parents=act_parents, help="原始坐标点击（默认捕获帧像素坐标）")
     a_clk.add_argument("--x", type=float, required=True)
     a_clk.add_argument("--y", type=float, required=True)
     a_clk.add_argument("--normalized", action="store_true", help="按 0~1 归一化比例坐标解释")
 
-    a_drg = sub_a.add_parser("drag", help="原始坐标拟人拖拽")
+    a_drg = sub_a.add_parser("drag", parents=act_parents, help="原始坐标拟人拖拽")
     a_drg.add_argument("--x1", type=float, required=True)
     a_drg.add_argument("--y1", type=float, required=True)
     a_drg.add_argument("--x2", type=float, required=True)
     a_drg.add_argument("--y2", type=float, required=True)
     a_drg.add_argument("--normalized", action="store_true", help="按 0~1 归一化比例坐标解释")
 
-    a_key = sub_a.add_parser("key", help="硬件扫描码按键（v / esc / space / enter / f / d 等）")
+    a_key = sub_a.add_parser("key", parents=act_parents, help="硬件扫描码按键（v / esc / space / enter / f / d 等）")
     a_key.add_argument("--key", required=True)
 
-    a_wait = sub_a.add_parser("wait", help="等待指定秒数")
+    a_wait = sub_a.add_parser("wait", parents=act_parents, help="等待指定秒数")
     a_wait.add_argument("--seconds", type=float, default=0.35)
 
-    sub_a.add_parser("reset-match", help="新对局开始时清空台账与视觉时序锁")
+    sub_a.add_parser("reset-match", parents=act_parents, help="新对局开始时清空台账与视觉时序锁")
 
-    sub_a.add_parser("focus", help="显式聚焦《崩坏：星穹铁道》游戏窗口（ShowWindow SW_RESTORE + SetForegroundWindow 并回读前台状态）")
+    sub_a.add_parser("focus", parents=act_parents, help="显式聚焦《崩坏：星穹铁道》游戏窗口（ShowWindow SW_RESTORE + SetForegroundWindow 并回读前台状态）")
 
-    a_batch = sub_a.add_parser("batch", help="单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）")
-    a_batch.add_argument("--json", dest="actions_json", required=True, help='JSON 动作数组，如 \'[{"action":"buy","index":0},{"action":"refresh"}]\'')
+    a_batch = sub_a.add_parser("batch", parents=act_parents, help="单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）")
+    a_batch.add_argument("--json", dest="actions_json", default=None, help='JSON 动作数组（传 "-" 从 stdin 读取）')
+    a_batch.add_argument("--file", dest="actions_file", default=None, help="从 JSON 文件读取动作数组（规避 PowerShell 引号转义）")
     a_batch.add_argument("--delay", type=float, default=0.22, help="步间延迟秒数")
     a_batch.add_argument("--continue-on-error", action="store_true", help="某步失败后继续执行后续步骤")
 
     # 5. query (read-only season SSOT knowledge)
-    p_q = sub.add_parser("query", help="只读查询赛季 SSOT 角色/羁绊/装备/合成配方/官方攻略")
+    p_q = sub.add_parser("query", parents=[global_sub], help="只读查询赛季 SSOT 角色/羁绊/装备/合成配方/官方攻略")
     sub_q = p_q.add_subparsers(dest="query_cmd", required=True)
 
-    sub_q.add_parser("summary", help="赛季资产总览")
+    sub_q.add_parser("summary", parents=[global_sub], help="赛季资产总览")
 
-    q_role = sub_q.add_parser("role", help="查询角色费用、羁绊、站位、定位与推荐装备")
-    q_role.add_argument("name", help="角色名或别名")
+    q_role = sub_q.add_parser("role", parents=[global_sub], help="查询角色费用、羁绊、站位、定位与推荐装备（留空列出角色）")
+    q_role.add_argument("name", nargs="?", default="", help="角色名或别名（留空列出全部/按羁绊过滤）")
+    q_role.add_argument("--bond", default="", help="按羁绊过滤角色列表")
+    q_role.add_argument("--limit", type=int, default=65)
 
-    q_bond = sub_q.add_parser("bond", help="查询羁绊档位、分类与成员名单")
-    q_bond.add_argument("name", help="羁绊名")
+    q_bond = sub_q.add_parser("bond", parents=[global_sub], help="查询羁绊档位、分类与成员名单（留空列出全部羁绊）")
+    q_bond.add_argument("name", nargs="?", default="", help="羁绊名（留空列出全部羁绊）")
 
-    q_item = sub_q.add_parser("item", help="查询装备分类、权重、合成原料与推荐穿戴角色")
+    q_item = sub_q.add_parser("item", parents=[global_sub], help="查询装备分类、权重、合成原料与推荐穿戴角色")
     q_item.add_argument("name", help="装备名或别名")
 
-    q_rec = sub_q.add_parser("recipe", help="查询成装配方或散件可合成成装列表")
+    q_rec = sub_q.add_parser("recipe", parents=[global_sub], help="查询成装配方或散件可合成成装列表")
     q_rec.add_argument("name", nargs="?", default="", help="成装名或散件名（留空列出配方）")
     q_rec.add_argument("--limit", type=int, default=12)
 
-    q_g = sub_q.add_parser("guides", help="查询非刷成就官方高权攻略阵容")
+    q_g = sub_q.add_parser("guides", parents=[global_sub], help="查询非刷成就官方高权攻略阵容")
     q_g.add_argument("--bond", default="", help="按主羁绊/角色/关键词过滤")
     q_g.add_argument("--limit", type=int, default=5)
 
     # 6. overlay (standalone always-on-top Agent thinking/output HUD)
-    p_ov = sub.add_parser("overlay", help="管理独立置顶 Agent 思维链/输出悬浮窗（浮在游戏之上、不抢焦点、防截屏遮挡）")
+    p_ov = sub.add_parser("overlay", parents=[global_sub], help="管理独立置顶 Agent 思维链/输出悬浮窗（浮在游戏之上、不抢焦点、防截屏遮挡）")
     sub_ov = p_ov.add_subparsers(dest="overlay_cmd", required=True)
 
-    ov_open = sub_ov.add_parser("open", help="打开独立置顶悬浮窗（幂等，已开则复用）")
+    ov_open = sub_ov.add_parser("open", parents=[global_sub], help="打开独立置顶悬浮窗（幂等，已开则复用）")
     ov_open.add_argument("--width", type=int, default=390)
     ov_open.add_argument("--height", type=int, default=470)
     ov_open.add_argument("--opacity", type=float, default=0.92)
 
-    sub_ov.add_parser("close", help="关闭悬浮窗")
-    sub_ov.add_parser("status", help="查看悬浮窗运行状态")
-    sub_ov.add_parser("clear", help="清空悬浮窗内的历史思路记录")
+    sub_ov.add_parser("close", parents=[global_sub], help="关闭悬浮窗")
+    sub_ov.add_parser("status", parents=[global_sub], help="查看悬浮窗运行状态")
+    sub_ov.add_parser("clear", parents=[global_sub], help="清空悬浮窗内的历史思路记录")
 
-    ov_say = sub_ov.add_parser("say", help="向悬浮窗推送 Agent 当前思考链、下一步思路与输出")
+    ov_say = sub_ov.add_parser("say", parents=[global_sub], help="向悬浮窗推送 Agent 当前思考链、下一步思路与输出")
     ov_say.add_argument("--thinking", "--thought", dest="thinking", default="", help="简短思考过程（1~3句思路即可）")
     ov_say.add_argument("--plan", "--next-plan", dest="next_plan", default="", help="接下来想做什么（固定高亮置顶）")
     ov_say.add_argument("--output", "--text", dest="output", default="", help="给玩家看的简短总结或结论输出")
@@ -307,6 +358,8 @@ def _act_args_to_payload(args: argparse.Namespace) -> tuple[str, Dict[str, Any]]
             params["bag"] = args.bag
     elif cmd == "pickup_mineral":
         params = {"index": args.index}
+        if getattr(args, "handle", None):
+            params["handle"] = args.handle
     elif cmd == "click":
         params = {"x": args.x, "y": args.y, "normalized": bool(args.normalized)}
     elif cmd == "drag":
@@ -322,7 +375,15 @@ def _act_args_to_payload(args: argparse.Namespace) -> tuple[str, Dict[str, Any]]
     elif cmd == "wait":
         params = {"seconds": float(args.seconds)}
     elif cmd == "batch":
-        actions = json.loads(args.actions_json)
+        raw_json: Optional[str] = getattr(args, "actions_json", None)
+        actions_file: Optional[str] = getattr(args, "actions_file", None)
+        if actions_file:
+            raw_json = Path(actions_file).expanduser().read_text(encoding="utf-8")
+        elif raw_json == "-":
+            raw_json = sys.stdin.read()
+        if not raw_json or not str(raw_json).strip():
+            raise ValueError("batch 需要提供 --json '<JSON数组>'（或 --json - 从 stdin 读取）或 --file <path>")
+        actions = json.loads(raw_json)
         params = {
             "actions": actions,
             "delay_s": float(args.delay),
@@ -333,7 +394,11 @@ def _act_args_to_payload(args: argparse.Namespace) -> tuple[str, Dict[str, Any]]
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except _CliUsageError as exc:
+        _emit_json({"ok": False, "error": str(exc), "reason": "cli_usage_error"}, pretty=False)
+        return 2
     _configure_stderr_logging(
         verbose=bool(args.verbose),
         log_file=getattr(args, "log_file", None),
@@ -353,16 +418,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
 
         if args.daemon_cmd == "stop":
-            client = BridgeHttpClient(host=host, port=port)
-            try:
-                res = client.post("/shutdown", {}, timeout_s=3.0)
-                _emit_json({"ok": True, "stopped": True, "detail": res}, pretty=pretty)
-                return 0
-            except Exception as exc:
-                _emit_json({"ok": False, "stopped": False, "error": f"守护进程未运行或无法连接 ({host}:{port}): {exc}"}, pretty=pretty)
-                return 1
+            res = stop_daemon_gracefully(host=host, port=port)
+            _emit_json(res, pretty=pretty)
+            return 0 if res.get("ok") else 1
 
-        if args.daemon_cmd == "start":
+        if args.daemon_cmd in ("start", "restart"):
+            stop_info: Optional[Dict[str, Any]] = None
+            if args.daemon_cmd == "restart":
+                stop_info = stop_daemon_gracefully(host=host, port=port)
             if args.foreground:
                 cm = ClickMode(args.click_mode)
                 bridge = CurrencyWarsBridge(
@@ -371,6 +434,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     require_foreground=not bool(args.no_foreground_guard),
                     device=args.device,
                     lazy_vision=bool(args.lazy_vision),
+                    capture_mode=str(args.capture_mode),
+                    capture_fps=float(args.capture_fps),
+                    capture_min_interval_s=float(args.capture_interval),
                 )
                 srv = BridgeDaemonServer(bridge, host=host, port=port, write_state_file=True)
                 srv.start(blocking=True)
@@ -380,11 +446,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 port=port,
                 dry_run=bool(args.dry_run),
                 require_foreground=not bool(args.no_foreground_guard),
+                click_mode=str(args.click_mode),
+                capture_mode=str(args.capture_mode),
+                capture_fps=float(args.capture_fps),
+                capture_min_interval_s=float(args.capture_interval),
                 device=args.device,
                 eager_vision=not bool(args.lazy_vision),
                 elevated=getattr(args, "elevated", None),
                 wait_ready_s=float(args.wait_ready),
             )
+            if stop_info is not None:
+                res["restarted"] = True
+                res["previous_stop"] = stop_info
             if res.get("ok") and getattr(args, "overlay", False):
                 res["overlay"] = spawn_overlay_background(host=host, port=port)
             _emit_json(res, pretty=pretty)
@@ -416,6 +489,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             payload["require_foreground"] = args.require_foreground == "true"
         if args.click_mode is not None:
             payload["click_mode"] = args.click_mode
+        if args.capture_mode is not None:
+            payload["capture_mode"] = args.capture_mode
+        if args.capture_fps is not None:
+            payload["capture_fps"] = float(args.capture_fps)
+        if args.capture_interval is not None:
+            payload["capture_min_interval_s"] = float(args.capture_interval)
         res = client.post("/config", payload)
         _emit_json(res, pretty=pretty)
         return 0 if res.get("ok") else 1
@@ -436,6 +515,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     "run_ocr": not bool(args.no_ocr),
                     "save_annotated": args.save_annotated,
                     "with_hints": bool(args.with_hints),
+                    "compact": bool(args.compact),
                 },
                 timeout_s=45.0,
             )
@@ -448,6 +528,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 run_ocr=not bool(args.no_ocr),
                 save_annotated=args.save_annotated,
                 with_hints=bool(args.with_hints),
+                compact=bool(args.compact),
             )
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
@@ -459,7 +540,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         try:
             act_name, params = _act_args_to_payload(args)
         except Exception as exc:
-            _emit_json({"ok": False, "error": f"动作参数解析失败: {exc}"}, pretty=pretty)
+            _emit_json({"ok": False, "error": f"动作参数解析失败: {exc}", "reason": "invalid_params"}, pretty=pretty)
             return 1
         client = _try_daemon_client(args)
         if client is not None:
@@ -469,6 +550,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "dry_run": True if args.dry_run else None,
                 "observe_after": bool(args.observe_after),
                 "observe_delay_s": float(args.observe_delay),
+                "observe_with_hints": bool(getattr(args, "observe_with_hints", False)),
+                "observe_compact": bool(getattr(args, "observe_compact", False)),
             }
             if getattr(args, "thought", None):
                 payload["thinking"] = str(args.thought)
@@ -488,15 +571,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 action=act_name,
             )
         bridge = CurrencyWarsBridge(dry_run=bool(args.dry_run), lazy_vision=True)
-        res = bridge.execute(
-            act_name,
-            params,
-            dry_run=True if args.dry_run else None,
-            observe_after=bool(args.observe_after),
-            observe_delay_s=float(args.observe_delay),
-        )
-        _emit_json(res, pretty=pretty)
-        return 0 if res.get("ok") else 1
+        try:
+            res = bridge.execute(
+                act_name,
+                params,
+                dry_run=True if args.dry_run else None,
+                observe_after=bool(args.observe_after),
+                observe_delay_s=float(args.observe_delay),
+                observe_with_hints=bool(getattr(args, "observe_with_hints", False)),
+                observe_compact=bool(getattr(args, "observe_compact", False)),
+            )
+            _emit_json(res, pretty=pretty)
+            return 0 if res.get("ok") else 1
+        finally:
+            bridge.close()
 
     # 6. query
     if args.command == "query":

@@ -84,6 +84,12 @@ def reset_match_pipeline(
                 tea_break_node.reset_runtime_state()
             except Exception:
                 pass
+        protagonist_node = nodes_map.get(StateID.PROTAGONIST_SELECT)
+        if protagonist_node is not None and hasattr(protagonist_node, "reset_runtime_state"):
+            try:
+                protagonist_node.reset_runtime_state()
+            except Exception:
+                pass
         if hasattr(state_machine, "reset_history"):
             try:
                 state_machine.reset_history()

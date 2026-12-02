@@ -11,8 +11,13 @@ from core.state_machine._runner.progress_watchdog import (
     FrameSignature,
     ProgressiveUnstuckPlanner,
     UnstuckPlan,
+    action_alias_names,
+    actions_equivalent,
     compute_frame_mad,
     compute_frame_signature,
+    extract_suppressed_actions,
+    filter_suppressed_action_names,
+    is_action_suppressed,
 )
 from core.state_machine._runner.telemetry_hook import RunnerTelemetryHook
 
@@ -26,6 +31,11 @@ __all__ = [
     "RunnerGuardMonitor",
     "RunnerTelemetryHook",
     "UnstuckPlan",
+    "action_alias_names",
+    "actions_equivalent",
     "compute_frame_mad",
     "compute_frame_signature",
+    "extract_suppressed_actions",
+    "filter_suppressed_action_names",
+    "is_action_suppressed",
 ]

@@ -18,6 +18,7 @@ from core.decision.mechanics.equipment_catalog import (
 from core.decision.mechanics.ledger_models import BenchSlotState, FieldSlotState
 from core.decision.rules.shop_rules import (
     count_existing_field_roles,
+    get_bench_occupancy,
     is_opening_save_gold_active,
     resolve_eval_stage,
     resolve_sell_anchor,
@@ -77,41 +78,8 @@ class CombatBidRules:
 
     @staticmethod
     def is_bench_full(engine: Any, ledger_or_bench: Any, settings: Any = None) -> bool:
-        cfg = settings or GLOBAL_SETTINGS
-        bench_slots = []
-        ledger_cap = None
-        if hasattr(ledger_or_bench, "bench_slots"):
-            bench_slots = list(ledger_or_bench.bench_slots)
-            ledger_cap = getattr(ledger_or_bench, "max_bench_capacity", None)
-        elif isinstance(ledger_or_bench, (list, tuple)):
-            bench_slots = list(ledger_or_bench)
-        else:
-            return False
-
-        if not bench_slots:
-            return False
-
-        if len(bench_slots) >= 9:
-            cap = 9
-        elif ledger_cap in (8, 9):
-            cap = int(ledger_cap)
-        elif len(bench_slots) == 8:
-            cap = 8
-        else:
-            cap = max(1, int(cfg.bench.capacity_limit))
-
-        def _is_slot_occupied(s: Any) -> bool:
-            raw_name = engine._extract_unit_raw_name(s)
-            if raw_name and raw_name.strip().lower() != "empty":
-                return True
-            if isinstance(s, dict):
-                if s.get("is_empty") is False and not s.get("is_placeholder", False):
-                    return True
-                return bool(s.get("is_occupied", False))
-            return bool(getattr(s, "is_occupied", False))
-
-        occupied_count = sum(1 for s in bench_slots if _is_slot_occupied(s))
-        if occupied_count < len(bench_slots):
+        occupied_count, cap = get_bench_occupancy(engine, ledger_or_bench, settings=settings)
+        if cap <= 0:
             return False
         return occupied_count >= cap
 
@@ -252,6 +220,14 @@ class CombatBidRules:
             center = extract_slot_center(s)
             if center == (0, 0):
                 continue
+            # 同角色重复卖牌防抖：中文名/拼音别名共享标准名 + 槽位网格，冷却窗口内绝不重复选中
+            sell_guard = getattr(ledger_or_bench, "is_sell_blocked", None)
+            if callable(sell_guard):
+                try:
+                    if bool(sell_guard(raw_name, center)):
+                        continue
+                except Exception:
+                    pass
             slot_id = extract_slot_id(s)
             star = getattr(s, "star", 1) if not isinstance(s, dict) else int(s.get("star", 1))
 
@@ -303,7 +279,9 @@ class CombatBidRules:
 
         name_counts: Dict[str, int] = {}
         for c in candidates:
-            name_counts[c["role_name"]] = name_counts.get(c["role_name"], 0) + 1
+            # 同名别名（中文名 vs 拼音码）必须归并为同一角色键，避免误判成两张不同卡
+            name_key = engine.resolve_role_name(c["role_name"]) or str(c["role_name"] or "")
+            name_counts[name_key] = name_counts.get(name_key, 0) + 1
 
         candidates.sort(
             key=lambda c: (
@@ -311,7 +289,7 @@ class CombatBidRules:
                 c.get("is_sole_role_provider", 0),
                 c.get("is_protected_support", 0),
                 c["score"],
-                name_counts.get(c["role_name"], 1),
+                name_counts.get(engine.resolve_role_name(c["role_name"]) or str(c["role_name"] or ""), 1),
                 -c["center_x"],
                 -c["slot_id"],
             )
@@ -1192,6 +1170,15 @@ class CombatBidRules:
                 if not can_hit_interest:
                     return None
             for fb in filler_bench:
+                fb_center = extract_slot_center(fb)
+                # 同卡重复卖牌防抖：中文名/拼音别名共享标准名 + 槽位网格，冷却窗口内绝不重复选中
+                sell_guard_t50 = getattr(ledger, "is_sell_blocked", None)
+                if callable(sell_guard_t50):
+                    try:
+                        if bool(sell_guard_t50(fb.role_name, fb_center)):
+                            continue
+                    except Exception:
+                        pass
                 if engine._drag_allowed("role_replacement_sell", fb.role_name, fb.center, sell_pos):
                     return ActionBid(
                         tier=5,
@@ -1295,6 +1282,7 @@ class CombatBidRules:
                 field_units=field_payload,
                 main_carry_name=carry_name,
                 desired_completed_items=desired_items,
+                round_num=getattr(ledger, "round_num", None),
             )
             if (
                 ref_dec.action_type in (ReforgeActionType.USE_WRENCH_DETACH, ReforgeActionType.USE_FURNACE_REFORGE)

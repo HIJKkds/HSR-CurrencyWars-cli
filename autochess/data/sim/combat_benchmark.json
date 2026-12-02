@@ -1,0 +1,1719 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-01",
+  "season": "S2 入画奇航",
+  "source_urls": [
+    "https://wiki.biligame.com/sr/货币战争",
+    "https://wiki.biligame.com/sr/货币战争•入画奇航",
+    "https://wiki.biligame.com/sr/货币战争•零和博弈",
+    "https://wiki.biligame.com/sr/竞争对手一览",
+    "https://wiki.biligame.com/sr/主角光环一览",
+    "https://wiki.biligame.com/sr/投资环境一览",
+    "https://wiki.biligame.com/sr/货币战争/奇遇伙伴/绯绯狐",
+    "https://wiki.biligame.com/sr/货币战争/奇遇伙伴/泡泡狼",
+    "https://wiki.biligame.com/sr/货币战争/奇遇伙伴/周天鸽"
+  ],
+  "initial_team_hp": {
+    "value": 100,
+    "source": "estimated",
+    "evidence": "BWIKI 只说『拥有初始小队生命值』未给数值；『大胜表彰』击败最终首领恢复 40 点、『与死神赛跑』每损失 10 点小队生命值触发，均印证 100 量级"
+  },
+  "max_team_hp": 100,
+  "difficulty_tiers": [
+    {
+      "id": "standard",
+      "name": "标准博弈",
+      "enemy_hp_mult": 1,
+      "enemy_atk_mult": 1,
+      "enemy_speed_pct": 0,
+      "affix_count": 0,
+      "source": "estimated"
+    },
+    {
+      "id": "A1",
+      "name": "职级难度 A1",
+      "enemy_hp_mult": 1.08,
+      "enemy_atk_mult": 1.05,
+      "enemy_speed_pct": 5,
+      "affix_count": 1,
+      "source": "estimated"
+    },
+    {
+      "id": "A2",
+      "name": "职级难度 A2",
+      "enemy_hp_mult": 1.16,
+      "enemy_atk_mult": 1.1,
+      "enemy_speed_pct": 10,
+      "affix_count": 2,
+      "source": "estimated"
+    },
+    {
+      "id": "A3",
+      "name": "职级难度 A3",
+      "enemy_hp_mult": 1.25,
+      "enemy_atk_mult": 1.16,
+      "enemy_speed_pct": 15,
+      "affix_count": 3,
+      "source": "estimated"
+    },
+    {
+      "id": "A4",
+      "name": "职级难度 A4",
+      "enemy_hp_mult": 1.34,
+      "enemy_atk_mult": 1.22,
+      "enemy_speed_pct": 20,
+      "affix_count": 4,
+      "source": "estimated"
+    },
+    {
+      "id": "A5",
+      "name": "职级难度 A5",
+      "enemy_hp_mult": 1.43,
+      "enemy_atk_mult": 1.28,
+      "enemy_speed_pct": 25,
+      "affix_count": 5,
+      "source": "estimated"
+    },
+    {
+      "id": "A6",
+      "name": "职级难度 A6",
+      "enemy_hp_mult": 1.52,
+      "enemy_atk_mult": 1.35,
+      "enemy_speed_pct": 30,
+      "affix_count": 6,
+      "source": "estimated"
+    },
+    {
+      "id": "A7",
+      "name": "职级难度 A7",
+      "enemy_hp_mult": 1.62,
+      "enemy_atk_mult": 1.42,
+      "enemy_speed_pct": 35,
+      "affix_count": 7,
+      "source": "estimated"
+    },
+    {
+      "id": "A8",
+      "name": "A8 财富造物主",
+      "enemy_hp_mult": 1.75,
+      "enemy_atk_mult": 1.5,
+      "enemy_speed_pct": 40,
+      "affix_count": 8,
+      "source": "estimated",
+      "note": "词缀叠加到 8 条时，仅『首领强化+三位面强化』即可达 速度+60%/生命上限+30% 的复合增益；系数上限参考 18~20 级难度区间"
+    }
+  ],
+  "stage_power_curve": [
+    {
+      "stage_id": "1-1",
+      "node_type": "combat",
+      "node_kind": "normal",
+      "enemy_power_index": 100,
+      "boss_weight": 0,
+      "recommended_team_power": 85,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-2",
+      "node_type": "combat",
+      "node_kind": "normal",
+      "enemy_power_index": 110,
+      "boss_weight": 0,
+      "recommended_team_power": 94,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-3",
+      "node_type": "supply",
+      "node_kind": "reward",
+      "enemy_power_index": 120,
+      "boss_weight": 0,
+      "recommended_team_power": 102,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-4",
+      "node_type": "combat",
+      "node_kind": "normal",
+      "enemy_power_index": 130,
+      "boss_weight": 0,
+      "recommended_team_power": 111,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-5",
+      "node_type": "encounter",
+      "node_kind": "encounter",
+      "enemy_power_index": 140,
+      "boss_weight": 0,
+      "recommended_team_power": 119,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-6",
+      "node_type": "combat",
+      "node_kind": "normal",
+      "enemy_power_index": 150,
+      "boss_weight": 0,
+      "recommended_team_power": 128,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-7",
+      "node_type": "supply",
+      "node_kind": "reward",
+      "enemy_power_index": 160,
+      "boss_weight": 0,
+      "recommended_team_power": 136,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-8",
+      "node_type": "combat",
+      "node_kind": "elite",
+      "enemy_power_index": 170,
+      "boss_weight": 0,
+      "recommended_team_power": 145,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "1-9",
+      "node_type": "boss",
+      "node_kind": "boss",
+      "enemy_power_index": 288,
+      "boss_weight": 1,
+      "recommended_team_power": 245,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "2-1",
+      "node_type": "combat",
+      "node_kind": "normal",
+      "enemy_power_index": 220,
+      "boss_weight": 0,
+      "recommended_team_power": 187,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "2-2",
+      "node_type": "combat",
+      "node_kind": "normal",
+      "enemy_power_index": 246,
+      "boss_weight": 0,
+      "recommended_team_power": 209,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "2-3",
+      "node_type": "supply",
+      "node_kind": "reward",
+      "enemy_power_index": 273,
+      "boss_weight": 0,
+      "recommended_team_power": 232,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "2-4",
+      "node_type": "encounter",
+      "node_kind": "encounter",
+      "enemy_power_index": 299,
+      "boss_weight": 0,
+      "recommended_team_power": 254,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "2-5",
+      "node_type": "combat",
+      "node_kind": "elite",
+      "enemy_power_index": 326,
+      "boss_weight": 0,
+      "recommended_team_power": 277,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "2-6",
+      "node_type": "supply",
+      "node_kind": "reward",
+      "enemy_power_index": 352,
+      "boss_weight": 0,
+      "recommended_team_power": 299,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "2-7",
+      "node_type": "boss",
+      "node_kind": "boss",
+      "enemy_power_index": 605,
+      "boss_weight": 1,
+      "recommended_team_power": 514,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "3-1",
+      "node_type": "combat",
+      "node_kind": "normal",
+      "enemy_power_index": 400,
+      "boss_weight": 0,
+      "recommended_team_power": 340,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "3-2",
+      "node_type": "combat",
+      "node_kind": "elite",
+      "enemy_power_index": 448,
+      "boss_weight": 0,
+      "recommended_team_power": 381,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "3-3",
+      "node_type": "encounter",
+      "node_kind": "encounter",
+      "enemy_power_index": 496,
+      "boss_weight": 0,
+      "recommended_team_power": 422,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "3-4",
+      "node_type": "supply",
+      "node_kind": "reward",
+      "enemy_power_index": 544,
+      "boss_weight": 0,
+      "recommended_team_power": 462,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "3-5",
+      "node_type": "combat",
+      "node_kind": "elite",
+      "enemy_power_index": 592,
+      "boss_weight": 0,
+      "recommended_team_power": 503,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "3-6",
+      "node_type": "supply",
+      "node_kind": "reward",
+      "enemy_power_index": 640,
+      "boss_weight": 0,
+      "recommended_team_power": 544,
+      "source": "estimated"
+    },
+    {
+      "stage_id": "3-7",
+      "node_type": "boss",
+      "node_kind": "boss",
+      "enemy_power_index": 1101,
+      "boss_weight": 1,
+      "recommended_team_power": 936,
+      "source": "estimated"
+    }
+  ],
+  "hp_loss_rules": {
+    "trigger": "倒计时（行动值）耗尽前未消灭全部敌人 → 战斗失败并按位面基数扣除小队生命值",
+    "source_rule": "wiki（货币战争·玩法说明：『若未在规定行动值前消灭所有敌人，则扣除一定生命值。当生命值为0时，将结束对局』）",
+    "base_loss_by_plane": {
+      "plane1": 5,
+      "plane2": 8,
+      "plane3": 12,
+      "source": "estimated"
+    },
+    "formula": "loss = round(base_loss_by_plane * (1 + 0.05 * (A_level - 1)) * (is_boss ? 1.6 : 1.0))",
+    "boss_extra_mult": 1.6,
+    "death_rule": "小队生命值 <= 0 立即结束对局；优势布局『保险机制』可把首次致命伤害拦为保留 1 点",
+    "recovery_sources": [
+      {
+        "name": "长线作战（优势布局）",
+        "effect": "节点发生战斗后回复 2 点小队生命值",
+        "source": "wiki"
+      },
+      {
+        "name": "大胜表彰（零和博弈赛季优势）",
+        "effect": "击败最终首领时若剩余 1 轮及以上，恢复 40 点小队生命值",
+        "source": "wiki"
+      },
+      {
+        "name": "与死神赛跑（主角光环）",
+        "effect": "每损失 10 点小队生命值，该角色 +8% 速度增幅，小队 +4% 伤害减免与伤害增幅",
+        "source": "wiki"
+      },
+      {
+        "name": "tea_break 休憩节点",
+        "effect": "估算回复 8~15 点",
+        "source": "estimated"
+      }
+    ],
+    "rank_from_hp": {
+      ">=70": "+3 职级",
+      ">=40": "+2 职级",
+      "<40": "+1 职级",
+      "source": "wiki"
+    },
+    "affix_hp_threats": [
+      {
+        "name": "小队生命刺客",
+        "effect": "战斗节点会出现小队生命刺客，它的攻击会削减小队生命值（BWIKI 原文未给具体点数）",
+        "source": "wiki"
+      },
+      {
+        "name": "开局不利",
+        "effect": "游戏开始时，小队生命值减少10点",
+        "source": "wiki"
+      },
+      {
+        "name": "永久创伤",
+        "effect": "小队生命值降低时，减少等额10%的生命上限，最多降低生命上限的60%",
+        "source": "wiki"
+      },
+      {
+        "name": "时间刺客",
+        "effect": "战斗节点出现时间刺客，攻击会削减倒计时",
+        "source": "wiki"
+      },
+      {
+        "name": "决战在即",
+        "effect": "首领节点倒计时 -30，遭遇节点倒计时 +20",
+        "source": "wiki"
+      },
+      {
+        "name": "战个痛快",
+        "effect": "战斗节点倒计时 -30，首领节点倒计时 +20",
+        "source": "wiki"
+      }
+    ]
+  },
+  "adventures": [
+    {
+      "id": "feifeihu",
+      "name": "绯绯狐",
+      "bw_page": "货币战争/奇遇伙伴/绯绯狐",
+      "wiki_status": "stub({{施工中}} 空页)",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "遭遇节点选择伙伴，提供攻击/追击方向的输出增益（数值未公开）",
+      "trigger": "encounter",
+      "note": "BWIKI 子页面仅 {{施工中}}，无法取到真实数值"
+    },
+    {
+      "id": "paopaolang",
+      "name": "泡泡狼",
+      "bw_page": "货币战争/奇遇伙伴/泡泡狼",
+      "wiki_status": "stub({{施工中}} 空页)",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "遭遇节点选择伙伴，提供护盾/减伤方向的生存增益（数值未公开）",
+      "trigger": "encounter",
+      "note": "BWIKI 子页面仅 {{施工中}}"
+    },
+    {
+      "id": "zhoutianke",
+      "name": "周天鸽",
+      "bw_page": "货币战争/奇遇伙伴/周天鸽",
+      "wiki_status": "stub({{施工中}} 空页)",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "遭遇节点选择伙伴，提供能量/治疗方向增益（数值未公开）",
+      "trigger": "encounter",
+      "note": "BWIKI 子页面仅 {{施工中}}"
+    },
+    {
+      "id": "busilang",
+      "name": "不死狼",
+      "bw_page": "货币战争/奇遇伙伴/不死狼",
+      "wiki_status": "stub",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "S1 零和博弈奇遇伙伴（复活/续战向），数值未公开",
+      "trigger": "encounter"
+    },
+    {
+      "id": "jiqimao",
+      "name": "姬奇猫",
+      "bw_page": "货币战争/奇遇伙伴/姬奇猫",
+      "wiki_status": "stub",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "S1 零和博弈奇遇伙伴，数值未公开",
+      "trigger": "encounter"
+    },
+    {
+      "id": "wangwangdan",
+      "name": "汪汪丹",
+      "bw_page": "货币战争/奇遇伙伴/汪汪丹",
+      "wiki_status": "stub",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "S1 零和博弈奇遇伙伴，数值未公开",
+      "trigger": "encounter"
+    },
+    {
+      "id": "yangshu",
+      "name": "杨叔",
+      "bw_page": "货币战争/奇遇伙伴/杨叔",
+      "wiki_status": "stub",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "S1 零和博弈奇遇伙伴，数值未公开",
+      "trigger": "encounter"
+    },
+    {
+      "id": "bengdaimao",
+      "name": "绷带猫",
+      "bw_page": "货币战争/奇遇伙伴/绷带猫",
+      "wiki_status": "stub",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "S1 零和博弈奇遇伙伴，数值未公开",
+      "trigger": "encounter"
+    },
+    {
+      "id": "zhuzhuyu",
+      "name": "珠珠鱼",
+      "bw_page": "货币战争/奇遇伙伴/珠珠鱼",
+      "wiki_status": "stub",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "S1 零和博弈奇遇伙伴，数值未公开",
+      "trigger": "encounter"
+    },
+    {
+      "id": "sanyuettu",
+      "name": "三月兔",
+      "bw_page": "货币战争/奇遇伙伴/三月兔",
+      "wiki_status": "stub",
+      "effect": null,
+      "effect_source": "estimated",
+      "estimated_effect": "S1 零和博弈奇遇伙伴，数值未公开",
+      "trigger": "encounter"
+    }
+  ],
+  "affix_modifiers": [
+    {
+      "name": "首领强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "首领敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "随从强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 30,
+        "hp_pct": 20
+      },
+      "description": "普通和精英敌人获得强化，速度提高30%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "第一位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 20,
+        "hp_pct": 20
+      },
+      "description": "第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "第二位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 40,
+        "hp_pct": 25
+      },
+      "description": "第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。",
+      "source": "wiki"
+    },
+    {
+      "name": "第三位面强化",
+      "category": "plane_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•随从强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "普通和精英敌人有概率被贪饕侵蚀。普通和精英敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•第一位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 20,
+        "hp_pct": 20
+      },
+      "description": "第一位面中的敌人有概率被贪饕侵蚀。第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•第二位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 40,
+        "hp_pct": 25
+      },
+      "description": "第二位面中的敌人有概率被贪饕侵蚀。第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。",
+      "source": "wiki"
+    },
+    {
+      "name": "侵蚀•第三位面强化",
+      "category": "erosion_stat",
+      "params": {
+        "speed_pct": 60,
+        "hp_pct": 30
+      },
+      "description": "第三位面中的敌人有概率被贪饕侵蚀。第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。",
+      "source": "wiki"
+    },
+    {
+      "name": "沉重脚步",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人攻击我方队员后，使受到攻击的我方队员行动延后8%。",
+      "source": "wiki"
+    },
+    {
+      "name": "额外打击",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方队员每有1个空缺装备栏，受到敌人攻击后，额外受到本次攻击伤害8%的真实伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "复仇心切",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 8
+      },
+      "description": "非首领敌人被消灭时，使在场的其他敌方目标造成的伤害提高8%，持续1回合，可叠加。",
+      "source": "wiki"
+    },
+    {
+      "name": "一鼓作气",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人首次行动后，行动提前100%。",
+      "source": "wiki"
+    },
+    {
+      "name": "霸凌弱者",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 20
+      },
+      "description": "敌人对1星的我方队员造成的伤害提高20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "前台熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方前台造成伤害时只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    {
+      "name": "后台熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方后台造成伤害时只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    {
+      "name": "软弱无力",
+      "category": "mechanic",
+      "params": {},
+      "description": "没有穿戴3件装备的角色及其忆灵，造成的伤害为原伤害的80%。",
+      "source": "wiki"
+    },
+    {
+      "name": "榜样激励",
+      "category": "mechanic",
+      "params": {},
+      "description": "伤害统计排名第一的队员造成的伤害为原伤害的75%，其他队员造成的伤害为原伤害的110%。",
+      "source": "wiki"
+    },
+    {
+      "name": "决战在即",
+      "category": "mechanic",
+      "params": {},
+      "description": "首领节点的倒计时减少30，但遭遇节点的倒计时增加20。",
+      "source": "wiki"
+    },
+    {
+      "name": "战个痛快",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点的倒计时减少30，但首领节点的倒计时增加20。",
+      "source": "wiki"
+    },
+    {
+      "name": "冷冻冬眠",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队受到致命攻击时，若未陷入无法战斗状态，则会陷入冻结状态，持续2回合。",
+      "source": "wiki"
+    },
+    {
+      "name": "免死金牌",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到攻击期间，若生命值百分比小于1%，使当前生命值变为生命上限的10%，并在本次攻击内不会降低至该值以下，每名敌人只能触发1次该效果。",
+      "source": "wiki"
+    },
+    {
+      "name": "丢失幸运",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队的幸运一击率降低25%。",
+      "source": "wiki"
+    },
+    {
+      "name": "应激反应",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人的生命值百分比降低至小于50%时，行动提前100%。",
+      "source": "wiki"
+    },
+    {
+      "name": "忍无可忍",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到7次攻击后，行动提前100%。",
+      "source": "wiki"
+    },
+    {
+      "name": "正当防卫",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到我方前台攻击时，对施放攻击的我方目标造成等同于100%攻击力的伤害，该伤害无法消灭我方目标。",
+      "source": "wiki"
+    },
+    {
+      "name": "能量逃逸",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌人受到攻击后，使攻击者能量降低4点，如果能量达到上限则不降低。",
+      "source": "wiki"
+    },
+    {
+      "name": "重症难题",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方前台受到攻击后，治疗强度和护盾强度降低50%，持续1回合。",
+      "source": "wiki"
+    },
+    {
+      "name": "净化身心",
+      "category": "mechanic",
+      "params": {},
+      "description": "当敌人生命值百分比首次小于50%时，解除所有负面效果并回复等同于生命上限10%的生命值，每解除1个负面效果，额外回复2%。",
+      "source": "wiki"
+    },
+    {
+      "name": "同步行动",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队获得行动提前效果时，随机使一名精英/首领敌人行动提前20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "永久创伤",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，最多降低生命上限的60%。",
+      "source": "wiki"
+    },
+    {
+      "name": "灼热轰炸",
+      "category": "mechanic",
+      "params": {},
+      "description": "进入战斗时，我方前台在场的第一位角色受到攻击的概率大幅提高。敌人施放攻击后，使攻击目标陷入灼烧状态，回合开始时受到等同于生命上限12%的火属性持续伤害，持续3回合，该灼烧状态可叠加。",
+      "source": "wiki"
+    },
+    {
+      "name": "时间刺客",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点会出现时间刺客，它的攻击会削减7点倒计时。",
+      "source": "wiki"
+    },
+    {
+      "name": "忽快忽慢",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗开始时，速度增幅最高的两名我方角色降低40%速度增幅，最低的两名我方角色提高25%速度增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "坠入陷阱",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗开始时，我方前台有40%基础概率陷入禁锢、纠缠状态，使其行动延后20%，持续1回合。",
+      "source": "wiki"
+    },
+    {
+      "name": "紧急止血",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方目标进入战斗时受到20%生命上限的伤害，行动后回复15%生命上限的生命值，最多3次。",
+      "source": "wiki"
+    },
+    {
+      "name": "成长的烦恼",
+      "category": "mechanic",
+      "params": {},
+      "description": "在你达到8级后，每次购买经验会损失1金币。",
+      "source": "wiki"
+    },
+    {
+      "name": "变宝为废",
+      "category": "mechanic",
+      "params": {},
+      "description": "每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋。",
+      "source": "wiki"
+    },
+    {
+      "name": "开局不利",
+      "category": "mechanic",
+      "params": {},
+      "description": "游戏开始时，小队生命值减少20点。",
+      "source": "wiki"
+    },
+    {
+      "name": "区别对待",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方小队1/2/3星及以上队员，造成等同于80%/90%/105%原伤害的伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "库藏生锈",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 3
+      },
+      "description": "备战席的物品栏中每有一件装备没有被穿戴，敌方造成的伤害提高3%，受到的伤害降低4%，最多计入10件。",
+      "source": "wiki"
+    },
+    {
+      "name": "过热保护",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方前台角色连续行动后，有24%概率陷入冻结状态。",
+      "source": "wiki"
+    },
+    {
+      "name": "破而后立",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 40
+      },
+      "description": "敌方目标被击破后，行动提前20%，造成的伤害提高40%。",
+      "source": "wiki"
+    },
+    {
+      "name": "追忆时耗",
+      "category": "mechanic",
+      "params": {},
+      "description": "我方召唤忆灵时，削减5点倒计时。",
+      "source": "wiki"
+    },
+    {
+      "name": "笑面可惩",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方目标攻击后，减少10笑点。",
+      "source": "wiki"
+    },
+    {
+      "name": "重复熄火",
+      "category": "mechanic",
+      "params": {},
+      "description": "敌方全体每共计行动7次后，使我方全体熄火，下次攻击只能造成1点伤害，施放1次攻击后解除。",
+      "source": "wiki"
+    },
+    {
+      "name": "兵临城下",
+      "category": "mechanic",
+      "params": {
+        "dmg_pct": 10
+      },
+      "description": "敌方目标回合开始时，使敌方全体造成的伤害提高10%，上限10层。",
+      "source": "wiki"
+    },
+    {
+      "name": "小队生命刺客",
+      "category": "mechanic",
+      "params": {},
+      "description": "战斗节点会出现小队生命刺客，它的攻击会削减2点小队生命值。",
+      "source": "wiki"
+    },
+    {
+      "name": "恶意狂化",
+      "category": "mechanic",
+      "params": {},
+      "description": "每个位面额外使一个节点变为狂化节点，狂化敌人的生命/速度/造成的伤害额外提高20%/20%/20%。",
+      "source": "wiki"
+    },
+    {
+      "name": "霸占舞台",
+      "category": "mechanic",
+      "params": {},
+      "description": "【主角光环】持有者造成105%原伤害，其他角色造成80%原伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "融资危机",
+      "category": "mechanic",
+      "params": {},
+      "description": "刷新商店的基础价格变为3金币，刷新30次或达到9级后恢复为2金币。",
+      "source": "wiki"
+    },
+    {
+      "name": "供不应求",
+      "category": "mechanic",
+      "params": {},
+      "description": "商店中有10%概率出现【卖掉了】，【卖掉了】将占用一个商店栏位。",
+      "source": "wiki"
+    },
+    {
+      "name": "吸星魔王",
+      "category": "mechanic",
+      "params": {
+        "speed_pct": 30,
+        "dmg_pct": 30
+      },
+      "description": "禁用该词缀左侧的所有词缀，每禁用一个，使首领节点敌人生命提高30%，速度提高30%，造成的伤害提高30%。",
+      "source": "wiki"
+    }
+  ],
+  "rival_factions": [
+    {
+      "corp": "凛冬经贸联合体",
+      "boss": "可可利亚（敌方）",
+      "elite": [
+        "银鬃尉官",
+        "守护者之影",
+        "蚕食者之影"
+      ],
+      "normal": [
+        "银鬃炮手",
+        "银鬃近卫",
+        "银鬃射手",
+        "火焚灾影"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "铁盾安保集团",
+      "boss": "杰帕德",
+      "elite": [
+        "银鬃尉官",
+        "守护者之影",
+        "蚕食者之影"
+      ],
+      "normal": [
+        "银鬃炮手",
+        "银鬃近卫",
+        "银鬃射手",
+        "火焚灾影"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "深穹智械科技",
+      "boss": "史瓦罗",
+      "elite": [
+        "自动机兵•灰熊",
+        "自动机兵•齿狼",
+        "炽燃徘徊者",
+        "深寒徘徊者"
+      ],
+      "normal": [
+        "自动机兵•战犬",
+        "自动机兵•蜘蛛",
+        "自动机兵•甲虫"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "火线动力机甲",
+      "boss": "「星核猎手」萨姆",
+      "elite": [
+        "炽燃徘徊者",
+        "深寒徘徊者",
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山"
+      ],
+      "normal": [
+        "自动机兵•战犬",
+        "自动机兵•甲虫",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "冷锋兵器工业",
+      "boss": "云骑骁卫•彦卿",
+      "elite": [
+        "金人司阍",
+        "金人勾魂使",
+        "丰饶灵兽•长右"
+      ],
+      "normal": [
+        "云骑巡防士卒",
+        "幽府武弁",
+        "入魔机巧•率从狻猊",
+        "入魔机巧•浓云金蟾",
+        "入魔机巧•灯昼龙鱼"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "巨鹿生物制药",
+      "boss": "丰饶玄鹿",
+      "elite": [
+        "「药王秘传」炼形者",
+        "丰饶灵兽•长右",
+        "承露天人"
+      ],
+      "normal": [
+        "魔阴身士卒",
+        "「药王秘传」内丹士",
+        "丰饶灵兽•娄金",
+        "丰饶灵兽•奎木",
+        "「药王秘传」器元士",
+        "魔阴武弁"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "造梦兄弟影业",
+      "boss": "昔在、今在、永在的剧目",
+      "elite": [
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal": [
+        "惊梦剧团的弹簧荷官",
+        "惊梦剧团的舞鸫假面",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "造梦互动娱乐",
+      "boss": "奇想林中的蕉研组",
+      "elite": [
+        "惊梦剧团的十七分熟",
+        "惊梦剧团的甜猿泰山",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal": [
+        "惊梦剧团的弹簧荷官",
+        "惊梦剧团的舞鸫假面",
+        "惊梦剧团的圆幕先生",
+        "惊梦剧团的气泡锂犬"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "银甲武装公司",
+      "boss": "银枝（敌方）",
+      "elite": [
+        "外宇宙之冰",
+        "外宇宙之炎",
+        "守护者之影",
+        "兴风者"
+      ],
+      "normal": [
+        "虚数织叶者",
+        "虚卒•掠夺者",
+        "虚卒•篡改者",
+        "虚卒•抹消者"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "猎星资本",
+      "boss": "「星核猎手」卡芙卡",
+      "elite": [
+        "外宇宙之冰",
+        "外宇宙之炎",
+        "守护者之影",
+        "兴风者"
+      ],
+      "normal": [
+        "虚数织叶者",
+        "虚卒•掠夺者",
+        "虚卒•篡改者",
+        "虚卒•抹消者"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "纷争前线军团",
+      "boss": "蛮神，疯王，纷争的化身",
+      "elite": [
+        "天谴先锋",
+        "正阳狮鹫",
+        "月夜天马"
+      ],
+      "normal": [
+        "天谴斗士",
+        "天谴哲人",
+        "天谴歌队",
+        "天谴猎手",
+        "流星铁鹰"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "灰手生命科技",
+      "boss": "冥魂渡者，死龙残躯，玻吕刻斯",
+      "elite": [
+        "天谴先锋",
+        "正阳狮鹫",
+        "月夜天马"
+      ],
+      "normal": [
+        "天谴斗士",
+        "天谴哲人",
+        "天谴歌队",
+        "天谴猎手",
+        "流星铁鹰"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "增熵能源集团",
+      "boss": "至黑之剑，盗火行者",
+      "elite": [
+        "正阳狮鹫",
+        "月夜天马",
+        "黑潮蚀魔",
+        "黑潮斗将",
+        "黑日狮鹫"
+      ],
+      "normal": [
+        "黑潮蚀刃",
+        "黑潮蚀斧",
+        "黑潮参议",
+        "黑潮朽弓（敌方）"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "智识实验室",
+      "boss": "第一位天才，隐德来希，赞达尔",
+      "elite": [
+        "黑潮蚀魔",
+        "黑日狮鹫",
+        "黑潮斗将",
+        "波涛夫人",
+        "飓风大母"
+      ],
+      "normal": [
+        "流星铁鹰",
+        "黑潮蚀刃",
+        "黑潮朽弓（敌方）",
+        "浪花侍女",
+        "泡影稚子"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "金血记忆体联盟",
+      "boss": "金血忆灵•裁定忘却之形",
+      "elite": [
+        "黑潮蚀魔",
+        "黑日狮鹫",
+        "黑潮斗将",
+        "金血忆灵•翼蛇形"
+      ],
+      "normal": [
+        "流星铁鹰",
+        "黑潮蚀刃",
+        "黑潮朽弓（敌方）",
+        "金血忆灵•雉形",
+        "金血忆灵•犬形"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "虫人兵器",
+      "boss": "示死祸源：深魇蝗灾",
+      "elite": [
+        "炽燃徘徊者",
+        "「身陷樊笼的往昔」",
+        "「同音共律的来日」",
+        "「醉于盛会的此刻」"
+      ],
+      "normal": [
+        "惊梦剧团的圆幕先生",
+        "忆域迷因「我心支离破碎」",
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "幼蛰虫",
+        "次蛰虫",
+        "蚀蛰虫"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "火花网络传媒",
+      "boss": "火花大会@Official",
+      "elite": [
+        "摇滚狂徒",
+        "画板孔雀"
+      ],
+      "normal": [
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "助手涂鸦•拖稿",
+        "助手涂鸦•赶稿",
+        "助手涂鸦•催稿"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "钢铁意志集团",
+      "boss": "合金机铠•帕姆王",
+      "elite": [
+        "破晓战队•苍翼",
+        "破晓战队•赤焰",
+        "资深员工•组长"
+      ],
+      "normal": [
+        "惊梦剧团的气泡锂犬",
+        "全自动魔仙棒",
+        "SD民用机铠",
+        "基层员工•外勤",
+        "基层员工•安保"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "不死者联盟",
+      "boss": "极乐颠倒•邪愿莲华主",
+      "elite": [
+        "丰饶灵兽•长右",
+        "承露天人",
+        "乐变化天人"
+      ],
+      "normal": [
+        "丰饶灵兽•娄金",
+        "丰饶灵兽•奎木",
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "魔法少女急袭剧团"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "绘师家族产业",
+      "boss": "始作画者，无量塔绘世",
+      "elite": [
+        "摇滚狂徒",
+        "画板孔雀",
+        "吞神子嗣"
+      ],
+      "normal": [
+        "全自动魔仙棒",
+        "攻击性阅读物",
+        "魔法少女急袭剧团"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "深渊育种科技",
+      "boss": "堕神之血•亚婆离",
+      "elite": [
+        "波涛夫人",
+        "「灯塔」",
+        "渊兽原体"
+      ],
+      "normal": [
+        "浪花侍女",
+        "泡影稚子",
+        "千星戍卫",
+        "喜剧的残渣"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "赤月狩猎集团",
+      "boss": "步离战首•呼雷",
+      "elite": [
+        "「药王秘传」炼形者",
+        "承露天人",
+        "咆哮灵柩"
+      ],
+      "normal": [
+        "魔阴身士卒",
+        "「药王秘传」器元士",
+        "魔阴武弁",
+        "玄爪狼卒",
+        "蚀月狼卒"
+      ],
+      "source": "wiki"
+    },
+    {
+      "corp": "金筹博弈资本",
+      "boss": "「石心十人」诡弈砂金",
+      "elite": [
+        "资深员工•组长",
+        "「灯塔」",
+        "咆哮灵柩"
+      ],
+      "normal": [
+        "基层员工•外勤",
+        "基层员工•安保",
+        "千星戍卫"
+      ],
+      "source": "wiki"
+    }
+  ],
+  "protagonist_halo_effects": [
+    {
+      "name": "蚁群效应",
+      "effect": "场上每有1个1费角色，该角色的前/后台强度提高45%，3星1费提供2份加成。",
+      "source": "wiki"
+    },
+    {
+      "name": "一瞬提拔",
+      "effect": "该角色若是1费角色，在进入战斗前临时提升1星，最高可升至4星。",
+      "source": "wiki"
+    },
+    {
+      "name": "双数跃迁",
+      "effect": "该角色若是2费角色，在进入战斗前临时升至3星。该角色通过合成升至3星时，重选主角光环。",
+      "source": "wiki"
+    },
+    {
+      "name": "三项冠军",
+      "effect": "该角色若是3星/3费/穿戴3件装备的角色，每满足一条获得10%伤害增幅和8%幸运一击伤害，满足全三项时效果翻倍。",
+      "source": "wiki"
+    },
+    {
+      "name": "五冕之王",
+      "effect": "该角色获得30%幸运一击率与幸运一击伤害，若是5费角色，获得2倍。",
+      "source": "wiki"
+    },
+    {
+      "name": "光环辐射",
+      "effect": "该角色为所有同羁绊角色提供20%幸运一击率，若该羁绊至少有5人，额外获得10%。",
+      "source": "wiki"
+    },
+    {
+      "name": "集气勇者",
+      "effect": "每个与该角色同羁绊的角色，都会为当前角色提供15%前/后台强度。",
+      "source": "wiki"
+    },
+    {
+      "name": "天可汗",
+      "effect": "该角色获得20%前后台强度。小队每激活1个非独立羁绊，全队就会获得3%前后台强度，该角色额外获得2倍。",
+      "source": "wiki"
+    },
+    {
+      "name": "全阶共鸣",
+      "effect": "该角色的前/后台强度提高70%。当上阵角色中同时包含1/2/3/4/5费角色时，该角色获得35%幸运一击率。",
+      "source": "wiki"
+    },
+    {
+      "name": "刷新视界",
+      "effect": "进入新节点时，该角色若参与上次战斗，获得1次免费刷新。刷新时，我方小队前/后台强度提高1%。",
+      "source": "wiki"
+    },
+    {
+      "name": "社交达人",
+      "effect": "每刷新2次商店，必定出现1个与该角色任一羁绊相同的其他角色。",
+      "source": "wiki"
+    },
+    {
+      "name": "领猎人",
+      "effect": "完美通关时，获得该角色的2个随机同费角色。战斗失败以后，重选主角光环。",
+      "source": "wiki"
+    },
+    {
+      "name": "刷新视界·进阶",
+      "effect": "进入新节点时，该角色若参与上次战斗，获得1次免费刷新。刷新时，我方小队前/后台强度提高1.5%。",
+      "source": "wiki"
+    },
+    {
+      "name": "与死神赛跑",
+      "effect": "每损失10点小队生命值，该角色获得8%速度增幅，并使我方小队获得4%伤害减免和伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "囤金勇者",
+      "effect": "你每拥有1金币，该角色获得2%前/后台强度（最多计入60金币）。该角色获得20%伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "未来增援",
+      "effect": "商店内概率刷出2星的该角色。",
+      "source": "wiki"
+    },
+    {
+      "name": "炼金术",
+      "effect": "立即扣除20金币。3个节点后，获得40金币，且该角色获得80%前/后台强度。",
+      "source": "wiki"
+    },
+    {
+      "name": "狂热连胜",
+      "effect": "完美通关时，该角色获得1层【势不可挡】：提高25%前/后台强度和5%速度增幅。否则，层数减半。",
+      "source": "wiki"
+    },
+    {
+      "name": "全勤底薪",
+      "effect": "进入新节点时，该角色若参与上次战斗，获得2金币。",
+      "source": "wiki"
+    },
+    {
+      "name": "纳米改件",
+      "effect": "进入战斗时，该角色的一件进阶装备临时升级为特权装备。",
+      "source": "wiki"
+    },
+    {
+      "name": "邀请函",
+      "effect": "获得该角色一个随机羁绊的星徽。",
+      "source": "wiki"
+    },
+    {
+      "name": "信心激励",
+      "effect": "该角色对我方目标施放技能后，使其前台强度提高70%，获得20%伤害减免，持续2回合。",
+      "source": "wiki"
+    },
+    {
+      "name": "飞速进场",
+      "effect": "该角色在战斗开始时激活终结技，并为我方小队提供15%伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "刀具收藏家",
+      "effect": "获得不可脱下的【碎星斩舰刀改件】，全队每个【折叠小刀】装备，使该角色获得10%前台强度。",
+      "source": "wiki"
+    },
+    {
+      "name": "枪炮收藏家",
+      "effect": "获得不可脱下的【天基轨道炮改件】，全队每个【和平手枪】装备，使该角色获得10%后台强度。",
+      "source": "wiki"
+    },
+    {
+      "name": "战技点奖池",
+      "effect": "获得不可脱下的【战技点奖券】改件，消耗战技点时可以抽奖获得随机效果。",
+      "source": "wiki"
+    },
+    {
+      "name": "终结火铳",
+      "effect": "该角色施放终结技后，发射5个火球，每次施放额外发射1个火球。每个【火球】对随机敌方单体造成等同于该角色500%攻击力的火属性伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "渐冻寒潮",
+      "effect": "计入该角色造成的持续伤害，累计值达1,000%基础伤害时，【渐冻寒潮】造成等同于600%基础伤害的冰属性伤害，由全体敌方目标分摊。【渐冻寒潮】触发后，后续触发所需累计值提高500%基础伤害，并额外造成300%基础伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "疾行派对客",
+      "effect": "该角色获得25%速度增幅，【阿哈时刻】开始时获得50笑点。",
+      "source": "wiki"
+    },
+    {
+      "name": "追忆回唤者",
+      "effect": "该角色获得50%前/后台强度，战斗中每召唤一次忆灵，该角色及其忆灵额外获得20%前/后台强度。",
+      "source": "wiki"
+    },
+    {
+      "name": "伤痕击破者",
+      "effect": "该角色的击破效率提高40%，触发击破效果时获得4%击破伤害增幅，可叠加20层。",
+      "source": "wiki"
+    },
+    {
+      "name": "乱披风拳法",
+      "effect": "该角色普攻时获得10%【连击率】，且在普攻后获得8%速度增幅和伤害增幅，可叠加99层。自动战斗时，该角色会优先施放普攻。",
+      "source": "wiki"
+    },
+    {
+      "name": "毒药专家",
+      "effect": "该角色使敌人陷入负面状态时，也使其陷入【解构】：受到伤害后，额外受到1次等同于该伤害32%的真实伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "遇强则强",
+      "effect": "每有10敌人难度，该角色的前/后台强度提高5%；达到60/120/160敌人难度时，该加成翻倍。",
+      "source": "wiki"
+    },
+    {
+      "name": "前台专家",
+      "effect": "该角色获得40%前台强度。战斗中，前台强度额外提高，等同于原前台强度提高百分比的40%。",
+      "source": "wiki"
+    },
+    {
+      "name": "后台专家",
+      "effect": "该角色获得40%后台强度。战斗中，后台强度额外提高，等同于原后台强度提高百分比的40%。",
+      "source": "wiki"
+    },
+    {
+      "name": "花团锦簇",
+      "effect": "该角色获得40%生命增幅，每携带一个【生命之花】装备，额外提高15%。",
+      "source": "wiki"
+    },
+    {
+      "name": "如履添翼",
+      "effect": "该角色获得30%速度增幅，每携带一个【轮滑鞋】装备，额外提高10%。",
+      "source": "wiki"
+    },
+    {
+      "name": "重甲护卫",
+      "effect": "小队获得15%伤害减免，该角色每携带一个【量产型装甲】装备，小队获得6%伤害减免。",
+      "source": "wiki"
+    },
+    {
+      "name": "天才医师",
+      "effect": "该角色获得40%治疗强度和护盾强度，我方小队获得20%生命增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "守阵者",
+      "effect": "该角色获得20%治疗强度和护盾强度，在前台时分摊30%前台角色受到的伤害，受到致命攻击时，不会受到行动值惩罚。",
+      "source": "wiki"
+    },
+    {
+      "name": "速度专家",
+      "effect": "该角色获得20%速度增幅，且速度增幅额外提高，等同于原速度增幅提高百分比的40%。",
+      "source": "wiki"
+    },
+    {
+      "name": "薪火相传",
+      "effect": "该角色熄火，造成的攻击只能造成1点伤害。战斗中，该角色每有1点金币价值，前后台1号位获得10%前/后台强度。真实伤害不会被降低。",
+      "source": "wiki"
+    },
+    {
+      "name": "强化激素",
+      "effect": "该角色使我方角色行动提前后，所有行动提前的角色获得40%伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "普攻精英",
+      "effect": "该角色获得30%伤害增幅和50%普攻伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "战技精英",
+      "effect": "该角色获得30%伤害增幅和50%战技伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "终结精英",
+      "effect": "该角色获得30%伤害增幅和50%终结技伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "收割者",
+      "effect": "该角色攻击敌方目标后，若其生命值百分比少于12%，将其【斩杀】。获得12%伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "星狩誓言",
+      "effect": "获得羁绊【星狩誓言】：①同排其他角色为该角色提供5%伤害增幅和速度增幅，2/3/4星角色提供2/4/8倍加成。②全场角色都能为该角色提供加成。",
+      "source": "wiki"
+    },
+    {
+      "name": "黑洞引力",
+      "effect": "该角色施放终结技后，使战斗结束的倒计时延后10行动值，单场战斗最多触发3次。",
+      "source": "wiki"
+    },
+    {
+      "name": "双数成阵",
+      "effect": "该角色若是2费角色，获得30%伤害增幅，场上每个2费角色星级使该角色获得20%前/后台强度。",
+      "source": "wiki"
+    },
+    {
+      "name": "意志传承",
+      "effect": "该角色变为更高1费的同星级角色，主角光环改为这名新角色拥有。",
+      "source": "wiki"
+    },
+    {
+      "name": "富翁的梦泡",
+      "effect": "利息上限提升至8金币。每赚1利息，有15%概率获得1次免费刷新。每有1金币，该角色的前/后台强度提高1%。",
+      "source": "wiki"
+    },
+    {
+      "name": "闭关",
+      "effect": "该角色暂时离场，在进入一定数量节点后，获得三星版本的该角色。角色费用越高，所需时间越长。该角色将退回备战席，不可出售，同名角色不可上阵。此光环对特殊星级角色不生效。",
+      "source": "wiki"
+    },
+    {
+      "name": "靴履收藏家",
+      "effect": "获得不可脱下的【反重力皮靴改件】，全队每个【轮滑鞋】装备，使该角色获得5%速度增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "逐日",
+      "effect": "该角色每行动7次，行动提前100%。",
+      "source": "wiki"
+    },
+    {
+      "name": "枯海行者",
+      "effect": "该角色无法恢复能量，获得70%前/后台强度和35%伤害增幅。",
+      "source": "wiki"
+    },
+    {
+      "name": "心灵激励师",
+      "effect": "该角色获得20%速度增幅。该角色行动后，使我方小队的伤害增幅提高3%，可叠加99层。",
+      "source": "wiki"
+    },
+    {
+      "name": "四维狂潮",
+      "effect": "获得羁绊【四维狂潮】。仅限4费角色生效：①获得15%伤害增幅、速度增幅、前/后台强度、幸运一击率、幸运一击伤害。②每个节点获得1个【四费聘用书】。",
+      "source": "wiki"
+    },
+    {
+      "name": "闪耀蓝星",
+      "effect": "所有主角获得【闪耀蓝星】：获得15%前/后台强度和5%速度增幅。进入新节点时，【闪耀蓝星】持有者为另一角色提供【闪耀蓝星】。每个【闪耀蓝星】持有者使该角色额外获得1层加成。",
+      "source": "wiki"
+    },
+    {
+      "name": "替罪羊",
+      "effect": "该角色在你战斗失败时被出售，该场战斗视为胜利，重选主角光环。",
+      "source": "wiki"
+    },
+    {
+      "name": "幸运勇者",
+      "effect": "该角色获得20%幸运一击率。战斗中，获得等同于幸运一击率的幸运一击伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "灵魂打击者",
+      "effect": "该角色造成伤害后，额外造成1次等同于原伤害50%的真实伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "风眼骑士",
+      "effect": "该角色获得120%速度增幅。该角色在回合开始时，受到等同于生命上限60%的固定数值风属性附加伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "命定主角",
+      "effect": "该角色的羁绊提供2个羁绊计数。仅对可获取星徽的羁绊生效",
+      "source": "wiki"
+    },
+    {
+      "name": "仰卧起坐",
+      "effect": "该角色的生命值降低至生命上限的30%以下时，同时触发以下效果：①回复全部生命值。②激活终结技。③获得1个额外回合。④伤害增幅提高30%，可叠加。该效果每场战斗最多触发3次。",
+      "source": "wiki"
+    },
+    {
+      "name": "战场学者",
+      "effect": "进入新节点时，该角色若参与上次战斗，获得2经验。商店等级每有1级，我方小队的前/后台强度提高6%。",
+      "source": "wiki"
+    },
+    {
+      "name": "战场学者·精英",
+      "effect": "进入新节点时，该角色若参与上次战斗，获得4经验。商店等级每有1级，我方小队的前/后台强度提高6%。",
+      "source": "wiki"
+    },
+    {
+      "name": "自我拷贝",
+      "effect": "每进入N个新节点后，获得自身的一个复制，N等同于自身的费用。",
+      "source": "wiki"
+    },
+    {
+      "name": "高傲巨人",
+      "effect": "该角色造成200%原伤害，上阵该角色占用2团队规模。",
+      "source": "wiki"
+    },
+    {
+      "name": "共生战衣",
+      "effect": "该角色卸下所有装备，并穿满不可修改、不可脱下的推荐装备。",
+      "source": "wiki"
+    },
+    {
+      "name": "脆弱杀手",
+      "effect": "该角色的攻击使敌人陷入【脆弱】，受到的伤害提高40%。我方小队攻击【虚弱】敌人时的伤害增幅提高20%。可通过【闪光手榴弹】获取【虚弱】。",
+      "source": "wiki"
+    },
+    {
+      "name": "虚弱猎手",
+      "effect": "该角色在场时，敌人陷入【虚弱】，造成的伤害降低7%*该角色费用，且使【脆弱】的敌人受到的伤害提高7%*该角色费用。可通过【追逐星辰】、【行星钻地弹】获取【脆弱】。",
+      "source": "wiki"
+    },
+    {
+      "name": "天选幸运儿",
+      "effect": "获得45%幸运一击率。",
+      "source": "wiki"
+    },
+    {
+      "name": "涡轮增压",
+      "effect": "获得20%速度增幅。战斗中，该角色每有100速度，前/后台强度提高6%。",
+      "source": "wiki"
+    },
+    {
+      "name": "从师",
+      "effect": "获得羁绊【从师】：①受益于师父的非独立羁绊效果。",
+      "source": "wiki"
+    },
+    {
+      "name": "连携追击",
+      "effect": "获得羁绊【连携追击】。仅限【追击】角色生效：①行动后有15%概率使行动提前100%。②累积的【KO】值变为原值的200%。",
+      "source": "wiki"
+    },
+    {
+      "name": "弑君王储",
+      "effect": "该角色获得35%幸运一击伤害，在遭遇/首领节点，额外获得35%幸运一击伤害。",
+      "source": "wiki"
+    },
+    {
+      "name": "自我拷贝·过载",
+      "effect": "每进入N个新节点后，获得自身的一个复制，N等同于自身的费用。获得该角色时有30%概率额外获得1次。",
+      "source": "wiki"
+    },
+    {
+      "name": "苦战寻宝",
+      "effect": "该角色获得20%治疗强度和护盾强度，遭遇节点中额外获得1份遭遇奖励。",
+      "source": "wiki"
+    },
+    {
+      "name": "救世主",
+      "effect": "该角色失去所有羁绊，成为【救世主】：①获得所有前台角色已激活的非独立羁绊效果，该效果不会影响羁绊效果激活的人数。",
+      "source": "wiki"
+    },
+    {
+      "name": "社交大师",
+      "effect": "每刷新2次商店，必定出现1个与该角色任一羁绊相同的其他角色。场上每个同羁绊角色使该角色的伤害增幅提高7%。",
+      "source": "wiki"
+    }
+  ],
+  "notes": [
+    "词缀表共 53 条真实条目，其中与经济/生命值直接相关：融资危机（刷新价 3 金币）、小队生命刺客、开局不利（-10 生命值）、永久创伤、时间刺客、决战在即/战个痛快、嗜星魔王。",
+    "真实字段：23 家竞争对手（首领/精英/普通）、53 条敌人词缀（含精确百分比）、82 条主角光环效果、职业晋升与生命值阈值规则、优势布局节点与代价、商店刷新概率表（Lv1~Lv10）。",
+    "估算字段：A1~A8 敌方系数、逐关战力曲线、按位面扣血基数、奇遇（绯绯狐/泡泡狼/周天鸽 及 S1 七只）效果、融资危机/小队生命刺客词缀数值。",
+    "投资环境一览为 #ask 动态查询页，无静态明细；投资策略一览未抓取。",
+    "季节页『赛季优势』与『职级效果』两节在 BWIKI 均为空（页面 {{施工中}}）。"
+  ]
+}

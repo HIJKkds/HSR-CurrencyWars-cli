@@ -6,7 +6,7 @@
 > **历史基准版本**：`v3.1.0 Industrial Production Architecture`  
 > **更新时间**：2026-11  
 > **适用项目**：`autochess/`（战术决策中枢）与 `YOLO/`（视觉感知底座）  
-> **测试基线**：由 `tests/stress_adversarial_harness.py`、`tests/test_optimization_proposals_full.py`、`tests/test_forensic_dynamic_trace.py` 与 `tests/{contract,unit,integration,perf,gui,slow}/` 提供自动化回归保障
+> **测试基线**：由 `autochess/tests/{unit,contract,integration,perf,slow}/` 分层 pytest 套件提供自动化回归保障（当前 700+ 用例；含 Layer 2 AST 守卫与公开符号契约测试）
 
 ---
 
@@ -127,8 +127,7 @@ flowchart TD
 - [`async_action_executor.py`](../core/infra/async_action_executor.py)：
   - `AdaptiveWindMouse`：基于真实物理拟人模型的自适应鼠标轨迹发生器。积分步数自适应：$N(\mu, dist) = \max(8, \text{int}(dist / (18.0 + 36.0\mu)))$；末端距离 $< 15$px 时启用弹簧阻尼衰减，单步位移严格限制在 $\le 40.0$px 以内；尾部均匀插值吸附，彻底消除了高速末端的百像素瞬移跳跃（Teleportation Snap），千条路径实测最大步长为 **41.23px**（严格低于防封阈值 45.0px）；
   - `MicrosecondTimer`：Windows 1ms 系统时钟分辨率请求（`winmm.timeBeginPeriod(1)`）与 Python GIL 周期缩短至 500µs（`sys.setswitchinterval(0.0005)`）；混合调度：大延时（$>2$ms）出让系统睡眠（预留 1.5ms 缓冲），子毫秒区间进入高精度自旋等待（`perf_counter`），CPU 负载下实测平均抖动低至 **0.026ms**；注册 `atexit` 确保进程退出时优雅恢复系统时钟。
-- [`hotkey_manager.py`](../core/infra/hotkey_manager.py)：
-  - `SystemHotkeyManager`：启动独立守护线程，挂载 Win32 原生消息泵（`RegisterHotKey` / `GetMessage`），支持 `F7` 暂停/恢复、`F8` 单步抓拍、`F9` 穿透悬浮窗切换与 `Shift+Esc` 全局物理硬熔断。
+- 热键与穿透交互（现行实现）：热键参数统一收敛到 [`settings.py`](../core/settings.py) 的 `HotkeySettings`；置顶思维悬浮窗的 `RegisterHotKey` / `WM_HOTKEY` 消息泵位于 [`agent_bridge/overlay.py`](../core/agent_bridge/overlay.py)（默认 `Ctrl+Shift+T` 切换鼠标穿透）。
 
 ### 4.2 视觉感知与特征提取子系统 (`core.perception` & `YOLO/`)
 - [`training/train_weighted.py`](../../YOLO/training/train_weighted.py)：
@@ -233,25 +232,20 @@ flowchart TD
 
 ## 6. 测试与质量保障体系 (Test Verification & Benchmarks)
 
-项目构建了包含两道防线的严密测试体系：
+回归保障全部收敛到 `autochess/tests/` 下的 pytest 分层套件，按目录职责划分：
 
-### 6.1 工业级生产验证套件 (38 项全部通过, 100%)
-1. **对抗压力基准测试套件 (`tests/stress_adversarial_harness.py`)**：19/19 项通过，0 异常。
-   - 包含并发无锁三缓冲 200 FPS 冲击测试、台账 9 复制级联合成、阿哈升费与欢愉评分校验、四级英雄根去重、WindMouse 防瞬移不变性、高精度微秒定时器抖动测试、LineupCodec 畸变与篡改攻击。
-2. **章节全集集成测试套件 (`tests/test_optimization_proposals_full.py`)**：15/15 项通过，耗时 3.72s。
-   - 验证五大章节全部生产类与对外接口（加权损失、HNSW 图索引、OCR Det-skip、DAG 调度自愈、台账递归消除、阿哈状态机、羁绊去重、WindMouse 步长、S4.7 主角光环、装备重铸、阵容码 Base64+CRC32）。
-3. **动态法医追踪测试套件 (`tests/test_forensic_dynamic_trace.py`)**：4/4 项通过，耗时 4.21s。
-   - 算法诚信度验证：`CustomWeightedDetectionLoss` forward + backward 梯度真实回传（Scores Grad Norm > 0）；
-   - 内存安全性验证：消费者读钉住底层 NumPy 内存块免于生产者覆写污染；
-   - 状态机真实性验证：台账购买、升星、装备绑定与阿哈 4→5→7 升费真实流转；
-   - 数学严谨性验证：Base64 前 4 字节 CRC32 校验和与负载一致，位翻转必拦截。
+### 6.1 分层套件 (Layer 1~4)
+- `tests/contract/`：公开符号与签名表驱动验证，不加载任何模型权重；
+- `tests/unit/`：决策/经济/商店/站位/装备/羁绊/状态机/感知契约的纯函数与算法回归，含 **Layer 2 AST 架构守卫**（模块边界、导出符号、禁止跨层导入）；
+- `tests/integration/`：状态机节点干跑、Web API 与路由、桌面端 FastAPI 桥接；
+- `tests/perf/`：捕获生命周期、Runner 启停、取框计数、标注像素等价与 Web 线程；
+- `tests/slow/`：真实模型冒烟，默认跳过（需 `RUN_SLOW_TESTS=1`）。
 
-### 6.2 历史分层自动化回归测试套件 (102 项发现用例)
-- 契约测试 (`tests/contract/`，9 项)
-- 单元测试 (`tests/unit/`，52 项)
-- 集成测试 (`tests/integration/`，17 项)
-- 性能测试 (`tests/perf/`，18 项)
-- 慢速冒烟测试 (`tests/slow/`，6 项)
+### 6.2 运行方式
+```powershell
+cd A:\StarRailAutoChess\autochess
+..\YOLO\.venv\Scripts\python.exe -m pytest tests/unit tests/contract -q
+```
 
 ---
 

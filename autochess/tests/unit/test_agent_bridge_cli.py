@@ -206,6 +206,7 @@ def test_daemon_http_roundtrip_and_cli_subprocess():
             env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",  # 子进程以 PYTHONUTF8=1 输出 UTF-8；避免父进程按 GBK 解码中文角色名失败
             timeout=15,
         )
         assert p.returncode == 0, p.stderr
@@ -402,7 +403,7 @@ def test_daemon_uac_elevation_policy_and_upgrade(monkeypatch):
     assert (ROOT / "cw_admin.cmd").is_file()
     plugin_admin = pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw_admin.cmd")
     assert plugin_admin.is_file()
-    dsh_index = (ROOT / "dsh_plugin" / "index.js").read_text(encoding="utf-8")
+    dsh_index = (ROOT.parent / "cli_plugin" / "dsh" / "index.js").read_text(encoding="utf-8")
     assert "elevated" in dsh_index and "--elevate" in dsh_index
 
 
@@ -503,7 +504,7 @@ console.log(JSON.stringify(r));
     assert (ROOT / "cw_overlay.cmd").is_file()
     assert pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw_overlay.cmd").is_file()
     for sp in (
-        ROOT / "dsh_plugin" / "SKILL.md",
+        ROOT.parent / "cli_plugin" / "dsh" / "SKILL.md",
         pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\skills\currency-wars-cli\SKILL.md"),
     ):
         txt = sp.read_text(encoding="utf-8")
@@ -660,7 +661,7 @@ def test_status_exposes_ort_providers():
 def test_requirements_declare_pyqt6_and_plugin_port():
     req = (ROOT / "requirements.txt").read_text(encoding="utf-8")
     assert "PyQt6" in req and "win32" in req
-    dsh_index = (ROOT / "dsh_plugin" / "index.js").read_text(encoding="utf-8")
+    dsh_index = (ROOT.parent / "cli_plugin" / "dsh" / "index.js").read_text(encoding="utf-8")
     assert "18766" in dsh_index
     assert "'focus'" in dsh_index
 
@@ -715,7 +716,7 @@ def test_unified_handle_aliases_and_dry_run_observe_after_note():
 
 def test_unified_skill_md_has_state_routing_and_entry_rule():
     for sp in (
-        ROOT / "dsh_plugin" / "SKILL.md",
+        ROOT.parent / "cli_plugin" / "dsh" / "SKILL.md",
         pathlib.Path.home() / ".agents" / "skills" / "currency-wars-cli" / "SKILL.md",
         pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\skills\currency-wars-cli\SKILL.md"),
     ):
@@ -724,6 +725,353 @@ def test_unified_skill_md_has_state_routing_and_entry_rule():
             assert token in txt, f"{sp} missing {token}"
         assert ("pick_card" in txt) or ("pick-card" in txt), f"{sp} missing pick_card/pick-card"
         assert ("reset_match" in txt) or ("reset-match" in txt), f"{sp} missing reset_match/reset-match"
+
+
+def test_cli_annotated_screenshot_is_ephemeral_and_redirects_repo_paths():
+    from core.agent_bridge.runtime import (
+        cleanup_cli_temp_captures,
+        get_cli_temp_captures_dir,
+        resolve_cli_annotated_output_path,
+    )
+
+    temp_dir = get_cli_temp_captures_dir()
+    p_temp = resolve_cli_annotated_output_path("temp")
+    assert p_temp == temp_dir / "live_annotated.jpg"
+
+    # 误传 autochess 仓库内路径必须重定向到系统 TEMP，严禁在主仓落盘
+    in_repo = ROOT / "logs" / "debug_unknown.png"
+    p_redir = resolve_cli_annotated_output_path(str(in_repo))
+    assert p_redir == temp_dir / "debug_unknown.png"
+    assert not in_repo.exists()
+
+    # bridge.close() 自动清理临时截图目录
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    snap = bridge.observe(frame_override=dummy_frame, report_override=_mock_report(), save_annotated="temp")
+    assert snap["ok"] is True
+    assert snap["annotated_image"] == str(temp_dir / "live_annotated.jpg")
+    assert pathlib.Path(snap["annotated_image"]).is_file()
+    bridge.close()
+    assert not temp_dir.exists()
+    cleanup_cli_temp_captures()
+
+
+def test_standalone_cli_plugin_package_executes_query_summary():
+    cli_plugin_dir = ROOT.parent / "cli_plugin"
+    assert (cli_plugin_dir / "bridge.py").is_file()
+    assert (cli_plugin_dir / "cw.cmd").is_file()
+    assert (cli_plugin_dir / "dsh" / "index.js").is_file()
+    p = subprocess.run(
+        ["cmd", "/c", str(cli_plugin_dir / "cw.cmd"), "--direct", "query", "summary"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=25,
+    )
+    assert p.returncode == 0, p.stderr
+    data = json.loads(p.stdout)
+    assert data["ok"] is True and data["characters_count"] >= 50
+
+
+def test_cli_trailing_flags_batch_file_and_json_usage_error(tmp_path):
+    from core.agent_bridge import cli as cli_mod
+
+    parser = cli_mod._build_parser()
+
+    # 1. 全局参数后置（--direct / --pretty）与裸 --save-annotated 均必须正常解析
+    ns_obs = parser.parse_args(["observe", "--image", "shot.png", "--direct", "--compact", "--save-annotated", "--pretty"])
+    assert ns_obs.direct is True
+    assert ns_obs.compact is True
+    assert ns_obs.pretty is True
+    assert ns_obs.save_annotated == "temp"
+
+    # 2. act 共享参数后置（--observe-after / --dry-run / --thought / --with-hints / --compact）必须正常解析
+    ns_act = parser.parse_args([
+        "act", "buy", "--index", "2", "--observe-after", "--dry-run",
+        "--with-hints", "--compact", "--thought", "测试思路", "--next-plan", "下一步",
+    ])
+    assert ns_act.act_cmd == "buy"
+    assert ns_act.index == 2
+    assert ns_act.observe_after is True
+    assert ns_act.dry_run is True
+    assert ns_act.observe_with_hints is True
+    assert ns_act.observe_compact is True
+    assert ns_act.thought == "测试思路"
+    assert ns_act.next_plan == "下一步"
+
+    # 3. 前置与后置混用时，后置不得用默认值覆盖前置标志
+    ns_mix = parser.parse_args(["--direct", "--pretty", "act", "--dry-run", "buy", "--index", "1", "--observe-after"])
+    assert ns_mix.direct is True
+    assert ns_mix.pretty is True
+    assert ns_mix.dry_run is True
+    assert ns_mix.observe_after is True
+
+    # 4. batch --file 解析正常
+    bf = tmp_path / "batch.json"
+    bf.write_text(json.dumps([{"action": "wait", "seconds": 0.01}]), encoding="utf-8")
+    ns_batch = parser.parse_args(["act", "batch", "--file", str(bf), "--dry-run"])
+    cmd, params = cli_mod._act_args_to_payload(ns_batch)
+    assert cmd == "batch" and len(params["actions"]) == 1
+
+    # 5. 非法 CLI 参数必须向 stdout 输出纯 UTF-8 JSON 错误回执而非纯文本崩溃
+    env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONPATH"] = str(ROOT)
+    p = subprocess.run(
+        [sys.executable, "-m", "core.agent_bridge.cli", "act", "buy", "--no-such-flag"],
+        cwd=str(ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=15,
+    )
+    assert p.returncode == 2
+    err_json = json.loads(p.stdout)
+    assert err_json["ok"] is False and err_json["reason"] == "cli_usage_error"
+
+
+def test_compact_observe_enriched_hints_and_no_duplicate_modal_cards():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+
+    # 给报告加两张 1★ 刻律德菈（模拟再买 1 张触发三合一）和两件散件装备（模拟可合成配方）
+    rep = _mock_report()
+    rep["detections"].append(
+        {"class_name": "slot_bench", "name": "刻律德菈", "star": 1, "is_empty": False, "box": [560, 860, 660, 960], "center": (610, 910), "similarity": 0.94}
+    )
+    rep["detections"].append(
+        {"class_name": "slot_bench", "name": "刻律德菈", "star": 1, "is_empty": False, "box": [680, 860, 780, 960], "center": (730, 910), "similarity": 0.94}
+    )
+    rep["detections"].append(
+        {"class_name": "slot_item", "name": "折叠小刀", "is_empty": False, "box": [1680, 400, 1740, 460], "center": (1710, 430), "similarity": 0.91}
+    )
+
+    full_snap = bridge.observe(frame_override=dummy_frame, report_override=rep, with_hints=True, compact=False)
+    compact_snap = bridge.observe(frame_override=dummy_frame, report_override=rep, with_hints=True, compact=True)
+
+    # 正常商店态不再重复填充 modal.cards
+    assert full_snap["hud"]["is_modal"] is False
+    assert full_snap["modal"]["card_count"] == 0
+    assert full_snap["modal"]["cards"] == []
+
+    # compact 模式剥离冗余 box/center 且 JSON 明显更紧凑
+    assert "box" not in compact_snap["board"]["front"][0]
+    assert "center" not in compact_snap["board"]["front"][0]
+    assert "box" not in compact_snap["shop"][0]
+    assert "center" not in compact_snap["buttons"]["battle"]
+    assert len(json.dumps(compact_snap, ensure_ascii=False)) < len(json.dumps(full_snap, ensure_ascii=False))
+
+    # compact 观测后，所有语义句柄动作仍完全可用
+    assert bridge.execute("buy", {"index": 0})["ok"] is True
+    assert bridge.execute("equip", {"bag": 0, "to": "front:0"})["ok"] is True
+
+    # 丰富的只读 hints：利息、商店对子/三合一状态、可直合配方
+    hints = compact_snap["hints"]
+    assert hints["interest"] == {"tier": 40, "gold_above_tier": 2, "next_tier_gap": 8}
+    assert len(hints["shop_info"]) == 1
+    assert hints["shop_info"][0]["name"] == "刻律德菈"
+    assert hints["shop_info"][0]["owned_copies"] == 2
+    assert hints["shop_info"][0]["upgrades_on_buy"] is True
+    assert len(hints["craftable_recipes"]) >= 1
+
+
+def test_not_observed_guard_and_deploy_position_warning():
+    fresh = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    res = fresh.execute("buy", {"index": 0})
+    assert res["ok"] is False and res["reason"] == "not_observed"
+
+    # 若将 FRONT_ONLY 角色部署到后排，应附带非阻塞 position_warning 提示
+    dummy_frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    rep = _mock_report()
+    rep["detections"][3]["name"] = "阿格莱雅"  # bench:0 设为 FRONT_ONLY 角色
+    fresh.observe(frame_override=dummy_frame, report_override=rep)
+    dep = fresh.execute("deploy", {"bench": 0, "to": "back"})
+    assert dep["ok"] is True
+    assert "FRONT_ONLY" in dep["detail"].get("position_warning", "")
+
+
+def test_query_validation_listing_suggestions_and_guides_cache():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+
+    # 不存在的装备必须返回 ok=False，不得静默返回 ok=True
+    bad_item = bridge.query("item", name="完全不存在的虚拟装备XYZ")
+    assert bad_item["ok"] is False
+    assert "suggestions" in bad_item
+
+    # 空名称支持列出全部羁绊与按羁绊筛选角色
+    all_bonds = bridge.query("bond", name="")
+    assert all_bonds["ok"] is True and all_bonds["count"] >= 15
+
+    combo_roles = bridge.query("role", name="", bond="连击")
+    assert combo_roles["ok"] is True and combo_roles["count"] >= 4
+
+    # 未知角色返回模糊候选建议
+    bad_role = bridge.query("role", name="阿格莱")
+    assert bad_role["ok"] is True and bad_role["role"]["name"] == "阿格莱雅"
+    miss_role = bridge.query("role", name="完全不存在角色ZZZ")
+    assert miss_role["ok"] is False and "suggestions" in miss_role
+
+    # guides 查询命中内存缓存
+    g1 = bridge.query("guides", bond="连击", limit=3)
+    assert g1["ok"] is True and bridge._guides_cache is not None
+    g2 = bridge.query("guides", bond="连击", limit=3)
+    assert g2 == g1
+
+
+def test_http_client_graceful_error_daemon_stop_idempotent_and_click_mode(monkeypatch):
+    from core.agent_bridge import daemon as daemon_mod
+
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    srv = BridgeDaemonServer(bridge, host="127.0.0.1", port=0, write_state_file=False)
+    host, port = srv.start(blocking=False)
+    try:
+        client = BridgeHttpClient(host=host, port=port, timeout_s=5.0)
+        # 404 端点应返回结构化 JSON 而非抛 HTTPError
+        res_404 = client.post("/does-not-exist", {})
+        assert res_404["ok"] is False and res_404["http_status"] == 404
+    finally:
+        srv.stop()
+
+    # 未运行端口执行 stop_daemon_gracefully 应幂等返回 ok=True, stopped=False
+    idle_stop = daemon_mod.stop_daemon_gracefully(host="127.0.0.1", port=port)
+    assert idle_stop["ok"] is True and idle_stop["stopped"] is False
+
+    # spawn_daemon_background 正确透传 click_mode
+    popen_cmds = []
+
+    class _DummyProc:
+        pid = 54321
+
+        def poll(self):
+            return None
+
+    health_seq = iter([None, {"ok": True, "admin": False, "daemon": {"running": True, "pid": 54321}}])
+    monkeypatch.setattr(daemon_mod, "is_admin", lambda: False)
+    monkeypatch.setattr(daemon_mod.subprocess, "Popen", lambda cmd, **kw: (popen_cmds.append(cmd) or _DummyProc()))
+    monkeypatch.setattr(daemon_mod.BridgeHttpClient, "health", lambda self, timeout_s=1.5: next(health_seq, None))
+    boot = daemon_mod.spawn_daemon_background(dry_run=True, click_mode="fast_restore", wait_ready_s=3.0)
+    assert boot["ok"] is True
+    assert "--click-mode" in popen_cmds[0] and "fast_restore" in popen_cmds[0]
+
+
+def test_dsh_runcli_parses_nonzero_exit_json_and_cmd_files_ascii_safe():
+    # 1. DSH index.js 在无守护进程下调用返回非零退出码的 CLI 查询，应正确解析 JSON 错误而非抛异常
+    dsh_index = ROOT.parent / "cli_plugin" / "dsh" / "index.js"
+    node_script = r"""
+import { pathToFileURL } from 'node:url';
+const plugin = await import(pathToFileURL(process.argv[1]).href);
+const tools = new Map();
+plugin.apply({ tools: { register: (t) => tools.set(t.name, t) }, logger: console }, { host: '127.0.0.1', port: 19999 });
+const res = await tools.get('cw_query').execute({ kind: 'item', name: '完全不存在装备XYZ' });
+console.log(JSON.stringify(res));
+"""
+    p = subprocess.run(
+        ["node", "--input-type=module", "-e", node_script, str(dsh_index)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=25,
+    )
+    assert p.returncode == 0, p.stderr
+    parsed = json.loads(p.stdout.strip())
+    assert parsed["ok"] is False and "suggestions" in parsed
+
+    # 2. 所有 .cmd 启动器均不得含非 ASCII 字符（防止中文 Windows GBK cmd.exe 吞掉换行符）
+    cmd_files = [
+        ROOT.parent / "cli_plugin" / "cw.cmd",
+        ROOT.parent / "cli_plugin" / "cw_admin.cmd",
+        ROOT.parent / "cli_plugin" / "cw_overlay.cmd",
+        ROOT / "cw.cmd",
+        ROOT / "cw_admin.cmd",
+        ROOT / "cw_overlay.cmd",
+        pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw.cmd"),
+        pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw_admin.cmd"),
+        pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw_overlay.cmd"),
+    ]
+    for cf in cmd_files:
+        raw = cf.read_text(encoding="utf-8")
+        assert raw.isascii(), f"{cf} contains non-ASCII characters that may corrupt GBK cmd.exe parsing"
+
+
+def test_cli_on_demand_slow_capture_and_json_first_skill_guidance():
+    import time as _time
+    from core.infra.capture import StarRailCapture
+
+    # 1. CurrencyWarsBridge 默认使用 on_demand 按需单帧截屏（不启动后台 60fps start()）并遵守最小间隔
+    class _FakeCapturer:
+        def __init__(self):
+            self.is_running = False
+            self.start_calls = 0
+            self.single_calls = 0
+            self.max_fps = None
+
+        def set_max_fps_override(self, fps):
+            self.max_fps = fps
+
+        def start(self):
+            self.start_calls += 1
+            self.is_running = True
+            return True
+
+        def capture_single_frame(self, timeout=2.0):
+            self.single_calls += 1
+            return np.zeros((1080, 1920, 3), dtype=np.uint8)
+
+        def find_game_window(self):
+            return (12345, "崩坏：星穹铁道")
+
+    fake_cap = _FakeCapturer()
+    bridge = CurrencyWarsBridge(
+        dry_run=True,
+        lazy_vision=True,
+        capturer=fake_cap,
+        capture_min_interval_s=0.06,
+    )
+    st = bridge.status()
+    assert st["capture_mode"] == "on_demand"
+    assert st["capture_fps"] == 2.0
+    assert st["capture_min_interval_s"] == 0.06
+
+    t0 = _time.monotonic()
+    f1, src1 = bridge._grab_live_frame()
+    f2, src2 = bridge._grab_live_frame()
+    elapsed = _time.monotonic() - t0
+    assert f1 is not None and src1 == "live:on_demand"
+    assert f2 is not None and src2 == "live:on_demand"
+    assert fake_cap.start_calls == 0  # 不拉起常驻高帧率后台线程
+    assert fake_cap.single_calls == 2
+    assert elapsed >= 0.05  # 生效最小截屏间隔节流
+
+    # 动态 configure 可切换 capture_mode / capture_fps / capture_min_interval_s
+    st2 = bridge.configure(capture_mode="stream", capture_fps=1.5, capture_min_interval_s=0.5)
+    assert st2["capture_mode"] == "stream"
+    assert st2["capture_fps"] == 1.5
+    assert st2["capture_min_interval_s"] == 0.5
+    assert fake_cap.max_fps == 1.5
+
+    # 2. StarRailCapture(max_fps_override=1.0) 在首帧后节流高频 BGRA 帧
+    cap = StarRailCapture(max_fps_override=1.0)
+    bgra = np.zeros((64, 64, 4), dtype=np.uint8)
+    cap._publish_bgra_frame(bgra)
+    ts1 = cap._last_frame_ts
+    cap._publish_bgra_frame(bgra)  # < 1.0s 内应直接跳过
+    assert cap._last_frame_ts == ts1
+
+    # 3. SKILL.md 与 DSH systemPrompt 明确引导以结构化 JSON 为主、尽量少读图
+    for sp in (
+        ROOT.parent / "cli_plugin" / "dsh" / "SKILL.md",
+        pathlib.Path.home() / ".agents" / "skills" / "currency-wars-cli" / "SKILL.md",
+        pathlib.Path(r"C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\skills\currency-wars-cli\SKILL.md"),
+    ):
+        txt = sp.read_text(encoding="utf-8")
+        assert "JSON-First" in txt and "on_demand" in txt, f"{sp} missing JSON-First / on_demand guidance"
+
+    dsh_js = (ROOT.parent / "cli_plugin" / "dsh" / "index.js").read_text(encoding="utf-8")
+    assert "JSON-First" in dsh_js and "capture_mode" in dsh_js
+
+
+
 
 
 

@@ -56,6 +56,33 @@ class TestFuzzyMatcherEquivalence(unittest.TestCase):
         self.assertEqual(first[1], second[1])
         self.assertEqual((first[0] or {}).get("title"), (second[0] or {}).get("title"))
 
+    def test_stage3_short_title_recovery_on_long_ocr_text(self):
+        """Stage 3 多尺度前缀：长 OCR 文本中的 4 字短标题含 1 个错字时不得被 12 字切片剪枝漏配。"""
+        from core.season.fuzzy_matcher import FuzzyCardMatcher, normalize_card_text
+
+        titles = ["纯美骑士", "强化攻击", "超级大乐透", "财富自由"]
+        entries = {t: {"description": f"{t}的专属效果说明文本", "weight": 1.0} for t in titles}
+        matcher = FuzzyCardMatcher.__new__(FuzzyCardMatcher)
+        matcher.entries = entries
+        matcher.title_list = list(titles)
+        matcher._clean_titles = [(t, normalize_card_text(t)) for t in titles]
+        matcher._desc_cache = [(t, normalize_card_text(v["description"])) for t, v in entries.items()]
+        matcher._fuzzy_memo = {}
+
+        # 情况 A：多行/空格拼接的长 OCR 文本，短标题含 1 个错字（"纯美骑土"）
+        item_a, score_a = matcher.match("纯美骑土\n战斗开始时全队获得神圣守护并回复能量", tokens=None)
+        self.assertIsNotNone(item_a)
+        self.assertEqual(item_a["title"], "纯美骑士")
+        self.assertEqual(item_a["match_type"], "fuzzy")
+        self.assertGreaterEqual(score_a, 0.70)
+
+        # 情况 B：无空格紧邻拼接的长 OCR 文本，靠多尺度前缀 [:4] 命中
+        item_b, score_b = matcher.match("纯美骑土战斗开始时全队获得神圣守护并回复能量", tokens=None)
+        self.assertIsNotNone(item_b)
+        self.assertEqual(item_b["title"], "纯美骑士")
+        self.assertEqual(item_b["match_type"], "fuzzy")
+        self.assertGreaterEqual(score_b, 0.70)
+
     def test_results_match_reference_on_bulk_inputs(self):
         samples = [
             ("强化", None), ("强化防御", None), ("纯美骑土", None),

@@ -23,6 +23,7 @@ tests/unit/test_v2_match_table_and_ten_states.py - Wave 2 专项验收测试套�
 """
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -68,6 +69,7 @@ from core.state_machine.nodes import (
     SupplyStateNode,
 )
 from core.state_machine.nodes.modals.base import SpecialModalContext
+from core.state_machine.nodes.special_multi_select_node import find_modal_confirm_button
 from core.state_machine.nodes.modals.chimera_garden import ChimeraGardenHandler
 from core.state_machine.nodes.shared_helpers import _reset_three_card_refresh_state
 from core.state_machine.session_store import MatchSessionStore
@@ -815,6 +817,181 @@ class TestTenStatesV2Behavior(unittest.TestCase):
         self.assertTrue(res2.success)
         self.assertEqual(telemetry.round_snapshots[-1].player_hp, 0)
         self.assertTrue(GLOBAL_MATCH_STATE.is_match_ended)
+
+    # ------------------------------------------------------------------
+    # 以下 3 项迁移自一次性测试套件，仅保留唯一回归断言
+    # ------------------------------------------------------------------
+    def test_11_special_multi_select_equip_branch_and_modal_confirm_button(self) -> None:
+        """特殊多选：弹窗确认键排除「幕间茶歇」；装备选择分支按主 C Top 推荐成装选出反重力皮靴。"""
+        base_bg = [
+            {"class_name": "slot_bench", "box": [200 + i * 90, 850, 280 + i * 90, 940], "center": (240 + i * 90, 895)}
+            for i in range(6)
+        ] + [
+            {"class_name": "num_gold", "box": [1400, 840, 1500, 920], "center": (1450, 880), "ocr_text": "30"},
+            {"class_name": "btn_battle", "box": [1650, 700, 1850, 780], "center": (1750, 740), "ocr_text": "幕间茶歇"},
+        ]
+        sp_ctx = PerceptionContext(
+            detections=base_bg + [
+                {"class_name": "slot_shop", "box": [300, 300, 500, 550], "center": (400, 425), "ocr": {"raw_text": "黑天鹅"}},
+                {"class_name": "slot_shop", "box": [550, 300, 750, 550], "center": (650, 425), "ocr": {"raw_text": "黄泉"}},
+                {"class_name": "slot_shop", "box": [800, 300, 1000, 550], "center": (900, 425), "ocr": {"raw_text": "花火"}},
+                {"class_name": "btn_battle", "box": [850, 620, 1050, 690], "center": (950, 655), "ocr_text": "确认选择"},
+            ]
+        )
+        modal_btn = find_modal_confirm_button(sp_ctx)
+        self.assertIsNotNone(modal_btn)
+        self.assertEqual(modal_btn["center"], (950, 655), "确认键必须排除「幕间茶歇」")
+
+        with tempfile.TemporaryDirectory() as td:
+            sp_db = Path(td) / "special.json"
+            dw_db = Path(td) / "dreamweave.json"
+            sp_db.write_text(
+                json.dumps(
+                    {
+                        "train_shop": {
+                            "trigger_keywords": ["列车", "瓦尔特", "三月七", "星期日", "姬子·启行"],
+                            "by_title": {
+                                "姬子·启行": {"price": 60, "weight": 95.0, "aliases": ["姬子·启行"]},
+                                "瓦尔特启行": {"price": 30, "weight": 80.0, "aliases": ["瓦尔特"]},
+                            },
+                        },
+                        "ignored_panels": {"keywords": ["翡翠", "黑市"]},
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            dw_db.write_text(
+                json.dumps(
+                    {
+                        "emblem_keywords": ["梦境交织星徽"],
+                        "default_unlisted_weight": 50.0,
+                        "by_role": {"黑天鹅": {"weight": 90.0}, "黄泉": {"weight": 95.0}},
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            pe = CurrencyWarPolicyEngine()
+            pe.main_bond = "奇兽花园"
+            ledger = BoardLedger()
+            ledger.update_field_slot(0, role_name="阿格莱雅", row="前排", is_occupied=True)
+            node = SpecialMultiSelectStateNode(
+                policy_engine=pe,
+                board_ledger=ledger,
+                equipment_mgr=EquipmentManager(),
+                special_db_path=sp_db,
+                dreamweave_db_path=dw_db,
+            )
+            eq_ctx = PerceptionContext(
+                detections=base_bg + [
+                    {"class_name": "slot_shop", "box": [300, 300, 500, 550], "center": (400, 425), "ocr": {"raw_text": "轮滑鞋"}},
+                    {"class_name": "slot_shop", "box": [550, 300, 750, 550], "center": (650, 425), "ocr": {"raw_text": "反重力皮靴"}},
+                ]
+            )
+            res_eq = node.step(eq_ctx, ActionExecutor(dry_run=True))
+            self.assertEqual(res_eq.action_type, "special_equip_picked")
+            self.assertIn("反重力皮靴", res_eq.message)
+
+    def test_12_supply_strict_single_refresh_per_node(self) -> None:
+        """补给节点每个节点严格仅刷新 1 次；出现主 C 神装即停刷；0 slot_shop 奇遇补给也能正常选列。"""
+        pe = CurrencyWarPolicyEngine()
+        pe.main_bond = "奇兽花园"
+        ledger = BoardLedger()
+        ledger.update_field_slot(0, role_name="阿格莱雅", is_occupied=True)
+        sup_node = SupplyStateNode(policy_engine=pe, board_ledger=ledger, role_refresh_threshold=150.0)
+        exe = ActionExecutor(dry_run=True)
+
+        low_role_supply_ctx = PerceptionContext(
+            detections=[
+                {"class_name": "num_stage", "box": [800, 20, 920, 70], "center": (860, 45), "ocr_text": "1-3"},
+                {"class_name": "slot_shop", "box": [320, 300, 480, 520], "center": (400, 410), "name": "灵砂"},
+                {"class_name": "slot_item", "box": [350, 540, 450, 620], "center": (400, 580), "name": "拳套"},
+                {"class_name": "slot_shop", "box": [720, 300, 880, 520], "center": (800, 410), "name": "瓦尔特"},
+                {"class_name": "slot_item", "box": [750, 540, 850, 620], "center": (800, 580), "name": "量产型装甲"},
+                {"class_name": "btn_refresh", "box": [200, 820, 300, 890], "center": (250, 855)},
+                {"class_name": "btn_battle", "box": [850, 820, 1050, 890], "center": (950, 855), "ocr_text": "确认"},
+            ]
+        )
+        # 第一次：角色分均 < 150 且无高价值神装/星徽 -> 刷新 1 次
+        self.assertEqual(sup_node.step(low_role_supply_ctx, exe).action_type, "supply_refreshed")
+
+        refreshed_ctx = PerceptionContext(
+            detections=[
+                {"class_name": "num_stage", "box": [800, 20, 920, 70], "center": (860, 45), "ocr_text": "1-3"},
+                {"class_name": "slot_shop", "box": [320, 300, 480, 520], "center": (400, 410), "name": "灵砂"},
+                {"class_name": "slot_item", "box": [350, 540, 450, 620], "center": (400, 580), "name": "拳套"},
+                {"class_name": "slot_shop", "box": [720, 300, 880, 520], "center": (800, 410), "name": "瓦尔特"},
+                {"class_name": "slot_item", "box": [750, 540, 850, 620], "center": (800, 580), "name": "反重力皮靴"},
+                {"class_name": "btn_refresh", "box": [200, 820, 300, 890], "center": (250, 855)},
+                {"class_name": "btn_battle", "box": [850, 820, 1050, 890], "center": (950, 855), "ocr_text": "确认"},
+            ]
+        )
+        # 第二次（同一 1-3 节点仍有 btn_refresh）：禁止再刷，直接按角色分+装备分选中神装列
+        r2 = sup_node.step(refreshed_ctx, exe)
+        self.assertEqual(r2.action_type, "supply_picked")
+        self.assertIn("反重力皮靴", r2.message)
+
+        # 未刷新时若已出现主 C 最优神装，停刷直拿
+        fresh_node = SupplyStateNode(policy_engine=pe, board_ledger=ledger, role_refresh_threshold=150.0)
+        r_hv = fresh_node.step(refreshed_ctx, exe)
+        self.assertEqual(r_hv.action_type, "supply_picked")
+        self.assertIn("反重力皮靴", r_hv.message)
+
+        # 0 slot_shop 奇遇补给（无刷新按钮）也能正常按装备分选出反重力皮靴列
+        zero_shop_ctx = PerceptionContext(
+            detections=[
+                {"class_name": "num_stage", "box": [800, 20, 920, 70], "center": (860, 45), "ocr_text": "1-3"},
+                {"class_name": "slot_item", "box": [350, 400, 450, 500], "center": (400, 450), "name": "拳套"},
+                {"class_name": "slot_item", "box": [700, 400, 800, 500], "center": (750, 450), "name": "反重力皮靴"},
+                {"class_name": "slot_item", "box": [1050, 400, 1150, 500], "center": (1100, 450), "name": "生命之环"},
+                {"class_name": "btn_battle", "box": [850, 820, 1050, 890], "center": (950, 855), "ocr_text": "确认选择"},
+            ]
+        )
+        r3 = sup_node.step(zero_shop_ctx, exe)
+        self.assertEqual(r3.action_type, "supply_picked")
+        self.assertIn("反重力皮靴", r3.message)
+
+    def test_13_partner_variant_resolution_and_no_copy_version(self) -> None:
+        """奇遇伙伴变体解析不回退、1-1 前写入不被误清，相同值重复写入零拷贝不递增 version。"""
+        with tempfile.TemporaryDirectory() as td:
+            pv_path = Path(td) / "partner_variants.json"
+            pv_path.write_text(
+                json.dumps(
+                    {
+                        "by_variant_id": {
+                            "feifeihu_1": {
+                                "partner_name": "绯绯狐",
+                                "display_label": "绯绯狐1号",
+                                "effect_keywords": ["金币", "利息"],
+                            },
+                            "feifeihu_2": {
+                                "partner_name": "绯绯狐",
+                                "display_label": "绯绯狐2号",
+                                "effect_keywords": ["装备", "锻造"],
+                            },
+                        }
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            ms = MatchRuntimeState(partner_db_path=pv_path)
+            rec = ms.resolve_and_set_partner_from_text("本局奇遇伙伴：绯绯狐 - 每回合额外锻造随机装备")
+            self.assertIsNotNone(rec)
+            self.assertEqual(rec.variant_id, "feifeihu_2")
+            self.assertEqual(rec.display_label, "绯绯狐2号")
+
+            ms.set_investment_environment("8097")
+            ms.update_stage("1-1")
+            ms.update_hp(100)
+            self.assertEqual(ms.partner.variant_id, "feifeihu_2")
+            self.assertEqual(ms.investment_environment, "8097")
+
+            v_before = ms.version
+            self.assertFalse(ms.update_hp(100))
+            self.assertFalse(ms.update_stage("1-1"))
+            self.assertEqual(ms.version, v_before)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,10 @@ api/engine_service.py - 无 PyQt 依赖的对局引擎托管与实时画面服�
 from __future__ import annotations
 
 from collections import deque
-from datetime import datetime
+from dataclasses import asdict, is_dataclass
+from datetime import date, datetime
+import gc
+import json
 import logging
 from pathlib import Path
 import threading
@@ -35,6 +38,92 @@ class GameNotRunningError(RuntimeError):
     """未检测到《崩坏：星穹铁道》窗口时抛出"""
 
 
+_NUMPY_MODULE: Any = None
+_NUMPY_PROBED: bool = False
+
+
+def _numpy_module() -> Any:
+    """惰性加载 numpy（避免 API 进程启动阶段额外导入开销）。"""
+    global _NUMPY_MODULE, _NUMPY_PROBED
+    if not _NUMPY_PROBED:
+        _NUMPY_PROBED = True
+        try:
+            import numpy as _np
+
+            _NUMPY_MODULE = _np
+        except Exception:
+            _NUMPY_MODULE = None
+    return _NUMPY_MODULE
+
+
+def sanitize_for_json(value: Any, _depth: int = 0, _max_depth: int = 10) -> Any:
+    """递归净化任意对象为 JSON 安全结构，杜绝 ASGI 序列化 500。
+
+    - numpy.ndarray（如 annotated_frame / raw_frame）转为形状摘要，绝不内联像素；
+    - numpy 标量、datetime/date、Path、pydantic 模型与 dataclass 统一标准化；
+    - NaN / Infinity 转为 None（严格 JSON 不支持）；
+    - 未知对象安全降级为截断字符串，绝不抛异常。
+    """
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            return None
+        return value
+    if _depth >= _max_depth:
+        return f"<max-depth:{type(value).__name__}>"
+
+    np_mod = _numpy_module()
+    if np_mod is not None:
+        if isinstance(value, np_mod.ndarray):
+            return {
+                "__type__": "ndarray",
+                "shape": [int(x) for x in value.shape],
+                "dtype": str(value.dtype),
+                "omitted": True,
+            }
+        if isinstance(value, np_mod.generic):
+            return sanitize_for_json(value.item(), _depth + 1, _max_depth)
+
+    if isinstance(value, dict):
+        return {
+            str(key): sanitize_for_json(item, _depth + 1, _max_depth)
+            for key, item in list(value.items())
+        }
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [sanitize_for_json(item, _depth + 1, _max_depth) for item in list(value)]
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Path):
+        return str(value)
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return {"__type__": type(value).__name__, "length": len(bytes(value)), "omitted": True}
+    # pydantic / dataclass 等结构化对象优先展开，保留全部业务字段
+    dump = getattr(value, "model_dump", None)
+    if callable(dump):
+        try:
+            return sanitize_for_json(dump(), _depth + 1, _max_depth)
+        except Exception:
+            pass
+    if is_dataclass(value) and not isinstance(value, type):
+        try:
+            return sanitize_for_json(asdict(value), _depth + 1, _max_depth)
+        except Exception:
+            pass
+    try:
+        json.dumps(value)
+        return value
+    except Exception:
+        pass
+    try:
+        text = repr(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    if len(text) > 500:
+        text = text[:500] + "…"
+    return text
+
+
 class EngineService:
     """面向桌面端的纯 Python 引擎控制与状态聚合服务"""
 
@@ -56,6 +145,10 @@ class EngineService:
         self._lock = threading.RLock()
         self._runner: Optional[Any] = None
         self._recognizer: Optional[Any] = None
+        # 只读阵容模型引擎缓存：引擎停止时前端每 5s 轮询 /engine/lineup-model 复用同一实例，
+        # 绝不再每次请求都新建 CurrencyWarPolicyEngine() + ONNX InferenceSession（内存泄漏根因）。
+        self._readonly_policy_engine: Optional[Any] = None
+        self._policy_cache_lock = threading.RLock()
         self._engine_state: str = "idle"
         self._engine_text: str = "待机"
         self._dry_run: bool = False
@@ -144,6 +237,51 @@ class EngineService:
                 pass
         return None, 0.0
 
+    def get_readonly_policy_engine(self) -> Any:
+        """获取用于只读状态查询的策略引擎（线程安全、绝不重复实例化）。
+
+        - 引擎运行中：直接复用 CurrencyWarGameRunner 持有的 policy_engine；
+        - 引擎停止时：复用本服务缓存的只读单例，杜绝桌面前端每 5 秒轮询时
+          重建 CurrencyWarPolicyEngine + ONNX InferenceSession 造成的内存泄漏。
+        """
+        with self._lock:
+            runner = self._runner
+            if runner is not None:
+                runner_engine = getattr(runner, "policy_engine", None)
+                if runner_engine is not None:
+                    return runner_engine
+        with self._policy_cache_lock:
+            if self._readonly_policy_engine is None:
+                from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+
+                self._readonly_policy_engine = CurrencyWarPolicyEngine()
+                logger.info("只读阵容模型引擎已创建并缓存（后续轮询复用，不再重复实例化）")
+            return self._readonly_policy_engine
+
+    def _drop_readonly_policy_engine_cache(self) -> None:
+        """线程安全地丢弃只读策略引擎缓存（内部自带缓存锁）。"""
+        with self._policy_cache_lock:
+            self._readonly_policy_engine = None
+
+    @staticmethod
+    def _release_recognizer(recognizer: Any) -> None:
+        """安全释放视觉识别器（释放其 YOLO / ArcFace / DeepMetric 的 ORT 会话与 CUDA 缓存）。"""
+        if recognizer is None:
+            return
+        release = getattr(recognizer, "release", None)
+        if callable(release):
+            try:
+                release()
+            except Exception as e:
+                logger.warning("释放视觉识别器异常: %s", e)
+
+    def _discard_cached_recognizer(self) -> None:
+        """原子摘下缓存的识别器并在锁外释放，避免与启动/停止流程互相阻塞。"""
+        with self._lock:
+            recognizer = self._recognizer
+            self._recognizer = None
+        self._release_recognizer(recognizer)
+
     def _require_game_running(self) -> None:
         status = self.game_detector.detect(emit_if_changed=True)
         if not status.detected:
@@ -151,12 +289,18 @@ class EngineService:
 
     def start(self, dry_run: bool = False) -> EngineStatus:
         self._require_game_running()
+        # 启动新 Runner 前先彻底释放截图/图片测试遗留的缓存识别器，
+        # 杜绝两套 LiveGameRecognizer 同时驻留 CUDA 显存（显存翻倍根因）。
+        self._discard_cached_recognizer()
 
         with self._lock:
             if self._engine_state == "running":
                 return self.get_engine_status()
             if self._engine_state == "paused" and self._runner is not None:
                 return self.resume()
+
+            # Runner 自带 policy_engine，只读缓存实例在此让位，避免同一进程持有两份阵容模型
+            self._drop_readonly_policy_engine_cache()
 
             try:
                 from core.state_machine.runner import CurrencyWarGameRunner
@@ -233,6 +377,8 @@ class EngineService:
         with self._lock:
             runner = self._runner
             self._runner = None
+            recognizer = self._recognizer
+            self._recognizer = None
             if runner is not None:
                 self.settings_adapter.unregister_runner(runner)
                 self.settings_adapter.unregister_policy_engine(getattr(runner, "policy_engine", None))
@@ -243,6 +389,8 @@ class EngineService:
             self._engine_state = "idle"
             self._engine_text = "待机"
             self.add_log("已停止运行", "info")
+        # 锁外释放识别器：YOLO / ArcFace / DeepMetric 的 ORT 会话与 CUDA 缓存一并归还
+        self._release_recognizer(recognizer)
         status = self.get_engine_status()
         self.event_bus.publish("engine.status", status.model_dump())
         return status
@@ -251,6 +399,8 @@ class EngineService:
         with self._lock:
             runner = self._runner
             self._runner = None
+            recognizer = self._recognizer
+            self._recognizer = None
             if runner is not None:
                 self.settings_adapter.unregister_runner(runner)
                 self.settings_adapter.unregister_policy_engine(getattr(runner, "policy_engine", None))
@@ -266,6 +416,7 @@ class EngineService:
             self._engine_state = "aborted"
             self._engine_text = "已紧急停止"
             self.add_log("已触发紧急停止 (Shift+Esc)", "error")
+        self._release_recognizer(recognizer)
         status = self.get_engine_status()
         self.event_bus.publish("engine.status", status.model_dump())
         return status
@@ -315,7 +466,10 @@ class EngineService:
         self._update_preview_from_frame(frame, cv2)
         self._apply_recognition_report(report)
         self.add_log("单步截图识别完成", "success")
-        return {"ok": True, "summary": report if isinstance(report, dict) else {}}
+        # 递归净化：report 内含 annotated_frame / raw_frame (np.ndarray)，
+        # 直接返回会触发 ASGI 序列化 ValueError（dictionary update sequence element #0 has length 2562）。
+        summary = sanitize_for_json(report) if isinstance(report, dict) else {}
+        return {"ok": True, "summary": summary if isinstance(summary, dict) else {}}
 
     def _get_recognizer(self) -> Any:
         with self._lock:
@@ -326,17 +480,20 @@ class EngineService:
             return self._recognizer
 
     def shutdown(self) -> None:
-        """释放托管的对局引擎与缓存的视觉识别器资源"""
-        if self._engine_state in ("running", "paused"):
+        """释放托管的对局引擎、只读策略引擎缓存与视觉识别器资源（含 CUDA 回收入口）。"""
+        if self._engine_state in ("running", "paused") or self._runner is not None:
             self.stop()
         with self._lock:
             rec = self._recognizer
             self._recognizer = None
-        if rec is not None and hasattr(rec, "release"):
-            try:
-                rec.release()
-            except Exception as e:
-                logger.warning("释放视觉识别器异常: %s", e)
+            self._runner = None
+        self._release_recognizer(rec)
+        self._drop_readonly_policy_engine_cache()
+        # 主动回收：让 ORT InferenceSession / DINOv2 常驻显存随引用释放立即归还
+        try:
+            gc.collect()
+        except Exception:
+            pass
 
     def save_snapshot(self) -> Dict[str, Any]:
         """将当前最新画面保存到 captures/snapshots/ 目录"""

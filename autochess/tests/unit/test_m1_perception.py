@@ -184,6 +184,39 @@ class TestM1PerceptionAlignment(unittest.TestCase):
             self.assertIsNotNone(ms.partner)
             self.assertEqual(ms.partner.variant_id, "feifeihu_1")
 
+    def test_multiline_tall_slot_cards_never_use_ocr_bypass_batch(self):
+        """多行高卡片必须走 recognize_roi（skip_detection=False），严禁进入 skip_detection=True 批量旁路。"""
+        from core.state_machine.nodes.shared_helpers import _extract_slot_ocr_if_needed
+
+        class _TrackingOcr:
+            def __init__(self) -> None:
+                self.bypass_called = 0
+                self.roi_called = 0
+
+            def recognize_rois_bypass_batch(self, frame, boxes, use_cache=True):
+                self.bypass_called += 1
+                return [("单行文本", 0.9) for _ in boxes]
+
+            def recognize_roi(self, frame, box=None):
+                self.roi_called += 1
+                return ("投资策略\n对首领造成额外伤害并可重选伙伴", 0.92)
+
+        dummy_ocr = _TrackingOcr()
+        rng = np.random.default_rng(42)
+        ctx = PerceptionContext(
+            frame=rng.integers(0, 255, size=(1080, 1920, 3), dtype=np.uint8),
+            detections=[],
+            extra_info={"ocr_engine": dummy_ocr},
+        )
+        # 2 张高尺寸多行卡片 (宽 300, 高 420 -> bh=420 > 64)
+        tall_cards = [
+            {"class_name": "slot_shop", "box": [200, 200, 500, 620]},
+            {"class_name": "slot_shop", "box": [600, 200, 900, 620]},
+        ]
+        _extract_slot_ocr_if_needed(tall_cards, ctx)
+        self.assertEqual(dummy_ocr.bypass_called, 0, "多行高卡片严禁进入 skip_detection=True 批量旁路")
+        self.assertEqual(dummy_ocr.roi_called, 2)
+
     def test_num_hp_fallback_when_extract_numbers_missing(self):
         class _MinimalOcr:
             def recognize_roi(self, image, box=None, skip_detection=False, use_cache=True, clean_confusions=False):
@@ -243,6 +276,32 @@ class TestM1PerceptionAlignment(unittest.TestCase):
         extra = report["extra_info"]
         self.assertEqual(extra.get("special_shop_texts"), ["BOSS商店 50"])
         self.assertEqual(extra.get("trailblaze_power"), 50)
+
+    def test_deep_metric_core_descriptors_and_crop_region(self):
+        """合并自已删除的高冗余测试：核心裁剪区域尺寸 + 空间色彩/结构描述子区分镜像布局。"""
+        from deep_metric.metric_engine import DeepMetricEngine, crop_core_region
+
+        img_a = np.zeros((100, 100, 3), dtype=np.uint8)
+        img_a[20:80, 20:50] = (20, 40, 230)   # 左红
+        img_a[20:80, 50:80] = (230, 40, 20)   # 右蓝
+        img_b = np.zeros((100, 100, 3), dtype=np.uint8)
+        img_b[20:80, 20:50] = (230, 40, 20)   # 左蓝
+        img_b[20:80, 50:80] = (20, 40, 230)   # 右红
+
+        core = crop_core_region(img_a, "items")
+        self.assertEqual(core.shape[:2], (60, 60))
+
+        # 全局直方图无法区分左右镜像色彩布局，2x2 空间直方图 + 核心结构 ZNCC 必须明显拉开差距
+        sp_a = DeepMetricEngine.extract_spatial_color_histogram(img_a, category="items")
+        sp_b = DeepMetricEngine.extract_spatial_color_histogram(img_b, category="items")
+        self.assertEqual(sp_a.shape, (288,))
+        self.assertLess(float(np.dot(sp_a, sp_b)), 0.30)
+
+        st_a = DeepMetricEngine.extract_core_structure_vector(img_a, category="items")
+        st_b = DeepMetricEngine.extract_core_structure_vector(img_b, category="items")
+        self.assertEqual(st_a.shape, (1728,))
+        self.assertLess(float(np.dot(st_a, st_b)), 0.35)
+        self.assertAlmostEqual(float(np.dot(st_a, st_a)), 1.0, places=4)
 
 
 if __name__ == "__main__":

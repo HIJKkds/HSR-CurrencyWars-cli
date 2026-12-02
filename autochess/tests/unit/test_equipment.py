@@ -225,6 +225,71 @@ class TestEquipment(LedgerCase):
         self.assertEqual(mgr._rule_undroppable_items, set())
         self.assertEqual(mgr._rule_item_weight_bonuses, {})
 
+    def test_carry_first_equipment_reserve_blocks_support_stealing_carry_gear(self):
+        """carry-first 装备预留：主 C 未满 3 件或尚未到场时，主 C 核心成装/散件不得塞给纯辅助；
+        星徽不受保留阻断；背包濒满 (>=6) 时放行防溢出。"""
+        from core.decision.board_ledger import BoardLedger, FieldSlotState, ItemSlotState
+        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+        from core.decision.equipment_engine import EquipmentManager
+
+        pe = CurrencyWarPolicyEngine()
+        pe.main_bond = "连击"
+        pe.lineup_commitment.commit_guide(
+            "g_aglaea_test",
+            main_bond="连击",
+            carry_roles=["阿格莱雅"],
+            final_roles=["阿格莱雅", "星期日", "风堇", "刻律德菈", "藿藿"],
+        )
+        mgr = EquipmentManager(policy_engine=pe)
+        carry_opts = mgr.get_character_optimal_equipments("阿格莱雅")
+        self.assertTrue(carry_opts, "阿格莱雅应有最优成装配置")
+        carry_top_adv = carry_opts[0]
+        carry_comps = mgr.get_advanced_item_components(carry_top_adv)
+        self.assertTrue(carry_comps and len(carry_comps) == 2)
+
+        # 场景 1：锁定的主 C 阿格莱雅尚未上场，场上只有纯辅助/生存 -> 核心散件/成装必须留给主 C
+        ledger_wait = BoardLedger()
+        ledger_wait.round_num = 3
+        ledger_wait.field_slots.extend([
+            FieldSlotState(slot_id=1, role_name="星期日", is_occupied=True, center=(500, 450)),
+            FieldSlotState(slot_id=2, role_name="风堇", is_occupied=True, center=(700, 450)),
+        ])
+        ledger_wait.unassigned_items = [
+            ItemSlotState(slot_id=0, item_name=carry_top_adv, center=(1550, 300)),
+            ItemSlotState(slot_id=1, item_name=carry_comps[0], center=(1550, 400)),
+        ]
+        self.assertIsNone(
+            mgr.plan_equipment_actions(ledger_wait, policy_engine=pe),
+            "主 C 未上场且背包未满时不应把主 C 核心装塞给纯辅助",
+        )
+
+        # 场景 2：星徽不受保留阻断，可立刻穿给场上角色激活羁绊
+        ledger_emblem = BoardLedger()
+        ledger_emblem.round_num = 4
+        ledger_emblem.field_slots.append(
+            FieldSlotState(slot_id=1, role_name="星期日", is_occupied=True, center=(500, 450))
+        )
+        ledger_emblem.unassigned_items = [
+            ItemSlotState(slot_id=0, item_name="连击星徽", center=(1550, 300)),
+        ]
+        acts_emblem = mgr.plan_equipment_actions(ledger_emblem, policy_engine=pe)
+        self.assertIsNotNone(acts_emblem)
+        self.assertEqual(acts_emblem[0]["item_name"], "连击星徽")
+
+        # 场景 3：背包濒临溢出 (>=6 件穿戴装) 时放开保留，允许给辅助穿戴防溢出
+        ledger_overflow = BoardLedger()
+        ledger_overflow.round_num = 5
+        ledger_overflow.field_slots.append(
+            FieldSlotState(slot_id=1, role_name="星期日", is_occupied=True, center=(500, 450))
+        )
+        ledger_overflow.unassigned_items = [
+            ItemSlotState(slot_id=i, item_name=carry_top_adv, center=(1550, 200 + i * 60))
+            for i in range(6)
+        ]
+        acts_overflow = mgr.plan_equipment_actions(ledger_overflow, policy_engine=pe)
+        self.assertIsNotNone(acts_overflow)
+        self.assertEqual(acts_overflow[0]["target_role"], "星期日")
+
 
 if __name__ == "__main__":
     unittest.main()

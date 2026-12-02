@@ -286,6 +286,85 @@ def evaluate_regression_pair(
     }
 
 
+def evaluate_negative_purity(
+    candidate_runner: Any,
+    images_dir: Union[str, Path],
+    *,
+    labels_dir: Optional[Union[str, Path]] = None,
+    extra_neg_dirs: Optional[Sequence[Union[str, Path]]] = None,
+    conf_thresh: float = 0.25,
+    iou_thresh: float = 0.45,
+    imgsz: int = 1280,
+    class_names: Mapping[int, str] = DEFAULT_YOLO_CLASS_NAMES,
+    max_item_fp: int = 2,
+    max_total_fp: int = 15,
+) -> Dict[str, Any]:
+    """负样本/战斗/结算帧误检纯度审计：统计所有非棋盘帧（GT 不含 slot_front/bench/shop/item）与额外战斗负样本目录中的误检框数。"""
+    img_root = Path(images_dir)
+    lbl_root = Path(labels_dir) if labels_dir else None
+    neg_items: List[Tuple[Path, set]] = []
+
+    if lbl_root is not None and lbl_root.is_dir():
+        for lp in sorted(lbl_root.glob("*.txt")):
+            gt_counts = load_gt_class_counts(lp, class_names=class_names) or {}
+            if any(gt_counts.get(c, 0) > 0 for c in ("slot_front", "slot_bench", "slot_shop", "slot_item")):
+                continue
+            gt_present = {c for c, cnt in gt_counts.items() if cnt > 0}
+            for ext in IMAGE_EXTS:
+                ip = img_root / (lp.stem + ext)
+                if ip.is_file():
+                    neg_items.append((ip, gt_present))
+                    break
+
+    for extra_d in (extra_neg_dirs or ()):
+        ed = Path(extra_d)
+        if not ed.is_dir():
+            continue
+        for ip in sorted(ed.iterdir()):
+            if ip.is_file() and ip.suffix.lower() in IMAGE_EXTS:
+                neg_items.append((ip, set()))
+
+    fp_by_class: Dict[str, int] = collections.Counter()
+    fp_examples: List[Dict[str, Any]] = []
+    checked = 0
+    for ip, gt_present in neg_items:
+        frame = _imread_unicode(ip)
+        if frame is None:
+            continue
+        checked += 1
+        dets = candidate_runner.detect_boxes(
+            frame,
+            conf_thresh=conf_thresh,
+            iou_thresh=iou_thresh,
+            imgsz=imgsz,
+        )
+        frame_fps = []
+        for cid, cf, box, cname in dets:
+            resolved = cname or class_names.get(int(cid), f"class_{int(cid)}")
+            if resolved not in gt_present:
+                fp_by_class[resolved] += 1
+                frame_fps.append({"cls": resolved, "conf": round(float(cf), 3), "box": list(box)})
+        if frame_fps and len(fp_examples) < 20:
+            fp_examples.append({"image": ip.name, "gt_classes": sorted(gt_present), "fps": frame_fps})
+
+    item_fp = int(fp_by_class.get("slot_item", 0))
+    total_fp = int(sum(fp_by_class.values()))
+    failures: List[str] = []
+    if item_fp > int(max_item_fp):
+        failures.append(f"neg_slot_item_fp={item_fp} > {max_item_fp}")
+    if total_fp > int(max_total_fp):
+        failures.append(f"neg_total_fp={total_fp} > {max_total_fp}")
+    return {
+        "checked_frames": checked,
+        "slot_item_fp": item_fp,
+        "total_fp": total_fp,
+        "fp_by_class": dict(sorted(fp_by_class.items())),
+        "examples": fp_examples,
+        "passed": len(failures) == 0,
+        "failures": failures,
+    }
+
+
 def run_regression_cli(
     *,
     baseline_onnx: Union[str, Path],
@@ -301,6 +380,10 @@ def run_regression_cli(
     output_path: Union[str, Path] = _YOLO_ROOT / "reports" / "yolo_regression_diff.json",
     min_board_match_rate: float = 0.90,
     max_slot_item_miss_frames: int = 0,
+    neg_audit: bool = False,
+    extra_neg_dirs: Optional[Sequence[Union[str, Path]]] = None,
+    max_neg_item_fp: int = 2,
+    max_neg_total_fp: int = 15,
 ) -> Dict[str, Any]:
     from core.perception._recognizer.direct_onnx_yolo import DirectOnnxYoloRunner
 
@@ -326,6 +409,22 @@ def run_regression_cli(
         min_board_match_rate=min_board_match_rate,
         max_slot_item_miss_frames=max_slot_item_miss_frames,
     )
+    if neg_audit:
+        neg_res = evaluate_negative_purity(
+            cand_runner,
+            images_dir,
+            labels_dir=labels_dir,
+            extra_neg_dirs=extra_neg_dirs,
+            conf_thresh=conf_thresh,
+            iou_thresh=iou_thresh,
+            imgsz=imgsz,
+            max_item_fp=max_neg_item_fp,
+            max_total_fp=max_neg_total_fp,
+        )
+        report["negative_purity"] = neg_res
+        if not neg_res["passed"]:
+            report["gate_failures"].extend(neg_res["failures"])
+            report["gate_passed"] = False
     report["baseline_onnx"] = str(base_p.resolve())
     report["candidate_onnx"] = str(cand_p.resolve())
     out_p = Path(output_path)
@@ -347,6 +446,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     parser.add_argument("--device", default="auto", help="推理设备 (auto/cuda/cpu)")
     parser.add_argument("--min-board-match-rate", type=float, default=0.90, help="slot_front+slot_bench 占用一致率下限")
     parser.add_argument("--max-item-miss", type=int, default=0, help="允许 slot_item 少检的最大帧数 (默认 0)")
+    parser.add_argument("--neg-audit", action="store_true", help="启用负样本/战斗/结算帧误检纯度硬门禁")
+    parser.add_argument("--extra-neg-dir", action="append", default=[], help="额外纯负样本截屏目录（如 captures/bad_cases），可多次指定")
+    parser.add_argument("--max-neg-item-fp", type=int, default=2, help="负样本审计允许的 slot_item 最大误检数 (默认 2)")
+    parser.add_argument("--max-neg-total-fp", type=int, default=15, help="负样本审计允许的总误检上限 (默认 15)")
     parser.add_argument("--output", default=str(_YOLO_ROOT / "reports" / "yolo_regression_diff.json"), help="差分报告输出 JSON")
     parser.add_argument("--strict", action="store_true", help="门禁不通过时以非零退出码终止")
     args = parser.parse_args(argv)
@@ -365,6 +468,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         output_path=args.output,
         min_board_match_rate=args.min_board_match_rate,
         max_slot_item_miss_frames=args.max_item_miss,
+        neg_audit=bool(args.neg_audit),
+        extra_neg_dirs=args.extra_neg_dir or None,
+        max_neg_item_fp=args.max_neg_item_fp,
+        max_neg_total_fp=args.max_neg_total_fp,
     )
 
     print("=" * 78)

@@ -672,6 +672,36 @@ class TestOnnxSingleCarryFeaturesAndLifecycle(unittest.TestCase):
         median_ms = statistics.median(timings)
         self.assertLess(median_ms, 1.0, f"CPU 单次推理中位延迟 {median_ms:.4f} ms 超标")
 
+    def test_high_cooccur_support_outranks_redundant_bond_filler(self) -> None:
+        """40 维 ONNX 账号无关排序：高共现功能辅助（星期日/风堇）必须高于同羁绊非辅助凑数挂件（镜流）。"""
+        import json
+
+        meta_path = Path(get_data_dir()) / "ml" / "models" / "lineup_ranker.meta.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(float(meta["val_metrics"]["ndcg3"]), 0.95)
+        self.assertGreaterEqual(float(meta["val_metrics"]["trap_avoid_rate"]), 0.99)
+
+        pe = _fresh_engine()
+        pe.main_bond = "连击"
+        self.assertTrue(pe.enable_lineup_model(), "ONNX 阵容模型未能加载")
+        scorer = pe.lineup_model_scorer
+        self.assertIsNotNone(scorer)
+        assert scorer is not None
+
+        scores = scorer.score_candidates(
+            board_roles=["阿格莱雅", "那刻夏"],
+            bench_roles=[],
+            candidate_roles=["星期日", "风堇", "刻律德菈", "藿藿", "镜流"],
+            stage_plane=2,
+            gold=35,
+            current_pop=2,
+            max_pop=6,
+            main_bond="连击",
+            support_bond="奇兽花园",
+        )
+        self.assertGreater(scores["星期日"], scores["镜流"], f"高共现核心辅助应高于非辅助挂件: {scores}")
+        self.assertGreater(scores["风堇"], scores["镜流"], f"高共现生存辅助应高于非辅助挂件: {scores}")
+
     def test_reset_for_new_match_clears_lock_without_residue(self) -> None:
         pe = self._enable()
         pe.lineup_commitment.commit_guide(

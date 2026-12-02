@@ -21,7 +21,10 @@ from core.ml import (
     LineupFeatureExtractor,
     LineupTrainingSample,
 )
+from core.ml.dataset_builder import LineupDatasetBuilder, is_achievement_farm_guide
 from core.ml.schema import (
+    StageLineupSnapshot,
+    StageRoleUnit,
     load_lineup_records_jsonl,
     load_training_samples_jsonl,
     save_lineup_records_jsonl,
@@ -181,6 +184,22 @@ class TestGuideParser(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0].post_id, "dup_1")
         self.assertEqual(records[0].tier_hint, "T0")
+
+    def test_parse_official_lineup_rejects_invalid_expired_and_short_payloads(self) -> None:
+        """官方阵容接口 parser 拒绝矩阵：非映射 / 过期 / S1 / 角色不足 一律安全返回 None。"""
+        parser = GuideParser(policy_engine=self.engine, min_roles=4)
+        bad_payloads = [
+            None,
+            {},
+            [],
+            "not-a-mapping",
+            {"id": "exp-1", "tourn_detail": {"is_expired": True}},
+            {"id": "s1-1", "tourn_detail": {"season_id": "1"}},
+            {"id": "too-few", "tourn_detail": {"season_id": "2", "role_stages": []}},
+        ]
+        for bad in bad_payloads:
+            with self.subTest(payload=repr(bad)):
+                self.assertIsNone(parser.parse_official_lineup(bad))
 
 
 class TestLineupFeatureExtractor(unittest.TestCase):
@@ -498,6 +517,30 @@ class TestLineupFeatureExtractor(unittest.TestCase):
             self.assertGreaterEqual(scores["阿格莱雅"], -25.0)
             self.assertLessEqual(scores["阿格莱雅"], 45.0)
 
+    def test_feature_extractor_is_account_profile_agnostic(self) -> None:
+        """合并自已删除的高冗余测试：源码层与运行时双重校验 40 维特征与账号档案解耦。"""
+        import inspect as _inspect
+
+        from core.ml import feature_extractor as _feature_extractor_mod
+
+        self.assertNotIn("account_profile", _inspect.getsource(_feature_extractor_mod))
+
+        extractor = LineupFeatureExtractor(policy_engine=self.engine)
+        kwargs = dict(
+            board_roles=["星神★阿哈", "花火"],
+            bench_roles=[],
+            candidate_roles=["砂金·戏浪", "风堇", "银狼LV.999"],
+            main_bond="欢愉",
+            support_bond="千星商会",
+        )
+        base = extractor.extract_batch(**kwargs)
+        setattr(self.engine, "account_profile", {"owned_skins": ["x"], "rank": 999})
+        try:
+            after = extractor.extract_batch(**kwargs)
+        finally:
+            self.engine.account_profile = None
+        np.testing.assert_array_equal(base, after)
+
 
 class TestMiyousheGuideHarvester(unittest.TestCase):
     """4. miyoushe_guide_harvester 离线导入与 mocked requests.get（含 429 优雅中止）"""
@@ -606,6 +649,85 @@ class TestMiyousheGuideHarvester(unittest.TestCase):
                 posts_429, aborted_429 = harvester.fetch_public_posts("货币战争", max_pages=2)
                 self.assertTrue(aborted_429)
                 self.assertEqual(posts_429, [])
+
+
+class TestLineupDatasetBuilder(unittest.TestCase):
+    """4. 数据集构建：train/val 按 post_id 严格不重叠、成就农场攻略剔除、陷阱负样本标记"""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.engine = CurrencyWarPolicyEngine()
+        roles = [r for r in sorted(cls.engine._char_costs.keys()) if r]
+        assert len(roles) >= 8
+        cls.roles = roles
+
+    @staticmethod
+    def _make_guide(post_id: str, roles: list, *, title: str = "测试阵容攻略") -> GuideLineupRecord:
+        early_roles, mid_roles, final_roles = roles[:4], roles[:6], roles[:7]
+        return GuideLineupRecord(
+            post_id=post_id,
+            title=title,
+            roles=final_roles,
+            main_bond="开拓银轨",
+            support_bond="",
+            main_carries=[final_roles[0]],
+            early_stage=StageLineupSnapshot(
+                stage="Early",
+                front_roles=[StageRoleUnit(name=r, row="前排") for r in early_roles[:2]],
+                back_roles=[StageRoleUnit(name=r, row="后排") for r in early_roles[2:]],
+            ),
+            mid_stage=StageLineupSnapshot(
+                stage="Mid",
+                front_roles=[StageRoleUnit(name=r, row="前排") for r in mid_roles[:3]],
+                back_roles=[StageRoleUnit(name=r, row="后排") for r in mid_roles[3:]],
+            ),
+            final_stage=StageLineupSnapshot(
+                stage="Final",
+                front_roles=[StageRoleUnit(name=r, row="前排") for r in final_roles[:3]],
+                back_roles=[StageRoleUnit(name=r, row="后排") for r in final_roles[3:]],
+            ),
+            quality_weight=2.0,
+        )
+
+    def test_build_disjoint_split_and_achievement_farm_tag(self) -> None:
+        roles = self.roles
+        guides = [
+            self._make_guide("g-train-1", roles[:7], title="常规阵容A"),
+            self._make_guide("g-train-2", roles[1:8], title="常规阵容B"),
+            self._make_guide("g-val-3", roles[:7], title="常规阵容C"),
+        ]
+        self.assertTrue(
+            is_achievement_farm_guide(
+                GuideLineupRecord(post_id="af", title="两把拿完星琼解锁16羁绊", roles=roles[:4])
+            )
+        )
+        self.assertFalse(is_achievement_farm_guide(guides[0]))
+
+        builder = LineupDatasetBuilder(
+            policy_engine=self.engine,
+            seed=42,
+            samples_per_stage=2,
+            negatives_per_group=3,
+        )
+        ds = builder.build(guides, val_ratio=0.33)
+
+        # train/val 严格按 post_id 隔离，零泄漏
+        self.assertTrue(set(ds.train_guide_ids).isdisjoint(set(ds.val_guide_ids)))
+        self.assertEqual(len(ds.train_guide_ids), 2)
+        self.assertEqual(len(ds.val_guide_ids), 1)
+
+        self.assertEqual(ds.X_train.shape[1], 40)
+        self.assertEqual(ds.X_train.dtype, np.float32)
+        self.assertEqual(ds.X_val.dtype, np.float32)
+        self.assertTrue(np.all(np.isfinite(ds.X_train)) and np.all(np.isfinite(ds.X_val)))
+        self.assertTrue(len(ds.groups_train) > 0 and len(ds.groups_val) > 0)
+
+        for grp in ds.groups_train:
+            self.assertGreaterEqual(len(grp.pos_indices), 1)
+            self.assertGreaterEqual(len(grp.neg_indices), 1)
+            self.assertTrue(all(ds.y_train[i] == 1.0 for i in grp.pos_indices))
+            self.assertTrue(all(ds.y_train[i] == 0.0 for i in grp.neg_indices))
+            self.assertTrue(set(grp.trap_neg_indices).issubset(set(grp.neg_indices)))
 
 
 if __name__ == "__main__":

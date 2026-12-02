@@ -72,13 +72,18 @@ class TestTaxonomyV2:
         # specials 不得污染 characters 切片
         assert not (set(slices["characters"]) & set(slices[SPECIAL_CATEGORY]))
 
-        # 向后兼容 v1 179 类含 empty 的 class_index.json
+        # 生产 class_index.json 兼容性校验：
+        # v1（179 类）把 empty 作为闭集类；v2 起 empty 移入 64x64 空槽头 empty_views，不再占用闭集类。
         prod_idx = MODELS_DIR / "class_index.json"
         if prod_idx.is_file():
-            tax_v1 = load_or_build_taxonomy(prod_idx)
-            s1 = tax_v1.slices()
-            assert len(s1["empty"]) == 1
-            assert s1["specials"] == []
+            tax_prod = load_or_build_taxonomy(prod_idx)
+            s_prod = tax_prod.slices()
+            if any(c.code == "empty" for c in tax_prod.classes):
+                assert len(s_prod["empty"]) == 1
+                assert s_prod["specials"] == []
+            else:
+                assert len(s_prod["empty"]) == 0
+                assert len(tax_prod.empty_views) >= 1
 
     def test_gallery_specials_folder_auto_ingested(self, tmp_path: Path):
         from arcface_taxonomy import SPECIAL_CATEGORY, build_taxonomy

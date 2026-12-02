@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "season": "season_2",
+  "generated_at": "2026-12-01 20:14:17",
+  "source_root": "autochess/data",
+  "independent": true,
+  "files": {
+    "characters.json": {
+      "bytes": 51614
+    },
+    "bonds.json": {
+      "bytes": 91271
+    },
+    "equipment.json": {
+      "bytes": 81021
+    },
+    "economy_tables.json": {
+      "bytes": 3409
+    },
+    "shop_odds.json": {
+      "bytes": 2834
+    },
+    "stage_flow.json": {
+      "bytes": 12815
+    },
+    "combat_benchmark.json": {
+      "bytes": 47534
+    },
+    "affixes.json": {
+      "bytes": 28775
+    },
+    "modals.json": {
+      "bytes": 144847
+    },
+    "community_samples.json": {
+      "bytes": 5404
+    }
+  },
+  "issues": []
+}

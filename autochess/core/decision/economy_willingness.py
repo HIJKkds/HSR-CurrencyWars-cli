@@ -184,9 +184,9 @@ def _lookup_pop_multiplier(
     if pop_val == 9:
         return float(chan_map.get("lv9", 0.65 if channel == "exp" else 1.20))
     if pop_val == 8:
-        return float(chan_map.get("lv8", 1.15 if channel == "exp" else 0.90))
+        return float(chan_map.get("lv8", 1.30 if channel == "exp" else 0.90))
     if pop_val <= low_max:
-        return float(chan_map.get("low", 1.35 if channel == "exp" else 0.45))
+        return float(chan_map.get("low", 1.55 if channel == "exp" else 0.45))
     return 1.0
 
 
@@ -201,6 +201,28 @@ def _lookup_plane_multiplier(
     p_key = str(max(1, min(3, stage_info.plane)))
     entry = plane_cfg.get(p_key) if isinstance(plane_cfg.get(p_key), dict) else {}
     return float(entry.get(channel, 1.0))
+
+
+def _lookup_node_add(
+    stage_info: Optional[StageProgressInfo],
+    hp_tier: str,
+    policy: Dict[str, Any],
+) -> float:
+    """按遭遇/首领/终局节点返回付费刷新与主角光环刷新的节点加权增量。"""
+    node_cfg = policy.get("stage_node_bonuses") if isinstance(policy.get("stage_node_bonuses"), dict) else {}
+    add_node = 0.0
+    if stage_info is None:
+        return add_node
+    if stage_info.is_final:
+        add_node += float(node_cfg.get("final_stage_roll_add", 1.20))
+    elif stage_info.is_boss:
+        if hp_tier != "healthy":
+            add_node += float(node_cfg.get("boss_low_hp_roll_add", 0.25))
+        else:
+            add_node += float(node_cfg.get("boss_roll_add", 0.18))
+    elif stage_info.is_encounter:
+        add_node += float(node_cfg.get("encounter_roll_add", 0.10))
+    return add_node
 
 
 def get_spend_willingness(
@@ -223,7 +245,8 @@ def get_spend_willingness(
     """计算当前金币、HP、节点数与人口状态下的双通道随机消费意愿系数。
 
     通道说明:
-    - intent="roll"（默认）：控制付费刷新意愿（商店刷新 / 主角光环付费刷新）；
+    - intent="roll"（默认）：控制商店付费刷新意愿（低人口+健康血量强压攒息）；
+    - intent="protagonist_roll"：主角光环独立付费刷新通道（不吃低人口 0.45 惩罚，更高基础意愿）；
     - intent="exp"：控制买经验升人口意愿（满息后优先冲 8/9 人口，濒死或 3-7 抑制）；
     - intent="general"：兼容纯金币基础曲线（不额外叠加人口/买经验偏向）。
     """
@@ -271,7 +294,7 @@ def get_spend_willingness(
             w_exp_base = 0.95
         else:
             # 尚未满息或买了会跌破满息线：健康血量优先滚满 50G 利息，警觉/危险血量放宽升人口节奏提战力
-            w_exp_base = w_gold * (0.65 if hp_tier == "healthy" else 0.85)
+            w_exp_base = w_gold * (0.80 if hp_tier == "healthy" else 0.95)
 
         m_plane_exp = _lookup_plane_multiplier(stage_info, "exp", pol)
         m_pop_exp = _lookup_pop_multiplier(max_pop, "exp", pol)
@@ -284,6 +307,27 @@ def get_spend_willingness(
     # 2. 兼容通用通道 (无 hp/stage/max_pop 语境时纯按金币阶梯)
     if norm_intent == "general" and hp is None and stage is None and max_pop is None:
         w = (w_gold + float(extra_weight)) * float(weight_multiplier)
+        return max(0.0, float(w))
+
+    # 2.5 主角光环独立刷新通道 (intent == "protagonist_roll")：不吃商店低人口 0.45 惩罚，
+    # 按保底金币与更高基础意愿判定（调用方 extra_weight=+0.20 提供更高基础意愿）。
+    if norm_intent == "protagonist_roll":
+        m_plane_p = _lookup_plane_multiplier(stage_info, "roll", pol)
+        m_pop_p = _lookup_pop_multiplier(max_pop, "roll", pol)
+        low_max_pop = int((pol.get("pop_multipliers") or {}).get("low_max_pop", 7))
+        if max_pop is not None:
+            try:
+                if int(max_pop) <= low_max_pop:
+                    m_pop_p = max(m_pop_p, 1.0)
+            except (TypeError, ValueError):
+                pass
+        roll_mult_map = hp_cfg.get("roll_mult") if isinstance(hp_cfg.get("roll_mult"), dict) else {}
+        roll_add_map = hp_cfg.get("roll_add") if isinstance(hp_cfg.get("roll_add"), dict) else {}
+        m_hp_p = float(roll_mult_map.get(hp_tier, 1.0))
+        add_hp_p = float(roll_add_map.get(hp_tier, 0.0))
+        add_node_p = _lookup_node_add(stage_info, hp_tier, pol)
+        w_base_p = w_gold * m_plane_p * m_pop_p
+        w = (w_base_p + add_hp_p + add_node_p + float(extra_weight)) * m_hp_p * float(weight_multiplier)
         return max(0.0, float(w))
 
     # 3. 付费刷新通道 (intent == "roll")
@@ -299,18 +343,7 @@ def get_spend_willingness(
     m_hp_roll = float(roll_mult_map.get(hp_tier, 1.0))
     add_hp = float(roll_add_map.get(hp_tier, 0.0))
 
-    node_cfg = pol.get("stage_node_bonuses") if isinstance(pol.get("stage_node_bonuses"), dict) else {}
-    add_node = 0.0
-    if stage_info is not None:
-        if stage_info.is_final:
-            add_node += float(node_cfg.get("final_stage_roll_add", 1.20))
-        elif stage_info.is_boss:
-            if hp_tier != "healthy":
-                add_node += float(node_cfg.get("boss_low_hp_roll_add", 0.25))
-            else:
-                add_node += float(node_cfg.get("boss_roll_add", 0.18))
-        elif stage_info.is_encounter:
-            add_node += float(node_cfg.get("encounter_roll_add", 0.10))
+    add_node = _lookup_node_add(stage_info, hp_tier, pol)
 
     w_base = w_gold * m_plane_roll * m_pop_roll
 
@@ -406,6 +439,16 @@ def check_buy_exp_intention(
     return check_gold_intention(gold, field_units=field_units, **kwargs)
 
 
+def check_protagonist_roll_intention(
+    gold: int,
+    field_units: Optional[Sequence[Any]] = None,
+    **kwargs: Any,
+) -> bool:
+    """语义化主角光环独立付费刷新意向判定包装（固定 intent='protagonist_roll'）。"""
+    kwargs["intent"] = "protagonist_roll"
+    return check_gold_intention(gold, field_units=field_units, **kwargs)
+
+
 __all__ = [
     "StageProgressInfo",
     "parse_stage_progress",
@@ -415,4 +458,5 @@ __all__ = [
     "check_gold_intention",
     "check_refresh_intention",
     "check_buy_exp_intention",
+    "check_protagonist_roll_intention",
 ]

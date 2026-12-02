@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "source_urls": [
+    "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89",
+    "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89%E2%80%A2%E5%85%A5%E7%94%BB%E5%A5%87%E8%88%AA"
+  ],
+  "initial_level": 3,
+  "initial_level_source": "user_confirmed",
+  "max_level": 10,
+  "max_level_source": "wiki",
+  "exp_to_next_level": {
+    "1": 2,
+    "2": 2,
+    "3": 6,
+    "4": 10,
+    "5": 20,
+    "6": 36,
+    "7": 48,
+    "8": 76,
+    "9": 84,
+    "10": null
+  },
+  "exp_to_next_level_source": "estimated",
+  "natural_exp_per_round": 2,
+  "natural_exp_per_round_source": "estimated",
+  "buy_exp_cost": 4,
+  "buy_exp_cost_source": "estimated",
+  "buy_exp_gain": 4,
+  "buy_exp_gain_source": "estimated",
+  "refresh_cost": 2,
+  "refresh_cost_source": "estimated",
+  "shop_auto_refresh_per_node": 1,
+  "shop_auto_refresh_per_node_source": "wiki",
+  "base_round_income": {
+    "plane1": {
+      "round1": 2,
+      "round2": 2,
+      "round3": 3,
+      "round4": 3,
+      "round5": 3
+    },
+    "plane2": {
+      "round1": 3,
+      "round2": 3,
+      "round3": 4,
+      "round4": 4,
+      "round5": 4
+    },
+    "plane3": {
+      "round1": 4,
+      "round2": 4,
+      "round3": 5,
+      "round4": 5,
+      "round5": 5
+    },
+    "boss": 6
+  },
+  "base_round_income_source": "estimated",
+  "win_streak_bonus": {
+    "1": 1,
+    "2": 2,
+    "3": 3
+  },
+  "win_streak_bonus_source": "user_confirmed",
+  "win_streak_rule": "streak 1 -> +1, streak 2 -> +2, streak >=3 -> +3; reset to 0 on loss",
+  "loss_streak_bonus": null,
+  "loss_streak_bonus_source": "wiki_absent_null",
+  "interest": {
+    "step": 10,
+    "bonus_per_step": 1,
+    "max_bonus": 5
+  },
+  "interest_source": "user_confirmed",
+  "interest_rule": "every 10 gold held -> +1 interest, capped at +5 (50 gold = max)",
+  "sell_refund_table": {
+    "1": {
+      "1star": 1,
+      "2star": 3,
+      "3star": 9
+    },
+    "2": {
+      "1star": 2,
+      "2star": 6,
+      "3star": 18
+    },
+    "3": {
+      "1star": 3,
+      "2star": 9,
+      "3star": 27
+    },
+    "4": {
+      "1star": 4,
+      "2star": 12,
+      "3star": 36
+    },
+    "5": {
+      "1star": 5,
+      "2star": 15,
+      "3star": 45
+    }
+  },
+  "sell_refund_table_source": "estimated",
+  "notes": [
+    "BWIKI 主页面「5.3 金币，等级与商店」只给出定性描述：每场战斗结束获得基础金币、按持有金币获得利息、连胜额外奖励、每个节点商店自动刷新 1 次、可花费金币刷新并锁定商店；未给出任何具体数值表。",
+    "因此 base_round_income / exp / 刷新花费 / 出售返还 均为 estimated，需实战校验后回填。",
+    "hard facts 优先级最高（用户已确认，覆盖 wiki 与估算）：initial_level=3、win_streak 1/2/>=3 => +1/+2/+3、利息 10G=+1 上限 +5、每张卡 9 张且与晶矿掉落锁定独立。"
+  ]
+}

@@ -222,22 +222,33 @@ class TestAtomicIO(unittest.TestCase):
             self.assertEqual(list(Path(td).glob("*.tmp_*")), [])
 
     def test_consumers_persist_via_atomic_io(self) -> None:
+        import copy
+        from dataclasses import fields as _dc_fields
+
         from api.preferences_service import PreferencesService
         from core.agent_bridge.overlay_feed import OverlayFeedStore
+        from core.settings import GLOBAL_SETTINGS
 
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            svc = PreferencesService(project_root=root)
-            svc.update_preferences({"theme": "light"})
-            self.assertTrue((root / "data" / "desktop_preferences.json").exists())
-            self.assertEqual(PreferencesService(project_root=root).get_preferences().theme, "light")
+        # PreferencesService 同步偏好时会按 partial schema 重建 GLOBAL_SETTINGS 的分组字段，
+        # 属生产侧行为；此处快照并在结束时还原，避免污染后续用例（如 equipment.ignored_tool_items）。
+        snapshot = copy.deepcopy(GLOBAL_SETTINGS)
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                svc = PreferencesService(project_root=root)
+                svc.update_preferences({"theme": "light"})
+                self.assertTrue((root / "data" / "desktop_preferences.json").exists())
+                self.assertEqual(PreferencesService(project_root=root).get_preferences().theme, "light")
 
-            feed_path = root / "logs" / "feed.json"
-            store = OverlayFeedStore(persist_path=feed_path)
-            store.push(thinking="测试思考", next_plan="下一步")
-            self.assertTrue(feed_path.exists())
-            snap = json.loads(feed_path.read_text(encoding="utf-8"))
-            self.assertEqual(snap["latest_thinking"], "测试思考")
+                feed_path = root / "logs" / "feed.json"
+                store = OverlayFeedStore(persist_path=feed_path)
+                store.push(thinking="测试思考", next_plan="下一步")
+                self.assertTrue(feed_path.exists())
+                snap = json.loads(feed_path.read_text(encoding="utf-8"))
+                self.assertEqual(snap["latest_thinking"], "测试思考")
+        finally:
+            for _f in _dc_fields(snapshot):
+                setattr(GLOBAL_SETTINGS, _f.name, getattr(snapshot, _f.name))
 
 
 class TestLoggingSetup(unittest.TestCase):

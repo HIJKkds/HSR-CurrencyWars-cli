@@ -17,11 +17,28 @@ logger = logging.getLogger("FuzzyCardMatcher")
 
 _CLEAN_RE = re.compile(r"[\s，。、：:!！【】\[\]（）\(\)·\-—~～\?？]+")
 
+# 策略/环境卡高频游戏术语 OCR 形近字纠偏表（仅限高置信度无歧义替换）
+_OCR_GAME_TERM_CORRECTIONS: Tuple[Tuple[str, str], ...] = (
+    ("会币", "金币"),
+    ("全币", "金币"),
+    ("金市", "金币"),
+    ("经脸", "经验"),
+    ("刷斩", "刷新"),
+    ("装各", "装备"),
+    ("羁佯", "羁绊"),
+    ("人囗", "人口"),
+    ("角包", "角色"),
+)
+
 
 def normalize_card_text(text: str) -> str:
     if not text:
         return ""
-    return _CLEAN_RE.sub("", text).strip()
+    cleaned = _CLEAN_RE.sub("", text).strip()
+    for wrong, right in _OCR_GAME_TERM_CORRECTIONS:
+        if wrong in cleaned:
+            cleaned = cleaned.replace(wrong, right)
+    return cleaned
 
 
 def best_window_ratio(
@@ -278,6 +295,32 @@ class FuzzyCardMatcher:
                     item["title"] = title
                     item["match_type"] = "description_contains"
                     return item, 0.82
+
+        # 4.5 Stage 4.5: 描述残缺/形近字滑窗模糊兜底（应对策略卡 OCR 漏字或噪点，需高置信且显著领先次优）
+        if len(clean_text) >= 6:
+            best_desc_title: Optional[str] = None
+            best_desc_score = 0.0
+            second_desc_score = 0.0
+            query_slice = clean_text[:28]
+            for title, norm_desc in self._desc_cache:
+                if len(norm_desc) < 6:
+                    continue
+                ratio = best_window_ratio(query_slice, norm_desc, short_margin=4, normalize=False)
+                if ratio > best_desc_score:
+                    second_desc_score = best_desc_score
+                    best_desc_score = ratio
+                    best_desc_title = title
+                elif ratio > second_desc_score:
+                    second_desc_score = ratio
+            if best_desc_title is not None and (
+                best_desc_score >= 0.68
+                or (best_desc_score >= 0.56 and (best_desc_score - second_desc_score) >= 0.04)
+            ):
+                item = self.entries[best_desc_title].copy()
+                item["title"] = best_desc_title
+                item["match_type"] = "description_fuzzy"
+                item["fuzzy_score"] = round(best_desc_score, 3)
+                return item, round(min(0.80, best_desc_score), 3)
 
         return None, 0.0
 

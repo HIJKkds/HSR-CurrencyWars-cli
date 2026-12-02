@@ -13,6 +13,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 from core.decision.board_ledger import BoardLedger
 from core.decision.equipment_reforge_engine import EquipmentReforgeEngine
 from core.decision.mechanics.bid_scheduler import ActionCooldownTracker
+from core.decision.mechanics.equip_transfer_reservation import EquipTransferLedger
 from core.decision.mechanics.lineup_commitment import LineupCommitmentManager
 from core.decision.rules.combat_bid_rules import CombatBidRules
 from core.decision.rules.shop_rules import ShopRules
@@ -44,7 +45,13 @@ class CurrencyWarPolicyEngine:
     def __init__(self, data_path: Optional[str] = None, *args: Any, **kwargs: Any) -> None:
         self.data_path = data_path
         self.LOW_SCORE_SELL_THRESHOLD: float = float(GLOBAL_SETTINGS.bench.low_score_sell_threshold)
-        self.reforge_engine: EquipmentReforgeEngine = EquipmentReforgeEngine()
+        # 神装定向转移预留台账：拆装扳手（写入）与装备引擎（消费）共享同一真源
+        self.equip_transfer_ledger: EquipTransferLedger = EquipTransferLedger(
+            role_resolver=self.resolve_role_name
+        )
+        self.reforge_engine: EquipmentReforgeEngine = EquipmentReforgeEngine(
+            transfer_ledger=self.equip_transfer_ledger
+        )
         self.main_bond: str = ""
         self.support_bond: str = ""
         self.support_bonds: List[str] = []
@@ -181,6 +188,7 @@ class CurrencyWarPolicyEngine:
         self.special_overrides = None
         if hasattr(self.reforge_engine, "set_rule_overrides"):
             self.reforge_engine.set_rule_overrides()
+        self.equip_transfer_ledger.clear("new_match")
         self._empowered_synergy_roles.clear()
         self._active_synergies.clear()
         self._cooldown_tracker.reset_for_round(-999999)

@@ -15,8 +15,11 @@ from api.game_detector import GameProcessDetector
 from api.schemas import GameProcessStatus
 from api.season_service import SeasonDataService
 from core.decision.mechanics.ledger_models import BenchSlotState, FieldSlotState
+from core.season.repository import get_data_repository
 from core.state_machine._session.modifier_engine import compile_runtime_modifiers
 from core.state_machine.context import PerceptionContext
+from core.state_machine.match_state import GLOBAL_MATCH_STATE
+from core.state_machine.nodes.boss_preview_node import _resolve_boss_name
 from core.state_machine.nodes.modals.base import click_safe_exit
 
 
@@ -91,6 +94,41 @@ class TestDesktopApiAndAuditFixes(unittest.TestCase):
         self.assertEqual(ms.field_units[0].items, ["反重力皮靴", "无尽战刃"])
         self.assertEqual(len(ms.bench_units), 1)
         self.assertEqual(ms.bench_units[0].items, ["光速螺旋桨"])
+
+    def test_hud_payload_exposes_partner_name_and_three_plane_bosses(self) -> None:
+        """悬浮面板数据链路：奇遇伙伴 + 三位面 Boss OCR 模糊查表 -> GLOBAL_MATCH_STATE -> MatchState payload。"""
+        boss_db = get_data_repository().get_json("bwiki_bosses.json", default={})
+        competitors = boss_db.get("competitors", [])
+        self.assertEqual(_resolve_boss_name("一位面 可可莉亚 凛冬", competitors), "可可利亚")
+        self.assertEqual(_resolve_boss_name("二位面 史瓦梦", competitors), "史瓦罗")
+        self.assertEqual(_resolve_boss_name("三位面 丰饶玄麾", competitors), "丰饶玄鹿")
+
+        GLOBAL_MATCH_STATE.reset_for_new_match("test_hud_payload_setup")
+        try:
+            ctx = PerceptionContext(
+                resolution=(1920, 1080),
+                detections=[
+                    {"class_name": "slot_partner", "box": [40, 180, 260, 260], "ocr_text": "三月兔"},
+                    {"class_name": "slot_shop", "box": [260, 140, 594, 923], "center": (427, 531), "ocr_text": "可可莉亚"},
+                    {"class_name": "slot_shop", "box": [780, 140, 1114, 923], "center": (947, 531), "ocr_text": "史瓦罗"},
+                    {"class_name": "slot_shop", "box": [1300, 140, 1634, 923], "center": (1467, 531), "ocr_text": "丰饶玄鹿"},
+                    {"class_name": "num_stage", "box": [860, 20, 960, 60], "ocr_text": "2-3"},
+                ],
+            )
+            GLOBAL_MATCH_STATE.update_from_perception(ctx)
+            self.assertIsNotNone(GLOBAL_MATCH_STATE.partner)
+            self.assertEqual(GLOBAL_MATCH_STATE.partner.name, "三月兔")
+            self.assertEqual(GLOBAL_MATCH_STATE.match_bosses, ("可可利亚", "史瓦罗", "丰饶玄鹿"))
+            self.assertEqual(GLOBAL_MATCH_STATE.current_boss, "史瓦罗")
+
+            svc = self._make_engine_service()
+            with svc._lock:
+                payload = svc._sync_match_state_locked()
+            self.assertEqual(payload["partner_name"], "三月兔")
+            self.assertEqual(payload["match_bosses"], ["可可利亚", "史瓦罗", "丰饶玄鹿"])
+            self.assertEqual(payload["current_boss"], "史瓦罗")
+        finally:
+            GLOBAL_MATCH_STATE.reset_for_new_match("test_hud_payload_teardown")
 
     def test_recognizer_cached_and_released_on_shutdown(self) -> None:
         svc = self._make_engine_service()

@@ -721,21 +721,6 @@ def rerank_candidates_with_priors(
     return [item for _score, _neg_idx, item in rescored]
 
 
-def analyze_card_structure(crop: Any, category: str = "") -> Dict[str, Any]:
-    """一次调用同时给出站位图标 + 费用色带的结构先验诊断结果。"""
-    pos_info = analyze_position_badge(crop)
-    cost_info = analyze_cost_tier_bar(crop)
-    return {
-        "position": pos_info.get("position"),
-        "position_confidence": float(pos_info.get("confidence") or 0.0),
-        "cost": cost_info.get("cost"),
-        "cost_confidence": float(cost_info.get("confidence") or 0.0),
-        "category": str(category or ""),
-        "position_detail": pos_info,
-        "cost_detail": cost_info,
-    }
-
-
 __all__ = [
     "POSITION_FRONT",
     "POSITION_BACK",
@@ -746,7 +731,6 @@ __all__ = [
     "analyze_position_badge",
     "detect_cost_tier_bar",
     "analyze_cost_tier_bar",
-    "analyze_card_structure",
     "mask_dynamic_overlays",
     "is_blank_slot_crop",
     "is_visually_empty_item_crop",

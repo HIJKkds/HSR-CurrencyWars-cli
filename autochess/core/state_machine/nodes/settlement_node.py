@@ -10,6 +10,10 @@ from typing import Any, Optional
 from core.decision.board_ledger import BoardLedger
 from core.infra.action import ActionExecutor
 from core.season.repository import get_data_repository
+from core.state_machine._runner.progress_watchdog import (
+    extract_suppressed_actions,
+    is_action_suppressed,
+)
 from core.state_machine.base import ActionResult, BaseStateNode, StateID
 from core.state_machine.context import PerceptionContext
 from core.state_machine.nodes.shared_helpers import _reset_three_card_refresh_state
@@ -44,6 +48,18 @@ class SettlementStateNode(BaseStateNode):
         _reset_three_card_refresh_state(self)
         confirm = find_confirm_target(ctx)
         if confirm:
+            # 看门狗动作熔断：结算确认连点无效时（画面无实质变化）绝不继续连点
+            suppressed_actions = extract_suppressed_actions(ctx)
+            if is_action_suppressed(suppressed_actions, "settlement_confirm"):
+                logger.info(
+                    "动作熔断：结算确认[settlement_confirmed] 处于抑制期 %s，本轮节流跳过连点等待画面变化",
+                    sorted(suppressed_actions),
+                )
+                return ActionResult(
+                    success=True,
+                    action_type="settlement_suppressed",
+                    message="结算确认动作处于看门狗熔断抑制期，节流跳过本轮连点",
+                )
             repo = get_data_repository()
             combat_kw = repo.get_ui_keywords("combat")
             settle_kw = repo.get_ui_keywords("settlement")

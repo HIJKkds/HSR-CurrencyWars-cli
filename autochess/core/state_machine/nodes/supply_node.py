@@ -152,6 +152,20 @@ class SupplyStateNode(BaseStateNode):
         if act_type in ("supply_refreshed", "supply_picked"):
             target = plan.get("target")
             cbtn = plan.get("confirm_btn") or confirm_btn
+            dets_cur = getattr(ctx, "detections", []) or []
+            if (
+                act_type == "supply_picked"
+                and cbtn is None
+                and float(plan.get("total_score", 0.0) or 0.0) <= 0.0
+                and not plan.get("role_name")
+                and not plan.get("item_names")
+                and not any(d.get("class_name") == "slot_shop" for d in dets_cur)
+            ):
+                return ActionResult(
+                    success=False,
+                    action_type="supply_idle",
+                    message="未检出有效补给角色/装备且无确认按钮，拒绝盲点未知列以防误触",
+                )
 
             def _on_refreshed(_btn: dict, _c: PerceptionContext) -> None:
                 self.has_refreshed = True

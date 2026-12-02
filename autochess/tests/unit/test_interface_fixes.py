@@ -267,22 +267,22 @@ class TestInterfaceFixes(unittest.TestCase):
         self.assertIn("流萤", field_names)
 
     def test_default_buy_score_threshold_and_filtering(self):
-        """验证默认购买阈值为 105.0，且评分 100 < score <= 105 的普通角色不会被规则 3.1 购买"""
+        """验证默认购买阈值为 120.0，且评分 100 < score <= 120 的普通角色不会被规则 3.1 购买"""
         from core.settings import GLOBAL_SETTINGS
-        self.assertEqual(GLOBAL_SETTINGS.shop.buy_score_threshold, 105.0)
+        self.assertEqual(GLOBAL_SETTINGS.shop.buy_score_threshold, 120.0)
 
         pe = CurrencyWarPolicyEngine()
         pe.main_bond = "开拓银轨"
 
         # 商店卡牌：
-        # 1. 黑天鹅（无主羁绊/无副羁绊命中）：基准分 100.0 <= 105.0 -> 绝不购买
-        # 2. 姬子·启行（命中开拓银轨）：得分 100 * 5.0 = 500.0 > 105.0 -> 购买
+        # 1. 黑天鹅（无主羁绊/无副羁绊命中）：基准分 100.0 <= 120.0 -> 绝不购买
+        # 2. 姬子·启行（命中开拓银轨）：得分 100 * 5.0 = 500.0 > 120.0 -> 购买
         cards = [
             {"class_name": "slot_shop", "name": "姬子·启行", "cost": 4, "center": (300, 500), "box": [250, 450, 350, 550]},
             {"class_name": "slot_shop", "name": "黑天鹅", "cost": 1, "center": (600, 500), "box": [550, 450, 650, 550]},
         ]
         hte_score = pe.calculate_role_score("黑天鹅")
-        self.assertLessEqual(hte_score, 105.0)
+        self.assertLessEqual(hte_score, 120.0)
 
         plan = pe.plan_shop_decision(
             bench_units=[],
@@ -296,12 +296,12 @@ class TestInterfaceFixes(unittest.TestCase):
         self.assertIn("姬子·启行", bought_names)
         self.assertNotIn("黑天鹅", bought_names)
 
-        # 验证评分在 100 < score <= 105 之间的非场上重名/非急缺角色不会被规则 3.1 (评分达标) 购买
+        # 验证评分在 100 < score <= 120 之间的非场上重名/非急缺角色不会被规则 3.1 (评分达标) 购买
         pe._char_base_scores["测试角色A"] = 102.0
         pe._char_base_scores["辅助1"] = 200.0
         pe._char_base_scores["辅助2"] = 200.0
         score_a = pe.calculate_role_score("测试角色A")
-        self.assertTrue(100.0 < score_a <= 105.0)
+        self.assertTrue(100.0 < score_a <= 120.0)
 
         cards_test = [
             {"class_name": "slot_shop", "name": "测试角色A", "cost": 3, "center": (300, 500), "box": [250, 450, 350, 550]},
@@ -329,9 +329,9 @@ class TestInterfaceFixes(unittest.TestCase):
         bought_test = [a.get("role_name") for a in plan_test.get("actions", []) if a.get("action_type") == "buy"]
         self.assertNotIn("测试角色A", bought_test)
 
-        # 验证当 score > 105 (例如 106.0) 时，规则 3.1 正常购买
-        pe._char_base_scores["测试角色A"] = 106.0
-        plan_test_106 = pe.plan_shop_decision(
+        # 验证当 score > 120 (例如 121.0) 时，规则 3.1 正常购买
+        pe._char_base_scores["测试角色A"] = 121.0
+        plan_test_121 = pe.plan_shop_decision(
             bench_units=[],
             shop_cards=cards_test,
             field_units=field_units,
@@ -339,8 +339,8 @@ class TestInterfaceFixes(unittest.TestCase):
             current_pop=10,
             max_pop=10,
         )
-        bought_test_106 = [a.get("role_name") for a in plan_test_106.get("actions", []) if a.get("action_type") == "buy"]
-        self.assertIn("测试角色A", bought_test_106)
+        bought_test_121 = [a.get("role_name") for a in plan_test_121.get("actions", []) if a.get("action_type") == "buy"]
+        self.assertIn("测试角色A", bought_test_121)
 
     def test_combat_board_with_battle_button_never_misclassified_as_settlement(self):
         """验证带有 '出战' 按钮及棋盘槽位的画面绝不会被 MultiModalScorer 误判为结算层（得分为 0.0）"""
