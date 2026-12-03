@@ -948,11 +948,17 @@
       ],
       "position": "前后排",
       "row": "both",
-      "role_types": [],
+      "role_types": [
+        "辅助"
+      ],
       "tags": [
         "辅助"
       ],
-      "recommended_items": [],
+      "recommended_items": [
+        "永动机",
+        "闪光手榴弹",
+        "胜利之旗"
+      ],
       "codex_advanced": [],
       "codex_emblems": [],
       "is_advisor": false
@@ -1909,12 +1915,19 @@
       ],
       "position": "后排",
       "row": "back",
-      "role_types": [],
+      "role_types": [
+        "辅助",
+        "输出"
+      ],
       "tags": [
         "辅助",
         "输出"
       ],
-      "recommended_items": [],
+      "recommended_items": [
+        "电磁弹射器",
+        "流星飞翼",
+        "反卫星狙击枪"
+      ],
       "codex_advanced": [],
       "codex_emblems": [],
       "is_advisor": false

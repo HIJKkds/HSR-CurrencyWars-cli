@@ -90,6 +90,8 @@ class BoardLedger:
         self.needs_recheck_before_battle: bool = False
         self._optimistic_buy_until: float = 0.0
         self._combat_dispatched_in_round: bool = False
+        # 列车商店弹窗「专用关闭」策略轮换水位（0=未尝试；由 close_train_shop_popup 递增）
+        self._train_shop_close_streak: int = 0
         self._settlement_advanced_in_round: bool = False
         # 最近卖牌尝试：(角色标准名, 槽位网格, 时间戳, 原始名)；用于同卡重复出售防抖
         self._recent_sell_attempts: List[Tuple[str, Tuple[int, int], float, str]] = []

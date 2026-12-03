@@ -21,6 +21,7 @@ lobby:
 combat:
   protagonist_entry_keywords:
     - "主角选择"
+    - "选择主角"
   battle_start_keywords:
     - "出战"
     - "战斗"
@@ -118,6 +119,7 @@ tea_break:
 protagonist:
   entry_keywords:
     - "主角选择"
+    - "选择主角"
     - "主角光环"
   empty_placeholders:
     - "empty"
@@ -128,19 +130,30 @@ special_multi_select:
   bg_battle_exclude_keywords:
     - "出战"
     - "主角选择"
+    - "选择主角"
+    - "返回备战界面"
     - "幕间茶歇"
     - "幕后茶歇"
     - "行动中"
   modal_confirm_keywords:
     - "确认选择"
+    - "选择禁用"
     - "确认"
     - "确定"
     - "选择"
     - "领取"
     - "认选择"
+  affix_ban_modal_keywords:
+    - "苍龙灌世"
+    - "冲洗掉一个敌人词缀"
+    - "敌人词缀"
+    - "选择禁用"
+    - "汪汪丹"
   modal_forbidden_keywords:
     - "出战"
     - "战斗"
+    - "主角选择"
+    - "选择主角"
     - "敌方行动中"
     - "我方行动中"
     - "行动中"
@@ -234,12 +247,15 @@ special_multi_select:
 three_card_and_modal:
   modal_confirm_keywords:
     - "确认选择"
+    - "选择禁用"
     - "确认"
     - "确定"
     - "认选择"
   modal_forbidden_keywords:
     - "出战"
     - "战斗"
+    - "主角选择"
+    - "选择主角"
     - "敌方行动中"
     - "我方行动中"
     - "行动中"

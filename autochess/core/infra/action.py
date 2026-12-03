@@ -227,11 +227,12 @@ class ActionExecutor:
         except Exception:
             pass
         try:
-            for title in ("崩坏：星穹铁道", "崩坏: 星穹铁道", "Honkai: Star Rail"):
-                cand = user32.FindWindowW("UnityWndClass", title)
-                if cand and user32.IsWindow(cand):
-                    self.target_hwnd = cand
-                    return cand
+            from core.infra.game_window import find_game_window
+
+            cand, _title = find_game_window(require_visible=True, require_non_minimized=False)
+            if cand and user32.IsWindow(cand):
+                self.target_hwnd = cand
+                return cand
         except Exception:
             pass
         return None

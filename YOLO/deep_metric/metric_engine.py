@@ -35,10 +35,23 @@ from typing import List, Dict, Any, Tuple, Optional, Union, Callable, Set
 import numpy as np
 import cv2
 
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
-import torch.hub
+try:
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    import torch.hub
+    _HAS_TORCH = True
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+    _HAS_TORCH = False
+
+_BaseNNModule = nn.Module if _HAS_TORCH else object
+
+
+def _cuda_available() -> bool:
+    return bool(_HAS_TORCH and torch is not None and torch.cuda.is_available())
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("DeepMetricEngine")
@@ -98,13 +111,15 @@ except ImportError:
 # =====================================================================
 # 1. 深度度量特征提取网络 (PyTorch 模型定义)
 # =====================================================================
-class MetricEmbeddingNet(nn.Module):
+class MetricEmbeddingNet(_BaseNNModule):
     """
     轻量级度量学习特征嵌入网络：
     Backbone (MobileNetV3-Small) -> AdaptiveAvgPool2d -> Flatten -> L2 Normalization (576维)
     直接利用 ImageNet 预训练骨干网络的高层语义特征，无需额外未训练投影头破坏表征。
     """
     def __init__(self, embedding_dim: int = 576, pretrained: bool = True):
+        if not _HAS_TORCH:
+            raise RuntimeError("PyTorch 未安装；纯 ONNX CPU 环境请直接使用 ONNX 权重推理。")
         super().__init__()
         import torchvision.models as models
         local_weights = Path(__file__).resolve().parent / "models" / "mobilenet_v3_small.pth"
@@ -123,7 +138,7 @@ class MetricEmbeddingNet(nn.Module):
         self.pool = nn.AdaptiveAvgPool2d((1, 1))
         self.embedding_dim = embedding_dim
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: Any) -> Any:
         """
         :param x: 输入张量 (B, 3, H, W)
         :return: L2 归一化特征向量 (B, 576)
@@ -812,7 +827,7 @@ class DeepMetricEngine:
         self.models_dir = base_dir / "models"
         self.gallery_dir = Path(gallery_dir) if gallery_dir else (base_dir / "gallery")
         dev_raw = str(device or "").strip().lower()
-        if dev_raw.startswith("cuda") and torch.cuda.is_available():
+        if dev_raw.startswith("cuda") and _cuda_available():
             self.device = "cuda:0"
         elif dev_raw in ("dml", "directml", "openvino"):
             self.device = dev_raw
@@ -1034,7 +1049,7 @@ class DeepMetricEngine:
     def switch_device(self, device: str, cpu_threads: Optional[int] = None) -> None:
         """动态切换度量推理设备 ('cpu' / 'cuda:0') 与 CPU 线程数。"""
         dev_str = str(device or "cpu").strip()
-        if dev_str.lower().startswith("cuda") and torch.cuda.is_available():
+        if dev_str.lower().startswith("cuda") and _cuda_available():
             target_device = dev_str if ":" in dev_str else "cuda:0"
         else:
             target_device = "cpu"
@@ -1057,7 +1072,7 @@ class DeepMetricEngine:
         self.ort_session = None
         self._ort_input_names = ()
         self.backend = None
-        if target_device == "cpu" and torch.cuda.is_available():
+        if target_device == "cpu" and _cuda_available():
             try:
                 torch.cuda.empty_cache()
             except Exception:
@@ -1069,7 +1084,7 @@ class DeepMetricEngine:
     def _empty_cuda_cache() -> None:
         """清空 PyTorch CUDA 缓存分配器并回收跨进程 IPC 显存句柄（无 CUDA 时静默跳过）。"""
         try:
-            if torch.cuda.is_available():
+            if _cuda_available():
                 torch.cuda.empty_cache()
                 ipc_collect = getattr(torch.cuda, "ipc_collect", None)
                 if callable(ipc_collect):

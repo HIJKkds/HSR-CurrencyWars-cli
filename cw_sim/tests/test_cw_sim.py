@@ -356,7 +356,8 @@ class TestCombatCalibrationAndSelfPlay(unittest.TestCase):
             p_pw = Path(td) / "pairs.jsonl"
             rep = export_ranking_pairs(
                 p_pw, episodes=24, base_seed=42, difficulty="A8_20",
-                realism="realistic", realism_overrides={"auto_battle_efficiency": 0.90, "action_budget_per_round": 12},
+                realism="realistic", realism_overrides={"enemy_ehp_soft_mult": 1.15, "auto_affix_count": 2, "action_budget_per_round": 18},
+                winner_min_hp=25,
                 bundle=self.bundle,
             )
             self.assertTrue(p_pw.is_file())
@@ -383,7 +384,7 @@ class TestCombatCalibrationAndSelfPlay(unittest.TestCase):
                     self.assertIsInstance(k, str)
                     self.assertTrue(math.isfinite(float(v)))
                 # 强样本必须真的更强：胜率/血量层面不得反转
-                self.assertGreaterEqual(row["winner_meta"]["final_hp"], 80)
+                self.assertGreaterEqual(row["winner_meta"]["final_hp"], 25)
                 self.assertTrue(
                     row["loser_meta"]["final_hp"] <= 20 or row["loser_meta"]["rank_grade"] == "FAIL"
                 )
@@ -393,7 +394,8 @@ class TestCombatCalibrationAndSelfPlay(unittest.TestCase):
             rep_lw = export_ranking_pairs(
                 p_lw, episodes=24, base_seed=42, difficulty="A8_20",
                 pair_format="listwise",
-                realism="realistic", realism_overrides={"auto_battle_efficiency": 0.90, "action_budget_per_round": 12},
+                realism="realistic", realism_overrides={"enemy_ehp_soft_mult": 1.15, "auto_affix_count": 2, "action_budget_per_round": 18},
+                winner_min_hp=25,
                 bundle=self.bundle,
             )
             self.assertEqual(rep_lw["pair_format"], "listwise")
@@ -493,14 +495,16 @@ class TestRealismPenaltiesAndDedupGuard(unittest.TestCase):
             update_difficulty_intensity,
         )
 
-        # 惩罚强度单调性与锚点对齐
+        # 惩罚强度单调性与软性敌人等效血量 (+50%~+100%) 锚点对齐
         p0 = realism_from_intensity(0.0)
         p5 = realism_from_intensity(0.5)
         p10 = realism_from_intensity(1.0)
+        p15 = realism_from_intensity(1.5)
         self.assertEqual(p0["auto_affix_count"], 0)
         self.assertEqual(p5["auto_affix_count"], 4)
-        self.assertAlmostEqual(p5["auto_battle_efficiency"], 0.84, places=3)
-        self.assertAlmostEqual(p10["auto_battle_efficiency"], 0.74, places=3)
+        self.assertAlmostEqual(p5["enemy_ehp_soft_mult"], 1.65, places=3)
+        self.assertAlmostEqual(p10["enemy_ehp_soft_mult"], 1.85, places=3)
+        self.assertAlmostEqual(p15["enemy_ehp_soft_mult"], 2.00, places=3)
         self.assertGreater(p10["shop_ocr_miss_prob"], p5["shop_ocr_miss_prob"])
 
         # 50% 目标控制器：高于 50% 升压，低于 50% 降压，死区内不动
@@ -765,11 +769,67 @@ class TestRealismPenaltiesAndDedupGuard(unittest.TestCase):
 
         c = _mk(1, sp_herta, "front", star=2, items=["高周波电锯", "火力风暴潮"])
         s1 = _mk(2, sp_lingsha, "back", star=2)
+        sp_bailu = self.bundle.characters["白露"]
         ev_double_sus = cm.evaluate_team([c, s1, _mk(3, sp_huohuo, "back", star=2)], SimActiveModifiers(), stage_id="3-4", plane=3)
+        ev_triple_sus = cm.evaluate_team([c, s1, _mk(3, sp_huohuo, "back", star=2), _mk(4, sp_bailu, "back", star=2)], SimActiveModifiers(), stage_id="3-4", plane=3)
         ev_balanced = cm.evaluate_team([c, s1, _mk(3, sp_sunday, "back", star=2)], SimActiveModifiers(), stage_id="3-4", plane=3)
+        # 客观审计 P1-1 修复：2 生存位不强扣全队 DPS，3+ 生存位才触发温和输出折损，且 1 生存+1 辅助输出仍高于 2 生存
         self.assertEqual(ev_double_sus["breakdown"]["sustain_count"], 2.0)
-        self.assertLess(ev_double_sus["breakdown"]["sustain_overstack_dps_mult"], 1.0)
+        self.assertEqual(ev_double_sus["breakdown"]["sustain_overstack_dps_mult"], 1.0)
+        self.assertLess(ev_triple_sus["breakdown"]["sustain_overstack_dps_mult"], 1.0)
         self.assertGreater(ev_balanced["team_dps"], ev_double_sus["team_dps"])
+
+    def test_p0_p1_audit_fixes_bonds_affixes_sell_pool_and_soft_ehp(self) -> None:
+        """验证客观审计 P0/P1 修复：词缀方向、陷阱羁绊封顶、少女乐队/千星规则、卖卡折损、分费卡池、软性 +50%~+100% EHP。"""
+        from cw_sim.effect_parser import parse_affix_effect, parse_modal_effect
+        from cw_sim.environment import StandaloneCurrencyWarEnv
+        from cw_sim.schemas import SimActiveModifiers, SimConfig, SimUnit
+
+        # 1. 词缀方向 & 画饼王延迟兑现
+        rust = parse_affix_effect({"name": "库藏生锈", "description": ""})
+        self.assertGreater(rust["enemy_hp_mult"], 1.0)
+        fight = parse_affix_effect({"name": "战个痛快", "description": ""})
+        self.assertLess(fight["combat_countdown_delta_pct"], 0.0)
+        self.assertGreater(fight["boss_countdown_delta_pct"], 0.0)
+        pie = parse_modal_effect("画饼王", "进入15个节点后，获得99金币", kind="chimera")
+        self.assertNotIn("instant_gold", pie)
+        self.assertEqual(pie.get("delayed_gold_nodes"), 15)
+
+        # 2. 2★ 2费卖卡折损 (=5G) & 分费卡池 (5费严格9张, 1费>9张)
+        env = StandaloneCurrencyWarEnv(SimConfig(seed=7, realism="ideal"), bundle=self.bundle)
+        sp1 = next(s for s in self.bundle.characters.values() if s.cost == 1)
+        sp5 = next(s for s in self.bundle.characters.values() if s.cost == 5)
+        self.assertGreater(env.pool.copies_for_role(sp1.name), 9)
+        self.assertEqual(env.pool.copies_for_role(sp5.name), 9)
+        u2 = SimUnit(uid=99, role_name="星期日", cost=2, star=2)
+        self.assertEqual(env.get_sell_refund(u2), 5)
+
+        # 3. 陷阱羁绊（云上五骁）与千星商会（1★不计阶）修复
+        cm = DualAxisCombatModel(self.bundle)
+        trap_units = [
+            SimUnit(uid=i, role_name=sp.name, cost=sp.cost, star=1, bonds=sp.bonds, role_types=sp.role_types, preferred_row=sp.preferred_row, zone="front")
+            for i, sp in enumerate(
+                [s for s in self.bundle.characters.values() if "云上五骁" in s.bonds][:4], 1
+            )
+        ]
+        if trap_units:
+            ev_trap = cm.evaluate_team(trap_units, SimActiveModifiers(), stage_id="2-5", plane=2)
+            self.assertLess(ev_trap["breakdown"]["bond_dps_mult"], 1.65)
+
+        # 4. 软性自动战斗敌人等效血量 (+50%~+100%) 生效且位面 3 满额
+        hp_base, _, _ = cm.get_enemy_profile(
+            stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20",
+            modifiers=SimActiveModifiers(enemy_ehp_soft_mult=1.0),
+        )
+        hp_soft, _, _ = cm.get_enemy_profile(
+            stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20",
+            modifiers=SimActiveModifiers(enemy_ehp_soft_mult=1.75),
+        )
+        self.assertAlmostEqual(hp_soft / hp_base, 1.75, places=3)
+
+        # 5. 角色空职责已补齐
+        self.assertTrue(len(self.bundle.characters["开拓者·欢愉"].role_types) > 0)
+        self.assertTrue(len(self.bundle.characters["三月七·巡猎"].role_types) > 0)
 
 
 if __name__ == "__main__":

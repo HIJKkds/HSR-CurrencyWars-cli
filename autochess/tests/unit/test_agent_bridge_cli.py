@@ -1071,6 +1071,223 @@ def test_cli_on_demand_slow_capture_and_json_first_skill_guidance():
     assert "JSON-First" in dsh_js and "capture_mode" in dsh_js
 
 
+def test_observe_default_compact_lite_fields_and_frame_dedup():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    dummy_frame = np.full((1080, 1920, 3), 115, dtype=np.uint8)
+
+    # 1. 默认 compact=True（剥离 box/center），compact=False 完整保留
+    default_snap = bridge.observe(frame_override=dummy_frame, report_override=_mock_report())
+    assert "box" not in default_snap["board"]["front"][0]
+    assert "center" not in default_snap["board"]["front"][0]
+    full_snap = bridge.observe(frame_override=dummy_frame, report_override=_mock_report(), compact=False)
+    assert "box" in full_snap["board"]["front"][0] and "center" in full_snap["board"]["front"][0]
+
+    # 2. lite=True 控制在 300 字符以内，仅含 state + hud 核心字段
+    lite_snap = bridge.observe(frame_override=dummy_frame, report_override=_mock_report(), lite=True)
+    lite_json = json.dumps(lite_snap, ensure_ascii=False)
+    assert len(lite_json) <= 300, f"lite payload too large ({len(lite_json)} chars): {lite_json}"
+    assert "board" not in lite_snap and "bench" not in lite_snap and "shop" not in lite_snap
+    assert lite_snap["state"]["id"] != "unknown"
+    assert lite_snap["hud"]["gold"] == 42
+
+    # 3. 点路径 fields=[...] 投影精确生效
+    proj = bridge.observe(
+        frame_override=dummy_frame,
+        report_override=_mock_report(),
+        fields=["state.id", "hud.gold", "hud.in_action"],
+    )
+    assert set(proj.keys()).issubset({"ok", "frame_id", "state", "hud"})
+    assert proj["hud"] == {"gold": 42, "in_action": False}
+
+    # 4. 真实相同帧连续 observe 触发 unchanged=True 去重，跳过第二次视觉推理
+    class _CountingRec:
+        def __init__(self):
+            self.calls = 0
+
+        def recognize(self, frame, run_ocr=True, run_metric=True):
+            self.calls += 1
+            return _mock_report()
+
+    rec = _CountingRec()
+    b2 = CurrencyWarsBridge(dry_run=True, lazy_vision=True, recognizer=rec)
+    s1 = b2.observe(frame_override=dummy_frame, lite=True)
+    s2 = b2.observe(frame_override=dummy_frame, lite=True)
+    assert rec.calls == 1
+    assert s1.get("unchanged") is False
+    assert s2.get("unchanged") is True
+    assert s2["frame_id"] == s1["frame_id"]
+
+
+def test_run_ocr_false_null_hud_and_unknown_auto_diagnostics():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    frame = np.full((1080, 1920, 3), 90, dtype=np.uint8)
+
+    # 1. run_ocr=False 时不得将未观测到的 gold/pop 静默回落成 0
+    no_ocr_rep = {
+        "resolution": (1920, 1080),
+        "detections": [
+            {"class_name": "btn_battle", "box": [1680, 650, 1880, 740], "center": (1780, 695)},
+        ],
+        "extra_info": {},
+        "all_ocr_text": "",
+    }
+    snap_no_ocr = bridge.observe(frame_override=frame, report_override=no_ocr_rep, run_ocr=False)
+    assert snap_no_ocr["hud"]["ocr"] is False
+    assert snap_no_ocr["hud"]["gold"] is None
+    assert snap_no_ocr["hud"]["current_pop"] is None
+    assert snap_no_ocr["hud"]["max_pop"] is None
+
+    # 2. state.id == "unknown" 自动附带像素诊断（brightness/diff_mean/dhash）
+    unk_rep = {"resolution": (1920, 1080), "detections": [], "extra_info": {}, "all_ocr_text": ""}
+    snap_unk = bridge.observe(frame_override=frame, report_override=unk_rep)
+    assert snap_unk["state"]["id"] == "unknown"
+    assert "diagnostics" in snap_unk
+    assert snap_unk["diagnostics"]["brightness"] == 90.0
+    assert len(snap_unk["diagnostics"]["dhash"]) == 16
+
+
+def test_item_query_inlines_builds_into_and_effect():
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    knife = bridge.query("item", name="折叠小刀")
+    assert knife["ok"] is True
+    assert knife["item"]["is_basic"] is True
+    assert knife["item"]["effect"]
+    assert isinstance(knife["item"].get("builds_into"), list) and len(knife["item"]["builds_into"]) >= 3
+    assert "partner" in knife["item"]["builds_into"][0]
+
+
+def test_wait_until_local_poll_and_foreground_guard_not_silent():
+    # 1. wait_until 在本地轮询直到 in_action 翻 False，仅 1 次调用返回最新快照
+    bridge = CurrencyWarsBridge(dry_run=False, lazy_vision=True, capture_min_interval_s=0.0)
+    seq_frames = [
+        (np.full((1080, 1920, 3), 20, dtype=np.uint8), "live:on_demand"),
+        (np.full((1080, 1920, 3), 80, dtype=np.uint8), "live:on_demand"),
+        (np.full((1080, 1920, 3), 160, dtype=np.uint8), "live:on_demand"),
+    ]
+    call_idx = {"i": 0}
+
+    def _fake_grab(timeout_s=2.0):
+        idx = min(call_idx["i"], len(seq_frames) - 1)
+        return seq_frames[idx]
+
+    class _SeqRec:
+        def recognize(self, frame, run_ocr=True, run_metric=True):
+            idx = call_idx["i"]
+            call_idx["i"] += 1
+            rep = _mock_report()
+            if idx < 2:
+                for d in rep["detections"]:
+                    if d["class_name"] == "btn_battle":
+                        d["ocr_text"] = "敌方行动中"
+            return rep
+
+    bridge._grab_live_frame = _fake_grab
+    bridge._recognizer = _SeqRec()
+
+    res = bridge.execute("wait_until", {"until": "ready", "timeout_s": 5.0, "poll_interval_s": 0.1})
+    assert res["ok"] is True
+    assert res["detail"]["matched"] is True
+    assert res["detail"]["polls"] == 3
+    assert res["observation"]["hud"]["in_action"] is False
+
+    # 2. 前台守护拦截绝不静默返回 ok=True：统一返回 ok=False, skipped=True, reason="window_not_foreground"
+    class _BgExec:
+        dry_run = False
+        require_foreground = True
+        default_mode = None
+
+        def get_game_hwnd(self):
+            return 99999
+
+        def is_game_foreground(self, hwnd=None):
+            return False
+
+    bridge._executor = _BgExec()
+    for act_name, act_params in (
+        ("buy", {"index": 0}),
+        ("refresh", {}),
+        ("key", {"key": "v"}),
+        ("click", {"x": 0.5, "y": 0.5, "normalized": True}),
+    ):
+        blocked = bridge.execute(act_name, act_params)
+        assert blocked["ok"] is False, f"{act_name} should fail when not foreground"
+        assert blocked["skipped"] is True
+        assert blocked["reason"] == "window_not_foreground"
+
+
+def test_status_lite_wait_collapse_and_dsh_auto_output_mirror():
+    import urllib.request
+    from core.agent_bridge.overlay_feed import OverlayFeedStore
+
+    # 1. OverlayFeedStore 折叠连续重复「等待」动作，不把真实思路挤出悬浮窗
+    store = OverlayFeedStore()
+    store.push(thinking="买刻律德菈", next_plan="进战斗")
+    store.push(action="等待 2.50s", kind="action", ok=True)
+    store.push(action="等待 2.50s", kind="action", ok=True)
+    store.push(action="等待 2.50s", kind="action", ok=True)
+    snap_feed = store.snapshot()
+    assert len(snap_feed["entries"]) == 2
+    assert snap_feed["entries"][-1]["repeat_count"] == 3
+    assert "×3" in snap_feed["entries"][-1]["action"]
+
+    # 2. /health?lite=1 + DSH agent/turn-stopping 自动把 Agent 回复镜像到 /overlay/push
+    bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+    srv = BridgeDaemonServer(bridge, host="127.0.0.1", port=0, write_state_file=False, auto_overlay=False)
+    host, port = srv.start(blocking=False)
+    try:
+        client = BridgeHttpClient(host=host, port=port, timeout_s=5.0)
+        st_lite = client.health(lite=True)
+        assert st_lite is not None and st_lite["ok"] is True
+        assert set(st_lite.keys()) == {"ok", "admin", "dry_run", "window", "daemon"}
+        assert "ort_providers" not in st_lite
+
+        dsh_index = ROOT.parent / "cli_plugin" / "dsh" / "index.js"
+        node_script = r"""
+import { pathToFileURL } from 'node:url';
+const plugin = await import(pathToFileURL(process.argv[1]).href);
+const port = Number(process.argv[2]);
+const tools = new Map();
+const listeners = new Map();
+const mockCtx = {
+  tools: { register: (t) => tools.set(t.name, t) },
+  on: (ev, fn) => { listeners.set(ev, fn); return () => listeners.delete(ev); },
+  effect: (fn) => fn(),
+  logger: console,
+};
+plugin.apply(mockCtx, { host: '127.0.0.1', port });
+const events = [
+  { type: 'assistant/message', data: { message: { content: [
+    { type: 'thinking', thinking: '2-2有37金币，准备凑4连击' },
+    { type: 'text', text: '已买下刻律德菈并给万敌合出武器大师，本回合稳赢。' },
+  ] } } },
+];
+const fakeSession = { id: 'sess_test_1', seq: events.length, header: { origin: 'user' }, eventAt: (i) => events[i] };
+await tools.get('cw_status').execute({ lite: true }, { session: fakeSession });
+const onStop = listeners.get('agent/turn-stopping');
+if (onStop) onStop({ agent: { id: 'sess_test_1', session: fakeSession } });
+await new Promise((r) => setTimeout(r, 350));
+console.log(JSON.stringify({ ok: true, hasHook: Boolean(onStop) }));
+"""
+        p = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script, str(dsh_index), str(port)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=20,
+        )
+        assert p.returncode == 0, p.stderr
+        node_res = json.loads(p.stdout.strip())
+        assert node_res["hasHook"] is True
+
+        with urllib.request.urlopen(f"http://{host}:{port}/overlay/feed?since=0", timeout=3.0) as resp:
+            feed = json.loads(resp.read().decode("utf-8"))
+        assert "刻律德菈" in feed.get("latest_output", "")
+        assert "4连击" in feed.get("latest_thinking", "")
+    finally:
+        srv.stop()
+
+
+
 
 
 

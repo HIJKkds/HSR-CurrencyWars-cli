@@ -12,7 +12,7 @@ description: >-
 
 ## 0. 入口唯一判定（先看工具列表，严禁混用）
 
-- **如果你当前已挂载 `cw_daemon` / `cw_observe` / `cw_act` 等原生工具（DSH 环境）**：**全程只调用这 7 个 `cw_*` 原生工具**，不要去终端执行 `cw.cmd`！
+- **如果你当前已挂载 `cw_daemon` / `cw_observe` / `cw_act` / `cw_coach` 等原生工具（DSH 环境）**：**全程只调用这 8 个 `cw_*` 原生工具**，不要去终端执行 `cw.cmd`！
 - **如果你没有 `cw_*` 原生工具（Antigravity / 独立终端环境）**：**全程调用 PowerShell CLI**：
   ```powershell
   $CW = "A:\StarRailAutoChess\cli_plugin\cw.cmd"
@@ -25,30 +25,33 @@ description: >-
 
 - **插件负责（低速按需感知 + 操控 + 知识库）**：默认以**低开销按需单帧模式（`capture_mode="on_demand"`，不常驻 60fps 后台截屏，最小截屏间隔 `0.35s`，流模式限速 `2 FPS`）**捕获游戏画面，经 YOLO + ArcFace ONNX + DeepMetric + 星级模板 + PaddleOCR 完成全量解析，输出结构化 JSON 与语义句柄（`front:i` / `back:i` / `bench:i` / `shop:i` / `bag:i` / `card:i` / `mineral:i` / `btn:*`），并负责 DPI 换算、Win32 `SendInput` + WindMouse 拟人键鼠操控、前台守护与 `Shift+ESC` / 左上角物理熔断、S2 赛季 SSOT 知识查询。
 - **你（Agent）负责（纯结构化数据决策）**：直接读取 `observe()` 返回的结构化 JSON（`state` / `hud` / `board` / `bench` / `shop` / `bag` / `modal` / `buttons` / `ocr_summary` / `hints`）完成阵容/经济/买卖/站位/装备/弹窗决策并下发语义指令。
-- **JSON-First 硬原则（尽量少读图）**：
-  1. **常规回合严禁主动截标注图或读图**：不要在正常备战/战斗/弹窗回合传 `save_annotated`，也不要用看图工具去读游戏截图——所有角色、星级、羁绊、费用、装备、弹窗文案和按钮均已由底层视觉内核结构化到 JSON 中；优先使用 `compact=true, with_hints=true` 以最低 Token 成本获取完整局面。
-  2. **仅在极少数兜底排障场景才读图**：仅当连续 ≥2 次 `state.id == "unknown"`、弹窗 `modal.cards[].ocr` 与 `ocr_summary` 均无法解释当前界面、或动作执行后出现明显识别异常时，才临时传 `save_annotated="temp"` 查看一次截图定位原因，定位后立即回到纯 JSON 流程。
-  3. **匹配低速内核截屏节奏**：CLI 内核按需单帧截屏无需高频连刷；战斗行动中（`hud.in_action == true`）用 `wait({"seconds": 3.0~4.0})` 间隔轮询，避免无意义连续 `observe`。
+- **JSON-First 与极致省 Token 原则（尽量少读图 · 严禁等待期全量轮询）**：
+  1. **默认紧凑输出**：`cw_observe` 与 `cw_act(observe_after=true)` 已默认 `compact=true`（自动省去 ~29% 的冗余 `box/center` 像素坐标；仅确需原始坐标时传 `compact=false` / `--full`）。
+  2. **等待期优先用本地 `wait_until`，手动轮询必开 `lite=true`**：战斗（`hud.in_action == true`）、过场或结算等待时，**优先调用 `cw_act(action="wait_until", params={"until": "ready"})`**（由 Python 守护进程本地按 2.5s 低频自轮询，1 次调用替代 60 轮 LLM 空转）；若需手动轮询，必须传 **`cw_observe(lite=true)`**（≤ 260 字符，且帧未变时自动返回 `unchanged: true` 跳过重复识别）或 `fields=[...]`，**严禁在等待期拉全量盘面或开 `with_hints=true`**。
+  3. **`with_hints` 仅备战期开启**：只在 `shop_decision` / 备战期首次决策观察时传 `with_hints=true`；战斗、结算、弹窗期间不要开 `with_hints`。
+  4. **动作回执即快照**：`observe_after=true` 返回的 `observation` 已是动作后的最新帧，不要紧接着再调一次 `cw_observe()` 读同一帧。
+  5. **常规回合严禁抓图/读图**：不要在正常回合传 `save_annotated` 或调用看图工具。当 `state.id == "unknown"` 时系统会**自动附带像素诊断 `diagnostics`（`frame_changed`/`diff_mean`/`brightness`/`dhash`）**，可直接据此分辨黑屏加载、画面静止或动画播放；仅在极端异常无法解释时才临时 `save_annotated="temp"` 排障。
+  6. **匹配低速 `on_demand` 截屏语义**：`observe` 之间内核不自动后台采帧（空闲 0% 截屏占用），等待状态翻转需用 `wait_until` 或 `wait + observe(lite=true)`。
+  7. **前台守护显式恢复**：若任何动作返回 `ok: false, reason: "window_not_foreground"`，立刻调 `cw_act(action="focus")` 切回游戏前台再重试，切勿盲目轮询。
 
 ---
 
 ## 2. 开局固定 4 步冷启动（严格按顺序执行，杜绝 UAC/失焦/无句柄报错）
 
-1. **启动热守护进程（端口 `127.0.0.1:18766`，每局只需 1 次，后续单帧 `< 150ms`）**：
-   - 实机接管（自动弹出 Windows UAC 提权为管理员，DSH/Antigravity 本身无需管理员权限）：`cw_daemon(command="start")`（CLI：`& $CW daemon start`）
-   - 演练测试（不发真键鼠、不弹 UAC）：`cw_daemon(command="start", dry_run=true)`；确认切实机时再调 `cw_daemon(command="start", elevated=true)`（会自动重启为管理员实机进程）
+1. **启动热守护进程（端口 `127.0.0.1:18766`，默认自动随游戏维护置顶悬浮窗）**：
+   - 实机接管（自动弹 UAC 提权为管理员，并由管理员守护进程随游戏自动拉起/隐藏/关闭悬浮窗，稳压在游戏窗口之上）：`cw_daemon(command="start")`（CLI：`& $CW daemon start`）
+   - 演练测试（不发真键鼠、不弹 UAC）：`cw_daemon(command="start", dry_run=true)`；确认切实机时再调 `cw_daemon(command="start", elevated=true)`
    - **禁止**在没调 `cw_daemon(command="start")` 的情况下直接调 `cw_act`（句柄表依赖运行中的守护进程内存）。
-2. **打开置顶思维悬浮窗（必须执行）**：
-   - `cw_overlay(command="open")`（CLI：`& $CW overlay open`）
-   - 作用：游戏窗口永远在最上方，玩家看不到主对话窗；悬浮窗置顶显示你的思考与下一步打算，**不抢焦点、对截屏隐身**，`Ctrl+Shift+T` 切换穿透。
+2. **确认置顶思维悬浮窗（随游戏自动显隐与退出）**：
+   - 守护进程已默认开启随游戏悬浮窗，DSH 中你的文本回复与思考也会**自动镜像**到悬浮窗上（游戏在前台时显示、切后台/最小化自动隐身、关闭游戏或停服自动退出）；如需手动重开可调 `cw_overlay(command="open")`。
 3. **核验窗口与前台焦点**：
-   - 调 `cw_status()`（CLI：`& $CW status`），检查：
+   - 调 `cw_status(lite=true)`（CLI：`& $CW status --lite`），检查：
      - `window.found == true`（若为 `false` 提示用户先启动游戏）
      - 实机模式下 `admin == true`（若为 `false` 调 `cw_daemon(command="start", elevated=true)`）
-     - 若 `window.foreground == false`，**必须先调 `cw_act(action="focus")`**（CLI：`& $CW act focus`）将游戏切到前台，否则所有键鼠点击会被安全拦截（`reason: "window_not_foreground"`）。
+     - 若 `window.foreground == false`，**必须先调 `cw_act(action="focus")`**（CLI：`& $CW act focus`）将游戏切到前台，否则所有键鼠点击会被明确拦截（`ok: false, reason: "window_not_foreground"`）。
 4. **首次感知（一切句柄操作的前置条件）**：
-   - `cw_observe(with_hints=true, compact=true)`（CLI：`& $CW observe --with-hints --compact`；`compact` 省略冗余像素坐标可省 ~40% Token，所有语义句柄照常生效）
-   - **硬铁律**：每次界面变化（买牌、刷新、弹窗切换、布阵）后旧句柄坐标都会失效，执行动作时请带 `observe_after=true`（可加 `observe_compact=true` / `observe_with_hints=true`；注意：`dry_run=true` 时不会刷新观测）或再次调 `cw_observe()`。
+   - `cw_observe(with_hints=true)`（默认 `compact=true`；CLI：`& $CW observe --with-hints`）
+   - **硬铁律**：每次界面变化后旧句柄坐标都会失效，执行动作时请带 `observe_after=true`（默认紧凑快照，且返回后直接复用，勿紧接着再调 `cw_observe()`）。
 
 ---
 
@@ -92,8 +95,8 @@ description: >-
 | **`boss_preview` / `settlement`** (`hud.is_modal == true`) | Boss 预告或对局结算 | 有 `buttons.confirm` 则调 `confirm`；否则调 `click` 点击空白继续处 `{"x": 0.5, "y": 0.85, "normalized": true}`，再 `cw_observe()` |
 | **`lobby`** | 货币战争大厅 | 读 `ocr_summary` 与 `buttons`，点开始/继续（`confirm` / `battle` / `click`），进入新对局时调一次 `cw_act(action="reset_match")` 清空旧台账 |
 | **`shop_decision`** 或 **`combat` 且 `hud.in_action == false`** | **回合备战期**（核心运营阶段） | 按下方「第 5 节标准备战闭环」依次执行：拾矿 → 开箱 → 查知识 → 买牌/升人口/刷店 → 布阵换位 → 穿装备 → 出战 |
-| **`combat` 且 `hud.in_action == true`** | **战斗行动中** | **严禁点 `battle`**（底层会自动拦截）！若未开自动战斗可按 `key({"key": "v"})`；调用 `cw_act(action="wait", params={"seconds": 3.0})` 后再 `cw_observe()` 循环等待，直到 `in_action == false` 或弹出结算/下一回合弹窗 |
-| **`unknown`** | 过场动画或特殊界面 | **切勿盲点**！优先读 `ocr_summary` 与 `buttons`；若是加载/转场过场，先 `wait({"seconds": 1.5})` 再 `cw_observe(compact=true)`；**仅在连续多次仍未知且 JSON/OCR 无法解释时**，才临时调用 `cw_observe(save_annotated="temp")` 看图兜底（自动写入系统临时目录并覆盖复用，严禁向 `autochess/` 落盘截图） |
+| **`combat` 且 `hud.in_action == true`** | **战斗行动中** | **严禁点 `battle`**（底层会自动拦截）！若未开自动战斗可按 `key({"key": "v"})`；**优先调用 `cw_act(action="wait_until", params={"until": "ready", "timeout_s": 45, "poll_interval_s": 2.5})`** 让守护进程本地等待至战斗结束或弹窗出现（零空转 Token）；若手动轮询必须用 `wait` + `cw_observe(lite=true)` |
+| **`unknown`** | 过场动画或特殊界面 | **切勿盲点**！先读自动附带的 `diagnostics`（`brightness < 15` 为黑屏加载、`diff_mean < 1.5` 为静止、`diff_mean > 15` 为过场动画）与 `ocr_summary`/`buttons`；过场动画可直接 `cw_act(action="wait_until", params={"until": "ready", "timeout_s": 15})`；**仅在连续静止未知且 JSON/OCR 无法解释时**，才临时 `cw_observe(save_annotated="temp")` 看图兜底 |
 
 ---
 
@@ -139,12 +142,47 @@ description: >-
 | 穿戴装备 | `cw_act(action="equip", params={"bag": 0, "to": "front:0"}, observe_after=true)` | `& $CW act equip --bag 0 --to front:0 --observe-after` |
 | 开箱 / 拾矿 | `cw_act(action="click_item", params={"bench": 8})` / `pickup_mineral` `{"index": 0}` | `& $CW act click-item --bench 8` / `pickup-mineral --index 0` |
 | 出战 / 按键 | `cw_act(action="battle")` / `cw_act(action="key", params={"key": "v"})` | `& $CW act battle` / `key --key v` |
-| 等待 / 重置 | `cw_act(action="wait", params={"seconds": 3.0})` / `cw_act(action="reset_match")` | `& $CW act wait --seconds 3.0` / `reset-match` |
+| 等待 / 本地条件等待 / 重置 | `cw_act(action="wait", params={"seconds": 3.0})` / `cw_act(action="wait_until", params={"until": "ready", "timeout_s": 45})` / `reset_match` | `& $CW act wait --seconds 3.0` / `wait-until --until ready` / `reset-match` |
 | 原始坐标兜底 | `cw_act(action="click", params={"x": 0.5, "y": 0.85, "normalized": true})` / `drag` `{"x1":..,"y1":..,"x2":..,"y2":..,"normalized":true}` | `& $CW act click --x 0.5 --y 0.85 --normalized` |
 | 批量原子动作 | `cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2}], "delay_s": 0.22}, observe_after=true)` | `& $CW act batch --json '[...]' --observe-after` |
 
 ### 赛季知识查询（`cw_query` / `cw query`）
-- `cw_query(kind="summary")` / `role` (`name="阿格莱雅"`) / `bond` (`name="连击"`) / `item` (`name="武器大师"`) / `recipe` (`name="折叠小刀"`) / `guides` (`bond="连击", limit=5`)。
+- `cw_query(kind="summary")` / `role` (`name="阿格莱雅"`) / `bond` (`name="连击"`) / `item` (`name="武器大师"`) / `recipe` (`name="折叠小刀"`) / `guides` (`bond="连击", limit=5`)
+- **教练模式必查知识库**：`cw_query(kind="kb")`（S2 机制、三桶装备铁律、官方垃圾攻略避坑、VLM 里程碑读图指南）、`cw_query(kind="dossier", name="阿格莱雅")`（精选高难主 C 实战档案）、`cw_query(kind="blackbox_stats")`（跨局真实黑箱经验胜率表）。
+
+---
+
+## 9. 多模态 LLM 监考与实时指导模式（方案 B+A：不改 YOLO · 关键节点看图 + 清洗日志 + 跨局黑箱概率）
+
+当用户要求你**监控运行中的自动对局程序（`autochess`）、根据词缀/首领给出实时战略指导、或在多局后总结真实黑箱概率分布**时，按以下 4 步闭环运行（无需频繁接管每一步键鼠）：
+
+1. **先学机制与历史黑箱数据（开局 1 次）**：
+   - 调 `cw_query(kind="kb")` 学习 S2 核心铁律（**单主 C 输出装 3/3 铁律、严禁轻信高风险官方垃圾/赌狗攻略、非关联纯主 C 位面 2 前必须换下、专辅硬约束**）；
+   - 调 `cw_query(kind="blackbox_stats")` 读取已积累的真实跨局胜率与暴毙归因（按主 C / 词缀 / 首领 / 主 C×词缀）；需要查具体体系时调 `cw_query(kind="dossier", name=...)`。
+2. **增量轮询清洗日志 + 按需读取关键阶段清晰截图（零战斗噪音）**：
+   - 调 `cw_coach(command="poll", since_offset=..., since_seq=...)`（CLI：`& $CW coach poll --since-offset ... --since-seq ...`）。
+   - 返回的 `strategic_logs` 已自动剥离 `combat_running` / `unknown` / 重复帧刷屏，只保留买卡/升人口/换主羁绊/装备合成/弹窗选卡/教练事件并折叠重复计数 `(×N)`；请保存返回的 `next_offset` 与 `milestones.latest_seq` 供下次增量拉取。
+   - 当 `milestones.milestones[]` 出现新截图时，**用你的原生多模态看图能力直接读取该 JPEG 路径**（重点优先读 `boss_preview`：识别 3 个位面首领、奇遇伙伴与全部敌方词缀；其次按需读 `env_select` / `strategy_select` / `protagonist_select` / `stage_2_1` / `stage_3_1` / `low_hp_alert` / `settlement`）。如需主动补拍当前画面，可调 `cw_coach(command="capture_milestone", tag="check_board")`。
+3. **下发实时结构化战略指导（`autochess` 自动热加载生效）**：
+   - 结合 VLM 读到的首领/词缀、精选档案 `dossier` 与历史黑箱胜率，调用：
+     ```json
+     cw_coach(
+       command="guide",
+       primary_carry="阿格莱雅",
+       main_bond="连击",
+       support_bonds=["治疗", "护盾"],
+       preferred_roles=["阿格莱雅", "星期日", "风堇", "刻律德菈"],
+       forbidden_roles=["瓦尔特", "卡芙卡"],
+       priority_items=["武器大师", "风起之时", "破晓"],
+       tempo_mode="fast_8",
+       bosses_observed=["萨姆", "史瓦罗", "幻胧"],
+       affixes_observed=["敌方行动提前", "回合开始护盾"],
+       reasoning="词缀带护盾且首领为高爆发，避开慢热DoT陷阱，锁阿格莱雅单核速8补盾奶"
+     )
+     ```
+   - `autochess` 运行循环每 tick 按 `mtime` 零开销检测并热注入 `CurrencyWarPolicyEngine`（锁定唯一主 C、设置主/副羁绊、优先抓取与禁用防坑角色、节奏模式），同时自动同步到置顶悬浮窗。
+4. **结算归档反哺黑箱概率（每局结束 1 次）**：
+   - 看到 `settlement` 里程碑截图后，读出最终段位、血量、阵容与暴毙/通关原因，调用 `cw_coach(command="record_match", record={...})` 持久化到 `coach_match_memory.jsonl` 并立即重算 `coach_empirical_stats.json`，供后续所有对局直接查询！
 
 ---
 

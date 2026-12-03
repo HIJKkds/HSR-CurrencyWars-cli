@@ -78,10 +78,14 @@ def show_status():
             print(f"   └─ 数据解析告警: {e}")
 
     yolo_model = get_yolo_weights() if callable(get_yolo_weights) else (YOLO_DIR / "runs" / "my_model" / "weights" / "best.pt")
+    yolo_onnx = yolo_model.with_suffix(".onnx")
+    yolo_cpu_onnx = yolo_model.with_name(f"{yolo_model.stem}_cpu.onnx")
+    yolo_ready = yolo_model.exists() or yolo_cpu_onnx.exists() or yolo_onnx.exists()
+    yolo_display = yolo_cpu_onnx if (not yolo_model.exists() and yolo_cpu_onnx.exists()) else (yolo_onnx if (not yolo_model.exists() and yolo_onnx.exists()) else yolo_model)
     metric_gallery = get_gallery_dir() if callable(get_gallery_dir) else (YOLO_DIR / "deep_metric" / "gallery")
     ocr_models = YOLO_DIR / "rapid_ocr" / "models"
     print(f"\n[感知模型套件]:")
-    print(f"   ├─ YOLO 15分类定位权重: {'[就绪]' if yolo_model.exists() else '[未找到]'} ({yolo_model})")
+    print(f"   ├─ YOLO 15分类定位权重: {'[就绪]' if yolo_ready else '[未找到]'} ({yolo_display})")
     print(f"   ├─ Deep Metric 图库索引: {'[就绪]' if metric_gallery.exists() else '[未找到]'} ({metric_gallery})")
     print(f"   └─ RapidOCR 轻量推理库: {'[就绪]' if ocr_models.exists() else '[未找到]'} ({ocr_models})")
 
@@ -104,10 +108,35 @@ def run_web(port: int = 5000):
     app.run(host="127.0.0.1", port=port, debug=False)
 
 
+def _attach_coach_log_file() -> Path:
+    """将 CLI / 无头挂机模式下的主控日志同步写入 `logs/api_server.log`，供 DSH `cw_coach(poll)` 增量清洗读取。"""
+    import logging
+    from logging.handlers import RotatingFileHandler
+
+    log_dir = ROOT_DIR / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_file = log_dir / "api_server.log"
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+    for h in root_logger.handlers:
+        if isinstance(h, logging.FileHandler) and Path(getattr(h, "baseFilename", "")).resolve() == log_file.resolve():
+            return log_file
+    handler = RotatingFileHandler(
+        str(log_file),
+        maxBytes=10 * 1024 * 1024,
+        backupCount=3,
+        encoding="utf-8",
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+    root_logger.addHandler(handler)
+    return log_file
+
+
 def run_pipeline(dry_run: bool = True):
     """运行全自动化流水线"""
     import time
-    print(f"\n启动端到端自动化调度 (dry_run={dry_run})...")
+    log_file = _attach_coach_log_file()
+    print(f"\n启动端到端自动化调度 (dry_run={dry_run}, log={log_file})...")
     from core.state_machine.runner import CurrencyWarGameRunner
     runner = CurrencyWarGameRunner(
         dry_run=dry_run,
@@ -223,8 +252,9 @@ def main():
         import time
         from core.state_machine.runner import CurrencyWarGameRunner
         from core.infra.action import ClickMode
+        log_file = _attach_coach_log_file()
         mode = ClickMode.FAST_RESTORE if args.mode == "fast_restore" else ClickMode.PHYSICAL
-        print(f"\n🚀 启动货币战争全自动星型对局主控 (dry_run={args.dry_run}, mode={args.mode})...")
+        print(f"\n🚀 启动货币战争全自动星型对局主控 (dry_run={args.dry_run}, mode={args.mode}, log={log_file})...")
         runner = CurrencyWarGameRunner(
             dry_run=args.dry_run,
             click_mode=mode,

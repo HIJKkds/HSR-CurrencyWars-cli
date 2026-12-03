@@ -84,6 +84,7 @@ class SimDataBundle:
     modal_meta: Dict[str, Any] = field(default_factory=dict)
     hard_rules: Dict[str, Any] = field(default_factory=dict)
     community_samples: List[Dict[str, Any]] = field(default_factory=list)
+    guide_prior: Dict[str, Any] = field(default_factory=dict)
 
     # ------------------------------------------------------------------
     # 角色名解析（跨来源：BWIKI / OCR / 社区样本 / 交易记录）
@@ -129,10 +130,10 @@ class SimDataBundle:
 def _norm_sell_table(raw: Any) -> Dict[str, Dict[str, int]]:
     out: Dict[str, Dict[str, int]] = {
         "1": {"1": 1, "2": 3, "3": 9},
-        "2": {"1": 2, "2": 6, "3": 18},
-        "3": {"1": 3, "2": 9, "3": 27},
-        "4": {"1": 4, "2": 12, "3": 36},
-        "5": {"1": 5, "2": 15, "3": 45},
+        "2": {"1": 2, "2": 5, "3": 17},
+        "3": {"1": 3, "2": 8, "3": 26},
+        "4": {"1": 4, "2": 11, "3": 35},
+        "5": {"1": 5, "2": 14, "3": 44},
     }
     if not isinstance(raw, dict):
         return out
@@ -419,6 +420,9 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
 
     raw_samples = _read_json(root / "community_samples.json", {})
     community_samples = list(raw_samples.get("samples") or []) if isinstance(raw_samples, dict) else []
+    guide_prior = _read_json(root / "guide_structure_prior.json", {})
+    if not isinstance(guide_prior, dict):
+        guide_prior = {}
 
     return SimDataBundle(
         data_dir=root,
@@ -447,4 +451,5 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
         modal_meta=modal_meta,
         hard_rules=hard_rules,
         community_samples=community_samples,
+        guide_prior=guide_prior,
     )

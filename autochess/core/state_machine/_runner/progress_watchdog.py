@@ -80,9 +80,13 @@ DEFAULT_PINGPONG_ACTIONS = ('unit_row_adjust', 'unit_row_swap', 'unit_replacemen
 # 每个元组是同一语义动作的全部别名，首项为规范名。
 # ----------------------------------------------------------------------
 ACTION_ALIAS_GROUPS: Tuple[Tuple[str, ...], ...] = (
+    ('unit_deployment', 'deploy_drag', 'deploy_failed', 'front_row_fallback'),
+    ('mineral_pickup', 'mineral_picked', 'mineral_click_failed'),
+    ('shop_open', 'shop_open_failed'),
+    ('open_train_shop', 'train_shop_opened', 'train_shop_open_failed'),
     ('equip_item', 'equip_failed'),
     ('reforge_tool_use', 'use_wrench_detach', 'use_furnace_reforge'),
-    ('click_item', 'click_item_failed'),
+    ('click_item', 'bench_special_click', 'click_item_failed'),
     ('refresh_shop', 'shop_refreshed', 'shop_refresh_failed'),
     ('buy', 'shop_buy', 'shop_buy_failed', 'shop_buy_ineffective'),
     ('buy_exp', 'buy_exp_failed'),
@@ -93,7 +97,7 @@ ACTION_ALIAS_GROUPS: Tuple[Tuple[str, ...], ...] = (
     ('strategy_pick', 'strategy_selected', 'strategy_click_failed', 'strategy_confirm_failed'),
     ('env_refresh', 'env_refreshed', 'env_refresh_failed'),
     ('env_pick', 'env_selected', 'env_click_failed', 'env_confirm_failed'),
-    ('combat_started', 'combat_start', 'battle_started'),
+    ('combat_started', 'combat_start', 'battle_started', 'combat_click_failed'),
 )
 
 

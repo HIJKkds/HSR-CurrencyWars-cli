@@ -244,10 +244,19 @@ def find_confirm_selection_btn(
         if str(k).strip()
     ]
     dets = getattr(ctx, "detections", []) or []
+    exclude_kws = tuple((ui_keywords or {}).get("bg_battle_exclude_keywords") or ()) + (
+        "出战",
+        "主角选择",
+        "选择主角",
+        "返回备战界面",
+        "行动中",
+    )
     for det in dets:
         if det.get("class_name") not in ("btn_battle", "btn_confirm"):
             continue
         txt = "".join(str(extract_detection_ocr_text(det, ctx) or "").split())
+        if any(ex in txt for ex in exclude_kws if ex):
+            continue
         if any(kw in txt for kw in confirm_kws):
             return det
     return find_modal_confirm_button(ctx)

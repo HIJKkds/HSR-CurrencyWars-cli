@@ -25,8 +25,17 @@ from core.state_machine.subtasks import (
 
 logger = logging.getLogger("StateNodes.SpecialModals")
 
-_FALLBACK_BG_EXCLUDE_KWS: Tuple[str, ...] = ("出战", "主角选择", "幕间茶歇", "幕后茶歇", "行动中")
-_FALLBACK_CONFIRM_KWS: Tuple[str, ...] = ("确认选择", "确认", "确定", "选择", "领取", "认选择")
+_FALLBACK_BG_EXCLUDE_KWS: Tuple[str, ...] = (
+    "出战",
+    "主角选择",
+    "选择主角",
+    "返回备战界面",
+    "幕间茶歇",
+    "幕后茶歇",
+    "行动中",
+)
+_STRONG_MODAL_CONFIRM_KWS: Tuple[str, ...] = ("确认选择", "选择禁用", "确认", "确定", "领取", "认选择")
+_FALLBACK_CONFIRM_KWS: Tuple[str, ...] = ("确认选择", "选择禁用", "确认", "确定", "选择", "领取", "认选择")
 
 
 def get_special_modal_ui_keywords() -> Dict[str, Any]:
@@ -204,19 +213,77 @@ def det_center(det: Dict[str, Any]) -> Tuple[int, int]:
     return (0, 0)
 
 
+def _find_modal_confirm_in_ocr_tokens(
+    ctx: PerceptionContext,
+    exclude_kws: Sequence[str],
+    strong_kws: Sequence[str],
+) -> Optional[Dict[str, Any]]:
+    """当 YOLO 漏检特殊多选弹窗的「确认选择」白框（例如与「选择主角」并存时仅框出了「选择主角」），
+    从整帧 OCR token 中直接定位精确的弹窗确认按钮坐标。
+    """
+    tokens = list(getattr(ctx, "ocr_tokens", None) or ())
+    if not tokens:
+        tokens = list(getattr(ctx, "ocr_results", None) or ())
+    if not tokens:
+        return None
+
+    matched: List[Tuple[int, Dict[str, Any]]] = []
+    for tok in tokens:
+        if not isinstance(tok, dict):
+            continue
+        raw = str(tok.get("text") or tok.get("raw_text") or "")
+        txt = "".join(raw.split())
+        if not txt or len(txt) > 8:
+            continue
+        if any(kw in txt for kw in exclude_kws if kw):
+            continue
+        hit_idx = next((idx for idx, kw in enumerate(strong_kws) if kw and kw in txt), -1)
+        if hit_idx < 0:
+            continue
+        cx, cy = det_center(tok)
+        if cx <= 0 and cy <= 0:
+            continue
+        box = tok.get("box")
+        if not (isinstance(box, (list, tuple)) and len(box) >= 4):
+            box = [cx - 40, cy - 18, cx + 40, cy + 18]
+        matched.append(
+            (
+                hit_idx,
+                {
+                    "class_name": "btn_confirm",
+                    "box": list(box[:4]),
+                    "center": (cx, cy),
+                    "ocr_text": txt,
+                },
+            )
+        )
+    if not matched:
+        return None
+    matched.sort(key=lambda item: item[0])
+    return matched[0][1]
+
+
 def find_modal_confirm_button(ctx: PerceptionContext) -> Optional[Dict[str, Any]]:
     """定位特殊多选弹窗的确认按钮：
-    从当前帧所有 btn_battle/btn_confirm 中，排除背景按钮关键词；
-    关键词优先从 data/ui_keywords.yaml 读取。
+    1. 从当前帧所有 btn_battle/btn_confirm 中，严格排除「出战/选择主角/主角选择/行动中」等背景入口按钮；
+    2. 按强确认词（「确认选择/选择禁用/确认/确定/领取/认选择」）严格优先于泛词「选择」的顺序择优；
+    3. 若 YOLO 仅检出背景按钮而漏检弹窗确认键，自动回退整帧 OCR token 定位「确认选择」。
     """
     dets = getattr(ctx, "detections", []) or []
     battle_btns = [d for d in dets if d.get("class_name") in ("btn_battle", "btn_confirm")]
-    if not battle_btns:
-        return None
 
     ui_kw = get_special_modal_ui_keywords()
-    exclude_kws = tuple(ui_kw.get("bg_battle_exclude_keywords") or _FALLBACK_BG_EXCLUDE_KWS)
+    yaml_exclude = tuple(ui_kw.get("bg_battle_exclude_keywords") or ())
+    exclude_kws = tuple(dict.fromkeys((*yaml_exclude, *_FALLBACK_BG_EXCLUDE_KWS)))
     confirm_kws = tuple(ui_kw.get("modal_confirm_keywords") or _FALLBACK_CONFIRM_KWS)
+    strong_kws = tuple(
+        dict.fromkeys(
+            (
+                *(kw for kw in confirm_kws if kw and kw != "选择"),
+                *_STRONG_MODAL_CONFIRM_KWS,
+            )
+        )
+    )
 
     non_bg_btns: List[Tuple[Dict[str, Any], str]] = []
     no_ocr_btns: List[Dict[str, Any]] = []
@@ -230,10 +297,25 @@ def find_modal_confirm_button(ctx: PerceptionContext) -> Optional[Dict[str, Any]
             no_ocr_btns.append(btn)
 
     if non_bg_btns:
-        for btn, txt in non_bg_btns:
-            if any(kw in txt for kw in confirm_kws if kw):
-                return btn
+        # 优先按强确认词顺序匹配（「确认选择」绝不被靠前的泛「选择」按钮截胡）
+        for kw in strong_kws:
+            for btn, txt in non_bg_btns:
+                if kw and kw in txt:
+                    return btn
+        # 若有整帧 OCR 明确命中强确认词（例如 YOLO 漏框确认键但框到了别的非背景按钮），优先用 OCR 确认键
+        tok_btn = _find_modal_confirm_in_ocr_tokens(ctx, exclude_kws, strong_kws)
+        if tok_btn is not None:
+            return tok_btn
+        for kw in confirm_kws:
+            for btn, txt in non_bg_btns:
+                if kw and kw in txt:
+                    return btn
         return non_bg_btns[0][0]
+
+    # 没有任何非背景 OCR 按钮时：优先从整帧 OCR token 精确找「确认选择」（处理与「选择主角」并存且漏框）
+    tok_btn = _find_modal_confirm_in_ocr_tokens(ctx, exclude_kws, strong_kws)
+    if tok_btn is not None:
+        return tok_btn
 
     if len(battle_btns) >= 2 and no_ocr_btns:
         rightmost = max(battle_btns, key=lambda b: (det_center(b)[0], det_center(b)[1]))

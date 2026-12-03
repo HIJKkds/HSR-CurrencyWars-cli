@@ -10,6 +10,12 @@ export interface NativeHttpResponse {
   body: string;
 }
 
+export interface AutoElevateStatus {
+  is_admin: boolean;
+  task_registered: boolean;
+  auto_elevate_enabled: boolean;
+}
+
 export function isTauriEnv(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -41,6 +47,20 @@ export async function relaunchAsAdmin(): Promise<void> {
   }
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("relaunch_as_admin");
+}
+
+export async function getAutoElevateStatus(): Promise<AutoElevateStatus | null> {
+  if (!isTauriEnv()) return null;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<AutoElevateStatus>("get_auto_elevate_status");
+}
+
+export async function setAutoElevateEnabled(enabled: boolean): Promise<AutoElevateStatus> {
+  if (!isTauriEnv()) {
+    throw new Error("仅桌面端环境支持自动管理员授权配置");
+  }
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<AutoElevateStatus>("set_auto_elevate_enabled", { enabled });
 }
 
 export async function closeOrHideWindow(_minimizeToTray?: boolean): Promise<void> {

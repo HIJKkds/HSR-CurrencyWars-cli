@@ -66,6 +66,11 @@ class CurrencyWarPolicyEngine:
         self.client_override_bonds: Set[str] = set()
         self.client_override_strategies: Set[str] = set()
         self.client_override_environments: Set[str] = set()
+        self.coach_preferred_roles: Set[str] = set()
+        self.coach_forbidden_roles: Set[str] = set()
+        self.coach_priority_items: List[str] = []
+        self.coach_avoid_items: List[str] = []
+        self.coach_guidance_meta: Dict[str, Any] = {}
 
         self._alias_map: Dict[str, str] = {}
         self._char_base_scores: Dict[str, float] = {}
@@ -186,6 +191,11 @@ class CurrencyWarPolicyEngine:
         self.lineup_commitment.reset()
         self.active_match_rules = None
         self.special_overrides = None
+        self.coach_preferred_roles.clear()
+        self.coach_forbidden_roles.clear()
+        self.coach_priority_items = []
+        self.coach_avoid_items = []
+        self.coach_guidance_meta = {}
         if hasattr(self.reforge_engine, "set_rule_overrides"):
             self.reforge_engine.set_rule_overrides()
         self.equip_transfer_ledger.clear("new_match")
@@ -378,25 +388,29 @@ class CurrencyWarPolicyEngine:
         return 1.0
 
     def _is_role_forbidden_override(self, raw_name: str, std_name: Optional[str] = None) -> bool:
+        s_raw = str(raw_name or "").strip()
+        s_std = std_name if std_name is not None else (self.resolve_role_name(s_raw) or s_raw)
+        if self.coach_forbidden_roles and ((s_raw in self.coach_forbidden_roles) or (bool(s_std) and s_std in self.coach_forbidden_roles)):
+            return True
         ov = self.special_overrides
         if ov is None:
             return False
         forb = getattr(ov, "forbidden_roles", None) or ()
         if not forb:
             return False
-        s_raw = str(raw_name or "").strip()
-        s_std = std_name if std_name is not None else (self.resolve_role_name(s_raw) or s_raw)
         return (s_raw in forb) or (bool(s_std) and s_std in forb)
 
     def _is_role_preferred_override(self, raw_name: str, std_name: Optional[str] = None) -> bool:
+        s_raw = str(raw_name or "").strip()
+        s_std = std_name if std_name is not None else (self.resolve_role_name(s_raw) or s_raw)
+        if self.coach_preferred_roles and ((s_raw in self.coach_preferred_roles) or (bool(s_std) and s_std in self.coach_preferred_roles)):
+            return True
         ov = self.special_overrides
         if ov is None:
             return False
         pref = getattr(ov, "preferred_roles", None) or ()
         if not pref:
             return False
-        s_raw = str(raw_name or "").strip()
-        s_std = std_name if std_name is not None else (self.resolve_role_name(s_raw) or s_raw)
         return (s_raw in pref) or (bool(s_std) and s_std in pref)
 
     def get_effective_bond_weight(self, bond_name: str) -> float:

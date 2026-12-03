@@ -456,9 +456,9 @@ class CombatStateNode(BaseStateNode):
                         action_type="combat_click_failed",
                         message="未检测到出战确认按钮或点击失败，暂不推进回合",
                     )
-                # 首领整备阶段点击 OCR 为「主角选择」的 btn_battle 仅进入主角光环选择，绝不提前推进回合
+                # 首领整备阶段点击 OCR 为「主角选择/选择主角」的 btn_battle 仅进入主角光环选择，绝不提前推进回合
                 combat_kw = get_data_repository().get_ui_keywords("combat")
-                protag_kws = combat_kw.get("protagonist_entry_keywords") or ("主角选择",)
+                protag_kws = combat_kw.get("protagonist_entry_keywords") or ("主角选择", "选择主角")
                 if any(kw and kw in btn_ocr_txt for kw in protag_kws):
                     return ActionResult(
                         success=True,

@@ -24,13 +24,15 @@ A:\StarRailAutoChess\
 
 ```powershell
 $CW = "A:\StarRailAutoChess\cli_plugin\cw.cmd"
-& $CW daemon start --overlay                  # 实机模式自动弹 UAC 提权 + 打开思维悬浮窗
+& $CW daemon start                            # 实机模式自动弹 UAC 提权 + 随游戏自动维护置顶思维悬浮窗
 & $CW daemon restart --dry-run                # 优雅重启守护进程并切换模式
-& $CW status                                  # 检查窗口/前台/管理员状态
-& $CW observe --with-hints --compact          # 紧凑 JSON（省 ~40% Token）+ 语义句柄 + 利息/对子/可合配方提示
+& $CW status --lite                           # 极简检查窗口/前台/管理员状态（~110 字符）
+& $CW observe --with-hints                    # 默认紧凑 JSON（省略 box/center，省 ~29% Token）+ 利息/对子/可合配方提示
+& $CW observe --lite                          # 超轻量轮询包（≤260 字符，帧未变自动返回 unchanged:true）
+& $CW act wait-until --until ready            # 本地低频等待战斗/过场结束（1 次调用替代 60 轮空转）
 & $CW act buy --index 0 --observe-after       # 全局与动作参数前后置均兼容，报错也严格输出 UTF-8 JSON
-& $CW query role 阿格莱雅                      # 查询 S2 赛季 SSOT 知识库（留空可列出全部角色/羁绊）
-& $CW daemon stop                             # 优雅关闭守护进程、等待端口释放并清理临时截图
+& $CW query item 折叠小刀                      # 基础散件自动内联可合成成装 builds_into 与效果说明
+& $CW daemon stop                             # 优雅关闭守护进程、自动关闭悬浮窗并清理临时截图
 ```
 
 ## 安装 / 同步到 DSH

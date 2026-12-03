@@ -99,8 +99,8 @@ class TestPolicyShop(LedgerCase):
         ledger.current_pop = 3
         ledger.max_capacity = 3
         ledger.round_shop_opened = False
-        ledger.update_field_slot(0, role_name="三月七", is_occupied=True, center=(400, 420), row="前排")
-        ledger.update_field_slot(1, role_name="瓦尔特", is_occupied=True, center=(550, 420), row="前排")
+        ledger.update_field_slot(0, role_name="瓦尔特", is_occupied=True, center=(400, 420), row="前排")
+        ledger.update_field_slot(1, role_name="三月七", is_occupied=True, center=(550, 420), row="前排")
         ledger.update_field_slot(2, role_name="黑天鹅", is_occupied=True, center=(500, 620), row="后排")
 
         combat_ctx = PerceptionContext(

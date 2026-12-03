@@ -39,10 +39,17 @@ from core.state_machine.nodes.modals.dreamweave import (
 from core.state_machine.nodes.modals.equipment_choice import EquipmentChoiceHandler
 from core.state_machine.nodes.modals.galaxy_ranger import GalaxyRangerHandler
 from core.state_machine.nodes.modals.train_shop import (
+    SHOP_SURFACE_REGULAR,
+    SHOP_SURFACE_TRAIN,
+    SHOP_SURFACE_UNKNOWN,
     TrainShopHandler,
+    classify_shop_surface,
+    close_train_shop_popup,
     extract_dynamic_price_from_ocr,
+    find_train_shop_close_button,
     is_train_shop_bond_active,
     read_trailblaze_power,
+    reset_train_shop_close_streak,
 )
 from core.state_machine.nodes.modals.unknown_modal import (
     ForceExitHandler,
@@ -75,6 +82,13 @@ __all__ = [
     "ForceExitHandler",
     "IgnoredPanelHandler",
     "TrainShopHandler",
+    "SHOP_SURFACE_REGULAR",
+    "SHOP_SURFACE_TRAIN",
+    "SHOP_SURFACE_UNKNOWN",
+    "classify_shop_surface",
+    "close_train_shop_popup",
+    "find_train_shop_close_button",
+    "reset_train_shop_close_streak",
     "DanhengBondSelectHandler",
     "ChimeraGardenHandler",
     "DreamweaveHandler",

@@ -2,6 +2,7 @@
   "schema_version": "1.1",
   "description": "幕间茶歇（幕后茶歇）选项权重配置：除返回类按钮外，优先选择任意奇遇伙伴事件或茶歇增益选项，低血时优先回复生命值",
   "confirm_x_ratio": 0.85,
+  "confirm_anchor_ratios": [[0.845, 0.905], [0.5, 0.955]],
   "zero_btn_fallback_frames": 3,
   "return_base_weight": 10.0,
   "default_option_weight": 55.0,

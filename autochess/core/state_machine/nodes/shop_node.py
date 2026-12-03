@@ -23,6 +23,12 @@ from core.state_machine.nodes.modal_guard import (
     handle_low_similarity_modal_cards,
     try_dispatch_known_special_modal,
 )
+from core.state_machine.nodes.modals.train_shop import (
+    SHOP_SURFACE_TRAIN,
+    SHOP_SURFACE_UNKNOWN,
+    classify_shop_surface,
+    close_train_shop_popup,
+)
 from core.state_machine._runner.progress_watchdog import (
     extract_suppressed_actions,
     is_action_suppressed,
@@ -522,7 +528,10 @@ class DecisionMakeNode(BaseStateNode):
             self._shop_close_wait_count = 0
 
         dets = getattr(ctx, "detections", []) or []
-        if any(isinstance(d, dict) and d.get("class_name") == "slot_special_shop" for d in dets):
+        has_special_shop_slot = any(
+            isinstance(d, dict) and d.get("class_name") == "slot_special_shop" for d in dets
+        )
+        if has_special_shop_slot:
             known_res = try_dispatch_known_special_modal(self, ctx, executor)
             if known_res is not None:
                 return known_res
@@ -578,6 +587,43 @@ class DecisionMakeNode(BaseStateNode):
                 success=True,
                 action_type="modal_confirmed",
                 message=f"点击弹窗确认按钮【{btn_txt}】",
+            )
+
+        # 列车商店 / 常规商店严格分流（Bug 2）：列车商店弹窗（含背景漏检 btn_refresh 的情形）
+        # 一律走弹窗专用关闭路径，绝不沿用真实商店的右下角 num_gold「收起」，
+        # 也不再执行常规商店的买卡/刷新/买经验预算流（避免点穿弹窗背后的按钮）。
+        shop_surface = SHOP_SURFACE_UNKNOWN
+        try:
+            shop_surface = classify_shop_surface(
+                ctx,
+                extra=getattr(ctx, "extra_info", None),
+                shop_cards=shop_cards,
+                board_ledger=self.board_ledger,
+                policy_engine=self.policy_engine,
+            )
+        except Exception:
+            shop_surface = SHOP_SURFACE_UNKNOWN
+
+        if shop_surface == SHOP_SURFACE_TRAIN:
+            if not has_special_shop_slot:
+                # 弹窗遮挡了左上角开拓力徽章时，用标题/卡面特征补一次已知弹窗插件调度
+                known_res = try_dispatch_known_special_modal(self, ctx, executor)
+                if known_res is not None:
+                    return known_res
+            ok_close, strategy = close_train_shop_popup(
+                executor,
+                ctx,
+                node=self,
+                board_ledger=self.board_ledger,
+                reason="列车商店无法继续购买/买完退出",
+            )
+            self._shop_close_wait_count = 0
+            if self.board_ledger and hasattr(self.board_ledger, "mark_shop_visited"):
+                self.board_ledger.mark_shop_visited(live_stage_now)
+            return ActionResult(
+                success=ok_close,
+                action_type="shop_close",
+                message=f"列车商店专用关闭[{strategy}]退出（绝不误点 num_gold 收起）",
             )
 
         if (shop_cards or refresh_btn is not None or exp_btn is not None) and self.policy_engine:

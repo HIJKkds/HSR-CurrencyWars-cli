@@ -181,3 +181,87 @@ def get_preview_image(request: Request):
             "X-Preview-Timestamp": str(ts),
         },
     )
+
+
+@router.get("/coach-guidance")
+def get_coach_guidance():
+    """读取当前持久化生效中的 LLM 教练战略指令。"""
+    from core.agent_bridge.coach_monitor import read_coach_guidance
+
+    return {"ok": True, "guidance": read_coach_guidance()}
+
+
+@router.post("/coach-guidance")
+async def set_coach_guidance(request: Request):
+    """写入 LLM 教练战略指令，并在引擎运行中时立即热注入 PolicyEngine。"""
+    from core.agent_bridge.coach_monitor import (
+        apply_coach_guidance_to_policy,
+        write_coach_guidance,
+    )
+
+    body = await request.json()
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail={"code": "INVALID_BODY", "message": "需要 JSON 对象"})
+    saved = write_coach_guidance(body)
+    applied = {"applied": False}
+    try:
+        ctx = request.app.state.ctx
+        runner = getattr(ctx.engine_service, "_runner", None)
+        pe = getattr(runner, "policy_engine", None) if runner is not None else None
+        if pe is not None:
+            applied = apply_coach_guidance_to_policy(pe, saved.get("guidance"))
+    except Exception:
+        pass
+    return {**saved, "live_applied": applied}
+
+
+@router.delete("/coach-guidance")
+def delete_coach_guidance(request: Request):
+    """清除当前 LLM 教练战略指令。"""
+    from core.agent_bridge.coach_monitor import (
+        apply_coach_guidance_to_policy,
+        clear_coach_guidance,
+    )
+
+    res = clear_coach_guidance()
+    try:
+        ctx = request.app.state.ctx
+        runner = getattr(ctx.engine_service, "_runner", None)
+        pe = getattr(runner, "policy_engine", None) if runner is not None else None
+        if pe is not None:
+            apply_coach_guidance_to_policy(pe, {"active": False})
+    except Exception:
+        pass
+    return res
+
+
+@router.get("/coach-monitor")
+def get_coach_monitor(
+    since_offset: int = 0,
+    since_seq: int = 0,
+    log_limit: int = 60,
+    match_id: str = "",
+):
+    """返回多模态 LLM 监考所需的一站式清洗日志、关键阶段截图索引、当前指导与跨局黑箱统计摘要。"""
+    from core.agent_bridge.coach_monitor import (
+        compute_blackbox_empirical_stats,
+        list_recent_milestones,
+        read_clean_strategic_logs,
+        read_coach_guidance,
+    )
+
+    milestones = list_recent_milestones(match_id=match_id, since_seq=since_seq)
+    logs = read_clean_strategic_logs(since_offset=since_offset, limit=log_limit)
+    stats = compute_blackbox_empirical_stats()
+    return {
+        "ok": True,
+        "match_id": milestones.get("match_id", ""),
+        "active_guidance": read_coach_guidance(),
+        "milestones": milestones,
+        "strategic_logs": logs,
+        "blackbox_overview": {
+            "total_matches": stats.get("total_matches", 0),
+            "overall": stats.get("overall", {}),
+            "top_failure_causes": stats.get("top_failure_causes", {}),
+        },
+    }

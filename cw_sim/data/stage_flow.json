@@ -10,8 +10,7 @@
       "node_type": "combat",
       "node_kind": "normal",
       "triggers_modal": [
-        "env_select",
-        "chimera_garden"
+        "env_select"
       ],
       "expected_drops": {
         "equip_piece": [
@@ -61,6 +60,7 @@
       "node_type": "supply",
       "node_kind": "reward",
       "triggers_modal": [
+        "supply",
         "strategy_select"
       ],
       "expected_drops": {
@@ -110,7 +110,9 @@
       "round_in_plane": 5,
       "node_type": "encounter",
       "node_kind": "encounter",
-      "triggers_modal": [],
+      "triggers_modal": [
+        "encounter"
+      ],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -159,6 +161,7 @@
       "node_type": "supply",
       "node_kind": "reward",
       "triggers_modal": [
+        "supply",
         "tea_break"
       ],
       "expected_drops": {
@@ -235,7 +238,6 @@
       "node_type": "combat",
       "node_kind": "normal",
       "triggers_modal": [
-        "env_select",
         "protagonist_halo"
       ],
       "expected_drops": {
@@ -286,6 +288,7 @@
       "node_type": "supply",
       "node_kind": "reward",
       "triggers_modal": [
+        "supply",
         "strategy_select"
       ],
       "expected_drops": {
@@ -311,7 +314,9 @@
       "round_in_plane": 4,
       "node_type": "encounter",
       "node_kind": "encounter",
-      "triggers_modal": [],
+      "triggers_modal": [
+        "encounter"
+      ],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -360,6 +365,7 @@
       "node_type": "supply",
       "node_kind": "reward",
       "triggers_modal": [
+        "supply",
         "tea_break"
       ],
       "expected_drops": {
@@ -411,9 +417,7 @@
       "round_in_plane": 1,
       "node_type": "combat",
       "node_kind": "normal",
-      "triggers_modal": [
-        "env_select"
-      ],
+      "triggers_modal": [],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -461,7 +465,9 @@
       "round_in_plane": 3,
       "node_type": "encounter",
       "node_kind": "encounter",
-      "triggers_modal": [],
+      "triggers_modal": [
+        "encounter"
+      ],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -486,6 +492,7 @@
       "node_type": "supply",
       "node_kind": "reward",
       "triggers_modal": [
+        "supply",
         "strategy_select"
       ],
       "expected_drops": {
@@ -536,6 +543,7 @@
       "node_type": "supply",
       "node_kind": "reward",
       "triggers_modal": [
+        "supply",
         "tea_break",
         "protagonist_halo"
       ],

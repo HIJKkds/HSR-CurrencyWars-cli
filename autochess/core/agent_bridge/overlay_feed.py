@@ -107,6 +107,32 @@ class OverlayFeedStore:
 
         now = time.time()
         with self._lock:
+            # 折叠连续重复的纯等待心跳（如 60 次「等待 2.00s」），防止把 Agent 真实思考与输出挤出悬浮窗
+            is_pure_wait = (
+                resolved_kind == "action"
+                and not (t_txt or p_txt or o_txt)
+                and a_txt.startswith("等待 ")
+            )
+            if is_pure_wait and self._entries:
+                prev = self._entries[-1]
+                if (
+                    prev.get("kind") == "action"
+                    and not (prev.get("thinking") or prev.get("next_plan") or prev.get("output"))
+                    and str(prev.get("action") or "").startswith("等待 ")
+                ):
+                    cnt = int(prev.get("repeat_count") or 1) + 1
+                    base_act = str(prev.get("_base_action") or prev.get("action") or a_txt)
+                    self._seq += 1
+                    self._updated_at = now
+                    prev["seq"] = self._seq
+                    prev["ts"] = round(now, 3)
+                    prev["time_str"] = datetime.fromtimestamp(now).strftime("%H:%M:%S")
+                    prev["repeat_count"] = cnt
+                    prev["_base_action"] = base_act
+                    prev["action"] = f"{base_act} ×{cnt}"
+                    self._persist_locked()
+                    return {"ok": True, "seq": self._seq, "collapsed": True, "entry": dict(prev)}
+
             self._seq += 1
             self._updated_at = now
             entry: Dict[str, Any] = {

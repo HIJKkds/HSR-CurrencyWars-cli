@@ -1,4 +1,5 @@
 mod backend;
+mod elevation;
 mod single_instance;
 mod win_tracker;
 
@@ -44,6 +45,7 @@ fn exit_app(app: AppHandle) {
 
 #[tauri::command]
 fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+    let _ = elevation::set_auto_elevate_disabled(false);
     // 1. 先停掉当前普通权限后端并释放单实例锁，确保新拉起的管理员实例能独占端口并拉起管理员级后端
     if let Some(sup) = app.try_state::<BackendSupervisor>() {
         sup.shutdown(false);
@@ -72,6 +74,66 @@ fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
             Err(msg)
         }
     }
+}
+
+#[tauri::command]
+async fn get_auto_elevate_status() -> elevation::AutoElevateStatus {
+    tauri::async_runtime::spawn_blocking(elevation::get_status)
+        .await
+        .unwrap_or(elevation::AutoElevateStatus {
+            is_admin: elevation::is_process_elevated(),
+            task_registered: false,
+            auto_elevate_enabled: false,
+        })
+}
+
+#[tauri::command]
+async fn set_auto_elevate_enabled(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<elevation::AutoElevateStatus, String> {
+    if enabled {
+        elevation::set_auto_elevate_disabled(false)?;
+        if elevation::is_process_elevated() {
+            tauri::async_runtime::spawn_blocking(elevation::register_auto_elevate_task_sync)
+                .await
+                .map_err(|e| format!("注册任务调度异常: {}", e))??;
+            return Ok(
+                tauri::async_runtime::spawn_blocking(elevation::get_status)
+                    .await
+                    .unwrap_or(elevation::AutoElevateStatus {
+                        is_admin: true,
+                        task_registered: true,
+                        auto_elevate_enabled: true,
+                    }),
+            );
+        }
+        relaunch_as_admin(app)?;
+        return Ok(elevation::get_status());
+    }
+
+    if elevation::is_process_elevated() {
+        tauri::async_runtime::spawn_blocking(elevation::unregister_auto_elevate_task_sync)
+            .await
+            .map_err(|e| format!("卸载任务调度异常: {}", e))??;
+    } else {
+        elevation::set_auto_elevate_disabled(true)?;
+        if elevation::get_status().task_registered {
+            let _ = single_instance::relaunch_current_exe_as_admin_with_args(Some(
+                elevation::ARG_UNINSTALL_AUTO_ELEVATE,
+            ));
+        }
+    }
+
+    Ok(
+        tauri::async_runtime::spawn_blocking(elevation::get_status)
+            .await
+            .unwrap_or(elevation::AutoElevateStatus {
+                is_admin: elevation::is_process_elevated(),
+                task_registered: false,
+                auto_elevate_enabled: false,
+            }),
+    )
 }
 
 #[tauri::command]
@@ -186,6 +248,14 @@ pub fn run() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(18765);
 
+    // 0. 首次启动 UAC 授权 + 后续免弹窗自动管理员拉起（先检查已有实例，防止多余提权）
+    if matches!(
+        elevation::handle_startup_elevation(port),
+        elevation::StartupElevationOutcome::ExitParent
+    ) {
+        return;
+    }
+
     // 1. 严格单实例保护：若已有实例运行，自动唤起旧窗口并立即退出，杜绝重复打开
     let instance_guard = match single_instance::acquire_or_focus_existing(port) {
         Some(g) => g,
@@ -208,6 +278,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             exit_app,
             relaunch_as_admin,
+            get_auto_elevate_status,
+            set_auto_elevate_enabled,
             set_hud_visible,
             toggle_hud_window,
             sync_hud_geometry,

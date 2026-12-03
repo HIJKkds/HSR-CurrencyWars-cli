@@ -81,13 +81,15 @@ class SimRealismConfig:
 
     name: str = "ideal"
     auto_affix_count: int = 0
-    action_budget_per_round: float = 0.0  # 0 表示不限制；支持小数（如 8.6 表示每回合 8 步 + 60% 概率多 1 步，消除整步阶跃悬崖）
+    action_budget_per_round: float = 0.0  # 0 表示不限制；支持小数（如 16.0）
     shop_ocr_miss_prob: float = 0.0
     drag_fail_prob: float = 0.0
     modal_ocr_noise_prob: float = 0.0
     mineral_miss_prob: float = 0.0
     equip_misplace_prob: float = 0.0
     auto_battle_efficiency: float = 1.0
+    # 软性自动战斗缺陷惩罚：提高敌人等效血量 +50%~+100%（1.50~2.00），替代旧版双轴平方塌陷
+    enemy_ehp_soft_mult: float = 1.0
 
 
 REALISM_PRESETS: Dict[str, SimRealismConfig] = {
@@ -101,28 +103,31 @@ REALISM_PRESETS: Dict[str, SimRealismConfig] = {
         mineral_miss_prob=0.0,
         equip_misplace_prob=0.0,
         auto_battle_efficiency=1.0,
+        enemy_ehp_soft_mult=1.0,
     ),
     "realistic": SimRealismConfig(
         name="realistic",
         auto_affix_count=4,
-        action_budget_per_round=10.5,
-        shop_ocr_miss_prob=0.07,
-        drag_fail_prob=0.07,
-        modal_ocr_noise_prob=0.11,
-        mineral_miss_prob=0.07,
-        equip_misplace_prob=0.09,
-        auto_battle_efficiency=0.84,
+        action_budget_per_round=18.0,
+        shop_ocr_miss_prob=0.03,
+        drag_fail_prob=0.03,
+        modal_ocr_noise_prob=0.05,
+        mineral_miss_prob=0.03,
+        equip_misplace_prob=0.04,
+        auto_battle_efficiency=1.0,
+        enemy_ehp_soft_mult=1.65,
     ),
     "harsh": SimRealismConfig(
         name="harsh",
         auto_affix_count=4,
-        action_budget_per_round=7.0,
-        shop_ocr_miss_prob=0.14,
-        drag_fail_prob=0.14,
-        modal_ocr_noise_prob=0.22,
-        mineral_miss_prob=0.14,
-        equip_misplace_prob=0.18,
-        auto_battle_efficiency=0.74,
+        action_budget_per_round=15.0,
+        shop_ocr_miss_prob=0.04,
+        drag_fail_prob=0.04,
+        modal_ocr_noise_prob=0.07,
+        mineral_miss_prob=0.04,
+        equip_misplace_prob=0.05,
+        auto_battle_efficiency=1.0,
+        enemy_ehp_soft_mult=1.90,
     ),
 }
 
@@ -158,11 +163,15 @@ class SimActiveModifiers:
     team_ehp_mult: float = 1.0
     team_power_mult: float = 1.0
     enemy_hp_mult: float = 1.0
+    enemy_ehp_soft_mult: float = 1.0  # 软性自动战斗缺陷惩罚（敌人等效血量 +50%~+100%）
     enemy_atk_mult: float = 1.0
     enemy_speed_pct: float = 0.0
     plane_enemy_mults: Dict[int, float] = field(default_factory=dict)
     boss_enemy_mult: float = 1.0
-    countdown_delta_pct: float = 0.0  # 词缀如 决战在即/战个痛快 对倒计时行动值窗口的修正
+    non_boss_enemy_mult: float = 1.0
+    countdown_delta_pct: float = 0.0  # 词缀如 决战在即/时间刺客 对倒计时行动值窗口的修正
+    combat_countdown_delta_pct: float = 0.0  # 仅普通/精英战斗倒计时修正（如 战个痛快 -15%）
+    boss_countdown_delta_pct: float = 0.0    # 仅首领战倒计时修正（如 战个痛快 +10%）
     hp_loss_mult: float = 1.0
     selected_env: Optional[str] = None
     selected_strategies: List[str] = field(default_factory=list)

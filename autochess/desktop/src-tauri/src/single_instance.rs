@@ -12,7 +12,10 @@ mod imp {
     type Bool = i32;
     type Dword = u32;
 
+    const ERROR_ACCESS_DENIED: Dword = 5;
     const ERROR_ALREADY_EXISTS: Dword = 183;
+    const SYNCHRONIZE: Dword = 0x0010_0000;
+    const MUTEX_NAME: &str = "Local\\CurrencyWarDesktop_SingleInstance_v1";
     const SW_SHOW: i32 = 5;
     const SW_RESTORE: i32 = 9;
     const SW_SHOWNORMAL: i32 = 1;
@@ -22,6 +25,11 @@ mod imp {
         fn CreateMutexW(
             lp_mutex_attributes: *mut c_void,
             b_initial_owner: Bool,
+            lp_name: *const u16,
+        ) -> Handle;
+        fn OpenMutexW(
+            dw_desired_access: Dword,
+            b_inherit_handle: Bool,
             lp_name: *const u16,
         ) -> Handle;
         fn GetLastError() -> Dword;
@@ -77,7 +85,7 @@ mod imp {
                 if *guard != 0 {
                     return true;
                 }
-                let mutex_name = to_wide("Local\\CurrencyWarDesktop_SingleInstance_v1");
+                let mutex_name = to_wide(MUTEX_NAME);
                 unsafe {
                     let handle = CreateMutexW(ptr::null_mut(), 0, mutex_name.as_ptr());
                     if handle.is_null() {
@@ -101,12 +109,40 @@ mod imp {
         }
     }
 
+    /// 轻量检测是否已有实例运行（兼容高权限实例持有互斥量时普通权限返回 ERROR_ACCESS_DENIED 的场景）
+    pub fn is_existing_instance_running() -> bool {
+        let mutex_name = to_wide(MUTEX_NAME);
+        unsafe {
+            let handle = OpenMutexW(SYNCHRONIZE, 0, mutex_name.as_ptr());
+            if !handle.is_null() {
+                CloseHandle(handle);
+                return true;
+            }
+            GetLastError() == ERROR_ACCESS_DENIED
+        }
+    }
+
+    /// 若已有实例运行则唤起旧窗口并返回 true，不创建/占用互斥量
+    pub fn focus_if_already_running(api_port: u16) -> bool {
+        if is_existing_instance_running() {
+            focus_existing_main_window();
+            crate::backend::post_local_api(api_port, "/api/v1/system/focus-main");
+            return true;
+        }
+        false
+    }
+
     /// 尝试获取单实例锁；若已有实例运行，则唤起旧窗口并返回 None
     pub fn acquire_or_focus_existing(api_port: u16) -> Option<SingleInstanceGuard> {
-        let mutex_name = to_wide("Local\\CurrencyWarDesktop_SingleInstance_v1");
+        let mutex_name = to_wide(MUTEX_NAME);
         unsafe {
             let handle = CreateMutexW(ptr::null_mut(), 0, mutex_name.as_ptr());
             if handle.is_null() {
+                if GetLastError() == ERROR_ACCESS_DENIED {
+                    focus_existing_main_window();
+                    crate::backend::post_local_api(api_port, "/api/v1/system/focus-main");
+                    return None;
+                }
                 return Some(SingleInstanceGuard {
                     handle: Mutex::new(0),
                 });
@@ -123,8 +159,8 @@ mod imp {
         }
     }
 
-    /// 通过 Windows 官方 ShellExecuteW("runas") 以管理员身份直接拉起当前 exe（不依赖任何 .bat）
-    pub fn relaunch_current_exe_as_admin() -> Result<(), String> {
+    /// 通过 Windows 官方 ShellExecuteW("runas") 以管理员身份直接拉起当前 exe（支持附带参数）
+    pub fn relaunch_current_exe_as_admin_with_args(args: Option<&str>) -> Result<(), String> {
         let exe_path = std::env::current_exe().map_err(|e| format!("无法获取当前程序路径: {}", e))?;
         let exe_str = exe_path.to_string_lossy().to_string();
         let dir_str = exe_path
@@ -134,6 +170,7 @@ mod imp {
 
         let verb = to_wide("runas");
         let file = to_wide(&exe_str);
+        let params = args.map(to_wide);
         let dir = to_wide(&dir_str);
 
         let ret = unsafe {
@@ -141,7 +178,7 @@ mod imp {
                 ptr::null_mut(),
                 verb.as_ptr(),
                 file.as_ptr(),
-                ptr::null(),
+                params.as_ref().map_or(ptr::null(), |v| v.as_ptr()),
                 if dir_str.is_empty() { ptr::null() } else { dir.as_ptr() },
                 SW_SHOWNORMAL,
             )
@@ -151,6 +188,11 @@ mod imp {
         } else {
             Err("已取消管理员权限授权（你也可以右键主目录下的 currency-war-desktop.exe 选择「以管理员身份运行」）".to_string())
         }
+    }
+
+    /// 通过 Windows 官方 ShellExecuteW("runas") 以管理员身份直接拉起当前 exe（不依赖任何 .bat）
+    pub fn relaunch_current_exe_as_admin() -> Result<(), String> {
+        relaunch_current_exe_as_admin_with_args(Some(crate::elevation::ARG_FROM_UAC))
     }
 
     fn focus_existing_main_window() {
@@ -180,8 +222,20 @@ mod imp {
         }
     }
 
+    pub fn is_existing_instance_running() -> bool {
+        false
+    }
+
+    pub fn focus_if_already_running(_api_port: u16) -> bool {
+        false
+    }
+
     pub fn acquire_or_focus_existing(_api_port: u16) -> Option<SingleInstanceGuard> {
         Some(SingleInstanceGuard)
+    }
+
+    pub fn relaunch_current_exe_as_admin_with_args(_args: Option<&str>) -> Result<(), String> {
+        Err("当前非 Windows 环境，无需 UAC 提权".to_string())
     }
 
     pub fn relaunch_current_exe_as_admin() -> Result<(), String> {
@@ -189,4 +243,7 @@ mod imp {
     }
 }
 
-pub use imp::{acquire_or_focus_existing, relaunch_current_exe_as_admin, SingleInstanceGuard};
+pub use imp::{
+    acquire_or_focus_existing, focus_if_already_running, is_existing_instance_running,
+    relaunch_current_exe_as_admin, relaunch_current_exe_as_admin_with_args, SingleInstanceGuard,
+};

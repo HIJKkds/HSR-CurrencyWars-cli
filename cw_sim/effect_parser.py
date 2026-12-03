@@ -119,13 +119,14 @@ _AFFIX_PRESETS.update({
     "灼热轰炸": {"team_ehp_mult": 0.94},
     "忽快忽慢": {"team_dps_mult": 0.99},
     "坠入陷阱": {"team_dps_mult": 0.94, "team_ehp_mult": 0.96},
-    "紧急止血": {"enemy_hp_mult": 0.96},
-    "成长的烦恼": {"exp_cost_delta": 1},
+    "紧急止血": {"enemy_hp_mult": 1.06},
+    "成长的烦恼": {"exp_cost_delta_lv8": 1},
     "变宝为废": {"craft_fail_chance": 0.5},
     # BWIKI 原文：游戏开始时小队生命值减少 20 点（此前误按 -10，已对齐）
     "开局不利": {"initial_hp_delta": -20},
     "区别对待": {"team_dps_mult": 0.98},
-    "库藏生锈": {"enemy_atk_mult": 1.03, "enemy_hp_mult": 0.96},
+    # 客观审计修正：原文为敌方增伤 +3% 且减伤 4%（等效敌方更肉，而非 0.96 削血！）
+    "库藏生锈": {"enemy_atk_mult": 1.03, "enemy_hp_mult": 1.08},
     "过热保护": {"team_ehp_mult": 0.97},
     "破而后立": {"enemy_atk_mult": 1.05, "enemy_speed_pct": 10.0},
     "追忆时耗": {"countdown_delta_pct": -0.05},
@@ -211,18 +212,23 @@ def parse_modal_effect(title: str, description: str, kind: str = "strategy") -> 
     if m_eh:
         eff["exp_cost_hp"] = min(12, max(1, int(m_eh.group(1))))
 
-    # 4. 金币：区分「一次性」与「每回合/每节点」；「发放 N 金币的角色」为角色价值不折现
-    m_g = _RE_GOLD.search(txt)
-    if m_g:
-        val = int(m_g.group(1))
-        if "的角色" in txt[m_g.end():m_g.end() + 4]:
-            eff["supply_role_gold"] = val
-        elif any(w in txt for w in ("每回合", "每节点", "每场战斗")):
-            eff["round_gold_bonus"] = min(4, max(1, val))
-        else:
-            eff["instant_gold"] = min(18, max(1, val))
-    elif "金币" in txt and any(w in txt for w in ("获得", "奖励", "额外")):
-        eff["instant_gold"] = 4
+    # 4. 金币：区分「延迟兑现（进入 N 个节点后）」、「一次性」与「每回合/每节点」；「发放 N 金币的角色」为角色价值不折现
+    m_delay = re.search(r"(?:进入|经过)\s*(\d+)\s*个?节点后[^\d]{0,12}?(\d+)\s*金币", txt)
+    if m_delay:
+        eff["delayed_gold_nodes"] = max(1, int(m_delay.group(1)))
+        eff["delayed_gold_amount"] = min(99, max(1, int(m_delay.group(2))))
+    else:
+        m_g = _RE_GOLD.search(txt)
+        if m_g:
+            val = int(m_g.group(1))
+            if "的角色" in txt[m_g.end():m_g.end() + 4]:
+                eff["supply_role_gold"] = val
+            elif any(w in txt for w in ("每回合", "每节点", "每场战斗")):
+                eff["round_gold_bonus"] = min(4, max(1, val))
+            else:
+                eff["instant_gold"] = min(18, max(1, val))
+        elif "金币" in txt and any(w in txt for w in ("获得", "奖励", "额外")):
+            eff["instant_gold"] = 4
 
     # 5. 经验
     m_exp = _RE_EXP.search(txt)
@@ -280,17 +286,18 @@ def parse_modal_effect(title: str, description: str, kind: str = "strategy") -> 
         if m_hc:
             eff["hero_copies"] = min(3, max(1, int(m_hc.group(1) or 1)))
 
-    # 9. 战力双轴（输出 / 生存）
-    scan = txt
-    for phrase in _EHP_PHRASES:
-        scan = scan.replace(phrase, " ")
-    dps_hit = any(k in scan for k in _DPS_WORDS)
-    ehp_hit = any(k in txt for k in _EHP_WORDS) or any(p in txt for p in _EHP_PHRASES)
-    tier = 1.07 if kind == "halo" else 1.04
-    if dps_hit:
-        eff["team_dps_mult"] = tier
-    if ehp_hit:
-        eff["team_ehp_mult"] = tier
+    # 9. 战力双轴（输出 / 生存）；主角光环已在 combat_model.py 给予目标单位独立乘区，不再叠加全队重复乘区
+    if kind != "halo":
+        scan = txt
+        for phrase in _EHP_PHRASES:
+            scan = scan.replace(phrase, " ")
+        dps_hit = any(k in scan for k in _DPS_WORDS)
+        ehp_hit = any(k in txt for k in _EHP_WORDS) or any(p in txt for p in _EHP_PHRASES)
+        tier = 1.04
+        if dps_hit:
+            eff["team_dps_mult"] = tier
+        if ehp_hit:
+            eff["team_ehp_mult"] = tier
 
     # 10. 代理兜底：未建模机制给通用战力代理，绝不静默丢弃
     if not eff:
@@ -314,13 +321,16 @@ def parse_affix_effect(affix_entry: Dict[str, Any]) -> Dict[str, Any]:
             eff["refresh_cost_delta"] = max(0, int(m_rc.group(1)) - 2)
         elif "融资危机" in name:
             eff["refresh_cost_delta"] = 1
+            eff["refresh_cost_restore_refreshes"] = 30
     if "hp_loss_mult" not in eff and ("生命刺客" in name or "永久创伤" in name):
         eff["hp_loss_mult"] = 1.25
     if "countdown_delta_pct" not in eff:
         if "决战在即" in name or "时间刺客" in name:
             eff["countdown_delta_pct"] = -0.12
         elif "战个痛快" in name:
-            eff["countdown_delta_pct"] = 0.12
+            # 客观审计修正：普通战斗倒计时减少 30，仅首领节点增加 20
+            eff["combat_countdown_delta_pct"] = -0.15
+            eff["boss_countdown_delta_pct"] = 0.10
 
     # params 数值放大（BWIKI 原始 hp_pct / speed_pct / atk_pct / dmg_pct）
     hp_pct = float(params.get("hp_pct", 0.0) or 0.0)
@@ -329,7 +339,7 @@ def parse_affix_effect(affix_entry: Dict[str, Any]) -> Dict[str, Any]:
     dmg_pct = float(params.get("dmg_pct", 0.0) or 0.0)
     if hp_pct > 0 or spd_pct > 0 or atk_pct > 0 or dmg_pct > 0:
         combined = round(
-            1.0 + (hp_pct / 100.0) * 0.40 + (spd_pct / 100.0) * 0.18 + (atk_pct / 100.0) * 0.25,
+            1.0 + (hp_pct / 100.0) * 0.45 + (spd_pct / 100.0) * 0.20 + (atk_pct / 100.0) * 0.28,
             3,
         )
         if "第一位面" in name:
@@ -338,14 +348,16 @@ def parse_affix_effect(affix_entry: Dict[str, Any]) -> Dict[str, Any]:
             eff["plane_enemy_mults"] = {2: combined}
         elif "第三位面" in name:
             eff["plane_enemy_mults"] = {3: combined}
-        elif "首领" in name:
+        elif "首领" in name or "吸星魔王" in name:
             eff["boss_enemy_mult"] = round(float(eff.get("boss_enemy_mult", 1.0)) * combined, 3)
+        elif "随从强化" in name:
+            eff["non_boss_enemy_mult"] = round(float(eff.get("non_boss_enemy_mult", 1.0)) * combined, 3)
         else:
             if hp_pct > 0:
-                eff["enemy_hp_mult"] = round(1.0 + (hp_pct / 100.0) * 0.45, 3)
+                eff["enemy_hp_mult"] = round(1.0 + (hp_pct / 100.0) * 0.50, 3)
             if atk_pct > 0 or dmg_pct > 0:
                 threat = atk_pct + dmg_pct
-                eff["enemy_atk_mult"] = round(1.0 + (threat / 100.0) * 0.35, 3)
+                eff["enemy_atk_mult"] = round(1.0 + (threat / 100.0) * 0.38, 3)
             if spd_pct > 0:
                 eff["enemy_speed_pct"] = round(float(eff.get("enemy_speed_pct", 0.0)) + spd_pct, 3)
 

@@ -6,7 +6,8 @@ core/state_machine/nodes/tea_break_node.py - 幕间茶歇（幕后茶歇）状�
 1. 判别特征（由 _scorer/state_rules.py 驱动）：
    - 画面左侧存在大比例奇遇伙伴立绘/图样 (is_large_left_partner: slot_partner 且 cx <= 0.55*W, bw >= 0.15*W 或 bh >= 0.25*H)；
    - 无棋盘核心槽位 (slot_front / slot_bench / btn_refresh / btn_buy_exp / num_pop / drop_mineral)；
-   - 0 <= btn_battle <= 4（0=淡入动画帧，1=右下角「点击空白处继续」，2~3=「返回」+ 1~2 个增益选项）。
+   - 0 <= btn_battle <= 6（0=淡入动画帧，1=右下角「点击空白处继续」，2~3=「返回」+ 1~2 个增益选项，
+     点选后展开的「确定/确认」按钮也常被归为 btn_battle，故上限放宽到 6）。
 2. 状态内跨帧反应式两步执行：
    - 推进阶段（1 个 btn_battle）：直接点击推进对话；
    - 淡入动画帧（0 个 btn_battle）：先等待，连续达到阈值帧数后轻点右下角空白处防卡死；
@@ -34,12 +35,38 @@ from core.state_machine.subtasks import (
     get_ctx_resolution,
 )
 
+
+def _box_overlap_ratio(
+    a: Sequence[float],
+    b: Sequence[float],
+) -> float:
+    """两框交集面积 / 较小框面积（对「大框包小框」的重合场景比 IoU 更稳健）。"""
+    if len(a) < 4 or len(b) < 4:
+        return 0.0
+    ix1, iy1 = max(float(a[0]), float(b[0])), max(float(a[1]), float(b[1]))
+    ix2, iy2 = min(float(a[2]), float(b[2])), min(float(a[3]), float(b[3]))
+    iw, ih = max(0.0, ix2 - ix1), max(0.0, iy2 - iy1)
+    if iw <= 0.0 or ih <= 0.0:
+        return 0.0
+    inter = iw * ih
+    area_a = max(1.0, (float(a[2]) - float(a[0])) * (float(a[3]) - float(a[1])))
+    area_b = max(1.0, (float(b[2]) - float(b[0])) * (float(b[3]) - float(b[1])))
+    return inter / min(area_a, area_b)
+
 logger = logging.getLogger("StateNodes.TeaBreak")
 
 _DEFAULT_RETURN_KEYWORDS: Tuple[str, ...] = ("返回", "离开", "不了", "算了", "跳过")
 _DEFAULT_CONFIRM_KEYWORDS: Tuple[str, ...] = ("确定", "确认")
 _DEFAULT_ADVANCE_KEYWORDS: Tuple[str, ...] = ("点击空白处继续", "点击继续", "空白处继续", "继续")
 _PENDING_TTL_SEC: float = 10.0
+# 「确定/确认」按钮固定锚点兜底（屏幕相对比例）：右下角主锚点 + 底部居中次锚点。
+# 仅在 OCR 与选项框右侧坐标都无法命中时轮换使用，绝不因标注框重合/漏检而原地重选选项。
+_DEFAULT_CONFIRM_ANCHOR_RATIOS: Tuple[Tuple[float, float], ...] = (
+    (0.845, 0.905),
+    (0.500, 0.955),
+)
+# 确认词兜底扫描：只接受「按钮尺寸 + 短文本」的框，避免把长描述里的「确定」字样当成按钮
+_CONFIRM_MAX_TEXT_CHARS: int = 8
 
 
 def load_tea_break_config() -> Dict[str, Any]:
@@ -71,8 +98,23 @@ def load_tea_break_config() -> Dict[str, Any]:
     confirm_x_ratio = max(0.55, min(0.96, confirm_x_ratio))
     zero_btn_fallback = max(1, int(cfg.get("zero_btn_fallback_frames", 3) or 3))
 
+    anchors: List[Tuple[float, float]] = []
+    raw_anchors = cfg.get("confirm_anchor_ratios") or kw_sec.get("confirm_anchor_ratios")
+    if isinstance(raw_anchors, (list, tuple)):
+        for pair in raw_anchors:
+            if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+                continue
+            try:
+                ax, ay = float(pair[0]), float(pair[1])
+            except (TypeError, ValueError):
+                continue
+            anchors.append((max(0.05, min(0.98, ax)), max(0.05, min(0.98, ay))))
+    if not anchors:
+        anchors = list(_DEFAULT_CONFIRM_ANCHOR_RATIOS)
+
     return {
         "confirm_x_ratio": confirm_x_ratio,
+        "confirm_anchor_ratios": anchors,
         "zero_btn_fallback_frames": zero_btn_fallback,
         "return_base_weight": float(cfg.get("return_base_weight", 10.0)),
         "default_option_weight": float(cfg.get("default_option_weight", 50.0)),
@@ -301,12 +343,16 @@ class TeaBreakStateNode(BaseStateNode):
         self.policy_engine = policy_engine
         self.board_ledger = board_ledger
         self._pending_option: Optional[Dict[str, Any]] = None
+        self._last_confirmed_option: Optional[Dict[str, Any]] = None
         self._zero_btn_streak: int = 0
+        self._confirm_anchor_idx: int = 0
 
     def reset_runtime_state(self) -> None:
         """开新局或切出重置节点内部反应式缓存。"""
         self._pending_option = None
+        self._last_confirmed_option = None
         self._zero_btn_streak = 0
+        self._confirm_anchor_idx = 0
 
     def _click_option_right_confirm(
         self,
@@ -315,13 +361,15 @@ class TeaBreakStateNode(BaseStateNode):
         confirm_x_ratio: float,
         cap_w: Optional[int] = None,
         cap_h: Optional[int] = None,
+        confirm_y_ratio: float = 0.50,
     ) -> bool:
         """点击选项方框内部右侧区域（用于触发展开后的「确定」按钮）。"""
         x1, y1, x2, y2, cx, cy = _box_geometry(det)
         bw = x2 - x1
+        bh = y2 - y1
         if bw > 4.0:
             tx = int(round(x1 + bw * confirm_x_ratio))
-            ty = int(round(cy))
+            ty = int(round(y1 + bh * confirm_y_ratio)) if bh > 4.0 else int(round(cy))
         else:
             tx, ty = int(round(cx)), int(round(cy))
         if tx <= 0 and ty <= 0:
@@ -334,35 +382,198 @@ class TeaBreakStateNode(BaseStateNode):
             return False
         return True
 
+    def _find_confirm_in_ocr_tokens(
+        self,
+        ctx: PerceptionContext,
+        confirm_keywords: Sequence[str],
+        sw: float,
+        sh: float,
+        *,
+        pending: Optional[Dict[str, Any]] = None,
+        within_box: Optional[Sequence[float]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """在整帧 OCR token 中精确定位短文本「确定/确认」按钮像素坐标。
+
+        解决 YOLO 未单独框出「确定/确认」小按钮、或把整个宽选项条合成一框导致盲猜右侧偏移点偏的问题。
+        """
+        tokens = list(getattr(ctx, "ocr_tokens", None) or ())
+        if not tokens:
+            tokens = list(getattr(ctx, "ocr_results", None) or ())
+        if not tokens:
+            return None
+
+        p_ref_x, p_ref_y = sw * 0.85, sh * 0.85
+        if isinstance(pending, dict):
+            px1, py1, px2, py2 = pending.get("box", (0.0, 0.0, 0.0, 0.0))
+            if px2 > px1 and py2 > py1:
+                p_ref_x = float(px2)
+                p_ref_y = (float(py1) + float(py2)) * 0.5
+            else:
+                pc = pending.get("center", (0.0, 0.0))
+                if pc and (pc[0] or pc[1]):
+                    p_ref_x, p_ref_y = float(pc[0]), float(pc[1])
+
+        wb = tuple(float(v) for v in within_box[:4]) if (within_box and len(within_box) >= 4) else None
+        cands: List[Tuple[int, float, Dict[str, Any]]] = []
+        for tok in tokens:
+            if not isinstance(tok, dict):
+                continue
+            raw_txt = str(tok.get("text") or tok.get("raw_text") or "")
+            txt = "".join(raw_txt.split())
+            if not txt or len(txt) > _CONFIRM_MAX_TEXT_CHARS:
+                continue
+            if not any(kw and kw in txt for kw in confirm_keywords):
+                continue
+            x1, y1, x2, y2, cx, cy = _box_geometry(tok)
+            if cx <= 0.0 and cy <= 0.0:
+                continue
+            if wb is not None:
+                if not (wb[0] - 12.0 <= cx <= wb[2] + 12.0 and wb[1] - 12.0 <= cy <= wb[3] + 12.0):
+                    continue
+            else:
+                # 排除左侧大立绘区域与顶栏标题误命中
+                if cx < float(sw) * 0.40 and cy < float(sh) * 0.45:
+                    continue
+            exact_prio = 0 if txt in ("确定", "确认", "确认选择") else 1
+            dist = math.hypot(cx - p_ref_x, cy - p_ref_y)
+            target_det = {
+                "box": [x1, y1, x2, y2] if (x2 > x1 and y2 > y1) else [cx - 24, cy - 16, cx + 24, cy + 16],
+                "center": (int(round(cx)), int(round(cy))),
+                "ocr_text": txt,
+            }
+            cands.append((exact_prio, dist, target_det))
+        if not cands:
+            return None
+        cands.sort(key=lambda item: (item[0], item[1]))
+        return cands[0][2]
+
+    @staticmethod
+    def _is_standalone_confirm_btn(
+        btn: Dict[str, Any],
+        confirm_keywords: Sequence[str],
+        return_keywords: Sequence[str],
+        sw: float,
+    ) -> bool:
+        """判断检出按钮是否为独立的「确定/确认」按钮（而非包含长描述的选项卡片）。"""
+        txt = "".join(str(extract_detection_ocr_text(btn) or "").split())
+        if not txt or len(txt) > _CONFIRM_MAX_TEXT_CHARS:
+            return False
+        if any(kw and kw in txt for kw in return_keywords):
+            return False
+        if not any(kw and kw in txt for kw in confirm_keywords):
+            return False
+        x1, _y1, x2, _y2, _cx, _cy = _box_geometry(btn)
+        bw = x2 - x1
+        # 纯「确定/确认/确认选择」短文案，或非超宽卡片按钮，均视作独立确认键
+        if txt in ("确定", "确认", "确认选择"):
+            return True
+        return bw <= 0.0 or bw < float(sw) * 0.25
+
+    def _click_confirm_anchor(
+        self,
+        executor: ActionExecutor,
+        cfg: Dict[str, Any],
+        sw: float,
+        sh: float,
+    ) -> bool:
+        """按「确定/确认」固定锚点兜底点击（右下角优先，轮换次锚点）。
+
+        用于 OCR 与选项框坐标都无法定位确认键的极端帧（标注框重合/确认键漏检），
+        保证点选选项后一定有可落地的二次确认点击，绝不原地反复重选选项。
+        """
+        anchors = cfg.get("confirm_anchor_ratios") or _DEFAULT_CONFIRM_ANCHOR_RATIOS
+        if not anchors:
+            return False
+        idx = int(getattr(self, "_confirm_anchor_idx", 0) or 0) % len(anchors)
+        ax, ay = anchors[idx]
+        self._confirm_anchor_idx = idx + 1
+        tx = int(round(float(sw) * float(ax)))
+        ty = int(round(float(sh) * float(ay)))
+        if tx <= 0 or ty <= 0:
+            return False
+        try:
+            res = executor.click(tx, ty, is_capture_coords=True, cap_w=int(sw), cap_h=int(sh))
+        except TypeError:
+            res = executor.click(tx, ty)
+        if isinstance(res, dict) and res.get("skipped"):
+            return False
+        logger.info("【幕间茶歇】按确认锚点(%d, %d)兜底点击确定按钮", tx, ty)
+        return True
+
+    def _find_confirm_by_text_fallback(
+        self,
+        dets: Sequence[Dict[str, Any]],
+        btns: Sequence[Dict[str, Any]],
+        pending: Dict[str, Any],
+        confirm_keywords: Sequence[str],
+        sw: float,
+        sh: float,
+    ) -> List[Tuple[float, Dict[str, Any]]]:
+        """确认键类别被误标（非 btn_battle/btn_confirm）时的短文本兜底扫描。
+
+        仅接受位于画面下半区/已选选项框附近、尺寸像按钮、文本 <= 8 字且命中确认词的检出框，
+        避免把长描述文本里的「确定」字样当成按钮点击。
+        """
+        btn_ids = {id(b) for b in btns}
+        p_cx, p_cy = pending.get("center", (0.0, 0.0))
+        max_dist = max(160.0, float(sh) * 0.18)
+        found: List[Tuple[float, Dict[str, Any]]] = []
+        for d in dets:
+            if not isinstance(d, dict) or id(d) in btn_ids:
+                continue
+            txt = "".join(str(extract_detection_ocr_text(d) or "").split())
+            if not txt or len(txt) > _CONFIRM_MAX_TEXT_CHARS:
+                continue
+            if not any(kw and kw in txt for kw in confirm_keywords):
+                continue
+            x1, y1, x2, y2, cx, cy = _box_geometry(d)
+            if (x2 - x1) <= 0 or (y2 - y1) <= 0:
+                continue
+            if cy < float(sh) * 0.45:
+                continue
+            in_bottom_right_confirm_zone = (cx >= float(sw) * 0.55 and cy >= float(sh) * 0.50)
+            dist = math.hypot(cx - p_cx, cy - p_cy)
+            if (not in_bottom_right_confirm_zone) and dist > max_dist:
+                continue
+            found.append((dist, d))
+        found.sort(key=lambda pair: pair[0])
+        return found
+
     def _find_matching_pending_box(
         self,
         btns: Sequence[Dict[str, Any]],
         pending: Dict[str, Any],
         sh: float,
+        confirm_keywords: Sequence[str] = (),
     ) -> Optional[Dict[str, Any]]:
+        """在当帧多按钮中定位「上一帧点选的选项卡片」本体（绝不是确认小按钮/相邻选项）。"""
         p_cx, p_cy = pending.get("center", (0.0, 0.0))
         p_title = str(pending.get("matched_title") or "")
         p_clean = str(pending.get("clean_text") or "")
+        p_box = tuple(pending.get("box", (0.0, 0.0, 0.0, 0.0)))
+        p_w = max(1.0, float(p_box[2]) - float(p_box[0]))
         max_dist = max(90.0, sh * 0.10)
 
-        best_by_pos: Optional[Tuple[float, Dict[str, Any]]] = None
+        best: Optional[Tuple[float, Dict[str, Any]]] = None
         for b in btns:
-            _x1, _y1, _x2, _y2, cx, cy = _box_geometry(b)
-            dist = math.hypot(cx - p_cx, cy - p_cy)
-            if dist <= max_dist:
-                if best_by_pos is None or dist < best_by_pos[0]:
-                    best_by_pos = (dist, b)
-        if best_by_pos is not None:
-            return best_by_pos[1]
-
-        if p_clean or p_title:
-            for b in btns:
-                txt = "".join(extract_detection_ocr_text(b).split())
-                if not txt:
-                    continue
-                if (p_clean and p_clean in txt) or (p_title and p_title in txt):
-                    return b
-        return None
+            btxt = "".join(extract_detection_ocr_text(b).split())
+            if btxt and any(kw and kw in btxt for kw in confirm_keywords):
+                # 该框是确认键，交由 OCR 确认分支处理，不当作选项卡片
+                continue
+            x1, y1, x2, y2, cx, cy = _box_geometry(b)
+            txt_hit = bool((p_clean and p_clean in btxt) or (p_title and p_title in btxt))
+            overlap = _box_overlap_ratio(p_box, (x1, y1, x2, y2))
+            # 列对齐 + 纵向部分重叠：允许卡片展开/列表重排导致的位移，但不接受跑到其它列的相邻卡
+            same_col = abs(cx - p_cx) <= max(60.0, p_w * 0.35)
+            vert_overlap = min(float(y2), float(p_box[3])) - max(float(y1), float(p_box[1]))
+            same_band = vert_overlap >= 0.40 * max(1.0, min(float(y2) - float(y1), p_w * 1.2))
+            dist_ok = math.hypot(cx - p_cx, cy - p_cy) <= max_dist
+            if not (overlap >= 0.30 or txt_hit or (same_col and same_band and dist_ok)):
+                continue
+            score = (2.0 if txt_hit else 0.0) + overlap
+            if best is None or score > best[0]:
+                best = (score, b)
+        return best[1] if best is not None else None
 
     def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
         _reset_three_card_refresh_state(self)
@@ -396,6 +607,15 @@ class TeaBreakStateNode(BaseStateNode):
             threshold = int(cfg.get("zero_btn_fallback_frames", 3))
             if self._zero_btn_streak >= threshold:
                 self._zero_btn_streak = 0
+                if self._pending_option is not None:
+                    # 已点选选项但本帧按钮全漏检：优先按「确定」锚点兜底，保留挂起状态供下帧重试
+                    ok = self._click_confirm_anchor(executor, cfg, sw, sh)
+                    logger.info("【幕间茶歇】已点选选项但连续 %d 帧无按钮，按确定锚点兜底点击", threshold)
+                    return ActionResult(
+                        success=ok,
+                        action_type="tea_break_confirm_option",
+                        message=f"已选选项【{self._pending_option.get('matched_title', '')}】无按钮帧，按确定锚点兜底确认",
+                    )
                 fx, fy = int(round(sw * 0.85)), int(round(sh * 0.88))
                 try:
                     executor.click(fx, fy, is_capture_coords=True, cap_w=sw, cap_h=sh)
@@ -417,6 +637,7 @@ class TeaBreakStateNode(BaseStateNode):
         extract_slots_ocr_if_needed(btns, ctx)
 
         confirm_kws = cfg.get("confirm_keywords") or _DEFAULT_CONFIRM_KEYWORDS
+        return_kws = cfg.get("return_keywords") or _DEFAULT_RETURN_KEYWORDS
         confirm_x_ratio = float(cfg.get("confirm_x_ratio", 0.85))
         now = time.monotonic()
 
@@ -424,6 +645,9 @@ class TeaBreakStateNode(BaseStateNode):
         if self._pending_option is not None:
             if (now - float(self._pending_option.get("ts", 0.0))) > _PENDING_TTL_SEC:
                 self._pending_option = None
+        if self._last_confirmed_option is not None:
+            if (now - float(self._last_confirmed_option.get("ts", 0.0))) > _PENDING_TTL_SEC:
+                self._last_confirmed_option = None
 
         if self._pending_option is not None:
             pending = self._pending_option
@@ -431,48 +655,91 @@ class TeaBreakStateNode(BaseStateNode):
             p_x1, _p_y1, p_x2, _p_y2 = pending.get("box", (0.0, 0.0, 0.0, 0.0))
             p_w = max(1.0, p_x2 - p_x1)
 
-            # 1a. 优先查找 OCR 明确命中「确定/确认」的按钮
-            confirm_cands: List[Tuple[float, Dict[str, Any]]] = []
+            # 1a. 优先查找 OCR 明确命中「确定/确认」的按钮（窄确认键 > 整帧 OCR token > 宽卡片内确认 token > 短文本兜底）
+            confirm_cands: List[Tuple[int, float, Dict[str, Any]]] = []
             for b in btns:
                 b_txt = "".join(extract_detection_ocr_text(b).split())
                 if b_txt and any(kw in b_txt for kw in confirm_kws if kw):
                     bx1, by1, bx2, by2, bcx, bcy = _box_geometry(b)
+                    bw = bx2 - bx1
+                    is_wide_card = bool(bw > 0 and bw >= p_w * 0.65 and bw >= sw * 0.20)
                     dist = math.hypot(bcx - p_cx, bcy - p_cy)
-                    confirm_cands.append((dist, b))
+                    confirm_cands.append((1 if is_wide_card else 0, dist, b))
+            if not confirm_cands:
+                fb_cands = self._find_confirm_by_text_fallback(
+                    dets, btns, pending, confirm_kws, sw, sh
+                )
+                confirm_cands = [(0, dist, d) for dist, d in fb_cands]
             if confirm_cands:
-                confirm_cands.sort(key=lambda pair: pair[0])
-                c_btn = confirm_cands[0][1]
-                bx1, _by1, bx2, _by2, _bcx, _bcy = _box_geometry(c_btn)
-                bw = bx2 - bx1
-                # 若命中的是窄确认子按钮则点中心；若是整个宽选项框（含右侧确定文字）则点其内部右侧
-                if bw > 0 and bw >= p_w * 0.65 and bw >= sw * 0.20:
-                    ok = self._click_option_right_confirm(executor, c_btn, confirm_x_ratio, cap_w=sw, cap_h=sh)
+                confirm_cands.sort(key=lambda item: (item[0], item[1]))
+                is_wide_card, _dist, c_btn = confirm_cands[0]
+                if is_wide_card:
+                    # 宽选项条先尝试取卡内/全屏精确「确定/确认」OCR token 坐标，找不到再按框内右侧点击
+                    tok_target = self._find_confirm_in_ocr_tokens(
+                        ctx, confirm_kws, sw, sh, pending=pending, within_box=c_btn.get("box")
+                    ) or self._find_confirm_in_ocr_tokens(ctx, confirm_kws, sw, sh, pending=pending)
+                    if tok_target is not None:
+                        ok = click_target(executor, tok_target, ctx=ctx)
+                    else:
+                        ok = self._click_option_right_confirm(executor, c_btn, confirm_x_ratio, cap_w=sw, cap_h=sh)
                 else:
                     ok = click_target(executor, c_btn, ctx=ctx)
+                if not ok:
+                    ok = self._click_confirm_anchor(executor, cfg, sw, sh)
+                self._last_confirmed_option = {**pending, "retry_count": 1, "ts": now}
                 self._pending_option = None
+                self._confirm_anchor_idx = 0
                 return ActionResult(
                     success=ok,
                     action_type="tea_break_confirm_option",
                     message=f"幕间茶歇二次确认选项【{pending.get('matched_title', '')}】",
                 )
 
-            # 1b. 若仍在多选项界面且原选项框还在，直接兜底点击该选项框内部右侧确认（防 OCR 漏扫小字）
-            if len(btns) >= 2:
-                same_box = self._find_matching_pending_box(btns, pending, sh)
-                if same_box is not None:
-                    ok = self._click_option_right_confirm(executor, same_box, confirm_x_ratio, cap_w=sw, cap_h=sh)
-                    self._pending_option = None
-                    return ActionResult(
-                        success=ok,
-                        action_type="tea_break_confirm_option",
-                        message=f"幕间茶歇按右侧坐标兜底确认【{pending.get('matched_title', '')}】",
-                    )
+            # 1a-ext. YOLO 未单独框出确认键时，扫描整帧 OCR token 精确命中「确定/确认」
+            tok_confirm = self._find_confirm_in_ocr_tokens(ctx, confirm_kws, sw, sh, pending=pending)
+            if tok_confirm is not None:
+                ok = click_target(executor, tok_confirm, ctx=ctx)
+                if not ok:
+                    ok = self._click_confirm_anchor(executor, cfg, sw, sh)
+                self._last_confirmed_option = {**pending, "retry_count": 1, "ts": now}
+                self._pending_option = None
+                self._confirm_anchor_idx = 0
+                return ActionResult(
+                    success=ok,
+                    action_type="tea_break_confirm_option",
+                    message=f"幕间茶歇按 OCR 定位确认选项【{pending.get('matched_title', '')}】",
+                )
+
+            # 1b. 无 OCR 命中：只要画面仍是「多选项/二次确认」布局，就直接点已选选项框内部右侧，
+            #     匹配不到当帧框时用「上一帧记录的原选项框坐标」兜底（标注框重合/重排也不会原地重选选项）。
+            matched = self._find_matching_pending_box(btns, pending, sh, confirm_kws)
+            has_recorded_box = (p_x2 > 0.0 or p_x1 > 0.0) and (p_x2 >= p_x1)
+            target_box: Optional[Dict[str, Any]] = matched
+            if target_box is None and len(btns) >= 2 and has_recorded_box:
+                target_box = pending
+            if target_box is not None:
+                ok = self._click_option_right_confirm(
+                    executor, target_box, confirm_x_ratio, cap_w=sw, cap_h=sh
+                )
+                if not ok:
+                    # 记录框坐标非法（极端漏检帧）时按“确定”固定锚点兜底
+                    ok = self._click_confirm_anchor(executor, cfg, sw, sh)
+                self._last_confirmed_option = {**pending, "retry_count": 1, "ts": now}
+                self._pending_option = None
+                self._confirm_anchor_idx = 0
+                return ActionResult(
+                    success=ok,
+                    action_type="tea_break_confirm_option",
+                    message=f"幕间茶歇按右侧坐标兜底确认【{pending.get('matched_title', '')}】",
+                )
 
             # 1c. 否则说明画面已切回单按钮推进阶段，清除挂起缓存继续走推进逻辑
             self._pending_option = None
+            self._last_confirmed_option = None
 
         # 2. 推进阶段（单 btn_battle：右下角「点击空白处继续」）
         if len(btns) == 1:
+            self._last_confirmed_option = None
             target = btns[0]
             ok = click_target(executor, target, ctx=ctx)
             txt = "".join(extract_detection_ocr_text(target).split())
@@ -481,6 +748,73 @@ class TeaBreakStateNode(BaseStateNode):
                 action_type="tea_break_advance",
                 message=f"幕间茶歇推进对话（{txt or '点击空白处继续'}）",
             )
+
+        # 2.5 画面已出现独立「确定/确认」按钮（例如选项已处于选中态，或上帧确认键晚一帧亮起）：
+        #     直接点击该确认键，严禁将其当成普通增益选项在 Step 3 里再选一遍！
+        standalone_confirms = [
+            b for b in btns if self._is_standalone_confirm_btn(b, confirm_kws, return_kws, sw)
+        ]
+        if standalone_confirms:
+            c_btn = standalone_confirms[-1]
+            c_txt = "".join(extract_detection_ocr_text(c_btn).split())
+            ok = click_target(executor, c_btn, ctx=ctx)
+            if not ok:
+                ok = self._click_confirm_anchor(executor, cfg, sw, sh)
+            self._last_confirmed_option = None
+            self._pending_option = None
+            self._confirm_anchor_idx = 0
+            return ActionResult(
+                success=ok,
+                action_type="tea_break_confirm_option",
+                message=f"幕间茶歇检测到独立确认按钮【{c_txt or '确认'}】，直接点击确认",
+            )
+
+        # 2.6 若上一帧右侧兜底确认未生效、当前仍停留在同一选项界面：
+        #     先查整帧 OCR「确定/确认」token，再按阶梯切换确认点（最右侧 -> 右下角锚点 -> 底部锚点），
+        #     绝不退回 Step 3 重复点选项卡中心陷入死循环。
+        if self._last_confirmed_option is not None:
+            last_opt = self._last_confirmed_option
+            still_same = self._find_matching_pending_box(btns, last_opt, sh, confirm_kws)
+            if still_same is not None:
+                tok_confirm = self._find_confirm_in_ocr_tokens(ctx, confirm_kws, sw, sh, pending=last_opt)
+                if tok_confirm is not None:
+                    ok = click_target(executor, tok_confirm, ctx=ctx)
+                    self._last_confirmed_option = None
+                    return ActionResult(
+                        success=ok,
+                        action_type="tea_break_confirm_option",
+                        message=f"幕间茶歇复核命中 OCR 确认按钮，确认选项【{last_opt.get('matched_title', '')}】",
+                    )
+                retry_cnt = int(last_opt.get("retry_count", 1) or 1)
+                if retry_cnt == 1:
+                    ok = self._click_option_right_confirm(
+                        executor,
+                        still_same,
+                        min(0.94, max(confirm_x_ratio + 0.06, 0.91)),
+                        cap_w=sw,
+                        cap_h=sh,
+                        confirm_y_ratio=0.62,
+                    )
+                    last_opt["retry_count"] = 2
+                    last_opt["ts"] = now
+                    return ActionResult(
+                        success=ok,
+                        action_type="tea_break_confirm_option",
+                        message=f"幕间茶歇二次确认未生效，尝试选项最右侧确认【{last_opt.get('matched_title', '')}】",
+                    )
+                if retry_cnt in (2, 3):
+                    ok = self._click_confirm_anchor(executor, cfg, sw, sh)
+                    if retry_cnt >= 3:
+                        self._last_confirmed_option = None
+                    else:
+                        last_opt["retry_count"] = retry_cnt + 1
+                        last_opt["ts"] = now
+                    return ActionResult(
+                        success=ok,
+                        action_type="tea_break_confirm_option",
+                        message=f"幕间茶歇按确认锚点阶梯兜底确认【{last_opt.get('matched_title', '')}】(重试#{retry_cnt})",
+                    )
+            self._last_confirmed_option = None
 
         # 3. 选择阶段（2~4 个 btn_battle：「返回」+ 1~2 个增益选项；无全量文本时直接选较上方的非返回 btn_battle）
         scored_options: List[Tuple[int, float, float, Dict[str, Any], str, bool, List[str], str]] = []
@@ -503,6 +837,7 @@ class TeaBreakStateNode(BaseStateNode):
 
         ok = click_target(executor, best_btn, ctx=ctx)
         if ok:
+            self._confirm_anchor_idx = 0
             bx1, by1, bx2, by2, bcx, bcy = _box_geometry(best_btn)
             self._pending_option = {
                 "box": (bx1, by1, bx2, by2),

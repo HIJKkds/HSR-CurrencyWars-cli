@@ -177,6 +177,81 @@ class TestGameWindow(unittest.TestCase):
             self.assertIsNone(game_window.find_game_client_rect())
             self.assertIsNone(game_window.probe_game_window()["hwnd"])
 
+    def test_cloud_star_rail_pc_client_detection_and_priority(self) -> None:
+        from api.game_detector import GameProcessDetector
+        from core.infra import game_window
+
+        def _fake_winfunc(_restype, *_argtypes):
+            return lambda fn: fn
+
+        # 1. 仅开启《云·星穹铁道》PC 客户端窗口时自动识别（忽略终端/极小壳窗）
+        fake_cloud_only = _FakeUser32(
+            windows={
+                101: {
+                    "title": "云·星穹铁道 - PowerShell",
+                    "class": "CASCADIA_HOSTING_WINDOW_CLASS",
+                    "visible": True,
+                    "minimized": False,
+                    "client_size": (1200, 800),
+                },
+                102: {
+                    "title": "云·星穹铁道",
+                    "class": "Chrome_WidgetWin_1",
+                    "visible": True,
+                    "minimized": False,
+                    "client_size": (200, 120),
+                },
+                303: {
+                    "title": "云·星穹铁道",
+                    "class": "Chrome_WidgetWin_1",
+                    "visible": True,
+                    "minimized": False,
+                    "client_size": (1920, 1080),
+                    "client_origin": (0, 0),
+                    "window_rect": (0, 0, 1920, 1080),
+                    "pid": 8848,
+                },
+            },
+            fg_hwnd=303,
+        )
+        with mock.patch.object(game_window, "_get_user32", return_value=fake_cloud_only), \
+             mock.patch.object(ctypes, "WINFUNCTYPE", _fake_winfunc):
+            hwnd, title = game_window.find_game_window()
+            self.assertEqual(hwnd, 303)
+            self.assertEqual(title, "云·星穹铁道")
+            self.assertTrue(game_window.is_cloud_game_title(title))
+
+            probed = GameProcessDetector()._find_game_window_win32()
+            self.assertEqual(probed["hwnd"], 303)
+            self.assertEqual(probed["w"], 1920)
+            self.assertEqual(probed["h"], 1080)
+
+        # 2. 原生客户端与云客户端同时存在时，原生 UnityWndClass 优先
+        fake_both = _FakeUser32(
+            windows={
+                303: {
+                    "title": "云·星穹铁道",
+                    "class": "Chrome_WidgetWin_1",
+                    "visible": True,
+                    "minimized": False,
+                    "client_size": (1920, 1080),
+                },
+                202: {
+                    "title": "崩坏：星穹铁道",
+                    "class": "UnityWndClass",
+                    "visible": True,
+                    "minimized": False,
+                    "client_size": (1920, 1080),
+                },
+            },
+            fg_hwnd=202,
+        )
+        with mock.patch.object(game_window, "_get_user32", return_value=fake_both), \
+             mock.patch.object(ctypes, "WINFUNCTYPE", _fake_winfunc):
+            hwnd, title = game_window.find_game_window()
+            self.assertEqual(hwnd, 202)
+            self.assertEqual(title, "崩坏：星穹铁道")
+
 
 class TestAtomicIO(unittest.TestCase):
     def test_atomic_write_json_yaml_backup_and_safe_reads(self) -> None:

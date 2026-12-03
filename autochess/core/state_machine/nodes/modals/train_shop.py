@@ -4,6 +4,7 @@ core/state_machine/nodes/modals/train_shop.py - 列车商店/特惠购卡弹窗�
 """
 from __future__ import annotations
 
+import logging
 import re
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -19,7 +20,9 @@ from core.state_machine.nodes.modals.base import (
     fuzzy_match_score,
 )
 from core.state_machine.nodes.shared_helpers import _extract_slot_ocr_if_needed, _get_card_ocr_text
-from core.state_machine.subtasks import click_target, extract_detection_ocr_text
+from core.state_machine.subtasks import click_target, extract_detection_ocr_text, get_ctx_resolution
+
+logger = logging.getLogger("StateNodes.TrainShop")
 
 _RE_INT = re.compile(r"\d+")
 _TRAIN_SHOP_BOND_NAMES: Tuple[str, ...] = ("开拓银轨", "星穹列车")
@@ -210,6 +213,257 @@ _TRAIN_EXCLUSIVE_ITEM_KEYWORDS: Tuple[str, ...] = (
 )
 _MODAL_CONFIRM_HINT_KEYWORDS: Tuple[str, ...] = ("确认选择", "确认", "确定", "认选择")
 _EMPTY_SHOP_CARD_NAMES: Tuple[str, ...] = ("", "empty", "unknown", "none", "null", "空")
+
+
+SHOP_SURFACE_TRAIN: str = "train_shop"
+SHOP_SURFACE_REGULAR: str = "regular_shop"
+SHOP_SURFACE_UNKNOWN: str = "unknown"
+
+# 列车/开拓商店标题强词（用于「与真实商店区分」的主特征，宁缺毋滥）
+# 注意：这里不放孤立的「帕姆 / 列车」，避免左侧伙伴栏/羁绊栏文字把常规商店误判成列车商店。
+_TRAIN_SURFACE_TITLE_KEYWORDS: Tuple[str, ...] = ("开拓商店", "列车商店", "星穹列车")
+# 列车商店专用关闭词：弹窗自带的退出/返回/关闭按钮
+_TRAIN_CLOSE_KEYWORDS: Tuple[str, ...] = ("关闭", "退出", "离开", "取消", "返回", "结束")
+_TRAIN_CLOSE_FORBIDDEN: Tuple[str, ...] = (
+    "出战", "战斗", "行动中", "购买", "刷新", "升级", "经验", "确认选择",
+)
+# 列车商店关闭策略轮换表：绝不沿用真实商店右下角 num_gold「收起」
+_TRAIN_SHOP_CLOSE_STEPS: Tuple[str, ...] = (
+    "ocr_button",     # 1) 弹窗自带「关闭/退出/离开/取消」按钮
+    "esc",            # 2) ESC 关闭弹窗
+    "x_anchor",       # 3) 右上角叉号主锚点
+    "x_anchor_alt",   # 4) 右上角叉号次锚点（面板较宽时）
+    "esc_blank",      # 5) ESC + 面板外安全空位兜底
+)
+_TRAIN_SHOP_CLOSE_X_ANCHOR: Tuple[float, float] = (0.962, 0.078)
+_TRAIN_SHOP_CLOSE_X_ANCHOR_ALT: Tuple[float, float] = (0.930, 0.115)
+
+
+_LEFT_PANEL_MAX_X_RATIO = 0.32
+
+
+def _right_panel_ocr_text(ctx: Any) -> str:
+    """取画面右侧（x >= 0.32*W）的全局 OCR 文本，排除左侧伙伴栏/羁绊栏文字干扰。"""
+    tokens = getattr(ctx, "ocr_tokens", None) or []
+    res = getattr(ctx, "resolution", (1920, 1080))
+    fw = float(res[0]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[0] else 1920.0
+    picked: List[str] = []
+    for tok in tokens:
+        if not isinstance(tok, dict):
+            continue
+        text = str(tok.get("text") or "").strip()
+        if not text:
+            continue
+        center = tok.get("center")
+        if isinstance(center, (list, tuple)) and len(center) >= 2:
+            cx = float(center[0])
+        else:
+            tb = tok.get("box")
+            if not (isinstance(tb, (list, tuple)) and len(tb) >= 4):
+                continue
+            cx = (float(tb[0]) + float(tb[2])) * 0.5
+        if cx < fw * _LEFT_PANEL_MAX_X_RATIO:
+            continue
+        picked.append(text)
+    return "".join(picked)
+
+
+def _train_title_text(ctx: Any, cards: Sequence[Dict[str, Any]], special_slots: Sequence[Dict[str, Any]], extra: Any) -> str:
+    """汇总标题/右侧全局 OCR/开拓力徽章/卡面文本，用于列车商店标题强词判定。"""
+    ctx_extra = extra if isinstance(extra, dict) else (getattr(ctx, "extra_info", None) or {})
+    right_ocr = _right_panel_ocr_text(ctx) or str(getattr(ctx, "all_ocr_text", "") or "")
+    texts = [
+        str(ctx_extra.get("_special_header_ocr") or ""),
+        str(ctx_extra.get("modal_title_text") or ""),
+        right_ocr,
+    ]
+    for d in list(special_slots) + list(cards):
+        # 先取已缓存的卡片 OCR（零成本），缺失时才走局部 OCR，避免热路径重复识别
+        texts.append(str(_get_card_ocr_text(d, ctx) or extract_detection_ocr_text(d, ctx) or ""))
+    return "".join("".join(t.split()) for t in texts if t)
+
+
+def classify_shop_surface(
+    ctx: Optional[PerceptionContext],
+    *,
+    extra: Optional[Dict[str, Any]] = None,
+    shop_cards: Optional[Sequence[Dict[str, Any]]] = None,
+    board_ledger: Optional[Any] = None,
+    policy_engine: Optional[Any] = None,
+) -> str:
+    """判定当前商店界面属于「列车/开拓商店弹窗」还是「常规金币角色商店」。
+
+    主特征优先级（简单、清晰、不易误判）：
+    1. 标题强词（开拓商店 / 列车商店 / 星穹列车）+ 无 btn_refresh -> 列车商店；
+    2. 存在 slot_special_shop 且检出 slot_shop 卡，且不是「带常驻开拓力 HUD 的常规商店」-> 列车商店；
+    3. 标题强词命中 -> 列车商店；
+    4. 常规三件套 btn_refresh + btn_buy_exp（且无 slot_special_shop 列车特征）-> 常规商店；
+    5. 徽章可见但卡面全漏检：无刷新/买经验键 -> 列车商店弹窗，否则视为常规商店；
+    6. 其余未知。
+
+    关闭路径严格按本判定分流：列车商店走弹窗关闭/退出/ESC，常规商店才允许点右下角 num_gold「收起」。
+    """
+    if ctx is None:
+        return SHOP_SURFACE_UNKNOWN
+    dets = [d for d in (getattr(ctx, "detections", ()) or ()) if isinstance(d, dict)]
+    cards: List[Dict[str, Any]] = (
+        [c for c in shop_cards if isinstance(c, dict)]
+        if shop_cards is not None
+        else [d for d in dets if d.get("class_name") == "slot_shop"]
+    )
+    ref_c = sum(1 for d in dets if d.get("class_name") == "btn_refresh")
+    exp_c = sum(1 for d in dets if d.get("class_name") == "btn_buy_exp")
+    bench_c = sum(1 for d in dets if d.get("class_name") == "slot_bench")
+    special_slots = [d for d in dets if d.get("class_name") == "slot_special_shop"]
+    if not cards and not special_slots:
+        return SHOP_SURFACE_UNKNOWN
+
+    title_hit = False
+    combined = _train_title_text(ctx, cards, special_slots, extra)
+    if combined:
+        title_hit = any(kw in combined for kw in _TRAIN_SURFACE_TITLE_KEYWORDS)
+
+    if title_hit and ref_c == 0:
+        return SHOP_SURFACE_TRAIN
+    if special_slots and cards:
+        # 开拓银轨激活后左上角 slot_special_shop 常驻：常规金币商店严禁被误判为列车商店
+        if not is_regular_hero_shop_with_hud(
+            ctx, extra=extra, shop_cards=cards
+        ):
+            return SHOP_SURFACE_TRAIN
+    if title_hit:
+        return SHOP_SURFACE_TRAIN
+    if special_slots and not cards:
+        # 开拓力徽章可见但卡面全漏检：有常规商店刷新/买经验键 -> 常规商店，否则按列车商店弹窗处理
+        if ref_c == 0 and exp_c == 0:
+            return SHOP_SURFACE_TRAIN
+        return SHOP_SURFACE_REGULAR
+    if ref_c >= 1 and exp_c >= 1 and bench_c >= 1 and not special_slots:
+        return SHOP_SURFACE_REGULAR
+    if ref_c >= 1 and exp_c >= 1:
+        return SHOP_SURFACE_REGULAR
+    return SHOP_SURFACE_UNKNOWN
+
+
+def find_train_shop_close_button(
+    ctx: Optional[PerceptionContext],
+) -> Optional[Dict[str, Any]]:
+    """在当帧检出中定位列车商店弹窗自带的「关闭/退出/离开/取消」按钮。"""
+    if ctx is None:
+        return None
+    for d in getattr(ctx, "detections", ()) or ():
+        if not isinstance(d, dict):
+            continue
+        if d.get("class_name") not in ("btn_confirm", "btn_battle"):
+            continue
+        txt = "".join(str(extract_detection_ocr_text(d, ctx) or "").split())
+        if not txt:
+            continue
+        if any(kw in txt for kw in _TRAIN_CLOSE_FORBIDDEN if kw):
+            continue
+        if any(kw in txt for kw in _TRAIN_CLOSE_KEYWORDS if kw):
+            return d
+    return None
+
+
+def _bump_train_shop_close_streak(ledger: Optional[Any]) -> int:
+    streak = 0
+    if ledger is not None:
+        try:
+            streak = int(getattr(ledger, "_train_shop_close_streak", 0) or 0)
+        except (TypeError, ValueError):
+            streak = 0
+    streak += 1
+    if ledger is not None:
+        try:
+            setattr(ledger, "_train_shop_close_streak", streak)
+        except Exception:
+            pass
+    return streak
+
+
+def reset_train_shop_close_streak(ledger: Optional[Any]) -> None:
+    if ledger is not None:
+        try:
+            setattr(ledger, "_train_shop_close_streak", 0)
+        except Exception:
+            pass
+
+
+def close_train_shop_popup(
+    executor: ActionExecutor,
+    ctx: PerceptionContext,
+    *,
+    node: Optional[Any] = None,
+    board_ledger: Optional[Any] = None,
+    reason: str = "",
+) -> Tuple[bool, str]:
+    """列车商店专用关闭路径：按轮换策略关闭弹窗，绝不点右下角 num_gold「收起」。
+
+    Returns:
+        (ok, strategy) —— strategy 为本次采用的关闭策略名，便于日志与单测断言。
+    """
+    ledger = board_ledger if board_ledger is not None else getattr(node, "board_ledger", None)
+    streak = _bump_train_shop_close_streak(ledger)
+    idx = min(streak - 1, len(_TRAIN_SHOP_CLOSE_STEPS) - 1)
+    strategy = _TRAIN_SHOP_CLOSE_STEPS[idx]
+    cap_w, cap_h = get_ctx_resolution(ctx)
+    sw = int(cap_w or 1920)
+    sh = int(cap_h or 1080)
+
+    def _click_anchor(ax: float, ay: float) -> bool:
+        px, py = int(round(sw * ax)), int(round(sh * ay))
+        d = 14
+        target = {
+            "center": (px, py),
+            "box": [max(0, px - d), max(0, py - d), min(sw, px + d), min(sh, py + d)],
+        }
+        return bool(click_target(executor, target, ctx=ctx))
+
+    def _press_esc() -> bool:
+        try:
+            if hasattr(executor, "press_esc"):
+                executor.press_esc()
+                return True
+            if hasattr(executor, "press_key"):
+                executor.press_key(0x1B)
+                return True
+        except Exception:
+            return False
+        return False
+
+    ok = False
+    if strategy == "ocr_button":
+        btn = find_train_shop_close_button(ctx)
+        if btn is not None:
+            ok = bool(click_target(executor, btn, ctx=ctx))
+            strategy = "ocr_button"
+        else:
+            # 本帧没有可见关闭按钮：直接顺延到 ESC，避免空点击浪费一帧
+            ok = _press_esc()
+            strategy = "esc"
+    elif strategy == "esc":
+        ok = _press_esc()
+    elif strategy == "x_anchor":
+        ok = _click_anchor(*_TRAIN_SHOP_CLOSE_X_ANCHOR)
+    elif strategy == "x_anchor_alt":
+        ok = _click_anchor(*_TRAIN_SHOP_CLOSE_X_ANCHOR_ALT)
+    else:
+        ok = _press_esc()
+        try:
+            click_safe_exit(executor, ctx)
+        except Exception:
+            pass
+        strategy = "esc_blank"
+
+    logger.info(
+        "【列车商店】专用关闭策略=%s(第%d次, %s) 成功=%s",
+        strategy,
+        streak,
+        reason or "无法购买/买完退出",
+        ok,
+    )
+    return ok, strategy
 
 
 def is_regular_hero_shop_with_hud(
@@ -473,6 +727,8 @@ def mark_train_shop_open_attempt(
     try:
         setattr(board_ledger, "last_train_shop_open_round", int(round_num or 0))
         setattr(board_ledger, "last_train_shop_open_ts", time.monotonic())
+        # 新开一次列车商店：重置「弹窗专用关闭」策略轮换水位
+        setattr(board_ledger, "_train_shop_close_streak", 0)
         if power is not None:
             setattr(board_ledger, "last_train_shop_attempt_power", int(power))
     except Exception:
@@ -621,6 +877,11 @@ class TrainShopHandler:
 
     def match(self, modal_ctx: SpecialModalContext) -> Optional[Dict[str, Any]]:
         if not (1 <= len(modal_ctx.shop_cards) <= 5):
+            # 弹窗已关闭：重置关闭策略轮换水位，下次开店重新从「关闭按钮/ESC」开始
+            reset_train_shop_close_streak(
+                getattr(getattr(modal_ctx, "node", None), "board_ledger", None)
+                or getattr(modal_ctx, "board_ledger", None)
+            )
             return None
 
         node = modal_ctx.node
@@ -759,12 +1020,18 @@ class TrainShopHandler:
         by_title = raw_by_title
 
         if not by_title:
-            click_safe_exit(executor, ctx)
+            ok_exit, strategy = close_train_shop_popup(
+                executor,
+                ctx,
+                node=getattr(modal_ctx, "node", None),
+                board_ledger=visit_ledger,
+                reason="商品表为空",
+            )
             _mark_visit(power)
             return ActionResult(
                 success=True,
                 action_type="special_train_shop_exit",
-                message=f"列车商店商品表为空(power={power}, db_count=0)，点击安全空位退出",
+                message=f"列车商店商品表为空(power={power}, db_count=0)，弹窗专用关闭[{strategy}]退出(ok={ok_exit})",
             )
 
         effective_budget = int(power) if (power is not None and power >= 0) else 0
@@ -773,12 +1040,18 @@ class TrainShopHandler:
             for m in by_title.values()
         )
         if (power is None or power <= 0) and not has_free_zero_item_in_cfg:
-            click_safe_exit(executor, ctx)
+            ok_exit, strategy = close_train_shop_popup(
+                executor,
+                ctx,
+                node=getattr(modal_ctx, "node", None),
+                board_ledger=visit_ledger,
+                reason="开拓力不足",
+            )
             _mark_visit(power)
             return ActionResult(
                 success=True,
                 action_type="special_train_shop_exit",
-                message=f"列车商店开拓力不足(power={power})，点击安全空位退出",
+                message=f"列车商店开拓力不足(power={power})，弹窗专用关闭[{strategy}]退出(ok={ok_exit})",
             )
 
         price_kws = (modal_ctx.ui_keywords.get("train_shop") or {}).get("price_keywords") or _DEFAULT_PRICE_KEYWORDS
@@ -893,12 +1166,18 @@ class TrainShopHandler:
                 message=f"列车商店商品【{winner.get('title', '未知商品')}】点击失败",
             )
         if res.purchases_count <= 0:
-            click_safe_exit(executor, ctx)
+            ok_exit, strategy = close_train_shop_popup(
+                executor,
+                ctx,
+                node=getattr(modal_ctx, "node", None),
+                board_ledger=visit_ledger,
+                reason="无法购买可识别商品",
+            )
             _mark_visit(power)
             return ActionResult(
                 success=True,
                 action_type="special_train_shop_exit",
-                message=f"列车商店当前开拓力({power})无法购买任何可识别商品，点击安全空位退出",
+                message=f"列车商店当前开拓力({power})无法购买任何可识别商品，弹窗专用关闭[{strategy}]退出(ok={ok_exit})",
             )
         winner = winner_holder["winner"]
         _mark_visit(power)
@@ -910,13 +1189,20 @@ class TrainShopHandler:
 
 
 __all__ = [
+    "SHOP_SURFACE_REGULAR",
+    "SHOP_SURFACE_TRAIN",
+    "SHOP_SURFACE_UNKNOWN",
     "TrainShopHandler",
+    "classify_shop_surface",
+    "close_train_shop_popup",
     "extract_dynamic_price_from_ocr",
+    "find_train_shop_close_button",
     "get_min_train_shop_item_price",
     "is_regular_hero_shop_with_hud",
     "is_train_shop_bond_active",
     "mark_train_shop_open_attempt",
     "read_trailblaze_power",
     "record_train_shop_visit",
+    "reset_train_shop_close_streak",
     "should_proactively_open_train_shop",
 ]

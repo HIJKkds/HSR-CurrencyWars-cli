@@ -74,6 +74,134 @@ def _best_slot_distance_sq(
     return best_cl, best_dist_sq
 
 
+def _obj_attr(obj: Any, name: str, default: Any = None) -> Any:
+    """兼容 dict 检出框与槽位对象的统一字段读取。"""
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
+def _obj_center(obj: Any) -> Optional[Tuple[float, float]]:
+    c = _obj_attr(obj, "center")
+    if isinstance(c, (list, tuple)) and len(c) >= 2:
+        try:
+            return float(c[0]), float(c[1])
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _obj_box(obj: Any) -> Optional[Tuple[float, float, float, float]]:
+    b = _obj_attr(obj, "box")
+    if isinstance(b, (list, tuple)) and len(b) >= 4:
+        try:
+            x1, y1, x2, y2 = float(b[0]), float(b[1]), float(b[2]), float(b[3])
+        except (TypeError, ValueError):
+            return None
+        if x2 > x1 and y2 > y1:
+            return x1, y1, x2, y2
+    return None
+
+
+def _equip_zone_scale(screen_h: int) -> float:
+    return max(0.5, float(screen_h) / 1080.0)
+
+
+def slot_equip_zone_hit_sq(
+    slot: Any,
+    ix: float,
+    iy: float,
+    *,
+    equip_y_min: float,
+    equip_y_max: float,
+    half_width_min: float,
+    half_width_margin: float,
+    box_pad: float = 0.0,
+) -> Optional[float]:
+    """判定 (ix, iy) 是否落在某角色槽位的「装备挂点」几何带内。
+
+    归属带 = 槽位框内（含少量外扩） ∪ 槽位中心正下方/边缘的装备挂点矩形
+    （横向 half_width_min/框半宽+margin 容差，纵向 equip_y_min~equip_y_max）。
+    命中返回中心距平方（越小越属于该槽位），未命中返回 None。
+    """
+    center = _obj_center(slot)
+    if center is None:
+        return None
+    cx, cy = center
+    if cx == 0.0 and cy == 0.0:
+        return None
+    box = _obj_box(slot)
+    if box is not None:
+        half_w = max(half_width_min, (box[2] - box[0]) / 2.0 + half_width_margin)
+    else:
+        half_w = half_width_min
+    dx = float(ix) - cx
+    if not (-half_w <= dx <= half_w):
+        return None
+    inside_box = bool(
+        box is not None
+        and (box[0] - box_pad) <= ix <= (box[2] + box_pad)
+        and (box[1] - box_pad) <= iy <= (box[3] + box_pad)
+    )
+    in_equip_band = (cy + equip_y_min) <= iy <= (cy + equip_y_max)
+    if not (inside_box or in_equip_band):
+        return None
+    dy = float(iy) - cy
+    return dx * dx + dy * dy
+
+
+def resolve_item_owner_slot(
+    item_det: Any,
+    slots: Any,
+    *,
+    screen_w: int = 1920,
+    screen_h: int = 1080,
+) -> Optional[Any]:
+    """判定 slot_item 检出在几何上归属哪个角色槽位（dict 检出框或 SlotState 对象）。
+
+    这是「装备归属」的唯一 SSOT：只认已占用槽位，取距离最近的归属槽；
+    备战席（slot_bench）与战场（slot_front）共用同一套挂点几何规则。
+    """
+    if not isinstance(item_det, dict) or not slots:
+        return None
+    box = list(item_det.get("box", [0, 0, 0, 0]) or [0, 0, 0, 0])
+    center = item_det.get("center")
+    if isinstance(center, (list, tuple)) and len(center) >= 2 and (center[0] or center[1]):
+        ix, iy = float(center[0]), float(center[1])
+    elif len(box) >= 4:
+        ix, iy = (float(box[0]) + float(box[2])) * 0.5, (float(box[1]) + float(box[3])) * 0.5
+    else:
+        return None
+    if ix == 0.0 and iy == 0.0:
+        return None
+
+    p_cfg = GLOBAL_SETTINGS.placement
+    scale = _equip_zone_scale(screen_h)
+    equip_y_min = float(p_cfg.equip_association_y_min) * scale
+    equip_y_max = float(p_cfg.equip_association_y_max) * scale
+    half_width_min = float(p_cfg.equip_half_width_min) * scale
+    half_width_margin = float(p_cfg.equip_half_width_margin) * scale
+
+    best_owner: Optional[Any] = None
+    best_dist_sq = float("inf")
+    for slot in slots:
+        if not bool(_obj_attr(slot, "is_occupied", False)):
+            continue
+        dist_sq = slot_equip_zone_hit_sq(
+            slot,
+            ix,
+            iy,
+            equip_y_min=equip_y_min,
+            equip_y_max=equip_y_max,
+            half_width_min=half_width_min,
+            half_width_margin=half_width_margin,
+        )
+        if dist_sq is not None and dist_sq < best_dist_sq:
+            best_dist_sq = dist_sq
+            best_owner = slot
+    return best_owner
+
+
 def _append_item_respecting_cap(
     slot_dict: Dict[str, Any],
     item_name: str,
@@ -263,20 +391,19 @@ class PlacementManager:
         policy_engine: Optional[Any] = None,
         field_slots: Optional[List[Dict[str, Any]]] = None,
     ) -> List[Dict[str, Any]]:
-        """提取备战席 slot_bench 槽位，并将 x < right_zone_x 区域内其下方检出的 slot_item 几何归属至对应备战席角色。"""
+        """提取备战席 slot_bench 槽位，并把几何归属于任一备战席角色的 slot_item 计入其装备。
+
+        归属严格走 resolve_item_owner_slot 的挂点几何（框内 ∪ 中心正下方/边缘挂点带），
+        不再用 right_zone_x 一刀切：9 格备战席最右角色/三件装备横向铺开时图标中心会越过
+        0.75*W，那部分装备仍属于该角色，绝不能漏成右侧背包闲置装备。
+        """
         if not ctx or not hasattr(ctx, "detections"):
             return []
 
         screen_w, screen_h = _resolve_screen_size(ctx, screen_w, screen_h)
         p_cfg = GLOBAL_SETTINGS.placement
         e_cfg = GLOBAL_SETTINGS.equipment
-        right_zone_x = int(screen_w * e_cfg.right_zone_x_ratio)
         bench_top_y = int(screen_h * p_cfg.bench_top_y_ratio)
-        res_scale = max(0.5, float(screen_h) / 1080.0)
-        equip_y_min = float(p_cfg.equip_association_y_min) * res_scale
-        equip_y_max = float(p_cfg.equip_association_y_max) * res_scale
-        half_width_min = float(p_cfg.equip_half_width_min) * res_scale
-        half_width_margin = float(p_cfg.equip_half_width_margin) * res_scale
         max_non_basic = e_cfg.max_non_basic_per_hero
 
         bench_entries: List[Dict[str, Any]] = []
@@ -311,23 +438,24 @@ class PlacementManager:
             ix, iy = _extract_center(item_det, i_box)
             if ix == 0 and iy == 0:
                 continue
-            if ix >= right_zone_x:
-                continue
+            # 严禁用 right_zone_x 直接裁掉右侧备战席角色的装备图标：
+            # 9 格备战席最右角色 / 三件装备横向铺开时其图标中心会越过 0.75*W，
+            # 若此处跳过就会被误归入右侧背包闲置装备。归属只由几何挂点决定。
             i_name = _extract_item_name(item_det)
             if not i_name:
                 continue
 
-            best_bench, bench_dist_sq = _best_slot_distance_sq(
-                bench_entries, ix, iy, equip_y_min, equip_y_max, half_width_min, half_width_margin
+            best_bench = resolve_item_owner_slot(
+                item_det, bench_entries, screen_w=screen_w, screen_h=screen_h
             )
             if best_bench is None:
                 continue
 
             if iy < bench_top_y and occupied_fields:
-                best_field, field_dist_sq = _best_slot_distance_sq(
-                    occupied_fields, ix, iy, equip_y_min, equip_y_max, half_width_min, half_width_margin
-                )
-                if best_field is not None and field_dist_sq <= bench_dist_sq:
+                # 战场区上方且同时归属于某个场上槽位时，交由战场分类器归属，避免重复穿戴
+                if resolve_item_owner_slot(
+                    item_det, occupied_fields, screen_w=screen_w, screen_h=screen_h
+                ) is not None:
                     continue
 
             _append_item_respecting_cap(best_bench, i_name, max_non_basic)
@@ -335,4 +463,4 @@ class PlacementManager:
         return bench_entries
 
 
-__all__ = ["PlacementManager"]
+__all__ = ["PlacementManager", "resolve_item_owner_slot", "slot_equip_zone_hit_sq"]

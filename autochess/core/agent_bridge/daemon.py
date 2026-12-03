@@ -95,17 +95,67 @@ class BridgeDaemonServer:
         host: str = DEFAULT_DAEMON_HOST,
         port: int = DEFAULT_DAEMON_PORT,
         write_state_file: bool = True,
+        auto_overlay: bool = False,
     ) -> None:
         self.bridge = bridge
         self.host = str(host or DEFAULT_DAEMON_HOST)
         self.port = int(port)
         self.write_state_file = bool(write_state_file)
+        self.auto_overlay = bool(auto_overlay)
+        self._overlay_manually_closed = False
+        self._overlay_spawned_by_server = False
+        self._last_overlay_ensure_ts: float = 0.0
+        self._overlay_lock = threading.Lock()
         self._httpd: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
         self._shutdown_requested = threading.Event()
         self.overlay_feed = OverlayFeedStore(
             persist_path=get_overlay_feed_path() if self.write_state_file else None
         )
+
+    def ensure_overlay_for_game(
+        self,
+        *,
+        force: bool = False,
+        width: int = 390,
+        height: int = 470,
+        opacity: float = 0.92,
+        follow_game: bool = True,
+    ) -> Dict[str, Any]:
+        """由守护进程自身拉起悬浮窗（继承管理员完整性级别，稳压管理员权限游戏窗口之上）。"""
+        with self._overlay_lock:
+            cur = get_overlay_status()
+            if cur.get("running"):
+                return {"ok": True, "already_running": True, "overlay": cur}
+            if not force:
+                if not self.auto_overlay or self._overlay_manually_closed:
+                    return {"ok": True, "skipped": True, "reason": "overlay_disabled", "overlay": cur}
+                now = time.monotonic()
+                if now - self._last_overlay_ensure_ts < 5.0:
+                    return {"ok": True, "skipped": True, "reason": "throttled", "overlay": cur}
+                self._last_overlay_ensure_ts = now
+                try:
+                    from core.infra.game_window import find_game_window
+
+                    hwnd, _title = find_game_window(require_visible=True, require_non_minimized=False)
+                except Exception:
+                    hwnd = None
+                if not hwnd:
+                    return {"ok": True, "skipped": True, "reason": "game_not_running", "overlay": cur}
+            else:
+                self._overlay_manually_closed = False
+
+            res = spawn_overlay_background(
+                host=self.host,
+                port=self.bound_port,
+                width=width,
+                height=height,
+                opacity=opacity,
+                follow_game=follow_game,
+            )
+            if res.get("ok"):
+                self._overlay_spawned_by_server = True
+            return res
 
     @property
     def bound_port(self) -> int:
@@ -149,6 +199,13 @@ class BridgeDaemonServer:
                 parsed = urllib.parse.urlsplit(self.path)
                 path = parsed.path.rstrip("/")
                 if path in ("", "/health", "/status"):
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    want_lite = str((qs.get("lite") or ["0"])[0]).strip().lower() in ("1", "true", "yes")
+                    if want_lite:
+                        st = server_ref.bridge.status(lite=True)
+                        st["daemon"] = {"running": True}
+                        self._send_json(200, st)
+                        return
                     st = server_ref.bridge.status()
                     st["daemon"] = {
                         "running": True,
@@ -184,7 +241,10 @@ class BridgeDaemonServer:
                             run_ocr=bool(body.get("run_ocr", True)),
                             save_annotated=body.get("save_annotated"),
                             with_hints=bool(body.get("with_hints", False)),
-                            compact=bool(body.get("compact", False)),
+                            compact=bool(body.get("compact", True)),
+                            lite=bool(body.get("lite", False)),
+                            fields=body.get("fields"),
+                            diagnostics=bool(body.get("diagnostics", False)),
                         )
                         if isinstance(res, dict) and res.get("ok"):
                             server_ref.overlay_feed.update_hud(
@@ -194,6 +254,12 @@ class BridgeDaemonServer:
                                     "dry_run": bool(server_ref.bridge.dry_run),
                                 }
                             )
+                            if server_ref.auto_overlay and not body.get("image_path") and not body.get("image"):
+                                threading.Thread(
+                                    target=server_ref.ensure_overlay_for_game,
+                                    kwargs={"force": False},
+                                    daemon=True,
+                                ).start()
                         self._send_json(200, res)
                         return
 
@@ -204,7 +270,7 @@ class BridgeDaemonServer:
                             if k not in (
                                 "action", "action_type", "dry_run",
                                 "observe_after", "observe_delay_s",
-                                "observe_with_hints", "observe_compact",
+                                "observe_with_hints", "observe_compact", "observe_fields",
                                 "thought", "thinking", "next_plan", "plan", "output",
                             )
                         }
@@ -220,6 +286,12 @@ class BridgeDaemonServer:
                                 action=act,
                                 kind="thought",
                             )
+                        if server_ref.auto_overlay:
+                            threading.Thread(
+                                target=server_ref.ensure_overlay_for_game,
+                                kwargs={"force": False},
+                                daemon=True,
+                            ).start()
 
                         res = server_ref.bridge.execute(
                             act,
@@ -228,7 +300,8 @@ class BridgeDaemonServer:
                             observe_after=bool(body.get("observe_after", False)),
                             observe_delay_s=float(body.get("observe_delay_s", 0.25)),
                             observe_with_hints=bool(body.get("observe_with_hints", False)),
-                            observe_compact=bool(body.get("observe_compact", False)),
+                            observe_compact=bool(body.get("observe_compact", True)),
+                            observe_fields=body.get("observe_fields"),
                         )
                         if isinstance(res, dict):
                             summary_msg = str(res.get("message") or act).strip()
@@ -253,6 +326,12 @@ class BridgeDaemonServer:
                         return
 
                     if path in ("/overlay/push", "/thought"):
+                        if server_ref.auto_overlay:
+                            threading.Thread(
+                                target=server_ref.ensure_overlay_for_game,
+                                kwargs={"force": False},
+                                daemon=True,
+                            ).start()
                         push_res = server_ref.overlay_feed.push(
                             thinking=str(body.get("thinking") or body.get("thought") or ""),
                             next_plan=str(body.get("next_plan") or body.get("plan") or ""),
@@ -266,6 +345,23 @@ class BridgeDaemonServer:
                         self._send_json(200, push_res)
                         return
 
+                    if path == "/overlay/ensure":
+                        res = server_ref.ensure_overlay_for_game(
+                            force=bool(body.get("force", True)),
+                            width=int(body.get("width") or 390),
+                            height=int(body.get("height") or 470),
+                            opacity=float(body.get("opacity") or 0.92),
+                            follow_game=bool(body.get("follow_game", True)),
+                        )
+                        self._send_json(200, res)
+                        return
+
+                    if path == "/overlay/close":
+                        server_ref._overlay_manually_closed = True
+                        res = stop_overlay_process()
+                        self._send_json(200, res)
+                        return
+
                     if path == "/overlay/clear":
                         self._send_json(200, server_ref.overlay_feed.clear())
                         return
@@ -277,6 +373,31 @@ class BridgeDaemonServer:
                             bond=str(body.get("bond") or ""),
                             limit=int(body.get("limit") or 10),
                         )
+                        self._send_json(200, res)
+                        return
+
+                    if path == "/coach":
+                        cmd = str(body.get("command") or "poll").strip()
+                        params = (
+                            body.get("params")
+                            if isinstance(body.get("params"), dict)
+                            else {k: v for k, v in body.items() if k != "command"}
+                        )
+                        res = server_ref.bridge.coach(cmd, params)
+                        if isinstance(res, dict) and res.get("ok") and cmd.lower().replace("-", "_") == "guide":
+                            g = res.get("guidance") or {}
+                            pc = str(g.get("primary_carry") or "")
+                            mb = str(g.get("main_bond") or "")
+                            rsn = str(g.get("reasoning") or "")
+                            plan_txt = " | ".join(x for x in (f"主C:{pc}" if pc else "", f"主羁绊:{mb}" if mb else "") if x)
+                            if plan_txt or rsn:
+                                server_ref.overlay_feed.push(
+                                    thinking=rsn,
+                                    next_plan=plan_txt or "LLM 教练指令已更新",
+                                    output=f"[Coach] {plan_txt}",
+                                    action="coach_guide",
+                                    kind="thought",
+                                )
                         self._send_json(200, res)
                         return
 
@@ -317,6 +438,13 @@ class BridgeDaemonServer:
         actual_port = int(self._httpd.server_address[1])
         if self.write_state_file:
             write_daemon_state(self.host, actual_port, os.getpid(), self.bridge.dry_run)
+        if self.auto_overlay:
+            threading.Thread(
+                target=self.ensure_overlay_for_game,
+                kwargs={"force": False},
+                daemon=True,
+                name="CWOverlayAutoEnsure",
+            ).start()
         if blocking:
             try:
                 self._httpd.serve_forever(poll_interval=0.25)
@@ -346,6 +474,12 @@ class BridgeDaemonServer:
                 pass
         if self.write_state_file:
             clear_daemon_state(expected_pid=os.getpid())
+        if self._overlay_spawned_by_server or self.auto_overlay:
+            try:
+                stop_overlay_process()
+            except Exception:
+                pass
+            self._overlay_spawned_by_server = False
         try:
             self.bridge.close()
         except Exception:
@@ -369,9 +503,10 @@ class BridgeHttpClient:
     def base_url(self) -> str:
         return f"http://{self.host}:{self.port}"
 
-    def health(self, timeout_s: float = 1.5) -> Optional[Dict[str, Any]]:
+    def health(self, timeout_s: float = 1.5, *, lite: bool = False) -> Optional[Dict[str, Any]]:
         try:
-            req = urllib.request.Request(f"{self.base_url}/health", method="GET")
+            suffix = "/health?lite=1" if lite else "/health"
+            req = urllib.request.Request(f"{self.base_url}{suffix}", method="GET")
             with urllib.request.urlopen(req, timeout=timeout_s) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except Exception:
@@ -500,6 +635,7 @@ def spawn_daemon_background(
     device: Optional[str] = None,
     eager_vision: bool = True,
     elevated: Optional[bool] = None,
+    auto_overlay: bool = True,
     wait_ready_s: float = 40.0,
 ) -> Dict[str, Any]:
     """在后台启动独立常驻视觉+操控守护进程，并等待 /health 就绪。
@@ -573,6 +709,8 @@ def spawn_daemon_background(
         py_args.extend(["--device", str(device)])
     if not eager_vision:
         py_args.append("--lazy-vision")
+    if not auto_overlay:
+        py_args.append("--no-overlay")
 
     need_uac = (sys.platform == "win32") and want_elevated and (not is_admin())
 
@@ -720,6 +858,7 @@ def spawn_overlay_background(
     width: int = 390,
     height: int = 470,
     opacity: float = 0.92,
+    follow_game: bool = True,
 ) -> Dict[str, Any]:
     """在后台拉起独立置顶 Agent 思维悬浮窗（幂等，避免重复弹窗）。"""
     cur = get_overlay_status()
@@ -755,6 +894,8 @@ def spawn_overlay_background(
         "--opacity",
         str(float(opacity)),
     ]
+    if not follow_game:
+        cmd.append("--no-follow-game")
 
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"

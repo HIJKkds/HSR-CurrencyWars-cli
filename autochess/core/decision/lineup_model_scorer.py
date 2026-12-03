@@ -639,6 +639,8 @@ class LineupModelScorer:
         self._session: Optional[Any] = None
         self._meta: Dict[str, Any] = {}
         self._self_play_prior: Dict[str, Any] = {}
+        self._parsed_combo_bias: List[Tuple[Tuple[str, ...], float]] = []
+        self._weak_late_carries: Set[str] = set()
         self._guides: List[GuideLineupRecord] = []
         self._extractor: Optional[LineupFeatureExtractor] = None
         self._loaded: bool = False
@@ -696,11 +698,25 @@ class LineupModelScorer:
             )
             self._meta = meta
             self._self_play_prior = {}
+            self._parsed_combo_bias = []
+            self._weak_late_carries = set()
             if self.prior_path.is_file():
                 try:
                     raw_prior = json.loads(self.prior_path.read_text(encoding="utf-8"))
                     if isinstance(raw_prior, dict):
                         self._self_play_prior = raw_prior
+                        self._weak_late_carries = {
+                            _norm_dot(r) for r in (raw_prior.get("weak_late_carry_roles") or ()) if _norm_dot(r)
+                        }
+                        parsed_cb: List[Tuple[Tuple[str, ...], float]] = []
+                        for ck, cv in (raw_prior.get("combo_bias") or {}).items():
+                            members = tuple(_norm_dot(m) for m in str(ck).split("+") if _norm_dot(m))
+                            if len(members) >= 2:
+                                try:
+                                    parsed_cb.append((members, float(cv)))
+                                except (TypeError, ValueError):
+                                    pass
+                        self._parsed_combo_bias = parsed_cb
                 except Exception as pexc:
                     logger.warning("加载自博弈先验文件失败 (%s)，继续使用纯 ONNX 模式: %s", self.prior_path, pexc)
             self._extractor = LineupFeatureExtractor(
@@ -735,6 +751,8 @@ class LineupModelScorer:
         self._available = False
         self._session = None
         self._self_play_prior = {}
+        self._parsed_combo_bias = []
+        self._weak_late_carries = set()
         return self._ensure_loaded()
 
     def get_self_play_prior_summary(self) -> Dict[str, Any]:
@@ -750,7 +768,86 @@ class LineupModelScorer:
             "role_count": len(sp.get("role_bias") or {}),
             "bond_count": len(sp.get("bond_bias") or {}),
             "synergy_count": len(sp.get("synergy_bias") or {}),
+            "combo_count": len(sp.get("combo_bias") or {}),
+            "weak_carry_count": len(self._weak_late_carries),
             "metadata": dict(sp.get("metadata") or {}),
+        }
+
+    @staticmethod
+    def _eval_guide_context_compat(
+        gprior: Mapping[str, Any],
+        ally_name: str,
+        *,
+        primary_carry: str = "",
+        main_bond: str = "",
+        shares_combat_bond: bool = False,
+        is_sustain: bool = False,
+    ) -> Dict[str, Any]:
+        """零硬编码官方攻略熵+PMI 上下文适配评估（与 cw_sim.guide_prior 同构，运行时零外部依赖）。"""
+        if not gprior or not ally_name:
+            return {"is_universal": False, "bias_gate": 1.0, "compat_score": 0.0, "status": "neutral"}
+        u_map = gprior.get("universality") or {}
+        u_thresh = float(gprior.get("universal_threshold", 0.76))
+        u_val = float(u_map.get(ally_name, 0.55 if is_sustain else 0.50))
+        is_univ = u_val >= u_thresh
+
+        c_pmi_all = gprior.get("carry_ally_pmi") or {}
+        c_prob_all = gprior.get("carry_ally_prob") or {}
+        b_pmi_all = gprior.get("bond_ally_pmi") or {}
+        b_prob_all = gprior.get("bond_ally_prob") or {}
+        has_c = bool(primary_carry and primary_carry in c_pmi_all)
+        has_b = bool(main_bond and main_bond in b_pmi_all)
+        pmi_c = float((c_pmi_all.get(primary_carry) or {}).get(ally_name, -0.35 if has_c else 0.0))
+        prob_c = float((c_prob_all.get(primary_carry) or {}).get(ally_name, 0.0))
+        pmi_b = float((b_pmi_all.get(main_bond) or {}).get(ally_name, -0.35 if has_b else 0.0))
+        prob_b = float((b_prob_all.get(main_bond) or {}).get(ally_name, 0.0))
+
+        if has_c and has_b:
+            joint_pmi = 0.55 * pmi_c + 0.45 * pmi_b
+            joint_prob = 0.55 * prob_c + 0.45 * prob_b
+        elif has_c:
+            joint_pmi, joint_prob = pmi_c, prob_c
+        elif has_b:
+            joint_pmi, joint_prob = pmi_b, prob_b
+        else:
+            joint_pmi, joint_prob = 0.0, 0.0
+
+        if is_univ:
+            pos_lift = max(0.0, joint_pmi) * 0.45 + min(0.35, max(prob_c, prob_b) * 0.45)
+            return {
+                "is_universal": True,
+                "bias_gate": round(max(0.85, u_val), 4),
+                "compat_score": round(min(1.0, 0.25 + 0.35 * u_val + pos_lift), 4),
+                "status": "universal",
+            }
+        if shares_combat_bond or joint_pmi >= 0.14 or (prob_c >= 0.25 and pmi_c >= 0.08) or (prob_b >= 0.28 and pmi_b >= 0.08):
+            compat = min(
+                1.0,
+                (0.32 if shares_combat_bond else 0.12)
+                + max(0.0, joint_pmi, pmi_c * 0.85, pmi_b * 0.85) * 0.58
+                + min(0.32, max(prob_c, prob_b) * 0.48),
+            )
+            return {"is_universal": False, "bias_gate": 1.0, "compat_score": round(compat, 4), "status": "matched"}
+        if (has_c or has_b) and joint_pmi <= -0.14 and joint_prob < 0.16:
+            if is_sustain:
+                return {
+                    "is_universal": False,
+                    "bias_gate": round(max(0.35, u_val * 0.65), 4),
+                    "compat_score": round(max(-0.35, joint_pmi * 0.50), 4),
+                    "status": "mismatch",
+                }
+            spec_s = max(0.45, 1.0 - max(0.0, u_val - 0.25) * 0.55)
+            return {
+                "is_universal": False,
+                "bias_gate": round(max(0.05, 0.22 * max(0.0, 1.0 + joint_pmi) * u_val), 4),
+                "compat_score": round(max(-1.0, joint_pmi * 1.25 * spec_s), 4),
+                "status": "mismatch",
+            }
+        return {
+            "is_universal": False,
+            "bias_gate": round(max(0.40, u_val), 4),
+            "compat_score": round(max(-0.15, min(0.15, joint_pmi * 0.25)), 4),
+            "status": "neutral",
         }
 
     def _compute_self_play_prior_delta(
@@ -761,10 +858,11 @@ class LineupModelScorer:
         *,
         primary_carry: str = "",
         primary_carry_bonds: Sequence[str] = (),
+        main_bond: str = "",
         cand_role_types: Sequence[str] = (),
         stage_plane: int = 2,
     ) -> float:
-        """计算自博弈迭代学到的克制融合偏置（严格聚焦 主C↔辅助/生存 适配性与单纯主C排他，零延迟）。"""
+        """计算自博弈迭代学到的克制融合偏置（结合官方攻略香农熵通辅与 PMI 上下文门控，防过拟合泄漏）。"""
         sp = self._self_play_prior
         if not sp:
             return 0.0
@@ -772,16 +870,21 @@ class LineupModelScorer:
         if not cn:
             return 0.0
         pc = _norm_dot(primary_carry)
+        mb = str(main_bond or "").strip()
 
         fcfg = sp.get("fusion_config") or {}
-        role_scale = float(fcfg.get("role_bias_scale", 1.0))
-        bond_scale = float(fcfg.get("bond_bias_scale", 0.45))
-        syn_scale = float(fcfg.get("synergy_bias_scale", 0.75))
-        partner_bonus = float(fcfg.get("partner_binding_bonus", 9.0))
+        role_scale = float(fcfg.get("role_bias_scale", 0.55))
+        bond_scale = float(fcfg.get("bond_bias_scale", 0.35))
+        syn_scale = float(fcfg.get("synergy_bias_scale", 0.55))
+        combo_scale = float(fcfg.get("combo_bias_scale", 0.25))
+        univ_bonus = float(fcfg.get("universal_support_bonus", 5.0))
+        guide_mismatch_pen = float(fcfg.get("guide_mismatch_penalty", 9.5))
+        weak_carry_pen = float(fcfg.get("weak_late_carry_penalty", -5.5))
+        partner_bonus = float(fcfg.get("partner_binding_bonus", 8.5))
         rev_carry_bonus = float(fcfg.get("reverse_carry_bonus", 5.5))
         unmatched_pen = float(fcfg.get("unmatched_conditional_penalty", -10.0))
         unrel_pure_pen = float(fcfg.get("unrelated_pure_carry_penalty", -12.0))
-        max_delta = abs(float(fcfg.get("max_prior_delta", 14.0)))
+        max_delta = abs(float(fcfg.get("max_prior_delta", 16.0)))
 
         rts = set(cand_role_types or ())
         bset = set(cand_bonds or ())
@@ -790,11 +893,42 @@ class LineupModelScorer:
         is_cand_support = "辅助" in rts
         is_cand_sustain = ("生存" in rts) or bool({"治疗", "守护"} & bset)
         is_cand_pure_carry = bool(is_cand_carry and not is_cand_support and not is_cand_sustain)
+        plane_int = int(stage_plane or 2)
+        is_weak_carry = cn in self._weak_late_carries
+        pc_is_weak = bool(pc and pc in self._weak_late_carries)
+
+        # 零硬编码攻略结构先验评估：自动识别通辅（缇宝/昔涟/千冶·刃/风堇等）与跨体系专辅错配（如欢愉队中的刻律德菈）
+        gprior = sp.get("guide_structure_prior") or {}
+        pc_combat_b = set(primary_carry_bonds or ()) - non_combat_b
+        cand_combat_b = bset - non_combat_b
+        shares_combat_b = bool((pc_combat_b & cand_combat_b) or (mb and mb in cand_combat_b))
+        ctx_compat: Optional[Dict[str, Any]] = None
+        if gprior and (is_cand_support or is_cand_sustain) and not is_cand_pure_carry and cn != pc and (pc or mb):
+            ctx_compat = self._eval_guide_context_compat(
+                gprior,
+                cn,
+                primary_carry=pc,
+                main_bond=mb,
+                shares_combat_bond=shares_combat_b,
+                is_sustain=is_cand_sustain,
+            )
 
         delta = 0.0
         role_bias = sp.get("role_bias") or {}
         if cn in role_bias:
-            delta += float(role_bias[cn]) * role_scale
+            rb_val = float(role_bias[cn]) * role_scale
+            # 上下文门控：对非通辅的正向全局 role_bias 乘以 bias_gate，防止跨体系过拟合泄漏
+            if rb_val > 0.0 and ctx_compat is not None:
+                rb_val *= float(ctx_compat.get("bias_gate", 1.0))
+            delta += rb_val
+
+        if ctx_compat is not None:
+            st_c = ctx_compat.get("status")
+            c_sc = float(ctx_compat.get("compat_score", 0.0))
+            if st_c == "universal" and plane_int >= 2:
+                delta += c_sc * univ_bonus
+            elif st_c == "mismatch":
+                delta += c_sc * guide_mismatch_pen * (1.0 if plane_int >= 2 else 0.55)
 
         bond_bias = sp.get("bond_bias") or {}
         if bond_bias and cand_bonds:
@@ -847,14 +981,47 @@ class LineupModelScorer:
                     delta += rev_carry_bonus
                     break
 
-        # 单核纯主 C 排他门控：已锁定核心主 C 后，与主 C 无共同战斗机制羁绊且非搭档的纯主 C 严厉扣分（促使其不买/尽早换下）
+        # 3人高胜率铁三角组合激励（凑齐 2/3 或 3/3 核心拼图时给予蒸馏正向拉升）
+        if self._parsed_combo_bias and owned_names and combo_scale > 0.0:
+            best_combo_gain = 0.0
+            for members, c_val in self._parsed_combo_bias:
+                if cn not in members:
+                    continue
+                others = [m for m in members if m != cn]
+                matched = sum(1 for m in others if m in owned_names)
+                if matched == len(others):
+                    gain = c_val
+                elif matched >= 1:
+                    gain = c_val * (0.45 * matched / max(1, len(others)))
+                else:
+                    continue
+                if abs(gain) > abs(best_combo_gain):
+                    best_combo_gain = gain
+            delta += best_combo_gain * combo_scale
+
+        # 1/2 费非白名单输出与弱势功能副手（托帕/椒丘/云璃/桂乃芬等）中后期软约束惩罚：
+        #   位面 1 保留正常过渡，位面 2/3 抑制其作为核心主 C 追星；若作为合格主 C 的同羁绊/搭档挂件则仅极轻约束。
+        if is_weak_carry and plane_int >= 2:
+            pc_combat_b = set(primary_carry_bonds or ()) - non_combat_b
+            cand_combat_b = bset - non_combat_b
+            shares_viable_pc = bool(pc and not pc_is_weak and (partner_matched or (pc_combat_b & cand_combat_b)))
+            if shares_viable_pc:
+                delta += -1.5 if plane_int == 2 else -2.5
+            else:
+                delta += weak_carry_pen * (0.85 if plane_int == 2 else 1.35)
+
+        # 单核纯主 C 排他门控：已锁定合格核心主 C 后，与主 C 无共同战斗机制羁绊且非搭档的纯主 C 严厉扣分；
+        # 若当前场上锁定的仅为弱势过渡主 C，则放行合格后期纯主 C 平滑换核！
         mech_bonds = {"群攻", "击破", "连击", "追击", "召唤", "持续伤害", "能量", "欢愉", "反击", "双龙吟", "盗火行者", "巡海游侠", "机心巧匠"}
         if pc and cn != pc and is_cand_pure_carry and not partner_matched:
-            pc_mech = set(primary_carry_bonds or ()) & mech_bonds
-            cand_mech = bset & mech_bonds
-            if not (pc_mech & cand_mech):
-                plane_scale = 0.60 if int(stage_plane or 2) <= 1 else (1.0 if int(stage_plane or 2) == 2 else 1.25)
-                delta += unrel_pure_pen * plane_scale
+            if pc_is_weak and not is_weak_carry:
+                pass
+            else:
+                pc_mech = set(primary_carry_bonds or ()) & mech_bonds
+                cand_mech = bset & mech_bonds
+                if not (pc_mech & cand_mech):
+                    plane_scale = 0.60 if plane_int <= 1 else (1.0 if plane_int == 2 else 1.25)
+                    delta += unrel_pure_pen * plane_scale
 
         return max(-max_delta, min(max_delta, delta))
 
@@ -1125,6 +1292,18 @@ class LineupModelScorer:
                     locked_pc = ""
             if not locked_pc and isinstance(eff_lock_ctx, dict):
                 locked_pc = _norm_dot(eff_lock_ctx.get("primary_carry") or "")
+            if not locked_pc and owned_std and pe is not None and hasattr(pe, "get_character_role_types"):
+                # 尚未显式锁核时，从场上已持有合格纯主 C 推断上下文主 C，避免前期专辅乱入不适配体系
+                board_std = self._resolve_role_names(list(board_roles or ()))
+                for r_o in sorted(board_std):
+                    try:
+                        o_rts = set(pe.get_character_role_types(r_o) or ())
+                    except Exception:
+                        o_rts = set()
+                    if ("主c" in o_rts or "输出" in o_rts) and "辅助" not in o_rts and r_o not in self._weak_late_carries:
+                        locked_pc = r_o
+                        break
+            eff_main_bond = str(main_bond or (eff_lock_ctx.get("main_bond") if isinstance(eff_lock_ctx, dict) else "") or "").strip()
             locked_pc_bonds = (
                 (char_bonds_map.get(locked_pc) or ()) if (locked_pc and isinstance(char_bonds_map, dict)) else ()
             )
@@ -1147,6 +1326,7 @@ class LineupModelScorer:
                         c_bonds,
                         primary_carry=locked_pc,
                         primary_carry_bonds=locked_pc_bonds,
+                        main_bond=eff_main_bond,
                         cand_role_types=c_rtypes,
                         stage_plane=eff_stage_plane,
                     )
@@ -1325,25 +1505,64 @@ class LineupModelScorer:
         if not bond_votes:
             return None
 
-        # 已锁定攻略的主羁绊优先直接沿用（强滞后：只要仍属可选主攻羁绊且非陷阱就不摇摆）
+        # 已锁定攻略的主羁绊优先直接沿用（强滞后：只要仍属可选主攻羁绊且非陷阱就不摇摆）；
+        # 若已锁定唯一主 C 且该主 C 具备有效主攻羁绊，则主羁绊严格限定在主 C 身上的羁绊内择优，杜绝“主 C 与主羁绊脱节”。
         cm = self.commitment
         locked_main_bond = str(cm.get_locked_main_bond() or "").strip()
+        locked_primary = str(cm.get_locked_primary_carry() or "").strip()
         lock_established = bool(prev_locked_guide_id) and prev_locked_guide_id == str(
             cm.get_locked_guide_id() or ""
         ).strip()
-        vote_ceiling = max(bond_votes.values()) if bond_votes else 0.0
+
+        carry_allowed_bonds: List[str] = []
+        pe = self._policy_engine
+        owned_norm_set = {_norm_dot(r) for r in owned if r}
+        carry_binding = bool(
+            locked_primary
+            and (lock_established or (_norm_dot(locked_primary) in owned_norm_set) or int(cm.state.lock_plane or 0) >= 2)
+        )
+        if carry_binding and pe is not None:
+            try:
+                std_pc = pe.resolve_role_name(locked_primary) or locked_primary
+                eff_fn = getattr(pe, "_get_effective_role_bonds", None)
+                raw_pc_bonds = eff_fn(std_pc, raw_input=locked_primary) if callable(eff_fn) else (
+                    getattr(pe, "_char_bonds", {}).get(std_pc, ())
+                )
+                for b in raw_pc_bonds or ():
+                    bs = str(b or "").strip()
+                    if not bs or self._is_trap_bond(bs):
+                        continue
+                    if off_set and bs not in off_set:
+                        continue
+                    if bs not in carry_allowed_bonds:
+                        carry_allowed_bonds.append(bs)
+            except Exception:
+                carry_allowed_bonds = []
+
+        effective_votes = bond_votes
+        if carry_allowed_bonds:
+            filtered_votes = {b: v for b, v in bond_votes.items() if b in carry_allowed_bonds}
+            if filtered_votes:
+                effective_votes = filtered_votes
+            else:
+                fallback_mb = locked_main_bond if locked_main_bond in carry_allowed_bonds else carry_allowed_bonds[0]
+                effective_votes = {fallback_mb: 0.0}
+
+        vote_ceiling = max(effective_votes.values()) if effective_votes else 0.0
         keep_locked_bond = bool(
             lock_established
             and locked_main_bond
-            and locked_main_bond in bond_votes
+            and locked_main_bond in effective_votes
             and not self._is_trap_bond(locked_main_bond)
-            and bond_votes[locked_main_bond] >= 0.5 * float(vote_ceiling)
+            and (vote_ceiling <= 0.0 or effective_votes[locked_main_bond] >= 0.5 * float(vote_ceiling))
         )
         if keep_locked_bond:
             chosen_main = locked_main_bond
-            main_vote = bond_votes[locked_main_bond]
+            main_vote = effective_votes[locked_main_bond]
         else:
-            chosen_main, main_vote = max(bond_votes.items(), key=lambda kv: kv[1])
+            chosen_main, main_vote = max(effective_votes.items(), key=lambda kv: kv[1])
+        if carry_allowed_bonds and cm.state.locked_main_bond not in carry_allowed_bonds:
+            cm.state.locked_main_bond = chosen_main
         active_rec, active_score = best_guide_for_bond.get(chosen_main, top[0])
         locked_guide_id = str(cm.get_locked_guide_id() or "").strip()
         locked_pair = next(((rec, sc) for rec, sc in top if rec.post_id == locked_guide_id), None)

@@ -306,6 +306,39 @@ class SpecialMultiSelectStateNode(BaseStateNode):
         dets = getattr(ctx, "detections", []) or []
         shop_cards = [d for d in dets if d.get("class_name") == "slot_shop"]
         if not shop_cards:
+            # 列车商店弹窗把卡面全部遮挡/漏检时，仍必须走弹窗专用关闭（ESC/右上角叉号），
+            # 绝不能只点安全空位原地空转（实机 2026-12-02 日志即为此类死循环）。
+            try:
+                from core.state_machine.nodes.modals.train_shop import (
+                    SHOP_SURFACE_TRAIN,
+                    classify_shop_surface,
+                    close_train_shop_popup,
+                )
+
+                if (
+                    classify_shop_surface(
+                        ctx,
+                        extra=getattr(ctx, "extra_info", None),
+                        shop_cards=[],
+                        board_ledger=self.board_ledger,
+                        policy_engine=self.policy_engine,
+                    )
+                    == SHOP_SURFACE_TRAIN
+                ):
+                    ok_exit, strategy = close_train_shop_popup(
+                        executor,
+                        ctx,
+                        node=self,
+                        board_ledger=self.board_ledger,
+                        reason="列车商店无可识别卡面",
+                    )
+                    return ActionResult(
+                        success=ok_exit,
+                        action_type="special_train_shop_exit",
+                        message=f"列车商店无 slot_shop 卡面，弹窗专用关闭[{strategy}]退出",
+                    )
+            except Exception:
+                pass
             self._click_safe_exit(executor, ctx)
             return ActionResult(
                 success=True,

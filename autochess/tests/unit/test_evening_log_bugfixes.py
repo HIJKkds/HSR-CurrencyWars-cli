@@ -686,3 +686,388 @@ def test_full_bench_unsellable_slot_backs_off_instead_of_looping():
             break
         assert r.action_type == "bench_cleanup_sell_blocked"
     assert seen_close, "全席不可售时必须在有限步内收敛为 shop_close 而不是原地发呆死循环"
+
+
+# ---------------------------------------------------------------------------
+# 7. 幕间茶歇：点选选项后标注框重合/漏检，也必须直接点「确定/确认」（不再原地重选选项）
+# ---------------------------------------------------------------------------
+def _tea_partner():
+    return {
+        "class_name": "slot_partner",
+        "box": [120, 220, 600, 840],
+        "center": (360, 530),
+        "conf": 0.93,
+    }
+
+
+def _tea_btn(box, text="", class_name="btn_battle"):
+    return {
+        "class_name": class_name,
+        "box": list(box),
+        "center": ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2),
+        "conf": 0.90,
+        "ocr_text": text,
+    }
+
+
+def _tea_select_frame():
+    """3 个选项（增益 x2 + 返回）的选择页帧。"""
+    return PerceptionContext(
+        resolution=(1920, 1080),
+        detections=[
+            _tea_partner(),
+            _tea_btn([1000, 400, 1600, 500], "聊一聊"),
+            _tea_btn([1000, 540, 1600, 640], "摇一摇"),
+            _tea_btn([1000, 680, 1600, 780], "返回"),
+        ],
+    )
+
+
+def test_tea_break_confirm_uses_recorded_box_when_boxes_shift_and_overlap():
+    """Bug 1 主回归：点选后当帧标注框整体重排/重合、又无 OCR「确定」时，仍直接点已选选项框右侧确认区。"""
+    from core.state_machine.nodes.tea_break_node import TeaBreakStateNode
+
+    node = TeaBreakStateNode()
+    exe = _FakeExecutor()
+    select_frame = _tea_select_frame()
+    r1 = node.step(select_frame, exe)
+    assert r1.action_type == "tea_break_select_option"
+    assert node._pending_option is not None
+    # click_target 走 click_box，记录的是选项框本身（最靠上的非返回选项）
+    assert exe.clicks[-1] == [1000, 400, 1600, 500], "第 1 帧应点选最靠上的非返回选项"
+
+    # 第 2 帧：卡片整体下移重排（与已选框完全不重叠）且 OCR 文本缺失（标注框重合/漏检典型场景）
+    shifted_frame = PerceptionContext(
+        resolution=(1920, 1080),
+        detections=[
+            _tea_partner(),
+            _tea_btn([1000, 760, 1600, 860]),
+            _tea_btn([1000, 880, 1600, 960]),
+            _tea_btn([1000, 990, 1600, 1060]),
+        ],
+    )
+    r2 = node.step(shifted_frame, exe)
+    assert r2.action_type == "tea_break_confirm_option", (
+        f"点选选项后必须直接二次确认，绝不再重选选项，实际={r2.action_type}"
+    )
+    assert node._pending_option is None
+    # 点击落在「第 1 帧记录的原选项框」内部右侧确认区（x1 + 0.85*w），而不是当帧任意卡片
+    assert exe.clicks[-1] == [1510, 450], f"应点击记录框右侧确认区，实际={exe.clicks[-1]}"
+
+
+def test_tea_break_confirm_short_text_button_found_even_if_misclassified():
+    """确认键被 YOLO 误标成非按钮类别时，仍能用「短文本 + 确认词」定位并点击。"""
+    from core.state_machine.nodes.tea_break_node import TeaBreakStateNode
+
+    node = TeaBreakStateNode()
+    exe = _FakeExecutor()
+    node.step(_tea_select_frame(), exe)
+
+    frame = PerceptionContext(
+        resolution=(1920, 1080),
+        detections=[
+            _tea_partner(),
+            _tea_btn([1450, 930, 1820, 1010], "点击空白处继续"),
+            # 独立「确定」按钮被误标为 slot_shop（非 btn_battle/btn_confirm）
+            _tea_btn([1290, 560, 1350, 610], "确定", class_name="slot_shop"),
+        ],
+    )
+    res = node.step(frame, exe)
+    assert res.action_type == "tea_break_confirm_option"
+    assert exe.clicks[-1] == [1290, 560, 1350, 610], f"应点击误标类别的确定按钮，实际={exe.clicks[-1]}"
+
+
+def test_tea_break_pending_without_any_button_uses_confirm_anchor_fallback():
+    """已点选选项但整帧按钮漏检：连续 3 帧后按右下角「确定」固定锚点兜底点击，而不是重新选选项。"""
+    from core.state_machine.nodes.tea_break_node import TeaBreakStateNode
+
+    node = TeaBreakStateNode()
+    exe = _FakeExecutor()
+    node.step(_tea_select_frame(), exe)
+
+    empty_frame = PerceptionContext(
+        resolution=(1920, 1080), detections=[_tea_partner()]
+    )
+    assert node.step(empty_frame, exe).action_type == "tea_break_wait"
+    assert node.step(empty_frame, exe).action_type == "tea_break_wait"
+    res = node.step(empty_frame, exe)
+    assert res.action_type == "tea_break_confirm_option", f"实际={res.action_type}"
+    assert exe.clicks[-1] == [1622, 977], f"应点击右下角确定锚点，实际={exe.clicks[-1]}"
+
+
+def test_tea_break_scorer_tolerates_confirm_button_extra_btn_battle():
+    """点选选项后展开的「确定」按钮会额外产生 btn_battle；上限放宽后仍必须判为 TEA_BREAK。"""
+    from core.state_machine import MultiModalScorer, StateID
+
+    frame = PerceptionContext(
+        resolution=(1920, 1080),
+        detections=[
+            _tea_partner(),
+            _tea_btn([1000, 320, 1600, 420], "聊一摇"),
+            _tea_btn([1000, 460, 1600, 560], "摇一摇"),
+            _tea_btn([1000, 600, 1600, 700], "返回"),
+            _tea_btn([1460, 740, 1580, 800], "确定"),
+            _tea_btn([1000, 820, 1180, 880], "确认"),
+        ],
+    )
+    assert float(MultiModalScorer.evaluate_state(StateID.TEA_BREAK, frame)) >= 0.95
+
+
+# ---------------------------------------------------------------------------
+# 8. 列车商店 vs 真实商店：主特征优先级区分 + 列车商店专用关闭（绝不点 num_gold 收起）
+# ---------------------------------------------------------------------------
+_NUM_GOLD_BOX = (920, 960, 1020, 1010)
+
+
+def _clicked_num_gold(clicks, box=_NUM_GOLD_BOX) -> bool:
+    """判断点击序列里是否点到右下角 num_gold「收起」区域（支持 box 与单点两种记录形式）。"""
+    x1, y1, x2, y2 = box
+    for click in clicks:
+        if not isinstance(click, list):
+            continue
+        if len(click) == 4:
+            if [float(v) for v in click] == [float(x1), float(y1), float(x2), float(y2)]:
+                return True
+            cx, cy = (click[0] + click[2]) / 2.0, (click[1] + click[3]) / 2.0
+        elif len(click) == 2:
+            cx, cy = click[0], click[1]
+        else:
+            continue
+        if x1 <= cx <= x2 and y1 <= cy <= y2:
+            return True
+    return False
+
+
+def _bench_row(count: int = 6):
+    return [
+        _det(
+            "slot_bench",
+            [180 + i * 130, 860, 290 + i * 130, 970],
+            is_empty=(i >= 2),
+            name=("三月七" if i == 0 else "empty"),
+        )
+        for i in range(count)
+    ]
+
+
+def _train_shop_modal_ctx(*, power_text="开拓力 45", with_special=True,
+                          items=("星期日", "瓦尔特", "三月七", "前台强度Ⅰ"), leak_bg=True):
+    dets = []
+    if with_special:
+        dets.append(_det("slot_special_shop", [40, 110, 190, 175], ocr_text=power_text))
+    for i, title in enumerate(items):
+        dets.append(
+            _det(
+                "slot_shop",
+                [300 + i * 310, 360, 560 + i * 310, 680],
+                name="empty",
+                similarity=0.25,
+                ocr_text=title,
+            )
+        )
+    if leak_bg:
+        dets.extend(_bench_row(6))
+        dets.append(_det("btn_refresh", [1520, 820, 1660, 890], ocr_text="刷新"))
+        dets.append(_det("btn_buy_exp", [140, 820, 280, 890], ocr_text="升级"))
+        dets.append(_det("num_gold", [920, 960, 1020, 1010], ocr_text="20"))
+        dets.append(_det("btn_battle", [1680, 900, 1860, 980], ocr_text="出战"))
+    return PerceptionContext(resolution=(1920, 1080), detections=dets)
+
+
+def _regular_shop_ctx(*, with_special_hud=False):
+    names = ("黄泉", "砂金", "知更鸟", "黑天鹅", "花火")
+    dets = [
+        _det(
+            "slot_shop",
+            [260 + i * 280, 520, 500 + i * 280, 760],
+            name=names[i],
+            similarity=0.94,
+            ocr_text=names[i],
+        )
+        for i in range(5)
+    ]
+    dets.extend(_bench_row(6))
+    dets.append(_det("btn_refresh", [1520, 820, 1660, 890], ocr_text="刷新"))
+    dets.append(_det("btn_buy_exp", [140, 820, 280, 890], ocr_text="升级"))
+    dets.append(_det("num_gold", [920, 960, 1020, 1010], ocr_text="30"))
+    dets.append(_det("btn_battle", [1680, 900, 1860, 980], ocr_text="出战"))
+    if with_special_hud:
+        # 开拓银轨激活后常驻左上角开拓力徽章：常规金币商店绝不能被判成列车商店
+        dets.append(_det("slot_special_shop", [40, 110, 190, 175], ocr_text="开拓力 40"))
+    return PerceptionContext(resolution=(1920, 1080), detections=dets)
+
+
+def test_shop_surface_classification_separates_train_and_regular_shop():
+    from core.state_machine.nodes.modals.train_shop import (
+        SHOP_SURFACE_REGULAR,
+        SHOP_SURFACE_TRAIN,
+        classify_shop_surface,
+    )
+
+    assert classify_shop_surface(_train_shop_modal_ctx()) == SHOP_SURFACE_TRAIN
+    assert classify_shop_surface(_regular_shop_ctx()) == SHOP_SURFACE_REGULAR
+    # 常驻开拓力 HUD + 高置信常规角色卡 -> 仍是真实商店
+    assert classify_shop_surface(_regular_shop_ctx(with_special_hud=True)) == SHOP_SURFACE_REGULAR
+    # 标题强词（弹窗遮挡开拓力徽章）-> 列车商店
+    title_ctx = _train_shop_modal_ctx(with_special=False, items=("星穹列车，跃迁！", "列车 姬子·启行"))
+    assert classify_shop_surface(title_ctx) == SHOP_SURFACE_TRAIN
+
+
+def test_train_shop_close_rotates_strategies_and_never_clicks_num_gold():
+    from core.state_machine.nodes.modals.train_shop import (
+        close_train_shop_popup,
+        reset_train_shop_close_streak,
+    )
+
+    ctx = _train_shop_modal_ctx()
+    ledger = BoardLedger()
+    reset_train_shop_close_streak(ledger)
+    exe = _FakeExecutor()
+    strategies = []
+    for _ in range(5):
+        _ok, strat = close_train_shop_popup(exe, ctx, board_ledger=ledger)
+        strategies.append(strat)
+
+    assert strategies[0] == "esc", "无 OCR 关闭按钮时首帧应直接 ESC 关闭弹窗"
+    assert "x_anchor" in strategies and "x_anchor_alt" in strategies
+    assert len(set(strategies)) >= 3, f"关闭策略必须按轮换推进，实际={strategies}"
+    assert not _clicked_num_gold(exe.clicks), (
+        f"列车商店绝不能点右下角 num_gold「收起」，实际点击={exe.clicks}"
+    )
+
+
+def test_train_shop_close_prefers_detected_exit_button():
+    from core.state_machine.nodes.modals.train_shop import (
+        close_train_shop_popup,
+        reset_train_shop_close_streak,
+    )
+
+    ctx = _train_shop_modal_ctx(leak_bg=False)
+    ctx.detections.append(_det("btn_confirm", [840, 900, 1060, 970], ocr_text="离开"))
+    ledger = BoardLedger()
+    reset_train_shop_close_streak(ledger)
+    exe = _FakeExecutor()
+    ok, strat = close_train_shop_popup(exe, ctx, board_ledger=ledger)
+    assert ok is True
+    assert strat == "ocr_button"
+    assert exe.clicks[-1] == [840, 900, 1060, 970]
+
+
+def test_shop_node_closes_train_shop_via_dedicated_path_not_num_gold():
+    """列车商店弹窗（开拓力徽章被遮挡）在 shop_node 中必须走弹窗专用关闭，绝不点 num_gold。"""
+    from core.state_machine.nodes.modals.train_shop import TrainShopHandler
+
+    pe = _engine()
+    ledger = BoardLedger(policy_engine=pe)
+    ledger.current_gold = 20
+    ledger.current_pop = 3
+    ledger.max_capacity = 8
+    ledger.round_num = 2
+    node = DecisionMakeNode(policy_engine=pe, board_ledger=ledger)
+    # 弹窗遮挡开拓力徽章：左右两路已知弹窗调度都拿不到列车商店插件（模拟羁绊/标题未同步）
+    ctx = _train_shop_modal_ctx(with_special=False, items=("星穹列车，跃迁！", "瓦尔特"))
+    exe = _FakeExecutor()
+    with mock.patch.object(TrainShopHandler, "match", return_value=None):
+        res = node.step(ctx, exe)
+    assert res.action_type == "shop_close", f"实际={res.action_type}"
+    assert "列车商店" in res.message
+    assert not _clicked_num_gold(exe.clicks), (
+        f"列车商店卡住时绝不能点 num_gold「收起」，实际点击={exe.clicks}"
+    )
+
+
+def test_shop_node_regular_shop_still_closes_with_num_gold():
+    pe = _engine()
+    ledger = BoardLedger(policy_engine=pe)
+    ledger.current_gold = 20
+    ledger.current_pop = 3
+    ledger.max_capacity = 8
+    ledger.round_num = 2
+    node = DecisionMakeNode(policy_engine=pe, board_ledger=ledger)
+    ctx = _regular_shop_ctx()
+    exe = _FakeExecutor()
+    forced = {"actions": [{"action_type": "shop_close"}], "buy_indices": []}
+    with mock.patch.object(pe, "plan_shop_decision", return_value=forced):
+        res = node.step(ctx, exe)
+    assert res.action_type == "shop_close"
+    assert "金币" in res.message
+    assert _clicked_num_gold(exe.clicks), f"真实商店必须点 num_gold 收起，实际={exe.clicks}"
+
+
+# ---------------------------------------------------------------------------
+# 9. 备战席角色身上的装备绝不进入 unassigned_items（右侧背包闲置装备）
+# ---------------------------------------------------------------------------
+def _nine_bench_dets():
+    """9 格备战席：最右槽位中心 x=1500 已越过 right_zone(0.75*1920=1440)。"""
+    dets = []
+    for i in range(9):
+        x = 380 + i * 140
+        occupied = i == 8
+        dets.append(
+            _det(
+                "slot_bench",
+                [x - 55, 930, x + 55, 1035],
+                name=("风堇" if occupied else "empty"),
+                is_empty=(not occupied),
+            )
+        )
+    return dets
+
+
+def test_bench_character_equipment_never_becomes_unassigned_item():
+    """Bug 3 主回归：最右备战席角色正下方/右侧（已越过 right_zone）的装备必须归入该角色，绝不进 unassigned。"""
+    pe = _engine()
+    ledger = BoardLedger(policy_engine=pe)
+    owned_item = _det("slot_item", [1495, 1010, 1555, 1070], name="折叠小刀", is_empty=False)
+    bag_item = _det("slot_item", [1650, 300, 1710, 360], name="和平手枪", is_empty=False)
+    ctx = PerceptionContext(
+        resolution=(1920, 1080),
+        detections=_nine_bench_dets() + [owned_item, bag_item],
+    )
+    ledger.sync_from_perception(ctx)
+
+    bench_occupied = [b for b in ledger.bench_slots if b.is_occupied]
+    assert bench_occupied, "最右备战席角色必须被识别"
+    assert "折叠小刀" in bench_occupied[0].equipped_items, (
+        f"备战席角色装备归属失败：{bench_occupied[0].equipped_items}"
+    )
+    unassigned_names = [it.item_name for it in ledger.unassigned_items]
+    assert "折叠小刀" not in unassigned_names, f"备战席角色装备严禁进入闲置装备：{unassigned_names}"
+    assert unassigned_names == ["和平手枪"], f"右侧背包真实闲置装备仍应保留：{unassigned_names}"
+    assert [it.item_name for it in ledger.item_slots] == ["和平手枪"]
+
+
+def test_unassigned_guard_keeps_equipment_manager_from_re_dragging_bench_gear():
+    """端到端：台账同步后装备引擎不应把备战席角色已穿装备当闲置装备再拖一次。"""
+    pe = _engine()
+    ledger = BoardLedger(policy_engine=pe)
+    ledger.round_num = 5
+    owned_item = _det("slot_item", [1495, 1010, 1555, 1070], name="折叠小刀", is_empty=False)
+    ctx = PerceptionContext(
+        resolution=(1920, 1080), detections=_nine_bench_dets() + [owned_item]
+    )
+    ledger.sync_from_perception(ctx)
+    assert ledger.unassigned_items == []
+
+    em = EquipmentManager(policy_engine=pe)
+    actions = em.plan_equipment_actions(ledger, policy_engine=pe)
+    if actions:
+        assert all(a.get("item_name") != "折叠小刀" for a in actions), (
+            f"绝不应对备战席角色已穿装备再次拖拽穿戴：{actions}"
+        )
+
+
+def test_field_character_equipment_in_right_zone_stays_owned():
+    """战场角色（后排靠右）挂点装备同样不得被判为闲置装备。"""
+    pe = _engine()
+    ledger = BoardLedger(policy_engine=pe)
+    front = _det("slot_front", [1440, 700, 1560, 810], name="阿格莱雅", similarity=0.95, is_empty=False)
+    owned_item = _det("slot_item", [1470, 780, 1530, 840], name="轮滑鞋", is_empty=False)
+    ctx = PerceptionContext(resolution=(1920, 1080), detections=[front, owned_item])
+    ledger.sync_from_perception(ctx)
+
+    assert ledger.unassigned_items == [], (
+        f"战场角色装备不得进入闲置装备：{[it.item_name for it in ledger.unassigned_items]}"
+    )
+    field_occ = [f for f in ledger.field_slots if f.is_occupied]
+    assert field_occ and "轮滑鞋" in field_occ[0].equipped_items

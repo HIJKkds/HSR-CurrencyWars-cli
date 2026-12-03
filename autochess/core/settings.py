@@ -208,6 +208,7 @@ class BenchSettings:
     max_capacity: int = 9
     eviction_unknown_role_score: float = 10.0
     low_score_sell_threshold: float = 0.0
+    auto_clean_unrelated_bench: bool = True  # 每回合整备阶段主动清理备战席无关角色（无需等到满席或凑整十利息）
     max_support_units: int = 2
     support_score_threshold: float = 100.0
     support_secondary_score_threshold: float = 100.0
@@ -306,7 +307,7 @@ class OCRSettings:
         "确认选择", "确认", "确定", "认选择",
     )
     confirm_forbidden_keywords: Tuple[str, ...] = (
-        "出战", "战斗", "敌方行动中", "我方行动中", "行动中",
+        "出战", "战斗", "主角选择", "选择主角", "敌方行动中", "我方行动中", "行动中",
     )
     # 结算页推进词：下一页/下页/继续/离开 只允许出现在这里
     settlement_keywords: Tuple[str, ...] = (

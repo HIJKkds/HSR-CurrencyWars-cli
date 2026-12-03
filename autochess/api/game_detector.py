@@ -18,13 +18,21 @@ from typing import Callable, Optional, Tuple
 from api.event_bus import EventBus
 from api.schemas import GameProcessStatus
 from core.infra.elevation import ensure_system_context, is_admin
-from core.infra.game_window import TARGET_CLASS, TARGET_PROCESS, TARGET_TITLES, probe_game_window
+from core.infra.game_window import (
+    TARGET_CLASS,
+    TARGET_PROCESS,
+    TARGET_PROCESSES,
+    TARGET_TITLES,
+    is_cloud_game_title,
+    probe_game_window,
+)
 
 
 class GameProcessDetector:
-    """《崩坏：星穹铁道》进程与窗口状态检测器"""
+    """《崩坏：星穹铁道》及《云·星穹铁道》PC 桌面客户端进程与窗口状态检测器"""
 
     TARGET_PROCESS = TARGET_PROCESS
+    TARGET_PROCESSES = TARGET_PROCESSES
     TARGET_TITLES = TARGET_TITLES
     TARGET_CLASS = TARGET_CLASS
 
@@ -139,6 +147,7 @@ class GameProcessDetector:
 
         if hwnd and not is_minimized and width > 0 and height > 0:
             fg_suffix = "" if is_fg else "（未置顶，暂停操作）"
+            display_name = "云·星穹铁道" if is_cloud_game_title(title) else "崩坏：星穹铁道"
             return GameProcessStatus(
                 detected=True,
                 process_running=True,
@@ -157,11 +166,12 @@ class GameProcessDetector:
                 win_y=info["win_y"],
                 win_width=info["win_w"],
                 win_height=info["win_h"],
-                message=f"已检测到《崩坏：星穹铁道》({width}×{height}){fg_suffix}",
+                message=f"已检测到《{display_name}》({width}×{height}){fg_suffix}",
                 checked_at=now,
             )
 
         if hwnd and is_minimized:
+            display_name = "云·星穹铁道" if is_cloud_game_title(title) else "崩坏：星穹铁道"
             return GameProcessStatus(
                 detected=False,
                 process_running=True,
@@ -174,7 +184,7 @@ class GameProcessDetector:
                 window_title=title,
                 width=width,
                 height=height,
-                message="《崩坏：星穹铁道》窗口已最小化，请先还原游戏窗口",
+                message=f"《{display_name}》窗口已最小化，请先还原游戏窗口",
                 checked_at=now,
             )
 
@@ -204,18 +214,21 @@ class GameProcessDetector:
         return probe_game_window(target_titles=self.TARGET_TITLES, target_class=self.TARGET_CLASS)
 
     def _is_process_running_win32(self) -> bool:
-        """兜底检测 StarRail.exe 进程是否存在（例如启动器刚拉起窗口尚未显示）"""
-        try:
-            res = subprocess.run(
-                ["tasklist", "/FI", f"IMAGENAME eq {self.TARGET_PROCESS}", "/NH"],
-                capture_output=True,
-                text=True,
-                timeout=1.5,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            return self.TARGET_PROCESS.lower() in (res.stdout or "").lower()
-        except Exception:
-            return False
+        """兜底检测原生 StarRail.exe 或云·星穹铁道客户端进程是否存在（例如启动器刚拉起窗口尚未显示）"""
+        for proc_name in getattr(self, "TARGET_PROCESSES", (self.TARGET_PROCESS,)):
+            try:
+                res = subprocess.run(
+                    ["tasklist", "/FI", f"IMAGENAME eq {proc_name}", "/NH"],
+                    capture_output=True,
+                    text=True,
+                    timeout=1.5,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                if proc_name.lower() in (res.stdout or "").lower():
+                    return True
+            except Exception:
+                continue
+        return False
 
 
 Dict_Holder = dict

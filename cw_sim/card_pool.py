@@ -21,9 +21,21 @@ from cw_sim.schemas import CharacterSpec, SimShopSlot
 class SharedCardPool:
     """公共卡池管理器（严格保证：默认每卡 9 张，晶矿掉落与未刷新商店异步独立）。"""
 
+    DEFAULT_COPIES_BY_COST: Dict[int, int] = {1: 24, 2: 20, 3: 16, 4: 11, 5: 9}
+
     def __init__(self, bundle: SimDataBundle) -> None:
         self.bundle = bundle
         self.copies_per_card: int = int(bundle.shop_odds.get("default_copies_per_card", 9) or 9)
+        raw_by_cost = bundle.shop_odds.get("copies_by_cost")
+        self.copies_by_cost: Dict[int, int] = dict(self.DEFAULT_COPIES_BY_COST)
+        if isinstance(raw_by_cost, dict):
+            for ck, cv in raw_by_cost.items():
+                try:
+                    self.copies_by_cost[int(ck)] = max(9, int(cv))
+                except (TypeError, ValueError):
+                    pass
+        # 5 费严格保持 9 张（NGA 概率实锤）
+        self.copies_by_cost[5] = int(self.copies_per_card)
         self.shop_slots: int = int(bundle.shop_odds.get("shop_slots", 5) or 5)
         self.crystal_drop_independent_of_shop: bool = bool(
             bundle.shop_odds.get("crystal_drop_independent_of_shop", True)
@@ -55,8 +67,14 @@ class SharedCardPool:
     # ------------------------------------------------------------------
     # 池状态
     # ------------------------------------------------------------------
+    def copies_for_role(self, role_name: str) -> int:
+        spec = self.bundle.characters.get(role_name)
+        if spec is None:
+            return self.copies_per_card
+        return int(self.copies_by_cost.get(max(1, min(5, int(spec.cost))), self.copies_per_card))
+
     def reset(self) -> None:
-        self.remaining = {name: self.copies_per_card for name in self.bundle.characters}
+        self.remaining = {name: self.copies_for_role(name) for name in self.bundle.characters}
         self.crystal_drops_beyond_pool = 0
 
     def remaining_total(self) -> int:
@@ -106,15 +124,13 @@ class SharedCardPool:
     def return_unpurchased_shop(self, current_shop: Sequence[SimShopSlot]) -> None:
         for slot in current_shop:
             if not slot.purchased and slot.drawn_from_pool and slot.role_name in self.remaining:
-                self.remaining[slot.role_name] = min(
-                    self.copies_per_card, self.remaining[slot.role_name] + 1
-                )
+                cap = self.copies_for_role(slot.role_name)
+                self.remaining[slot.role_name] = min(cap, self.remaining[slot.role_name] + 1)
 
     def return_sold_unit(self, role_name: str, copies: int = 1) -> None:
         if role_name in self.remaining:
-            self.remaining[role_name] = min(
-                self.copies_per_card, self.remaining[role_name] + max(1, int(copies))
-            )
+            cap = self.copies_for_role(role_name)
+            self.remaining[role_name] = min(cap, self.remaining[role_name] + max(1, int(copies)))
 
     def roll_shop(
         self,

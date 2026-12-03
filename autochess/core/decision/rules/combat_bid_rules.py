@@ -73,6 +73,39 @@ def _synthesize_vacant_field_pos(
     return None
 
 
+def should_chase_three_star(
+    engine: Any,
+    std_name: str,
+    *,
+    cost: Optional[int] = None,
+    role_types: Sequence[str] = (),
+    is_locked_carry: bool = False,
+    is_wishlist: bool = False,
+    two_star_count: int = 0,
+) -> bool:
+    """判定某角色已达 2★ 后是否继续追 3★（大部分角色追到 2★ 即可放弃追 3★）。
+
+    放行追 3★ 的条件：
+      1. 用户显式心愿单；
+      2. 当前核心锁定主 C 且费用 <= 3（1~3 费主核追 3★ 质变明显；4~5 费主核默认 2★ 即止步，除非已凑齐两张 2★）；
+      3. 已持有 >= 2 张 2★（距离 3★ 仅临门一脚）。
+    其余辅助、生存、副 C、羁绊挂件与非核心卡达到 2★ 后一律放弃追 3★，避免挤占备战席与经济。
+    """
+    if is_wishlist:
+        return True
+    if int(two_star_count or 0) >= 2:
+        return True
+    c_val = cost
+    if c_val is None and engine is not None:
+        costs_map = getattr(engine, "_char_costs", None)
+        if isinstance(costs_map, dict):
+            c_val = costs_map.get(std_name)
+    c_int = int(c_val) if c_val is not None else 1
+    if is_locked_carry and c_int <= 3:
+        return True
+    return False
+
+
 class CombatBidRules:
     """Business rules for bench management, eviction, and Tier 0.5..7.0 combat bidding."""
 
@@ -190,11 +223,44 @@ class CombatBidRules:
                 for rt in engine.get_character_role_types(u_raw):
                     role_type_counts[rt] = role_type_counts.get(rt, 0) + 1
 
+        # 统计场上与备战席星级分布，识别「已 2★ 且放弃追 3★」的备战席多余复制卡（优先级最高淘汰）
+        locked_carry_std = ""
+        if hasattr(engine, "get_locked_primary_carry"):
+            try:
+                locked_carry_std = str(engine.get_locked_primary_carry() or "").strip()
+            except Exception:
+                locked_carry_std = ""
+        field_max_star_by_std: Dict[str, int] = {}
+        two_star_cnt_by_std: Dict[str, int] = {}
+        any_three_star_std: Set[str] = set()
+        for fs in field_slots_ctx:
+            f_raw = engine._extract_unit_raw_name(fs)
+            if not f_raw or f_raw.strip().lower() == "empty":
+                continue
+            f_std = engine.resolve_role_name(f_raw) or f_raw
+            f_star = getattr(fs, "star", 1) if not isinstance(fs, dict) else int(fs.get("star", 1) or 1)
+            if f_star > field_max_star_by_std.get(f_std, 0):
+                field_max_star_by_std[f_std] = f_star
+            if f_star == 2:
+                two_star_cnt_by_std[f_std] = two_star_cnt_by_std.get(f_std, 0) + 1
+            elif f_star >= 3:
+                any_three_star_std.add(f_std)
+        for bs_cnt in bench_slots:
+            b_raw = engine._extract_unit_raw_name(bs_cnt)
+            if not b_raw or b_raw.strip().lower() == "empty":
+                continue
+            b_std = engine.resolve_role_name(b_raw) or b_raw
+            b_star = getattr(bs_cnt, "star", 1) if not isinstance(bs_cnt, dict) else int(bs_cnt.get("star", 1) or 1)
+            if b_star == 2:
+                two_star_cnt_by_std[b_std] = two_star_cnt_by_std.get(b_std, 0) + 1
+            elif b_star >= 3:
+                any_three_star_std.add(b_std)
+
         now_ts = time.time()
         candidates = []
+        relaxed_candidates = []
         for s in bench_slots:
-            if leftmost_bench_slot_obj is not None and s is leftmost_bench_slot_obj:
-                continue
+            is_leftmost_prot = bool(leftmost_bench_slot_obj is not None and s is leftmost_bench_slot_obj)
             raw_name = engine._extract_unit_raw_name(s)
             if isinstance(s, dict):
                 is_occ = (not s.get("is_empty", False)) and bool(raw_name)
@@ -214,7 +280,8 @@ class CombatBidRules:
             if raw_name and (is_functional_item(raw_name) or is_clickable_special_item(raw_name)):
                 continue
             std_check = engine.resolve_role_name(raw_name) or raw_name
-            if raw_name in ov_protected_raw or std_check in ov_protected_std:
+            is_ov_prot = bool(raw_name in ov_protected_raw or std_check in ov_protected_std)
+            if is_leftmost_prot or is_ov_prot:
                 continue
 
             center = extract_slot_center(s)
@@ -222,15 +289,16 @@ class CombatBidRules:
                 continue
             # 同角色重复卖牌防抖：中文名/拼音别名共享标准名 + 槽位网格，冷却窗口内绝不重复选中
             sell_guard = getattr(ledger_or_bench, "is_sell_blocked", None)
+            is_sell_cd = False
             if callable(sell_guard):
                 try:
-                    if bool(sell_guard(raw_name, center)):
-                        continue
+                    is_sell_cd = bool(sell_guard(raw_name, center))
                 except Exception:
-                    pass
+                    is_sell_cd = False
             slot_id = extract_slot_id(s)
             star = getattr(s, "star", 1) if not isinstance(s, dict) else int(s.get("star", 1))
 
+            is_surplus_2star_copy = False
             if raw_name and engine.is_known_character(raw_name):
                 std_r = engine.resolve_role_name(raw_name) or raw_name
                 base_score = engine._score_role_effective(raw_name) + float(evict_model_bonuses.get(std_r, 0.0) or 0.0)
@@ -256,6 +324,25 @@ class CombatBidRules:
                     rt in req_role_types and role_type_counts.get(rt, 0) == 1
                     for rt in u_role_types
                 ) else 0
+                # 若该角色在场上已达 2★（或已 3★）且不满足追 3★ 条件，备战席上的多余复制卡视为低价值冗余卡优先淘汰
+                is_lc = bool(locked_carry_std and std_r == locked_carry_std)
+                is_wl = bool(
+                    raw_name in getattr(engine, "client_override_characters", ())
+                    or std_r in getattr(engine, "client_override_characters", ())
+                    or (hasattr(engine, "_is_role_preferred_override") and engine._is_role_preferred_override(raw_name, std_r))
+                )
+                if std_r in any_three_star_std or (
+                    field_max_star_by_std.get(std_r, 0) >= 2
+                    and not should_chase_three_star(
+                        engine,
+                        std_r,
+                        role_types=tuple(u_role_types),
+                        is_locked_carry=is_lc,
+                        is_wishlist=is_wl,
+                        two_star_count=two_star_cnt_by_std.get(std_r, 0),
+                    )
+                ):
+                    is_surplus_2star_copy = True
             else:
                 base_score = cfg.bench.eviction_unknown_role_score
                 raw_name = raw_name or "未知角色"
@@ -263,7 +350,7 @@ class CombatBidRules:
                 bond_tier = 0
                 is_sole_provider = 0
             eff_score = base_score * (star if star > 1 else 1.0)
-            candidates.append({
+            entry = {
                 "slot": s,
                 "role_name": raw_name,
                 "score": eff_score,
@@ -272,7 +359,11 @@ class CombatBidRules:
                 "bond_tier": bond_tier,
                 "is_sole_role_provider": is_sole_provider,
                 "is_protected_support": is_prot_sup,
-            })
+                "is_surplus_2star_copy": is_surplus_2star_copy,
+            }
+            if not is_sell_cd:
+                candidates.append(entry)
+            relaxed_candidates.append(entry)
 
         if not candidates:
             return None
@@ -283,12 +374,18 @@ class CombatBidRules:
             name_key = engine.resolve_role_name(c["role_name"]) or str(c["role_name"] or "")
             name_counts[name_key] = name_counts.get(name_key, 0) + 1
 
+        # 备战席淘汰严格排序：
+        #   1. 已 2★ 放弃追 3★ 的多余复制卡最先腾出；
+        #   2. 严格按综合有效权重（score = 基础+羁绊+模型+星级）从低到高淘汰，确保绝不因“都是有用角色”而不卖，
+        #      也绝不因次级标签颠倒权重顺序；
+        #   3. 同权重下依次按羁绊层级、唯一职责、单张优先、最靠右槽位打破平局。
         candidates.sort(
             key=lambda c: (
+                0 if c.get("is_surplus_2star_copy") else 1,
+                round(float(c["score"]), 3),
                 c.get("bond_tier", 0),
                 c.get("is_sole_role_provider", 0),
                 c.get("is_protected_support", 0),
-                c["score"],
                 name_counts.get(engine.resolve_role_name(c["role_name"]) or str(c["role_name"] or ""), 1),
                 -c["center_x"],
                 -c["slot_id"],
@@ -674,8 +771,9 @@ class CombatBidRules:
                 live_stage = ""
         existing_field_cnt = count_existing_field_roles(occupied_fields, ctx=ctx)
         vacant_fields = [f for f in ledger.field_slots if not f.is_occupied and f.center != (0, 0)]
-        vacant_front = [f for f in vacant_fields if f.row == "前排"]
-        vacant_back = [f for f in vacant_fields if f.row == "后排"]
+        # 前排空位按从左到右（center.x 升序）排列，确保主 C 优先落位前排最左 1 号位
+        vacant_front = sorted((f for f in vacant_fields if f.row == "前排"), key=lambda f: f.center[0])
+        vacant_back = sorted((f for f in vacant_fields if f.row == "后排"), key=lambda f: f.center[0])
         occupied_front = [f for f in occupied_fields if f.row == "前排"]
         front_has_vacancy = len(vacant_front) > 0
 
@@ -837,7 +935,19 @@ class CombatBidRules:
                     target_row = "前排"
                     if vacant_fields:
                         if (len(occupied_front) == 0 and vacant_front) or (prefer_front and vacant_front):
-                            target_field = vacant_front[0]
+                            cand_rts = (
+                                set(engine.get_character_role_types(candidate_bench.role_name))
+                                if hasattr(engine, "get_character_role_types") and engine.is_known_character(candidate_bench.role_name)
+                                else set()
+                            )
+                            is_cand_carry = _is_primary_carry(candidate_bench.role_name) or ("主c" in cand_rts and "辅助" not in cand_rts)
+                            # 主 C 优先放前排最左 1 号位；非主 C 在前排仍有 >=2 空位且前排暂无主 C 时优先让出最左 1 号位
+                            if is_cand_carry:
+                                target_field = vacant_front[0]
+                            elif len(vacant_front) >= 2 and not any(_is_primary_carry(f.role_name) for f in occupied_front):
+                                target_field = vacant_front[1]
+                            else:
+                                target_field = vacant_front[0]
                         elif not prefer_front and vacant_back:
                             target_field = vacant_back[0]
                         else:
@@ -1114,48 +1224,182 @@ class CombatBidRules:
                             },
                         )
 
-            # 消费 priority_slot_1_carry 原语（如 1 号位强力增益光环）：确保前排最高分主 C 位于最左 1 号位
+            # 常驻主 C 优先前排 1 号位（最左槽位）规则：
+            #   - 优先把前排核心主 C（或唯一纯主 C；若激活 priority_slot_1_carry 规则则兼容前排最高分单位）放在前排最左 1 号位；
+            #   - 若左侧存在前排空位则直接左移，否则与最左 1 号位的非主 C 对调（零振荡：到位后立刻停止）。
             want_slot1_carry = bool(
                 (amr is not None and getattr(amr, "priority_slot_1_carry", False))
                 or combat_ov.get("priority_slot_1_carry", False)
             )
-            if want_slot1_carry and len(known_occupied_front) >= 2:
-                slot_1 = min(known_occupied_front, key=lambda f: f.center[0])
-                best_front = max(known_occupied_front, key=lambda f: _eff_role_score(f.role_name))
-                if (
-                    best_front is not slot_1
-                    and _eff_role_score(best_front.role_name) > _eff_role_score(slot_1.role_name) + 1e-4
-                    and engine._drag_allowed("unit_row_swap", best_front.role_name, best_front.center, slot_1.center)
-                ):
-                    return ActionBid(
-                        tier=4.2,
-                        action_type="unit_row_swap",
-                        payload={
-                            "tier": 4,
-                            "from_pos": best_front.center,
-                            "to_pos": slot_1.center,
-                            "role_name": best_front.role_name,
-                            "target_role": slot_1.role_name,
-                            "reason": f"1号位主C优先规则：将前排主C【{best_front.role_name}】换至最左1号位",
-                        },
-                    )
+            if known_occupied_front:
+                front_primary_carries = [f for f in known_occupied_front if _is_primary_carry(f.role_name)]
+                front_slot1_target: Optional[FieldSlotState] = None
+                if front_primary_carries:
+                    front_slot1_target = max(front_primary_carries, key=lambda f: _eff_role_score(f.role_name))
+                else:
+                    pure_front_carries = []
+                    for f in known_occupied_front:
+                        f_rts = (
+                            set(engine.get_character_role_types(f.role_name))
+                            if hasattr(engine, "get_character_role_types")
+                            else set()
+                        )
+                        if "主c" in f_rts and "辅助" not in f_rts:
+                            pure_front_carries.append(f)
+                    if pure_front_carries:
+                        front_slot1_target = max(pure_front_carries, key=lambda f: _eff_role_score(f.role_name))
+                    elif want_slot1_carry and len(known_occupied_front) >= 2:
+                        front_slot1_target = max(known_occupied_front, key=lambda f: _eff_role_score(f.role_name))
+
+                if front_slot1_target is not None:
+                    # 1) 若主 C 左侧有前排空位，直接左移至最左空位（1 号位）
+                    left_vacants = [vf for vf in vacant_front if vf.center[0] < front_slot1_target.center[0] - 25]
+                    if left_vacants:
+                        leftmost_vac = min(left_vacants, key=lambda f: f.center[0])
+                        if engine._drag_allowed(
+                            "unit_row_adjust", front_slot1_target.role_name, front_slot1_target.center, leftmost_vac.center
+                        ):
+                            return ActionBid(
+                                tier=4.2,
+                                action_type="unit_row_adjust",
+                                payload={
+                                    "tier": 4,
+                                    "from_pos": front_slot1_target.center,
+                                    "to_pos": leftmost_vac.center,
+                                    "role_name": front_slot1_target.role_name,
+                                    "reason": f"主C前排1号位站位：将主C【{front_slot1_target.role_name}】移至最左前排空位",
+                                },
+                            )
+                    # 2) 若最左前排 1 号位被其他角色占据，将其与前排主 C 对调
+                    if len(known_occupied_front) >= 2:
+                        slot_1 = min(known_occupied_front, key=lambda f: f.center[0])
+                        slot1_is_same_priority = _is_primary_carry(slot_1.role_name)
+                        score_better = (
+                            True
+                            if (front_primary_carries and not slot1_is_same_priority)
+                            else (_eff_role_score(front_slot1_target.role_name) > _eff_role_score(slot_1.role_name) + 1e-4)
+                        )
+                        if (
+                            front_slot1_target is not slot_1
+                            and not slot1_is_same_priority
+                            and score_better
+                            and engine._drag_allowed(
+                                "unit_row_swap", front_slot1_target.role_name, front_slot1_target.center, slot_1.center
+                            )
+                        ):
+                            return ActionBid(
+                                tier=4.2,
+                                action_type="unit_row_swap",
+                                payload={
+                                    "tier": 4,
+                                    "from_pos": front_slot1_target.center,
+                                    "to_pos": slot_1.center,
+                                    "role_name": front_slot1_target.role_name,
+                                    "target_role": slot_1.role_name,
+                                    "reason": f"主C前排1号位优先：将前排主C【{front_slot1_target.role_name}】换至最左1号位",
+                                },
+                            )
             return None
 
         def _eval_t50(_c: Any) -> Optional[ActionBid]:
             if not (ledger.current_pop >= ledger.max_capacity or not vacant_fields) or "role_replacement_sell" in disabled_actions:
                 return None
-            filler_bench = [
-                b for b in occupied_bench
-                if b is not leftmost_bench_slot_obj
-                and not _is_valuable(b.role_name)
-                and not is_special_protected_unit(b, b.role_name)
-                and not _is_ov_protected(b.role_name)
-            ]
-            if not filler_bench:
-                return None
+
+            # 识别场上已 2★（或已 3★）且不再追 3★ 的角色，其备战席多余复制卡直接视为冗余可售（防止 2★ 后继续占满备战席）
+            f_max_star: Dict[str, int] = {}
+            two_star_cnts: Dict[str, int] = {}
+            three_star_stds: Set[str] = set()
+            for f_u in occupied_fields:
+                f_std = engine.resolve_role_name(f_u.role_name) or f_u.role_name
+                st_f = int(getattr(f_u, "star", 1) or 1)
+                if st_f > f_max_star.get(f_std, 0):
+                    f_max_star[f_std] = st_f
+                if st_f == 2:
+                    two_star_cnts[f_std] = two_star_cnts.get(f_std, 0) + 1
+                elif st_f >= 3:
+                    three_star_stds.add(f_std)
+            for b_u in occupied_bench:
+                b_std = engine.resolve_role_name(b_u.role_name) or b_u.role_name
+                st_b = int(getattr(b_u, "star", 1) or 1)
+                if st_b == 2:
+                    two_star_cnts[b_std] = two_star_cnts.get(b_std, 0) + 1
+                elif st_b >= 3:
+                    three_star_stds.add(b_std)
+
+            def _is_surplus_2star_bench(b_slot: BenchSlotState) -> bool:
+                if not b_slot.role_name or not engine.is_known_character(b_slot.role_name):
+                    return False
+                b_std = engine.resolve_role_name(b_slot.role_name) or b_slot.role_name
+                if b_std in three_star_stds:
+                    return True
+                if f_max_star.get(b_std, 0) < 2:
+                    return False
+                b_rts = (
+                    tuple(engine.get_character_role_types(b_slot.role_name))
+                    if hasattr(engine, "get_character_role_types")
+                    else ()
+                )
+                is_wl = bool(
+                    b_slot.role_name in getattr(engine, "client_override_characters", ())
+                    or b_std in getattr(engine, "client_override_characters", ())
+                    or (hasattr(engine, "_is_role_preferred_override") and engine._is_role_preferred_override(b_slot.role_name, b_std))
+                )
+                return not should_chase_three_star(
+                    engine,
+                    b_std,
+                    role_types=b_rts,
+                    is_locked_carry=_is_primary_carry(b_slot.role_name),
+                    is_wishlist=is_wl,
+                    two_star_count=two_star_cnts.get(b_std, 0),
+                )
+
+            def _bench_weight(b_slot: BenchSlotState) -> Tuple[float, float]:
+                st_b = max(1, int(getattr(b_slot, "star", 1) or 1))
+                sc = _eff_role_score(b_slot.role_name) * st_b if engine.is_known_character(b_slot.role_name) else float(cfg.bench.eviction_unknown_role_score)
+                return (round(sc, 3), -float(extract_slot_center(b_slot)[0]))
+
+            now_ts_t50 = time.time()
+
+            def _is_fresh_buy_protected(b_slot: BenchSlotState) -> bool:
+                raw_rn = str(getattr(b_slot, "role_name", "") or "").strip()
+                if raw_rn == "新购角色":
+                    return True
+                opt_until = float(getattr(b_slot, "optimistic_buy_until", 0.0) or 0.0)
+                return opt_until > now_ts_t50
+
+            surplus_2star_bench = sorted(
+                (
+                    b for b in occupied_bench
+                    if b is not leftmost_bench_slot_obj
+                    and not _is_fresh_buy_protected(b)
+                    and not is_special_protected_unit(b, b.role_name)
+                    and not _is_ov_protected(b.role_name)
+                    and _is_surplus_2star_bench(b)
+                ),
+                key=_bench_weight,
+            )
+            filler_bench = sorted(
+                (
+                    b for b in occupied_bench
+                    if b is not leftmost_bench_slot_obj
+                    and not _is_fresh_buy_protected(b)
+                    and not _is_valuable(b.role_name)
+                    and not is_special_protected_unit(b, b.role_name)
+                    and not _is_ov_protected(b.role_name)
+                ),
+                key=_bench_weight,
+            )
             bench_full_now = engine.is_bench_full(ledger)
             cur_gold = int(getattr(ledger, "current_gold", 0) or 0)
-            if not bench_full_now:
+            auto_clean_unrelated = bool(getattr(cfg.bench, "auto_clean_unrelated_bench", True))
+
+            sell_candidates: List[Tuple[BenchSlotState, str]] = []
+            # 1) 已 2★ 且放弃追 3★ 的多余备战席复制卡：随时可卖（清理备战席并回收金币）
+            for sb in surplus_2star_bench:
+                sell_candidates.append((sb, f"场上【{sb.role_name}】已达2★放弃追3★，出售多余备战卡回收经济"))
+            # 2) 无关低权重杂牌：开启每回合整备自助清理时直接出售已知无关角色（无需等到满席/凑整十利息）；
+            #    未开启时维持原有「备战席满或可凑整十利息」门槛。未识别掉落保留给 Tier 5.8 点击开启。
+            if filler_bench:
                 eff_cap = int(
                     engine.get_effective_interest_cap()
                     if hasattr(engine, "get_effective_interest_cap")
@@ -1167,31 +1411,39 @@ class CombatBidRules:
                     and cur_gold < eff_cap
                     and ((cur_gold % 10) + sell_refund >= 10)
                 )
-                if not can_hit_interest:
-                    return None
-            for fb in filler_bench:
+                for fb in filler_bench:
+                    if bench_full_now:
+                        sell_candidates.append((fb, f"满人口清理备战席权重最低无关角色【{fb.role_name}】"))
+                    elif can_hit_interest:
+                        sell_candidates.append((fb, f"卖权重最低杂牌【{fb.role_name}】凑整十利息档位(当前金币={cur_gold})"))
+                    elif auto_clean_unrelated and engine.is_known_character(fb.role_name):
+                        sell_candidates.append((fb, f"整备阶段自动清理备战席无关角色【{fb.role_name}】"))
+            # 3) 备战席已满且全都是“有用角色”：绝不僵持拒卖，直接按统一最低权重出售最弱的一张腾位！
+            if bench_full_now and not sell_candidates:
+                evict_fb = engine.get_eviction_candidate(ledger, sell_pos=sell_pos)
+                if evict_fb is not None:
+                    ev_name = engine._extract_unit_raw_name(evict_fb)
+                    sell_candidates.append((evict_fb, f"备战席满且均为有用角色，出售权重最低角色【{ev_name}】腾位"))
+
+            for fb, sell_reason in sell_candidates:
                 fb_center = extract_slot_center(fb)
-                # 同卡重复卖牌防抖：中文名/拼音别名共享标准名 + 槽位网格，冷却窗口内绝不重复选中
+                fb_name = engine._extract_unit_raw_name(fb) or getattr(fb, "role_name", "")
                 sell_guard_t50 = getattr(ledger, "is_sell_blocked", None)
                 if callable(sell_guard_t50):
                     try:
-                        if bool(sell_guard_t50(fb.role_name, fb_center)):
+                        if bool(sell_guard_t50(fb_name, fb_center)):
                             continue
                     except Exception:
                         pass
-                if engine._drag_allowed("role_replacement_sell", fb.role_name, fb.center, sell_pos):
+                if engine._drag_allowed("role_replacement_sell", fb_name, fb_center, sell_pos):
                     return ActionBid(
                         tier=5,
                         action_type="role_replacement_sell",
                         payload={
-                            "from_pos": fb.center,
+                            "from_pos": fb_center,
                             "to_pos": sell_pos,
-                            "role_name": fb.role_name,
-                            "reason": (
-                                f"满人口清理备战席无关角色【{fb.role_name}】"
-                                if bench_full_now
-                                else f"卖杂牌【{fb.role_name}】凑整十利息档位(当前金币={cur_gold})"
-                            ),
+                            "role_name": fb_name,
+                            "reason": sell_reason,
                         },
                     )
             return None

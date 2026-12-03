@@ -1,6 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiClient } from "../services/apiClient";
-import { relaunchAsAdmin } from "../services/tauriBridge";
+import {
+  getAutoElevateStatus,
+  isTauriEnv,
+  relaunchAsAdmin,
+  setAutoElevateEnabled,
+  type AutoElevateStatus,
+} from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
 import { formatError } from "../utils/format";
 
@@ -17,6 +23,26 @@ export function SettingsPage() {
   } = useAppStore();
   const importRef = useRef<HTMLInputElement>(null);
   const [elevating, setElevating] = useState(false);
+  const [autoElevate, setAutoElevate] = useState<AutoElevateStatus | null>(null);
+  const [togglingAutoElevate, setTogglingAutoElevate] = useState(false);
+
+  useEffect(() => {
+    if (!isTauriEnv()) return;
+    let cancelled = false;
+    const load = () => {
+      void getAutoElevateStatus()
+        .then((st) => {
+          if (!cancelled && st) setAutoElevate(st);
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = window.setTimeout(load, 1800);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [gameStatus.is_admin]);
 
   const handleRelaunchAdmin = async () => {
     setElevating(true);
@@ -26,6 +52,23 @@ export function SettingsPage() {
       showToast(formatError(e, "未能以管理员身份重启"));
     } finally {
       setElevating(false);
+    }
+  };
+
+  const handleToggleAutoElevate = async (nextEnabled: boolean) => {
+    setTogglingAutoElevate(true);
+    try {
+      const updated = await setAutoElevateEnabled(nextEnabled);
+      setAutoElevate(updated);
+      showToast(
+        nextEnabled
+          ? "已启用后续启动免 UAC 自动管理员授权"
+          : "已撤销后续启动免 UAC 自动管理员授权",
+      );
+    } catch (e) {
+      showToast(formatError(e, nextEnabled ? "启用自动管理员授权失败" : "撤销自动管理员授权失败"));
+    } finally {
+      setTogglingAutoElevate(false);
     }
   };
 
@@ -222,6 +265,32 @@ export function SettingsPage() {
               )}
             </div>
           </div>
+          {autoElevate && (
+            <div className="flex items-center justify-between gap-2">
+              <span>后续启动自动管理员授权（免 UAC）</span>
+              <div className="flex items-center gap-2">
+                <span style={{ color: autoElevate.auto_elevate_enabled ? "var(--ok)" : "var(--text-3)" }}>
+                  {autoElevate.auto_elevate_enabled ? "已开启" : "未开启"}
+                </span>
+                <button
+                  onClick={() => void handleToggleAutoElevate(!autoElevate.auto_elevate_enabled)}
+                  disabled={togglingAutoElevate}
+                  className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                  style={{
+                    background: "var(--inset)",
+                    border: "1px solid var(--border)",
+                    color: "var(--text-2)",
+                  }}
+                >
+                  {togglingAutoElevate
+                    ? "处理中..."
+                    : autoElevate.auto_elevate_enabled
+                      ? "撤销授权"
+                      : "开启"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div

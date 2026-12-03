@@ -543,16 +543,38 @@ class ShopRules:
                         continue
                     if max((full_one_star_cnt.get(k, 0) for k in ckeys_m), default=0) < 2:
                         continue
-                    on_field_m = bool(ckeys_m & full_field_keys)
-                    bonds_m = list(card_m.get("bonds") or engine._get_effective_role_bonds(std_m, raw_input=cname_m))
-                    has_main_m = bool(engine.main_bond and engine.main_bond in bonds_m)
-                    has_sup_m = bool(full_sup_bonds and any(b in full_sup_bonds for b in bonds_m))
                     is_wish_m = bool(
                         cname_m in engine.client_override_characters
                         or std_m in engine.client_override_characters
                         or engine._is_role_preferred_override(cname_m, std_m)
-                        or (engine.client_override_bonds and any(b in engine.client_override_bonds for b in bonds_m))
+                        or (engine.client_override_bonds and any(b in engine.client_override_bonds for b in list(card_m.get("bonds") or engine._get_effective_role_bonds(std_m, raw_input=cname_m))))
                     )
+                    # 大部分角色已达 2★ 后放弃追 3★：避免备战席已满时仍买 2★ 辅助/挂件的冗余合卡
+                    if any(full_max_star.get(k, 1) >= 2 for k in ckeys_m):
+                        from core.decision.rules.combat_bid_rules import should_chase_three_star
+
+                        is_lc_m = bool(
+                            hasattr(engine, "is_locked_primary_carry")
+                            and engine.is_locked_primary_carry(std_m or cname_m)
+                        )
+                        two_star_m = sum(
+                            1 for u_m in list(occupied_field_units) + list(occupied_bench_units)
+                            if (engine.resolve_role_name(engine._extract_unit_raw_name(u_m)) or engine._extract_unit_raw_name(u_m)) == std_m
+                            and int(u_m.get("star", 1) if isinstance(u_m, dict) else getattr(u_m, "star", 1) or 1) == 2
+                        )
+                        if not should_chase_three_star(
+                            engine,
+                            std_m,
+                            cost=cost_m,
+                            is_locked_carry=is_lc_m,
+                            is_wishlist=is_wish_m,
+                            two_star_count=two_star_m,
+                        ):
+                            continue
+                    on_field_m = bool(ckeys_m & full_field_keys)
+                    bonds_m = list(card_m.get("bonds") or engine._get_effective_role_bonds(std_m, raw_input=cname_m))
+                    has_main_m = bool(engine.main_bond and engine.main_bond in bonds_m)
+                    has_sup_m = bool(full_sup_bonds and any(b in full_sup_bonds for b in bonds_m))
                     score_m = float(engine._score_role_effective(cname_m, stage=full_eval_stage))
                     is_val_m = bool(
                         on_field_m
@@ -913,6 +935,8 @@ class ShopRules:
             )
             card_keys = set(engine._get_same_character_keys(std_name)) | {std_name}
             has_three_star = any(owned_max_star_by_key.get(k, 1) >= 3 for k in card_keys)
+            has_two_star = any(owned_max_star_by_key.get(k, 1) >= 2 for k in card_keys)
+            two_star_cnt = max((owned_star_counts_by_key.get(k, {}).get(2, 0) for k in card_keys), default=0)
             ledger_can_up = bool(
                 ledger is not None
                 and hasattr(ledger, "can_upgrade")
@@ -925,18 +949,40 @@ class ShopRules:
             )
             can_upgrade_card = ledger_can_up or local_can_up
             bench_count_equiv = max((bench_counts_by_char.get(k, 0) for k in card_keys), default=0)
+            is_locked_carry = bool(
+                locked_primary_carry
+                and hasattr(engine, "is_locked_primary_carry")
+                and engine.is_locked_primary_carry(std_name or name)
+            )
+            is_wishlist = bool(
+                name in engine.client_override_characters
+                or std_name in engine.client_override_characters
+                or engine._is_role_preferred_override(name, std_name)
+                or (engine.client_override_bonds and any(b in engine.client_override_bonds for b in bonds))
+            )
+            from core.decision.rules.combat_bid_rules import should_chase_three_star
+
+            abandon_3star_at_2 = bool(
+                has_two_star
+                and not has_three_star
+                and not should_chase_three_star(
+                    engine,
+                    std_name,
+                    cost=real_cost,
+                    role_types=card_role_types,
+                    is_locked_carry=is_locked_carry,
+                    is_wishlist=is_wishlist,
+                    two_star_count=two_star_cnt,
+                )
+            )
             is_bench_stalled_max = bool(
                 has_three_star
+                or abandon_3star_at_2
                 or (
                     on_field_now
                     and bench_count_equiv >= 3
                     and not can_upgrade_card
                 )
-            )
-            is_locked_carry = bool(
-                locked_primary_carry
-                and hasattr(engine, "is_locked_primary_carry")
-                and engine.is_locked_primary_carry(std_name or name)
             )
             is_unrelated_ext_carry = False
             if locked_primary_carry and not is_locked_carry and "主c" in card_role_types:
@@ -947,12 +993,6 @@ class ShopRules:
             has_main_bond = bool(engine.main_bond and engine.main_bond in bonds)
             matched_sup_bonds = [b for b in active_support_bonds if b in bonds]
             has_support_bond = bool(matched_sup_bonds)
-            is_wishlist = bool(
-                name in engine.client_override_characters
-                or std_name in engine.client_override_characters
-                or engine._is_role_preferred_override(name, std_name)
-                or (engine.client_override_bonds and any(b in engine.client_override_bonds for b in bonds))
-            )
             is_sole_field_role_provider = bool(
                 on_field_now and any(field_role_type_counts.get(rt, 0) == 1 for rt in card_role_types)
             )

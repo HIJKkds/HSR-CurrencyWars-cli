@@ -712,6 +712,22 @@ class SynergyAndRoleRules:
             if pref_mb and pref_mb in candidates_score and candidates_score[pref_mb] < 1.5:
                 candidates_score[pref_mb] = max(candidates_score[pref_mb], 1.5)
 
+        # 记录本次调用 suggest_dual_bonds 之前是否已有沉淀的锁定主 C（防止首帧冷启动被未拥有的猜测主 C 覆盖真实棋盘羁绊）
+        pre_locked_carry = ""
+        carry_getter_pre = getattr(engine, "get_locked_primary_carry", None)
+        if callable(carry_getter_pre):
+            try:
+                pre_locked_carry = str(carry_getter_pre() or "").strip()
+            except Exception:
+                pre_locked_carry = ""
+        if not pre_locked_carry:
+            cm_pre = getattr(engine, "lineup_commitment", None)
+            if cm_pre is not None and hasattr(cm_pre, "get_locked_primary_carry"):
+                try:
+                    pre_locked_carry = str(cm_pre.get_locked_primary_carry() or "").strip()
+                except Exception:
+                    pre_locked_carry = ""
+
         # 接入阵容推理模型（结合三阶段官方攻略与开局条件动态定阵 / 平滑转阵，严格尊重主攻与陷阱羁绊约束）
         model_suggestion = None
         scorer = getattr(engine, "lineup_model_scorer", None)
@@ -799,6 +815,67 @@ class SynergyAndRoleRules:
                         candidates_score[b] = max(0.0, candidates_score[b] + max(-1.0, b_adj * 0.10))
         except Exception:
             pass
+
+        # 若本局已锁定唯一主 C，主羁绊必须从该主 C 身上的有效主攻羁绊中择优（防止“主 C=景元，主羁绊=欢愉”分裂）
+        locked_carry = ""
+        carry_getter = getattr(engine, "get_locked_primary_carry", None)
+        if callable(carry_getter):
+            try:
+                locked_carry = str(carry_getter() or "").strip()
+            except Exception:
+                locked_carry = ""
+        if not locked_carry:
+            commitment = getattr(engine, "lineup_commitment", None)
+            if commitment is not None and hasattr(commitment, "get_locked_primary_carry"):
+                try:
+                    locked_carry = str(commitment.get_locked_primary_carry() or "").strip()
+                except Exception:
+                    locked_carry = ""
+        if locked_carry and engine.is_known_character(locked_carry):
+            std_carry = engine.resolve_role_name(locked_carry) or locked_carry
+            carry_keys = engine._get_same_character_keys(std_carry)
+            carry_owned = bool((std_carry in counted_root_keys) or (carry_keys & counted_root_keys))
+            carry_established = bool(pre_locked_carry)
+            if carry_owned or carry_established:
+                carry_eff_bonds = engine._get_effective_role_bonds(std_carry, raw_input=locked_carry)
+                carry_off_bonds = [b for b in carry_eff_bonds if b in candidates_score]
+            else:
+                carry_off_bonds = []
+            if carry_off_bonds:
+                commitment = getattr(engine, "lineup_commitment", None)
+                locked_mb = ""
+                if commitment is not None and hasattr(commitment, "get_locked_main_bond"):
+                    try:
+                        locked_mb = str(commitment.get_locked_main_bond() or "").strip()
+                    except Exception:
+                        locked_mb = ""
+                carry_scores = {b: candidates_score.get(b, 0.0) for b in carry_off_bonds}
+                max_carry_c = max(carry_scores.values())
+                if max_carry_c > 0.0:
+                    tied = [b for b, c in carry_scores.items() if abs(c - max_carry_c) < 1e-6]
+                    if engine.main_bond in carry_off_bonds and (max_carry_c <= 1.0 or engine.main_bond in tied):
+                        chosen = engine.main_bond
+                    elif locked_mb in tied:
+                        chosen = locked_mb
+                    elif len(tied) == 1:
+                        chosen = tied[0]
+                    else:
+                        chosen = engine.roll_main_bond(tied)
+                else:
+                    if engine.main_bond in carry_off_bonds:
+                        chosen = engine.main_bond
+                    elif locked_mb in carry_off_bonds:
+                        chosen = locked_mb
+                    elif len(carry_off_bonds) == 1:
+                        chosen = carry_off_bonds[0]
+                    else:
+                        chosen = engine.roll_main_bond(carry_off_bonds)
+                engine.main_bond = chosen
+                if commitment is not None and getattr(commitment, "state", None) is not None:
+                    if commitment.state.locked_main_bond not in carry_off_bonds:
+                        commitment.state.locked_main_bond = chosen
+                engine.roll_secondary_bond(field_units or [], auto_commit=True)
+                return chosen
 
         active_counts = {b: c for b, c in candidates_score.items() if c > 0.0}
         if active_counts:

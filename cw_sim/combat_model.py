@@ -30,6 +30,7 @@ import random
 from typing import Any, Dict, List, Sequence, Tuple
 
 from cw_sim.data_loader import SimDataBundle
+from cw_sim.guide_prior import evaluate_ally_context_compatibility
 from cw_sim.schemas import CombatReport, SimActiveModifiers, SimUnit
 
 # 单体费用基准强度（5 费与 4 费后期跃迁明显）
@@ -61,7 +62,7 @@ _MECHANISM_BONDS = frozenset({
 })
 _NON_COMBAT_SHARED_BONDS = frozenset({"奇兽花园", "治疗", "守护", "护盾", "存护"})
 
-# 泛用全队增伤/拉条辅助（适配任意常规主 C，不会因无专配而被当成废卡）
+# 泛用全队增伤/拉条辅助（仅保留 S2 真实存在角色，清除 S1 幽灵角色阮·梅）
 UNIVERSAL_SUPPORT_ROLES = frozenset({
     "星期日",
     "知更鸟",
@@ -73,8 +74,7 @@ UNIVERSAL_SUPPORT_ROLES = frozenset({
     "赛飞儿",
     "翡翠",
     "帕姆王",
-    "阮·梅",
-    "阮•梅",
+    "开拓者·欢愉",
 })
 
 
@@ -88,9 +88,11 @@ def is_pure_carry_roles(role_types: Sequence[str], bonds: Sequence[str] = ()) ->
     return bool(is_c and not is_sup and not is_sus)
 
 
-# 装备职责/站位适配集合（依据 equipment.json 真实词条）：
-#   纯辅助/生存成装（如 信心注入器 对我方施放技能才触发）穿在主 C 身上几乎无输出收益，
-#   而穿在辅助/生存位身上能提供高额全队增伤或坦度。
+# 装备职责/站位适配集合（依据 equipment.json 36 件成装真实词条全量归类）：
+#   1) 纯辅助/生存/防御成装（穿在主 C 身上几乎无输出收益，必须分流给前排坦/辅助/生存位）；
+#   2) 受击/烧血特化装（仅万敌/遐蝶/刃/克拉拉/云璃等吃受击或烧血机制的角色适配，常规主 C 穿属错装）；
+#   3) 前/后排站位限定装；
+#   4) 星徽（Emblem）优先给辅助/挂件凑羁绊，穿在主 C 身上不计入核爆输出成装！
 SUPPORT_ONLY_NON_CARRY_ITEMS = frozenset({
     "信心注入器",
     "痛觉阻断芯片",
@@ -102,9 +104,28 @@ SUPPORT_ONLY_NON_CARRY_ITEMS = frozenset({
     "胜利之旗",
     "闪光手榴弹",
     "流星飞翼",
+    "武器大师",
 })
+HP_DRAIN_OR_COUNTER_CARRIES = frozenset({"万敌", "遐蝶", "刃", "千冶·刃", "克拉拉", "云璃"})
+CONDITIONAL_TANK_ITEMS = frozenset({"幻造巨铠"})
+MASK_PATH_BONDS = frozenset({"记忆", "欢愉"})
+VULNERABILITY_AURA_ITEMS = frozenset({"追逐星辰", "行星钻地弹"})
 BACK_ROW_ONLY_ITEMS = frozenset({"反卫星狙击枪", "天基轨道炮", "电磁弹射器"})
 FRONT_ROW_ONLY_ITEMS = frozenset({"高周波电锯", "碎星斩舰刀"})
+
+
+def is_defensive_or_support_item(item_name: str, role_name: str = "", role_bonds: Sequence[str] = ()) -> bool:
+    """判断一件非星徽成装对目标角色是否属于防御/生存/纯辅助装（不应占主 C 输出格）。"""
+    base = item_name[:-3] if item_name.endswith("·特权") else item_name
+    if base == "垃圾袋":
+        return True
+    if base in SUPPORT_ONLY_NON_CARRY_ITEMS:
+        return True
+    if base in CONDITIONAL_TANK_ITEMS and role_name not in HP_DRAIN_OR_COUNTER_CARRIES:
+        return True
+    if base == "未唱名面具" and role_bonds and not (set(role_bonds) & MASK_PATH_BONDS):
+        return True
+    return False
 
 # 专辅/体系绑定定向协同规则：
 #   专辅存在适配主 C 时，对场上最强适配主 C 提供独立增伤/承伤乘区；
@@ -112,7 +133,7 @@ FRONT_ROW_ONLY_ITEMS = frozenset({"高周波电锯", "碎星斩舰刀"})
 SPECIALIST_SUPPORT_RULES: Dict[str, Dict[str, Any]] = {
     "刻律德菈": {
         "targets": frozenset({
-            "那刻夏", "瓦尔特", "姬子·启行", "白厄", "大黑塔", "镜流", "Archer",
+            "那刻夏", "瓦尔特", "姬子·启行", "白厄", "大黑塔", "镜流",
         }),
         "carry_dps_bonus_by_star": {1: 0.28, 2: 0.40, 3: 0.56},
         "signature_bonus": {"那刻夏": 0.18, "瓦尔特": 0.14, "姬子·启行": 0.12},
@@ -129,11 +150,12 @@ SPECIALIST_SUPPORT_RULES: Dict[str, Dict[str, Any]] = {
         "unmatched_dps_mult": 0.80,
     },
     "忘归人": {
+        # 高难 A8_20 击破队受韧性锁/高韧条/敌方拉条制约，下调专辅倍率防止击破虚高
         "targets": frozenset({
             "波提欧", "流萤", "乱破", "大丽花", "雪衣",
         }),
-        "carry_dps_bonus_by_star": {1: 0.22, 2: 0.34, 3: 0.46},
-        "signature_bonus": {"波提欧": 0.12, "流萤": 0.12, "乱破": 0.12},
+        "carry_dps_bonus_by_star": {1: 0.12, 2: 0.18, 3: 0.25},
+        "signature_bonus": {"波提欧": 0.06, "流萤": 0.06, "乱破": 0.06},
         "unmatched_support_mult": 0.42,
         "unmatched_dps_mult": 0.72,
     },
@@ -157,23 +179,60 @@ SPECIALIST_SUPPORT_RULES: Dict[str, Dict[str, Any]] = {
     },
     "星神★阿哈": {
         "targets": frozenset({
-            "银狼LV.999", "砂金·戏浪",
+            "银狼LV.999", "砂金·戏浪", "火花", "开拓者·欢愉",
         }),
         "carry_dps_bonus_by_star": {1: 0.22, 2: 0.32, 3: 0.44},
-        "signature_bonus": {"银狼LV.999": 0.14, "砂金·戏浪": 0.10},
-        "unmatched_support_mult": 0.65,
-        "unmatched_dps_mult": 0.85,
+        "signature_bonus": {"银狼LV.999": 0.14, "砂金·戏浪": 0.10, "火花": 0.12},
+        "unmatched_support_mult": 0.75,
+        "unmatched_dps_mult": 0.88,
     },
     "丹恒·腾荒": {
+        # 客观审计修正：丹恒·腾荒为 S2 顶级泛用后台存护（搭配饮月有额外双龙吟协同，其他体系绝不降权！）
         "targets": frozenset({
             "丹恒·饮月",
         }),
-        "carry_dps_bonus_by_star": {1: 0.24, 2: 0.35, 3: 0.48},
-        "signature_bonus": {"丹恒·饮月": 0.16},
-        "unmatched_support_mult": 0.78,
-        "unmatched_dps_mult": 0.90,
+        "carry_dps_bonus_by_star": {1: 0.20, 2: 0.30, 3: 0.42},
+        "signature_bonus": {"丹恒·饮月": 0.14},
+        "unmatched_support_mult": 1.00,
+        "unmatched_dps_mult": 1.00,
     },
 }
+
+# 1/2 费主 C 后期资格白名单 & 弱势挂名输出软约束名单：
+#   S2 A8_20 高难实机生态中，1/2 费卡里仅「景元 / 那刻夏 / 瓦尔特 / 大黑塔」具备后期单核主 C 上限；
+#   其余 1/2 费输出卡（托帕&账账、云璃、桂乃芬、三月七·巡猎、万敌、海瑟音、绯英、波提欧、流萤）以及
+#   3 费功能向弱势输出（椒丘、大丽花）仅适合前期过渡、凑羁绊或担任副手，中后期作为主核需施加软性输出衰减。
+VIABLE_LOW_COST_LATE_CARRIES = frozenset({"景元", "那刻夏", "瓦尔特", "大黑塔"})
+WEAK_LATE_CARRY_ROLES = frozenset({
+    "托帕&账账",
+    "椒丘",
+    "云璃",
+    "桂乃芬",
+    "三月七·巡猎",
+    "万敌",
+    "海瑟音",
+    "绯英",
+    "大丽花",
+    "波提欧",
+    "流萤",
+})
+
+
+def is_viable_late_carry(
+    role_name: str,
+    cost: int,
+    role_types: Sequence[str],
+    bonds: Sequence[str] = (),
+) -> bool:
+    """判断角色是否具备中后期（位面 2/3）合格核心主 C 资格。"""
+    rts = set(role_types)
+    if "主c" not in rts and "输出" not in rts:
+        return False
+    if role_name in WEAK_LATE_CARRY_ROLES:
+        return False
+    if int(cost) <= 2 and role_name not in VIABLE_LOW_COST_LATE_CARRIES:
+        return False
+    return True
 
 # ---------------------------------------------------------------------------
 # 阵线崩溃（Survival Collapse）模型常数 —— v2 分段加速崩溃
@@ -252,15 +311,34 @@ class DualAxisCombatModel:
 
         primary_carry: Any = None
         if carry_units:
-            def _carry_rank_key(u: SimUnit) -> Tuple[int, int, int, int, int, int]:
+            def _count_fit_offensive(u: SimUnit) -> int:
+                sp_u = self.bundle.characters.get(u.role_name)
+                rec_u = set(sp_u.recommended_items) if sp_u else set()
+                cnt = 0
+                for it in u.equipped_items:
+                    if not it or it in self.basic_set or it in self.emblem_set or "星徽" in it:
+                        continue
+                    base_it = it[:-3] if it.endswith("·特权") else it
+                    in_rec = (it in rec_u) or (base_it in rec_u)
+                    row_bad = (
+                        (u.zone == "front" and base_it in BACK_ROW_ONLY_ITEMS)
+                        or (u.zone == "back" and base_it in FRONT_ROW_ONLY_ITEMS)
+                    )
+                    if not in_rec and (is_defensive_or_support_item(it, u.role_name) or row_bad):
+                        continue
+                    cnt += 1
+                return cnt
+
+            def _carry_rank_key(u: SimUnit) -> Tuple[int, int, int, int, int, int, int]:
                 sp_u = self.bundle.characters.get(u.role_name)
                 rts_u = u.role_types or (sp_u.role_types if sp_u else ())
-                adv_eq = sum(1 for it in u.equipped_items if it and it not in self.basic_set)
+                viable_late = 1 if (plane >= 2 and is_viable_late_carry(u.role_name, u.cost, rts_u, u.effective_bonds)) else 0
                 return (
                     1 if u.role_name in halo_targets else 0,
-                    u.star,
-                    adv_eq,
+                    viable_late,
                     1 if is_pure_carry_roles(rts_u, u.effective_bonds) else 0,
+                    _count_fit_offensive(u),
+                    u.star,
                     u.cost,
                     len(u.equipped_items),
                 )
@@ -277,6 +355,21 @@ class DualAxisCombatModel:
             if primary_carry is not None
             else set()
         )
+        primary_carry_name = primary_carry.role_name if primary_carry is not None else ""
+        # 识别当前阵容主导战斗羁绊（供数据驱动的攻略熵/PMI 上下文适配评估，零硬编码）
+        dominant_combat_bond = ""
+        combat_bond_counts = [
+            (cnt, b) for b, cnt in active_bonds.items()
+            if b not in _NON_COMBAT_SHARED_BONDS and "陷阱" not in self.bundle.bond_types.get(b, ())
+        ]
+        if combat_bond_counts:
+            dominant_combat_bond = max(
+                combat_bond_counts,
+                key=lambda x: (x[0], 1 if x[1] in primary_mech_bonds else 0, x[1]),
+            )[1]
+        elif primary_mech_bonds:
+            dominant_combat_bond = sorted(primary_mech_bonds)[0]
+        guide_prior = getattr(self.bundle, "guide_prior", None) or {}
 
         # 预计算专辅定向匹配状态：哪些专辅命中了适配主 C，以及各主 C 获得的专辅增伤乘区
         specialist_carry_bonus: Dict[int, float] = {}
@@ -315,10 +408,17 @@ class DualAxisCombatModel:
         has_sustain = False
         front_count = 0
         unrelated_pure_carry_count = 0
+        unrelated_heavy_carry_count = 0
         same_bond_extra_pure_carry_count = 0
+        extra_hybrid_carry_count = 0
+        primary_fit_offensive_adv = 0
+        primary_basic_comp = 0
+        primary_carry_star = 0
+        primary_carry_cost = 0
         compatible_support_hits = 0
         compatible_sustain_hits = 0
-        sustain_entries: List[Tuple[float, float, bool]] = []  # (ehp, dps, compat_with_carry)
+        sustain_entries: List[Tuple[float, float, bool, str]] = []  # (ehp, sus_amp, compat_with_carry, kind: shield/healer)
+        team_vuln_aura_active = False
 
         for u in field_units:
             c = max(1, min(5, int(u.cost)))
@@ -350,53 +450,125 @@ class DualAxisCombatModel:
             u_mech_bonds = set(u.effective_bonds) & _MECHANISM_BONDS
             shares_carry_bond = bool(primary_combat_bonds and (u_combat_bonds & primary_combat_bonds))
             shares_carry_mech = bool(primary_mech_bonds and (u_mech_bonds & primary_mech_bonds))
-            is_extra_pure_carry = (
-                is_pure_carry
-                and primary_carry is not None
-                and u.uid != primary_carry.uid
-            )
+            is_primary_carry_unit = bool(primary_carry is not None and u.uid == primary_carry.uid)
+            is_extra_pure_carry = bool(is_pure_carry and primary_carry is not None and not is_primary_carry_unit)
+            is_extra_hybrid_carry = bool(is_carry and not is_pure_carry and primary_carry is not None and not is_primary_carry_unit)
 
-            if is_extra_pure_carry:
+            is_viable_carry_u = is_viable_late_carry(u.role_name, c, tuple(rtypes), u.effective_bonds)
+            if is_primary_carry_unit:
+                # 全队唯一核心主 C：仅合格中后期主 C 独享完整核爆倍率（纯主C 1.48x，高费混合副C 1.24x；弱势低费挂名主C退化为过渡出力 1.12x）
+                if is_viable_carry_u:
+                    u_dps *= 1.48 if is_pure_carry else 1.24
+                else:
+                    u_dps *= 1.12
+                primary_carry_star = st
+                primary_carry_cost = c
+            elif is_extra_pure_carry:
                 if shares_carry_mech:
                     same_bond_extra_pure_carry_count += 1
-                    # 同机制副纯主 C（如大黑塔+瓦尔特）：中后期仍存在战技点/装备/拐位边际递减
-                    u_dps *= 0.92 if plane == 1 else (0.74 if plane == 2 else 0.64)
+                    # 客观审计修正：同机制共生双核（如大黑塔+那刻夏、流萤+乱破、遐蝶+万敌）前后台不互抢点，保留 0.88~0.95 有效出力
+                    u_dps *= 0.95 if plane == 1 else (0.92 if plane == 2 else 0.88)
                 else:
                     unrelated_pure_carry_count += 1
-                    # 无关纯主 C（如大黑塔+波提欧/流萤，即使碰巧同阵营「星间旅人」也毫无机制联动）：
-                    # 前期勉强过渡，中后期严重抢资源掉战力
-                    u_dps *= 0.72 if plane == 1 else (0.52 if plane == 2 else 0.38)
-                    u_ehp *= 0.90 if plane >= 2 else 1.0
+                    # 无关纯主 C：若还抢了装备或占前排作战位则重罚；0 装备纯挂件/羁绊凑数位仅轻罚
+                    u_adv_cnt = sum(1 for it in u.equipped_items if it and it not in self.basic_set and it != "垃圾袋")
+                    if u_adv_cnt > 0 or (u.zone == "front" and u.role_name not in HP_DRAIN_OR_COUNTER_CARRIES):
+                        unrelated_heavy_carry_count += 1
+                    u_dps *= 0.72 if plane == 1 else (0.50 if plane == 2 else 0.36)
+                    u_ehp *= 0.88 if plane >= 2 else 1.0
+            elif is_extra_hybrid_carry:
+                # 混合副 C（主c+辅助）在非唯一主核时按「副手/功能辅助」缩放，结合官方攻略熵与 PMI 评估上下文适配度（零硬编码）
+                extra_hybrid_carry_count += 1
+                ctx_compat = evaluate_ally_context_compatibility(
+                    guide_prior,
+                    u.role_name,
+                    primary_carry=primary_carry_name,
+                    main_bond=dominant_combat_bond,
+                    shares_combat_bond=shares_carry_bond,
+                    is_sustain=is_sustain,
+                )
+                u_dps *= 0.84 if shares_carry_bond else 0.68
+                sup_amp_h = (0.045 + 0.010 * c) * _SUPPORT_STAR_AMP[st]
+                if u.uid in unmatched_specialists:
+                    rule = SPECIALIST_SUPPORT_RULES.get(u.role_name, {})
+                    sup_amp_h *= float(rule.get("unmatched_support_mult", 0.45))
+                    u_dps *= float(rule.get("unmatched_dps_mult", 0.78))
+                elif ctx_compat["status"] == "mismatch":
+                    # 数据自动发现的跨体系错配副C/专辅（非通辅、不共羁绊、攻略强负 PMI）
+                    sup_amp_h *= 0.42
+                    u_dps *= 0.76
+                elif ctx_compat["status"] == "universal":
+                    # 数据自动发现的高熵跨体系通辅（如缇宝/昔涟/千冶·刃等），无需羁绊重合即享完整通辅增幅
+                    sup_amp_h *= 1.06
+                    compatible_support_hits += 1
+                elif shares_carry_bond or ctx_compat["status"] == "matched" or u.role_name in UNIVERSAL_SUPPORT_ROLES or u.role_name in SPECIALIST_SUPPORT_RULES:
+                    sup_amp_h *= 1.08
+                    compatible_support_hits += 1
+                else:
+                    sup_amp_h *= 0.58
+                support_amp_sum += sup_amp_h
             elif is_carry:
-                u_dps *= 1.42
+                u_dps *= 1.45
             elif is_sustain:
                 # 生存/治疗位核心价值在续航与护盾，自身直伤倍率受控（防止 4 费奶妈直伤反超专拐辅助）
-                u_dps *= 0.42
+                u_dps *= 0.40
                 u_ehp *= 1.68
             elif is_support:
-                u_dps *= 0.68
-                # 纯辅助通过全队增伤/拉条/减防乘区放大主 C（收益随费用与星级提升，3★ 质变）
+                u_dps *= 0.64
+                # 纯辅助通过全队增伤/拉条/减防乘区放大主 C；用官方攻略香农熵+PMI 自动区分「高熵通辅」vs「体系专辅」vs「错配专辅」
                 sup_amp = (0.072 + 0.014 * c) * _SUPPORT_STAR_AMP[st]
                 is_specialist = u.role_name in SPECIALIST_SUPPORT_RULES
+                ctx_compat = evaluate_ally_context_compatibility(
+                    guide_prior,
+                    u.role_name,
+                    primary_carry=primary_carry_name,
+                    main_bond=dominant_combat_bond,
+                    shares_combat_bond=shares_carry_bond,
+                    is_sustain=False,
+                )
                 if u.uid in unmatched_specialists:
                     rule = SPECIALIST_SUPPORT_RULES.get(u.role_name, {})
                     sup_amp *= float(rule.get("unmatched_support_mult", 0.35))
                     u_dps *= float(rule.get("unmatched_dps_mult", 0.70))
                 elif primary_carry is not None:
-                    if is_specialist or shares_carry_bond:
-                        sup_amp *= 1.16
+                    if ctx_compat["status"] == "mismatch":
+                        # 零硬编码识别跨体系无用专辅（如刻律德菈落入欢愉/银狼体系），显著折损无效辅助乘区
+                        sup_amp *= 0.38
+                        u_dps *= 0.72
+                    elif is_specialist or shares_carry_bond:
+                        sup_amp *= 1.14
                         compatible_support_hits += 1
-                    elif u.role_name in UNIVERSAL_SUPPORT_ROLES:
+                    elif ctx_compat["status"] == "matched":
                         sup_amp *= 1.08
                         compatible_support_hits += 1
+                    elif ctx_compat["status"] == "universal" or u.role_name in UNIVERSAL_SUPPORT_ROLES:
+                        # 零硬编码高熵通辅（千冶·刃/缇宝/昔涟/花火/开拓者·欢愉等）：跨羁绊完整生效
+                        sup_amp *= 1.06
+                        compatible_support_hits += 1
                     else:
-                        # 既非专辅命中、又非泛用拐、也与核心主 C 毫无羁绊关联的杂牌辅助收益打折
-                        sup_amp *= 0.68
+                        sup_amp *= 0.65
                 support_amp_sum += sup_amp
 
             # 专辅定向主 C 独立输出乘区（如刻律德菈辅佐那刻夏/瓦尔特/姬子·启行）
             if u.uid in specialist_carry_bonus:
                 u_dps *= 1.0 + specialist_carry_bonus[u.uid]
+
+            # 击破体系中后期韧性条膨胀/锁弱点折损（位面 1 正常过渡；位面 2/3 高难抗性显著拉低击破队上限）
+            if is_carry and "击破" in u.effective_bonds:
+                if plane == 2:
+                    u_dps *= 0.85
+                elif plane >= 3:
+                    u_dps *= 0.70
+
+            # 1/2 费非白名单卡及弱势功能输出（托帕/椒丘/云璃/桂乃芬/三月七·巡猎/万敌/海瑟音/绯英等）中后期软约束惩罚：
+            #   位面 1 保留正常过渡出力；位面 2/3 显著衰减单核主 C 上限，引导模型向合格后期主 C 换核（仍保留其羁绊与辅助功能）
+            if is_carry and not is_viable_carry_u:
+                if plane == 1:
+                    u_dps *= 0.94
+                elif plane == 2:
+                    u_dps *= 0.72 if is_primary_carry_unit else 0.85
+                else:
+                    u_dps *= 0.46 if is_primary_carry_unit else 0.68
 
             # 2. 站位合规修正
             if u.preferred_row != "both" and u.zone in ("front", "back") and u.zone != u.preferred_row:
@@ -405,20 +577,34 @@ class DualAxisCombatModel:
             elif u.zone == "front":
                 u_ehp *= 1.15
 
-            # 3. 装备乘区：成装集中在主 C（特别是 3 满装 + BiS 契合）有超线性核爆增益；
-            #    若主 C 穿戴了不适配的纯辅助/生存装（如大黑塔穿信心注入器）或错排装备，收益大幅缩水！
+            # 3. 装备乘区：
+            #    - 星徽（Emblem）只贡献羁绊人数，穿在主 C 身上不计入输出成装（绝不允许星徽+肉甲冒充 3 神装）；
+            #    - 仅唯一核心主 C 享受 3 满输出成装核爆叠乘，副 C/辅助穿输出装为线性副手收益；
+            #    - 主 C 穿戴防装/纯辅装/错排装几乎无输出增益且白占核心槽位！
             adv_cnt = 0
             fit_adv_cnt = 0
             mismatch_adv_cnt = 0
+            emblem_cnt = 0
             sup_fit_cnt = 0
             bis_cnt = 0
             comp_cnt = 0
             for it in u.equipped_items:
+                if not it or it == "垃圾袋":
+                    continue
                 if it in self.basic_set:
                     comp_cnt += 1
-                elif it:
+                else:
+                    if it in self.emblem_set or "星徽" in it:
+                        emblem_cnt += 1
+                        continue
                     adv_cnt += 1
                     base_it = it[:-3] if it.endswith("·特权") else it
+                    if base_it in VULNERABILITY_AURA_ITEMS:
+                        # 客观审计修正：追逐星辰 / 行星钻地弹挂团队唯一【脆弱】易伤，同名不叠加！
+                        if not team_vuln_aura_active:
+                            team_vuln_aura_active = True
+                            support_amp_sum += 0.12
+                        continue
                     in_rec = (it in rec_items) or (base_it in rec_items)
                     if in_rec:
                         bis_cnt += 1
@@ -426,32 +612,45 @@ class DualAxisCombatModel:
                         (u.zone == "front" and base_it in BACK_ROW_ONLY_ITEMS)
                         or (u.zone == "back" and base_it in FRONT_ROW_ONLY_ITEMS)
                     )
-                    if is_carry and not in_rec and (base_it in SUPPORT_ONLY_NON_CARRY_ITEMS or row_mismatch):
+                    if is_carry and not in_rec and (is_defensive_or_support_item(it, u.role_name, u.effective_bonds) or row_mismatch):
                         mismatch_adv_cnt += 1
                     else:
                         fit_adv_cnt += 1
-                        if base_it in SUPPORT_ONLY_NON_CARRY_ITEMS:
+                        if is_defensive_or_support_item(it, u.role_name, u.effective_bonds):
                             sup_fit_cnt += 1
 
-            if is_carry:
-                # 适配成装：1件 +34%, 2件 +78%, 3件 +134%；错装（如信心注入器）仅给 +8% 且不计入核爆叠乘
+            if is_primary_carry_unit:
+                primary_fit_offensive_adv = fit_adv_cnt
+                primary_basic_comp = comp_cnt
+                # 核心主 C 适配输出成装超线性成长（1件 +38%, 2件 +100%, 3件 +186%）；
+                # 错装仅 +4%，星徽 0% 输出，杜绝肉甲/星徽冒充输出装
                 equip_dps_mult = (
                     1.0
-                    + 0.34 * fit_adv_cnt
-                    + 0.11 * fit_adv_cnt * max(0, fit_adv_cnt - 1)
-                    + 0.08 * mismatch_adv_cnt
-                    + 0.08 * bis_cnt
-                    + 0.08 * comp_cnt
+                    + 0.38 * fit_adv_cnt
+                    + 0.12 * fit_adv_cnt * max(0, fit_adv_cnt - 1)
+                    + 0.04 * mismatch_adv_cnt
+                    + 0.09 * bis_cnt
+                    + 0.07 * comp_cnt
                 )
-                equip_ehp_mult = 1.0 + 0.10 * adv_cnt + 0.04 * comp_cnt
+                equip_ehp_mult = 1.0 + 0.08 * adv_cnt + 0.05 * emblem_cnt + 0.03 * comp_cnt
+            elif is_carry:
+                # 非核心副 C 仅享温和线性装备收益（不可与核心主 C 并驾齐驱触发双核爆）
+                equip_dps_mult = (
+                    1.0
+                    + 0.22 * fit_adv_cnt
+                    + 0.04 * mismatch_adv_cnt
+                    + 0.05 * bis_cnt
+                    + 0.05 * comp_cnt
+                )
+                equip_ehp_mult = 1.0 + 0.10 * adv_cnt + 0.05 * emblem_cnt + 0.04 * comp_cnt
             elif is_sustain:
-                equip_dps_mult = 1.0 + 0.10 * adv_cnt + 0.04 * comp_cnt
-                equip_ehp_mult = 1.0 + 0.28 * adv_cnt + 0.06 * sup_fit_cnt + 0.08 * bis_cnt + 0.08 * comp_cnt
+                equip_dps_mult = 1.0 + 0.08 * adv_cnt + 0.03 * comp_cnt
+                equip_ehp_mult = 1.0 + 0.28 * adv_cnt + 0.08 * sup_fit_cnt + 0.08 * bis_cnt + 0.06 * emblem_cnt + 0.07 * comp_cnt
             else:
-                equip_dps_mult = 1.0 + 0.16 * adv_cnt + 0.06 * comp_cnt
-                equip_ehp_mult = 1.0 + 0.14 * adv_cnt + 0.05 * comp_cnt
+                equip_dps_mult = 1.0 + 0.14 * adv_cnt + 0.05 * comp_cnt
+                equip_ehp_mult = 1.0 + 0.14 * adv_cnt + 0.06 * emblem_cnt + 0.04 * comp_cnt
                 if adv_cnt > 0:
-                    support_amp_sum += 0.045 * adv_cnt + 0.025 * sup_fit_cnt
+                    support_amp_sum += 0.045 * adv_cnt + 0.035 * sup_fit_cnt
 
             u_dps *= equip_dps_mult
             u_ehp *= equip_ehp_mult
@@ -480,41 +679,71 @@ class DualAxisCombatModel:
                     if u.uid in unmatched_specialists:
                         rule = SPECIALIST_SUPPORT_RULES.get(u.role_name, {})
                         sus_amp *= float(rule.get("unmatched_support_mult", 0.75))
-                sustain_entries.append((u_ehp, sus_amp, is_sus_compat))
+                sus_kind = "shield" if ({"守护", "护盾", "存护"} & set(u.effective_bonds)) else "healer"
+                sustain_entries.append((u_ehp, sus_amp, is_sus_compat, sus_kind))
                 raw_dps += u_dps
             else:
                 raw_dps += u_dps
                 raw_ehp += u_ehp
 
-        # 4B. 生存位叠乘边际递减（防多奶/多盾无脑堆叠如「藿藿+风堇+白露」刷虚高胜率）
+        # 4B. 生存位互补模型（客观审计修正：A8_20 高难「1 盾 + 1 奶」双生存完全合理，取消 2 生存全队 -12% DPS 硬罚！）
         sustain_count = len(sustain_entries)
         sustain_overstack_dps_mult = 1.0
         if sustain_entries:
             sustain_entries.sort(key=lambda x: (1 if x[2] else 0, x[0]), reverse=True)
-            for s_idx, (s_ehp, s_amp, _s_compat) in enumerate(sustain_entries):
+            first_kind = sustain_entries[0][3]
+            for s_idx, (s_ehp, s_amp, _s_compat, s_kind) in enumerate(sustain_entries):
                 if s_idx == 0:
                     raw_ehp += s_ehp
                     support_amp_sum += s_amp
                 elif s_idx == 1:
-                    raw_ehp += s_ehp * 0.58
-                    support_amp_sum += s_amp * 0.30
+                    # 异质盾+奶互补给 0.84 收益，同质双奶给 0.68 收益
+                    hetero = (s_kind != first_kind)
+                    raw_ehp += s_ehp * (0.84 if hetero else 0.68)
+                    support_amp_sum += s_amp * (0.75 if hetero else 0.55)
                 else:
-                    raw_ehp += s_ehp * 0.32
-                    support_amp_sum += s_amp * 0.10
-            if sustain_count >= 2 and plane >= 2:
-                # 2 个生存位牺牲 1 个输出/辅助人口：明显输出节奏损耗；3+ 生存位严重缺输出
-                sustain_overstack_dps_mult = 0.88 if sustain_count == 2 else max(0.68, 0.88 - 0.10 * (sustain_count - 2))
+                    raw_ehp += s_ehp * 0.36
+                    support_amp_sum += s_amp * 0.15
+            if sustain_count >= 3 and plane >= 2:
+                # 仅 3 个及以上生存位才触发温和输出占用折损
+                sustain_overstack_dps_mult = max(0.78, 0.92 - 0.06 * (sustain_count - 3))
 
         # 5. 辅助全队增伤乘区（柔和饱和，避免纯 10 辅助无主 C 爆炸）
         support_amp_mult = 1.0 + min(0.75, support_amp_sum) if has_carry else (1.0 + min(0.22, support_amp_sum * 0.4))
 
-        # 5B. 单核主 C 纯净度 + 三职责适配性乘区
+        # 5B. 单核纯净度 + 杂牌纯主 C 惩罚（抢资源/占前排的无关纯主 C 重罚，0装后排凑羁绊挂件轻罚；同机制共生双核不额外扣全队）
         carry_crowding_mult = 1.0
-        if unrelated_pure_carry_count > 0:
-            per_unrel = 0.96 if plane == 1 else (0.87 if plane == 2 else 0.78)
-            carry_crowding_mult *= per_unrel ** unrelated_pure_carry_count
-        if same_bond_extra_pure_carry_count > 0 and plane >= 2:
-            carry_crowding_mult *= (0.95 if plane == 2 else 0.92) ** same_bond_extra_pure_carry_count
+        if unrelated_heavy_carry_count > 0:
+            per_heavy = 0.95 if plane == 1 else (0.89 if plane == 2 else 0.84)
+            carry_crowding_mult *= per_heavy ** unrelated_heavy_carry_count
+        light_unrel = max(0, unrelated_pure_carry_count - unrelated_heavy_carry_count)
+        if light_unrel > 0:
+            per_light = 0.99 if plane == 1 else (0.96 if plane == 2 else 0.93)
+            carry_crowding_mult *= per_light ** light_unrel
+        if extra_hybrid_carry_count >= 4 and plane >= 2:
+            # 仅防止 4+ 名混合副 C 无脑堆砌拼盘
+            carry_crowding_mult *= (0.94 if plane == 2 else 0.90) ** (extra_hybrid_carry_count - 3)
+
+        # 核心主 C 装备成型度门槛（温和校正，避免与 equip_dps_mult 叠乘过度）
+        carry_gear_readiness_mult = 1.0
+        if primary_carry is not None:
+            eff_off = primary_fit_offensive_adv + 0.35 * primary_basic_comp
+            if plane == 2:
+                if eff_off < 1.0:
+                    carry_gear_readiness_mult *= 0.90
+                elif primary_fit_offensive_adv >= 2:
+                    carry_gear_readiness_mult *= 1.03
+            elif plane >= 3:
+                if primary_fit_offensive_adv == 0:
+                    carry_gear_readiness_mult *= 0.74
+                elif primary_fit_offensive_adv == 1:
+                    carry_gear_readiness_mult *= 0.88
+                elif primary_fit_offensive_adv >= 3:
+                    carry_gear_readiness_mult *= 1.05
+                if primary_carry_star <= 1:
+                    carry_gear_readiness_mult *= 0.84
+                elif primary_carry_cost <= 2 and primary_carry_star < 3 and primary_fit_offensive_adv < 2:
+                    carry_gear_readiness_mult *= 0.88
 
         triad_compat_dps_mult = 1.0
         triad_compat_ehp_mult = 1.0
@@ -525,24 +754,53 @@ class DualAxisCombatModel:
                 triad_compat_ehp_mult *= 1.0 + min(0.09, 0.07 * compatible_sustain_hits)
                 triad_compat_dps_mult *= 1.0 + min(0.04, 0.03 * compatible_sustain_hits)
 
-        # 6. 羁绊阶梯乘区（同时支持 4/6/8 深羁绊 与 高段位多 2 羁绊 95 拼图）
+        # 6. 羁绊阶梯乘区（客观审计 P0-6 修复：按进度比例归一化消除密阶白嫖 + 陷阱羁绊封顶 + 少女乐队 1/4 专属 + 千星商会仅计 3★）
         bond_dps_bonus = 0.0
         bond_ehp_bonus = 0.0
         active_bond_tiers = 0
+        three_star_qianshang = sum(
+            1 for u in field_units if u.star >= 3 and "千星商会" in u.effective_bonds
+        )
         for bname, cnt in active_bonds.items():
+            eff_cnt = cnt
+            if bname == "少女乐队":
+                if cnt not in (1, 4):
+                    continue
+            elif bname == "千星商会":
+                eff_cnt = three_star_qianshang
+                if eff_cnt <= 0:
+                    continue
+
             tiers = self.bundle.bond_tiers.get(bname) or [2, 4, 6]
-            reached = [t for t in tiers if cnt >= t]
+            reached = [t for t in tiers if eff_cnt >= t]
             if not reached:
                 continue
             tier_idx = len(reached)
+            total_tiers = max(1, len(tiers))
+            prog = tier_idx / float(total_tiers)  # 0..1 归一化深度，防止 [1..8] 密阶羁绊虚高
             highest = reached[-1]
             active_bond_tiers += 1
-            if bname in _DEFENSIVE_BONDS or "生存" in self.bundle.bond_types.get(bname, ()):
-                bond_ehp_bonus += 0.14 * tier_idx + 0.03 * highest
-                bond_dps_bonus += 0.03 * tier_idx
+
+            btypes = set(self.bundle.bond_types.get(bname, ()))
+            if "陷阱" in btypes:
+                # 陷阱羁绊（如云上五骁）严格封顶，绝不成为高输出捷径
+                bond_dps_bonus += min(0.05, 0.02 * prog)
+                bond_ehp_bonus += min(0.04, 0.02 * prog)
+            elif bname == "击破":
+                # 击破羁绊中后期受高难韧性条与非直伤乘区限制，显著下调输出倍率防止虚高
+                break_scale = 0.85 if plane == 1 else (0.58 if plane == 2 else 0.44)
+                bond_dps_bonus += (0.44 * prog + 0.032 * highest) * break_scale
+                bond_ehp_bonus += 0.05 * prog
+            elif bname in _DEFENSIVE_BONDS or "生存" in btypes:
+                bond_ehp_bonus += 0.34 * prog + 0.036 * highest
+                bond_dps_bonus += 0.06 * prog
+            elif bname in _MECHANISM_BONDS or "输出" in btypes or "进攻" in btypes:
+                bond_dps_bonus += 0.50 * prog + 0.042 * highest
+                bond_ehp_bonus += 0.08 * prog
             else:
-                bond_dps_bonus += 0.095 * tier_idx + 0.025 * highest
-                bond_ehp_bonus += 0.025 * tier_idx
+                # 阵营/经济/功能型多阶羁绊（如星间旅人/黄金大饭店等）按归一化深度温和缩放，严格低于核心主攻机制羁绊
+                bond_dps_bonus += 0.30 * prog + 0.026 * highest
+                bond_ehp_bonus += 0.10 * prog
 
         # 7. 三职责完整度修正（核心领域先验：缺主C打不死怪，中后期缺生存/前排扛不住高难首领爆发）
         triad_dps_mult = 1.0
@@ -571,6 +829,7 @@ class DualAxisCombatModel:
             raw_dps
             * support_amp_mult
             * carry_crowding_mult
+            * carry_gear_readiness_mult
             * triad_compat_dps_mult
             * sustain_overstack_dps_mult
             * (1.0 + bond_dps_bonus)
@@ -601,6 +860,8 @@ class DualAxisCombatModel:
                 "raw_ehp": round(raw_ehp, 1),
                 "support_amp_mult": round(support_amp_mult, 3),
                 "carry_crowding_mult": round(carry_crowding_mult, 3),
+                "carry_gear_readiness_mult": round(carry_gear_readiness_mult, 3),
+                "primary_fit_offensive_adv": float(primary_fit_offensive_adv),
                 "triad_compat_dps_mult": round(triad_compat_dps_mult, 3),
                 "triad_compat_ehp_mult": round(triad_compat_ehp_mult, 3),
                 "sustain_overstack_dps_mult": round(sustain_overstack_dps_mult, 3),
@@ -611,6 +872,7 @@ class DualAxisCombatModel:
                 "active_bond_tiers": float(active_bond_tiers),
                 "specialist_synergy_hits": float(specialist_synergy_hits),
                 "unrelated_pure_carry_count": float(unrelated_pure_carry_count),
+                "extra_hybrid_carry_count": float(extra_hybrid_carry_count),
                 "sustain_count": float(sustain_count),
             },
         }
@@ -636,9 +898,13 @@ class DualAxisCombatModel:
         spd_mult = 1.0 + (float(d_cfg.get("enemy_speed_pct", 0.0)) + float(modifiers.enemy_speed_pct)) / 250.0
 
         plane_mult = float(modifiers.plane_enemy_mults.get(plane, 1.0))
-        boss_mult = float(modifiers.boss_enemy_mult) if node_type == "boss" else 1.0
+        boss_mult = float(modifiers.boss_enemy_mult) if node_type == "boss" else float(getattr(modifiers, "non_boss_enemy_mult", 1.0) or 1.0)
+        raw_soft_ehp = max(1.0, float(getattr(modifiers, "enemy_ehp_soft_mult", 1.0) or 1.0))
+        # 自动战斗缺陷在前期小队影响温和、中后期多核/大招/拉条/集火体系中完全显现（位面 1: 45% / 位面 2: 80% / 位面 3: 100% 满额 +50%~+100%）
+        plane_soft_scale = 0.45 if plane <= 1 else (0.80 if plane == 2 else 1.0)
+        soft_ehp_mult = 1.0 + (raw_soft_ehp - 1.0) * plane_soft_scale
 
-        enemy_hp = base_hp * hp_diff * float(modifiers.enemy_hp_mult) * plane_mult * boss_mult * extra_enemy_mult * self.enemy_global_scale
+        enemy_hp = base_hp * hp_diff * float(modifiers.enemy_hp_mult) * soft_ehp_mult * plane_mult * boss_mult * extra_enemy_mult * self.enemy_global_scale
         enemy_dps = base_dps * atk_diff * spd_mult * float(modifiers.enemy_atk_mult) * plane_mult * boss_mult * extra_enemy_mult * self.enemy_global_scale
         enemy_power = (max(1.0, enemy_hp) ** 0.62) * (max(1.0, enemy_dps) ** 0.38) * 1.15
         return enemy_hp, enemy_dps, enemy_power
@@ -708,7 +974,12 @@ class DualAxisCombatModel:
             t_survive = team_ehp / max(1.0, enemy_dps)
             # 阵线在清场前崩盘时，按分段加速崩溃模型折损有效输出
             survival_factor = self.survival_collapse_factor(t_clear, t_survive)
-            countdown_window = max(0.65, 1.0 + float(modifiers.countdown_delta_pct))
+            node_cd_delta = (
+                float(getattr(modifiers, "boss_countdown_delta_pct", 0.0) or 0.0)
+                if node_type == "boss"
+                else float(getattr(modifiers, "combat_countdown_delta_pct", 0.0) or 0.0)
+            )
+            countdown_window = max(0.65, 1.0 + float(modifiers.countdown_delta_pct) + node_cd_delta)
             clear_time_ratio = t_clear / max(0.15, countdown_window * survival_factor)
 
             z = max(-12.0, min(12.0, (1.0 - clear_time_ratio) / self.sigma))

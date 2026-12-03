@@ -48,6 +48,24 @@ def _canonical_role_name(ledger: Any, name: Any) -> str:
     return raw
 
 
+def _attach_item_to_owner(owner: Any, item_det: Any, max_items: int) -> None:
+    """把归属于某角色槽位的 slot_item 记入该角色 equipped_items（去重 + 槽位上限）。"""
+    name, _center = extract_name_and_center(item_det)
+    if not name:
+        return
+    items = getattr(owner, "equipped_items", None)
+    if items is None:
+        return
+    if name in items:
+        return
+    if len(items) >= max(1, int(max_items)):
+        return
+    try:
+        items.append(name)
+    except Exception:
+        pass
+
+
 class LedgerPerceptionSyncer:
     """Thread-safe synchronizer translating PerceptionContext detections into BoardLedger state."""
 
@@ -446,11 +464,25 @@ class LedgerPerceptionSyncer:
                     ledger.max_capacity = ledger.current_pop
 
         # 4. Right-zone equipment bag sync (x >= right_zone_x_ratio * screen_w)
+        #    归属守卫（Bug 3）：slot_item 若几何归属于任意 slot_front / slot_bench 槽位，
+        #    必须计入该角色的 equipped_items，绝不允许进入 unassigned_items（右侧背包闲置装备），
+        #    否则程序会把角色身上已穿的装备当成闲置装备直接拖拽穿戴（必然失败并空耗回合）。
+        from core.decision.placement_engine import resolve_item_owner_slot
+
         right_zone_x = int(screen_w * GLOBAL_SETTINGS.equipment.right_zone_x_ratio)
-        item_dets = [
-            d for d in ctx.detections
-            if d.get("class_name") == "slot_item" and d.get("center", (0, 0))[0] >= right_zone_x
-        ]
+        max_items_per_hero = int(GLOBAL_SETTINGS.equipment.max_non_basic_per_hero)
+        owner_slots = list(ledger.bench_slots) + list(ledger.field_slots)
+        item_dets = []
+        for d in ctx.detections:
+            if not isinstance(d, dict) or d.get("class_name") != "slot_item":
+                continue
+            owner = resolve_item_owner_slot(d, owner_slots, screen_w=screen_w, screen_h=screen_h)
+            if owner is not None:
+                _attach_item_to_owner(owner, d, max_items_per_hero)
+                continue
+            if d.get("center", (0, 0))[0] < right_zone_x:
+                continue
+            item_dets.append(d)
         item_dets.sort(key=lambda d: (d.get("center", (0, 0))[1], d.get("center", (0, 0))[0]))
         ledger.item_slots.clear()
         ledger.unassigned_items.clear()

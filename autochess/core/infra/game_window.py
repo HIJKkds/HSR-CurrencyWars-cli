@@ -9,12 +9,71 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
+import os
 import sys
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 TARGET_PROCESS = "StarRail.exe"
 TARGET_TITLES: Tuple[str, ...] = ("崩坏：星穹铁道", "崩坏: 星穹铁道", "Honkai: Star Rail")
 TARGET_CLASS = "UnityWndClass"
+
+# 《云·星穹铁道》PC 桌面客户端 / PWA / 浏览器独立窗口兼容配置
+CLOUD_TARGET_TITLES: Tuple[str, ...] = (
+    "云·星穹铁道",
+    "云·崩坏：星穹铁道",
+    "云·崩坏: 星穹铁道",
+    "云崩坏：星穹铁道",
+    "云星穹铁道",
+    "Cloud Honkai: Star Rail",
+    "Honkai: Star Rail Cloud",
+)
+CLOUD_TARGET_PROCESSES: Tuple[str, ...] = (
+    "CloudStarRail.exe",
+    "miHoYoCloudGame.exe",
+    "StarRailCloud.exe",
+    "云·星穹铁道.exe",
+)
+TARGET_PROCESSES: Tuple[str, ...] = (TARGET_PROCESS,) + CLOUD_TARGET_PROCESSES
+CLOUD_ALLOWED_CLASS_PREFIXES: Tuple[str, ...] = (
+    "Chrome_WidgetWin_",
+    "CefBrowserWindow",
+    "Qt5",
+    "Qt6",
+    "ApplicationFrameWindow",
+    "UnityWndClass",
+    "SDL_app",
+    "Electron_WidgetWin_",
+    "HwndWrapper",
+)
+_EXCLUDED_WINDOW_CLASSES: frozenset[str] = frozenset({
+    "ConsoleWindowClass",
+    "CASCADIA_HOSTING_WINDOW_CLASS",
+    "Notepad",
+    "CabinetWClass",
+    "ExploreWClass",
+    "Shell_TrayWnd",
+    "WorkerW",
+    "Progman",
+    "TaskManagerWindow",
+    "TkTopLevel",
+})
+
+
+def is_cloud_game_title(title: Optional[str]) -> bool:
+    """判断窗口标题是否属于《云·星穹铁道》客户端/网页窗口。"""
+    s = str(title or "").strip()
+    if not s:
+        return False
+    return any(t in s for t in CLOUD_TARGET_TITLES)
+
+
+def _is_cloud_class_acceptable(cls_name: str, w: int, h: int) -> bool:
+    if cls_name in _EXCLUDED_WINDOW_CLASSES:
+        return False
+    if any(cls_name.startswith(pref) for pref in CLOUD_ALLOWED_CLASS_PREFIXES):
+        return True
+    # 兜底：若未来云客户端更换桌面框架类名，允许足够大的顶层非终端/非编辑器窗口匹配
+    return w >= 640 and h >= 360
 
 
 def _get_user32() -> Any:
@@ -60,18 +119,41 @@ def find_game_window(
     require_non_minimized: bool = False,
     min_width: int = 0,
     min_height: int = 0,
+    allow_cloud: bool = True,
 ) -> Tuple[Optional[int], Optional[str]]:
-    """枚举顶层窗口，返回匹配到的第一个 (hwnd, title)；未找到则返回 (None, None)。"""
+    """枚举顶层窗口，按优先级定位《崩坏：星穹铁道》原生客户端或《云·星穹铁道》PC 桌面客户端。
+
+    优先级：
+    0. 环境变量 `SR_GAME_WINDOW_TITLE`（及可选 `SR_GAME_WINDOW_CLASS`）显式覆盖；
+    1. 原生 PC 客户端（`TARGET_TITLES` + `UnityWndClass`）；
+    2. 云·星穹铁道 PC 客户端 / 独立窗口（`CLOUD_TARGET_TITLES`，优先取面积最大的游戏主窗体）。
+    """
     user32 = _get_user32()
     if user32 is None:
         return None, None
 
-    found_hwnd: Optional[int] = None
-    found_title: Optional[str] = None
+    env_title = str(os.environ.get("SR_GAME_WINDOW_TITLE") or "").strip()
+    env_class = str(os.environ.get("SR_GAME_WINDOW_CLASS") or "").strip()
+    use_default_cloud_fallback = (
+        allow_cloud
+        and not target_title
+        and not env_title
+        and target_class == TARGET_CLASS
+    )
+
+    native_match: Optional[Tuple[int, str]] = None
+    env_match: Optional[Tuple[int, str, int]] = None  # (hwnd, title, area)
+    cloud_candidates: List[Tuple[int, int, str]] = []  # (area, hwnd, title)
     WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
+    def _get_client_wh(hwnd: int) -> Tuple[int, int]:
+        rc = wintypes.RECT()
+        if not user32.GetClientRect(hwnd, ctypes.byref(rc)):
+            return 0, 0
+        return max(0, int(rc.right - rc.left)), max(0, int(rc.bottom - rc.top))
+
     def _enum_cb(hwnd: int, _lparam: int) -> bool:
-        nonlocal found_hwnd, found_title
+        nonlocal native_match, env_match
         if require_visible and not user32.IsWindowVisible(hwnd):
             return True
         if require_non_minimized and user32.IsIconic(hwnd):
@@ -79,29 +161,66 @@ def find_game_window(
         title = _read_window_text(user32, hwnd)
         if not title:
             return True
-        if not _title_matches(title, target_title, target_titles):
+
+        # 0. 环境变量显式覆盖
+        if env_title and not target_title:
+            if env_title in title:
+                cls_name = _read_class_name(user32, hwnd)
+                if env_class and cls_name != env_class:
+                    return True
+                if not env_class and cls_name in _EXCLUDED_WINDOW_CLASSES:
+                    return True
+                w, h = _get_client_wh(hwnd)
+                if (min_width > 0 and w < min_width) or (min_height > 0 and h < min_height):
+                    return True
+                area = w * h
+                if env_match is None or area > env_match[2]:
+                    env_match = (int(hwnd), title, area)
             return True
-        if target_class:
+
+        # 1. 原生客户端精确匹配（或调用方显式指定 target_title / target_class）
+        if _title_matches(title, target_title, target_titles):
+            cls_ok = True
+            if target_class:
+                cls_name = _read_class_name(user32, hwnd)
+                cls_ok = (cls_name == target_class)
+            if cls_ok:
+                if min_width > 0 or min_height > 0:
+                    w, h = _get_client_wh(hwnd)
+                    if w < min_width or h < min_height:
+                        return True
+                native_match = (int(hwnd), title)
+                return False
+
+        # 2. 《云·星穹铁道》PC 桌面客户端 / 独立窗口匹配
+        if use_default_cloud_fallback and is_cloud_game_title(title):
             cls_name = _read_class_name(user32, hwnd)
-            if cls_name != target_class:
+            w, h = _get_client_wh(hwnd)
+            if not _is_cloud_class_acceptable(cls_name, w, h):
                 return True
-        if min_width > 0 or min_height > 0:
-            rc = wintypes.RECT()
-            if not user32.GetClientRect(hwnd, ctypes.byref(rc)):
+            if (min_width > 0 and w < min_width) or (min_height > 0 and h < min_height):
                 return True
-            w = int(rc.right - rc.left)
-            h = int(rc.bottom - rc.top)
-            if w < min_width or h < min_height:
+            # 排除极小托盘/气泡壳窗口（未最小化时宽高应正常）
+            is_min = bool(user32.IsIconic(hwnd))
+            if not is_min and (w < 300 or h < 200):
                 return True
-        found_hwnd = int(hwnd)
-        found_title = title
-        return False
+            cloud_candidates.append((w * h, int(hwnd), title))
+        return True
 
     try:
         user32.EnumWindows(WNDENUMPROC(_enum_cb), 0)
     except Exception:
         return None, None
-    return found_hwnd, found_title
+
+    if env_match is not None:
+        return env_match[0], env_match[1]
+    if native_match is not None:
+        return native_match
+    if cloud_candidates:
+        cloud_candidates.sort(key=lambda item: item[0], reverse=True)
+        _, best_hwnd, best_title = cloud_candidates[0]
+        return best_hwnd, best_title
+    return None, None
 
 
 def client_rect(hwnd: int) -> Optional[Tuple[int, int, int, int]]:
@@ -253,8 +372,13 @@ def probe_game_window(
 
 __all__ = [
     "TARGET_PROCESS",
+    "TARGET_PROCESSES",
+    "CLOUD_TARGET_PROCESSES",
     "TARGET_TITLES",
+    "CLOUD_TARGET_TITLES",
     "TARGET_CLASS",
+    "CLOUD_ALLOWED_CLASS_PREFIXES",
+    "is_cloud_game_title",
     "find_game_window",
     "client_rect",
     "get_window_geometry",

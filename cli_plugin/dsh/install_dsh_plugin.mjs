@@ -28,6 +28,18 @@ function installIntoProfile(profileName) {
   for (const file of ['package.json', 'index.js']) {
     fs.copyFileSync(path.join(__dirname, file), path.join(targetModDir, file));
   }
+  const detectedAppDir = path.resolve(__dirname, '..', '..', 'autochess');
+  const detectedPyBin = path.resolve(__dirname, '..', '..', 'YOLO', '.venv', 'Scripts', 'python.exe');
+  const runtimePaths = {
+    appDir: process.env.CW_APP_DIR || detectedAppDir,
+    pythonBin: process.env.CW_PYTHON || detectedPyBin,
+    installedFrom: __dirname,
+  };
+  fs.writeFileSync(
+    path.join(targetModDir, 'runtime_paths.json'),
+    `${JSON.stringify(runtimePaths, null, 2)}\n`,
+    'utf8',
+  );
 
   const patchFile = path.join(profileDir, 'cordis.patch.yml');
   let patchText = fs.existsSync(patchFile) ? fs.readFileSync(patchFile, 'utf8') : '[]\n';

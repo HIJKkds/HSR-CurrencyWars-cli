@@ -53,8 +53,8 @@ export function GameGateBanner() {
                 请以管理员身份启动 currency-war-desktop.exe
               </div>
               <div style={{ color: "var(--text)" }}>
-                《崩坏：星穹铁道》以高权限运行，普通权限下模拟鼠标/键盘会被系统拦截。建议右键项目主文件夹下的{" "}
-                <code className="font-mono-code">currency-war-desktop.exe</code> 选择「以管理员身份运行」（或在属性 → 兼容性中勾选「以管理员身份运行此程序」），也可直接点击右侧按钮切换：
+                《崩坏：星穹铁道》以高权限运行，普通权限下模拟鼠标/键盘会被系统拦截。点击右侧按钮完成首次 UAC 管理员授权后，后续双击{" "}
+                <code className="font-mono-code">currency-war-desktop.exe</code> 将自动以管理员权限启动（无需重复弹窗）：
               </div>
             </div>
           </div>

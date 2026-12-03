@@ -111,7 +111,8 @@ def _add_daemon_start_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--lazy-vision", action="store_true", help="延迟到首次 observe 时再加载视觉模型")
     parser.add_argument("--elevate", dest="elevated", action="store_true", default=None, help="强制通过 Windows UAC 以管理员权限启动守护进程")
     parser.add_argument("--no-elevate", dest="elevated", action="store_false", help="禁用 UAC 提权，以当前普通权限启动守护进程")
-    parser.add_argument("--overlay", action="store_true", help="守护进程就绪后同步打开置顶 Agent 思维悬浮窗")
+    parser.add_argument("--overlay", dest="overlay", action="store_true", default=True, help="随游戏自动维护置顶 Agent 思维悬浮窗（默认开启）")
+    parser.add_argument("--no-overlay", dest="overlay", action="store_false", help="关闭自动悬浮窗跟随")
     parser.add_argument("--log-file", default=None, help="前台守护进程日志文件路径（内部使用）")
     parser.add_argument("--foreground", action="store_true", help="在前台阻塞运行（默认后台守护启动）")
     parser.add_argument("--wait-ready", type=float, default=40.0, help="后台启动等待就绪超时秒数")
@@ -142,6 +143,8 @@ def _build_parser() -> argparse.ArgumentParser:
     act_sub_parent.add_argument("--observe-delay", type=float, default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     act_sub_parent.add_argument("--observe-with-hints", "--with-hints", dest="observe_with_hints", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     act_sub_parent.add_argument("--observe-compact", "--compact", dest="observe_compact", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--observe-full", dest="observe_compact", action="store_false", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    act_sub_parent.add_argument("--observe-fields", dest="observe_fields", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     act_sub_parent.add_argument("--thought", "--thinking", dest="thought", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     act_sub_parent.add_argument("--next-plan", "--plan", dest="next_plan", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     act_sub_parent.add_argument("--output", dest="output_text", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
@@ -162,7 +165,8 @@ def _build_parser() -> argparse.ArgumentParser:
     sub_d.add_parser("stop", parents=[global_sub], help="停止常驻守护进程")
 
     # 2. status / config
-    sub.add_parser("status", parents=[global_sub], help="查询游戏窗口、捕获状态、视觉模型与权限状态")
+    p_st = sub.add_parser("status", parents=[global_sub], help="查询游戏窗口、捕获状态、视觉模型与权限状态")
+    p_st.add_argument("--lite", action="store_true", help="精简状态输出（仅窗口存在/前台、管理员、演练与守护进程状态）")
 
     p_cfg = sub.add_parser("config", parents=[global_sub], help="动态修改运行中守护进程的安全/操控配置")
     p_cfg.add_argument("--dry-run", choices=["true", "false"], default=None)
@@ -175,10 +179,14 @@ def _build_parser() -> argparse.ArgumentParser:
     # 3. observe
     p_obs = sub.add_parser("observe", parents=[global_sub], help="捕获游戏画面（或读取离线图片）并返回结构化视觉感知 JSON")
     p_obs.add_argument("--image", default=None, help="离线图片路径（不传则实时捕获游戏窗口）")
-    p_obs.add_argument("--no-ocr", action="store_true", help="跳过 OCR（提速，仅保留 YOLO + 特征匹配）")
-    p_obs.add_argument("--with-hints", action="store_true", help="附加只读参考信息（羁绊统计、合成配方、利息与 40 维 ML 评分参考，不执行动作）")
-    p_obs.add_argument("--compact", action="store_true", help="紧凑模式：省略语义槽位冗余像素坐标 (box/center)，大幅节省 Agent 上下文 Token")
-    p_obs.add_argument("--save-annotated", nargs="?", const="temp", default=None, help="保存带检测框标注图（不传值默认写入系统临时覆盖文件 temp）")
+    p_obs.add_argument("--no-ocr", action="store_true", help="跳过 OCR（提速，OCR 依赖的 HUD 字段置为 null 而非 0）")
+    p_obs.add_argument("--with-hints", action="store_true", help="附加只读参考信息（仅建议备战期开启：羁绊统计、合成配方、利息与 ML 参考分）")
+    p_obs.add_argument("--compact", dest="compact", action="store_true", default=True, help="紧凑模式（默认开启）：省略冗余像素坐标 (box/center)")
+    p_obs.add_argument("--full", dest="compact", action="store_false", help="完整模式：显式保留像素坐标 box/center")
+    p_obs.add_argument("--lite", action="store_true", help="超轻量轮询模式：仅返回 state + hud（≤300 字符），适合等待型轮询")
+    p_obs.add_argument("--fields", default=None, help="自定义逗号分隔点路径投影，如 state.id,hud.gold,hud.in_action")
+    p_obs.add_argument("--diagnostics", action="store_true", help="附带像素亮度/帧差/dHash 诊断（state=unknown 时自动附带）")
+    p_obs.add_argument("--save-annotated", nargs="?", const="temp", default=None, help="保存带检测框标注图（仅排障兜底；不传值默认 temp）")
     p_obs.add_argument("--auto-daemon", action="store_true", help="若守护进程未运行则自动后台拉起")
 
     # 4. act
@@ -187,7 +195,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_act.add_argument("--observe-after", action="store_true", default=False, help="动作执行完毕后自动延迟并附带最新 observe 快照")
     p_act.add_argument("--observe-delay", type=float, default=0.28, help="--observe-after 的等待延迟秒数")
     p_act.add_argument("--observe-with-hints", "--with-hints", dest="observe_with_hints", action="store_true", default=False, help="--observe-after 时顺带附带 hints 参考信息")
-    p_act.add_argument("--observe-compact", "--compact", dest="observe_compact", action="store_true", default=False, help="--observe-after 时返回紧凑模式快照")
+    p_act.add_argument("--observe-compact", "--compact", dest="observe_compact", action="store_true", default=True, help="--observe-after 时返回紧凑模式快照（默认开启）")
+    p_act.add_argument("--observe-full", dest="observe_compact", action="store_false", help="--observe-after 时返回包含 box/center 的完整快照")
+    p_act.add_argument("--observe-fields", dest="observe_fields", default=None, help="--observe-after 时按逗号分隔点路径投影返回字段")
     p_act.add_argument("--thought", "--thinking", dest="thought", default=None, help="顺带推送到悬浮窗的简要思考链")
     p_act.add_argument("--next-plan", "--plan", dest="next_plan", default=None, help="顺带更新到悬浮窗的「接下来想做什么」思路")
     p_act.add_argument("--output", dest="output_text", default=None, help="顺带推送到悬浮窗的简短输出说明")
@@ -263,6 +273,13 @@ def _build_parser() -> argparse.ArgumentParser:
     a_wait = sub_a.add_parser("wait", parents=act_parents, help="等待指定秒数")
     a_wait.add_argument("--seconds", type=float, default=0.35)
 
+    a_wu = sub_a.add_parser("wait-until", parents=act_parents, help="由守护进程在本地低频轮询等待状态翻转（替代数十轮 LLM 空转轮询）")
+    a_wu.add_argument("--until", default="ready", choices=["ready", "in_action_false", "combat_end", "modal", "state_change"])
+    a_wu.add_argument("--timeout", type=float, default=45.0, help="最大等待秒数（默认 45s）")
+    a_wu.add_argument("--interval", type=float, default=2.5, help="本地检测间隔秒数（默认 2.5s）")
+    a_wu.add_argument("--lite", action="store_true", help="命中后仅返回 lite 精简快照")
+    a_wu.add_argument("--fields", default=None, help="命中后按逗号分隔点路径投影返回字段")
+
     sub_a.add_parser("reset-match", parents=act_parents, help="新对局开始时清空台账与视觉时序锁")
 
     sub_a.add_parser("focus", parents=act_parents, help="显式聚焦《崩坏：星穹铁道》游戏窗口（ShowWindow SW_RESTORE + SetForegroundWindow 并回读前台状态）")
@@ -298,14 +315,64 @@ def _build_parser() -> argparse.ArgumentParser:
     q_g.add_argument("--bond", default="", help="按主羁绊/角色/关键词过滤")
     q_g.add_argument("--limit", type=int, default=5)
 
-    # 6. overlay (standalone always-on-top Agent thinking/output HUD)
+    q_kb = sub_q.add_parser("kb", parents=[global_sub], help="查询 S2 货币战争结构化核心机制知识库（铁律/防坑/读图指南）")
+    q_kb.add_argument("name", nargs="?", default="", help="可选分节名（如 mechanics/equipment_three_bucket_law/guide_quality_warnings/multimodal_vision_reading_guide）")
+
+    q_dos = sub_q.add_parser("dossier", parents=[global_sub], help="查询高难精选主 C 实战档案（过滤垃圾攻略后的可信配队/出装/风险）")
+    q_dos.add_argument("name", nargs="?", default="", help="主 C 名或羁绊关键词（留空列出全部 14 套档案摘要）")
+
+    sub_q.add_parser("blackbox-stats", parents=[global_sub], help="查询多局真实对局汇总的黑箱经验胜率表（按主C/词缀/首领/主C×词缀）")
+
+    # 6. coach (Plan B+A: Multimodal LLM Monitor, Milestone VLM Capture & Live Guidance)
+    p_c = sub.add_parser("coach", parents=[global_sub], help="多模态 LLM 监考与实时战略指导（读清洗日志 + 关键节点截图 + 下发指导 + 跨局黑箱统计）")
+    sub_c = p_c.add_subparsers(dest="coach_cmd", required=True)
+
+    c_poll = sub_c.add_parser("poll", parents=[global_sub], help="增量拉取清洗后的战略日志、最新里程碑截图路径、当前生效指导与黑箱概览")
+    c_poll.add_argument("--match-id", dest="match_id", default="")
+    c_poll.add_argument("--since-seq", dest="since_seq", type=int, default=0)
+    c_poll.add_argument("--since-offset", dest="since_offset", type=int, default=0)
+    c_poll.add_argument("--limit", type=int, default=60)
+    c_poll.add_argument("--log-path", dest="log_path", default="")
+
+    c_cap = sub_c.add_parser("capture-milestone", parents=[global_sub], help="主动抓拍一张清晰里程碑 JPEG（供多模态 LLM 读词缀/首领/选卡）")
+    c_cap.add_argument("--tag", default="manual_vlm", help="节点标签（如 boss_preview / env_select / check_board）")
+    c_cap.add_argument("--reason", default="", help="抓拍原因说明")
+    c_cap.add_argument("--match-id", dest="match_id", default="")
+    c_cap.add_argument("--stage", default="")
+    c_cap.add_argument("--image", dest="image_path", default="", help="可选：直接对本地图片编码存为里程碑")
+
+    c_g = sub_c.add_parser("guide", parents=[global_sub], help="下发结构化战略指导（运行中的 autochess 自动热加载生效）")
+    c_g.add_argument("--json", dest="payload_json", default="", help="完整 JSON 指导对象（可选，可与下方快捷参数组合）")
+    c_g.add_argument("--match-id", dest="match_id", default="")
+    c_g.add_argument("--carry", "--primary-carry", dest="primary_carry", default="")
+    c_g.add_argument("--main-bond", dest="main_bond", default="")
+    c_g.add_argument("--support-bonds", dest="support_bonds", default="", help="逗号分隔副羁绊")
+    c_g.add_argument("--prefer", "--preferred-roles", dest="preferred_roles", default="", help="逗号分隔优先抓取角色")
+    c_g.add_argument("--forbid", "--forbidden-roles", dest="forbidden_roles", default="", help="逗号分隔禁用/防陷阱角色")
+    c_g.add_argument("--priority-items", dest="priority_items", default="", help="逗号分隔优先装备")
+    c_g.add_argument("--avoid-items", dest="avoid_items", default="", help="逗号分隔避坑装备")
+    c_g.add_argument("--tempo", dest="tempo_mode", default="auto", choices=["auto", "fast_8", "reroll_low", "stabilize"])
+    c_g.add_argument("--bosses", dest="bosses_observed", default="", help="逗号分隔 VLM 读到的首领名")
+    c_g.add_argument("--affixes", dest="affixes_observed", default="", help="逗号分隔 VLM 读到的敌方词缀")
+    c_g.add_argument("--reasoning", default="", help="简要战略依据（同步显示到悬浮窗）")
+
+    sub_c.add_parser("clear-guidance", parents=[global_sub], help="清除当前生效的 LLM 战略指导")
+
+    c_rec = sub_c.add_parser("record-match", parents=[global_sub], help="写入本局总结（含 VLM 读到的首领/词缀/主C/结果/教训）并重算黑箱经验概率表")
+    c_rec.add_argument("--json", dest="payload_json", default="", help='JSON 对局记录（传 "-" 从 stdin 读取）')
+    c_rec.add_argument("--file", dest="payload_file", default="", help="从 JSON 文件读取对局记录")
+
+    sub_c.add_parser("stats", parents=[global_sub], help="查看多局黑箱经验概率统计表")
+
+    # 7. overlay (standalone always-on-top Agent thinking/output HUD)
     p_ov = sub.add_parser("overlay", parents=[global_sub], help="管理独立置顶 Agent 思维链/输出悬浮窗（浮在游戏之上、不抢焦点、防截屏遮挡）")
     sub_ov = p_ov.add_subparsers(dest="overlay_cmd", required=True)
 
-    ov_open = sub_ov.add_parser("open", parents=[global_sub], help="打开独立置顶悬浮窗（幂等，已开则复用）")
+    ov_open = sub_ov.add_parser("open", parents=[global_sub], help="打开独立置顶悬浮窗（幂等，默认随游戏显隐与退出）")
     ov_open.add_argument("--width", type=int, default=390)
     ov_open.add_argument("--height", type=int, default=470)
     ov_open.add_argument("--opacity", type=float, default=0.92)
+    ov_open.add_argument("--no-follow-game", dest="follow_game", action="store_false", default=True, help="禁用随游戏显隐，始终强制显示")
 
     sub_ov.add_parser("close", parents=[global_sub], help="关闭悬浮窗")
     sub_ov.add_parser("status", parents=[global_sub], help="查看悬浮窗运行状态")
@@ -317,6 +384,13 @@ def _build_parser() -> argparse.ArgumentParser:
     ov_say.add_argument("--output", "--text", dest="output", default="", help="给玩家看的简短总结或结论输出")
 
     return p
+
+
+def _parse_fields_arg(raw: Optional[str]) -> Optional[List[str]]:
+    if not raw:
+        return None
+    parts = [s.strip() for s in str(raw).split(",") if s.strip()]
+    return parts or None
 
 
 def _act_args_to_payload(args: argparse.Namespace) -> tuple[str, Dict[str, Any]]:
@@ -374,6 +448,18 @@ def _act_args_to_payload(args: argparse.Namespace) -> tuple[str, Dict[str, Any]]
         params = {"key": args.key}
     elif cmd == "wait":
         params = {"seconds": float(args.seconds)}
+    elif cmd == "wait_until":
+        params = {
+            "until": str(getattr(args, "until", "ready") or "ready"),
+            "timeout_s": float(getattr(args, "timeout", 45.0)),
+            "poll_interval_s": float(getattr(args, "interval", 2.5)),
+            "compact": bool(getattr(args, "observe_compact", True)),
+            "with_hints": bool(getattr(args, "observe_with_hints", False)),
+            "lite": bool(getattr(args, "lite", False)),
+        }
+        f_list = _parse_fields_arg(getattr(args, "fields", None) or getattr(args, "observe_fields", None))
+        if f_list:
+            params["fields"] = f_list
     elif cmd == "batch":
         raw_json: Optional[str] = getattr(args, "actions_json", None)
         actions_file: Optional[str] = getattr(args, "actions_file", None)
@@ -438,7 +524,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     capture_fps=float(args.capture_fps),
                     capture_min_interval_s=float(args.capture_interval),
                 )
-                srv = BridgeDaemonServer(bridge, host=host, port=port, write_state_file=True)
+                srv = BridgeDaemonServer(
+                    bridge,
+                    host=host,
+                    port=port,
+                    write_state_file=True,
+                    auto_overlay=bool(getattr(args, "overlay", True)),
+                )
                 srv.start(blocking=True)
                 return 0
             res = spawn_daemon_background(
@@ -453,25 +545,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 device=args.device,
                 eager_vision=not bool(args.lazy_vision),
                 elevated=getattr(args, "elevated", None),
+                auto_overlay=bool(getattr(args, "overlay", True)),
                 wait_ready_s=float(args.wait_ready),
             )
             if stop_info is not None:
                 res["restarted"] = True
                 res["previous_stop"] = stop_info
-            if res.get("ok") and getattr(args, "overlay", False):
-                res["overlay"] = spawn_overlay_background(host=host, port=port)
+            if res.get("ok") and bool(getattr(args, "overlay", True)):
+                # 优先让（可能是管理员权限的）守护进程自己拉起悬浮窗，确保稳压在管理员游戏窗口之上
+                ov_client = BridgeHttpClient(host=host, port=port)
+                ov_res = ov_client.post("/overlay/ensure", {"force": False, "follow_game": True}, timeout_s=6.0)
+                if ov_res and ov_res.get("ok"):
+                    res["overlay"] = ov_res
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
 
     # 2. status
     if args.command == "status":
+        want_lite = bool(getattr(args, "lite", False))
         client = _try_daemon_client(args)
         if client is not None:
-            st = client.health(timeout_s=2.0) or {"ok": False, "error": "health check failed"}
+            st = client.health(timeout_s=2.0, lite=want_lite) or {"ok": False, "error": "health check failed"}
             _emit_json(st, pretty=pretty)
             return 0 if st.get("ok") else 1
         bridge = CurrencyWarsBridge(lazy_vision=True)
-        st = bridge.status()
+        st = bridge.status(lite=want_lite)
         st["daemon"] = {"running": False}
         _emit_json(st, pretty=pretty)
         return 0
@@ -501,6 +599,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     # 4. observe
     if args.command == "observe":
+        fields_list = _parse_fields_arg(getattr(args, "fields", None))
         client = _try_daemon_client(args)
         if client is None and args.auto_daemon and not args.direct:
             host, port = _resolve_endpoint(args)
@@ -516,6 +615,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     "save_annotated": args.save_annotated,
                     "with_hints": bool(args.with_hints),
                     "compact": bool(args.compact),
+                    "lite": bool(getattr(args, "lite", False)),
+                    "fields": fields_list,
+                    "diagnostics": bool(getattr(args, "diagnostics", False)),
                 },
                 timeout_s=45.0,
             )
@@ -529,6 +631,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 save_annotated=args.save_annotated,
                 with_hints=bool(args.with_hints),
                 compact=bool(args.compact),
+                lite=bool(getattr(args, "lite", False)),
+                fields=fields_list,
+                diagnostics=bool(getattr(args, "diagnostics", False)),
             )
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
@@ -542,6 +647,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         except Exception as exc:
             _emit_json({"ok": False, "error": f"动作参数解析失败: {exc}", "reason": "invalid_params"}, pretty=pretty)
             return 1
+        obs_fields = _parse_fields_arg(getattr(args, "observe_fields", None))
         client = _try_daemon_client(args)
         if client is not None:
             payload = {
@@ -551,7 +657,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "observe_after": bool(args.observe_after),
                 "observe_delay_s": float(args.observe_delay),
                 "observe_with_hints": bool(getattr(args, "observe_with_hints", False)),
-                "observe_compact": bool(getattr(args, "observe_compact", False)),
+                "observe_compact": bool(getattr(args, "observe_compact", True)),
+                "observe_fields": obs_fields,
             }
             if getattr(args, "thought", None):
                 payload["thinking"] = str(args.thought)
@@ -559,7 +666,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 payload["next_plan"] = str(args.next_plan)
             if getattr(args, "output_text", None):
                 payload["output"] = str(args.output_text)
-            res = client.post("/act", payload, timeout_s=45.0)
+            act_timeout = 45.0
+            if act_name == "wait_until":
+                act_timeout = max(45.0, float(params.get("timeout_s", 45.0)) + 15.0)
+            res = client.post("/act", payload, timeout_s=act_timeout)
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
         # 直连模式（仅支持不依赖历史句柄的坐标/按键/等待/重置动作，或提示先起 daemon）
@@ -579,7 +689,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 observe_after=bool(args.observe_after),
                 observe_delay_s=float(args.observe_delay),
                 observe_with_hints=bool(getattr(args, "observe_with_hints", False)),
-                observe_compact=bool(getattr(args, "observe_compact", False)),
+                observe_compact=bool(getattr(args, "observe_compact", True)),
+                observe_fields=obs_fields,
             )
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
@@ -606,6 +717,85 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         _emit_json(res, pretty=pretty)
         return 0 if res.get("ok") else 1
 
+    # 6.5 coach
+    if args.command == "coach":
+        c_cmd = str(args.coach_cmd).strip().lower().replace("-", "_")
+        c_params: Dict[str, Any] = {}
+        try:
+            if c_cmd == "poll":
+                c_params = {
+                    "match_id": str(getattr(args, "match_id", "") or ""),
+                    "since_seq": int(getattr(args, "since_seq", 0) or 0),
+                    "since_offset": int(getattr(args, "since_offset", 0) or 0),
+                    "limit": int(getattr(args, "limit", 60) or 60),
+                    "log_path": str(getattr(args, "log_path", "") or ""),
+                }
+            elif c_cmd == "capture_milestone":
+                c_params = {
+                    "tag": str(getattr(args, "tag", "manual_vlm") or "manual_vlm"),
+                    "reason": str(getattr(args, "reason", "") or ""),
+                    "match_id": str(getattr(args, "match_id", "") or ""),
+                    "stage": str(getattr(args, "stage", "") or ""),
+                    "image_path": str(getattr(args, "image_path", "") or ""),
+                }
+            elif c_cmd == "guide":
+                raw_j = str(getattr(args, "payload_json", "") or "").strip()
+                if raw_j:
+                    parsed = json.loads(sys.stdin.read() if raw_j == "-" else raw_j)
+                    if isinstance(parsed, dict):
+                        c_params.update(parsed)
+                if getattr(args, "match_id", ""):
+                    c_params["match_id"] = str(args.match_id)
+                if getattr(args, "primary_carry", ""):
+                    c_params["primary_carry"] = str(args.primary_carry)
+                if getattr(args, "main_bond", ""):
+                    c_params["main_bond"] = str(args.main_bond)
+                for csv_key in (
+                    "support_bonds",
+                    "preferred_roles",
+                    "forbidden_roles",
+                    "priority_items",
+                    "avoid_items",
+                    "bosses_observed",
+                    "affixes_observed",
+                ):
+                    raw_csv = str(getattr(args, csv_key, "") or "").strip()
+                    if raw_csv:
+                        c_params[csv_key] = [x.strip() for x in raw_csv.split(",") if x.strip()]
+                if getattr(args, "tempo_mode", "") and ("tempo_mode" not in c_params or args.tempo_mode != "auto"):
+                    c_params["tempo_mode"] = str(args.tempo_mode)
+                if getattr(args, "reasoning", ""):
+                    c_params["reasoning"] = str(args.reasoning)
+            elif c_cmd == "record_match":
+                raw_j = str(getattr(args, "payload_json", "") or "").strip()
+                p_file = str(getattr(args, "payload_file", "") or "").strip()
+                if p_file:
+                    raw_j = Path(p_file).expanduser().read_text(encoding="utf-8")
+                elif raw_j == "-":
+                    raw_j = sys.stdin.read()
+                if not raw_j:
+                    raise ValueError("record-match 需要 --json '<JSON>' 或 --file <path>")
+                parsed = json.loads(raw_j)
+                if not isinstance(parsed, dict):
+                    raise ValueError("record-match JSON 必须是对象")
+                c_params = parsed
+        except Exception as exc:
+            _emit_json({"ok": False, "error": f"coach 参数解析失败: {exc}", "reason": "invalid_params"}, pretty=pretty)
+            return 1
+
+        client = _try_daemon_client(args)
+        if client is not None:
+            res = client.post("/coach", {"command": c_cmd, "params": c_params}, timeout_s=20.0)
+            _emit_json(res, pretty=pretty)
+            return 0 if res.get("ok") else 1
+        bridge = CurrencyWarsBridge(lazy_vision=True)
+        try:
+            res = bridge.coach(c_cmd, c_params)
+            _emit_json(res, pretty=pretty)
+            return 0 if res.get("ok") else 1
+        finally:
+            bridge.close()
+
     # 7. overlay
     if args.command == "overlay":
         host, port = _resolve_endpoint(args)
@@ -614,17 +804,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             _emit_json({"ok": True, **st}, pretty=pretty)
             return 0
         if args.overlay_cmd == "open":
-            res = spawn_overlay_background(
-                host=host,
-                port=port,
-                width=int(args.width),
-                height=int(args.height),
-                opacity=float(args.opacity),
-            )
+            follow_game = bool(getattr(args, "follow_game", True))
+            client = _try_daemon_client(args)
+            if client is not None:
+                res = client.post(
+                    "/overlay/ensure",
+                    {
+                        "force": True,
+                        "width": int(args.width),
+                        "height": int(args.height),
+                        "opacity": float(args.opacity),
+                        "follow_game": follow_game,
+                    },
+                    timeout_s=8.0,
+                )
+            else:
+                res = spawn_overlay_background(
+                    host=host,
+                    port=port,
+                    width=int(args.width),
+                    height=int(args.height),
+                    opacity=float(args.opacity),
+                    follow_game=follow_game,
+                )
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
         if args.overlay_cmd == "close":
-            res = stop_overlay_process()
+            client = _try_daemon_client(args)
+            if client is not None:
+                res = client.post("/overlay/close", {}, timeout_s=5.0)
+            else:
+                res = stop_overlay_process()
             _emit_json(res, pretty=pretty)
             return 0 if res.get("ok") else 1
         if args.overlay_cmd == "clear":

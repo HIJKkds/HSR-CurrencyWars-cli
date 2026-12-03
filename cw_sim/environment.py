@@ -83,7 +83,12 @@ class StandaloneCurrencyWarEnv:
         # 扩展机制开关（schema 未定义的效果统一落在 effect_flags，避免污染战斗乘区）
         self.effect_flags: Dict[str, float] = {}
         self.bag_overflow: int = 0          # 装备溢出背包计数（保证不丢失）
-        self.craft_fail_used: bool = False  # 「变宝为废」只影响首次合成
+        self.craft_fail_used: bool = False  # 「变宝为废」按位面重置（每个位面首次合成）
+        self._craft_fail_plane: int = 0
+        self._delayed_gold_queue: List[Tuple[int, int]] = []  # [(trigger_round_index, gold_amount)]
+        self._fatal_guard_used: bool = False  # 首次致命伤害锁 1 血（名刀保底）
+        self._last_node_was_combat: bool = False
+        self._chimera_triggered_planes: Set[int] = set()
         self.boss_preview: Optional[Dict[str, Any]] = None
         self.realism_cfg: SimRealismConfig = resolve_realism_config(
             self.config.realism, self.config.realism_overrides
@@ -131,6 +136,11 @@ class StandaloneCurrencyWarEnv:
         self.effect_flags = {}
         self.bag_overflow = 0
         self.craft_fail_used = False
+        self._craft_fail_plane = 0
+        self._delayed_gold_queue = []
+        self._fatal_guard_used = False
+        self._last_node_was_combat = False
+        self._chimera_triggered_planes = set()
         self.boss_preview = None
         self.realism_cfg = resolve_realism_config(
             self.config.realism, self.config.realism_overrides
@@ -168,10 +178,12 @@ class StandaloneCurrencyWarEnv:
             if eff:
                 self.apply_effect_delta(eff)
 
+        # 软性自动战斗缺陷惩罚：提高敌人等效血量（+50%~+100%），杜绝旧版 DPS×auto_eff 与 EHP×auto_eff 的平方级崩塌
+        soft_ehp = float(getattr(self.realism_cfg, "enemy_ehp_soft_mult", 1.0) or 1.0)
         auto_eff = float(self.realism_cfg.auto_battle_efficiency)
-        if 0.0 < auto_eff < 1.0:
-            self.modifiers.team_dps_mult *= auto_eff
-            self.modifiers.team_ehp_mult *= auto_eff
+        if soft_ehp <= 1.0 and 0.0 < auto_eff < 1.0:
+            soft_ehp = round(1.0 / max(0.45, auto_eff), 4)
+        self.modifiers.enemy_ehp_soft_mult = max(1.0, soft_ehp)
 
     def apply_effect_delta(self, eff: Dict[str, Any]) -> None:
         if not isinstance(eff, dict):
@@ -195,8 +207,14 @@ class StandaloneCurrencyWarEnv:
             self.modifiers.enemy_speed_pct += float(eff["enemy_speed_pct"])
         if eff.get("boss_enemy_mult"):
             self.modifiers.boss_enemy_mult *= float(eff["boss_enemy_mult"])
+        if eff.get("non_boss_enemy_mult"):
+            self.modifiers.non_boss_enemy_mult *= float(eff["non_boss_enemy_mult"])
         if eff.get("countdown_delta_pct"):
             self.modifiers.countdown_delta_pct += float(eff["countdown_delta_pct"])
+        if eff.get("combat_countdown_delta_pct"):
+            self.modifiers.combat_countdown_delta_pct += float(eff["combat_countdown_delta_pct"])
+        if eff.get("boss_countdown_delta_pct"):
+            self.modifiers.boss_countdown_delta_pct += float(eff["boss_countdown_delta_pct"])
         if eff.get("hp_loss_mult"):
             self.modifiers.hp_loss_mult *= float(eff["hp_loss_mult"])
         if eff.get("initial_hp_delta"):
@@ -207,9 +225,19 @@ class StandaloneCurrencyWarEnv:
                 self.modifiers.plane_enemy_mults[pi] = self.modifiers.plane_enemy_mults.get(pi, 1.0) * float(mv)
 
         # ---- 机制开关（不进入战斗乘区，落在 effect_flags） ----
-        for flag in ("exp_cost_delta", "exp_cost_hp", "sold_out_chance", "craft_fail_chance"):
+        for flag in (
+            "exp_cost_delta",
+            "exp_cost_delta_lv8",
+            "exp_cost_hp",
+            "sold_out_chance",
+            "craft_fail_chance",
+            "refresh_cost_restore_refreshes",
+        ):
             if eff.get(flag):
                 self.effect_flags[flag] = self.effect_flags.get(flag, 0.0) + float(eff[flag])
+        if eff.get("delayed_gold_nodes") and eff.get("delayed_gold_amount"):
+            trigger_idx = self.round_index + int(eff["delayed_gold_nodes"])
+            self._delayed_gold_queue.append((trigger_idx, int(eff["delayed_gold_amount"])))
         if eff.get("supply_role_gold"):
             self.effect_flags["supply_role_gold"] = self.effect_flags.get("supply_role_gold", 0.0) + float(
                 eff["supply_role_gold"]
@@ -266,7 +294,11 @@ class StandaloneCurrencyWarEnv:
     @property
     def refresh_cost(self) -> int:
         base = int(self.bundle.economy.get("refresh_cost", 2))
-        return max(0, base + int(self.modifiers.refresh_cost_delta))
+        delta = int(self.modifiers.refresh_cost_delta)
+        restore_thr = int(self.effect_flags.get("refresh_cost_restore_refreshes", 0) or 0)
+        if delta > 0 and restore_thr > 0 and (self.total_refreshes >= restore_thr or self.level >= 9):
+            delta = 0
+        return max(0, base + delta)
 
     @property
     def max_level(self) -> int:
@@ -384,7 +416,8 @@ class StandaloneCurrencyWarEnv:
         """购买经验：成本受策略（exp_cost_delta）与「奋斗协议」（exp_cost_hp，用生命换经验）影响。"""
         if self.level >= self.max_level:
             return False
-        cost = max(0, int(self.bundle.economy.get("buy_exp_cost", 4)) + int(self.effect_flags.get("exp_cost_delta", 0)))
+        lv8_tax = int(self.effect_flags.get("exp_cost_delta_lv8", 0) or 0) if self.level >= 8 else 0
+        cost = max(0, int(self.bundle.economy.get("buy_exp_cost", 4)) + int(self.effect_flags.get("exp_cost_delta", 0)) + lv8_tax)
         gain = int(self.bundle.economy.get("buy_exp_gain", 4))
         hp_cost = int(self.effect_flags.get("exp_cost_hp", 0) or 0)
         if hp_cost > 0:
@@ -752,7 +785,7 @@ class StandaloneCurrencyWarEnv:
                         fail_chance = float(self.effect_flags.get("craft_fail_chance", 0.0) or 0.0)
                         if fail_chance > 0 and not self.craft_fail_used and self.rng.random() < fail_chance:
                             self.craft_fail_used = True
-                            unit.equipped_items[idx] = self._random_basic_item_name()
+                            unit.equipped_items[idx] = "垃圾袋"
                         else:
                             unit.equipped_items[idx] = adv
                         return True
@@ -811,6 +844,10 @@ class StandaloneCurrencyWarEnv:
         stage_id = str(stage_spec.get("stage_id", f"1-{self.round_index + 1}"))
         plane = int(stage_spec.get("plane", 1))
         node_type = str(stage_spec.get("node_type", "combat"))
+        # 「变宝为废」按位面重置（每个位面首次合成触发）
+        if plane != self._craft_fail_plane:
+            self._craft_fail_plane = plane
+            self.craft_fail_used = False
         self.round_actions_used = 0
         self._round_action_limit = self._sample_round_action_limit()
         self._budget_cutoff_this_round = False
@@ -821,8 +858,20 @@ class StandaloneCurrencyWarEnv:
         actions_taken: List[str] = []
         extra_enemy_mult = 1.0
 
-        # 1. 回合收入 & 自然经验
-        if self.round_index > 0:
+        # 0. 延迟金币兑现（如奇美拉·画饼王：进入 15 个节点后发放）
+        if self._delayed_gold_queue:
+            still_pending: List[Tuple[int, int]] = []
+            for trig_r, g_amt in self._delayed_gold_queue:
+                if self.round_index >= trig_r:
+                    self.gold += g_amt
+                    self.total_gold_earned += g_amt
+                    income_breakdown["bonus"] += g_amt
+                else:
+                    still_pending.append((trig_r, g_amt))
+            self._delayed_gold_queue = still_pending
+
+        # 1. 回合收入 & 自然经验（严格仅在上一节点为战斗节点后结算；非战斗补给节点不白发 6 轮经济与经验）
+        if self.round_index > 0 and self._last_node_was_combat:
             base_inc = self._compute_base_income(plane, stage_id, node_type)
             interest_inc = self.compute_interest()
             streak_inc = self.compute_win_streak_bonus()
@@ -830,7 +879,7 @@ class StandaloneCurrencyWarEnv:
             total_inc = base_inc + interest_inc + streak_inc + bonus_inc
             self.gold += total_inc
             self.total_gold_earned += total_inc
-            income_breakdown.update({"base": base_inc, "interest": interest_inc, "streak": streak_inc, "bonus": bonus_inc})
+            income_breakdown.update({"base": base_inc, "interest": interest_inc, "streak": streak_inc, "bonus": income_breakdown["bonus"] + bonus_inc})
             self.add_exp(int(self.bundle.economy.get("natural_exp_per_round", 2)))
 
         # 2. 每节点自动免费刷新商店（若锁定则保留上回合商店并自动解锁）
@@ -843,8 +892,16 @@ class StandaloneCurrencyWarEnv:
         orbs = generate_stage_mineral_orbs(self, stage_spec, plane=plane, node_type=node_type)
         orbs_opened = self.open_mineral_orbs(orbs)
 
-        # 4. 节点弹窗处理
-        for modal_kind in stage_spec.get("triggers_modal") or []:
+        # 4. 节点弹窗处理（补给/遭遇已接通；奇兽花园仅在激活>=3人时每平面触发 1 次）
+        modal_queue = list(stage_spec.get("triggers_modal") or [])
+        if (
+            plane not in self._chimera_triggered_planes
+            and self.combat_model.compute_active_bonds(self.field_units).get("奇兽花园", 0) >= 3
+            and "chimera_garden" not in modal_queue
+        ):
+            modal_queue.append("chimera_garden")
+            self._chimera_triggered_planes.add(plane)
+        for modal_kind in modal_queue:
             evt, enc_mult = resolve_modal_node(self, agent, str(modal_kind), stage_id=stage_id, plane=plane)
             if evt:
                 modal_events.append(evt)
@@ -856,6 +913,7 @@ class StandaloneCurrencyWarEnv:
         # 6. 战斗结算（补给节点跳过战斗）
         combat_rep: Optional[CombatReport] = None
         if node_type != "supply":
+            self._last_node_was_combat = True
             combat_rep = self.combat_model.resolve_battle(
                 stage_id=stage_id,
                 plane=plane,
@@ -875,9 +933,16 @@ class StandaloneCurrencyWarEnv:
             else:
                 self.losses += 1
                 self.win_streak = 0
-                self.hp = max(0, self.hp - combat_rep.hp_loss)
+                next_hp = self.hp - combat_rep.hp_loss
+                # 实机真实保底（名刀/保险机制）：每局首次致命伤害锁 1 点生命值
+                if next_hp <= 0 and self.hp > 1 and not self._fatal_guard_used:
+                    self._fatal_guard_used = True
+                    self.hp = 1
+                else:
+                    self.hp = max(0, next_hp)
             active_bonds = combat_rep.active_bonds
         else:
+            self._last_node_was_combat = False
             active_bonds = self.combat_model.compute_active_bonds(self.field_units)
 
         trace = SimRoundTrace(
@@ -917,13 +982,13 @@ class StandaloneCurrencyWarEnv:
     def _compute_grade(self) -> str:
         if not self.cleared:
             return "FAIL"
-        if self.hp >= 90:
+        if self.hp >= 100:
             return "SSS"
-        if self.hp >= 70:
+        if self.hp >= 90:
             return "SS"
-        if self.hp >= 40:
+        if self.hp >= 70:
             return "S"
-        if self.hp >= 20:
+        if self.hp >= 40:
             return "A"
         return "B"
 

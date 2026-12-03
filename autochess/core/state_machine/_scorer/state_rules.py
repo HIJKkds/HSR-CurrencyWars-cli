@@ -44,7 +44,8 @@ _DEFAULT_KEYWORDS: Dict[Tuple[str, str], Tuple[str, ...]] = {
     ("encounter", "low_risk_keywords"): ("普通", "简单", "轻松", "巡逻", "巡查", "常规", "低难"),
     ("settlement", "advance_keywords"): ("下一页", "下页", "继续", "离开", "结算", "完成", "返回"),
     ("settlement", "confirm_keywords"): ("确认", "确定"),
-    ("three_card_and_modal", "modal_confirm_keywords"): ("确认选择", "确认", "确定", "认选择"),
+    ("three_card_and_modal", "modal_confirm_keywords"): ("确认选择", "选择禁用", "确认", "确定", "认选择"),
+    ("special_multi_select", "affix_ban_modal_keywords"): ("苍龙灌世", "冲洗掉一个敌人词缀", "敌人词缀", "选择禁用", "汪汪丹"),
 }
 
 
@@ -253,12 +254,18 @@ def _has_tea_break_partner(ec: StateEvalContext) -> bool:
     return found
 
 
+# 幕间茶歇按钮数上限：2~3 个增益选项 + 「返回」= 最多 4；
+# 点选选项后展开的「确定/确认」按钮（常被 YOLO 归为 btn_battle）会再多 1~2 个，
+# 上限过严会让确认帧直接丢失 TEA_BREAK 判定，导致节点挂在原地（Bug 1）。
+_TEA_BREAK_MAX_BTN_BATTLE: int = 6
+
+
 def _eval_tea_break(ec: StateEvalContext) -> ScorerResult:
     spec = STATE_SIGNAL_SPECS[StateID.TEA_BREAK]
     if not _has_tea_break_partner(ec):
         return ec.zero_res
     battle_c = ec.counts.get("btn_battle", 0)
-    if not (0 <= battle_c <= 4):
+    if not (0 <= battle_c <= _TEA_BREAK_MAX_BTN_BATTLE):
         return ec.zero_res
     return _compute_weighted_score(
         ec.ctx,
@@ -588,14 +595,29 @@ def _has_train_shop_strong_signal(ec: StateEvalContext) -> bool:
     power: Optional[int] = None
     try:
         from core.state_machine.nodes.modals.train_shop import (
-            is_regular_hero_shop_with_hud,
+            SHOP_SURFACE_REGULAR,
+            SHOP_SURFACE_TRAIN,
+            classify_shop_surface,
             is_train_shop_bond_active,
             read_trailblaze_power,
         )
 
-        # 2 开拓银轨激活后左上角 slot_special_shop 常驻可见：若当前为常规金币角色商店，严禁误判劫持
-        if is_regular_hero_shop_with_hud(ec.ctx, extra=ec.extra):
+        # 主特征优先级（Bug 2）：先做「列车商店 vs 常规金币商店」界面分类，
+        # 常规商店直接不进入列车商店强信号分支，彻底消除两类商店互相串台抢跑。
+        # （开拓银轨激活后左上角 slot_special_shop 常驻可见的常规商店已在分类器内被排除）
+        surface = ec.extra.get("_cached_shop_surface")
+        if surface is None:
+            surface = classify_shop_surface(
+                ec.ctx,
+                extra=ec.extra,
+                shop_cards=list(_get_non_boss_shop_cards(ec)),
+                board_ledger=bl,
+                policy_engine=pe,
+            )
+            ec.extra["_cached_shop_surface"] = surface
+        if surface == SHOP_SURFACE_REGULAR:
             return False
+        is_train_surface = surface == SHOP_SURFACE_TRAIN
 
         # 优先检查顶部弹窗标题 / 全局 OCR 是否明确命中「开拓商店 / 列车商店 / 星穹列车」：
         # 即使弹窗本身遮挡了左上角 slot_special_shop 图标且仅 1 张居中「星穹列车，跃迁！」卡，也立即抢占进入 SPECIAL_MULTI_SELECT！
@@ -609,8 +631,8 @@ def _has_train_shop_strong_signal(ec: StateEvalContext) -> bool:
                 texts.append(_extract_card_text(d, ec.ctx))
         combined = "".join("".join(t.split()) for t in texts if t)
         if combined and any(kw in combined for kw in _TRAIN_STRONG_KEYWORDS):
-            # 仅当无常规商店刷新键，或存在 slot_special_shop 时触发（防止误伤正常商店文字）
-            if special_shop_c >= 1 or ec.counts.get("btn_refresh", 0) == 0:
+            # 仅当已判为列车界面、有 slot_special_shop，或无常规商店刷新键时触发（防止误伤正常商店文字）
+            if is_train_surface or special_shop_c >= 1 or ec.counts.get("btn_refresh", 0) == 0:
                 return True
 
         if special_shop_c < 1:
@@ -765,9 +787,23 @@ def _get_effective_refresh_count(ec: StateEvalContext) -> int:
     return eff_cnt
 
 
+def _has_affix_ban_modal_signal(ec: StateEvalContext) -> bool:
+    """判定当前帧是否命中奇遇/词缀禁用类弹窗关键词（如「苍龙灌世 / 冲洗掉一个敌人词缀 / 选择禁用」）。"""
+    kws = _ui_kw("special_multi_select", "affix_ban_modal_keywords")
+    if not kws:
+        return False
+    all_texts = _get_cached_all_texts(ec.ctx, ec.extra)
+    if not all_texts:
+        return False
+    merged = "".join("".join(str(t).split()) for t in all_texts if t)
+    if not merged:
+        return False
+    return any(kw in merged for kw in kws if kw)
+
+
 def _has_instant_modal_override(ec: StateEvalContext) -> bool:
     """判定是否存在明确即时中断弹窗强信号，用于阻止 SHOP_DECISION / COMBAT 抢跑。"""
-    if _has_train_shop_strong_signal(ec):
+    if _has_train_shop_strong_signal(ec) or _has_affix_ban_modal_signal(ec):
         return True
     shop_cnt = _get_non_boss_shop_count(ec)
     if not (2 <= shop_cnt <= 5 or 2 <= ec.raw_shop_count <= 5):
@@ -818,8 +854,8 @@ def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
     ref_c = _get_effective_refresh_count(ec)
     battle_c = counts.get("btn_battle", 0)
 
-    # 列车商店强信号：无视背景漏检的 btn_refresh，直接高置信抢占常规商店与战斗整备
-    if _has_train_shop_strong_signal(ec):
+    # 列车商店或奇遇词缀禁用弹窗强信号：直接高置信抢占常规商店与战斗整备
+    if _has_train_shop_strong_signal(ec) or _has_affix_ban_modal_signal(ec):
         return _compute_weighted_score(ec.ctx, ec.extra, ec.weights, ec.w_cfg, 0.985, ec.has_valid_shop)
 
     has_prep_bg = (
@@ -981,11 +1017,26 @@ def _eval_encounter(ec: StateEvalContext) -> ScorerResult:
 
 
 def _eval_protagonist_select(ec: StateEvalContext) -> ScorerResult:
+    if _has_train_shop_strong_signal(ec) or _has_affix_ban_modal_signal(ec):
+        return ec.zero_res
     spec = STATE_SIGNAL_SPECS[StateID.PROTAGONIST_SELECT]
     if any(ec.counts.get(k, 0) > 0 for k in spec.forbidden_classes):
         return ec.zero_res
+    # 备战界面右下角出现「选择主角/主角选择」入口键时，说明尚未进入真正的主角光环界面
+    # （常见于 1-9/2-7 备战期同时弹出特殊多选弹窗，切勿让 PROTAGONIST_SELECT 抢占 SPECIAL_MULTI_SELECT）
+    btn_texts = [
+        "".join(str(_extract_card_text(d, ec.ctx) or "").split())
+        for d in (getattr(ec.ctx, "detections", ()) or ())
+        if isinstance(d, dict) and d.get("class_name") in ("btn_battle", "btn_confirm")
+    ]
+    if any(("选择主角" in bt or "主角选择" in bt) for bt in btn_texts if bt):
+        return ec.zero_res
     shop_cnt = _get_non_boss_shop_count(ec)
     ref_c = ec.counts.get("btn_refresh", 0)
+    if ref_c == 0 and any(("确认选择" in bt or "选择禁用" in bt) for bt in btn_texts if bt):
+        all_txt = "".join(str(_get_cached_all_texts(ec.ctx, ec.extra) or "").split())
+        if "主角光环" not in all_txt and "返回备战界面" not in all_txt:
+            return ec.zero_res
     has_real_protag_layout = (
         shop_cnt == 2
         and 0 <= ref_c <= 2

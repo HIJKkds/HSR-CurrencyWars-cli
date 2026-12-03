@@ -33,6 +33,7 @@ desktop.ini
 # Desktop release binary & local export archives (distributed via Releases / Cloud Drive, not tracked in Git)
 currency-war-desktop.exe
 /*.zip
+dist/*.zip
 
 # Local simulator experiment dumps, model weight backups & cleaned YOLO datasets
 cw_sim/outputs/

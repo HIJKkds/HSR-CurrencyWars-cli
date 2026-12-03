@@ -129,6 +129,30 @@ def handle_low_similarity_modal_cards(
     if metric_unavailable:
         return None
 
+    # 列车/开拓商店弹窗优先交给专用插件（即使左上角开拓力徽章被弹窗遮挡、背景漏检 btn_refresh）：
+    # 绝不能走「低相似度取最左卡」或真实商店路径，否则关闭逻辑会串台卡死（Bug 2）。
+    try:
+        from core.state_machine.nodes.modals.train_shop import (
+            SHOP_SURFACE_TRAIN,
+            classify_shop_surface,
+        )
+
+        if (
+            classify_shop_surface(
+                ctx,
+                extra=getattr(ctx, "extra_info", None),
+                shop_cards=shop_cards,
+                board_ledger=getattr(node, "board_ledger", None),
+                policy_engine=getattr(node, "policy_engine", None),
+            )
+            == SHOP_SURFACE_TRAIN
+        ):
+            known_res = try_dispatch_known_special_modal(node, ctx, executor)
+            if known_res is not None:
+                return known_res
+    except Exception:
+        pass
+
     confirm_btn = find_confirm_button_by_ocr(
         ctx,
         required_keywords=_get_modal_confirm_keywords(),

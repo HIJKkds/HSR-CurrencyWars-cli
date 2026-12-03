@@ -38,7 +38,7 @@ from core.agent_bridge.overlay_feed import (
     read_file_feed_snapshot,
 )
 from core.agent_bridge.protocol import DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT
-from core.infra.game_window import find_game_client_rect
+from core.infra.game_window import find_game_client_rect, find_game_window
 
 # Win32 constants
 GWL_EXSTYLE = -20
@@ -63,6 +63,33 @@ HOTKEY_ID_CLICKTHROUGH = 0x4357  # 'CW'
 def _find_star_rail_client_rect() -> Optional[Tuple[int, int, int, int]]:
     """探测《崩坏：星穹铁道》窗口客户区屏幕坐标 (left, top, width, height)。"""
     return find_game_client_rect(min_width=300, min_height=200)
+
+
+def _probe_game_window_state(own_hwnd: int = 0) -> Dict[str, Any]:
+    """轻量探测游戏窗口是否存活、是否最小化、是否处于前台，驱动悬浮窗随游戏显隐与退出。"""
+    hwnd, _title = find_game_window(require_visible=True, require_non_minimized=False)
+    if not hwnd:
+        return {"found": False, "hwnd": None, "rect": None, "minimized": False, "foreground": False}
+    minimized = False
+    fg = False
+    if sys.platform == "win32":
+        try:
+            u32 = ctypes.windll.user32
+            minimized = bool(u32.IsIconic(int(hwnd)))
+            fg_hwnd = int(u32.GetForegroundWindow() or 0)
+            fg = (fg_hwnd == int(hwnd)) or (own_hwnd > 0 and fg_hwnd == int(own_hwnd))
+        except Exception:
+            pass
+    else:
+        fg = True
+    rect = None if minimized else find_game_client_rect(min_width=300, min_height=200)
+    return {
+        "found": True,
+        "hwnd": int(hwnd),
+        "rect": rect,
+        "minimized": minimized,
+        "foreground": fg,
+    }
 
 
 def _apply_win32_overlay_styles(
@@ -259,6 +286,8 @@ def run_overlay_app(
     width: int = 390,
     height: int = 470,
     opacity: float = 0.92,
+    follow_game: bool = True,
+    exit_grace_s: float = 12.0,
 ) -> int:
     """启动独立 PyQt6 置顶 Agent 思维悬浮窗主事件循环。"""
     from PyQt6.QtCore import QPoint, Qt, QTimer
@@ -287,6 +316,12 @@ def run_overlay_app(
             self._port = int(port)
             self._last_seq = 0
             self._connected_http = False
+            self._ever_connected_http = False
+            self._http_lost_since: Optional[float] = None
+            self._follow_game = bool(follow_game)
+            self._exit_grace_s = max(2.0, float(exit_grace_s))
+            self._ever_saw_game = False
+            self._game_missing_since: Optional[float] = None
             self._click_through = False
             self._collapsed = False
             self._expanded_height = max(280, int(height))
@@ -337,9 +372,9 @@ def run_overlay_app(
             self._poll_timer.timeout.connect(self._poll_feed)
             self._poll_timer.start()
 
-            # 温和维护置顶与初始自动吸附游戏右上角 (1.5s)
+            # 随游戏生命周期维护置顶、显隐与自动退出 (450ms，纯 Win32 轻量检查)
             self._top_timer = QTimer(self)
-            self._top_timer.setInterval(1500)
+            self._top_timer.setInterval(450)
             self._top_timer.timeout.connect(self._maintain_topmost)
             self._top_timer.start()
 
@@ -576,15 +611,73 @@ def run_overlay_app(
                 self.move(geo.right() - self.width() - 22, geo.top() + 26)
 
         def _maintain_topmost(self) -> None:
-            _reinforce_topmost(int(self.winId()))
-            if not self._user_moved:
-                rect = _find_star_rail_client_rect()
-                if rect is not None:
-                    gx, gy, gw, _gh = rect
-                    target_x = gx + max(12, gw - self.width() - 18)
-                    target_y = gy + 18
-                    if abs(self.x() - target_x) > 12 or abs(self.y() - target_y) > 12:
-                        self.move(target_x, target_y)
+            own_hwnd = int(self.winId())
+            now = time.monotonic()
+
+            if self._connected_http:
+                self._ever_connected_http = True
+                self._http_lost_since = None
+            elif self._ever_connected_http and self._http_lost_since is None:
+                self._http_lost_since = now
+
+            if not self._follow_game:
+                _reinforce_topmost(own_hwnd)
+                if not self._user_moved:
+                    rect = _find_star_rail_client_rect()
+                    if rect is not None:
+                        gx, gy, gw, _gh = rect
+                        target_x = gx + max(12, gw - self.width() - 18)
+                        target_y = gy + 18
+                        if abs(self.x() - target_x) > 12 or abs(self.y() - target_y) > 12:
+                            self.move(target_x, target_y)
+                return
+
+            gstate = _probe_game_window_state(own_hwnd=own_hwnd)
+            if gstate["found"]:
+                self._ever_saw_game = True
+                self._game_missing_since = None
+                should_show = (not gstate["minimized"]) and (
+                    bool(gstate["foreground"]) or (self._drag_offset is not None)
+                )
+                if should_show:
+                    rect = gstate.get("rect")
+                    if rect is not None and not self._user_moved:
+                        gx, gy, gw, _gh = rect
+                        target_x = gx + max(12, gw - self.width() - 18)
+                        target_y = gy + 18
+                        if abs(self.x() - target_x) > 12 or abs(self.y() - target_y) > 12:
+                            self.move(target_x, target_y)
+                    if not self.isVisible():
+                        self.show()
+                        _apply_win32_overlay_styles(
+                            own_hwnd,
+                            click_through=self._click_through,
+                            exclude_from_capture=True,
+                        )
+                    else:
+                        _reinforce_topmost(own_hwnd)
+                else:
+                    if self.isVisible():
+                        self.hide()
+                return
+
+            # 游戏窗口不存在：立刻隐藏，避免残留桌面；若曾检测到游戏（或守护进程已退出）超过宽限期则自动退出
+            if self.isVisible():
+                self.hide()
+            if self._game_missing_since is None:
+                self._game_missing_since = now
+            if self._ever_saw_game and (now - self._game_missing_since) >= self._exit_grace_s:
+                self.close()
+                app.quit()
+                return
+            if (
+                self._ever_connected_http
+                and self._http_lost_since is not None
+                and (now - self._http_lost_since) >= max(8.0, self._exit_grace_s)
+            ):
+                self.close()
+                app.quit()
+                return
 
         def toggle_click_through(self) -> None:
             self._click_through = not self._click_through
@@ -768,7 +861,11 @@ def run_overlay_app(
                 seq = int(entry.get("seq") or 0)
                 if seq > self._last_seq:
                     self._last_seq = seq
-                self._html_blocks.append(format_entry_html(entry))
+                card = format_entry_html(entry)
+                if int(entry.get("repeat_count") or 0) > 1 and self._html_blocks and "等待 " in self._html_blocks[-1]:
+                    self._html_blocks[-1] = card
+                else:
+                    self._html_blocks.append(card)
 
             if len(self._html_blocks) > 80:
                 self._html_blocks = self._html_blocks[-80:]
@@ -779,7 +876,15 @@ def run_overlay_app(
 
     win = AgentThoughtOverlay()
     _write_overlay_state(host, port, os.getpid())
-    win.show()
+    if follow_game:
+        init_game = _probe_game_window_state()
+        if init_game["found"] and (not init_game["minimized"]) and init_game["foreground"]:
+            win.show()
+        else:
+            # 随游戏待命：游戏进入前台后 450ms 内自动无感浮现
+            win.hide()
+    else:
+        win.show()
     try:
         return int(app.exec())
     finally:
@@ -793,6 +898,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--width", type=int, default=390)
     p.add_argument("--height", type=int, default=470)
     p.add_argument("--opacity", type=float, default=0.92)
+    p.add_argument("--no-follow-game", dest="follow_game", action="store_false", default=True, help="禁用随游戏显隐/退出，始终强制显示在桌面")
+    p.add_argument("--exit-grace-s", type=float, default=12.0, help="游戏窗口关闭后自动退出悬浮窗的宽限秒数")
     args = p.parse_args(argv)
     return run_overlay_app(
         host=args.host,
@@ -800,6 +907,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         width=args.width,
         height=args.height,
         opacity=args.opacity,
+        follow_game=bool(args.follow_game),
+        exit_grace_s=float(args.exit_grace_s),
     )
 
 

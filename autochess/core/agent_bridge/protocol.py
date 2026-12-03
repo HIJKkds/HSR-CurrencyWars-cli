@@ -5,7 +5,7 @@ core/agent_bridge/protocol.py - Agent 决策层 <-> 插件感知/操控层 标�
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 BRIDGE_SCHEMA_VERSION = "1.0.0"
 DEFAULT_DAEMON_HOST = "127.0.0.1"
@@ -34,6 +34,7 @@ class ObservationSnapshot:
     latency_ms: Dict[str, float] = field(default_factory=dict)
     annotated_image: Optional[str] = None
     hints: Optional[Dict[str, Any]] = None
+    diagnostics: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         out = asdict(self)
@@ -41,7 +42,65 @@ class ObservationSnapshot:
             out.pop("annotated_image", None)
         if self.hints is None:
             out.pop("hints", None)
+        if self.diagnostics is None:
+            out.pop("diagnostics", None)
         return out
+
+
+LITE_OBSERVE_FIELDS: Tuple[str, ...] = (
+    "state.id",
+    "state.score",
+    "hud.stage",
+    "hud.gold",
+    "hud.hp",
+    "hud.current_pop",
+    "hud.max_pop",
+    "hud.in_action",
+    "hud.is_modal",
+    "hud.shop_open",
+    "hud.modal_title",
+    "hud.ocr",
+)
+
+
+def project_snapshot_dict(
+    snap: Dict[str, Any],
+    fields: Sequence[str],
+) -> Dict[str, Any]:
+    """按点路径列表对观测快照做投影裁剪（始终保留 ok/frame_id/unchanged 等元控制键）。"""
+    out: Dict[str, Any] = {}
+    for meta_k in ("ok", "frame_id", "unchanged"):
+        if meta_k in snap:
+            out[meta_k] = snap[meta_k]
+    if "diagnostics" in snap and snap["diagnostics"] is not None:
+        out["diagnostics"] = snap["diagnostics"]
+
+    for raw_path in fields:
+        path = str(raw_path or "").strip()
+        if not path:
+            continue
+        parts = [p for p in path.split(".") if p]
+        if not parts:
+            continue
+        cur: Any = snap
+        found = True
+        for seg in parts:
+            if isinstance(cur, dict) and seg in cur:
+                cur = cur[seg]
+            else:
+                found = False
+                break
+        if not found:
+            continue
+        dst = out
+        for seg in parts[:-1]:
+            nxt = dst.get(seg)
+            if not isinstance(nxt, dict):
+                nxt = {}
+                dst[seg] = nxt
+            dst = nxt
+        dst[parts[-1]] = cur
+    return out
 
 
 @dataclass
@@ -144,9 +203,11 @@ __all__ = [
     "BRIDGE_SCHEMA_VERSION",
     "DEFAULT_DAEMON_HOST",
     "DEFAULT_DAEMON_PORT",
+    "LITE_OBSERVE_FIELDS",
     "ObservationSnapshot",
     "ActionRequest",
     "ActionResponse",
+    "project_snapshot_dict",
     "round_box",
     "round_center",
     "normalize_box_center",

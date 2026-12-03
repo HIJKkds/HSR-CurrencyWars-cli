@@ -141,6 +141,8 @@ class CurrencyWarGameRunner:
         self.auto_restore_session: bool = bool(kwargs.get("auto_restore_session", False))
         self._last_recorded_round: int = -1
         self._last_match_id: str = str(getattr(GLOBAL_MATCH_STATE, "match_id", "") or "")
+        self._coach_guidance_mtime: float = -1.0
+        self._milestone_recorder: Optional[Any] = None
         p_init = getattr(GLOBAL_MATCH_STATE, "partner", None)
         self._last_partner_key: Optional[str] = (
             getattr(p_init, "variant_id", None) or getattr(p_init, "display_label", None) or getattr(p_init, "name", None)
@@ -285,6 +287,79 @@ class CurrencyWarGameRunner:
                 logger.debug("重置进度看门狗失败: %s", exc)
         self._last_combat_activity_ts = 0.0
         self._last_combat_unknown_log_ts = 0.0
+        self._coach_guidance_mtime = -1.0
+
+    def _sync_coach_guidance_if_changed(self) -> None:
+        """热加载 LLM 教练写入的 `coach_guidance.json`（按 mtime 节流，无变化几乎零开销）。"""
+        try:
+            from core.agent_bridge.coach_monitor import (
+                apply_coach_guidance_to_policy,
+                get_coach_guidance_path,
+                read_coach_guidance,
+            )
+
+            gpath = get_coach_guidance_path()
+            if not gpath.is_file():
+                return
+            mtime = float(gpath.stat().st_mtime)
+            if mtime == self._coach_guidance_mtime:
+                return
+            self._coach_guidance_mtime = mtime
+            guidance = read_coach_guidance(guidance_path=gpath)
+            g_mid = str(guidance.get("match_id") or "").strip()
+            cur_mid = str(getattr(GLOBAL_MATCH_STATE, "match_id", "") or self._last_match_id or "").strip()
+            if guidance.get("active") and g_mid and cur_mid and g_mid != cur_mid:
+                return
+            res = apply_coach_guidance_to_policy(self.policy_engine, guidance)
+            if res.get("applied"):
+                self.log(f"[CoachGuidance] 已热加载 LLM 教练指令: {', '.join(res.get('fields') or [])}")
+            elif res.get("cleared"):
+                self.log("[CoachGuidance] 已清除 LLM 教练指令，恢复默认策略")
+        except Exception as exc:
+            logger.debug("热加载 LLM 教练指导失败: %s", exc)
+
+    def _maybe_capture_coach_milestone(
+        self,
+        frame: Any,
+        *,
+        current_state_val: str,
+        ctx: Optional[PerceptionContext],
+        cur_hp: Optional[int],
+    ) -> None:
+        """在关键战略节点自动抓拍清晰 JPEG（供多模态 LLM 读取词缀/首领/选卡/结算，不改动 YOLO）。"""
+        if frame is None or not current_state_val:
+            return
+        try:
+            if self._milestone_recorder is None:
+                from core.agent_bridge.coach_monitor import get_milestone_recorder
+
+                self._milestone_recorder = get_milestone_recorder()
+            ledger = self.board_ledger
+            stage_str = str(
+                getattr(ctx, "stage", None)
+                or getattr(GLOBAL_MATCH_STATE, "stage", None)
+                or (getattr(ledger, "stage", None) if ledger is not None else "")
+                or ""
+            ).strip()
+            round_num = int(
+                (getattr(ledger, "round_num", 1) if ledger is not None else 1) or 1
+            )
+            mid = str(getattr(GLOBAL_MATCH_STATE, "match_id", "") or self._last_match_id or "").strip()
+            entry = self._milestone_recorder.maybe_capture_milestone(
+                frame,
+                state_id=current_state_val,
+                stage=stage_str,
+                hp=cur_hp,
+                round_num=round_num,
+                match_id=mid,
+            )
+            if entry:
+                self.log(
+                    f"[CoachMilestone] 已抓拍关键节点 {entry.get('key')} "
+                    f"(state={current_state_val}, stage={stage_str or '-'}, hp={cur_hp}): {entry.get('path')}"
+                )
+        except Exception as exc:
+            logger.debug("抓拍 Coach 里程碑截图失败: %s", exc)
 
     def _sync_match_lifecycle_and_partner(
         self,
@@ -578,6 +653,7 @@ class CurrencyWarGameRunner:
                         self._stop_event.wait(0.22)
                         continue
 
+                    self._sync_coach_guidance_if_changed()
                     step_report = self.state_machine.step(ctx, executor=self.executor)
                     # 步后仅同步节点可能触发的 match_id/partner 变更，不再重复扫描 dets
                     self._sync_match_lifecycle_and_partner(ctx, skip_perception_update=True)
@@ -667,6 +743,12 @@ class CurrencyWarGameRunner:
                     if max_pop is None and ledger:
                         max_pop = getattr(ledger, "max_capacity", None)
                     cur_hp = self._resolve_current_hp(ctx, ledger)
+                    self._maybe_capture_coach_milestone(
+                        frame,
+                        current_state_val=current_state_val,
+                        ctx=ctx,
+                        cur_hp=cur_hp,
+                    )
                     last_score = float(getattr(self.state_machine, "last_best_score", 0.0) or 0.0)
 
                     RunnerTelemetryHook.record_combat_round_if_needed(

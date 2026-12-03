@@ -735,13 +735,17 @@ class TestTenStatesV2Behavior(unittest.TestCase):
         self.assertEqual(plan["buy_indices"], [1])
 
     def test_09_combat_tier50_interest_threshold_and_tier55_free_shop_open(self) -> None:
+        from dataclasses import replace
+        import time
+        from core.settings import GLOBAL_SETTINGS
+
         pe = CurrencyWarPolicyEngine()
         pe.main_bond = "奇兽花园"
         bl = BoardLedger(policy_engine=pe)
         bl.current_pop = 1
         bl.max_capacity = 1
         bl.update_field_slot(0, role_name="阿格莱雅", is_occupied=True, center=(500, 480))
-        # 备战席未满 (2/8)：1 个场上同名对子「阿格莱雅」+ 1 个杂牌「希露瓦」，其余为空位
+        # 备战席未满 (2/8)：1 个场上同名对子「阿格莱雅」+ 1 个无关杂牌「希露瓦」，其余为空位
         bl.update_bench_slot(1, role_name="阿格莱雅", is_occupied=True, center=(250, 850))
         bl.update_bench_slot(2, role_name="希露瓦", is_occupied=True, center=(360, 850))
         for sid in range(3, 9):
@@ -756,18 +760,44 @@ class TestTenStatesV2Behavior(unittest.TestCase):
             resolution=(1920, 1080),
         )
 
-        # gold=15 (15%10 + 1 = 6 < 10) -> 不跨整十利息，保留备战席不动，直接进入出战
+        # 1) 默认开启每回合整备自助清理无关备战席（auto_clean_unrelated_bench=True）：
+        #    即使未满席且 gold=15 未跨整十利息，也直接出售无关角色「希露瓦」，保留对子「阿格莱雅」
         bl.current_gold = 15
-        bid_keep = pe.evaluate_combat_action_bidding(bl, combat_ctx)
-        self.assertEqual(bid_keep["action_type"], "combat_started")
+        bid_proactive = pe.evaluate_combat_action_bidding(bl, combat_ctx)
+        self.assertEqual(bid_proactive["action_type"], "role_replacement_sell")
+        self.assertEqual(bid_proactive["role_name"], "希露瓦")
 
-        # gold=19 (19%10 + 1 = 10 >= 10) -> 仅卖杂牌「希露瓦」凑 20G 利息，绝不卖对子「阿格莱雅」
-        bl.current_gold = 19
-        bid_sell = pe.evaluate_combat_action_bidding(bl, combat_ctx)
-        self.assertEqual(bid_sell["action_type"], "role_replacement_sell")
-        self.assertEqual(bid_sell["role_name"], "希露瓦")
+        # 刚买下的乐观占位保护（optimistic_buy_until 未过期）不得被提前清理
+        bl.bench_slots[1].optimistic_buy_until = time.time() + 10.0
+        bid_opt_prot = pe.evaluate_combat_action_bidding(bl, combat_ctx)
+        self.assertEqual(bid_opt_prot["action_type"], "combat_started")
+        bl.bench_slots[1].optimistic_buy_until = 0.0
 
-        # Tier 5.5: 未开过店且 gold >= 3 -> 免费开店看一眼
+        # 未识别掉落物不得在未满席时被 Tier 5.0 提前卖掉，应留给 Tier 5.8 点击开启
+        bl.update_bench_slot(2, role_name="神秘奇遇礼盒", is_occupied=True, center=(360, 850))
+        bid_drop = pe.evaluate_combat_action_bidding(bl, combat_ctx)
+        self.assertEqual(bid_drop["action_type"], "click_item")
+        self.assertEqual(bid_drop["item_name"], "神秘奇遇礼盒")
+
+        # 2) 关闭自动清理开关（auto_clean_unrelated_bench=False）时，回退至原整十利息门槛模式：
+        bl.update_bench_slot(2, role_name="希露瓦", is_occupied=True, center=(360, 850))
+        orig_bench_cfg = GLOBAL_SETTINGS.bench
+        try:
+            GLOBAL_SETTINGS.bench = replace(orig_bench_cfg, auto_clean_unrelated_bench=False)
+            # gold=15 (15%10 + 1 = 6 < 10) -> 不跨整十利息，保留备战席不动，直接进入出战
+            bl.current_gold = 15
+            bid_keep = pe.evaluate_combat_action_bidding(bl, combat_ctx)
+            self.assertEqual(bid_keep["action_type"], "combat_started")
+
+            # gold=19 (19%10 + 1 = 10 >= 10) -> 仅卖杂牌「希露瓦」凑 20G 利息，绝不卖对子「阿格莱雅」
+            bl.current_gold = 19
+            bid_sell = pe.evaluate_combat_action_bidding(bl, combat_ctx)
+            self.assertEqual(bid_sell["action_type"], "role_replacement_sell")
+            self.assertEqual(bid_sell["role_name"], "希露瓦")
+        finally:
+            GLOBAL_SETTINGS.bench = orig_bench_cfg
+
+        # 3) 清理完无关角色后（仅剩对子「阿格莱雅」），默认模式下绝不误卖对子，正常触发 Tier 5.5 免费开店
         bl.round_shop_opened = False
         bl.current_gold = 3
         bl.update_bench_slot(2, role_name="", is_occupied=False, center=(360, 850))
