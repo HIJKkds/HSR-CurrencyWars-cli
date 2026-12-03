@@ -176,7 +176,6 @@
     ]
   },
   "danheng_bond_select": {
-    "_todo_reminder": "丹恒·饮月/丹恒·腾荒上场后触发的 4 选 1 羁绊弹窗配置（已确认：召唤/连击/守护/反击）",
     "candidate_bonds": [
       "召唤",
       "连击",

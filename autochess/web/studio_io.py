@@ -647,10 +647,7 @@ def save_module_config(
         if not isinstance(existing, dict):
             existing = {}
         existing["schema_version"] = "1.0"
-        existing.setdefault(
-            "_todo_reminder",
-            "【待用户补充】幕间茶歇（幕后茶歇）选项权重配置：运行时自动跳过 TODO_ 占位项。",
-        )
+        existing.pop("_todo_reminder", None)
         existing["confirm_x_ratio"] = round(confirm_x_ratio, 3)
         existing["zero_btn_fallback_frames"] = zero_fb
         existing["return_base_weight"] = round(float(payload.get("return_base_weight", 10.0)), 2)
@@ -721,7 +718,6 @@ def save_module_config(
         dh = payload.get("danheng_bond_select")
         if isinstance(dh, dict):
             existing["danheng_bond_select"] = {
-                "_todo_reminder": "丹恒·饮月/丹恒·腾荒上场后触发的 4 选 1 羁绊弹窗配置",
                 "candidate_bonds": [str(x).strip() for x in (dh.get("candidate_bonds") or []) if str(x).strip()],
                 "by_bond": dh.get("by_bond") if isinstance(dh.get("by_bond"), dict) else {},
             }

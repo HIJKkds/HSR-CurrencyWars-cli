@@ -1,0 +1,42 @@
+[package]
+name = "cw_core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Currency Wars (货币战争) Rust 核心引擎：平台 I/O、几何变换、无锁捕获与冻结 JSON 协议层"
+license = "MIT"
+repository = "https://example.invalid/StarRailAutoChess"
+publish = false
+
+[lib]
+name = "cw_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+rand = "0.9"
+
+# 与 autochess/desktop/src-tauri 的传递依赖 windows 0.62.2 保持一致，避免二进制内出现两份 windows crate。
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_HiDpi",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
+    "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
+    "Win32_Media",
+] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3

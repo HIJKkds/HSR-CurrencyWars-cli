@@ -6,7 +6,7 @@ core/perception/recognizer.py - 视觉感知全要素识别中枢门面 (Facade)
 - `yolo_runtime.py`: YOLO 模型初始化、设备切换、取框推理、静态帧判定与采帧；
 - `slot_ocr_pipeline.py`: 局部/批量 Det-skip OCR 识别、混淆纠偏与语义解析；
 - `slot_metric_matcher.py`: DeepMetric 槽位与装备向量检索、星标 HSV 估计 (B 类预留)；
-- `frame_reporter.py`: 帧标注渲染、内存编码、真实分段耗时统计与会话报告导出。
+- `debug_dump.py`: 帧标注渲染、内存编码、分段耗时统计与会话报告导出（原 visualizer/html_reporter/frame_reporter 三件套已收口于此，旧路径保留极薄转发）。
 """
 from __future__ import annotations
 
@@ -28,14 +28,13 @@ from core.infra.config import (
     get_gallery_dir,
     get_yolo_weights,
 )
-from core.perception.html_reporter import generate_html_report, print_terminal_summary
-from core.perception.visualizer import (
+from core.perception.debug_dump import (
     COLOR_PALETTE,
     ChineseLabelDrawer,
-)
-from core.perception._recognizer.frame_reporter import (
     FrameReporter,
     encode_frame_to_bytes_io,
+    generate_html_report,
+    print_terminal_summary,
 )
 from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
 from core.perception._recognizer.slot_ocr_pipeline import (

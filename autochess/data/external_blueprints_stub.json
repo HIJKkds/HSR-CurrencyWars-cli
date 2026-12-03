@@ -1,5 +1,0 @@
-{
-  "_comment": "外部战术蓝图导入存根 (External Blueprints Stub)。用于接收游戏内推荐攻略与米游社货币战争推荐页卡片数据，经由 core.season.lineup_codec.StrategyImportHub.from_miyoushe_card 解析并标准化为 TacticalBlueprint。字段说明：title (str, 攻略标题)、tempo_tag (str, 可选策略标签，默认 auto)、units (list[dict], 单位规格列表，含 role_id [角色名/ID], is_core_carry [bool], target_star [1-3], recommended_items [0-3件装备名称列表], is_transition_unit [bool, 可选], cost [int, 可选])、target_bond_counts (dict[str, int], 目标羁绊激活人数)、source_share_code (str|null, 游戏内 HSR47: 分享码或外部攻略来源码)。",
-  "schema_version": "1.0",
-  "blueprints": []
-}
