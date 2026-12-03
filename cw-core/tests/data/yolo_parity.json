@@ -1,0 +1,335 @@
+{
+  "generated_by": "cw-core/tools/gen_onnx_parity_golden.py",
+  "python": "3.11.9",
+  "onnxruntime": "1.30.0",
+  "opencv": "5.0.0",
+  "numpy": "2.4.6",
+  "model": "YOLO/runs/my_model/weights/best_cpu.onnx",
+  "input_name": "images",
+  "imgsz": 800,
+  "fixed_hw": [
+    544,
+    960
+  ],
+  "conf_thresh": 0.25,
+  "iou_thresh": 0.45,
+  "class_names": [
+    "btn_battle",
+    "btn_refresh",
+    "btn_buy_exp",
+    "num_gold",
+    "num_pop",
+    "slot_front",
+    "slot_bench",
+    "slot_shop",
+    "slot_item",
+    "drop_mineral",
+    "num_hp",
+    "num_stage",
+    "slot_partner",
+    "btn_auto_battle",
+    "slot_special_shop"
+  ],
+  "class_conf_thresholds": {
+    "btn_battle": 0.45,
+    "slot_front": 0.4,
+    "slot_item": 0.2,
+    "num_gold": 0.3,
+    "num_pop": 0.3,
+    "num_hp": 0.3,
+    "num_stage": 0.3
+  },
+  "class_iou_thresholds": {
+    "slot_item": 0.55,
+    "slot_front": 0.6,
+    "slot_bench": 0.6,
+    "slot_shop": 0.6
+  },
+  "images": [
+    {
+      "path": "autochess/captures/bad_cases/special_unknown_20261203_161557.png",
+      "width": 1922,
+      "height": 1119,
+      "letterbox": {
+        "scale": 0.48614834673815904,
+        "pad_x": 13,
+        "pad_y": 0,
+        "in_w": 934,
+        "in_h": 544
+      },
+      "detections": [
+        {
+          "class_id": 2,
+          "label": "btn_buy_exp",
+          "confidence": 0.974454402923584,
+          "box": [
+            228,
+            864,
+            364,
+            1052
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9698817729949951,
+          "box": [
+            510,
+            888,
+            617,
+            1012
+          ]
+        },
+        {
+          "class_id": 3,
+          "label": "num_gold",
+          "confidence": 0.9697055816650391,
+          "box": [
+            1556,
+            862,
+            1689,
+            1049
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9680514335632324,
+          "box": [
+            1134,
+            884,
+            1242,
+            1012
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9674928784370422,
+          "box": [
+            385,
+            885,
+            492,
+            1013
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9667654633522034,
+          "box": [
+            1009,
+            887,
+            1116,
+            1013
+          ]
+        },
+        {
+          "class_id": 5,
+          "label": "slot_front",
+          "confidence": 0.9663798809051514,
+          "box": [
+            541,
+            631,
+            664,
+            757
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9662399291992188,
+          "box": [
+            1260,
+            887,
+            1365,
+            1012
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.964667558670044,
+          "box": [
+            1384,
+            884,
+            1490,
+            1011
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9645345211029053,
+          "box": [
+            760,
+            885,
+            867,
+            1013
+          ]
+        },
+        {
+          "class_id": 8,
+          "label": "slot_item",
+          "confidence": 0.9641408324241638,
+          "box": [
+            1810,
+            165,
+            1884,
+            238
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9634255766868591,
+          "box": [
+            888,
+            886,
+            990,
+            1012
+          ]
+        },
+        {
+          "class_id": 6,
+          "label": "slot_bench",
+          "confidence": 0.9623589515686035,
+          "box": [
+            636,
+            887,
+            741,
+            1014
+          ]
+        },
+        {
+          "class_id": 8,
+          "label": "slot_item",
+          "confidence": 0.9618878364562988,
+          "box": [
+            1729,
+            165,
+            1807,
+            241
+          ]
+        },
+        {
+          "class_id": 7,
+          "label": "slot_shop",
+          "confidence": 0.9548522233963013,
+          "box": [
+            560,
+            212,
+            1014,
+            481
+          ]
+        },
+        {
+          "class_id": 8,
+          "label": "slot_item",
+          "confidence": 0.9532032608985901,
+          "box": [
+            1808,
+            249,
+            1880,
+            317
+          ]
+        },
+        {
+          "class_id": 0,
+          "label": "btn_battle",
+          "confidence": 0.9483968019485474,
+          "box": [
+            1651,
+            743,
+            1919,
+            829
+          ]
+        },
+        {
+          "class_id": 7,
+          "label": "slot_shop",
+          "confidence": 0.9376129508018494,
+          "box": [
+            1070,
+            216,
+            1534,
+            462
+          ]
+        },
+        {
+          "class_id": 11,
+          "label": "num_stage",
+          "confidence": 0.9365534782409668,
+          "box": [
+            267,
+            82,
+            379,
+            170
+          ]
+        },
+        {
+          "class_id": 0,
+          "label": "btn_battle",
+          "confidence": 0.9191213846206665,
+          "box": [
+            1300,
+            606,
+            1680,
+            667
+          ]
+        },
+        {
+          "class_id": 12,
+          "label": "slot_partner",
+          "confidence": 0.8444100618362427,
+          "box": [
+            32,
+            151,
+            121,
+            245
+          ]
+        },
+        {
+          "class_id": 5,
+          "label": "slot_front",
+          "confidence": 0.4058820605278015,
+          "box": [
+            683,
+            635,
+            808,
+            761
+          ]
+        }
+      ],
+      "latency_ms": 64.0
+    },
+    {
+      "path": "autochess/captures/bad_cases/unknown_timeout_20261203_141724.png",
+      "width": 2562,
+      "height": 1479,
+      "letterbox": {
+        "scale": 0.367816091954023,
+        "pad_x": 9,
+        "pad_y": 0,
+        "in_w": 942,
+        "in_h": 544
+      },
+      "detections": [],
+      "latency_ms": 69.52
+    },
+    {
+      "path": "autochess/captures/bad_cases/special_unknown_20261130_221851.png",
+      "width": 1920,
+      "height": 1080,
+      "letterbox": {
+        "scale": 0.5,
+        "pad_x": 0,
+        "pad_y": 2,
+        "in_w": 960,
+        "in_h": 540
+      },
+      "detections": [],
+      "latency_ms": 65.49
+    }
+  ]
+}

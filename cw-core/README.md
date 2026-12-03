@@ -1,4 +1,4 @@
-# cw_core — 货币战争 Rust 核心引擎（Phase 1：平台 I/O 与冻结协议层）
+# cw_core — 货币战争 Rust 核心引擎（Phase 1–3：平台 I/O、常驻守护进程与 ONNX 推理）
 
 `cw_core` 是《崩坏：星穹铁道》货币战争自动化项目的 Rust 侧核心引擎。
 Phase 1 交付「平台 I/O + 协议契约基座」：坐标几何、窗口探测、截屏与三缓冲、拟人输入注入、
@@ -157,10 +157,14 @@ Phase 2 需要做的只是新增 `daemon.rs`：`axum::Router::new().route("/obse
 ## 6. 验证
 
 ```
+cargo check --all-targets        # 0 error / 0 warning
 cargo test
-# test result: ok. 64 passed; 0 failed                  (单元测试)
-# test result: ok.  8 passed; 0 failed                  (Python ↔ Rust 对拍)
-# test result: ok.  3 passed; 0 failed                  (doc-tests)
+# test result: ok. 74 passed     (lib：geometry / capture / action / protocol / daemon / vision)
+# test result: ok.  7 passed     (tests/daemon_http.rs：6 条 HTTP 路由 + 投影 + dry-run + 真实 TCP)
+# test result: ok.  8 passed     (tests/geometry_vectors.rs：Python ↔ Rust 0px 对拍)
+# test result: ok.  7 passed     (tests/vision_onnx_parity.rs：实模型 onnxruntime 对拍 + Gallery)
+# test result: ok.  3 passed     (doc-tests)
+# 合计 99 项，0 failed
 ```
 
 ### 6.1 Python ↔ Rust 0px 对拍
@@ -188,9 +192,98 @@ cargo test
 - `foreground_guard_is_skipped_in_dry_run` / `dry_run_driver_records_without_injection`：真实注入的守护边界；
 - `projection_keeps_meta_and_skips_missing` / `snapshot_defaults_match_python`：协议省略语义。
 
-## 7. 已知限制（Phase 1 边界）
+## 7. 已知限制与边界（更新到 Phase 3）
 
-1. WGC 后端仅预留（`WGC_AVAILABLE == false`，自动回退 PrintWindow → BitBlt）；
-2. 未引入 `axum`/`tokio`（Phase 2）与 `ort`（Phase 3），仅提供 trait 接缝；
-3. Win32 路径只在 Windows 上编译，但 `geometry` / `protocol` / `TripleBuffer` 为纯 Rust，
-   可在任意平台跑单测与对拍（便于 CI）。
+1. **WGC**：`GraphicsCaptureItem` + D3D11 staging 链路需要 WinRT/DXGI 一整套 feature 与
+   真实游戏窗口才能验证（当前为无头环境），本构建保留完整 `WgcFrameSource` 接缝
+   （`FrameSource` 形状 + `WGC_AVAILABLE == false`），`Auto` 模式无缝回退
+   `PrintWindow(PW_CLIENTONLY|PW_RENDERFULLCONTENT)` → `BitBlt(SRCCOPY|CAPTUREBLT)`，
+   Phase 1 的 0 编译警告/全测通过不变；
+2. **OCR**：Rust 侧未接 PaddleOCR，`/observe` 恒返回 `hud.ocr = false`（语义字段留给 OCR 阶段填充）；
+3. **SSOT 查询**：`/query` 覆盖 `summary`/`role`/`bond`/`item`，未实现 Python 侧的
+   装备合成树/官方攻略库检索（`recipe`/`guides` 返回 `ok=false` 并列出支持类型）；
+4. **ArcFace 预处理**：纯 f32 面积平均与 `cv2.INTER_AREA` 最大偏差约 8.8e-3（归一化域，
+   ≈0.5 灰阶，源于 OpenCV 定点整数系数），logits 最大偏差 6.9e-2（scale=32，cos 偏差 2e-3），
+   embedding 余弦 ≥ 0.9999；
+5. **YOLO 性能**：`best_cpu.onnx`（960×544 静态输入）单帧 release 32.8ms / debug 139ms，
+   瓶颈在纯 Rust 双线性 resize（OpenCV 走 SIMD），后续可用 `std::arch` 或半精度张量优化；
+6. **未提交**：本阶段所有改动仅落在 `cw-core/`，未执行任何 `git commit` / `git push`。
+
+## 8. Phase 2：常驻守护进程（`src/daemon.rs` + `src/bin/cw_daemon.rs`）
+
+### 8.1 结构
+
+```
+FrameSource ──capture_into──┐
+                            ▼
+            采集线程（独占 TripleBuffer<FrameBuffer> 生产/消费两端）
+                            │ publish（back → ready）+ try_acquire（front）
+                            ▼
+                     FrameStore（Arc<Mutex<{latest, delta, info, published}>>）
+                            │
+                            ▼
+   BridgeEngine（SnapshotBuilder + InputDriver + QueryProvider）◄── axum handler
+```
+
+* **冻结 v1 路由**（与 `autochess/core/agent_bridge/daemon.py` 对齐）：
+
+| 路由 | 方法 | 说明 |
+|---|---|---|
+| `/health` | GET | `ok/status/schema_version/version/pid/uptime_s/dry_run/daemon.running` |
+| `/status` | GET | 窗口探测 + 采集后端/帧数/错误 + 引擎计数（`?lite=1` 仅窗口与采集摘要） |
+| `/observe` | POST | `lite`/`fields` 投影、`frame_id` 增量 `unchanged`、`image_path` 离线、`diagnostics` |
+| `/act` | POST | `focus/move_to/click/click_rect/drag/press_key/scroll/wait_until` + `observe_after` |
+| `/query` | POST | `summary/role/bond/item`（`SsotQueryProvider` 只读 `autochess/data/*.json`） |
+| `/reset` | POST | 清空观测缓存/计数（可选 `clear_frames`） |
+
+* **`unchanged` 快路径**：同帧内容（dHash 相同）直接复用上次快照，只更新 `frame_id/timestamp`，
+  跳过全部推理；客户端回传相同 `frame_id` 同样命中；
+* **`wait_until`**：在进程内消费 `FrameDelta.unchanged` 本地轮询（默认 80ms），支持
+  `ready/frame_change/state_change/in_action_false/in_action_true/modal/shop_open/stable`，
+  超时/未知条件返回结构化 `reason` 而不是 500；
+* **可注入**：`DaemonBuilder::with_source/with_input/with_snapshot_builder/with_query_provider`
+  支持 `MockFrameSource`、`DryRunInputDriver`、mock 快照与自定义 SSOT，全部无头可测；
+* **`dry_run`**：动作只进 `DryRunRecorder`，回执 `dry_run=true`、`detail.records` 递增，
+  `/status.engine` 可查；
+* **CLI**：`cargo run --bin cw_daemon -- --dry-run --mock`（或 `--yolo-model`/`--data-dir`/
+  `--ort-dylib/--port/--host/--capture-interval-ms/--capture-backend`），Ctrl+C 优雅退出。
+
+### 8.2 HTTP 集成测试（`tests/daemon_http.rs`，7 项）
+
+覆盖 6 条路由 + `lite`/`fields` 投影 + `unchanged` 双路径 + dry-run 动作记录 +
+扁平参数回退 + 非法 JSON 400 + `wait_until` 三类条件 + 真实 `TcpListener` 手写 HTTP 客户端。
+
+## 9. Phase 3：`ort` ONNX 热路径推理（`src/vision.rs`）
+
+### 9.1 组件
+
+| 组件 | 对应 Python | 关键实现 |
+|---|---|---|
+| `YoloOnnxDetector` | `direct_onnx_yolo.py` | 双线性 letterbox（静态输入直接用模型 960×544）、BGR→RGB NCHW `[0,1]`、按类分档 conf/IoU、类别感知 NMS（等价 `cv2.dnn.NMSBoxesBatched`）、坐标反映射 + `slot_item` 畸变框过滤 |
+| `ArcFaceOnnxClassifier` | `arcface_onnx.py` | 192×192 裁剪缩放（`min>size` 走面积平均，等价 `INTER_AREA`）、ImageNet 归一化、masked softmax、cos/gap/校准三级决策 |
+| `EmptySlotHeadOnnx` | 同上 | 64×64 空槽头，`P(empty)` 与阈值门禁 |
+| `LineupRankerOnnx` | `lineup_model_scorer.py` | `features [N,40] -> scores [N]`，维度从模型输入自动校验 |
+| `GalleryIndex` | `metric_engine.py` 检索 | 扁平 JSON + `.bin` f32 行主序，载入时 L2 归一化，暴力余弦 Top-K（无 FAISS/pickle） |
+| `OrtVisionBackend` | 插件推理通路 | 实现 `protocol::VisionBackend`，直接挂 `daemon::VisionSnapshotBuilder` → `/observe` 返回 `front:i/bench:i/shop:i/bag:i/mineral:i` 语义句柄 |
+
+### 9.2 ONNX Runtime 加载
+
+`ort = { features = ["load-dynamic"] }`：**链接期零依赖**（`cargo build/test` 不需要
+`onnxruntime.lib`），运行时按 `--ort-dylib` / `CW_ORT_DYLIB` / `ORT_DYLIB_PATH` /
+`YOLO/.venv/Lib/site-packages/onnxruntime/capi/onnxruntime.dll` / `PATH` 顺序解析，
+`OnceLock + catch_unwind` 保证幂等且加载失败优雅降级（不 panic）。
+
+### 9.3 实模型对拍（`tests/vision_onnx_parity.rs`，7 项）
+
+| 模型 | 参考 | 实测 |
+|---|---|---|
+| `best_cpu.onnx` | `yolo_parity.json`（3 张真实截图 × 22 框） | **逐框 IoU = 1.0000**、类别 100% 一致、置信度偏差 < 5e-3 |
+| `lineup_ranker.onnx` | `lineup_ranker_parity.json`（10 组） | **最大误差 0.0e0**（bit-exact） |
+| `arcface_slot_classifier.onnx` | `arcface_parity.json`（5 例） | 预处理 8.75e-3、logits 6.86e-2、embedding 余弦 0.999906、掩码 Top-1 一致 |
+| `empty_slot_head.onnx` | 同上 `empty_head` | `P(empty)` 误差 4.99e-4、空槽判定 5/5 一致 |
+
+* 纯 `f32` 推理耗时（`best_cpu.onnx`, 1922×1119 输入）：**release min 32.8ms / median 34.8ms**，
+  debug 140ms（Python `direct_onnx_yolo.py` golden 记录 64ms/帧）；
+* Gallery 端到端：`tools/export_gallery_f32.py`（只读扫描 `YOLO/deep_metric/gallery/`，
+  ArcFace embedding 导出）→ `GalleryIndex::load` 载入 `tests/data/gallery_f32`（24 条 / 256 维），
+  自检索 Top-1 余弦 = 1.0000。

@@ -1,0 +1,259 @@
+{
+  "schema_version": 2,
+  "source": "YOLO/deep_metric/gallery",
+  "model": "YOLO/deep_metric/models/arcface_slot_classifier.onnx",
+  "model_sha256": "e0aa1c7f8f231f23bfc0874e85aa0dd41de0a2c42b23443553613709fa8a8a09",
+  "dtype": "f32",
+  "layout": "row-major N x dim, little-endian",
+  "l2_normalized": true,
+  "dim": 256,
+  "count": 24,
+  "entries": [
+    {
+      "index": 0,
+      "label": "agly",
+      "code": "agly",
+      "category": "characters",
+      "file": "YOLO/deep_metric/gallery/characters/agly.png"
+    },
+    {
+      "index": 1,
+      "label": "aha1",
+      "code": "aha1",
+      "category": "characters",
+      "file": "YOLO/deep_metric/gallery/characters/aha1.png"
+    },
+    {
+      "index": 2,
+      "label": "aha1_v2",
+      "code": "aha1_v2",
+      "category": "characters",
+      "file": "YOLO/deep_metric/gallery/characters/aha1_v2.png"
+    },
+    {
+      "index": 3,
+      "label": "be",
+      "code": "be",
+      "category": "characters",
+      "file": "YOLO/deep_metric/gallery/characters/be.png"
+    },
+    {
+      "index": 4,
+      "label": "bl",
+      "code": "bl",
+      "category": "characters",
+      "file": "YOLO/deep_metric/gallery/characters/bl.png"
+    },
+    {
+      "index": 5,
+      "label": "bossck",
+      "code": "bossck",
+      "category": "characters",
+      "file": "YOLO/deep_metric/gallery/characters/bossck.png"
+    },
+    {
+      "index": 6,
+      "label": "agly",
+      "code": "agly",
+      "category": "characters_low",
+      "file": "YOLO/deep_metric/gallery/characters_low/agly.png"
+    },
+    {
+      "index": 7,
+      "label": "aha1",
+      "code": "aha1",
+      "category": "characters_low",
+      "file": "YOLO/deep_metric/gallery/characters_low/aha1.png"
+    },
+    {
+      "index": 8,
+      "label": "aha1_v2",
+      "code": "aha1_v2",
+      "category": "characters_low",
+      "file": "YOLO/deep_metric/gallery/characters_low/aha1_v2.png"
+    },
+    {
+      "index": 9,
+      "label": "be",
+      "code": "be",
+      "category": "characters_low",
+      "file": "YOLO/deep_metric/gallery/characters_low/be.png"
+    },
+    {
+      "index": 10,
+      "label": "be1",
+      "code": "be1",
+      "category": "characters_low",
+      "file": "YOLO/deep_metric/gallery/characters_low/be1.png"
+    },
+    {
+      "index": 11,
+      "label": "bl",
+      "code": "bl",
+      "category": "characters_low",
+      "file": "YOLO/deep_metric/gallery/characters_low/bl.png"
+    },
+    {
+      "index": 12,
+      "label": "bdfhq",
+      "code": "bdfhq",
+      "category": "items",
+      "file": "YOLO/deep_metric/gallery/items/bdfhq.png"
+    },
+    {
+      "index": 13,
+      "label": "bdfhq_v2",
+      "code": "bdfhq_v2",
+      "category": "items",
+      "file": "YOLO/deep_metric/gallery/items/bdfhq_v2.png"
+    },
+    {
+      "index": 14,
+      "label": "bdfhq_v3",
+      "code": "bdfhq_v3",
+      "category": "items",
+      "file": "YOLO/deep_metric/gallery/items/bdfhq_v3.png"
+    },
+    {
+      "index": 15,
+      "label": "cdjjzt",
+      "code": "cdjjzt",
+      "category": "items",
+      "file": "YOLO/deep_metric/gallery/items/cdjjzt.png"
+    },
+    {
+      "index": 16,
+      "label": "cdjjzt_v2",
+      "code": "cdjjzt_v2",
+      "category": "items",
+      "file": "YOLO/deep_metric/gallery/items/cdjjzt_v2.png"
+    },
+    {
+      "index": 17,
+      "label": "cf",
+      "code": "cf",
+      "category": "items",
+      "file": "YOLO/deep_metric/gallery/items/cf.png"
+    },
+    {
+      "index": 18,
+      "label": "bdm",
+      "code": "bdm",
+      "category": "partners",
+      "file": "YOLO/deep_metric/gallery/partners/bdm.png"
+    },
+    {
+      "index": 19,
+      "label": "bsl",
+      "code": "bsl",
+      "category": "partners",
+      "file": "YOLO/deep_metric/gallery/partners/bsl.png"
+    },
+    {
+      "index": 20,
+      "label": "ffh",
+      "code": "ffh",
+      "category": "partners",
+      "file": "YOLO/deep_metric/gallery/partners/ffh.png"
+    },
+    {
+      "index": 21,
+      "label": "ggt",
+      "code": "ggt",
+      "category": "partners",
+      "file": "YOLO/deep_metric/gallery/partners/ggt.png"
+    },
+    {
+      "index": 22,
+      "label": "jqm",
+      "code": "jqm",
+      "category": "partners",
+      "file": "YOLO/deep_metric/gallery/partners/jqm.png"
+    },
+    {
+      "index": 23,
+      "label": "ppl",
+      "code": "ppl",
+      "category": "partners",
+      "file": "YOLO/deep_metric/gallery/partners/ppl.png"
+    }
+  ],
+  "labels": [
+    "agly",
+    "aha1",
+    "aha1_v2",
+    "be",
+    "bl",
+    "bossck",
+    "agly",
+    "aha1",
+    "aha1_v2",
+    "be",
+    "be1",
+    "bl",
+    "bdfhq",
+    "bdfhq_v2",
+    "bdfhq_v3",
+    "cdjjzt",
+    "cdjjzt_v2",
+    "cf",
+    "bdm",
+    "bsl",
+    "ffh",
+    "ggt",
+    "jqm",
+    "ppl"
+  ],
+  "categories": [
+    "characters",
+    "characters",
+    "characters",
+    "characters",
+    "characters",
+    "characters",
+    "characters_low",
+    "characters_low",
+    "characters_low",
+    "characters_low",
+    "characters_low",
+    "characters_low",
+    "items",
+    "items",
+    "items",
+    "items",
+    "items",
+    "items",
+    "partners",
+    "partners",
+    "partners",
+    "partners",
+    "partners",
+    "partners"
+  ],
+  "file_paths": [
+    "YOLO/deep_metric/gallery/characters/agly.png",
+    "YOLO/deep_metric/gallery/characters/aha1.png",
+    "YOLO/deep_metric/gallery/characters/aha1_v2.png",
+    "YOLO/deep_metric/gallery/characters/be.png",
+    "YOLO/deep_metric/gallery/characters/bl.png",
+    "YOLO/deep_metric/gallery/characters/bossck.png",
+    "YOLO/deep_metric/gallery/characters_low/agly.png",
+    "YOLO/deep_metric/gallery/characters_low/aha1.png",
+    "YOLO/deep_metric/gallery/characters_low/aha1_v2.png",
+    "YOLO/deep_metric/gallery/characters_low/be.png",
+    "YOLO/deep_metric/gallery/characters_low/be1.png",
+    "YOLO/deep_metric/gallery/characters_low/bl.png",
+    "YOLO/deep_metric/gallery/items/bdfhq.png",
+    "YOLO/deep_metric/gallery/items/bdfhq_v2.png",
+    "YOLO/deep_metric/gallery/items/bdfhq_v3.png",
+    "YOLO/deep_metric/gallery/items/cdjjzt.png",
+    "YOLO/deep_metric/gallery/items/cdjjzt_v2.png",
+    "YOLO/deep_metric/gallery/items/cf.png",
+    "YOLO/deep_metric/gallery/partners/bdm.png",
+    "YOLO/deep_metric/gallery/partners/bsl.png",
+    "YOLO/deep_metric/gallery/partners/ffh.png",
+    "YOLO/deep_metric/gallery/partners/ggt.png",
+    "YOLO/deep_metric/gallery/partners/jqm.png",
+    "YOLO/deep_metric/gallery/partners/ppl.png"
+  ]
+}

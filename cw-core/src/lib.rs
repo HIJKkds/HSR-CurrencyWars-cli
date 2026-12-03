@@ -40,9 +40,11 @@
 
 pub mod action;
 pub mod capture;
+pub mod daemon;
 pub mod game_window;
 pub mod geometry;
 pub mod protocol;
+pub mod vision;
 
 /// crate 语义版本（编译期注入）。
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -73,6 +75,8 @@ pub mod prelude {
         box_center, box_iou, compute_content_rect, get_anchor_pos, normalized_box_to_pixels,
         ContentViewport, Point, Rect, WindowGeometry,
     };
+    pub use crate::daemon::{DaemonConfig, DaemonState, SsotQueryProvider};
+    pub use crate::vision::{GalleryIndex, OrtVisionBackend, YoloOnnxDetector, YoloOptions};
     pub use crate::protocol::{
         project_snapshot, ActionRequest, ActionResponse, Detection, ObservationSnapshot,
         VisionBackend, BRIDGE_SCHEMA_VERSION, DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT,

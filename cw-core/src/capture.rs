@@ -27,6 +27,7 @@
 use std::cell::UnsafeCell;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -406,6 +407,9 @@ pub enum CaptureError {
     /// 超时
     #[error("采集超时")]
     Timeout,
+    /// 离线图像解码失败（`frame_from_image_file`）
+    #[error("图像解码失败: {0}")]
+    ImageDecode(String),
 }
 
 /// 截屏后端种类。
@@ -678,9 +682,7 @@ impl<'a, T> TripleProducer<'a, T> {
     ///
     /// 该接口用于零拷贝写入路径（如 `GetDIBits` 直接写进 `FrameBuffer.bgra`）。
     pub fn slot(&mut self) -> &mut T {
-        let back = state_back(self.inner.state.load(Ordering::Relaxed));
-        // SAFETY: back 槽由生产者独占；调用方持有 &mut self，故不存在并发写。
-        unsafe { &mut *self.inner.slots[back].get() }
+        self.inner.back_slot_mut()
     }
 
     /// 填充 `back` 槽后发布（原子交换为 `ready`）。
@@ -693,17 +695,13 @@ impl<'a, T> TripleProducer<'a, T> {
     where
         F: FnOnce(&mut T),
     {
-        let back = state_back(self.inner.state.load(Ordering::Relaxed));
-        // SAFETY: back 槽生产者独占。
-        fill(unsafe { &mut *self.inner.slots[back].get() });
+        fill(self.inner.back_slot_mut());
         self.inner.publish_slot()
     }
 
     /// 覆盖式发布（写入已构造好的值）。
     pub fn publish_value(&mut self, value: T) -> u64 {
-        let back = state_back(self.inner.state.load(Ordering::Relaxed));
-        // SAFETY: back 槽生产者独占。
-        unsafe { *self.inner.slots[back].get() = value };
+        *self.inner.back_slot_mut() = value;
         self.inner.publish_slot()
     }
 
@@ -714,6 +712,18 @@ impl<'a, T> TripleProducer<'a, T> {
 }
 
 impl<T> TripleBuffer<T> {
+    /// 借用生产者独占的 `back` 槽。
+    ///
+    /// # Safety 契约
+    /// 调用方必须是唯一生产者；本 crate 通过 [`TripleProducer`] / [`OwnedTripleProducer`]
+    /// 的类型独占语义保证这一点。
+    #[inline]
+    fn back_slot_mut(&self) -> &mut T {
+        let back = state_back(self.state.load(Ordering::Relaxed));
+        // SAFETY: back 槽由生产者独占；调用方持有生产者句柄（&mut），故不存在并发写。
+        unsafe { &mut *self.slots[back].get() }
+    }
+
     /// 发布 `back` 槽：`state = (back' = ready, ready' = back, fresh = 1)`。
     fn publish_slot(&self) -> u64 {
         loop {
@@ -735,6 +745,58 @@ impl<T> TripleBuffer<T> {
             }
         }
     }
+
+    /// 取走就绪帧（非阻塞）；无新帧时返回 `None`。
+    ///
+    /// 返回引用的生命周期绑定到 `&self`，因此对 [`OwnedTripleConsumer`] 同样适用
+    /// （`Arc<TripleBuffer<T>>` 保证底层槽位在句柄存活期间不被回收）。
+    fn take_ready(&self) -> Option<(&T, u64)> {
+        loop {
+            let s = self.state.load(Ordering::Acquire);
+            if !state_fresh(s) {
+                return None;
+            }
+            let ready = state_ready(s);
+            let back = state_back(s);
+            let front = self.front.load(Ordering::Relaxed);
+            debug_assert!(front != back && front != ready);
+            let new = pack_state(back, front, false);
+            match self
+                .state
+                .compare_exchange(s, new, Ordering::AcqRel, Ordering::Acquire)
+            {
+                Ok(_) => {
+                    self.front.store(ready, Ordering::Relaxed);
+                    self.acquired.fetch_add(1, Ordering::Release);
+                    // SAFETY: ready 槽既非 back（生产者禁写）也非旧 front，
+                    // 且此处已通过 CAS 取得该槽的读所有权。
+                    return Some((
+                        unsafe { &*self.slots[ready].get() },
+                        self.acquired.load(Ordering::Acquire),
+                    ));
+                }
+                Err(_) => {
+                    self.consumer_retries.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+            }
+        }
+    }
+
+    /// 当前 `front`（最近一次消费的帧）的只读引用。
+    fn peek_front(&self) -> Option<&T> {
+        let front = self.front.load(Ordering::Relaxed);
+        if state_back(self.state.load(Ordering::Acquire)) == front {
+            return None;
+        }
+        // SAFETY: front 槽不被生产者写入（back != front 不变式）。
+        Some(unsafe { &*self.slots[front].get() })
+    }
+}
+
+/// [`TripleConsumer::try_acquire`] 的委托实现。
+fn take_ready_guard<T>(inner: &TripleBuffer<T>) -> Option<ReadGuard<'_, T>> {
+    inner.take_ready().map(|(value, seq)| ReadGuard { value, seq })
 }
 
 /// 消费者句柄（独占 `front` 槽）。
@@ -746,40 +808,7 @@ pub struct TripleConsumer<'a, T> {
 impl<'a, T> TripleConsumer<'a, T> {
     /// 取走当前就绪帧；若自上次消费后没有新帧则返回 `None`（非阻塞）。
     pub fn try_acquire(&mut self) -> Option<ReadGuard<'a, T>> {
-        loop {
-            let s = self.inner.state.load(Ordering::Acquire);
-            if !state_fresh(s) {
-                return None;
-            }
-            let ready = state_ready(s);
-            let back = state_back(s);
-            let front = self.inner.front.load(Ordering::Relaxed);
-            debug_assert!(front != back && front != ready);
-            let new = pack_state(back, front, false);
-            match self.inner.state.compare_exchange(
-                s,
-                new,
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
-                Ok(_) => {
-                    self.inner.front.store(ready, Ordering::Relaxed);
-                    self.inner.acquired.fetch_add(1, Ordering::Release);
-                    // SAFETY: ready 槽既非 back（生产者禁写）也非旧 front，
-                    // 且此处已通过 CAS 取得该槽的读所有权；guard 生命周期内
-                    // 生产者只会把它当作 back 候选，而 back 需等下一次 publish
-                    // 才可能指向它，届时本 guard 已释放。
-                    return Some(ReadGuard {
-                        value: unsafe { &*self.inner.slots[ready].get() },
-                        seq: self.inner.acquired.load(Ordering::Acquire),
-                    });
-                }
-                Err(_) => {
-                    self.inner.consumer_retries.fetch_add(1, Ordering::Relaxed);
-                    continue;
-                }
-            }
-        }
+        take_ready_guard(self.inner)
     }
 
     /// [`Self::try_acquire`] 的别名，语义更贴近 Python `acquire_latest_consumer_frame`。
@@ -789,13 +818,7 @@ impl<'a, T> TripleConsumer<'a, T> {
 
     /// 当前 `front`（最近一次消费的帧）的只读引用；尚未消费时返回 `None`。
     pub fn current(&self) -> Option<&T> {
-        let front = self.inner.front.load(Ordering::Relaxed);
-        // front 槽由消费者独占；若它恰好是 back（不可能，见不变式）则为未初始化状态。
-        if state_back(self.inner.state.load(Ordering::Acquire)) == front {
-            return None;
-        }
-        // SAFETY: front 槽不被生产者写入（back != front 不变式）。
-        Some(unsafe { &*self.inner.slots[front].get() })
+        self.inner.peek_front()
     }
 
     /// 统计快照。
@@ -831,6 +854,100 @@ impl<'a, T> AsRef<T> for ReadGuard<'a, T> {
     #[inline]
     fn as_ref(&self) -> &T {
         self.value
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Arc 拥有的三缓冲句柄（跨线程 / 'static 后台任务）
+// ---------------------------------------------------------------------------
+
+/// [`TripleBuffer::split_owned`] 返回的拥有型生产者句柄（可移入 `'static` 后台线程）。
+///
+/// 与借用型 [`TripleProducer`] 语义完全一致，区别只在于内部持有
+/// `Arc<TripleBuffer<T>>`：句柄可以自由跨线程移动，缓冲区随最后一个句柄释放。
+#[derive(Debug)]
+pub struct OwnedTripleProducer<T> {
+    inner: Arc<TripleBuffer<T>>,
+}
+
+impl<T> OwnedTripleProducer<T> {
+    /// 借用待写入槽位（写完后必须调用 [`Self::publish_filled`]）。
+    pub fn slot(&mut self) -> &mut T {
+        self.inner.back_slot_mut()
+    }
+
+    /// 填充 `back` 槽后发布。
+    pub fn publish_filled(&mut self) -> u64 {
+        self.inner.publish_slot()
+    }
+
+    /// 原子地填充并发布一帧，返回新帧序号（从 1 开始）。
+    pub fn publish<F>(&mut self, fill: F) -> u64
+    where
+        F: FnOnce(&mut T),
+    {
+        fill(self.inner.back_slot_mut());
+        self.inner.publish_slot()
+    }
+
+    /// 覆盖式发布（写入已构造好的值）。
+    pub fn publish_value(&mut self, value: T) -> u64 {
+        *self.inner.back_slot_mut() = value;
+        self.inner.publish_slot()
+    }
+
+    /// 统计快照。
+    pub fn stats(&self) -> TripleBufferStats {
+        self.inner.stats()
+    }
+}
+
+/// [`TripleBuffer::split_owned`] 返回的拥有型消费者句柄。
+#[derive(Debug)]
+pub struct OwnedTripleConsumer<T> {
+    inner: Arc<TripleBuffer<T>>,
+}
+
+impl<T> OwnedTripleConsumer<T> {
+    /// 取走当前就绪帧；无新帧返回 `None`（非阻塞）。
+    pub fn try_acquire(&mut self) -> Option<ReadGuard<'_, T>> {
+        take_ready_guard(&self.inner)
+    }
+
+    /// [`Self::try_acquire`] 的别名。
+    pub fn acquire(&mut self) -> Option<ReadGuard<'_, T>> {
+        self.try_acquire()
+    }
+
+    /// 当前 `front` 槽引用。
+    pub fn current(&self) -> Option<&T> {
+        self.inner.peek_front()
+    }
+
+    /// 统计快照。
+    pub fn stats(&self) -> TripleBufferStats {
+        self.inner.stats()
+    }
+
+    /// 是否有未消费的新帧。
+    pub fn has_fresh(&self) -> bool {
+        self.inner.has_fresh()
+    }
+}
+
+impl<T> TripleBuffer<T> {
+    /// 以 `Arc` 形式切分为可跨线程移动的生产者/消费者句柄。
+    ///
+    /// 与 [`TripleBuffer::split`] 相比，句柄自带缓冲区所有权，因此可以移入
+    /// `tokio::spawn` / `std::thread::spawn` 等 `'static` 环境；缓冲区在最后一个
+    /// 句柄析构时释放。
+    pub fn split_owned(self: Arc<Self>) -> (OwnedTripleProducer<T>, OwnedTripleConsumer<T>) {
+        (
+            OwnedTripleProducer {
+                inner: Arc::clone(&self),
+            },
+            OwnedTripleConsumer { inner: self },
+        )
     }
 }
 
@@ -1345,6 +1462,44 @@ impl FrameSource for WgcFrameSource {
     fn hwnd(&self) -> Option<isize> {
         Some(self.hwnd)
     }
+}
+
+/// 从磁盘图像（PNG / JPEG）解码一帧 BGRA 帧缓冲（离线回放、`/observe image_path`、对拍测试用）。
+///
+/// 复用 `image` crate 的解码器，输出布局与 [`FrameBuffer`] 完全一致（行优先、自上而下、BGRA），
+/// 因此可以直接送进 ONNX 推理或与实时采集帧做像素对拍。
+pub fn frame_from_image_file(
+    path: impl AsRef<std::path::Path>,
+) -> Result<FrameBuffer, CaptureError> {
+    let path = path.as_ref();
+    if !path.is_file() {
+        return Err(CaptureError::ImageDecode(format!(
+            "文件不存在: {}",
+            path.display()
+        )));
+    }
+    let decoded = image::open(path)
+        .map_err(|err| CaptureError::ImageDecode(err.to_string()))?
+        .to_rgba8();
+    let (width, height) = decoded.dimensions();
+    if width == 0 || height == 0 {
+        return Err(CaptureError::InvalidClientSize {
+            width: width as i32,
+            height: height as i32,
+        });
+    }
+    let mut frame = FrameBuffer::new(width, height);
+    for (dst, src) in frame
+        .bgra
+        .chunks_exact_mut(BYTES_PER_PIXEL)
+        .zip(decoded.as_raw().chunks_exact(4))
+    {
+        dst[0] = src[2];
+        dst[1] = src[1];
+        dst[2] = src[0];
+        dst[3] = src[3];
+    }
+    Ok(frame)
 }
 
 /// 为已定位的游戏窗口创建真实帧源（未找到窗口时返回 `WindowNotFound`）。

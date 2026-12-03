@@ -819,6 +819,11 @@ pub trait InputDriver: Send {
     fn records(&self) -> &[ActionRecord] {
         &[]
     }
+
+    /// 清空演练记录（真实驱动无操作）。
+    ///
+    /// 供守护进程 `/reset` 复位运行期状态；默认空实现，[`DryRunInputDriver`] 覆写。
+    fn clear_records(&mut self) {}
 }
 
 /// 前台安全守护判定：真实注入前必须通过。
@@ -990,6 +995,10 @@ impl InputDriver for DryRunInputDriver {
 
     fn records(&self) -> &[ActionRecord] {
         self.recorder.records()
+    }
+
+    fn clear_records(&mut self) {
+        self.recorder.clear();
     }
 }
 

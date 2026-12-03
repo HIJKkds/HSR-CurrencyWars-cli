@@ -3,7 +3,7 @@ name = "cw_core"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
-description = "Currency Wars (货币战争) Rust 核心引擎：平台 I/O、几何变换、无锁捕获与冻结 JSON 协议层"
+description = "Currency Wars (货币战争) Rust 核心引擎：平台 I/O、几何变换、无锁捕获、常驻守护进程与 ONNX 热路径推理"
 license = "MIT"
 repository = "https://example.invalid/StarRailAutoChess"
 publish = false
@@ -12,12 +12,23 @@ publish = false
 name = "cw_core"
 path = "src/lib.rs"
 
+[[bin]]
+name = "cw_daemon"
+path = "src/bin/cw_daemon.rs"
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
 rand = "0.9"
+# Phase 2：常驻守护进程（axum HTTP + tokio 运行时）
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "io-util"] }
+# Phase 3：ONNX 热路径推理。load-dynamic 保证链接期不依赖 onnxruntime，运行时按候选路径加载。
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic"] }
+# 离线截图/对拍图像解码（PNG/JPEG），仅在读图路径使用。
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 # 与 autochess/desktop/src-tauri 的传递依赖 windows 0.62.2 保持一致，避免二进制内出现两份 windows crate。
 [target.'cfg(windows)'.dependencies]
@@ -27,16 +38,22 @@ windows = { version = "0.62", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_HiDpi",
     "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    "Win32_Security",
     "Win32_Storage_Xps",
     "Win32_System_Threading",
     "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
     "Win32_Media",
 ] }
 
 [dev-dependencies]
 serde_json = "1"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
 
 [profile.release]
 lto = "thin"
 codegen-units = 1
 opt-level = 3
+
