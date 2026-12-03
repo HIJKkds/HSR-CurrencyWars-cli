@@ -9,7 +9,7 @@ core/season/dynamic_schema.py - 局内动态数据表与羁绊引擎强类型契
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Dict, List, Literal, Optional, Set
+from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -74,17 +74,3 @@ class ActiveSynergyState(BaseModel):
     @property
     def is_active(self) -> bool:
         return self.active_tier_level > 0
-
-
-class LiveDynamicStateTables(BaseModel):
-    """Tier 2: 局内宏观对局实时动态环境表"""
-    stage_phase: str = Field(default="2-1", description="当前大关与小阶段 (如 2-3, 3-1)")
-    round_number: int = Field(default=1, ge=1)
-    current_gold: int = Field(default=0, ge=0)
-    current_pop: int = Field(default=1, ge=1, le=10)
-    max_pop: int = Field(default=10)
-    interest_tier: int = Field(default=0, ge=0, le=5, description="当前锁定的利息档位 (min(5, gold // 10))")
-    player_hp: int = Field(default=100, ge=0, le=100)
-    streak_count: int = Field(default=0, description="连胜为正，连败为负")
-    shop_slots_names: List[str] = Field(default_factory=list, description="当前商店 5 槽位展示的角色名称")
-    bench_occupied_count: int = Field(default=0, ge=0, le=8)

@@ -4,7 +4,7 @@
 # 说明:
 # - 按状态机模块 / 通用守护模块分组管理中文 OCR 关键字、按钮文案、弹窗标题与特征词；
 # - 通过 core.season.repository.get_data_repository().get_ui_keywords(section) 只读获取；
-# - 严格保留 B 类未完成预留功能的 TODO_ 占位过滤契合点。
+# - `TODO_` 前缀为通用占位过滤约定：丹恒双生 4 选 1 与奇美拉花园均已录入实机数据，该过滤仅作占位兜底。
 # =============================================================================
 schema_version: "1.0"
 
@@ -90,7 +90,8 @@ settlement:
     - "退出"
   defeat_keywords:
     - "战败"
-  # B 类预留：待新一代 YOLO 识别「幕后茶歇/幕间茶歇」融入状态 0 (SETTLEMENT)
+  # 已生效（非预留）：settlement_node 结算确认前用本组特征词排除「幕间茶歇/幕后茶歇」误触；
+  # 幕间茶歇本身已由 StateID.TEA_BREAK 独立分流并由 tea_break_weights.json / tea_break_node 处理。
   tea_break_reserved_keywords:
     - "幕间茶歇"
     - "幕后茶歇"
@@ -117,10 +118,6 @@ tea_break:
     - "确认"
 
 protagonist:
-  entry_keywords:
-    - "主角选择"
-    - "选择主角"
-    - "主角光环"
   empty_placeholders:
     - "empty"
     - "空"
@@ -149,14 +146,6 @@ special_multi_select:
     - "敌人词缀"
     - "选择禁用"
     - "汪汪丹"
-  modal_forbidden_keywords:
-    - "出战"
-    - "战斗"
-    - "主角选择"
-    - "选择主角"
-    - "敌方行动中"
-    - "我方行动中"
-    - "行动中"
   ignored_panels:
     keywords:
       - "翡翠"
@@ -259,12 +248,6 @@ three_card_and_modal:
     - "敌方行动中"
     - "我方行动中"
     - "行动中"
-  empty_slot_keywords:
-    - "empty"
-    - "空"
-    - "unknown"
-    - "none"
-    - "null"
   emblem_suffix: "星徽"
 
 # 渐进式安全脱困与动作熔断 SSOT 词典（由 core/state_machine/_runner/progress_watchdog.py 只读）

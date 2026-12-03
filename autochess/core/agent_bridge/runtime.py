@@ -119,28 +119,6 @@ _MODAL_STATE_IDS = frozenset({
 })
 
 
-_UI_INPUT_ACTIONS = frozenset({
-    "buy",
-    "refresh",
-    "buy_exp",
-    "toggle_shop",
-    "battle",
-    "confirm",
-    "pick_card",
-    "deploy",
-    "swap",
-    "sell",
-    "equip",
-    "click_item",
-    "pickup_mineral",
-    "open_train_shop",
-    "safe_exit",
-    "click",
-    "drag",
-    "key",
-})
-
-
 def _compute_frame_fingerprint(
     frame: Optional[np.ndarray],
     prev_thumb: Optional[np.ndarray],

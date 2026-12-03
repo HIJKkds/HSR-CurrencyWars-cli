@@ -12,7 +12,6 @@ from core.state_machine.context import (
 )
 from core.state_machine.scorer import (
     ALL_TARGET_CLASSES,
-    DEFAULT_STATE_SIGNATURES,
     FeatureWeightConfig,
     StateSignature,
     ScorerResult,
@@ -88,7 +87,6 @@ __all__ = [
     "BaseStateNode",
     "PerceptionContext",
     "ALL_TARGET_CLASSES",
-    "DEFAULT_STATE_SIGNATURES",
     "FeatureWeightConfig",
     "StateSignature",
     "ScorerResult",

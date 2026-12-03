@@ -127,6 +127,7 @@ def run_batch(
     n_eps = max(1, int(episodes))
     seeds = [int(base_seed) + i for i in range(n_eps)]
     t0 = time.perf_counter()
+    cpu0 = time.process_time()
 
     n_workers = max(1, min(int(workers or 1), n_eps, os.cpu_count() or 1))
     use_pool = (executor is not None and n_eps >= 8) or (n_workers > 1 and n_eps >= 16)
@@ -185,9 +186,14 @@ def run_batch(
             summaries.append(env.run_episode(agent))
 
     elapsed = time.perf_counter() - t0
+    cpu_elapsed = time.process_time() - cpu0
     metrics = aggregate_summaries(summaries)
     metrics["elapsed_sec"] = round(elapsed, 3)
+    metrics["cpu_sec"] = round(cpu_elapsed, 3)
     metrics["episodes_per_sec"] = round(len(summaries) / max(1e-6, elapsed), 2)
+    # 进程 CPU 时间口径：用于吞吐量回归断言，不受同机并行任务抢占墙钟的影响
+    # （单进程 worker 下即真实计算吞吐；多进程时只计父进程，仅作参考）。
+    metrics["episodes_per_cpu_sec"] = round(len(summaries) / max(1e-6, cpu_elapsed), 2)
     return {"metrics": metrics, "summaries": summaries}
 
 

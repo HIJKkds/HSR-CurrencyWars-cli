@@ -46,6 +46,15 @@ class _DummyExecutor:
         self.clicks = []
         self.click_boxes = []
         self.drags = []
+        # 与真实 ActionExecutor 保持一致：实机(dry_run=False)路径会先经过
+        # runtime._check_foreground_for_live_input 的前台守护，该守护必须能查询窗口句柄。
+        self._hwnd = 424242
+
+    def get_game_hwnd(self, hwnd=None):
+        return hwnd or self._hwnd
+
+    def is_game_foreground(self, hwnd=None):
+        return True
 
     def click(self, x, y, **kwargs):
         self.clicks.append((int(x), int(y), dict(kwargs)))

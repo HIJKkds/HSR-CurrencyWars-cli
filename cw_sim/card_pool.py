@@ -2,8 +2,9 @@
 """cw_sim/card_pool.py - 公共 9 张卡池、BWIKI Lv1~Lv10 刷新概率与晶矿异步掉落器
 
 硬性规则（用户确认，运行期强制）：
-  1. 每名角色全池共 9 张：商店每刷出一张扣 1，未购买的原样退回，卖出按星级折算退回
-     （1★=1 / 2★=3 / 3★=9）；
+  1. 分费卡池（客观审计 P0/P1 校准）：1/2/3/4/5 费 = 24/20/16/11/9 张，5 费严格等于
+     SSOT 的 default_copies_per_card=9；商店每刷出一张扣 1，未购买的原样退回，
+     卖出按星级折算退回（1★=1 / 2★=3 / 3★=9）；
   2. 晶矿（角色球）掉落是一条**独立于未刷新商店**的补充流：它既不检查、也不修改
      商店中的槽位，因此『晶矿先凑 3★ 而未刷新商店仍有该卡』与『未刷新商店有该卡
      但晶矿仍掉出该角色』两个方向都必须成立；
@@ -19,8 +20,10 @@ from cw_sim.schemas import CharacterSpec, SimShopSlot
 
 
 class SharedCardPool:
-    """公共卡池管理器（严格保证：默认每卡 9 张，晶矿掉落与未刷新商店异步独立）。"""
+    """公共卡池管理器（分费卡池 24/20/16/11/9，晶矿掉落与未刷新商店异步独立）。"""
 
+    # 分费卡池（客观审计 P0/P1 校准）：低费卡池更深，5 费严格保持 SSOT 的 9 张。
+    # 数据包若显式提供 copies_by_cost，则按数据覆盖（数据优先），5 费仍强制回到 default_copies_per_card。
     DEFAULT_COPIES_BY_COST: Dict[int, int] = {1: 24, 2: 20, 3: 16, 4: 11, 5: 9}
 
     def __init__(self, bundle: SimDataBundle) -> None:
@@ -34,7 +37,7 @@ class SharedCardPool:
                     self.copies_by_cost[int(ck)] = max(9, int(cv))
                 except (TypeError, ValueError):
                     pass
-        # 5 费严格保持 9 张（NGA 概率实锤）
+        # 5 费严格保持 default_copies_per_card 张（NGA 概率实锤，hard_rule:copies_per_card_must_be_9）
         self.copies_by_cost[5] = int(self.copies_per_card)
         self.shop_slots: int = int(bundle.shop_odds.get("shop_slots", 5) or 5)
         self.crystal_drop_independent_of_shop: bool = bool(

@@ -3,7 +3,7 @@
 core - 崩坏星穹铁道自走棋 (货币战争) 自动化与视觉决策核心库 V2
 
 重构后核心架构分为 6 大领域子系统：
-- infra: 基础设施与操作系统交互底座 (capture, action, geometry, elevation, config, hotkey_manager)
+- infra: 基础设施与操作系统交互底座 (capture, action, geometry, elevation, config, game_window)
 - perception: 视觉感知与目标识别 (recognizer, visualizer, metric_engine, ocr_engine, html_reporter)
 - season: 赛季资产、SSOT 仓储与模糊对齐 (repository, manager, schema, fuzzy_matcher, recommender, strategy_matcher, environment_matcher)
 - decision: 决策算法、通用机制与棋盘全息建模 (mechanics, rules, board_ledger, currency_war_policy, placement_engine, equipment_engine, equipment_reforge_engine, reroll_policy_plugin)

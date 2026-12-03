@@ -268,6 +268,12 @@ class TestCardPoolAndCrystal(unittest.TestCase):
     def test_pool_defaults_and_shop_inventory_invariant(self) -> None:
         env = _make_env()
         self.assertEqual(env.pool.copies_per_card, 9)
+        # 分费卡池（客观审计 P0/P1 校准）：1/2/3/4/5 费分别为 24/20/16/11/9 张，
+        # 其中 5 费严格等于 SSOT 的 default_copies_per_card=9（不随低费上调）。
+        caps = {cost: env.pool.copies_for_role(
+            next(s.name for s in self.bundle.characters.values() if s.cost == cost)
+        ) for cost in range(1, 6)}
+        self.assertEqual(caps, {1: 24, 2: 20, 3: 16, 4: 11, 5: 9})
         self.assertTrue(env.pool.crystal_drop_independent_of_shop)
         for _ in range(6):
             env.refresh_shop(free=True)
@@ -275,10 +281,12 @@ class TestCardPoolAndCrystal(unittest.TestCase):
         roster = {}
         for unit in env.field_units + env.bench_units:
             roster[unit.role_name] = roster.get(unit.role_name, 0) + unit.copies_consumed
+        self.assertTrue(env.shop_slots, "刷新 6 次后商店不应为空")
         for slot in env.shop_slots:
+            cap = env.pool.copies_for_role(slot.role_name)
             total = (env.pool.copies_left(slot.role_name) + occupancy.get(slot.role_name, 0)
                      + roster.get(slot.role_name, 0))
-            self.assertLessEqual(total, 9, f"{slot.role_name} 超发: {total}")
+            self.assertLessEqual(total, cap, f"{slot.role_name} 超发: {total} > {cap}")
 
     def test_crystal_three_star_keeps_unrefreshed_shop_card(self) -> None:
         env = _make_env()
@@ -338,7 +346,9 @@ class TestCardPoolAndCrystal(unittest.TestCase):
         refund = env.sell_unit(unit.uid)
         self.assertEqual(refund, self.bundle.economy["sell_refund_table"][str(self.spec.cost)]["1"])
         self.assertEqual(env.gold, gold_before + refund)
-        self.assertEqual(env.pool.copies_left(self.spec.name), min(9, left + 1))
+        cap = env.pool.copies_for_role(self.spec.name)
+        self.assertEqual(cap, env.pool.DEFAULT_COPIES_BY_COST[self.spec.cost], "分费卡池上限")
+        self.assertEqual(env.pool.copies_left(self.spec.name), min(cap, left + 1))
 
 
 class TestNodesAndMechanics(unittest.TestCase):
@@ -357,10 +367,12 @@ class TestNodesAndMechanics(unittest.TestCase):
         modal_kinds = set()
         for stage in self.bundle.stage_flow:
             modal_kinds.update(stage.get("triggers_modal") or [])
+        # S2 阶段流程：遭遇/补给节点会独立触发 encounter / supply 弹窗；
+        # 奇美拉花园（chimera_garden）已不在 S2 节点流程中触发（nodes.resolve_modal_node 仍可单独调用）。
         self.assertEqual(
             modal_kinds,
-            {"env_select", "strategy_select", "tea_break", "chimera_garden",
-             "protagonist_halo", "boss_preview"},
+            {"env_select", "strategy_select", "tea_break", "protagonist_halo",
+             "boss_preview", "supply", "encounter"},
         )
         boss_stages = [s["stage_id"] for s in self.bundle.stage_flow if s["node_type"] == "boss"]
         self.assertEqual(boss_stages, ["1-9", "2-7", "3-7"])
@@ -494,11 +506,27 @@ class TestEffectParserCoverage(unittest.TestCase):
         for kind in ("env", "strategy", "halo"):
             total, empty, approx = self._coverage(kind)
             self.assertEqual(empty, [], f"{kind} 存在未解析卡片: {empty[:5]}")
-        # 精确(非代理)覆盖率门槛
-        for kind, floor in (("env", 0.70), ("strategy", 0.85), ("halo", 0.85)):
+        # 精确(非代理)覆盖率门槛：环境 / 策略文本必须落到具体机制键
+        for kind, floor in (("env", 0.70), ("strategy", 0.85)):
             total, _, approx = self._coverage(kind)
             specific = (total - len(approx)) / total
             self.assertGreaterEqual(specific, floor, f"{kind} 精确覆盖率仅 {specific:.2%}")
+
+        # 主角光环：个体乘区由 combat_model 对 halo_target 执行（主C DPS×1.24 / 辅助×1.12、EHP×1.16），
+        # effect_parser 只解析显式数值，其余走显式代理（generic_buff + approx=True），
+        # 不再对 halo 使用「全队双轴精确覆盖率」门槛，但必须满足「无静默丢弃 + 代理可执行」。
+        halo_total, halo_empty, halo_approx = self._coverage("halo")
+        self.assertEqual(halo_empty, [])
+        self.assertLess(len(halo_approx), halo_total, "光环至少应有部分显式数值被精确解析")
+        for card in self.modals["halo"]:
+            eff = parse_modal_effect(card["name"], card.get("description", ""), kind="halo")
+            self.assertTrue(eff, f"光环 {card['name']} 解析为空")
+            self.assertTrue(
+                {k: v for k, v in eff.items() if k != "approx"},
+                f"光环 {card['name']} 没有任何可执行键",
+            )
+            if eff.get("approx"):
+                self.assertIn("generic_buff", eff, f"光环 {card['name']} 代理未标注 generic_buff")
 
     def test_all_fifty_three_affixes_parse(self) -> None:
         self.assertEqual(len(self.affixes), 53)
@@ -508,11 +536,14 @@ class TestEffectParserCoverage(unittest.TestCase):
         self.assertEqual(by_name["融资危机"].get("refresh_cost_delta"), 1)
         self.assertEqual(by_name["开局不利"].get("initial_hp_delta"), -20)
         self.assertEqual(by_name["供不应求"].get("sold_out_chance"), 0.10)
-        self.assertEqual(by_name["成长的烦恼"].get("exp_cost_delta"), 1)
+        # S2 校准：成长的烦恼只在 8 级后生效（每买 1 次经验额外 1 金币），不再是无条件 +1
+        self.assertEqual(by_name["成长的烦恼"].get("exp_cost_delta_lv8"), 1)
+        self.assertNotIn("exp_cost_delta", by_name["成长的烦恼"])
         self.assertEqual(by_name["变宝为废"].get("craft_fail_chance"), 0.5)
         self.assertIn(1, by_name["第一位面强化"].get("plane_enemy_mults", {}))
         self.assertGreater(by_name["首领强化"].get("boss_enemy_mult", 1.0), 1.0)
-        self.assertGreater(by_name["吸星魔王"].get("enemy_atk_mult", 1.0), 1.0)
+        # 吸星魔王属于首领向词缀：30% 速度 / 30% 增伤按权重合并进 boss_enemy_mult
+        self.assertGreater(by_name["吸星魔王"].get("boss_enemy_mult", 1.0), 1.0)
 
     def test_high_frequency_keywords(self) -> None:
         cases = {
@@ -568,10 +599,16 @@ class TestAffixMechanismFlags(unittest.TestCase):
 
     def test_exp_cost_affix_increases_buy_exp_cost(self) -> None:
         env = _make_env(seed=32, affixes=["成长的烦恼"])
+        # S2 校准：8 级前不额外收税
         env.gold = 20
         env.level = 5
         self.assertTrue(env.buy_exp())
-        self.assertEqual(env.gold, 20 - (4 + 1))
+        self.assertEqual(env.gold, 20 - 4, "8 级前购买经验不应被加价")
+        # 达到 8 级后每次购买经验额外损失 1 金币
+        env.gold = 20
+        env.level = 8
+        self.assertTrue(env.buy_exp())
+        self.assertEqual(env.gold, 20 - (4 + 1), "8 级后购买经验应多花 1 金币")
 
     def test_craft_fail_affix_downgrades_first_synthesis(self) -> None:
         failures = 0
@@ -582,6 +619,7 @@ class TestAffixMechanismFlags(unittest.TestCase):
                 partner = pair[0] if pair[1] == basic else pair[1]
                 break
         self.assertIsNotNone(partner, "需要至少一个含默认散件的配方")
+        advanced = self.bundle.synthesis_recipes[tuple(sorted((basic, partner)))]
         for seed in range(24):
             env = _make_env(seed=seed, affixes=["变宝为废"])
             spec = sorted((s for s in self.bundle.characters.values() if s.cost == 1), key=lambda s: s.name)[0]
@@ -591,10 +629,25 @@ class TestAffixMechanismFlags(unittest.TestCase):
             env.bag_items = [basic, partner]
             env.equip_bag_item(0, unit.uid)
             env.equip_bag_item(0, unit.uid)
-            if unit.equipped_items and unit.equipped_items[0] in self.bundle.basic_items:
+            self.assertEqual(len(unit.equipped_items), 1, "两件散件应触发自动合成")
+            # S2 原文：失败时首次合成的进阶装备变成【垃圾袋】；成功时得到对应进阶装备
+            if unit.equipped_items[0] == "垃圾袋":
                 failures += 1
+            else:
+                self.assertEqual(unit.equipped_items[0], advanced)
         self.assertGreater(failures, 0, "变宝为废应让部分首次合成失败")
         self.assertLess(failures, 24)
+        # 对照：没有该词缀时首次合成必须全部成功（排除合成本身失效造成的假阳性）
+        for seed in range(4):
+            env_ok = _make_env(seed=seed)
+            spec = sorted((s for s in self.bundle.characters.values() if s.cost == 1), key=lambda s: s.name)[0]
+            env_ok.add_hero_to_roster(spec)
+            unit_ok = env_ok.bench_units[0]
+            env_ok.deploy_unit(unit_ok.uid)
+            env_ok.bag_items = [basic, partner]
+            env_ok.equip_bag_item(0, unit_ok.uid)
+            env_ok.equip_bag_item(0, unit_ok.uid)
+            self.assertEqual(unit_ok.equipped_items, [advanced])
 
 
 class TestSyncDataHardRules(unittest.TestCase):

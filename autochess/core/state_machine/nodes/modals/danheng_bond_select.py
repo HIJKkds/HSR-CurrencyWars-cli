@@ -6,7 +6,7 @@ core/state_machine/nodes/modals/danheng_bond_select.py - 丹恒双生 4 选 1 �
 1. 读取 self.policy_engine.main_bond（修正原先误写 target_main_bond 导致主羁绊 +100 加权永远失灵的 Bug）；
 2. 从 TraitRegistry.get_twin_unit_groups() 与场/备战席槽位动态识别当前在场孪生角色，
    将临时赋能羁绊精准写入在场变体（均未识别到时回退该双体组首个默认角色）；
-3. 保留 TODO_ 占位前缀自动过滤机制，填表即活。
+3. 实机 4 选 1 羁绊（召唤/连击/守护/反击）已全量录入，仅保留 TODO_ 占位前缀过滤作为兜底。
 """
 from __future__ import annotations
 

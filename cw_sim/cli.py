@@ -2,7 +2,7 @@
 """
 cw_sim/cli.py - 独立货币战争仿真框架命令行入口
 
-用法示例（在仓库根目录 A:\StarRailAutoChess 下运行，零外部依赖）:
+用法示例（在仓库根目录 A:\\StarRailAutoChess 下运行，零外部依赖）:
     python -m cw_sim.cli calibrate
     python -m cw_sim.cli bench --episodes 100 --difficulty A8_20
     python -m cw_sim.cli ab --episodes 100 --param buy_threshold --vals 100 120
@@ -95,7 +95,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_iter.add_argument("--initial-intensity", type=float, default=0.48, help="初始惩罚强度（0=ideal, 0.5=realistic, 1.0=harsh）")
     p_iter.add_argument("--seed", type=int, default=2026)
     p_iter.add_argument("--workers", type=int, default=None, help="多进程并发核数")
-    p_iter.add_argument("--out-dir", type=str, default="cw_sim/outputs/self_iter_10x200")
+    p_iter.add_argument("--out-dir", type=str, default="cw_sim/outputs/self_iter_run")
 
     args = parser.parse_args(argv)
 

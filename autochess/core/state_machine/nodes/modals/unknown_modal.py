@@ -2,7 +2,7 @@
 """
 core/state_machine/nodes/modals/unknown_modal.py - 强制退出、忽略面板（翡翠黑市）与未知弹窗采样兜底插件
 
-完整保留 B 类未完成功能：`_save_unknown_modal_sample` 10s 限流样本落盘 `captures/bad_cases/`。
+未知弹窗采样已落地（非预留）：`_save_unknown_modal_sample` 10s 限流样本落盘 `captures/bad_cases/`。
 """
 from __future__ import annotations
 

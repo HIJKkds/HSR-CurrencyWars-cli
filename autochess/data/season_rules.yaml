@@ -276,11 +276,11 @@ economy_policy:
     boss_low_hp_roll_add: 0.25
     final_stage_roll_add: 1.20
 
-# B 类未完成阶段调度保留说明：stage_schedule.json 当前保留 supply_stages / boss_stages / encounter_stages
+# 阶段调度表引用：stage_schedule.json 的 supply_stages / boss_stages / encounter_stages 均已录入并参与运行时分流
 stage_schedule_ref:
   source_file: "stage_schedule.json"
-  active_sections: ["supply_stages"]
-  reserved_sections: ["boss_stages", "encounter_stages"]
+  active_sections: ["supply_stages", "boss_stages", "encounter_stages"]
+  reserved_sections: []
 
 # 各主羁绊对应的核心主 C 列表（取消主羁绊全员乘数加权，改为仅对主羁绊的主 C 加分）
 bond_main_carries:

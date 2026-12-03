@@ -143,7 +143,7 @@ def main() -> int:
     parser.add_argument(
         "--out",
         type=str,
-        default=str(REPO_ROOT / "cw_sim" / "outputs" / "discovery_soft_ehp_v2"),
+        default=str(REPO_ROOT / "cw_sim" / "outputs" / "discovery_run"),
         help="输出目录",
     )
     parser.add_argument("--sync-autochess", action="store_true", help="将 discovered_lineups.json 同步到 autochess/data/ml/")

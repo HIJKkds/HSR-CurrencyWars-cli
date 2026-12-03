@@ -288,9 +288,11 @@ class TestCombatCalibrationAndSelfPlay(unittest.TestCase):
         res_h = run_batch(episodes=20, base_seed=100, difficulty="A8_20", bundle=self.bundle)
         res_r = run_batch(episodes=20, base_seed=100, difficulty="A8_20", use_random_baseline=True, bundle=self.bundle)
         self.assertGreater(res_h["metrics"]["fitness_score"], res_r["metrics"]["fitness_score"])
-        # 吞吐量只作"蒙特卡洛管线未退化成逐帧模拟"的活性下限；本机并行跑其他任务时会明显抖动，
-        # 因此阈值取 1.0 局/秒（60 局自博弈仍在 1 分钟内），避免机器负载导致的假失败。
-        self.assertGreater(res_h["metrics"]["episodes_per_sec"], 1.5)
+        # 吞吐量只作"蒙特卡洛管线未退化成逐帧模拟"的活性下限：
+        # (a) 主判据用【进程 CPU 时间】口径，同机并行跑其他重任务时墙钟被抢占不会造成假失败；
+        # (b) 墙钟只保留极宽松的存活下限，用于捕捉整体卡死/退化成逐帧模拟。
+        self.assertGreater(res_h["metrics"]["episodes_per_cpu_sec"], 1.5)
+        self.assertGreater(res_h["metrics"]["episodes_per_sec"], 0.2)
         # 阵线崩溃模型收紧后，启发式智能体仍应保持可观的通关能力（管线不能整体失效）
         self.assertGreaterEqual(res_h["metrics"]["clear_rate"], 0.3)
 

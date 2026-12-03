@@ -3,7 +3,7 @@
 core/state_machine/nodes/modals/chimera_garden.py - 奇兽花园（奇美拉花园）弹窗插件
 
 全声明式配置驱动（读取 data/chimera_garden_weights.json 与 data/ui_keywords.yaml）：
-- 保留 TODO_ 前缀过滤兼容性；
+- 实机 14 只奇美拉 + 「打工赚金币 / 奇美拉投影仪」权重已全量录入，仅保留 TODO_ 前缀过滤兜底；
 - 支持「奇兽花园 / 选择奇美拉 / 奇美拉」与全部已录入奇美拉/打工选项名联合识别；
 - 支持 `prototype_role` + `prototype_on_field_bonus`（原型角色在场额外协同加权）；
 - 支持 `avoid_from_stage` + `avoid_score`（例如画饼王 1-7 及以后禁选）；

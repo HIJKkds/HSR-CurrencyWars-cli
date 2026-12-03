@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "_schema_comment": "特殊多选状态 (StateID.SPECIAL_MULTI_SELECT) 总内容与权重知识库（空头文件，待录入真实数据）",
+  "_schema_comment": "特殊多选状态 (StateID.SPECIAL_MULTI_SELECT) 总内容与权重知识库（列车商店商品表 / 装备覆盖 / 忽略面板 / 丹恒双生 4 选 1 均已录入实机数据）",
   "_field_spec": {
     "train_shop.trigger_keywords": "列车商店识别触发词（配合 4~5 个 slot_shop）",
     "train_shop.by_title": "列车商店商品表：key 为商品名称/标题，字段含 price (开拓力定价，无需 OCR 读取定价)、weight (购买优先级权重)、aliases (OCR 别名列表)、description、notes",

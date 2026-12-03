@@ -2,10 +2,6 @@
 """
 core/state_machine/_scorer/__init__.py - 状态打分器内部子包
 """
-from core.state_machine._scorer.legacy_compat import (
-    DEFAULT_STATE_SIGNATURES,
-    evaluate_legacy_signature,
-)
 from core.state_machine._scorer.state_rules import (
     STATE_RULE_DISPATCH,
     STATE_SIGNAL_SPECS,
@@ -30,12 +26,10 @@ __all__ = [
     "FeatureWeightConfig",
     "StateSignature",
     "ScorerResult",
-    "DEFAULT_STATE_SIGNATURES",
     "STATE_SIGNAL_SPECS",
     "STATE_RULE_DISPATCH",
     "StateEvalContext",
     "StateEvalSpec",
-    "evaluate_legacy_signature",
     "evaluate_state_from_table",
     "_count_detection_classes",
     "_extract_card_text",

@@ -783,7 +783,7 @@ def export_model_to_autochess(model_dir=None):
     """将 cw_sim 自博弈迭代产物同步导出到主项目 autochess/data/ml/。"""
     from cw_sim.agents import DEFAULT_CARRY_PARTNERS, DEFAULT_CONDITIONAL_SUPPORTS
 
-    src_dir = model_dir or os.path.join(HERE, "outputs", "self_iter_12x200_v3_cal")
+    src_dir = model_dir or os.path.join(HERE, "outputs", "discovery_guide_gated_v4")
     best_path = os.path.join(src_dir, "best_model.json")
     report_path = os.path.join(src_dir, "report.json")
     pairs_src = os.path.join(src_dir, "ranking_pairs_final.jsonl")

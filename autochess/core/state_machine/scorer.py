@@ -11,7 +11,6 @@ from typing import Any, Dict, List, Optional
 from core.season.fuzzy_matcher import extract_stage_code, load_stage_schedule
 from core.state_machine._scorer import (
     ALL_TARGET_CLASSES,
-    DEFAULT_STATE_SIGNATURES,
     FeatureWeightConfig,
     ScorerResult,
     StateEvalContext,
@@ -20,7 +19,6 @@ from core.state_machine._scorer import (
     _count_detection_classes,
     _extract_card_text,
     _get_cached_all_texts,
-    evaluate_legacy_signature,
     evaluate_state_from_table,
     is_boss_preview_card,
 )
@@ -120,15 +118,6 @@ class MultiModalScorer:
         has_btn_battle = counts.get("btn_battle", 0) > 0
         return any(cls._is_valid_shop_card(d, ctx, has_btn_battle) for d in shop_dets)
 
-    @staticmethod
-    def evaluate(
-        ctx: PerceptionContext,
-        sig: StateSignature,
-        weights: Optional[FeatureWeightConfig] = None,
-    ) -> ScorerResult:
-        """保留向后兼容静态签名评估接口"""
-        return evaluate_legacy_signature(ctx, sig, weights=weights)
-
     @classmethod
     def evaluate_state(
         cls,
@@ -208,7 +197,6 @@ __all__ = [
     "StateSignature",
     "ScorerResult",
     "MultiModalScorer",
-    "DEFAULT_STATE_SIGNATURES",
     "extract_stage_code",
     "load_stage_schedule",
     "_extract_card_text",

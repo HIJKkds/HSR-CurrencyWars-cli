@@ -12,7 +12,7 @@
 cw_sim/
 ├── __init__.py            # 公共导出（Env / 战斗模型 / 智能体 / 批量入口）
 ├── schemas.py             # 数据契约（CharacterSpec / SimUnit / SimConfig / Trace / Summary）
-├── data_loader.py         # 只读 data/*.json，强制经济硬性不变量（Lv3 / 连胜 / 利息 / 9 张 / 人口=等级）
+├── data_loader.py         # 只读 data/*.json，强制经济硬性不变量（Lv3 / 连胜 / 利息 / 卡池 / 人口=等级）
 ├── card_pool.py           # 公共 9 张卡池 + BWIKI Lv1~Lv10 刷新概率 + 晶矿异步掉落
 ├── effect_parser.py       # 环境/策略/光环/词缀/奇遇 文本 → 结构化效果（可审计覆盖率）
 ├── nodes.py               # 基础晶矿球 + 全 9 类节点（env/strategy/supply/encounter/tea/chimera/halo/boss）
@@ -22,8 +22,11 @@ cw_sim/
 ├── self_play.py           # 批量自博弈 / A/B 配对 / DNA 进化 / JSONL 导出（代理 2）
 ├── calibrator.py          # 社区 A8 SSS 样本校准（代理 2）
 ├── cli.py                 # 命令行入口（代理 2）
+├── guide_prior.py         # 攻略结构先验（结构 / PMI 权重）构建与查询
+├── run_discovery_benchmark.py # S2 高胜率阵容发掘训练启动脚本
 ├── sync_data.py           # 【离线】数据同步打包工具，唯一允许读取 ../autochess/data 的脚本
-├── data/                  # 自包含数据快照（10 个 json）
+├── data/                  # 自包含数据快照（11 个数据 json + meta.json 清单）
+├── outputs/               # 自博弈 / 发掘产物（仅保留在用模型，见 outputs/README.md）
 └── tests/
     ├── test_cw_sim.py           # 基础框架 / 战斗校准 / 自博弈测试
     └── test_mechanics_audit.py  # 机制边界审核测试（经济/卡池/晶矿/节点/解析覆盖率）
@@ -37,12 +40,14 @@ cw_sim/
 | `bonds.json` | 29 条羁绊（激活档位/成员/分类） |
 | `equipment.json` | 8 散件 / 36 成装配方 / 21 星徽 / 179 图鉴 |
 | `economy_tables.json` | 经验表、基础收入、连胜、利息、卖价表 + `hard_rules` |
-| `shop_odds.json` | Lv1~Lv10 刷卡概率、9 张卡池、人口表、晶矿独立标记 |
+| `shop_odds.json` | Lv1~Lv10 刷卡概率、卡池默认 9 张（5 费）、人口表、晶矿独立标记（分费上限见 `card_pool.DEFAULT_COPIES_BY_COST`） |
 | `stage_flow.json` | 23 节点（1-1 → 3-7）流程与弹窗触发、掉落区间 |
 | `combat_benchmark.json` | 难度档位、敌方战力曲线、掉血规则、光环/词缀数值 |
 | `affixes.json` | 53 条真实敌人词缀（含 params） |
 | `modals.json` | 72 环境 / 304 策略 / 82 光环 / 茶歇 / 奇美拉 / 补给 / 遭遇配置 |
 | `community_samples.json` | 社区 A8 SSS 阵容样本（校准用） |
+| `guide_structure_prior.json` | 攻略结构先验（羁绊 / 阵容 / PMI 权重，`guide_prior` 读取） |
+| `meta.json` | 数据包清单（文件字节数 + 生成时间，`sync_data` 重新生成） |
 
 ---
 
@@ -53,7 +58,7 @@ cw_sim/
 | 初始等级 **Lv3**，人口 = 等级 | `data_loader` / `environment.max_pop` |
 | 连胜奖励 `1→+1 / 2→+2 / ≥3→+3`，战败重置，**无连败奖励** | `environment.compute_win_streak_bonus` |
 | 利息每 10 金 +1，上限 +5（可被 `interest_cap_delta` 修正） | `environment.compute_interest` |
-| 每张卡 **9 张**，3 合 1 级联 1★→2★→3★，卖出按星级折返 | `card_pool` / `environment._try_merge_stars` |
+| 分费卡池 **24/20/16/11/9 张**（1/2/3/4/5 费，5 费严格 9 张），3 合 1 级联 1★→2★→3★，卖出按星级折返 | `card_pool` / `environment._try_merge_stars` |
 | **晶矿掉落与未刷新商店异步独立**（双向场景均成立） | `card_pool.draw_crystal_hero` |
 | 3★ 角色不再进入商店池 / 晶矿池 | `card_pool` `three_star_roles` |
 | 装备 2 合 1 自动合成，溢出/卸下装备**必回背包**（满包不丢失） | `environment._overflow_items` |

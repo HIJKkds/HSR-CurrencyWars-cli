@@ -137,7 +137,6 @@ def get_venv_python() -> Path:
 
 PROJECT_ROOT = config.project_root
 YOLO_HOME = config.yolo_home
-YOLO_WEIGHTS = config.yolo_weights
 DATA_DIR = config.data_dir
 CAPTURES_DIR = config.captures_dir
 GALLERY_DIR = config.gallery_dir
