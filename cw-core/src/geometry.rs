@@ -187,11 +187,13 @@ impl WindowGeometry {
 }
 /// IoU of two boxes (Python `_box_iou_xyxy` parity).
 pub fn box_iou(a: Rect, b: Rect) -> f64 {
-    let iw = (a.right.min(b.right) - a.left.max(b.left)).max(0);
-    let ih = (a.bottom.min(b.bottom) - a.top.max(b.top)).max(0);
+    let iw = (i64::from(a.right.min(b.right)) - i64::from(a.left.max(b.left))).max(0);
+    let ih = (i64::from(a.bottom.min(b.bottom)) - i64::from(a.top.max(b.top))).max(0);
     if iw <= 0 || ih <= 0 { return 0.0; }
-    let inter = f64::from(iw * ih);
-    let union = (a.width() * a.height()).max(1) as f64 + (b.width() * b.height()).max(1) as f64 - inter;
+    let inter = (iw * ih) as f64;
+    let area_a = (i64::from(a.width()) * i64::from(a.height())).max(1) as f64;
+    let area_b = (i64::from(b.width()) * i64::from(b.height())).max(1) as f64;
+    let union = area_a + area_b - inter;
     if union > 0.0 { inter / union } else { 0.0 }
 }
 #[inline]

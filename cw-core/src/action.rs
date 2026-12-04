@@ -362,10 +362,11 @@ mod win_input {
             (vx, vy, vw, vh)
         }
     }
-    /// Screen pixel -> `SendInput` normalized absolute (`0..=65535`).
+    /// Screen pixel -> `SendInput` normalized absolute (`0..=65535`), overflow-safe via `i64`.
     pub(super) fn to_normalized(x: i32, y: i32, (vx, vy, vw, vh): (i32, i32, i32, i32)) -> (i32, i32) {
-        let nx = if vw > 1 { (x - vx) * 65535 / (vw - 1) } else { 0 }; let ny = if vh > 1 { (y - vy) * 65535 / (vh - 1) } else { 0 };
-        (nx.clamp(0, 65535), ny.clamp(0, 65535))
+        let nx = if vw > 1 { (i64::from(x) - i64::from(vx)) * 65535 / i64::from(vw - 1) } else { 0 };
+        let ny = if vh > 1 { (i64::from(y) - i64::from(vy)) * 65535 / i64::from(vh - 1) } else { 0 };
+        (nx.clamp(0, 65535) as i32, ny.clamp(0, 65535) as i32)
     }
     pub(super) fn cursor_pos() -> Point {
         let mut pt = POINT::default();
@@ -382,6 +383,14 @@ mod win_input {
             (ClickButton::Middle, true) => MOUSEEVENTF_MIDDLEDOWN, (ClickButton::Middle, false) => MOUSEEVENTF_MIDDLEUP,
         };
         mouse_event(nx, ny, flag, 0)
+    }
+    pub(super) fn button_up_inplace(button: ClickButton) -> INPUT {
+        let flag = match button {
+            ClickButton::Left => MOUSEEVENTF_LEFTUP,
+            ClickButton::Right => MOUSEEVENTF_RIGHTUP,
+            ClickButton::Middle => MOUSEEVENTF_MIDDLEUP,
+        };
+        INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, time: 0, dwExtraInfo: 0, dwFlags: flag } } }
     }
     pub(super) fn wheel_event(nx: i32, ny: i32, delta: i32) -> INPUT { mouse_event(nx, ny, MOUSEEVENTF_WHEEL, delta as u32) }
     fn key_input(vk: u16, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
@@ -504,9 +513,13 @@ impl InputDriver for Win32InputDriver {
             if let Err(err) = self.send_checked(&[win_input::move_event(nx, ny)]) { result = Err(err); break; }
             precise_sleep(interval);
         }
-        // Always align the endpoint and release the left button.
+        // On abort/unfocus, release left button strictly in-place without teleporting to the endpoint.
+        if let Err(err) = result {
+            let _ = self.send_checked(&[win_input::button_up_inplace(ClickButton::Left)]);
+            return Err(err);
+        }
         let _ = self.send_checked(&[win_input::move_event(ex, ey)]); precise_sleep(Duration::from_millis(120));
-        let release = self.send_checked(&[win_input::button_event(ex, ey, false, ClickButton::Left)]); result?; release?;
+        let release = self.send_checked(&[win_input::button_event(ex, ey, false, ClickButton::Left)]); release?;
         self.recorder.push(ActionRecord::Drag { from, to, steps: path.len(), duration_ms });
         self.park_safely(); Ok(())
     }

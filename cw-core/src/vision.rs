@@ -51,10 +51,15 @@ fn axis_samples(src: usize, dst: usize) -> (Vec<usize>, Vec<usize>, Vec<f32>) {
 }
 fn resize_rgb_planar(frame: &FrameBuffer, dst_w: u32, dst_h: u32) -> Vec<f32> {
     let (src_w, src_h) = (frame.width as usize, frame.height as usize); let (out_w, out_h) = (dst_w as usize, dst_h as usize);
-    let plane = out_w * out_h; let mut out = vec![0f32; 3 * plane]; if src_w == 0 || src_h == 0 || out_w == 0 || out_h == 0 { return out; }
+    let plane = out_w * out_h; let mut out = vec![0f32; 3 * plane];
+    if src_w == 0 || src_h == 0 || out_w == 0 || out_h == 0 || frame.stride < src_w * 4 || frame.bgra.len() < src_h * frame.stride { return out; }
     if (src_w, src_h) == (out_w, out_h) {
-        for (index, pixel) in frame.bgra.chunks_exact(4).take(plane).enumerate() {
-            out[index] = f32::from(pixel[2]); out[plane + index] = f32::from(pixel[1]); out[2 * plane + index] = f32::from(pixel[0]);
+        for y in 0..src_h {
+            let row = &frame.bgra[y * frame.stride..y * frame.stride + src_w * 4];
+            for (x, pixel) in row.chunks_exact(4).enumerate() {
+                let index = y * out_w + x;
+                out[index] = f32::from(pixel[2]); out[plane + index] = f32::from(pixel[1]); out[2 * plane + index] = f32::from(pixel[0]);
+            }
         }
         return out;
     }
@@ -535,7 +540,13 @@ impl LineupRankerOnnx {
         let input = ort::value::Tensor::from_array(([rows, self.feature_dim], features.to_vec())).map_err(|err| VisionError::Inference(err.to_string()))?;
         let mut session = self.session.lock().map_err(|_| VisionError::Inference("阵容模型会话锁中毒".to_string()))?;
         let outputs = session.run(ort::inputs![self.input_name.as_str() => input]).map_err(|err| VisionError::Inference(err.to_string()))?;
-        let (_, data) = outputs[0].try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?; Ok(data.iter().copied().take(rows).collect())
+        let (shape, data) = outputs[0].try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?;
+        let dims: Vec<usize> = shape.iter().map(|d| (*d).max(0) as usize).collect();
+        let cols = if dims.len() >= 2 { dims[1] } else { 1 };
+        if cols != 1 || data.len() < rows {
+            return Err(VisionError::Inference(format!("阵容模型输出形状异常: {dims:?} (rows={rows}, len={})", data.len())));
+        }
+        Ok(data.iter().copied().take(rows).collect())
     }
     pub fn output_name(&self) -> &str { &self.output_name }
 }

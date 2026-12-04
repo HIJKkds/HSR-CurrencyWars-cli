@@ -53,28 +53,40 @@ def reset_native_client() -> None:
         _PROBED = False
 
 
-def native_click(x: int, y: int, normalized: bool = False) -> bool:
-    """尝试由原生数据面派发点击；成功 True，未开启/失败 False。"""
+def _is_fused_error(exc: BaseException) -> bool:
+    return getattr(exc, "reason", None) == "fused"
+
+
+def native_click(x: float, y: float, normalized: bool = False) -> bool:
+    """尝试由原生数据面派发点击；成功 True，未开启/连接失败 False；FUSED 急停时禁止回退并直接抛出。"""
     client = get_native_client()
     if client is None:
         return False
     try:
-        client.mouse_click(int(x), int(y), bool(normalized))
+        px = float(x) if normalized else int(round(x))
+        py = float(y) if normalized else int(round(y))
+        client.mouse_click(px, py, bool(normalized))
         return True
     except Exception as exc:
+        if _is_fused_error(exc):
+            logger.warning("原生数据面处于 FUSED 急停状态，拒绝回退本地点击: %s", exc)
+            raise
         logger.debug("原生点击失败，回退 SendInput: %s", exc)
         return False
 
 
-def native_drag(x1: int, y1: int, x2: int, y2: int) -> bool:
-    """尝试由原生数据面派发拖拽；成功 True，未开启/失败 False。"""
+def native_drag(x1: float, y1: float, x2: float, y2: float) -> bool:
+    """尝试由原生数据面派发拖拽；成功 True，未开启/连接失败 False；FUSED 急停时禁止回退并直接抛出。"""
     client = get_native_client()
     if client is None:
         return False
     try:
-        client.mouse_drag(int(x1), int(y1), int(x2), int(y2))
+        client.mouse_drag(float(x1), float(y1), float(x2), float(y2))
         return True
     except Exception as exc:
+        if _is_fused_error(exc):
+            logger.warning("原生数据面处于 FUSED 急停状态，拒绝回退本地拖拽: %s", exc)
+            raise
         logger.debug("原生拖拽失败，回退 WindMouse: %s", exc)
         return False
 
@@ -113,12 +125,22 @@ def native_window_geometry(hwnd: int) -> Optional[Dict[str, Any]]:
         origin = info.get("client_origin") or info.get("client_pos") or info.get("origin")
         size = info.get("client_size") or info.get("client")
         rect = info.get("window_rect") or info.get("rect")
+        if not origin and "client_x" in info and "client_y" in info:
+            origin = (info["client_x"], info["client_y"])
+        if not size and "w" in info and "h" in info:
+            size = (info["w"], info["h"])
+        if not rect and all(k in info for k in ("win_x", "win_y", "win_w", "win_h")):
+            wx, wy = int(info["win_x"]), int(info["win_y"])
+            rect = (wx, wy, wx + int(info["win_w"]), wy + int(info["win_h"]))
         if not origin or not size or not rect:
+            return None
+        w, h = int(size[0]), int(size[1])
+        if w <= 0 or h <= 0:
             return None
         return {
             "hwnd": int(hwnd),
             "client_origin": (int(origin[0]), int(origin[1])),
-            "client_size": (max(1, int(size[0])), max(1, int(size[1]))),
+            "client_size": (w, h),
             "window_rect": (int(rect[0]), int(rect[1]), int(rect[2]), int(rect[3])),
         }
     except Exception as exc:

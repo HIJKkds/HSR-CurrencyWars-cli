@@ -55,6 +55,8 @@ fn frames_roundtrip_within_the_named_pipe_namespace() {
         ("{not json", "protocol_error"),
         (r#"{"id":1,"op":"buy","v":1,"params":{}}"#, "unknown_op"),
         (r#"{"id":2,"op":"ping","v":999,"params":{}}"#, "protocol_error"),
+        (r#"{"id":3,"op":"ping","v":"999","params":{}}"#, "protocol_error"),
+        (r#"{"id":4,"op":"ping","v":null,"params":{}}"#, "protocol_error"),
     ] {
         let parsed = NativeResponse::parse_line(&handle_line(frame, &state, &ops, "p")).expect("错误帧也必须可解析");
         assert!(!parsed.ok, "{frame}");

@@ -65,7 +65,10 @@ impl NativeRequest {
     pub fn from_value(value: &Value) -> Result<Self, ProtocolError> {
         let obj = value.as_object().ok_or_else(|| ProtocolError::Json("帧根节点不是对象".into()))?;
         let op = obj.get("op").and_then(Value::as_str).ok_or(ProtocolError::MissingField("op"))?.trim();
-        let v = obj_u64(obj, "v", 1);
+        let v = match obj.get("v") {
+            None => PROTOCOL_VERSION,
+            Some(raw_v) => raw_v.as_u64().ok_or_else(|| ProtocolError::Json("字段 v 必须是非负整数".into()))?,
+        };
         if op.is_empty() { return Err(ProtocolError::MissingField("op")); }
         if v != PROTOCOL_VERSION { return Err(ProtocolError::VersionMismatch { got: v, want: PROTOCOL_VERSION }); }
         let params = obj.get("params").cloned().unwrap_or_else(|| Value::Object(Map::new()));
@@ -284,10 +287,10 @@ mod winp {
     use super::*;
     use std::ffi::c_void;
     use windows::core::{PCWSTR, PWSTR};
-    use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL};
+    use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL};
     use windows::Win32::Security::Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW};
     use windows::Win32::Security::{GetTokenInformation, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser};
-    use windows::Win32::Storage::FileSystem::{ReadFile, WriteFile, FILE_FLAGS_AND_ATTRIBUTES};
+    use windows::Win32::Storage::FileSystem::{FlushFileBuffers, ReadFile, WriteFile, FILE_FLAGS_AND_ATTRIBUTES, FILE_FLAG_FIRST_PIPE_INSTANCE};
     use windows::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT};
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     fn to_wide(value: &str) -> Vec<u16> { value.encode_utf16().chain(std::iter::once(0)).collect() }
@@ -337,16 +340,30 @@ mod winp {
             None => return Err(PipeError::Security("无法解析当前用户 SID".to_string())),
         };
         let security = PipeSecurity::from_sddl(&user_scoped_sddl(&sid))?;
-        let (wide_name, mut handled) = (to_wide(&config.pipe_name), 0u64);
+        let (wide_name, mut handled, mut first_instance) = (to_wide(&config.pipe_name), 0u64, true);
         let mut workers: Vec<std::thread::JoinHandle<()>> = Vec::new();
         loop {
             let mut mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT;
             if config.reject_remote_clients { mode |= PIPE_REJECT_REMOTE_CLIENTS; }
-            let handle = unsafe {
-                // 3 = PIPE_ACCESS_DUPLEX.
-                CreateNamedPipeW(PCWSTR(wide_name.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(3), mode, state.max_instances(), 64 * 1024, 64 * 1024, 0, Some(&security.attributes))
+            // 3 = PIPE_ACCESS_DUPLEX; enforce FILE_FLAG_FIRST_PIPE_INSTANCE on first create to block pipe squatting.
+            let open_mode = if first_instance {
+                FILE_FLAGS_AND_ATTRIBUTES(3 | FILE_FLAG_FIRST_PIPE_INSTANCE.0)
+            } else {
+                FILE_FLAGS_AND_ATTRIBUTES(3)
             };
-            if handle.is_invalid() { return Err(PipeError::Win32 { api: "CreateNamedPipeW", code: last_error_code() }); }
+            let handle = unsafe {
+                CreateNamedPipeW(PCWSTR(wide_name.as_ptr()), open_mode, mode, state.max_instances(), 64 * 1024, 64 * 1024, 0, Some(&security.attributes))
+            };
+            if handle.is_invalid() {
+                let code = last_error_code();
+                if !first_instance && code == ERROR_PIPE_BUSY.0 as i32 {
+                    workers.retain(|w| !w.is_finished());
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    continue;
+                }
+                return Err(PipeError::Win32 { api: "CreateNamedPipeW", code });
+            }
+            first_instance = false;
             // ERROR_PIPE_CONNECTED: the client connected during the blocking call.
             if unsafe { ConnectNamedPipe(handle, None) }.is_err() {
                 let code = last_error_code();
@@ -384,13 +401,25 @@ mod winp {
             pending.extend_from_slice(&chunk[..read as usize]);
             if pending.len() > MAX_LINE_BYTES {
                 let response = NativeResponse::failure(&NativeRequest::default(), state, "frame_too_large", "帧超长");
-                let _ = unsafe { WriteFile(handle, Some(&response.encode_line()), None, None) };
+                let _ = write_all(handle, &response.encode_line());
+                let _ = unsafe { FlushFileBuffers(handle) };
                 break;
             }
             for line in util::drain_lines(&mut pending) {
                 let bytes = handle_line(&line, state, ops, pipe_name).into_bytes();
-                if unsafe { WriteFile(handle, Some(&bytes), None, None) }.is_err() { return; }
+                if !write_all(handle, &bytes) { return; }
             }
         }
+        let _ = unsafe { FlushFileBuffers(handle) };
+    }
+    fn write_all(handle: HANDLE, mut data: &[u8]) -> bool {
+        while !data.is_empty() {
+            let mut written: u32 = 0;
+            if unsafe { WriteFile(handle, Some(data), Some(&mut written), None) }.is_err() || written == 0 {
+                return false;
+            }
+            data = &data[written as usize..];
+        }
+        true
     }
 }

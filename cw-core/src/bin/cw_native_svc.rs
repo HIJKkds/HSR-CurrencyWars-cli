@@ -108,6 +108,9 @@ impl DataPlaneOps for NativeOps {
         let _ = (dry_run, normalized);
         platform!({
             let probe = probe_window();
+            if normalized && (probe.hwnd.is_none() || probe.w <= 0 || probe.h <= 0) {
+                return Err("未找到游戏窗口，无法解析归一化点击坐标".to_string());
+            }
             let point = resolve_click_point(x, y, normalized, &probe);
             if dry_run { return Ok(json!({ "clicked": false, "dry_run": true, "point": [point.x, point.y] })); }
             self.actor()?.click(point, cw_core::action::ClickButton::Left).map_err(|e| e.to_string())?;
