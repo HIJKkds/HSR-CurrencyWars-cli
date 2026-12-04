@@ -54,6 +54,7 @@ class CurrencyWarGameRunner:
         self._stop_event = threading.Event()
         self._last_state_name = ""
         self._last_combat_activity_ts: float = 0.0
+        self._steady_combat_streak: int = 0
         self.hotkey_settings = getattr(GLOBAL_SETTINGS, "hotkey", None)
         self._hotkey_manager = None
         combat_node = self.state_machine.get_state(StateID.COMBAT)
@@ -215,6 +216,7 @@ class CurrencyWarGameRunner:
             try: watchdog.reset()
             except Exception as exc: logger.debug("重置进度看门狗失败: %s", exc)
         self._last_combat_activity_ts = 0.0
+        self._steady_combat_streak = 0
         self._last_combat_unknown_log_ts = 0.0
         self._coach_guidance_mtime = -1.0
     def _restore_session_if_available(self) -> bool:
@@ -513,7 +515,29 @@ class CurrencyWarGameRunner:
                     report: Dict[str, Any] = {}
                     rec = self.recognizer
                     if self._stop_event.is_set(): break
-                    if rec: report = self._recognize_frame(rec, frame, source_name, cap_ms)
+                    if rec:
+                        # 稳态战斗快路径：连续 ≥2 帧纯自动战斗（且非定期刷新拍）仅跑 YOLO 检测状态变化，
+                        # 跳过耗时的 ArcFace 与全屏 OCR；一旦自动战斗按钮消失或出现任何交互 UI，立刻对同一帧补跑全量识别，绝不漏切状态。
+                        use_combat_fast_probe = (
+                            self._steady_combat_streak >= 2
+                            and (self._steady_combat_streak % 8) != 0
+                            and hasattr(rec, "recognize")
+                            and not self._has_preview_listener
+                        )
+                        if use_combat_fast_probe:
+                            fast_rep = rec.recognize(frame, run_ocr = False, run_metric = False, skip_if_static = True, diff_thresh = 0.6) or {}
+                            fast_dets = fast_rep.get("detections") or []
+                            still_pure_combat = (
+                                any(d.get("class_name") == "btn_auto_battle" for d in fast_dets)
+                                and not any(d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in fast_dets)
+                            )
+                            if still_pure_combat:
+                                report = fast_rep
+                            else:
+                                self._steady_combat_streak = 0
+                                report = self._recognize_frame(rec, frame, source_name, cap_ms)
+                        else:
+                            report = self._recognize_frame(rec, frame, source_name, cap_ms)
                     if self._stop_event.is_set(): break
                     annotated_path = report.get("annotated_path", "")
                     self.on_preview(annotated_path, report)
@@ -524,6 +548,7 @@ class CurrencyWarGameRunner:
                     self._observe_progress_watchdog(ctx)
                     has_interactive_ui = any(d.get("class_name") in _INTERACTIVE_UI_CLASSES for d in dets)
                     if not has_interactive_ui:
+                        self._steady_combat_streak = 0
                         guard_res = self._combat_in_progress_guard(ctx)
                         self.state_machine.current_state = StateID.UNKNOWN
                         self._check_unknown_timeout_snapshot(frame, "unknown")
@@ -533,6 +558,10 @@ class CurrencyWarGameRunner:
                         self._stop_event.wait(0.22)
                         continue
                     if any(d.get("class_name") == "btn_auto_battle" for d in dets):
+                        if not any(d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in dets):
+                            self._steady_combat_streak += 1
+                        else:
+                            self._steady_combat_streak = 0
                         guard_res = self._combat_in_progress_guard(ctx)
                         self._check_unknown_timeout_snapshot(frame, "combat")
                         if guard_res.message: self.log(f"[combat] {guard_res.action_type}: {guard_res.message}")
@@ -540,6 +569,7 @@ class CurrencyWarGameRunner:
                         self._stop_event.wait(0.22)
                         continue
                     self._sync_coach_guidance_if_changed()
+                    self._steady_combat_streak = 0
                     step_report = self.state_machine.step(ctx, executor = self.executor)
                     self._sync_match_lifecycle_and_partner(ctx, skip_perception_update = True)
                     current_state_val = self.state_machine.current_state.value if getattr(self.state_machine, "current_state", None) else ""

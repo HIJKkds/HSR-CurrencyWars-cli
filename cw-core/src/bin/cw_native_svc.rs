@@ -197,6 +197,7 @@ impl NativeOps {
             if cached_path == model_path { return Ok(Arc::clone(pipeline)); }
         }
         let detector = cw_core::vision::YoloOnnxDetector::load(model_path, cw_core::vision::YoloOptions::default()).map_err(|e| e.to_string())?;
+        let _ = detector.warmup();
         let pipeline = Arc::new(cw_core::vision::VisionPipeline::new(detector));
         *guard = Some((model_path.to_string(), Arc::clone(&pipeline)));
         Ok(pipeline)

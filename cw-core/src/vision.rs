@@ -191,7 +191,8 @@ impl Default for YoloOptions {
 #[derive(Clone, Copy, Debug)] struct Candidate { class_id: u32, score: f32, cx: f32, cy: f32, w: f32, h: f32 }
 /// `ort` ONNX YOLO 检测器（纯 Rust letterbox + 逐类 NMS + 坐标反映射）。
 pub struct YoloOnnxDetector {
-    session: Mutex<ort::session::Session>, input_name: String, output_name: String, fixed_net: Option<(u32, u32)>, options: YoloOptions, class_list: Vec<String>, }
+    session: Mutex<ort::session::Session>, input_name: String, output_name: String, fixed_net: Option<(u32, u32)>, options: YoloOptions, class_list: Vec<String>,
+    class_conf_vec: Vec<Option<f32>>, class_iou_vec: Vec<Option<f32>>, }
 impl std::fmt::Debug for YoloOnnxDetector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("YoloOnnxDetector").field("input", &self.input_name).field("output", &self.output_name)
@@ -221,7 +222,10 @@ impl YoloOnnxDetector {
         let class_list: Vec<String> = match options.class_names.keys().copied().max() {
             Some(max_id) => (0..=max_id).map(|class_id| options.class_names.get(&class_id).cloned().unwrap_or_else(|| "object".to_string())).collect(),
             None => Vec::new(),
-        }; Ok(Self { input_name: input.name.clone(), output_name: output.name.clone(), session: Mutex::new(session), fixed_net, options, class_list })
+        };
+        let class_conf_vec: Vec<Option<f32>> = class_list.iter().map(|name| options.class_conf.get(name).copied()).collect();
+        let class_iou_vec: Vec<Option<f32>> = class_list.iter().map(|name| options.class_iou.get(name).copied()).collect();
+        Ok(Self { input_name: input.name.clone(), output_name: output.name.clone(), session: Mutex::new(session), fixed_net, options, class_list, class_conf_vec, class_iou_vec })
     }
     pub fn net_size(&self) -> (u32, u32) { self.fixed_net.unwrap_or((self.options.imgsz.max(320), self.options.imgsz.max(320))) }
     pub fn is_static(&self) -> bool { self.fixed_net.is_some() }
@@ -229,8 +233,25 @@ impl YoloOnnxDetector {
     fn class_name(&self, class_id: u32) -> String {
         self.options.class_names.get(&class_id).cloned().unwrap_or_else(|| format!("class_{class_id}"))
     }
-    fn class_override(&self, table: &BTreeMap<String, f32>, class_id: u32, base: f32) -> f32 {
-        table.get(&self.class_name(class_id)).copied().unwrap_or(base)
+    #[inline]
+    fn fast_class_conf(&self, class_id: u32, base: f32) -> f32 {
+        self.class_conf_vec.get(class_id as usize).and_then(|v| *v).unwrap_or(base)
+    }
+    #[inline]
+    fn fast_class_iou(&self, class_id: u32, base: f32) -> f32 {
+        self.class_iou_vec.get(class_id as usize).and_then(|v| *v).unwrap_or(base)
+    }
+    /// Run a single zero-tensor warmup pass to initialize ONNX memory arenas and kernels before live frames arrive.
+    pub fn warmup(&self) -> Result<f64, VisionError> {
+        let (w, h) = self.net_size();
+        let tensor = vec![0f32; 3 * (w as usize) * (h as usize)];
+        let input = ort::value::Tensor::from_array(([1usize, 3, h as usize, w as usize], tensor))
+            .map_err(|err| VisionError::Inference(err.to_string()))?;
+        let started = std::time::Instant::now();
+        let mut session = self.session.lock().map_err(|_| VisionError::Inference("ONNX 会话锁中毒".to_string()))?;
+        let _ = session.run(ort::inputs![self.input_name.as_str() => input])
+            .map_err(|err| VisionError::Inference(err.to_string()))?;
+        Ok(started.elapsed().as_secs_f64() * 1000.0)
     }
     fn prepare(&self, frame: &FrameBuffer) -> (Vec<f32>, LetterboxInfo) {
         match self.fixed_net {
@@ -257,7 +278,7 @@ impl YoloOnnxDetector {
                 let score = value_at(anchor, class_index); if score > best.1 { best = ((class_index - 4) as u32, score); }
             }
             let (best_class, best_score) = best;
-            if !best_score.is_finite() || best_score < min_possible || best_score < self.class_override(&self.options.class_conf, best_class, base_conf) { continue; }
+            if !best_score.is_finite() || best_score < min_possible || best_score < self.fast_class_conf(best_class, base_conf) { continue; }
             if let Some(filter) = &class_filter {
                 if !filter.iter().any(|name| *name == self.class_name(best_class)) { continue; }
             }
@@ -265,7 +286,7 @@ impl YoloOnnxDetector {
                 cx: value_at(anchor, 0), cy: value_at(anchor, 1), w: value_at(anchor, 2), h: value_at(anchor, 3) });
         }
         if candidates.is_empty() { return Ok(Vec::new()); }
-        let kept = class_aware_nms(&candidates, |class_id| self.class_override(&self.options.class_iou, class_id, base_iou));
+        let kept = class_aware_nms(&candidates, |class_id| self.fast_class_iou(class_id, base_iou));
         let (frame_w, frame_h) = (frame.width as i64, frame.height as i64); let inv_scale = 1.0 / f64::from(info.scale.max(1e-6));
         let mut detections: Vec<Detection> = Vec::with_capacity(kept.len()); for candidate in kept { let label = self.class_name(candidate.class_id);
             let (left, top) = (f64::from(candidate.cx) - f64::from(candidate.w) * 0.5, f64::from(candidate.cy) - f64::from(candidate.h) * 0.5);
