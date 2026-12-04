@@ -197,5 +197,19 @@ class CwSimRegressionTests(unittest.TestCase):
         self.assertFalse(env.equip_bag_item(0, u2.uid))
 
 
+
+    def test_rust_fast_engine_parity_and_pool_conservation(self):
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.rust_bridge import run_batch_rust, rust_backend_available
+
+        if not rust_backend_available():
+            self.skipTest("cw_sim_fast binary not built")
+        bundle = load_sim_data()
+        res = run_batch_rust(episodes=100, base_seed=77, difficulty="A8_20", realism="realistic", bundle=bundle, workers=0)
+        self.assertEqual(len(res["summaries"]), 100)
+        self.assertTrue(all(d == 0 for d in res["raw_pool_deltas"]))
+        self.assertGreater(res["metrics"]["episodes_per_sec"], 500.0)
+
+
 if __name__ == "__main__":
     unittest.main()

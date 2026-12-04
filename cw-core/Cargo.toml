@@ -18,6 +18,10 @@ name = "cw_native_svc"
 path = "src/bin/cw_native_svc.rs"
 required-features = ["pipe-service"]
 
+[[bin]]
+name = "cw_sim_fast"
+path = "src/bin/cw_sim_fast.rs"
+
 [features]
 default = ["vision", "pipe-service"]
 vision = ["dep:ort", "dep:image"]

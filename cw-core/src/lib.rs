@@ -10,6 +10,7 @@ pub mod geometry;
 #[cfg(feature = "pipe-service")]
 pub mod pipe_service;
 pub mod protocol;
+pub mod sim;
 #[cfg(feature = "vision")]
 pub mod vision;
 /// Compile-time crate version.

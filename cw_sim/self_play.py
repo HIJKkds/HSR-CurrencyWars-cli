@@ -61,7 +61,20 @@ def run_batch(
     adventure: Optional[str] = None, affixes: Optional[List[str]] = None, realism: str = "ideal",
     realism_overrides: Optional[Dict[str, Any]] = None, workers: int = 1,
     executor: Optional[ProcessPoolExecutor] = None, bundle: Optional[SimDataBundle] = None,
+    backend: str = "auto",
 ) -> Dict[str, Any]:
+    eff_backend = str(os.environ.get("CW_SIM_BACKEND") or backend or "auto").strip().lower()
+    if eff_backend in ("rust", "auto") and (not record_traces) and learned_model is None:
+        from cw_sim.rust_bridge import run_batch_rust, rust_backend_available
+        if rust_backend_available():
+            return run_batch_rust(
+                episodes=episodes, base_seed=base_seed, difficulty=difficulty, dna=dna,
+                use_random_baseline=use_random_baseline, adventure=adventure, affixes=affixes,
+                realism=realism, realism_overrides=realism_overrides,
+                workers=0 if workers <= 1 else workers, bundle=bundle,
+            )
+        if eff_backend == "rust":
+            raise RuntimeError("CW_SIM_BACKEND=rust requested but cw_sim_fast binary is not built")
     n_eps = max(1, int(episodes)); seeds = [int(base_seed) + i for i in range(n_eps)]; t0 = time.perf_counter(); cpu0 = time.process_time()
     n_workers = max(1, min(int(workers or 1), n_eps, os.cpu_count() or 1)); use_pool = (executor is not None and n_eps >= 8) or (n_workers > 1 and n_eps >= 16)
     if use_pool:
