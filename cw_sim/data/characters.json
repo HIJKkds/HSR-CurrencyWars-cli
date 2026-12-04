@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "season": "season_2",
   "count": 61,
   "characters": [
@@ -27,6 +27,25 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 24.48,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02,
+        "cost_tiers": [
+          4,
+          5,
+          7
+        ],
+        "bond_base_score": {
+          "欢愉": 130.0
+        }
+      },
+      "is_advisor": false,
       "recommended_items": [
         "胜利之旗",
         "武器大师",
@@ -38,8 +57,7 @@
       "codex_advanced": [
         "行星钻地弹"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "克拉拉",
@@ -64,6 +82,19 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "幻造巨铠",
@@ -81,8 +112,7 @@
         "守护星徽",
         "小小巨人星徽",
         "黄金大饭店星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "雪衣",
@@ -106,6 +136,18 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "虫洞掘进钻头",
         "火力风暴潮",
@@ -122,8 +164,7 @@
         "星核猎手星徽",
         "星间旅人星徽",
         "梦境交织星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "帕姆王",
@@ -146,6 +187,18 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "火力风暴潮",
         "反卫星狙击枪",
@@ -155,8 +208,7 @@
         "行星钻地弹"
       ],
       "codex_advanced": [],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "不死途",
@@ -181,6 +233,19 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "火力风暴潮",
         "反卫星狙击枪",
@@ -198,8 +263,7 @@
         "开拓银轨星徽",
         "群攻星徽",
         "连击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "卡芙卡",
@@ -224,6 +288,19 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "星航履",
         "火力风暴潮",
@@ -241,8 +318,7 @@
       "codex_emblems": [
         "击破星徽",
         "开拓银轨星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "翡翠",
@@ -267,6 +343,18 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "反卫星狙击枪",
         "杀红眼",
@@ -285,8 +373,7 @@
         "召唤星徽",
         "幻月游戏星徽",
         "欢愉星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "白厄",
@@ -310,6 +397,19 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "热血沸腾拳",
@@ -326,8 +426,7 @@
       ],
       "codex_emblems": [
         "召唤星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "丹恒·饮月",
@@ -351,6 +450,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "动能激发剑",
@@ -364,8 +475,7 @@
         "斩首行动",
         "高周波电锯"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "阿格莱雅",
@@ -388,6 +498,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 50.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "反重力皮靴",
         "反螺旋舞步",
@@ -404,8 +526,7 @@
       "codex_emblems": [
         "仙舟舰队星徽",
         "召唤星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "丹恒·腾荒",
@@ -428,6 +549,19 @@
       "tags": [
         "护盾"
       ],
+      "traits": [
+        "护盾",
+        "生存",
+        "辅助"
+      ],
+      "base_score": 27.5,
+      "damage_profile": {
+        "archetype": "sustain",
+        "is_carry": false,
+        "dps_factor": 0.55,
+        "ehp_factor": 1.18
+      },
+      "is_advisor": false,
       "recommended_items": [
         "光能盾牌",
         "痛觉阻断芯片",
@@ -440,8 +574,7 @@
         "光能盾牌",
         "痛觉阻断芯片"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "希露瓦",
@@ -465,6 +598,19 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "星航履",
         "光速螺旋桨",
@@ -478,8 +624,7 @@
         "反重力皮靴",
         "星航履"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "寒鸦",
@@ -502,6 +647,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 24.48,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "星航履",
         "胜利之旗",
@@ -517,8 +673,7 @@
       ],
       "codex_emblems": [
         "小小巨人星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "砂金·戏浪",
@@ -541,6 +696,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "火力风暴潮",
@@ -553,8 +720,7 @@
         "未唱名面具",
         "火力风暴潮"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "千冶·刃",
@@ -579,6 +745,18 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "武器大师",
         "胜利之旗",
@@ -592,8 +770,7 @@
         "胜利之旗",
         "行星钻地弹"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "姬子·启行",
@@ -617,6 +794,19 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "反螺旋舞步",
@@ -629,8 +819,7 @@
         "冷笑话引擎",
         "反螺旋舞步"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "缇宝",
@@ -648,13 +837,24 @@
       "position": "前后排",
       "row": "both",
       "role_types": [
-        "主c",
         "辅助"
       ],
       "tags": [
         "辅助",
         "输出"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "武器大师",
         "胜利之旗",
@@ -672,8 +872,7 @@
         "守护星徽",
         "梦境交织星徽",
         "连击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "昔涟",
@@ -696,6 +895,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 24.48,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "永动机",
         "武器大师",
@@ -710,8 +920,7 @@
       ],
       "codex_emblems": [
         "奇兽花园星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "藿藿",
@@ -737,6 +946,19 @@
         "治疗",
         "辅助"
       ],
+      "traits": [
+        "治疗",
+        "生存",
+        "辅助"
+      ],
+      "base_score": 18.7,
+      "damage_profile": {
+        "archetype": "sustain",
+        "is_carry": false,
+        "dps_factor": 0.55,
+        "ehp_factor": 1.18
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "痛觉阻断芯片",
@@ -755,8 +977,7 @@
       ],
       "codex_emblems": [
         "开拓银轨星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "风堇",
@@ -782,6 +1003,20 @@
         "治疗",
         "输出"
       ],
+      "traits": [
+        "治疗",
+        "生存",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "痛觉阻断芯片",
@@ -798,8 +1033,7 @@
         "梦境交织星徽",
         "能量星徽",
         "黄金大饭店星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "砂金",
@@ -824,6 +1058,19 @@
         "护盾",
         "输出"
       ],
+      "traits": [
+        "护盾",
+        "生存",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "光能盾牌",
         "很硬的甲",
@@ -845,8 +1092,7 @@
         "千星商会星徽",
         "反击星徽",
         "幻月游戏星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "刃",
@@ -869,6 +1115,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "幻造巨铠",
         "热血沸腾拳",
@@ -888,8 +1146,7 @@
       "codex_emblems": [
         "奇兽花园星徽",
         "黄金大饭店星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "黄泉",
@@ -912,6 +1169,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 34.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "斩首行动",
         "永动机",
@@ -929,8 +1198,7 @@
       "codex_emblems": [
         "召唤星徽",
         "奇兽花园星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "开拓者·欢愉",
@@ -948,20 +1216,24 @@
       ],
       "position": "前后排",
       "row": "both",
-      "role_types": [
-        "辅助"
-      ],
+      "role_types": [],
       "tags": [
         "辅助"
       ],
-      "recommended_items": [
-        "永动机",
-        "闪光手榴弹",
-        "胜利之旗"
+      "traits": [
+        "辅助"
       ],
+      "base_score": 16.2,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
+      "recommended_items": [],
       "codex_advanced": [],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "银狼LV.999",
@@ -985,6 +1257,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 22.5,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "火力风暴潮",
         "高周波电锯",
@@ -997,8 +1281,7 @@
         "未唱名面具",
         "火力风暴潮"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "大丽花",
@@ -1022,6 +1305,19 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 22.5,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "追逐星辰",
         "武器大师",
@@ -1035,8 +1331,7 @@
         "虫洞掘进钻头",
         "追逐星辰"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "爻光",
@@ -1059,6 +1354,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 16.2,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "星航履",
         "永动机",
@@ -1076,8 +1382,7 @@
         "守护星徽",
         "幻月游戏星徽",
         "能量星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "遐蝶",
@@ -1100,6 +1405,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 22.5,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "杀红眼",
         "热血沸腾拳",
@@ -1116,8 +1433,7 @@
       "codex_emblems": [
         "奇兽花园星徽",
         "持续伤害星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "符玄",
@@ -1143,6 +1459,19 @@
         "治疗",
         "辅助"
       ],
+      "traits": [
+        "治疗",
+        "生存",
+        "辅助"
+      ],
+      "base_score": 12.375,
+      "damage_profile": {
+        "archetype": "sustain",
+        "is_carry": false,
+        "dps_factor": 0.55,
+        "ehp_factor": 1.18
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "很硬的甲",
@@ -1158,8 +1487,7 @@
       ],
       "codex_emblems": [
         "星间旅人星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "乱破",
@@ -1182,6 +1510,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 22.5,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "虫洞掘进钻头",
         "天基轨道炮",
@@ -1196,8 +1536,7 @@
         "天基轨道炮",
         "虫洞掘进钻头"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "镜流",
@@ -1220,6 +1559,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 22.5,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "反螺旋舞步",
@@ -1237,8 +1588,7 @@
         "反击星徽",
         "召唤星徽",
         "开拓银轨星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "椒丘",
@@ -1263,6 +1613,19 @@
         "辅助",
         "输出"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 22.5,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "闪光手榴弹",
@@ -1279,8 +1642,7 @@
       ],
       "codex_emblems": [
         "治疗星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "飞霄",
@@ -1303,6 +1665,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 22.5,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "永动机",
         "斩首行动",
@@ -1319,8 +1693,7 @@
       "codex_emblems": [
         "星间旅人星徽",
         "连击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "赛飞儿",
@@ -1343,6 +1716,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 16.2,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "物质分解液",
         "流星飞翼",
@@ -1360,8 +1744,7 @@
         "幻月游戏星徽",
         "梦境交织星徽",
         "治疗星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "罗刹",
@@ -1386,6 +1769,19 @@
         "治疗",
         "辅助"
       ],
+      "traits": [
+        "治疗",
+        "生存",
+        "辅助"
+      ],
+      "base_score": 12.375,
+      "damage_profile": {
+        "archetype": "sustain",
+        "is_carry": false,
+        "dps_factor": 0.55,
+        "ehp_factor": 1.18
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "痛觉阻断芯片",
@@ -1403,8 +1799,7 @@
       ],
       "codex_emblems": [
         "持续伤害星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "知更鸟·晴歌",
@@ -1428,6 +1823,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 10.8,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "永动机",
         "武器大师",
@@ -1441,8 +1847,7 @@
       ],
       "codex_emblems": [
         "奇兽花园星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "白露",
@@ -1466,6 +1871,18 @@
       "tags": [
         "治疗"
       ],
+      "traits": [
+        "治疗",
+        "生存"
+      ],
+      "base_score": 8.25,
+      "damage_profile": {
+        "archetype": "sustain",
+        "is_carry": false,
+        "dps_factor": 0.55,
+        "ehp_factor": 1.18
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "很硬的甲",
@@ -1478,8 +1895,7 @@
         "很硬的甲",
         "生命之环"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "绯英",
@@ -1502,6 +1918,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 15.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "永动机",
         "冷笑话引擎",
@@ -1521,8 +1949,7 @@
         "星核猎手星徽",
         "欢愉星徽",
         "追击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "花火",
@@ -1546,6 +1973,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 10.8,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "信心注入器",
         "武器大师",
@@ -1561,8 +1999,7 @@
       ],
       "codex_emblems": [
         "能量星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "流萤",
@@ -1585,6 +2022,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 15.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "光速螺旋桨",
         "星航履",
@@ -1601,8 +2050,7 @@
       ],
       "codex_emblems": [
         "星间旅人星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "海瑟音",
@@ -1626,6 +2074,19 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 15.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "斩首行动",
         "碎星斩舰刀",
@@ -1645,8 +2106,7 @@
         "反击星徽",
         "梦境交织星徽",
         "连击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "万敌",
@@ -1672,6 +2132,19 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 15.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "幻造巨铠",
         "热血沸腾拳",
@@ -1687,8 +2160,7 @@
       "codex_emblems": [
         "召唤星徽",
         "群攻星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "知更鸟",
@@ -1711,6 +2183,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 10.8,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "信心注入器",
         "武器大师",
@@ -1728,8 +2211,7 @@
       ],
       "codex_emblems": [
         "持续伤害星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "星期日",
@@ -1753,6 +2235,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 10.8,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "武器大师",
         "胜利之旗",
@@ -1771,8 +2264,7 @@
       "codex_emblems": [
         "星核猎手星徽",
         "能量星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "云璃",
@@ -1790,13 +2282,24 @@
       "position": "前后排",
       "row": "both",
       "role_types": [
-        "主c",
         "辅助"
       ],
       "tags": [
         "输出",
         "辅助"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 15.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "永动机",
@@ -1814,8 +2317,7 @@
         "小小巨人星徽",
         "群攻星徽",
         "黄金大饭店星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "娜塔莎",
@@ -1841,6 +2343,20 @@
         "治疗",
         "输出"
       ],
+      "traits": [
+        "治疗",
+        "生存",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 15.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "痛觉阻断芯片",
@@ -1859,8 +2375,7 @@
       ],
       "codex_emblems": [
         "击破星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "大黑塔",
@@ -1883,6 +2398,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 15.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "星航履",
@@ -1897,8 +2424,7 @@
       ],
       "codex_emblems": [
         "奇兽花园星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "三月七·巡猎",
@@ -1915,22 +2441,26 @@
       ],
       "position": "后排",
       "row": "back",
-      "role_types": [
-        "辅助",
-        "输出"
-      ],
+      "role_types": [],
       "tags": [
         "辅助",
         "输出"
       ],
-      "recommended_items": [
-        "电磁弹射器",
-        "流星飞翼",
-        "反卫星狙击枪"
+      "traits": [
+        "辅助",
+        "输出"
       ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
+      "recommended_items": [],
       "codex_advanced": [],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "桂乃芬",
@@ -1955,6 +2485,19 @@
         "辅助",
         "输出"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "星航履",
         "追逐星辰",
@@ -1971,8 +2514,7 @@
         "星间旅人星徽",
         "治疗星徽",
         "追击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "真珠",
@@ -1998,6 +2540,19 @@
         "治疗",
         "辅助"
       ],
+      "traits": [
+        "治疗",
+        "生存",
+        "辅助"
+      ],
+      "base_score": 5.5,
+      "damage_profile": {
+        "archetype": "sustain",
+        "is_carry": false,
+        "dps_factor": 0.55,
+        "ehp_factor": 1.18
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "很硬的甲",
@@ -2012,8 +2567,7 @@
       "codex_emblems": [
         "欢愉星徽",
         "能量星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "火花",
@@ -2037,6 +2591,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "动能激发剑",
@@ -2056,8 +2622,7 @@
         "梦境交织星徽",
         "能量星徽",
         "追击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "灵砂",
@@ -2083,6 +2648,19 @@
         "治疗",
         "辅助"
       ],
+      "traits": [
+        "治疗",
+        "生存",
+        "辅助"
+      ],
+      "base_score": 5.5,
+      "damage_profile": {
+        "archetype": "sustain",
+        "is_carry": false,
+        "dps_factor": 0.55,
+        "ehp_factor": 1.18
+      },
+      "is_advisor": false,
       "recommended_items": [
         "生命之环",
         "掩体生成枪",
@@ -2101,8 +2679,7 @@
         "开拓银轨星徽",
         "持续伤害星徽",
         "星间旅人星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "那刻夏",
@@ -2125,6 +2702,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "反螺旋舞步",
@@ -2140,8 +2729,7 @@
       ],
       "codex_emblems": [
         "仙舟舰队星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "瓦尔特",
@@ -2165,6 +2753,19 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "蓄能帆",
@@ -2185,8 +2786,7 @@
         "星核猎手星徽",
         "连击星徽",
         "追击星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "波提欧",
@@ -2209,6 +2809,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "虫洞掘进钻头",
         "反重力皮靴",
@@ -2221,8 +2833,7 @@
         "反重力皮靴",
         "虫洞掘进钻头"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "托帕&账账",
@@ -2247,6 +2858,19 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "主c",
+        "辅助",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "火力风暴潮",
@@ -2264,8 +2888,7 @@
         "追逐星辰",
         "高周波电锯"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     },
     {
       "name": "刻律德菈",
@@ -2288,6 +2911,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 7.2,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "信心注入器",
         "武器大师",
@@ -2302,8 +2936,7 @@
       ],
       "codex_emblems": [
         "守护星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "景元",
@@ -2326,6 +2959,18 @@
       "tags": [
         "输出"
       ],
+      "traits": [
+        "主c",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "高周波电锯",
         "星航履",
@@ -2345,8 +2990,7 @@
       "codex_emblems": [
         "连击星徽",
         "黄金大饭店星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "忘归人",
@@ -2369,6 +3013,17 @@
       "tags": [
         "辅助"
       ],
+      "traits": [
+        "辅助"
+      ],
+      "base_score": 7.2,
+      "damage_profile": {
+        "archetype": "support",
+        "is_carry": false,
+        "dps_factor": 0.72,
+        "ehp_factor": 1.02
+      },
+      "is_advisor": false,
       "recommended_items": [
         "虫洞掘进钻头",
         "行星钻地弹",
@@ -2385,8 +3040,7 @@
       ],
       "codex_emblems": [
         "仙舟舰队星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "长夜月",
@@ -2411,6 +3065,18 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "追逐星辰",
         "热血沸腾拳",
@@ -2427,8 +3093,7 @@
         "千星商会星徽",
         "群攻星徽",
         "黄金大饭店星徽"
-      ],
-      "is_advisor": false
+      ]
     },
     {
       "name": "黑天鹅",
@@ -2452,6 +3117,18 @@
         "输出",
         "辅助"
       ],
+      "traits": [
+        "辅助",
+        "输出"
+      ],
+      "base_score": 10.0,
+      "damage_profile": {
+        "archetype": "carry",
+        "is_carry": true,
+        "dps_factor": 1.0,
+        "ehp_factor": 0.92
+      },
+      "is_advisor": false,
       "recommended_items": [
         "光速螺旋桨",
         "斩首行动",
@@ -2466,8 +3143,7 @@
         "杀红眼",
         "物质分解液"
       ],
-      "codex_emblems": [],
-      "is_advisor": false
+      "codex_emblems": []
     }
   ],
   "by_cost": {

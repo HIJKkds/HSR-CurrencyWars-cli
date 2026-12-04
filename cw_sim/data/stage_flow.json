@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "season": "S2 入画奇航",
   "mode": "标准博弈 / 超频博弈",
   "stages": [
@@ -9,6 +9,410 @@
       "round_in_plane": 1,
       "node_type": "combat",
       "node_kind": "normal",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [
+        "env_select",
+        "chimera_garden"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "1-2",
+      "plane": 1,
+      "round_in_plane": 2,
+      "node_type": "combat",
+      "node_kind": "normal",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "1-3",
+      "plane": 1,
+      "round_in_plane": 3,
+      "node_type": "supply",
+      "node_kind": "reward",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [
+        "strategy_select"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          1,
+          1
+        ],
+        "crystal": [
+          0,
+          2
+        ],
+        "gold": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "stage_id": "1-4",
+      "plane": 1,
+      "round_in_plane": 4,
+      "node_type": "combat",
+      "node_kind": "normal",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "1-5",
+      "plane": 1,
+      "round_in_plane": 5,
+      "node_type": "encounter",
+      "node_kind": "encounter",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          0,
+          3
+        ],
+        "gold": [
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "stage_id": "1-6",
+      "plane": 1,
+      "round_in_plane": 6,
+      "node_type": "combat",
+      "node_kind": "normal",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "1-7",
+      "plane": 1,
+      "round_in_plane": 7,
+      "node_type": "supply",
+      "node_kind": "reward",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [
+        "tea_break"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          1,
+          1
+        ],
+        "crystal": [
+          0,
+          2
+        ],
+        "gold": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "stage_id": "1-8",
+      "plane": 1,
+      "round_in_plane": 8,
+      "node_type": "combat",
+      "node_kind": "elite",
+      "is_boss": false,
+      "boss_stage": "1-9",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "1-9",
+      "plane": 1,
+      "round_in_plane": 9,
+      "node_type": "boss",
+      "node_kind": "boss",
+      "is_boss": true,
+      "boss_stage": "1-9",
+      "triggers_modal": [
+        "boss_preview"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          1,
+          2
+        ],
+        "crystal": [
+          3,
+          5
+        ],
+        "gold": [
+          6,
+          10
+        ]
+      }
+    },
+    {
+      "stage_id": "2-1",
+      "plane": 2,
+      "round_in_plane": 1,
+      "node_type": "combat",
+      "node_kind": "normal",
+      "is_boss": false,
+      "boss_stage": "2-7",
+      "triggers_modal": [
+        "env_select",
+        "protagonist_halo"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "2-2",
+      "plane": 2,
+      "round_in_plane": 2,
+      "node_type": "combat",
+      "node_kind": "normal",
+      "is_boss": false,
+      "boss_stage": "2-7",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "2-3",
+      "plane": 2,
+      "round_in_plane": 3,
+      "node_type": "supply",
+      "node_kind": "reward",
+      "is_boss": false,
+      "boss_stage": "2-7",
+      "triggers_modal": [
+        "strategy_select"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          1,
+          1
+        ],
+        "crystal": [
+          0,
+          2
+        ],
+        "gold": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "stage_id": "2-4",
+      "plane": 2,
+      "round_in_plane": 4,
+      "node_type": "encounter",
+      "node_kind": "encounter",
+      "is_boss": false,
+      "boss_stage": "2-7",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          0,
+          3
+        ],
+        "gold": [
+          2,
+          4
+        ]
+      }
+    },
+    {
+      "stage_id": "2-5",
+      "plane": 2,
+      "round_in_plane": 5,
+      "node_type": "combat",
+      "node_kind": "elite",
+      "is_boss": false,
+      "boss_stage": "2-7",
+      "triggers_modal": [],
+      "expected_drops": {
+        "equip_piece": [
+          0,
+          1
+        ],
+        "crystal": [
+          1,
+          2
+        ],
+        "gold": [
+          3,
+          5
+        ]
+      }
+    },
+    {
+      "stage_id": "2-6",
+      "plane": 2,
+      "round_in_plane": 6,
+      "node_type": "supply",
+      "node_kind": "reward",
+      "is_boss": false,
+      "boss_stage": "2-7",
+      "triggers_modal": [
+        "tea_break"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          1,
+          1
+        ],
+        "crystal": [
+          0,
+          2
+        ],
+        "gold": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "stage_id": "2-7",
+      "plane": 2,
+      "round_in_plane": 7,
+      "node_type": "boss",
+      "node_kind": "boss",
+      "is_boss": true,
+      "boss_stage": "2-7",
+      "triggers_modal": [
+        "boss_preview"
+      ],
+      "expected_drops": {
+        "equip_piece": [
+          1,
+          2
+        ],
+        "crystal": [
+          3,
+          5
+        ],
+        "gold": [
+          6,
+          10
+        ]
+      }
+    },
+    {
+      "stage_id": "3-1",
+      "plane": 3,
+      "round_in_plane": 1,
+      "node_type": "combat",
+      "node_kind": "normal",
+      "is_boss": false,
+      "boss_stage": "3-7",
       "triggers_modal": [
         "env_select"
       ],
@@ -25,415 +429,7 @@
           3,
           5
         ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-2",
-      "plane": 1,
-      "round_in_plane": 2,
-      "node_type": "combat",
-      "node_kind": "normal",
-      "triggers_modal": [],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-3",
-      "plane": 1,
-      "round_in_plane": 3,
-      "node_type": "supply",
-      "node_kind": "reward",
-      "triggers_modal": [
-        "supply",
-        "strategy_select"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          1,
-          1
-        ],
-        "crystal": [
-          0,
-          2
-        ],
-        "gold": [
-          0,
-          0
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-4",
-      "plane": 1,
-      "round_in_plane": 4,
-      "node_type": "combat",
-      "node_kind": "normal",
-      "triggers_modal": [],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-5",
-      "plane": 1,
-      "round_in_plane": 5,
-      "node_type": "encounter",
-      "node_kind": "encounter",
-      "triggers_modal": [
-        "encounter"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          0,
-          3
-        ],
-        "gold": [
-          2,
-          4
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-6",
-      "plane": 1,
-      "round_in_plane": 6,
-      "node_type": "combat",
-      "node_kind": "normal",
-      "triggers_modal": [],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-7",
-      "plane": 1,
-      "round_in_plane": 7,
-      "node_type": "supply",
-      "node_kind": "reward",
-      "triggers_modal": [
-        "supply",
-        "tea_break"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          1,
-          1
-        ],
-        "crystal": [
-          0,
-          2
-        ],
-        "gold": [
-          0,
-          0
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-8",
-      "plane": 1,
-      "round_in_plane": 8,
-      "node_type": "combat",
-      "node_kind": "elite",
-      "triggers_modal": [],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "1-9",
-      "plane": 1,
-      "round_in_plane": 9,
-      "node_type": "boss",
-      "node_kind": "boss",
-      "triggers_modal": [
-        "boss_preview"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          1,
-          2
-        ],
-        "crystal": [
-          3,
-          5
-        ],
-        "gold": [
-          6,
-          10
-        ]
-      },
-      "is_boss": true,
-      "boss_stage": "1-9"
-    },
-    {
-      "stage_id": "2-1",
-      "plane": 2,
-      "round_in_plane": 1,
-      "node_type": "combat",
-      "node_kind": "normal",
-      "triggers_modal": [
-        "protagonist_halo"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "2-7"
-    },
-    {
-      "stage_id": "2-2",
-      "plane": 2,
-      "round_in_plane": 2,
-      "node_type": "combat",
-      "node_kind": "normal",
-      "triggers_modal": [],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "2-7"
-    },
-    {
-      "stage_id": "2-3",
-      "plane": 2,
-      "round_in_plane": 3,
-      "node_type": "supply",
-      "node_kind": "reward",
-      "triggers_modal": [
-        "supply",
-        "strategy_select"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          1,
-          1
-        ],
-        "crystal": [
-          0,
-          2
-        ],
-        "gold": [
-          0,
-          0
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "2-7"
-    },
-    {
-      "stage_id": "2-4",
-      "plane": 2,
-      "round_in_plane": 4,
-      "node_type": "encounter",
-      "node_kind": "encounter",
-      "triggers_modal": [
-        "encounter"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          0,
-          3
-        ],
-        "gold": [
-          2,
-          4
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "2-7"
-    },
-    {
-      "stage_id": "2-5",
-      "plane": 2,
-      "round_in_plane": 5,
-      "node_type": "combat",
-      "node_kind": "elite",
-      "triggers_modal": [],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "2-7"
-    },
-    {
-      "stage_id": "2-6",
-      "plane": 2,
-      "round_in_plane": 6,
-      "node_type": "supply",
-      "node_kind": "reward",
-      "triggers_modal": [
-        "supply",
-        "tea_break"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          1,
-          1
-        ],
-        "crystal": [
-          0,
-          2
-        ],
-        "gold": [
-          0,
-          0
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "2-7"
-    },
-    {
-      "stage_id": "2-7",
-      "plane": 2,
-      "round_in_plane": 7,
-      "node_type": "boss",
-      "node_kind": "boss",
-      "triggers_modal": [
-        "boss_preview"
-      ],
-      "expected_drops": {
-        "equip_piece": [
-          1,
-          2
-        ],
-        "crystal": [
-          3,
-          5
-        ],
-        "gold": [
-          6,
-          10
-        ]
-      },
-      "is_boss": true,
-      "boss_stage": "2-7"
-    },
-    {
-      "stage_id": "3-1",
-      "plane": 3,
-      "round_in_plane": 1,
-      "node_type": "combat",
-      "node_kind": "normal",
-      "triggers_modal": [],
-      "expected_drops": {
-        "equip_piece": [
-          0,
-          1
-        ],
-        "crystal": [
-          1,
-          2
-        ],
-        "gold": [
-          3,
-          5
-        ]
-      },
-      "is_boss": false,
-      "boss_stage": "3-7"
+      }
     },
     {
       "stage_id": "3-2",
@@ -441,6 +437,8 @@
       "round_in_plane": 2,
       "node_type": "combat",
       "node_kind": "elite",
+      "is_boss": false,
+      "boss_stage": "3-7",
       "triggers_modal": [],
       "expected_drops": {
         "equip_piece": [
@@ -455,9 +453,7 @@
           3,
           5
         ]
-      },
-      "is_boss": false,
-      "boss_stage": "3-7"
+      }
     },
     {
       "stage_id": "3-3",
@@ -465,9 +461,9 @@
       "round_in_plane": 3,
       "node_type": "encounter",
       "node_kind": "encounter",
-      "triggers_modal": [
-        "encounter"
-      ],
+      "is_boss": false,
+      "boss_stage": "3-7",
+      "triggers_modal": [],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -481,9 +477,7 @@
           2,
           4
         ]
-      },
-      "is_boss": false,
-      "boss_stage": "3-7"
+      }
     },
     {
       "stage_id": "3-4",
@@ -491,8 +485,9 @@
       "round_in_plane": 4,
       "node_type": "supply",
       "node_kind": "reward",
+      "is_boss": false,
+      "boss_stage": "3-7",
       "triggers_modal": [
-        "supply",
         "strategy_select"
       ],
       "expected_drops": {
@@ -508,9 +503,7 @@
           0,
           0
         ]
-      },
-      "is_boss": false,
-      "boss_stage": "3-7"
+      }
     },
     {
       "stage_id": "3-5",
@@ -518,6 +511,8 @@
       "round_in_plane": 5,
       "node_type": "combat",
       "node_kind": "elite",
+      "is_boss": false,
+      "boss_stage": "3-7",
       "triggers_modal": [],
       "expected_drops": {
         "equip_piece": [
@@ -532,9 +527,7 @@
           3,
           5
         ]
-      },
-      "is_boss": false,
-      "boss_stage": "3-7"
+      }
     },
     {
       "stage_id": "3-6",
@@ -542,8 +535,9 @@
       "round_in_plane": 6,
       "node_type": "supply",
       "node_kind": "reward",
+      "is_boss": false,
+      "boss_stage": "3-7",
       "triggers_modal": [
-        "supply",
         "tea_break",
         "protagonist_halo"
       ],
@@ -560,9 +554,7 @@
           0,
           0
         ]
-      },
-      "is_boss": false,
-      "boss_stage": "3-7"
+      }
     },
     {
       "stage_id": "3-7",
@@ -570,6 +562,8 @@
       "round_in_plane": 7,
       "node_type": "boss",
       "node_kind": "boss",
+      "is_boss": true,
+      "boss_stage": "3-7",
       "triggers_modal": [
         "boss_preview"
       ],
@@ -586,9 +580,7 @@
           6,
           10
         ]
-      },
-      "is_boss": true,
-      "boss_stage": "3-7"
+      }
     }
   ],
   "planes": [

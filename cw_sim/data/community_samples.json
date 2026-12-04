@@ -1,260 +1,257 @@
 {
- "schema_version": "1.0",
- "batch": "20261201_a8_sss",
- "description": "社区实局高段位（A8 财富造物主 18~20，SSS 满血 100 HP）通关阵容结构化样本，用于仿真器战力校准与后期高费拼图基准对标。",
- "samples": [
-  {
-   "id": "20261121_a8_18_sss_feifeihu",
-   "image": "20261121_a8_18_sss_feifeihu.jpg",
-   "date": "2026-11-21",
-   "mode": "标准博弈",
-   "difficulty_tier": "A8_18",
-   "rank_label": "A8 财富造物主18 -> 财富造物主20",
-   "rank_grade": "SSS",
-   "final_hp": 100,
-   "adventure": "绯绯狐",
-   "affixes": [
-    "第二位面强化",
-    "忽快忽慢",
-    "小队生命刺客",
-    "笑面可惩"
-   ],
-   "bond_tier_counts": [
-    4,
-    4,
-    2,
-    2,
-    2,
-    2,
-    2
-   ],
-   "halo_targets": [
-    "瓦尔特"
-   ],
-   "lineup": [
+  "schema_version": "2.0",
+  "season": "season_2",
+  "batches": [
+    "20261201_a8_sss"
+  ],
+  "count": 3,
+  "samples": [
     {
-     "role_name": "阮•梅",
-     "star": 2,
-     "item_count": 3
+      "id": "20261121_a8_18_sss_feifeihu",
+      "date": "2026-11-21",
+      "mode": "标准博弈",
+      "difficulty_tier": "A8_18",
+      "rank_label": "A8 财富造物主18 -> 财富造物主20",
+      "rank_grade": "SSS",
+      "final_hp": 100,
+      "adventure": "绯绯狐",
+      "affixes": [
+        "第二位面强化",
+        "忽快忽慢",
+        "小队生命刺客",
+        "笑面可惩"
+      ],
+      "bond_tier_counts": [
+        4,
+        4,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "halo_targets": [
+        "瓦尔特"
+      ],
+      "lineup": [
+        {
+          "role_name": "阮•梅",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "昔涟",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "瓦尔特",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "知更鸟",
+          "star": 2,
+          "item_count": 2
+        },
+        {
+          "role_name": "风堇",
+          "star": 2,
+          "item_count": 1
+        },
+        {
+          "role_name": "长夜月",
+          "star": 2,
+          "item_count": 1
+        },
+        {
+          "role_name": "刃",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "寒鸦",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "花火",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "星期日",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "大丽花",
+          "star": 1,
+          "item_count": 0
+        }
+      ]
     },
     {
-     "role_name": "昔涟",
-     "star": 2,
-     "item_count": 3
+      "id": "20261124_a8_20_sss_paopaolang",
+      "date": "2026-11-24",
+      "mode": "标准博弈",
+      "difficulty_tier": "A8_20",
+      "rank_label": "A8 财富造物主20",
+      "rank_grade": "SSS",
+      "final_hp": 100,
+      "adventure": "泡泡狼",
+      "affixes": [
+        "侵蚀·随从强化",
+        "坠入陷阱",
+        "重复熄火",
+        "首领强化"
+      ],
+      "bond_tier_counts": [
+        3,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "halo_targets": [
+        "昔涟",
+        "瓦尔特"
+      ],
+      "lineup": [
+        {
+          "role_name": "瓦尔特",
+          "star": 3,
+          "item_count": 3
+        },
+        {
+          "role_name": "阮•梅",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "昔涟",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "风堇",
+          "star": 2,
+          "item_count": 2
+        },
+        {
+          "role_name": "星期日",
+          "star": 2,
+          "item_count": 1
+        },
+        {
+          "role_name": "寒鸦",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "缇宝",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "花火",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "刃",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "大丽花",
+          "star": 1,
+          "item_count": 0
+        }
+      ]
     },
     {
-     "role_name": "瓦尔特",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "知更鸟",
-     "star": 2,
-     "item_count": 2
-    },
-    {
-     "role_name": "风堇",
-     "star": 2,
-     "item_count": 1
-    },
-    {
-     "role_name": "长夜月",
-     "star": 2,
-     "item_count": 1
-    },
-    {
-     "role_name": "刃",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "寒鸦",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "花火",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "星期日",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "大丽花",
-     "star": 1,
-     "item_count": 0,
-     "trial": true
+      "id": "20261130_a8_20_sss_zhoutiange",
+      "date": "2026-11-30",
+      "mode": "标准博弈",
+      "difficulty_tier": "A8_20",
+      "rank_label": "A8 财富造物主20",
+      "rank_grade": "SSS",
+      "final_hp": 100,
+      "adventure": "周天鸽",
+      "affixes": [
+        "第一位面强化",
+        "沉重脚步",
+        "净化身心",
+        "融资危机"
+      ],
+      "bond_tier_counts": [
+        4,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "halo_targets": [
+        "瓦尔特",
+        "三月七"
+      ],
+      "lineup": [
+        {
+          "role_name": "三月七",
+          "star": 3,
+          "item_count": 0
+        },
+        {
+          "role_name": "昔涟",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "风堇",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "藿藿",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "遐蝶",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "知更鸟",
+          "star": 2,
+          "item_count": 3
+        },
+        {
+          "role_name": "刃",
+          "star": 2,
+          "item_count": 1
+        },
+        {
+          "role_name": "缇宝",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "开拓者",
+          "star": 2,
+          "item_count": 0
+        },
+        {
+          "role_name": "长夜月",
+          "star": 2,
+          "item_count": 0
+        }
+      ]
     }
-   ]
-  },
-  {
-   "id": "20261124_a8_20_sss_paopaolang",
-   "image": "20261124_a8_20_sss_paopaolang.jpg",
-   "date": "2026-11-24",
-   "mode": "标准博弈",
-   "difficulty_tier": "A8_20",
-   "rank_label": "A8 财富造物主20",
-   "rank_grade": "SSS",
-   "final_hp": 100,
-   "adventure": "泡泡狼",
-   "affixes": [
-    "侵蚀·随从强化",
-    "坠入陷阱",
-    "重复熄火",
-    "首领强化"
-   ],
-   "bond_tier_counts": [
-    3,
-    2,
-    2,
-    2,
-    2,
-    2,
-    2
-   ],
-   "halo_targets": [
-    "昔涟",
-    "瓦尔特"
-   ],
-   "lineup": [
-    {
-     "role_name": "瓦尔特",
-     "star": 3,
-     "item_count": 3
-    },
-    {
-     "role_name": "阮•梅",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "昔涟",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "风堇",
-     "star": 2,
-     "item_count": 2
-    },
-    {
-     "role_name": "星期日",
-     "star": 2,
-     "item_count": 1
-    },
-    {
-     "role_name": "寒鸦",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "缇宝",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "花火",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "刃",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "大丽花",
-     "star": 1,
-     "item_count": 0,
-     "trial": true
-    }
-   ]
-  },
-  {
-   "id": "20261130_a8_20_sss_zhoutiange",
-   "image": "20261130_a8_20_sss_zhoutiange.jpg",
-   "date": "2026-11-30",
-   "mode": "标准博弈",
-   "difficulty_tier": "A8_20",
-   "rank_label": "A8 财富造物主20",
-   "rank_grade": "SSS",
-   "final_hp": 100,
-   "adventure": "周天鸽",
-   "affixes": [
-    "第一位面强化",
-    "沉重脚步",
-    "净化身心",
-    "融资危机"
-   ],
-   "bond_tier_counts": [
-    4,
-    2,
-    2,
-    2,
-    2,
-    2,
-    2
-   ],
-   "halo_targets": [
-    "瓦尔特",
-    "三月七"
-   ],
-   "lineup": [
-    {
-     "role_name": "三月七",
-     "star": 3,
-     "item_count": 0
-    },
-    {
-     "role_name": "昔涟",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "风堇",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "藿藿",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "遐蝶",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "知更鸟",
-     "star": 2,
-     "item_count": 3
-    },
-    {
-     "role_name": "刃",
-     "star": 2,
-     "item_count": 1
-    },
-    {
-     "role_name": "缇宝",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "开拓者",
-     "star": 2,
-     "item_count": 0
-    },
-    {
-     "role_name": "长夜月",
-     "star": 2,
-     "item_count": 0
-    }
-   ]
-  }
- ],
- "source_path": "A:\\StarRailAutoChess\\autochess\\data\\community_lineup_samples\\20261201_a8_sss\\samples.json"
+  ]
 }

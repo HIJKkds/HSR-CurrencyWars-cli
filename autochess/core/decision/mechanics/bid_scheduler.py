@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""
-core/decision/mechanics/bid_scheduler.py - Generic action bidding scheduler and
-anti-loop click/drag cooldown tracker.
-
-Zero stage, role, item, or bond hardcoding.
-"""
+"""Generic action bidding scheduler and anti-loop click/drag cooldown tracker."""
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
 from typing import AbstractSet, Any, Callable, Dict, List, Optional, Tuple
+
+from core.decision._duck import _int
+
+_TARGET_KEYS = ("target_key", "role_name", "item_name", "target_name", "slot_id")
+_DragKey = Tuple[str, str, Tuple[int, int], Tuple[int, int]]
 
 
 @dataclass
@@ -37,7 +37,6 @@ class ActionBidScheduler:
     def __init__(self) -> None:
         self._tiers: List[Tuple[float, int, str, Callable[[Any], Optional[ActionBid]], bool]] = []
         self._seq: int = 0
-        # 最近一次 evaluate 中因动作熔断而被跳过的 action_type 列表（供调用方打 INFO 日志）
         self.last_suppressed_skips: List[str] = []
 
     def register_tier(
@@ -58,11 +57,11 @@ class ActionBidScheduler:
 
     @staticmethod
     def _bid_target_key(bid: ActionBid) -> str:
-        """提取竞价载荷中的目标键，用于可选的按目标槽位熔断。"""
+        """目标键（target_key/role_name/item_name/target_name/slot_id 首个非空值）。"""
         payload = bid.payload or {}
         if not isinstance(payload, dict):
             return ""
-        for key in ("target_key", "role_name", "item_name", "target_name", "slot_id"):
+        for key in _TARGET_KEYS:
             val = payload.get(key)
             if val is not None and str(val).strip():
                 return str(val).strip()
@@ -70,7 +69,7 @@ class ActionBidScheduler:
 
     @classmethod
     def _is_bid_suppressed(cls, bid: ActionBid, suppressed: AbstractSet[str]) -> bool:
-        """动作级熔断判定：支持按 action_type 与可选的 action_type:目标键 复合键。"""
+        """动作级熔断：action_type 或 action_type:目标键 复合键命中即屏蔽。"""
         if not suppressed:
             return False
         action = str(bid.action_type or "").strip()
@@ -88,11 +87,8 @@ class ActionBidScheduler:
         disabled_actions: Optional[AbstractSet[str]] = None,
         suppressed_actions: Optional[AbstractSet[str]] = None,
     ) -> Optional[ActionBid]:
-        """向后兼容别名：等价于 evaluate(...)，便于调用方使用 select 语义。"""
         return self.evaluate(
-            context,
-            disabled_actions=disabled_actions,
-            suppressed_actions=suppressed_actions,
+            context, disabled_actions=disabled_actions, suppressed_actions=suppressed_actions
         )
 
     def evaluate(
@@ -106,13 +102,12 @@ class ActionBidScheduler:
         suppressed = suppressed_actions or frozenset()
         self.last_suppressed_skips = []
         best_bid: Optional[ActionBid] = None
-        for _tier, _seq, name, evaluator, enabled in self._tiers:
+        for tier, _seq, name, evaluator, enabled in self._tiers:
             if not enabled or name in disabled:
                 continue
             bid = evaluator(context)
             if bid is None or bid.action_type in disabled:
                 continue
-            # 动作熔断：跳过卡死动作，继续评估下一低优先级 Tier，顺延执行首个合法动作
             if self._is_bid_suppressed(bid, suppressed):
                 self.last_suppressed_skips.append(str(bid.action_type))
                 continue
@@ -121,9 +116,8 @@ class ActionBidScheduler:
                 best_bid.priority_tiebreaker,
             ):
                 best_bid = bid
-                # Since tiers are sorted ascending, an exact-tier match without cross-tier
-                # tiebreaker override can short-circuit immediately when equal to registered tier.
-                if abs(best_bid.tier - _tier) < 1e-9:
+                # Tiers are sorted ascending: an exact registered-tier hit cannot be beaten.
+                if abs(best_bid.tier - tier) < 1e-9:
                     return best_bid
         return best_bid
 
@@ -136,9 +130,7 @@ class ActionBidScheduler:
         default_bid: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         bid = self.evaluate(
-            context,
-            disabled_actions=disabled_actions,
-            suppressed_actions=suppressed_actions,
+            context, disabled_actions=disabled_actions, suppressed_actions=suppressed_actions
         )
         if bid is not None:
             return bid.to_dict()
@@ -150,11 +142,11 @@ class ActionCooldownTracker:
 
     def __init__(self) -> None:
         self.clicked_cells: Dict[Tuple[int, int], float] = {}
-        self.unknown_clicked_cells: set[Tuple[int, int]] = set()
+        self.unknown_clicked_cells: set = set()
         self.click_key_counts: Dict[Tuple[int, int], int] = {}
         self.click_key_ts: Dict[Tuple[int, int], float] = {}
-        self.drag_attempt_counts: Dict[Tuple[str, str, Tuple[int, int], Tuple[int, int]], int] = {}
-        self.drag_attempt_ts: Dict[Tuple[str, str, Tuple[int, int], Tuple[int, int]], float] = {}
+        self.drag_attempt_counts: Dict[_DragKey, int] = {}
+        self.drag_attempt_ts: Dict[_DragKey, float] = {}
         self.click_round: int = -1
 
     @staticmethod
@@ -165,41 +157,79 @@ class ActionCooldownTracker:
             return (0, 0)
 
     def reset_for_round(self, round_num: Any) -> None:
-        try:
-            r = int(round_num)
-        except (TypeError, ValueError):
-            r = -1
-        if r != self.click_round:
-            self.click_round = r
-            self.clicked_cells.clear()
-            self.unknown_clicked_cells.clear()
-            self.click_key_counts.clear()
-            self.click_key_ts.clear()
-            self.drag_attempt_counts.clear()
-            self.drag_attempt_ts.clear()
+        r = _int(round_num, -1)
+        if r == self.click_round:
+            return
+        self.click_round = r
+        for ledger in (
+            self.clicked_cells,
+            self.unknown_clicked_cells,
+            self.click_key_counts,
+            self.click_key_ts,
+            self.drag_attempt_counts,
+            self.drag_attempt_ts,
+        ):
+            ledger.clear()
+
+    def _click_ledger_state(
+        self,
+        center: Tuple[int, int],
+        whitelist: bool,
+        cooldown_s: float,
+        max_clicks: int = 10,
+    ) -> Tuple[Tuple[int, int], Tuple[int, int], bool]:
+        """点击账本唯一真源（只读）：返回 (cell_40, cell_20, blocked)。"""
+        key = self.cell_grid(center)
+        key20 = (int(center[0]) // 20, int(center[1]) // 20)
+        now = time.time()
+        if whitelist:
+            last = self.clicked_cells.get(key, 0.0)
+            return key, key20, bool(last > 0.0 and (now - last) < cooldown_s)
+        if key in self.unknown_clicked_cells:
+            return key, key20, True
+        cnt = self.click_key_counts.get(key20, 0)
+        if cnt <= 0 or cnt > max_clicks:
+            last = self.clicked_cells.get(key, 0.0)
+            return key, key20, bool(last > 0.0 and (now - last) < cooldown_s)
+        return key, key20, bool((now - self.click_key_ts.get(key20, 0.0)) < cooldown_s)
 
     def click_allowed(
         self,
         center: Tuple[int, int],
         whitelist: bool,
         cooldown_s: float = 1.0,
+        *,
+        probe: bool = False,
+        max_clicks: int = 10,
     ) -> bool:
-        key = self.cell_grid(center)
-        key20 = (int(center[0]) // 20, int(center[1]) // 20)
-        if whitelist:
-            now = time.time()
-            last = self.clicked_cells.get(key, 0.0)
-            if now - last < cooldown_s:
-                return False
-            self.clicked_cells[key] = now
-            self.click_key_counts[key20] = self.click_key_counts.get(key20, 0) + 1
-            self.click_key_ts[key20] = now
-            return True
-        if key in self.unknown_clicked_cells:
+        """probe=True 严格只读（不写计数器/时间戳），仅 commit_click 消耗点击预算。"""
+        _key, _key20, blocked = self._click_ledger_state(center, whitelist, cooldown_s, max_clicks)
+        if blocked:
             return False
-        self.unknown_clicked_cells.add(key)
+        if probe:
+            return True
+        return self.commit_click(
+            center, whitelist=whitelist, cooldown_s=cooldown_s, max_clicks=max_clicks
+        )
+
+    def commit_click(
+        self,
+        center: Tuple[int, int],
+        whitelist: bool = True,
+        cooldown_s: float = 1.0,
+        *,
+        max_clicks: int = 10,
+    ) -> bool:
+        key, key20, blocked = self._click_ledger_state(center, whitelist, cooldown_s, max_clicks)
+        if blocked:
+            return False
+        now = time.time()
+        if whitelist:
+            self.clicked_cells[key] = now
+        else:
+            self.unknown_clicked_cells.add(key)
         self.click_key_counts[key20] = self.click_key_counts.get(key20, 0) + 1
-        self.click_key_ts[key20] = time.time()
+        self.click_key_ts[key20] = now
         return True
 
     def is_click_on_cooldown(
@@ -209,13 +239,21 @@ class ActionCooldownTracker:
         cooldown_s: float = 1.0,
         max_clicks: int = 10,
     ) -> bool:
-        key = (int(pos[0]) // 20, int(pos[1]) // 20)
-        cnt = self.click_key_counts.get(key, 0)
-        if cnt <= 0 or cnt > max_clicks:
-            key_grid = self.cell_grid(pos)
-            last = self.clicked_cells.get(key_grid, 0.0)
-            return (time.time() - last) < cooldown_s if last > 0 else False
-        return (time.time() - self.click_key_ts.get(key, 0.0)) < cooldown_s
+        return self._click_ledger_state(pos, whitelist, cooldown_s, max_clicks)[2]
+
+    def drag_key(
+        self,
+        action_tag: str,
+        resolved_role_name: str,
+        from_pos: Tuple[int, int],
+        to_pos: Tuple[int, int],
+    ) -> Tuple[str, str, Tuple[int, int], Tuple[int, int]]:
+        return (
+            str(action_tag or ""),
+            str(resolved_role_name or ""),
+            self.cell_grid(from_pos),
+            self.cell_grid(to_pos),
+        )
 
     def drag_allowed(
         self,
@@ -225,18 +263,45 @@ class ActionCooldownTracker:
         to_pos: Tuple[int, int],
         max_attempts: int = 2,
         cooldown_s: float = 8.0,
+        *,
+        probe: bool = False,
     ) -> bool:
-        key = (action_tag, resolved_role_name, self.cell_grid(from_pos), self.cell_grid(to_pos))
+        key = self.drag_key(action_tag, resolved_role_name, from_pos, to_pos)
         now = time.time()
-        last_ts = self.drag_attempt_ts.get(key, 0.0)
-        cnt = self.drag_attempt_counts.get(key, 0)
-        if cnt >= max_attempts:
-            if (now - last_ts) >= cooldown_s:
-                self.drag_attempt_counts[key] = 1
-                self.drag_attempt_ts[key] = now
-                return True
+        if (
+            self.drag_attempt_counts.get(key, 0) >= max_attempts
+            and (now - self.drag_attempt_ts.get(key, 0.0)) < cooldown_s
+        ):
             return False
-        self.drag_attempt_counts[key] = cnt + 1
+        if probe:
+            return True
+        return self.commit_drag(
+            action_tag,
+            resolved_role_name,
+            from_pos,
+            to_pos,
+            max_attempts=max_attempts,
+            cooldown_s=cooldown_s,
+        )
+
+    def commit_drag(
+        self,
+        action_tag: str,
+        resolved_role_name: str,
+        from_pos: Tuple[int, int],
+        to_pos: Tuple[int, int],
+        max_attempts: int = 2,
+        cooldown_s: float = 8.0,
+    ) -> bool:
+        key = self.drag_key(action_tag, resolved_role_name, from_pos, to_pos)
+        now = time.time()
+        cnt = self.drag_attempt_counts.get(key, 0)
+        if cnt < max_attempts:
+            self.drag_attempt_counts[key] = cnt + 1
+        elif (now - self.drag_attempt_ts.get(key, 0.0)) >= cooldown_s:
+            self.drag_attempt_counts[key] = 1
+        else:
+            return False
         self.drag_attempt_ts[key] = now
         return True
 

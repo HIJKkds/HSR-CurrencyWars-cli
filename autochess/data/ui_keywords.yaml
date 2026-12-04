@@ -10,6 +10,7 @@ schema_version: "1.0"
 
 lobby:
   start_game_keywords:
+    - "开始货币战争"
     - "开始博弈"
     - "进入货币战争"
     - "标准博弈"
@@ -69,6 +70,7 @@ encounter:
 settlement:
   advance_keywords:
     - "下一页"
+    - "下一步"
     - "下页"
     - "继续"
     - "离开"
@@ -78,6 +80,7 @@ settlement:
   confirm_keywords:
     - "确认"
     - "确定"
+    - "前往结算"
   telemetry_keywords:
     - "胜利"
     - "战败"
@@ -86,6 +89,7 @@ settlement:
   full_match_end_keywords:
     - "结束对局"
     - "返回大厅"
+    - "返回货币战争"
     - "重新开始"
     - "退出"
   defeat_keywords:

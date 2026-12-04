@@ -1,7 +1,28 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "season": "season_2_入画奇航_v4.7",
-  "purpose": "货币战争 S2 高难（A8_20）结构化机制知识库与精选实战主 C 档案卡，供多模态 LLM 监考、读图识词缀、下发战略指导与跨局黑箱概率归纳使用。",
+  "purpose": "货币战争 S2 高难（A8_20）结构化机制知识库与实战主 C 档案卡，供 LLM 教练做文本优先决策（先读 milestones[].summary 与 strategic_logs，仅在 needs_image_review=true 时按需读图），并用于下发战略指导与跨局黑箱概率归纳。全部角色名 / 羁绊名 / 装备名 100% 来自 data/ 下 SSOT 文件。",
+  "reading_policy": {
+    "policy_id": "text_first",
+    "summary": "文本优先：上游已把 boss_preview 的 3 位首领 / 奇遇伙伴 / 敌方词缀、弹窗卡面正文、对局态势（stage / round_num / hp / gold / pop）、场上前后排与备战席、商店卡名、背包成装全部结构化成 JSON 文本写进 milestones[].summary。95% 场景直接读这些文本即可决策，不需要打开任何截图。",
+    "needs_image_review_when": [
+      "boss_preview 未能从文本中识别出 bosses 或 affixes；",
+      "env_select / strategy_select / protagonist_select 弹窗的 modal_cards 文本为空或缺失；",
+      "state_id 被归类为 unknown。",
+      "除上述三种异常之外，needs_image_review 恒为 false。"
+    ]
+  },
+  "ssot_sources": [
+    "data/characters.json",
+    "data/bonds.json",
+    "data/equipment.json",
+    "data/equipment_synthesis_tree.json",
+    "data/role_classifications.json",
+    "data/user_special_rule_notes.json",
+    "data/protagonist_halo_weights.json",
+    "data/boss_counters.json",
+    "data/season_rules.yaml"
+  ],
   "mechanics": {
     "stage_flow": {
       "plane_1": "1-1 ~ 1-9（开局定调与保血过渡期：优先凑三职责、吃 10~30 息、允许用 1~2 费打工主 C 暂穿输出装过渡）",
@@ -9,15 +30,21 @@
       "plane_3": "3-1 ~ 3-7（高难检验期：核心主 C 需达 3★低费 或 2★高费且满 2~3 件适配输出成装，否则 3-4~3-7 首领倒计时清场必超时暴毙）"
     },
     "economy_rules": {
-      "interest_tiers": [10, 20, 30, 40, 50],
+      "interest_tiers": [
+        10,
+        20,
+        30,
+        40,
+        50
+      ],
       "buy_exp_cost": 4,
       "refresh_cost": 2,
       "bench_capacity": 9,
       "immediate_merge_on_full_bench": true,
       "bench_equipped_item_rule": "备战席角色身上的装备不是闲置背包装备，必须卖掉该角色或使用拆装扳手才能取回重新分配。",
       "tempo_modes": {
-        "reroll_low": "1~2 费核心主 C（如那刻夏、瓦尔特、大黑塔）在 5~6 级卡 30~50 息慢 D 追 3★，3★ 后再拉人口补高费拐与生存位。",
-        "fast_8": "4~5 费核心主 C（如姬子·启行、白厄、丹恒·饮月、黄泉、阿格莱雅、不死途）前期用强势打工卡保血吃满 50 息，速拉 7~8 级再搜核心并转移输出装。",
+        "reroll_low": "1~2 费核心主 C（如那刻夏、瓦尔特、大黑塔、景元、流萤、乱破系低费核）在 5~6 级卡 30~50 息慢 D 追 3★，3★ 后再拉人口补高费拐与生存位。",
+        "fast_8": "4~5 费核心主 C（如姬子·启行、白厄、丹恒·饮月、黄泉、阿格莱雅、不死途、克拉拉、翡翠）前期用强势打工卡保血吃满 50 息，速拉 7~8 级再搜核心并转移输出装。",
         "stabilize": "血量跌破 40~45 时停止贪息，果断提人口/小 D 搜 2★ 前排与 2★ 主 C 及生存位止血。"
       }
     },
@@ -25,81 +52,599 @@
       "front_max_slots": 4,
       "row_rules": "严格遵守角色 FRONT_ONLY / BACK_ONLY / DUAL_ROLE 站位；放错排会大幅掉战力或无法触发装备/技能。",
       "triad_requirement": "高难阵容必须完整覆盖【唯一核心主 C + 适配增伤辅助 + 1 名可靠生存位】；双奶/三奶无脑叠堆（如藿藿+风堇+白露同时上场）会严重挤压输出人口导致超时。",
-      "single_pure_carry_iron_law": "同一阵容中后期绝不允许存在第二个无关纯主 C（如大黑塔队混入波提欧/流萤，即使碰巧同属星间旅人等阵营标签也不算机制适配）。前期过渡纯主 C 必须在位面 2 尽早换下并变现。"
+      "single_pure_carry_iron_law": "同一阵容中后期绝不允许存在第二个无关纯主 C（如大黑塔队混入波提欧/流萤，即使碰巧同属星间旅人等阵营标签也不算机制适配）。前期过渡纯主 C 必须在位面 2 尽早换下并变现。",
+      "twin_unit_population_rule": "双生同体角色组（丹恒·饮月 + 丹恒·腾荒）同场只计 1 人口，详见 danheng_twin_dragon_rules。",
+      "support_only_roles_note": "雪衣 / 缇宝 / 云璃 的实战定位是辅助 / 通辅 / 羁绊挂件（role_classifications 与 season_rules.yaml bond_main_carries 均已确认为辅助，不在 carry_dossiers 内）：它们可以补羁绊、补受击触发、补功能，但绝不占用唯一主 C 的输出位与 3 件输出装。"
     },
     "equipment_three_bucket_law": {
+      "law_summary": "全部 36 件进阶装备必须被归入且仅归入一个分桶：输出桶（灌给唯一核心主 C）、防御/辅助桶（分流给前排/生存/辅助）、星徽桶（只激活羁绊不占输出）。任何分桶错位都会导致主 C 输出断档。",
       "bucket_1_offensive_carry": {
         "rule": "所有输出成装与输出散件 100% 第一优先级集中灌给【唯一核心主 C】，直到主 C 满 3 件适配输出成装。",
-        "front_only_items": ["高周波电锯", "碎星斩舰刀"],
-        "back_only_items": ["反卫星狙击枪", "天基轨道炮", "电磁弹射器"],
+        "front_only_items": [
+          "高周波电锯",
+          "碎星斩舰刀"
+        ],
+        "back_only_items": [
+          "反卫星狙击枪",
+          "天基轨道炮",
+          "电磁弹射器"
+        ],
         "general_offensive_items": [
-          "火力风暴潮", "斩首行动", "杀红眼", "反螺旋舞步", "冷笑话引擎",
-          "光速螺旋桨", "战场进化手册", "星航履", "反重力皮靴", "永动机",
-          "蓄能帆", "动能激发剑", "物质分解液"
+          "火力风暴潮",
+          "斩首行动",
+          "杀红眼",
+          "反螺旋舞步",
+          "冷笑话引擎",
+          "光速螺旋桨",
+          "战场进化手册",
+          "星航履",
+          "反重力皮靴",
+          "永动机",
+          "蓄能帆",
+          "动能激发剑",
+          "物质分解液"
+        ],
+        "vulnerability_amplifier_items": [
+          "行星钻地弹",
+          "追逐星辰"
         ],
         "conditional_offensive_items": {
           "虫洞掘进钻头": "击破主 C（波提欧/流萤/乱破）核心装",
           "热血沸腾拳": "高血量/烧血主 C（遐蝶/万敌/刃）优先",
-          "未唱名面具": "记忆/欢愉体系主 C（银狼LV.999/砂金·戏浪）优先",
+          "未唱名面具": "记忆/欢愉体系主 C（银狼LV.999/砂金·戏浪/遐蝶）优先",
           "幻造巨铠": "仅限受击/烧血机制角色（万敌/遐蝶/刃/克拉拉/云璃）或前排坦克，常规主 C 穿属错装！"
+        },
+        "notes": {
+          "vulnerability_amplifier_items": "行星钻地弹 / 追逐星辰 效果完全相同：装备者施放攻击后使目标陷入【脆弱】（受到伤害 +35%，2 回合）。给主 C 自身或高频攻击的副手都成立；若主 C 已满 3 件纯输出装，优先给高频挂伤的副手/辅助放大全队伤害。",
+          "general_offensive_items": "通用输出成装：不挑站位、不挑体系，任意输出主 C 都能吃满，是转移输出装时的安全牌。"
         }
       },
       "bucket_2_defensive_and_support": {
         "rule": "严禁穿给核心主 C 占用输出格！必须分流给前排坦克、生存位或辅助位；若主 C 误穿（如大黑塔穿信心注入器），优先使用拆装扳手拆下并转给辅助。",
         "items": [
-          "信心注入器", "光能盾牌", "很硬的甲", "掩体生成枪", "生命之环",
-          "痛觉阻断芯片", "绝对热量", "胜利之旗", "闪光手榴弹", "流星飞翼", "武器大师"
-        ]
+          "信心注入器",
+          "光能盾牌",
+          "很硬的甲",
+          "掩体生成枪",
+          "生命之环",
+          "痛觉阻断芯片",
+          "绝对热量",
+          "胜利之旗",
+          "闪光手榴弹",
+          "流星飞翼",
+          "武器大师"
+        ],
+        "utility_fill_items": [
+          "随便骰子"
+        ],
+        "weapon_master_iron_law": "【武器大师 / 武器大师·特权 属防御/辅助装备】——效果是全队前/后台强度 +25%（特权 +50%），属于团队增益型辅助装，只给辅助/挂件位。严禁写入任何主 C 的输出 BIS 列表，也严禁占用主 C 的 3 个输出装备槽。",
+        "notes": {
+          "随便骰子": "随机填充两件装备的工具装，必须给 0 装备角色，见 special_items_and_consumables.random_dice_zero_slot_iron_law。"
+        }
       },
       "bucket_3_emblems": {
-        "rule": "所有星徽（*星徽）只用于激活羁绊阶梯，必须优先穿给辅助/挂件位，绝不占用核心主 C 的 3 个输出装备槽！"
+        "rule": "所有星徽（流派星徽 + 阵营星徽）只用于激活羁绊阶梯，必须优先穿给辅助/挂件位，绝不占用核心主 C 的 3 个输出装备槽！",
+        "stream_emblems": [
+          "击破星徽",
+          "持续伤害星徽",
+          "治疗星徽",
+          "群攻星徽",
+          "能量星徽",
+          "追击星徽",
+          "连击星徽",
+          "召唤星徽",
+          "反击星徽",
+          "守护星徽",
+          "欢愉星徽"
+        ],
+        "faction_emblems": [
+          "星间旅人星徽",
+          "仙舟舰队星徽",
+          "奇兽花园星徽",
+          "幻月游戏星徽",
+          "开拓银轨星徽",
+          "千星商会星徽",
+          "星核猎手星徽",
+          "小小巨人星徽",
+          "梦境交织星徽",
+          "黄金大饭店星徽"
+        ]
+      },
+      "coverage_note": "equipment_bucket_index 由分桶列表自动派生，覆盖 data/equipment.json 中全部 36 件进阶装备；任一装备缺失或重复归桶都会被 SSOT 校验单测直接判红。",
+      "equipment_bucket_index": {
+        "信心注入器": "bucket_2_defensive_and_support",
+        "光能盾牌": "bucket_2_defensive_and_support",
+        "光速螺旋桨": "bucket_1_offensive_carry",
+        "冷笑话引擎": "bucket_1_offensive_carry",
+        "动能激发剑": "bucket_1_offensive_carry",
+        "反卫星狙击枪": "bucket_1_offensive_carry",
+        "反螺旋舞步": "bucket_1_offensive_carry",
+        "反重力皮靴": "bucket_1_offensive_carry",
+        "天基轨道炮": "bucket_1_offensive_carry",
+        "幻造巨铠": "bucket_1_offensive_carry",
+        "很硬的甲": "bucket_2_defensive_and_support",
+        "战场进化手册": "bucket_1_offensive_carry",
+        "掩体生成枪": "bucket_2_defensive_and_support",
+        "斩首行动": "bucket_1_offensive_carry",
+        "星航履": "bucket_1_offensive_carry",
+        "未唱名面具": "bucket_1_offensive_carry",
+        "杀红眼": "bucket_1_offensive_carry",
+        "武器大师": "bucket_2_defensive_and_support",
+        "永动机": "bucket_1_offensive_carry",
+        "流星飞翼": "bucket_2_defensive_and_support",
+        "火力风暴潮": "bucket_1_offensive_carry",
+        "热血沸腾拳": "bucket_1_offensive_carry",
+        "物质分解液": "bucket_1_offensive_carry",
+        "生命之环": "bucket_2_defensive_and_support",
+        "电磁弹射器": "bucket_1_offensive_carry",
+        "痛觉阻断芯片": "bucket_2_defensive_and_support",
+        "碎星斩舰刀": "bucket_1_offensive_carry",
+        "绝对热量": "bucket_2_defensive_and_support",
+        "胜利之旗": "bucket_2_defensive_and_support",
+        "蓄能帆": "bucket_1_offensive_carry",
+        "虫洞掘进钻头": "bucket_1_offensive_carry",
+        "行星钻地弹": "bucket_1_offensive_carry",
+        "追逐星辰": "bucket_1_offensive_carry",
+        "闪光手榴弹": "bucket_2_defensive_and_support",
+        "随便骰子": "bucket_2_defensive_and_support",
+        "高周波电锯": "bucket_1_offensive_carry"
+      },
+      "coverage": {
+        "advanced_items_total": 36,
+        "advanced_items_covered": 36,
+        "bucket_1_offensive_carry": 24,
+        "bucket_2_defensive_and_support": 12,
+        "uncovered": [],
+        "duplicated": []
       }
+    },
+    "special_items_and_consumables": {
+      "random_dice_zero_slot_iron_law": {
+        "items": [
+          "随便骰子",
+          "随便骰子·特权"
+        ],
+        "effects": {
+          "随便骰子": "在每个节点中随机为角色填充两件装备（需要空装备栏才能装备随便骰子）。",
+          "随便骰子·特权": "在每个节点中随机为角色填充两件特权装备（需要空装备栏才能装备随便骰子·特权）。"
+        },
+        "iron_law": "只能给 0 装备（装备栏完全为空）的角色穿戴；已有任意装备的角色严禁穿随便骰子。",
+        "synthesis_path": "散件合成路径同理：幸运星 + 幸运星 -> 随便骰子。目标角色除该散件外若还持有任何装备，合成结果必须被拦截（slot_not_empty），绝不允许先塞散件再合成绕过铁律。",
+        "fix_tools": "需要拆装/重铸/复制时使用下列消耗品：拆装扳手（取下该角色全部装备）、精密拆装扳手（可无限次取下）、冶金炉（使一件装备变为同类型随机装备）、千星特权卡 / 特权赋予卡（进阶装备 -> 对应特权装备）、完美投影仪 / 员工投影仪 / 实习生投影仪（在备战席造 1 星复制）、奇美拉投影仪 / 奇巧零食（奇兽花园专属奇美拉）。",
+        "why": "主 C 需要 3 件定向输出成装，随机填充会白占输出槽；因此随便骰子只适合空装备的挂件/工具人/低价值辅助，绝不是主 C 装。"
+      },
+      "toolkit_roles": {
+        "拆装扳手": "把某角色身上全部装备取回背包，用于主 C 换核、误穿防御装回收。",
+        "精密拆装扳手": "可无限次使用；拥有后再次获得拆装扳手会改为 1 金币。",
+        "冶金炉": "把某件装备重铸为同类型随机装备，用于把错桶装备洗回输出装。",
+        "千星特权卡": "把进阶装备升为对应特权装备；每刷新 15 次商店 +1 次使用次数。",
+        "特权武装箱 / 进阶武装箱 / 简易武装箱": "四选一开箱，是可预期的稳定获取渠道。"
+      },
+      "source": "data/equipment.json + data/equipment_synthesis_tree.json + core/decision/equipment_engine.py（slot_not_empty 守卫）"
     },
     "specialist_support_gating": {
       "刻律德菈": {
-        "valid_carries": ["那刻夏", "瓦尔特", "姬子·启行", "白厄", "大黑塔", "镜流"],
+        "valid_carries": [
+          "那刻夏",
+          "瓦尔特",
+          "姬子·启行",
+          "白厄",
+          "大黑塔",
+          "镜流"
+        ],
         "note": "战技输出主 C 顶级专辅（与那刻夏/瓦尔特/姬子·启行契合度极高）；场上无适配战技主 C 时严禁乱上！"
       },
       "卡芙卡": {
-        "valid_carries": ["黑天鹅", "海瑟音", "桂乃芬", "椒丘", "希露瓦"],
+        "valid_carries": [
+          "黑天鹅",
+          "海瑟音",
+          "桂乃芬",
+          "椒丘",
+          "希露瓦"
+        ],
         "note": "持续伤害（DoT）引爆核心；非 DoT 队严禁硬挂。"
       },
       "忘归人": {
-        "valid_carries": ["波提欧", "流萤", "乱破", "大丽花", "雪衣"],
+        "valid_carries": [
+          "波提欧",
+          "流萤",
+          "乱破",
+          "大丽花"
+        ],
         "note": "击破队专辅；非击破主 C 不拿。"
       },
       "长夜月": {
-        "valid_carries": ["遐蝶", "景元", "万敌", "阿格莱雅"],
+        "valid_carries": [
+          "遐蝶",
+          "景元",
+          "万敌",
+          "阿格莱雅"
+        ],
         "note": "召唤/生命体系专辅；非对应主 C 不乱上。"
       },
       "黑天鹅": {
-        "valid_carries": ["卡芙卡", "海瑟音", "桂乃芬", "椒丘", "希露瓦"],
+        "valid_carries": [
+          "卡芙卡",
+          "海瑟音",
+          "桂乃芬",
+          "椒丘",
+          "希露瓦"
+        ],
         "note": "DoT 体系绑卡芙卡/海瑟音；单挂无收益。"
       },
       "星神★阿哈": {
-        "valid_carries": ["银狼LV.999", "砂金·戏浪"],
-        "note": "欢愉体系强绑定；全队星级越高位阶越强。"
+        "valid_carries": [
+          "银狼LV.999",
+          "砂金·戏浪"
+        ],
+        "note": "欢愉体系强绑定；全队星级越高位阶越强，详见 star_god_aha_ascension。"
       },
       "丹恒·腾荒": {
-        "valid_carries": ["丹恒·饮月"],
-        "note": "双龙吟专属生存+辅助，和饮月绑定极强；允许与丹恒·饮月同场上阵。"
+        "valid_carries": [
+          "丹恒·饮月"
+        ],
+        "note": "双龙吟专属生存+辅助，和饮月绑定极强；允许与丹恒·饮月同场上阵（同场只计 1 人口）。"
       }
+    },
+    "star_god_aha_ascension": {
+      "role": "星神★阿哈",
+      "aliases": [
+        "阿哈",
+        "虚照",
+        "星神阿哈",
+        "xsah"
+      ],
+      "cost_forms": [
+        4,
+        5,
+        7
+      ],
+      "base_cost": 5,
+      "position": "前排",
+      "bonds": [
+        "欢愉",
+        "幻乐之主"
+      ],
+      "ascension_rule": "位阶（费用形态）由全队总星级决定：默认 4；全队总星级 ≥12 -> 位阶 5；全队总星级 ≥18 -> 位阶 7。阿哈自身星级也计入全队总星级。",
+      "ascension_thresholds": [
+        {
+          "min_total_stars": 18,
+          "tier": 7,
+          "cost": 7
+        },
+        {
+          "min_total_stars": 12,
+          "tier": 5,
+          "cost": 5
+        },
+        {
+          "min_total_stars": 0,
+          "tier": 4,
+          "cost": 4
+        }
+      ],
+      "elation_scoring_rule": "场上【欢愉】羁绊角色数 ≥2 时，阿哈的评分权重被直接拉到 130（不足 2 人时按普通角色基础分 100 处理）。因此没凑出欢愉 2 人前不要把阿哈当核心投资。",
+      "elation_bond": {
+        "name": "欢愉",
+        "breakpoints": [
+          3,
+          5,
+          6,
+          8
+        ],
+        "members": [
+          "星神★阿哈",
+          "砂金·戏浪",
+          "银狼LV.999",
+          "爻光",
+          "花火",
+          "火花"
+        ],
+        "note": "欢愉人数直接决定阿哈位阶强度与阿哈评分权重；欢愉星徽 / 欢愉卡带可临时补人头。"
+      },
+      "special_entity_status": "阿哈 is_special_entity=false：除升费机制外完全按普通角色处理（可卖、可升星、可穿装备、可吃主角光环、可用消耗品），不是不可变形的特殊实体。",
+      "exclusive_items": [
+        "简易武装箱",
+        "阿哈·简易武装箱",
+        "阿哈·拆装扳手",
+        "阿哈·冶金炉",
+        "阿哈·特权赋予卡",
+        "阿哈小道具"
+      ],
+      "coach_rules": [
+        "开局就来 2 个以上欢愉角色 + 阿哈 -> 可走欢愉流（银狼LV.999 或 砂金·戏浪 当主 C）。",
+        "欢愉不足 2 人时，阿哈只是普通 5 费辅助，不要为它停手搜卡。",
+        "全队总星级是阿哈升费的核心资源：位面 2 中后期要主动把低价值挂件升星/补星来推总星级。",
+        "阿哈不是不可卖实体，锁核失败时可以正常变现换拐。"
+      ],
+      "source": "data/season_rules.yaml -> role_traits.星神★阿哈；data/characters.json（costs=[4,5,7]）；core/decision/rules/synergy_and_role_rules.py（欢愉 ≥2 -> 130）"
+    },
+    "danheng_twin_dragon_rules": {
+      "source": "data/season_rules.yaml -> twin_unit_groups / same_hero_equiv_groups / role_traits；data/bonds.json -> 双龙吟（S04）",
+      "members": [
+        "丹恒·饮月",
+        "丹恒·腾荒"
+      ],
+      "chassis": "丹恒·饮月（5 费 / 前排 / 开拓银轨+云上五骁 / 专属双龙吟）与 丹恒·腾荒（5 费 / 后排 / 专属双龙吟）本质是同一个单位的双生双形态，不是两张互不相干的独立卡。",
+      "same_unit_rule": "twin_unit_groups = [[丹恒·饮月, 丹恒·腾荒]]：二者同时在场（前排饮月 + 后排腾荒 = 双龙形态）时，人口只计 1。",
+      "same_hero_rule": "same_hero_equiv_groups 中 [丹恒·饮月, 丹恒饮月, 丹恒·腾荒, 丹恒腾荒] 属于同一本体等价组：同英雄查重时视为同一张卡。",
+      "allowed": "允许并鼓励双龙同场以触发【双龙吟】联动（羁绊 S04，1 / 2 阶梯；腾荒是饮月的专属生存+辅助）。",
+      "forbidden": "不要把饮月与腾荒当成两张独立卡去重复盲追双三星：同英雄查重命中同一等价组后，只保留收益最高的那条升星线。",
+      "decision_hint": "双龙本质上同一个单位，哪个方法稳定用哪个：追上限走双龙同场（人口只算 1，多出的位置给高费拐），追稳健走单形态主 C + 高费拐 + 生存位。"
+    },
+    "protagonist_halo_redlines": {
+      "source": "data/user_special_rule_notes.json（用户人工裁定，8 条，全部 status=applied）+ data/protagonist_halo_weights.json（效果原文）",
+      "rule": "主角光环分配是人工红线：命中下列 8 条时严格按红线执行，不允许 Agent 自行发挥；未列出的光环按 weight/tier 正常评估。",
+      "redlines": [
+        {
+          "halo_id": "halo_005",
+          "title": "五冕之王",
+          "natural_rule": "优先给5费主c",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T1",
+          "weight": 82.0,
+          "effect": "该角色获得30%幸运一击率与幸运一击伤害，若是5费角色，获得2倍。",
+          "coach_action": "只给 5 费主 C：效果是 30% 幸运一击率/伤害，5 费角色直接翻倍成 60%。非 5 费角色拿到等于浪费。",
+          "source_updated_at": "2026-11-28T06:46:17.003Z"
+        },
+        {
+          "halo_id": "halo_009",
+          "title": "全阶共鸣",
+          "natural_rule": "只给5费",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T0",
+          "weight": 89.0,
+          "effect": "该角色的前/后台强度提高70%。当上阵角色中同时包含1/2/3/4/5费角色时，该角色获得35%幸运一击率。",
+          "coach_action": "只给 5 费核心：常驻前/后台强度 +70%，若上阵阵容同时包含 1/2/3/4/5 费角色再加 35% 幸运一击率；纯同费阵容只吃到强度那一半。",
+          "source_updated_at": "2026-11-28T06:52:03.657Z"
+        },
+        {
+          "halo_id": "halo_015",
+          "title": "领猎人",
+          "natural_rule": "只给场上最高费角色拿",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T2",
+          "weight": 64.0,
+          "effect": "完美通关时，获得该角色的2个随机同费角色。战斗失败以后，重选主角光环。",
+          "coach_action": "只给场上最高费角色：完美通关白送该角色的 2 个随机同费角色，战败还能重选光环，属于滚雪球型。",
+          "source_updated_at": "2026-11-28T05:54:56.073Z"
+        },
+        {
+          "halo_id": "halo_017",
+          "title": "与死神赛跑",
+          "natural_rule": "低血量才拿，其他时候不拿",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T3",
+          "weight": 55.0,
+          "effect": "每损失10点小队生命值，该角色获得8%速度增幅，并使我方小队获得4%伤害减免和伤害增幅。",
+          "coach_action": "只在低血量（HP<=45 区间）时启用：每损失 10 点小队生命给该角色 +8% 速度增幅并全队 +4% 减伤与增伤；满血局一律不拿。",
+          "source_updated_at": "2026-11-28T05:54:33.142Z"
+        },
+        {
+          "halo_id": "halo_019",
+          "title": "未来增援",
+          "natural_rule": "给主要高费角色",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T1",
+          "weight": 78.5,
+          "effect": "商店内概率刷出2星的该角色。",
+          "coach_action": "给主要高费角色：让商店有概率刷出该角色的 2 星本体，直接加速高费升星。",
+          "source_updated_at": "2026-11-28T06:45:51.516Z"
+        },
+        {
+          "halo_id": "halo_039",
+          "title": "乱披风拳法",
+          "natural_rule": "只给推荐角色",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T1",
+          "weight": 77.5,
+          "effect": "该角色普攻时获得10%【连击率】，且在普攻后获得8%速度增幅和伤害增幅，可叠加99层。自动战斗时，该角色会优先施放普攻。",
+          "coach_action": "只给官方推荐角色（阿格莱雅 / 银狼LV.999 / 刃）：靠普攻叠 10% 连击率 + 每层 8% 速度与增伤，自动战斗会优先普攻。",
+          "source_updated_at": "2026-11-28T06:52:32.844Z"
+        },
+        {
+          "halo_id": "halo_063",
+          "title": "意志传承",
+          "natural_rule": "给权重较低的角色",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T3",
+          "weight": 52.0,
+          "effect": "该角色变为更高1费的同星级角色，主角光环改为这名新角色拥有。",
+          "coach_action": "给权重较低的低费挂件：该角色变身成高 1 费的同星级角色且光环转移，用来把低价值位换成高价值位；严禁装主 C。",
+          "source_updated_at": "2026-11-28T06:51:02.138Z"
+        },
+        {
+          "halo_id": "halo_079",
+          "title": "风眼骑士",
+          "natural_rule": "只能搭配万敌/刃使用，其他角色绝对不拿",
+          "status": "applied",
+          "priority": "medium",
+          "tier": "T3",
+          "weight": 44.0,
+          "effect": "该角色获得120%速度增幅。该角色在回合开始时，受到等同于生命上限60%的固定数值风属性附加伤害。",
+          "coach_action": "只能给万敌 / 刃：+120% 速度增幅但每回合自扣等同于生命上限 60% 的风属性伤害，其他角色绝对不拿。",
+          "source_updated_at": "2026-11-28T05:52:16.501Z"
+        }
+      ],
+      "count": 8
+    },
+    "boss_specific_counters": {
+      "source": "data/boss_counters.json（SSOT，22 位位面首领；仅 active=true 的 3 位启用强机制专项调权）",
+      "rule": "进入 boss_preview 后先读 summary.bosses / summary.affixes，再按下表选体系；若配置了 avoidance 的羁绊/角色，位面 2 之前必须完成换阵。",
+      "counters": [
+        {
+          "boss": "冥魂渡者，死龙残躯，玻吕刻斯",
+          "group_name": "灰手生命科技",
+          "severity": "critical",
+          "weight": 1.0,
+          "mechanic_tags": [
+            "ignore_shield_decay",
+            "hp_drain_unlock",
+            "low_hp_damage_down"
+          ],
+          "summary": "全队衰亡伤害无视护盾且无法分摊，自带高额减伤需靠掉血/烧血削减，半血以下降伤；纯护盾生存位基本打不了，刚需强力治疗与烧血/高频输出。",
+          "counter_bonds": [
+            "治疗",
+            "召唤"
+          ],
+          "counter_roles": [
+            "遐蝶",
+            "万敌",
+            "刃",
+            "风堇",
+            "藿藿",
+            "罗刹",
+            "灵砂",
+            "白露",
+            "娜塔莎"
+          ],
+          "avoid_bonds": [
+            "守护"
+          ],
+          "avoid_roles": [
+            "砂金",
+            "符玄"
+          ],
+          "need_healer": true,
+          "need_cleanse": false,
+          "coach_action": "纯护盾体系（砂金 / 符玄 / 守护羁绊）几乎无效，衰亡伤害无视护盾；改走治疗 + 烧血高频输出（遐蝶 / 万敌 / 刃），need_healer=true，必须带奶。"
+        },
+        {
+          "boss": "合金机铠•帕姆王",
+          "group_name": "钢铁意志集团",
+          "severity": "critical",
+          "weight": 0.95,
+          "mechanic_tags": [
+            "laugh_points_strip_dr",
+            "multi_layer_dr",
+            "early_tempo_pressure"
+          ],
+          "summary": "多阶段高额减伤层数，需依靠累积笑点与清杂触发合金帕姆强化攻击剥离减伤，且高难前中期数值压制极强。",
+          "counter_bonds": [
+            "欢愉",
+            "连击",
+            "群攻",
+            "开拓银轨"
+          ],
+          "counter_roles": [
+            "银狼LV.999",
+            "爻光",
+            "火花",
+            "星神★阿哈",
+            "瓦尔特",
+            "大黑塔"
+          ],
+          "avoid_bonds": [],
+          "avoid_roles": [],
+          "need_healer": false,
+          "need_cleanse": false,
+          "coach_action": "靠累积笑点与清杂触发合金帕姆强化攻击剥减伤，欢愉 / 连击 / 群攻 / 开拓银轨体系优先；前中期数值压制极强，必须保血过渡、别在 2-5 前空耗。"
+        },
+        {
+          "boss": "堕神之血•亚婆离",
+          "group_name": "深渊育种科技",
+          "severity": "critical",
+          "weight": 1.0,
+          "mechanic_tags": [
+            "elation_barrier",
+            "heal_minions",
+            "hp_drain"
+          ],
+          "summary": "70%血以下开启血脑屏障，非【欢愉】体系伤害大幅减免，且召唤小怪持续为其回血，属于典型欢愉专怪。",
+          "counter_bonds": [
+            "欢愉",
+            "幻月游戏"
+          ],
+          "counter_roles": [
+            "星神★阿哈",
+            "银狼LV.999",
+            "爻光",
+            "火花",
+            "真珠"
+          ],
+          "avoid_bonds": [],
+          "avoid_roles": [],
+          "need_healer": false,
+          "need_cleanse": false,
+          "coach_action": "进 boss 前必须已成型欢愉体系（欢愉 / 幻月游戏 + 星神★阿哈 或 银狼LV.999），否则 70% 血以下屏障期伤害被大幅减免；小怪持续回血，必须带治疗沉底清理。"
+        }
+      ],
+      "active_count": 3,
+      "total_bosses": 22
     },
     "guide_quality_warnings": [
       "官方社区攻略中混杂大量「刷成就攻略」「赌天胡 10 羁绊攻略」「低难娱乐整活攻略」，高难 A8_20 照抄极易在 2-4~3-4 暴毙！",
       "警惕陷阱 1：奇兽花园高羁绊——缺少稳定前排与高难斩杀线，已移出常规主羁绊池，严禁无脑强追。",
       "警惕陷阱 2：多纯主 C 贪心拼盘（如大黑塔+黄泉+瓦尔特全带）——抢战技点、抢装备、抢人口，不如 1 主 C + 3~4 适配拐 + 1 生存。",
       "警惕陷阱 3：0 生存纯输出玻璃大炮——A8_20 位面 2-5 与位面 3 首领 AoE 一轮清场，缺生存位团灭率极高。",
-      "警惕陷阱 4：无脑赌 5 费 3★ 或 3 星徽 10 羁绊——仅在开局环境/策略明确送出对应转职或经济爆棚时考虑，常规局一律优先稳健 2 阶/4 阶扎实成型阵容。"
+      "警惕陷阱 4：无脑赌 5 费 3★ 或 3 星徽 10 羁绊——仅在开局环境/策略明确送出对应转职或经济爆棚时考虑，常规局一律优先稳健 2 阶/4 阶扎实成型阵容。",
+      "警惕陷阱 5：把防御/辅助装备（尤其武器大师、胜利之旗、生命之环）塞给主 C——输出槽被占后 3-4 之后必超时。",
+      "警惕陷阱 6：把随便骰子穿给已有装备的角色——零装备槽铁律，穿戴/合成都会被守卫拦截并浪费一次操作。"
     ],
+    "text_first_reading_policy": {
+      "policy_id": "text_first",
+      "principle": "文本优先：上游已把 boss_preview 的 3 位首领 / 奇遇伙伴 / 敌方词缀、弹窗卡面正文、对局态势（stage / round_num / hp / gold / pop）、场上前后排与备战席、商店卡名、背包成装全部结构化成 JSON 文本写进 milestones[].summary。95% 场景直接读这些文本即可决策，不需要打开任何截图。",
+      "decision_order": [
+        "1) 先读 milestones[].summary：state_id / stage / round_num / hp / gold / pop / bosses / affixes / partner / modal_title / modal_cards / board_front / board_back / bench / shop / bag。",
+        "2) 再读 strategic_logs 里清洗后的高信号事件，以及 recent_lessons 的跨局经验教训。",
+        "3) 只有当某条里程碑 needs_image_review=true 时，才按需打开该条 path 截图兜底核验——image_review_reason 会写明到底缺哪一项文本。",
+        "4) 若文本与截图冲突，以文本快照为准，并复核该节点的 image_review_reason。"
+      ],
+      "needs_image_review_when": [
+        "boss_preview 未能从文本中识别出 bosses 或 affixes；",
+        "env_select / strategy_select / protagonist_select 弹窗的 modal_cards 文本为空或缺失；",
+        "state_id 被归类为 unknown。",
+        "除上述三种异常之外，needs_image_review 恒为 false。"
+      ],
+      "cost_note": "poll_coach_dashboard() 的返回体固定携带 reading_policy=text_first；milestones 中同时给出 needs_image_review_count / needs_image_review_keys，便于 Agent 一次性判断要不要读图。",
+      "do_not": [
+        "不要把读图当成默认动作，更不要对 needs_image_review=false 的节点反复读图浪费预算；",
+        "不要凭截图模糊记忆猜装备名 / 角色名 / 羁绊名，名称一律以本 KB 与 data/ 下 SSOT 文件为准；",
+        "不要因为看不到某个数值就跳过决策，summary 里没有的维度按缺失处理（不猜测）。"
+      ],
+      "auto_combat_no_image_redline": [
+        "state_id == combat（战斗进行中 / 自动战斗），或 summary.auto_combat / auto_battle_visible / in_action 任一为真 -> 严禁读图，改用 cw_act(action=\"wait_until\", params={\"until\":\"combat_end\"}) 静默等待。",
+        "screen_fluctuating == true（切屏 / 黑屏 / 过场动画 / 特效帧，等价 ctx.is_stable=false）-> 严禁读图，先 wait 或 wait_until(until=\"ready\") 等画面稳定。",
+        "上述场景下 needs_image_review 恒为 false；任何情况下都不得因为战斗画面在动就打开里程碑截图。",
+        "战斗期唯一允许的动作是等待；读图只服务于战斗之外的文本缺失节点（bosses/affixes/modal_cards 为空）。"
+      ]
+    },
     "multimodal_vision_reading_guide": {
-      "boss_preview": "【最高优先级读图】进入局内前的 3 张位面首领预览 + 奇遇伙伴 + 敌方词缀画面！YOLO 无法读取词缀和怪物种类，你必须肉眼读出：(1) 当前难度等级；(2) 位面 1/2/3 首领名称与机制（如群攻招怪/单体爆发/高护盾/免控/反伤）；(3) 全部敌方负面词缀原文；(4) 奇遇伙伴效果。读完立刻决定本局避坑方向并下发 coach guidance！",
-      "env_select": "读取 3 张投资环境卡完整文本，拒绝高风险赌狗环境（除非收益远大于风险），优先稳定经济/装备/星级增益环境。",
-      "strategy_select": "读取 3 张投资策略卡，结合当前已锁定主 C 与缺口（缺装备选装备策略、缺经济选经济策略、缺战力止血选即战力策略）。",
-      "protagonist_select": "确认主角光环效果是否匹配已锁定核心主 C，避免给打工仔或辅助吃掉主角光环。",
-      "stage_2_1": "检查是否已锁定唯一主 C、是否仍有前期无关过渡纯主 C 赖在场上/备战席、主 C 输出成装是否集中、是否已补生存位。",
-      "stage_3_1": "检查最终成型路线：低费核是否应冲 3★、高费核是否应拉 8/9 人口补 5 费泛用拐、主 C 是否满 3 输出成装。",
-      "settlement": "读取最终段位（SSS/SS/S/A/B/C）、剩余血量、是否通关、最终阵容与装备，调用 cw_coach(command='record_match') 写入跨局黑箱概率统计表！"
+      "policy": "按需兜底（fallback_only）。本节不再要求任何节点读图，只说明万一文本缺失时该看什么；默认动作永远是读 summary。",
+      "boss_preview": "正常情况直接读 summary.bosses / summary.affixes / summary.partner；只有二者为空（needs_image_review=true）时，才按需打开该条截图补首领名与词缀原文。",
+      "env_select": "投资环境三选一：先读 summary.modal_cards 的三张环境卡正文，拒绝高风险赌狗环境（除非收益远大于风险），优先稳定经济/装备/星级增益环境；modal_cards 为空时才按需读图。",
+      "strategy_select": "投资策略三选一：先读 summary.modal_cards，结合已锁定主 C 与缺口决策（缺装备选装备策略、缺经济选经济策略、缺战力止血选即战力策略）；modal_cards 为空时才按需读图。",
+      "protagonist_select": "主角光环选择：先读 summary.modal_cards 的光环名称与效果，再对照 protagonist_halo_redlines 的 8 条人工红线；modal_cards 为空时才按需读图。",
+      "stage_2_1": "位面 2 首次备战：直接读 summary.board_front / board_back / bench / shop / bag，检查唯一主 C 是否锁定、换下过渡纯主 C、输出成装是否集中、是否补生存位。无需读图。",
+      "stage_3_1": "位面 3 首次备战：读 summary 判断低费核是否冲 3★、高费核是否拉 8/9 人口补 5 费泛用拐、主 C 是否满 3 件输出成装。无需读图。",
+      "settlement": "结算：读 summary 与 recent_logs 记录最终段位（SSS/SS/S/A/B/C）、剩余血量、是否通关、最终阵容与装备，再调用 coach record_match 写入跨局黑箱统计。无需读图。",
+      "auto_combat": "自动战斗 / 画面波动期（state_id=combat、auto_combat、auto_battle_visible、in_action、screen_fluctuating 任一为真）：严禁读图，一律 wait_until(until=\"combat_end\" | \"ready\") 静默等待；此时 needs_image_review 恒为 false。"
+    },
+    "post_match_public_memory_protocol": {
+      "path": "autochess/data/knowledge/agent_lessons_memory.md",
+      "purpose": "跨对局公共复盘经验记忆：开局读一次，每局结算精炼写入 1 条，供后续所有对局复用同一套实战教训。",
+      "read_policy": {
+        "when": "每局开局（boss_preview 决策前）读取一次",
+        "api": "read_agent_lessons(query=\"\", limit=15, max_chars=1500)",
+        "budget": "单次读取 <= 1500 字（绝对硬上限 2400 字），超预算自动截断，避免撑爆模型上下文",
+        "query_hint": "只在确认主 C / 羁绊方向后用 query=主C 或 羁绊 做二次定向检索"
+      },
+      "write_policy": {
+        "when": "每局结算（settlement）或 record_match 之后写入 1 条",
+        "api": "record_agent_lesson(lesson, match_id=..., primary_carry=..., main_bond=..., outcome=..., rank_grade=..., pinned=False)",
+        "budget": "单条正文 <= 140 字；全文件最多 15 条（超出按 FIFO 淘汰最旧的非置顶条目，pinned 条目不参与淘汰）",
+        "quality": "只写可复用的因果教训（例：位面2 未先补治疗位导致 3-4 超时），禁止流水账，禁止编造未发生的对局与数值",
+        "prune": "prune_agent_lessons(keep=10) 只保留最新 10 条非置顶条目；prune_agent_lessons(clear_non_pinned=True) 清空全部非置顶条目"
+      },
+      "format": "Markdown 9 列表格（# / 置顶 / 更新时间 / 对局 / 主C / 主羁绊 / 结果 / 段位 / 教训），由 coach_monitor 自动维护，人类可直接打开浏览与编辑",
+      "ssot_api": "core.agent_bridge.coach_monitor 的 read_agent_lessons / record_agent_lesson / prune_agent_lessons / get_agent_lessons_path"
     }
   },
   "carry_dossiers": [
@@ -107,239 +652,1684 @@
       "carry": "那刻夏",
       "tier": "S",
       "cost": 1,
+      "cost_forms": [
+        1
+      ],
+      "position": "前排",
       "playstyle": "reroll_low",
-      "main_bonds": ["连击"],
-      "support_bonds": ["群攻", "治疗", "能量"],
-      "mandatory_partners": ["刻律德菈"],
-      "preferred_supports": ["刻律德菈", "星期日", "寒鸦", "花火", "缇宝", "知更鸟"],
-      "preferred_sustains": ["风堇", "藿藿", "灵砂", "白露"],
-      "bis_offensive_items": ["星航履", "火力风暴潮", "反螺旋舞步", "斩首行动", "高周波电锯", "动能激发剑"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠", "光能盾牌", "生命之环"],
-      "early_holders": ["那刻夏"],
+      "bonds_from_ssot": [
+        "奇兽花园",
+        "连击"
+      ],
+      "main_bonds": [
+        "连击"
+      ],
+      "support_bonds": [
+        "群攻",
+        "治疗",
+        "能量"
+      ],
+      "mandatory_partners": [
+        "刻律德菈"
+      ],
+      "preferred_supports": [
+        "刻律德菈",
+        "星期日",
+        "寒鸦",
+        "花火",
+        "缇宝",
+        "知更鸟"
+      ],
+      "preferred_sustains": [
+        "风堇",
+        "藿藿",
+        "灵砂",
+        "白露"
+      ],
+      "bis_offensive_items": [
+        "星航履",
+        "火力风暴潮",
+        "反螺旋舞步",
+        "斩首行动",
+        "高周波电锯",
+        "动能激发剑"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "反螺旋舞步",
+        "火力风暴潮",
+        "战场进化手册",
+        "反重力皮靴",
+        "物质分解液"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠",
+        "光能盾牌",
+        "生命之环"
+      ],
+      "early_holders": [
+        "那刻夏"
+      ],
       "roll_plan": "1 费核心，前期不乱拉人口，5~6 级卡 30~50 息稳步追 3★ 那刻夏 + 找刻律德菈，3★ 后迅速拉人口补高费拐与生存。",
-      "affix_risks": ["高额战技点消耗/禁战技词缀（需补寒鸦/花火/动能激发剑）", "强单体秒杀前排（需早补生存位）"],
-      "trap_warnings": ["切忌硬追高阶奇兽花园；必须搭配刻律德菈/战技拐才能在 A8_20 3-7 稳定输出。"]
+      "affix_risks": [
+        "高额战技点消耗/禁战技词缀（需补寒鸦/花火/动能激发剑）",
+        "强单体秒杀前排（需早补生存位）"
+      ],
+      "trap_warnings": [
+        "切忌硬追高阶奇兽花园；必须搭配刻律德菈/战技拐才能在 A8_20 3-7 稳定输出。"
+      ]
     },
     {
       "carry": "大黑塔",
       "tier": "S",
       "cost": 2,
+      "cost_forms": [
+        2
+      ],
+      "position": "前排",
       "playstyle": "reroll_low",
-      "main_bonds": ["群攻"],
-      "support_bonds": ["星间旅人", "能量", "治疗"],
+      "bonds_from_ssot": [
+        "星间旅人",
+        "群攻"
+      ],
+      "main_bonds": [
+        "群攻"
+      ],
+      "support_bonds": [
+        "星间旅人",
+        "能量",
+        "治疗"
+      ],
       "mandatory_partners": [],
-      "preferred_supports": ["刻律德菈", "星期日", "缇宝", "知更鸟", "千冶·刃", "赛飞儿", "翡翠"],
-      "preferred_sustains": ["灵砂", "风堇", "藿藿"],
-      "bis_offensive_items": ["高周波电锯", "火力风暴潮", "星航履", "杀红眼", "斩首行动", "反螺旋舞步"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠", "光能盾牌", "掩体生成枪"],
-      "early_holders": ["大黑塔", "瓦尔特"],
+      "preferred_supports": [
+        "刻律德菈",
+        "星期日",
+        "缇宝",
+        "知更鸟",
+        "千冶·刃",
+        "赛飞儿",
+        "翡翠"
+      ],
+      "preferred_sustains": [
+        "灵砂",
+        "风堇",
+        "藿藿"
+      ],
+      "bis_offensive_items": [
+        "高周波电锯",
+        "火力风暴潮",
+        "星航履",
+        "杀红眼",
+        "斩首行动",
+        "反螺旋舞步"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "星航履",
+        "火力风暴潮",
+        "杀红眼",
+        "碎星斩舰刀",
+        "冷笑话引擎"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠",
+        "光能盾牌",
+        "掩体生成枪"
+      ],
+      "early_holders": [
+        "大黑塔",
+        "瓦尔特"
+      ],
       "roll_plan": "2 费群攻主 C，6 级小 D 追 2★/3★，搭配 1 名群攻副手（如赛飞儿/千冶·刃/翡翠）充能，绝不再养第二个群攻纯主 C（如瓦尔特/黄泉）抢装备。",
-      "affix_risks": ["纯单体高防首领（需补斩首行动/脆弱装行星钻地弹在辅助身上）", "高爆发清前排（灵砂+防装前排稳血）"],
-      "trap_warnings": ["严禁给大黑塔穿信心注入器等辅助装；同场拿到波提欧/瓦尔特时，位面 2 必须果断换下无关纯主 C。"]
+      "affix_risks": [
+        "纯单体高防首领（需补斩首行动，脆弱类行星钻地弹交给高频攻击副手）",
+        "高爆发清前排（灵砂+防装前排稳血）"
+      ],
+      "trap_warnings": [
+        "严禁给大黑塔穿信心注入器等辅助装；同场拿到波提欧/瓦尔特时，位面 2 必须果断换下无关纯主 C。"
+      ]
     },
     {
       "carry": "瓦尔特",
       "tier": "A",
       "cost": 1,
+      "cost_forms": [
+        1
+      ],
+      "position": "前后排",
       "playstyle": "reroll_low",
-      "main_bonds": ["群攻", "开拓银轨"],
-      "support_bonds": ["连击", "能量", "治疗"],
-      "mandatory_partners": ["刻律德菈"],
-      "preferred_supports": ["刻律德菈", "星期日", "寒鸦", "花火", "知更鸟", "缇宝"],
-      "preferred_sustains": ["灵砂", "风堇", "藿藿"],
-      "bis_offensive_items": ["星航履", "反螺旋舞步", "火力风暴潮", "动能激发剑", "高周波电锯", "斩首行动"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠", "光能盾牌"],
-      "early_holders": ["瓦尔特"],
+      "bonds_from_ssot": [
+        "开拓银轨",
+        "群攻"
+      ],
+      "main_bonds": [
+        "群攻",
+        "开拓银轨"
+      ],
+      "support_bonds": [
+        "连击",
+        "能量",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "刻律德菈"
+      ],
+      "preferred_supports": [
+        "刻律德菈",
+        "星期日",
+        "寒鸦",
+        "花火",
+        "知更鸟",
+        "缇宝"
+      ],
+      "preferred_sustains": [
+        "灵砂",
+        "风堇",
+        "藿藿"
+      ],
+      "bis_offensive_items": [
+        "星航履",
+        "反螺旋舞步",
+        "火力风暴潮",
+        "动能激发剑",
+        "高周波电锯",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "蓄能帆",
+        "永动机",
+        "星航履",
+        "碎星斩舰刀",
+        "冷笑话引擎"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "瓦尔特"
+      ],
       "roll_plan": "1 费战技/群攻核，5 级追 3★ 并尽早配刻律德菈与回点拐；若 2-3 前未出 6 张以上则平滑转大黑塔或姬子·启行。",
-      "affix_risks": ["免控/高抵抗首领会削弱推条控制收益，需要更足的纯输出成装。"],
-      "trap_warnings": ["2★ 瓦尔特在位面 3 输出不足，要么追 3★ + 3 输出神装，要么位面 2 果断把输出装转给高费核心。"]
+      "affix_risks": [
+        "免控/高抵抗首领会削弱推条控制收益，需要更足的纯输出成装。"
+      ],
+      "trap_warnings": [
+        "2★ 瓦尔特在位面 3 输出不足，要么追 3★ + 3 输出神装，要么位面 2 果断把输出装转给高费核心。"
+      ]
     },
     {
       "carry": "姬子·启行",
       "tier": "S",
       "cost": 4,
+      "cost_forms": [
+        4
+      ],
+      "position": "前排",
       "playstyle": "fast_8",
-      "main_bonds": ["能量", "开拓银轨"],
-      "support_bonds": ["连击", "治疗", "追击"],
-      "mandatory_partners": ["刻律德菈"],
-      "preferred_supports": ["刻律德菈", "星期日", "知更鸟", "知更鸟·晴歌", "缇宝", "寒鸦"],
-      "preferred_sustains": ["藿藿", "风堇", "灵砂"],
-      "bis_offensive_items": ["火力风暴潮", "星航履", "高周波电锯", "斩首行动", "冷笑话引擎", "反螺旋舞步"],
-      "avoid_items": ["很硬的甲", "幻造巨铠", "信心注入器", "光能盾牌", "连击星徽"],
-      "early_holders": ["瓦尔特", "那刻夏", "绯英"],
+      "bonds_from_ssot": [
+        "开拓银轨",
+        "能量"
+      ],
+      "main_bonds": [
+        "能量",
+        "开拓银轨"
+      ],
+      "support_bonds": [
+        "连击",
+        "治疗",
+        "追击"
+      ],
+      "mandatory_partners": [
+        "刻律德菈"
+      ],
+      "preferred_supports": [
+        "刻律德菈",
+        "星期日",
+        "知更鸟",
+        "知更鸟·晴歌",
+        "缇宝",
+        "寒鸦"
+      ],
+      "preferred_sustains": [
+        "藿藿",
+        "风堇",
+        "灵砂"
+      ],
+      "bis_offensive_items": [
+        "火力风暴潮",
+        "星航履",
+        "高周波电锯",
+        "斩首行动",
+        "冷笑话引擎",
+        "反螺旋舞步"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "反螺旋舞步",
+        "火力风暴潮",
+        "碎星斩舰刀",
+        "星航履",
+        "冷笑话引擎"
+      ],
+      "avoid_items": [
+        "很硬的甲",
+        "幻造巨铠",
+        "信心注入器",
+        "光能盾牌",
+        "连击星徽"
+      ],
+      "early_holders": [
+        "瓦尔特",
+        "那刻夏",
+        "绯英"
+      ],
       "roll_plan": "4 费战技/能量核，前期吃 50 息速 7~8 级搜 2★ 姬子·启行，立即用拆装扳手或卖过渡卡把 3 件输出装集中到姬子身上。",
-      "affix_risks": ["高吸能/减能词缀（需配藿藿 + 蓄能帆/永动机）"],
-      "trap_warnings": ["严禁给姬子·启行穿肉甲或星徽占输出格！必须 3 输出成装 + 刻律德菈/星期日。"]
+      "affix_risks": [
+        "高吸能/减能词缀（需配藿藿 + 蓄能帆/永动机）"
+      ],
+      "trap_warnings": [
+        "严禁给姬子·启行穿肉甲或星徽占输出格！必须 3 输出成装 + 刻律德菈/星期日。"
+      ]
     },
     {
       "carry": "白厄",
       "tier": "S",
       "cost": 5,
+      "cost_forms": [
+        5
+      ],
+      "position": "前后排",
       "playstyle": "fast_8",
-      "main_bonds": ["黄金大饭店", "盗火行者"],
-      "support_bonds": ["连击", "能量", "治疗"],
+      "bonds_from_ssot": [
+        "黄金大饭店",
+        "盗火行者"
+      ],
+      "main_bonds": [
+        "黄金大饭店",
+        "盗火行者"
+      ],
+      "support_bonds": [
+        "连击",
+        "能量",
+        "治疗"
+      ],
       "mandatory_partners": [],
-      "preferred_supports": ["刻律德菈", "星期日", "知更鸟", "昔涟", "缇宝", "花火"],
-      "preferred_sustains": ["藿藿", "风堇", "符玄"],
-      "bis_offensive_items": ["碎星斩舰刀", "高周波电锯", "火力风暴潮", "斩首行动", "杀红眼", "星航履"],
-      "avoid_items": ["信心注入器", "光能盾牌", "生命之环"],
-      "early_holders": ["那刻夏", "大黑塔", "镜流"],
+      "preferred_supports": [
+        "刻律德菈",
+        "星期日",
+        "知更鸟",
+        "昔涟",
+        "缇宝",
+        "花火"
+      ],
+      "preferred_sustains": [
+        "藿藿",
+        "风堇",
+        "符玄"
+      ],
+      "bis_offensive_items": [
+        "碎星斩舰刀",
+        "高周波电锯",
+        "火力风暴潮",
+        "斩首行动",
+        "杀红眼",
+        "星航履"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "热血沸腾拳",
+        "反螺旋舞步",
+        "幻造巨铠",
+        "永动机",
+        "战场进化手册"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "光能盾牌",
+        "生命之环"
+      ],
+      "early_holders": [
+        "那刻夏",
+        "大黑塔",
+        "镜流"
+      ],
       "roll_plan": "5 费后期绝对大核，前期稳血吃息速 8~9 级；白厄到手后立刻把过渡主 C 卖掉或拆装，将全部输出神装与拐位资源倾斜给白厄。",
-      "affix_risks": ["前期掉血过快活不到 8 级（2 阶段若血量 <45 需先小 D 稳血再上 8）"],
-      "trap_warnings": ["不要在 6 级前空等 5 费白厄，必须有前期打工主 C 保血并在白厄到位后干脆利落换下。"]
+      "affix_risks": [
+        "前期掉血过快活不到 8 级（2 阶段若血量 <45 需先小 D 稳血再上 8）"
+      ],
+      "trap_warnings": [
+        "不要在 6 级前空等 5 费白厄，必须有前期打工主 C 保血并在白厄到位后干脆利落换下。"
+      ]
     },
     {
       "carry": "镜流",
       "tier": "A",
       "cost": 3,
+      "cost_forms": [
+        3
+      ],
+      "position": "前后排",
       "playstyle": "fast_8",
-      "main_bonds": ["连击", "云上五骁"],
-      "support_bonds": ["治疗", "能量"],
+      "bonds_from_ssot": [
+        "云上五骁",
+        "连击"
+      ],
+      "main_bonds": [
+        "连击",
+        "云上五骁"
+      ],
+      "support_bonds": [
+        "治疗",
+        "能量"
+      ],
       "mandatory_partners": [],
-      "preferred_supports": ["刻律德菈", "星期日", "知更鸟", "寒鸦", "花火", "缇宝"],
-      "preferred_sustains": ["白露", "风堇", "藿藿"],
-      "bis_offensive_items": ["高周波电锯", "碎星斩舰刀", "火力风暴潮", "斩首行动", "星航履"],
-      "avoid_items": ["信心注入器", "很硬的甲", "光能盾牌"],
-      "early_holders": ["那刻夏", "景元"],
+      "preferred_supports": [
+        "刻律德菈",
+        "星期日",
+        "知更鸟",
+        "寒鸦",
+        "花火",
+        "缇宝"
+      ],
+      "preferred_sustains": [
+        "白露",
+        "风堇",
+        "藿藿"
+      ],
+      "bis_offensive_items": [
+        "高周波电锯",
+        "碎星斩舰刀",
+        "火力风暴潮",
+        "斩首行动",
+        "星航履"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "反螺旋舞步",
+        "热血沸腾拳",
+        "火力风暴潮",
+        "斩首行动",
+        "碎星斩舰刀"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "那刻夏",
+        "景元"
+      ],
       "roll_plan": "3 费连击/云上核，7 级搜 2★ 稳血，顺的话追 3★ 镜流，不顺则拉 8/9 级补高费拐。",
-      "affix_risks": ["高 AoE 压血词缀（镜流偏烧全队血，必须配强群奶白露/风堇/藿藿）"],
-      "trap_warnings": ["不要同时养镜流+刃+景元三个云上纯主 C，只留 1 个核心主 C。"]
+      "affix_risks": [
+        "高 AoE 压血词缀（镜流偏烧全队血，必须配强群奶白露/风堇/藿藿）"
+      ],
+      "trap_warnings": [
+        "不要同时养镜流+刃+景元三个云上纯主 C，只留 1 个核心主 C。"
+      ]
     },
     {
       "carry": "遐蝶",
       "tier": "S",
       "cost": 3,
+      "cost_forms": [
+        3
+      ],
+      "position": "前后排",
       "playstyle": "fast_8",
-      "main_bonds": ["召唤", "黄金大饭店"],
-      "support_bonds": ["治疗", "能量"],
-      "mandatory_partners": ["风堇"],
-      "preferred_supports": ["长夜月", "昔涟", "缇宝", "星期日", "知更鸟·晴歌"],
-      "preferred_sustains": ["风堇", "藿藿", "罗刹"],
-      "bis_offensive_items": ["热血沸腾拳", "火力风暴潮", "幻造巨铠", "高周波电锯", "斩首行动"],
-      "avoid_items": ["信心注入器", "反卫星狙击枪", "天基轨道炮"],
-      "early_holders": ["景元", "万敌"],
+      "bonds_from_ssot": [
+        "黄金大饭店",
+        "召唤"
+      ],
+      "main_bonds": [
+        "召唤",
+        "黄金大饭店"
+      ],
+      "support_bonds": [
+        "治疗",
+        "能量"
+      ],
+      "mandatory_partners": [
+        "风堇"
+      ],
+      "preferred_supports": [
+        "长夜月",
+        "昔涟",
+        "缇宝",
+        "星期日",
+        "知更鸟·晴歌"
+      ],
+      "preferred_sustains": [
+        "风堇",
+        "藿藿",
+        "罗刹"
+      ],
+      "bis_offensive_items": [
+        "热血沸腾拳",
+        "火力风暴潮",
+        "幻造巨铠",
+        "高周波电锯",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "杀红眼",
+        "热血沸腾拳",
+        "未唱名面具",
+        "碎星斩舰刀",
+        "高周波电锯",
+        "斩首行动"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "反卫星狙击枪",
+        "天基轨道炮"
+      ],
+      "early_holders": [
+        "景元",
+        "万敌"
+      ],
       "roll_plan": "3 费召唤生命大核，必配风堇（治疗+召唤双契合），7 级稳 2★ 遐蝶后拉 8 补昔涟/缇宝。",
-      "affix_risks": ["重伤/减疗词缀会直接拖慢遐蝶充能与续航，遇到重伤词缀优先给风堇补治疗/减伤装。"],
-      "trap_warnings": ["无风堇强玩遐蝶强度断档；不要把遐蝶和无关击破/群攻纯主 C 混搭。"]
+      "affix_risks": [
+        "重伤/减疗词缀会直接拖慢遐蝶充能与续航，遇到重伤词缀优先给风堇补治疗/减伤装。"
+      ],
+      "trap_warnings": [
+        "无风堇强玩遐蝶强度断档；不要把遐蝶和无关击破/群攻纯主 C 混搭。"
+      ]
     },
     {
       "carry": "丹恒·饮月",
       "tier": "S",
       "cost": 5,
+      "cost_forms": [
+        5
+      ],
+      "position": "前排",
       "playstyle": "fast_8",
-      "main_bonds": ["双龙吟", "开拓银轨", "云上五骁"],
-      "support_bonds": ["能量", "治疗"],
-      "mandatory_partners": ["丹恒·腾荒"],
-      "preferred_supports": ["花火", "星期日", "寒鸦", "知更鸟·晴歌", "缇宝"],
-      "preferred_sustains": ["丹恒·腾荒", "白露", "风堇"],
-      "bis_offensive_items": ["动能激发剑", "碎星斩舰刀", "火力风暴潮", "斩首行动", "星航履"],
-      "avoid_items": ["信心注入器", "很硬的甲", "光能盾牌"],
-      "early_holders": ["瓦尔特", "镜流"],
-      "roll_plan": "5 费双龙吟体系，必须 8~9 级运营成型；丹恒·饮月与丹恒·腾荒可同场触发双龙吟质变。",
-      "affix_risks": ["缺战技点词缀（必须有花火/寒鸦/动能激发剑兜底产点）"],
-      "trap_warnings": ["未上 8 级前勿强赌饮月；注意不要把饮月和腾荒误当重复卡不敢同上。"]
+      "bonds_from_ssot": [
+        "开拓银轨",
+        "云上五骁",
+        "双龙吟"
+      ],
+      "main_bonds": [
+        "双龙吟",
+        "开拓银轨",
+        "云上五骁"
+      ],
+      "support_bonds": [
+        "能量",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "丹恒·腾荒"
+      ],
+      "preferred_supports": [
+        "花火",
+        "星期日",
+        "寒鸦",
+        "知更鸟·晴歌",
+        "缇宝"
+      ],
+      "preferred_sustains": [
+        "丹恒·腾荒",
+        "白露",
+        "风堇"
+      ],
+      "bis_offensive_items": [
+        "动能激发剑",
+        "碎星斩舰刀",
+        "火力风暴潮",
+        "斩首行动",
+        "星航履"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "动能激发剑",
+        "斩首行动",
+        "蓄能帆",
+        "火力风暴潮",
+        "星航履"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "瓦尔特",
+        "镜流"
+      ],
+      "roll_plan": "5 费双龙吟体系，必须 8~9 级运营成型；丹恒·饮月与丹恒·腾荒可同场触发双龙吟质变，且同场只计 1 人口。",
+      "affix_risks": [
+        "缺战技点词缀（必须有花火/寒鸦/动能激发剑兜底产点）"
+      ],
+      "trap_warnings": [
+        "未上 8 级前勿强赌饮月；不要把饮月和腾荒误当两张独立卡去重复盲追双三星（二者属同一本体等价组）。"
+      ]
     },
     {
       "carry": "黄泉",
       "tier": "A",
       "cost": 4,
+      "cost_forms": [
+        4
+      ],
+      "position": "前排",
       "playstyle": "fast_8",
-      "main_bonds": ["群攻", "梦境交织"],
-      "support_bonds": ["持续伤害", "治疗"],
+      "bonds_from_ssot": [
+        "梦境交织",
+        "群攻"
+      ],
+      "main_bonds": [
+        "群攻",
+        "梦境交织"
+      ],
+      "support_bonds": [
+        "持续伤害",
+        "治疗"
+      ],
       "mandatory_partners": [],
-      "preferred_supports": ["赛飞儿", "椒丘", "花火", "千冶·刃", "翡翠", "缇宝"],
-      "preferred_sustains": ["灵砂", "风堇", "符玄"],
-      "bis_offensive_items": ["冷笑话引擎", "永动机", "火力风暴潮", "高周波电锯", "斩首行动"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠"],
-      "early_holders": ["大黑塔", "瓦尔特"],
+      "preferred_supports": [
+        "赛飞儿",
+        "椒丘",
+        "花火",
+        "千冶·刃",
+        "翡翠",
+        "缇宝"
+      ],
+      "preferred_sustains": [
+        "灵砂",
+        "风堇",
+        "符玄"
+      ],
+      "bis_offensive_items": [
+        "冷笑话引擎",
+        "永动机",
+        "火力风暴潮",
+        "高周波电锯",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "斩首行动",
+        "永动机",
+        "冷笑话引擎",
+        "碎星斩舰刀",
+        "战场进化手册",
+        "杀红眼"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "大黑塔",
+        "瓦尔特"
+      ],
       "roll_plan": "4 费终结技爆发主 C，配能高频挂负面/群攻充能的副手（赛飞儿/椒丘），7~8 级搜 2★ 换下前期大黑塔/瓦尔特。",
-      "affix_risks": ["高效果抵抗/免负面词缀会拖慢黄泉叠层，需配蓄能帆/永动机加速开大。"],
-      "trap_warnings": ["大黑塔转黄泉时记得把大黑塔卖掉或换下，不要双群攻纯主 C 并存分装备。"]
+      "affix_risks": [
+        "高效果抵抗/免负面词缀会拖慢黄泉叠层，需配蓄能帆/永动机加速开大。"
+      ],
+      "trap_warnings": [
+        "大黑塔转黄泉时记得把大黑塔卖掉或换下，不要双群攻纯主 C 并存分装备。"
+      ]
     },
     {
       "carry": "银狼LV.999",
       "tier": "S",
       "cost": 3,
+      "cost_forms": [
+        3
+      ],
+      "position": "前排",
       "playstyle": "fast_8",
-      "main_bonds": ["欢愉", "星核猎手", "幻月游戏"],
-      "support_bonds": ["千星商会", "守护"],
-      "mandatory_partners": ["星神★阿哈"],
-      "preferred_supports": ["星神★阿哈", "花火", "爻光", "火花", "缇宝"],
-      "preferred_sustains": ["真珠", "风堇", "符玄"],
-      "bis_offensive_items": ["未唱名面具", "火力风暴潮", "星航履", "反重力皮靴", "斩首行动"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠"],
-      "early_holders": ["银狼LV.999", "绯英"],
+      "bonds_from_ssot": [
+        "幻月游戏",
+        "星核猎手",
+        "欢愉"
+      ],
+      "main_bonds": [
+        "欢愉",
+        "星核猎手",
+        "幻月游戏"
+      ],
+      "support_bonds": [
+        "千星商会",
+        "守护"
+      ],
+      "mandatory_partners": [
+        "星神★阿哈"
+      ],
+      "preferred_supports": [
+        "星神★阿哈",
+        "花火",
+        "爻光",
+        "火花",
+        "缇宝"
+      ],
+      "preferred_sustains": [
+        "真珠",
+        "风堇",
+        "符玄"
+      ],
+      "bis_offensive_items": [
+        "未唱名面具",
+        "火力风暴潮",
+        "星航履",
+        "反重力皮靴",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "火力风暴潮",
+        "高周波电锯",
+        "未唱名面具",
+        "碎星斩舰刀",
+        "光速螺旋桨",
+        "杀红眼"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "银狼LV.999",
+        "绯英"
+      ],
       "roll_plan": "3 费欢愉核，配阿哈+花火/爻光触发欢愉度与阿哈升阶，7 级稳 2★ 后视来牌追 3★ 或上 8 补高费。",
-      "affix_risks": ["开局不来欢愉配件与星神★阿哈时切勿硬玩。"],
-      "trap_warnings": ["未唱名面具对欢愉主 C 收益极高，不要错给非欢愉角色。"]
+      "affix_risks": [
+        "开局不来欢愉配件与星神★阿哈时切勿硬玩。"
+      ],
+      "trap_warnings": [
+        "未唱名面具对欢愉主 C 收益极高，不要错给非欢愉角色。"
+      ]
     },
     {
       "carry": "飞霄",
       "tier": "A",
       "cost": 3,
+      "cost_forms": [
+        3
+      ],
+      "position": "前排",
       "playstyle": "fast_8",
-      "main_bonds": ["追击", "仙舟舰队"],
-      "support_bonds": ["守护", "治疗"],
-      "mandatory_partners": ["知更鸟"],
-      "preferred_supports": ["知更鸟", "托帕&账账", "缇宝", "不死途", "寒鸦"],
-      "preferred_sustains": ["砂金", "灵砂", "风堇"],
-      "bis_offensive_items": ["斩首行动", "火力风暴潮", "高周波电锯", "杀红眼", "星航履"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠", "光能盾牌"],
-      "early_holders": ["托帕&账账", "云璃"],
+      "bonds_from_ssot": [
+        "仙舟舰队",
+        "追击"
+      ],
+      "main_bonds": [
+        "追击",
+        "仙舟舰队"
+      ],
+      "support_bonds": [
+        "守护",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "知更鸟"
+      ],
+      "preferred_supports": [
+        "知更鸟",
+        "托帕&账账",
+        "缇宝",
+        "不死途",
+        "寒鸦"
+      ],
+      "preferred_sustains": [
+        "砂金",
+        "灵砂",
+        "风堇"
+      ],
+      "bis_offensive_items": [
+        "斩首行动",
+        "火力风暴潮",
+        "高周波电锯",
+        "杀红眼",
+        "星航履"
+      ],
+      "official_recommended_items": [
+        "永动机",
+        "斩首行动",
+        "火力风暴潮",
+        "高周波电锯",
+        "冷笑话引擎",
+        "反螺旋舞步"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "托帕&账账",
+        "云璃"
+      ],
       "roll_plan": "3 费追击核，绑知更鸟+追击高频触发副手（托帕/缇宝/砂金），7~8 级成型。",
-      "affix_risks": ["极高群怪数量/分裂怪词缀（单体追击清杂慢，需补缇宝/灵砂/不死途补群伤）"],
-      "trap_warnings": ["缺少知更鸟与追击队友时飞霄叠大极慢，勿孤立单挂。"]
+      "affix_risks": [
+        "极高群怪数量/分裂怪词缀（单体追击清杂慢，需补缇宝/灵砂/不死途补群伤）"
+      ],
+      "trap_warnings": [
+        "缺少知更鸟与追击队友时飞霄叠大极慢，勿孤立单挂。"
+      ]
     },
     {
       "carry": "阿格莱雅",
       "tier": "S",
       "cost": 5,
+      "cost_forms": [
+        5
+      ],
+      "position": "前排",
       "playstyle": "fast_8",
-      "main_bonds": ["连击"],
-      "support_bonds": ["召唤", "能量", "治疗"],
-      "mandatory_partners": ["星期日"],
-      "preferred_supports": ["星期日", "知更鸟", "知更鸟·晴歌", "昔涟", "缇宝", "寒鸦"],
-      "preferred_sustains": ["藿藿", "风堇"],
-      "bis_offensive_items": ["光速螺旋桨", "反重力皮靴", "星航履", "火力风暴潮", "高周波电锯"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠"],
-      "early_holders": ["那刻夏", "镜流"],
+      "bonds_from_ssot": [
+        "奇兽花园",
+        "连击"
+      ],
+      "main_bonds": [
+        "连击"
+      ],
+      "support_bonds": [
+        "召唤",
+        "能量",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "星期日"
+      ],
+      "preferred_supports": [
+        "星期日",
+        "知更鸟",
+        "知更鸟·晴歌",
+        "昔涟",
+        "缇宝",
+        "寒鸦"
+      ],
+      "preferred_sustains": [
+        "藿藿",
+        "风堇"
+      ],
+      "bis_offensive_items": [
+        "光速螺旋桨",
+        "反重力皮靴",
+        "星航履",
+        "火力风暴潮",
+        "高周波电锯"
+      ],
+      "official_recommended_items": [
+        "反重力皮靴",
+        "反螺旋舞步",
+        "火力风暴潮",
+        "高周波电锯",
+        "永动机",
+        "物质分解液"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "那刻夏",
+        "镜流"
+      ],
       "roll_plan": "5 费高速连击核，前期靠那刻夏/连击打工速 8~9 级，绑定星期日+知更鸟+藿藿保大招不断档。",
-      "affix_risks": ["强控/推条词缀会打断高速循环（辅助位给胜利之旗抵控）"],
-      "trap_warnings": ["切忌硬追奇兽花园；速度/拉条装优先集中给阿格莱雅。"]
+      "affix_risks": [
+        "强控/推条词缀会打断高速循环（辅助位给胜利之旗抵控）"
+      ],
+      "trap_warnings": [
+        "切忌硬追奇兽花园；速度/拉条装优先集中给阿格莱雅。"
+      ]
     },
     {
       "carry": "卡芙卡",
       "tier": "A",
       "cost": 5,
+      "cost_forms": [
+        5
+      ],
+      "position": "前排",
       "playstyle": "fast_8",
-      "main_bonds": ["持续伤害", "星核猎手"],
-      "support_bonds": ["治疗", "仙舟舰队"],
-      "mandatory_partners": ["黑天鹅", "海瑟音"],
-      "preferred_supports": ["黑天鹅", "海瑟音", "椒丘", "希露瓦", "知更鸟", "缇宝"],
-      "preferred_sustains": ["藿藿", "风堇", "娜塔莎"],
-      "bis_offensive_items": ["星航履", "反重力皮靴", "火力风暴潮", "斩首行动", "物质分解液"],
-      "avoid_items": ["信心注入器", "很硬的甲", "光能盾牌"],
-      "early_holders": ["海瑟音", "桂乃芬", "椒丘"],
+      "bonds_from_ssot": [
+        "星核猎手",
+        "持续伤害"
+      ],
+      "main_bonds": [
+        "持续伤害",
+        "星核猎手"
+      ],
+      "support_bonds": [
+        "治疗",
+        "仙舟舰队"
+      ],
+      "mandatory_partners": [
+        "黑天鹅",
+        "海瑟音"
+      ],
+      "preferred_supports": [
+        "黑天鹅",
+        "海瑟音",
+        "椒丘",
+        "希露瓦",
+        "知更鸟",
+        "缇宝"
+      ],
+      "preferred_sustains": [
+        "藿藿",
+        "风堇",
+        "娜塔莎"
+      ],
+      "bis_offensive_items": [
+        "星航履",
+        "反重力皮靴",
+        "火力风暴潮",
+        "斩首行动",
+        "物质分解液"
+      ],
+      "official_recommended_items": [
+        "星航履",
+        "火力风暴潮",
+        "行星钻地弹",
+        "碎星斩舰刀",
+        "杀红眼",
+        "斩首行动"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "海瑟音",
+        "桂乃芬",
+        "椒丘"
+      ],
       "roll_plan": "DoT 体系前期用海瑟音/桂乃芬/椒丘带速度输出装打工，上 8 搜卡芙卡引爆，全队偏功能协同而非纯单点暴击。",
-      "affix_risks": ["敌方频繁解控/清负面词缀直接克制 DoT，见到清负面词缀慎选持续伤害！"],
-      "trap_warnings": ["缺卡芙卡或只靠 1 费桂乃芬到 3 阶段必然超时；不要把防装占满 DoT 核输出槽。"]
+      "affix_risks": [
+        "敌方频繁解控/清负面词缀直接克制 DoT，见到清负面词缀慎选持续伤害！"
+      ],
+      "trap_warnings": [
+        "缺卡芙卡或只靠 1 费桂乃芬到 3 阶段必然超时；不要把防装占满 DoT 核输出槽。"
+      ]
     },
     {
       "carry": "波提欧",
       "tier": "A",
       "cost": 1,
+      "cost_forms": [
+        1
+      ],
+      "position": "前排",
       "playstyle": "reroll_low",
-      "main_bonds": ["击破", "星间旅人"],
-      "support_bonds": ["仙舟舰队", "治疗"],
-      "mandatory_partners": ["忘归人"],
-      "preferred_supports": ["忘归人", "大丽花", "雪衣", "星期日", "知更鸟"],
-      "preferred_sustains": ["灵砂", "风堇", "罗刹"],
-      "bis_offensive_items": ["虫洞掘进钻头", "斩首行动", "高周波电锯", "星航履", "杀红眼"],
-      "avoid_items": ["信心注入器", "很硬的甲", "幻造巨铠", "光能盾牌"],
-      "early_holders": ["波提欧", "流萤"],
+      "bonds_from_ssot": [
+        "星间旅人",
+        "击破"
+      ],
+      "main_bonds": [
+        "击破",
+        "星间旅人"
+      ],
+      "support_bonds": [
+        "仙舟舰队",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "忘归人"
+      ],
+      "preferred_supports": [
+        "忘归人",
+        "大丽花",
+        "雪衣",
+        "星期日",
+        "知更鸟"
+      ],
+      "preferred_sustains": [
+        "灵砂",
+        "风堇",
+        "罗刹"
+      ],
+      "bis_offensive_items": [
+        "虫洞掘进钻头",
+        "斩首行动",
+        "高周波电锯",
+        "星航履",
+        "杀红眼"
+      ],
+      "official_recommended_items": [
+        "虫洞掘进钻头",
+        "反重力皮靴",
+        "斩首行动",
+        "碎星斩舰刀",
+        "行星钻地弹",
+        "反螺旋舞步"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "波提欧",
+        "流萤"
+      ],
       "roll_plan": "1 费击破核（或 2 费流萤/3 费乱破同体系择一），必须配忘归人+虫洞掘进钻头并追 3★；若不来忘归人绝不硬走击破。",
-      "affix_risks": ["锁弱点/超高韧性条首领词缀天克击破队！在 boss_preview 看到锁弱点/护盾免疫击破词缀时直接换体系！"],
-      "trap_warnings": ["波提欧与流萤/乱破不要双纯主 C 同场；无忘归人不要硬玩击破。"]
+      "affix_risks": [
+        "锁弱点/超高韧性条首领词缀天克击破队！在 boss_preview 读到锁弱点/护盾免疫击破词缀时直接换体系！"
+      ],
+      "trap_warnings": [
+        "波提欧与流萤/乱破不要双纯主 C 同场；无忘归人不要硬玩击破。"
+      ]
+    },
+    {
+      "carry": "不死途",
+      "tier": "S",
+      "cost": 5,
+      "cost_forms": [
+        5
+      ],
+      "position": "后排",
+      "playstyle": "fast_8",
+      "bonds_from_ssot": [
+        "幻月游戏",
+        "追击",
+        "巡海游侠"
+      ],
+      "main_bonds": [
+        "追击",
+        "巡海游侠"
+      ],
+      "support_bonds": [
+        "幻月游戏",
+        "能量",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "知更鸟"
+      ],
+      "preferred_supports": [
+        "知更鸟",
+        "缇宝",
+        "托帕&账账",
+        "砂金",
+        "三月七"
+      ],
+      "preferred_sustains": [
+        "砂金",
+        "灵砂",
+        "风堇"
+      ],
+      "bis_offensive_items": [
+        "火力风暴潮",
+        "反卫星狙击枪",
+        "光速螺旋桨",
+        "天基轨道炮",
+        "反重力皮靴",
+        "行星钻地弹"
+      ],
+      "official_recommended_items": [
+        "火力风暴潮",
+        "反卫星狙击枪",
+        "光速螺旋桨",
+        "天基轨道炮",
+        "反重力皮靴",
+        "行星钻地弹"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "生命之环",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "托帕&账账",
+        "三月七"
+      ],
+      "roll_plan": "5 费追击后排核，靠托帕/三月七/知更鸟一路打工吃满 50 息，8~9 级搜 2★ 不死途；专属【巡海游侠】把人头收益挂到最强前台。",
+      "affix_risks": [
+        "高群怪/分裂怪词缀下追击清杂偏慢，需要补群攻副手（翡翠/大黑塔）或缇宝。",
+        "敌方高韧性/锁弱点会压低追击节奏。"
+      ],
+      "trap_warnings": [
+        "不死途自身不可被【巡海游侠】赋能（ranger_excluded_roles），别把任命机会浪费在它身上。",
+        "不死途是后排核，别用前台强度装（碎星斩舰刀）当它的核心输出装。"
+      ]
+    },
+    {
+      "carry": "克拉拉",
+      "tier": "S",
+      "cost": 5,
+      "cost_forms": [
+        5
+      ],
+      "position": "前后排",
+      "playstyle": "fast_8",
+      "bonds_from_ssot": [
+        "星间旅人",
+        "反击",
+        "机心巧匠"
+      ],
+      "main_bonds": [
+        "反击",
+        "机心巧匠"
+      ],
+      "support_bonds": [
+        "守护",
+        "治疗",
+        "星间旅人"
+      ],
+      "mandatory_partners": [],
+      "preferred_supports": [
+        "符玄",
+        "缇宝",
+        "砂金",
+        "千冶·刃",
+        "云璃"
+      ],
+      "preferred_sustains": [
+        "符玄",
+        "砂金",
+        "风堇"
+      ],
+      "bis_offensive_items": [
+        "高周波电锯",
+        "幻造巨铠",
+        "火力风暴潮",
+        "斩首行动",
+        "碎星斩舰刀",
+        "杀红眼"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "幻造巨铠",
+        "火力风暴潮",
+        "斩首行动",
+        "碎星斩舰刀",
+        "杀红眼"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "生命之环"
+      ],
+      "early_holders": [
+        "万敌",
+        "云璃"
+      ],
+      "roll_plan": "5 费反击大核，前期用万敌/云璃带反击体系保血，8 级搜 2★ 克拉拉；配符玄/砂金把受击转化成全队收益。",
+      "affix_risks": [
+        "高爆发单体/斩杀词缀会越过反击窗口秒人，必须配盾位与治疗位。",
+        "减疗/重伤词缀显著降低反击续航。"
+      ],
+      "trap_warnings": [
+        "克拉拉吃的是受击频率，队伍里不要塞第二个纯主 C 抢反击触发目标。",
+        "幻造巨铠是它的核心输出装之一，不要当防御装拆走。"
+      ]
+    },
+    {
+      "carry": "翡翠",
+      "tier": "A",
+      "cost": 5,
+      "cost_forms": [
+        5
+      ],
+      "position": "后排",
+      "playstyle": "fast_8",
+      "bonds_from_ssot": [
+        "千星商会",
+        "群攻",
+        "黑市主理人"
+      ],
+      "main_bonds": [
+        "群攻",
+        "黑市主理人"
+      ],
+      "support_bonds": [
+        "千星商会",
+        "治疗",
+        "能量"
+      ],
+      "mandatory_partners": [],
+      "preferred_supports": [
+        "赛飞儿",
+        "千冶·刃",
+        "缇宝",
+        "知更鸟·晴歌",
+        "爻光"
+      ],
+      "preferred_sustains": [
+        "灵砂",
+        "风堇",
+        "符玄"
+      ],
+      "bis_offensive_items": [
+        "反卫星狙击枪",
+        "杀红眼",
+        "天基轨道炮",
+        "火力风暴潮",
+        "行星钻地弹",
+        "追逐星辰"
+      ],
+      "official_recommended_items": [
+        "反卫星狙击枪",
+        "杀红眼",
+        "天基轨道炮",
+        "火力风暴潮",
+        "行星钻地弹",
+        "追逐星辰"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "生命之环",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "大黑塔",
+        "赛飞儿"
+      ],
+      "roll_plan": "5 费后排群攻核，8 级搜 2★ 翡翠；专属【黑市主理人】可开出典当/换装备窗口，优先把多余防装换成输出装。",
+      "affix_risks": [
+        "单体高防首领会稀释群攻收益，需要行星钻地弹/追逐星辰的脆弱放大。",
+        "高护盾词缀需先破盾再叠群攻。"
+      ],
+      "trap_warnings": [
+        "翡翠是后排强度型核，别给它穿前台强度装（碎星斩舰刀 / 高周波电锯）当核心装。",
+        "不要与第二个群攻纯主 C 同时运营。"
+      ],
+      "role_note": "role_classifications 标为辅助，但 5 费群攻后排具备完整的输出向推荐装，可作为群攻副核甚至主 C 使用。"
+    },
+    {
+      "carry": "流萤",
+      "tier": "A",
+      "cost": 2,
+      "cost_forms": [
+        2
+      ],
+      "position": "前排",
+      "playstyle": "reroll_low",
+      "bonds_from_ssot": [
+        "星核猎手",
+        "击破"
+      ],
+      "main_bonds": [
+        "击破",
+        "星核猎手"
+      ],
+      "support_bonds": [
+        "能量",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "忘归人"
+      ],
+      "preferred_supports": [
+        "忘归人",
+        "大丽花",
+        "乱破",
+        "星期日",
+        "千冶·刃"
+      ],
+      "preferred_sustains": [
+        "灵砂",
+        "风堇",
+        "罗刹"
+      ],
+      "bis_offensive_items": [
+        "光速螺旋桨",
+        "星航履",
+        "反重力皮靴",
+        "虫洞掘进钻头",
+        "碎星斩舰刀",
+        "反螺旋舞步"
+      ],
+      "official_recommended_items": [
+        "光速螺旋桨",
+        "星航履",
+        "反重力皮靴",
+        "虫洞掘进钻头",
+        "碎星斩舰刀",
+        "反螺旋舞步"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "波提欧",
+        "流萤"
+      ],
+      "roll_plan": "2 费击破核，5~6 级卡息追 3★ 流萤并优先找忘归人；速度装（星航履/反重力皮靴/光速螺旋桨）直接决定击破频率。",
+      "affix_risks": [
+        "锁弱点词缀会显著拖慢击破，需提前准备换体系。",
+        "高韧性条首领需要虫洞掘进钻头 + 击破星徽叠特攻。"
+      ],
+      "trap_warnings": [
+        "流萤与波提欧/乱破只能择一当击破主 C；雪衣是击破体系辅助/副核，不要当第二主 C 分装备。"
+      ]
+    },
+    {
+      "carry": "乱破",
+      "tier": "A",
+      "cost": 3,
+      "cost_forms": [
+        3
+      ],
+      "position": "后排",
+      "playstyle": "fast_8",
+      "bonds_from_ssot": [
+        "少女乐队",
+        "击破"
+      ],
+      "main_bonds": [
+        "击破",
+        "少女乐队"
+      ],
+      "support_bonds": [
+        "治疗",
+        "能量"
+      ],
+      "mandatory_partners": [
+        "忘归人"
+      ],
+      "preferred_supports": [
+        "忘归人",
+        "大丽花",
+        "雪衣",
+        "知更鸟",
+        "星期日"
+      ],
+      "preferred_sustains": [
+        "灵砂",
+        "风堇",
+        "娜塔莎"
+      ],
+      "bis_offensive_items": [
+        "虫洞掘进钻头",
+        "天基轨道炮",
+        "光速螺旋桨",
+        "反重力皮靴",
+        "反螺旋舞步",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "虫洞掘进钻头",
+        "天基轨道炮",
+        "光速螺旋桨",
+        "反重力皮靴",
+        "反螺旋舞步",
+        "斩首行动"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "生命之环"
+      ],
+      "early_holders": [
+        "流萤",
+        "波提欧"
+      ],
+      "roll_plan": "3 费后排击破核，7 级搜 2★ 乱破；后排定位优先拿天基轨道炮这种后台强度装，配忘归人把击破特攻拉满。",
+      "affix_risks": [
+        "锁弱点/免击破词缀直接反制。",
+        "高群怪词缀下击破清杂尚可，但仍需 1 名群攻副手收尾。"
+      ],
+      "trap_warnings": [
+        "乱破是后排核，别用前台强度装当核心；不要与流萤/波提欧同时当主 C（雪衣只做击破体系辅助）。"
+      ]
+    },
+    {
+      "carry": "万敌",
+      "tier": "S",
+      "cost": 2,
+      "cost_forms": [
+        2
+      ],
+      "position": "前后排",
+      "playstyle": "reroll_low",
+      "bonds_from_ssot": [
+        "奇兽花园",
+        "黄金大饭店",
+        "反击"
+      ],
+      "main_bonds": [
+        "反击",
+        "黄金大饭店"
+      ],
+      "support_bonds": [
+        "奇兽花园",
+        "治疗"
+      ],
+      "mandatory_partners": [],
+      "preferred_supports": [
+        "长夜月",
+        "昔涟",
+        "符玄",
+        "刃",
+        "云璃"
+      ],
+      "preferred_sustains": [
+        "风堇",
+        "藿藿",
+        "符玄"
+      ],
+      "bis_offensive_items": [
+        "幻造巨铠",
+        "热血沸腾拳",
+        "高周波电锯",
+        "碎星斩舰刀",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "幻造巨铠",
+        "热血沸腾拳",
+        "高周波电锯",
+        "碎星斩舰刀",
+        "斩首行动",
+        "绝对热量"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "光能盾牌",
+        "绝对热量"
+      ],
+      "early_holders": [
+        "万敌",
+        "云璃"
+      ],
+      "roll_plan": "2 费反击/烧血核，5~6 级追 3★；黄金大饭店星级越高成长越猛，配长夜月/昔涟把生命上限推起来吃热血沸腾拳。",
+      "affix_risks": [
+        "重伤/减疗词缀直接压制烧血续航。",
+        "禁生命成长词缀会让热血沸腾拳收益腰斩。"
+      ],
+      "trap_warnings": [
+        "万敌是唯一能吃满【风眼骑士】主角光环的角色之一（另一个是刃），其他角色拿风眼骑士属于人工红线违规。",
+        "绝对热量属防御/辅助桶，虽然官方推荐列表里有，也不占主 C 输出槽。"
+      ]
+    },
+    {
+      "carry": "刃",
+      "tier": "S",
+      "cost": 4,
+      "cost_forms": [
+        4
+      ],
+      "position": "前后排",
+      "playstyle": "fast_8",
+      "bonds_from_ssot": [
+        "云上五骁",
+        "反击"
+      ],
+      "main_bonds": [
+        "反击",
+        "云上五骁"
+      ],
+      "support_bonds": [
+        "治疗",
+        "召唤"
+      ],
+      "mandatory_partners": [],
+      "preferred_supports": [
+        "长夜月",
+        "昔涟",
+        "风堇",
+        "缇宝",
+        "千冶·刃"
+      ],
+      "preferred_sustains": [
+        "风堇",
+        "藿藿",
+        "罗刹"
+      ],
+      "bis_offensive_items": [
+        "幻造巨铠",
+        "热血沸腾拳",
+        "碎星斩舰刀",
+        "杀红眼",
+        "战场进化手册",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "幻造巨铠",
+        "热血沸腾拳",
+        "碎星斩舰刀",
+        "杀红眼",
+        "战场进化手册",
+        "斩首行动"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "光能盾牌"
+      ],
+      "early_holders": [
+        "镜流",
+        "景元"
+      ],
+      "roll_plan": "4 费反击/烧血核，7~8 级搜 2★ 刃；用战场进化手册把星级直接换成速度与伤害，幻造巨铠吃受击叠强度。",
+      "affix_risks": [
+        "减疗/重伤词缀压制续航。",
+        "高爆发斩杀词缀需要额外盾位兜底。"
+      ],
+      "trap_warnings": [
+        "刃与千冶·刃属同一本体等价组（hero_root_mapping），同英雄查重视为同一张卡，别当两张独立卡重复追星。",
+        "刃是少数能吃【风眼骑士】的角色，其他角色拿了就是红线违规。"
+      ]
+    },
+    {
+      "carry": "景元",
+      "tier": "A",
+      "cost": 1,
+      "cost_forms": [
+        1
+      ],
+      "position": "前后排",
+      "playstyle": "reroll_low",
+      "bonds_from_ssot": [
+        "云上五骁",
+        "召唤"
+      ],
+      "main_bonds": [
+        "召唤",
+        "云上五骁"
+      ],
+      "support_bonds": [
+        "治疗",
+        "能量"
+      ],
+      "mandatory_partners": [],
+      "preferred_supports": [
+        "长夜月",
+        "昔涟",
+        "缇宝",
+        "星期日",
+        "知更鸟·晴歌"
+      ],
+      "preferred_sustains": [
+        "白露",
+        "风堇",
+        "藿藿"
+      ],
+      "bis_offensive_items": [
+        "高周波电锯",
+        "星航履",
+        "斩首行动",
+        "碎星斩舰刀",
+        "反重力皮靴",
+        "战场进化手册"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "星航履",
+        "斩首行动",
+        "碎星斩舰刀",
+        "反重力皮靴",
+        "战场进化手册"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "景元",
+        "三月七"
+      ],
+      "roll_plan": "1 费召唤核，5 级追 3★ 景元；配长夜月/昔涟把召唤物强度拉起来，3★ 后视情况转高费核。",
+      "affix_risks": [
+        "清召唤物/禁召唤词缀直接废掉召唤体系。",
+        "高群攻词缀会快速清掉召唤物，需要治疗位补血。"
+      ],
+      "trap_warnings": [
+        "1 费核到 3 阶段若没 3★ 必须果断换成高费核心，别硬撑。"
+      ]
+    },
+    {
+      "carry": "砂金·戏浪",
+      "tier": "S",
+      "cost": 4,
+      "cost_forms": [
+        4
+      ],
+      "position": "前排",
+      "playstyle": "fast_8",
+      "bonds_from_ssot": [
+        "千星商会",
+        "欢愉"
+      ],
+      "main_bonds": [
+        "欢愉",
+        "千星商会"
+      ],
+      "support_bonds": [
+        "能量",
+        "治疗"
+      ],
+      "mandatory_partners": [
+        "星神★阿哈"
+      ],
+      "preferred_supports": [
+        "星神★阿哈",
+        "爻光",
+        "火花",
+        "花火",
+        "真珠"
+      ],
+      "preferred_sustains": [
+        "真珠",
+        "风堇",
+        "符玄"
+      ],
+      "bis_offensive_items": [
+        "高周波电锯",
+        "火力风暴潮",
+        "未唱名面具",
+        "碎星斩舰刀",
+        "星航履",
+        "斩首行动"
+      ],
+      "official_recommended_items": [
+        "高周波电锯",
+        "火力风暴潮",
+        "未唱名面具",
+        "碎星斩舰刀",
+        "星航履",
+        "斩首行动"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "火花",
+        "银狼LV.999"
+      ],
+      "roll_plan": "4 费前排欢愉核，7~8 级搜 2★ 砂金·戏浪；必须先把欢愉人数顶到 2 人以上，让星神★阿哈进入高权重状态。",
+      "affix_risks": [
+        "欢愉配件不来时体系强度断档，需及时转银狼LV.999 或其他体系。",
+        "高效果抵抗词缀会削弱欢愉伤害叠层。"
+      ],
+      "trap_warnings": [
+        "砂金（生存形态）与砂金·戏浪（欢愉输出形态）属同一本体等价组，别当两张卡重复养。",
+        "未唱名面具是欢愉主 C 的核心装，不要错给非欢愉角色。"
+      ]
+    },
+    {
+      "carry": "绯英",
+      "tier": "A",
+      "cost": 2,
+      "cost_forms": [
+        2
+      ],
+      "position": "前后排",
+      "playstyle": "reroll_low",
+      "bonds_from_ssot": [
+        "幻月游戏",
+        "能量"
+      ],
+      "main_bonds": [
+        "能量",
+        "幻月游戏"
+      ],
+      "support_bonds": [
+        "连击",
+        "治疗"
+      ],
+      "mandatory_partners": [],
+      "preferred_supports": [
+        "星期日",
+        "知更鸟·晴歌",
+        "花火",
+        "缇宝",
+        "寒鸦"
+      ],
+      "preferred_sustains": [
+        "藿藿",
+        "风堇",
+        "灵砂"
+      ],
+      "bis_offensive_items": [
+        "永动机",
+        "冷笑话引擎",
+        "火力风暴潮",
+        "反重力皮靴",
+        "碎星斩舰刀",
+        "高周波电锯"
+      ],
+      "official_recommended_items": [
+        "永动机",
+        "冷笑话引擎",
+        "火力风暴潮",
+        "反重力皮靴",
+        "碎星斩舰刀",
+        "高周波电锯"
+      ],
+      "avoid_items": [
+        "信心注入器",
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "early_holders": [
+        "绯英",
+        "瓦尔特"
+      ],
+      "roll_plan": "2 费能量核，5~6 级追 3★ 绯英；永动机 + 冷笑话引擎把终结技循环拉满，配星期日/知更鸟·晴歌补能量。",
+      "affix_risks": [
+        "吸能/减能词缀直接断大招循环，需要更多回能装（星航履/蓄能帆）。",
+        "禁终结技词缀基本免谈。"
+      ],
+      "trap_warnings": [
+        "绯英吃终结技释放频率，不要给它穿需要普攻叠层的装（乱披风拳法类光环也不适配）。"
+      ]
     }
   ]
 }

@@ -105,6 +105,8 @@ class LineupCommitmentState:
     lock_score: float = 0.0
     pivot_candidate_id: str = ""
     pivot_streak: int = 0
+    # 最近一次计入 pivot_streak 的「回合/阶段」观测键：同一回合内重复观测不得重复累计领先次数
+    pivot_last_key: str = ""
     # 附加可观测字段（不参与锁定判定，仅供面板与回归诊断）
     switch_count: int = 0
     last_pivot_reason: str = ""
@@ -128,6 +130,7 @@ class LineupCommitmentState:
             "lock_score": round(float(self.lock_score), 4),
             "pivot_candidate_id": self.pivot_candidate_id,
             "pivot_streak": int(self.pivot_streak),
+            "pivot_last_key": self.pivot_last_key,
             "switch_count": int(self.switch_count),
             "last_pivot_reason": self.last_pivot_reason,
             "opening_signal_consumed": bool(self.opening_signal_consumed),
@@ -352,13 +355,20 @@ class LineupCommitmentManager:
         is_trap_bond: Optional[Callable[[str], bool]] = None,
         has_roster_evidence: bool = True,
         opening_signals: Sequence[Any] = (),
+        stage_key: str = "",
+        round_num: int = 0,
     ) -> LineupCommitmentState:
         """输入按契合度降序排列的攻略候选，更新锁定状态并返回最新状态。
 
         说明：`ranked_guides` 的 score 必须是**未叠加惯性加分的原始分**（由调用方保证），
         锁定与换阵判定均基于原始分分差，惯性加分只用于对外排序与投票。
+
+        `stage_key` / `round_num`：当前对局的阶段码与回合号。二者任一非空时启用「同回合去重」：
+        同一回合/阶段内被反复观测（例如商店/装备/站位等只读查询各触发一次评估）只累计 1 次换阵领先，
+        绝不因同一帧的多次查询把 `pivot_streak` 刷满而误换阵。不传时保持原有「每次观测各计 1 次」语义。
         """
         plane = max(1, min(3, int(stage_plane or 1)))
+        observe_key = self._observe_key(stage_key=stage_key, round_num=round_num)
         ranked = [
             cand
             for cand in (GuideCandidate.from_any(item) for item in (ranked_guides or ()))
@@ -418,7 +428,7 @@ class LineupCommitmentManager:
             state.pivot_streak = 0
             return state
 
-        reason = self._pivot_reason(top, is_trap_bond=is_trap_bond)
+        reason = self._pivot_reason(top, is_trap_bond=is_trap_bond, observe_key=observe_key)
         if not reason:
             return state
         self._commit(
@@ -516,11 +526,24 @@ class LineupCommitmentManager:
                 return cand
         return None
 
+    @staticmethod
+    def _observe_key(*, stage_key: str = "", round_num: int = 0) -> str:
+        """构造「同回合/同阶段」观测去重键；两者皆空时返回空串（关闭去重，保持向后兼容）。"""
+        stage = str(stage_key or "").strip()
+        try:
+            rn = int(round_num or 0)
+        except (TypeError, ValueError):
+            rn = 0
+        if not stage and rn <= 0:
+            return ""
+        return f"{stage}|{rn}"
+
     def _pivot_reason(
         self,
         challenger: GuideCandidate,
         *,
         is_trap_bond: Optional[Callable[[str], bool]] = None,
+        observe_key: str = "",
     ) -> str:
         state = self.state
         locked_bond = str(state.locked_main_bond or "").strip()
@@ -538,11 +561,22 @@ class LineupCommitmentManager:
             state.pivot_streak = PIVOT_CONSECUTIVE_ROUNDS
             return "opening_high_signal"
         lead = float(challenger.score) - float(state.lock_score)
+        # 同回合/同阶段去重：同一观测键下的重复评估不得重复累计领先次数，
+        # 避免商店/装备/站位等多个只读查询在同一帧把 pivot_streak 刷满而误换阵。
+        same_observation = bool(
+            observe_key
+            and observe_key == state.pivot_last_key
+            and challenger.guide_id == state.pivot_candidate_id
+        )
         if challenger.guide_id == state.pivot_candidate_id:
-            state.pivot_streak = int(state.pivot_streak) + 1
+            if not same_observation:
+                state.pivot_streak = int(state.pivot_streak) + 1
+                if observe_key:
+                    state.pivot_last_key = observe_key
         else:
             state.pivot_candidate_id = challenger.guide_id
             state.pivot_streak = 1
+            state.pivot_last_key = observe_key
         if lead >= PIVOT_SCORE_MARGIN and state.pivot_streak >= PIVOT_CONSECUTIVE_ROUNDS:
             return "dominant_lead"
         return ""
@@ -598,7 +632,9 @@ class LineupCommitmentManager:
         state.locked_guide_id = cand.guide_id
         state.locked_guide_title = cand.title or self._guide_titles.get(cand.guide_id, "")
         state.locked_main_bond = cand.main_bond or self._guide_main_bonds.get(cand.guide_id, "")
-        state.locked_primary_carry = primary
+        # P2-2：严禁用空串覆盖已锁定的唯一主 C（攻略缺 carry_roles 或定位回调判空时保持原锁定）
+        if primary:
+            state.locked_primary_carry = primary
         state.lock_plane = int(plane)
         state.lock_score = float(cand.score)
         core_roles: Set[str] = set(_clean_names(final_roles))
@@ -609,6 +645,7 @@ class LineupCommitmentManager:
         state.stage_roles = set(_clean_names(stage_roles)) or set(core_roles)
         state.pivot_candidate_id = ""
         state.pivot_streak = 0
+        state.pivot_last_key = ""
         state.last_pivot_reason = reason
         if siblings is None:
             state.sibling_guide_ids = list(self._pick_siblings(ranked, cand))

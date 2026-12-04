@@ -3,6 +3,8 @@
  *   1. Copies `dsh-currency-wars` (package.json + index.js) into ~/.dsh/profiles/<profile>/node_modules/
  *   2. Registers `- id: currency-wars / name: dsh-currency-wars` in cordis.patch.yml (with timestamped backup)
  *   3. Syncs the DSH global skill into ~/.agents/skills/currency-wars-cli/SKILL.md
+ *   4. Syncs the Antigravity (Gemini) plugin copy: skills/currency-wars-cli/SKILL.md + scripts/{cw.cmd,cw.ps1}
+ *      (only when ~/.gemini/config/plugins/currency-wars-cli already exists, so clean machines are unaffected)
  *
  * Usage:
  *   node install_dsh_plugin.mjs              # installs to all existing profiles (desktop/headless/web)
@@ -16,6 +18,11 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DSH_HOME = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
 const AGENTS_SKILLS_DIR = path.join(os.homedir(), '.agents', 'skills', 'currency-wars-cli');
+/** Antigravity (Gemini) user-level plugin root; synced only when the plugin is already installed. */
+const ANTIGRAVITY_PLUGIN_DIR =
+  process.env.CW_ANTIGRAVITY_DIR || path.join(os.homedir(), '.gemini', 'config', 'plugins', 'currency-wars-cli');
+/** Repo-side sources for the Antigravity plugin copy (kept next to dsh/ so both stay in one diff). */
+const ANTIGRAVITY_SRC_DIR = path.resolve(__dirname, '..', 'antigravity');
 
 function installIntoProfile(profileName) {
   const profileDir = path.join(DSH_HOME, 'profiles', profileName);
@@ -88,12 +95,54 @@ function syncGlobalSkill() {
 }
 
 
+/**
+ * Sync the Antigravity (Gemini) plugin copy from `cli_plugin/antigravity/`.
+ *
+ * The installed plugin lives outside this repo, so it drifts silently: this keeps its SKILL.md and
+ * launcher scripts identical to the repo source. Never throws — a missing Antigravity install (clean
+ * CI machine, other user) must not fail the DSH install.
+ */
+function syncAntigravityPlugin() {
+  const result = { dir: ANTIGRAVITY_PLUGIN_DIR, synced: [], skipped: false, error: null };
+  try {
+    if (!fs.existsSync(ANTIGRAVITY_PLUGIN_DIR)) {
+      result.skipped = true;
+      result.reason = 'antigravity_plugin_not_installed';
+      return result;
+    }
+    if (!fs.existsSync(ANTIGRAVITY_SRC_DIR)) {
+      result.skipped = true;
+      result.reason = 'antigravity_source_dir_missing';
+      return result;
+    }
+    const skillDstDir = path.join(ANTIGRAVITY_PLUGIN_DIR, 'skills', 'currency-wars-cli');
+    const scriptsDstDir = path.join(ANTIGRAVITY_PLUGIN_DIR, 'scripts');
+    fs.mkdirSync(skillDstDir, { recursive: true });
+    fs.mkdirSync(scriptsDstDir, { recursive: true });
+    const plan = [
+      [path.join(ANTIGRAVITY_SRC_DIR, 'SKILL.md'), path.join(skillDstDir, 'SKILL.md')],
+      [path.join(ANTIGRAVITY_SRC_DIR, 'cw.cmd'), path.join(scriptsDstDir, 'cw.cmd')],
+      [path.join(ANTIGRAVITY_SRC_DIR, 'cw.ps1'), path.join(scriptsDstDir, 'cw.ps1')],
+    ];
+    for (const [src, dst] of plan) {
+      if (!fs.existsSync(src)) continue;
+      fs.copyFileSync(src, dst);
+      result.synced.push(dst);
+    }
+    return result;
+  } catch (error) {
+    result.error = String(error && error.message ? error.message : error);
+    return result;
+  }
+}
+
 function main() {
   const argProfiles = process.argv.slice(2).filter(Boolean);
   const profiles = argProfiles.length > 0 ? argProfiles : ['desktop', 'headless', 'web'];
   const results = profiles.map(installIntoProfile);
   const skillPath = syncGlobalSkill();
-  console.log(JSON.stringify({ ok: true, profiles: results, skillPath }, null, 2));
+  const antigravity = syncAntigravityPlugin();
+  console.log(JSON.stringify({ ok: true, profiles: results, skillPath, antigravity }, null, 2));
 }
 
 main();

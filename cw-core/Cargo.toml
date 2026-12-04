@@ -3,7 +3,7 @@ name = "cw_core"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
-description = "Currency Wars (货币战争) Rust 核心引擎：平台 I/O、几何变换、无锁捕获、常驻守护进程与 ONNX 热路径推理"
+description = "Currency Wars (货币战争) Rust core: Win32 window probing, 16:9 geometry, lock-free capture, human-like input, ONNX vision and the named-pipe data plane"
 license = "MIT"
 repository = "https://example.invalid/StarRailAutoChess"
 publish = false
@@ -12,9 +12,16 @@ publish = false
 name = "cw_core"
 path = "src/lib.rs"
 
+# 原生数据面服务（命名管道）：唯一保留的可执行体。
 [[bin]]
-name = "cw_daemon"
-path = "src/bin/cw_daemon.rs"
+name = "cw_native_svc"
+path = "src/bin/cw_native_svc.rs"
+required-features = ["pipe-service"]
+
+[features]
+default = ["vision", "pipe-service"]
+vision = ["dep:ort", "dep:image"]
+pipe-service = ["dep:tokio", "vision"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -22,13 +29,11 @@ serde_json = "1"
 thiserror = "2"
 tracing = "0.1"
 rand = "0.9"
-# Phase 2：常驻守护进程（axum HTTP + tokio 运行时）
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "io-util"] }
-# Phase 3：ONNX 热路径推理。load-dynamic 保证链接期不依赖 onnxruntime，运行时按候选路径加载。
-ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"], optional = true }
+# ONNX 热路径推理。load-dynamic 保证链接期不依赖 onnxruntime，运行时按候选路径加载。
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic"], optional = true }
 # 离线截图/对拍图像解码（PNG/JPEG），仅在读图路径使用。
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
 
 # 与 autochess/desktop/src-tauri 的传递依赖 windows 0.62.2 保持一致，避免二进制内出现两份 windows crate。
 [target.'cfg(windows)'.dependencies]
@@ -40,7 +45,12 @@ windows = { version = "0.62", features = [
     "Win32_Graphics_Gdi",
     "Win32_Graphics_Dwm",
     "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
     "Win32_Storage_Xps",
+    "Win32_System_Pipes",
+    "Win32_System_IO",
+    "Win32_System_Memory",
     "Win32_System_Threading",
     "Win32_System_LibraryLoader",
     "Win32_System_SystemInformation",
@@ -49,11 +59,8 @@ windows = { version = "0.62", features = [
 
 [dev-dependencies]
 serde_json = "1"
-tower = { version = "0.5", features = ["util"] }
-http-body-util = "0.1"
 
 [profile.release]
 lto = "thin"
 codegen-units = 1
 opt-level = 3
-

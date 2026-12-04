@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-core/infra/async_action_executor.py - 微秒级混合定时器与拟人鼠标物理轨迹原语
+"""core/infra/async_action_executor.py - 微秒级混合定时器与拟人鼠标物理轨迹原语
 
-核心原语：
-1. AdaptiveWindMouse: 自适应紧迫度动态缩放 WindMouse 拟人鼠标物理模型 (mu in [0.0, 1.0])；
-2. MicrosecondTimer: 混合微秒级定时器，按需懒加载 timeBeginPeriod(1) + 混合自旋睡眠 (time.sleep(0) 出让 GIL)。
+1. AdaptiveWindMouse：自适应紧迫度 WindMouse 拟人轨迹 (mu in [0.0, 1.0])；
+2. MicrosecondTimer：按需 timeBeginPeriod(1) + 混合自旋睡眠的微秒级定时器。
 """
 from __future__ import annotations
 
@@ -13,7 +11,6 @@ import ctypes
 import logging
 import math
 import random
-import sys
 import threading
 import time
 from typing import List, Optional, Tuple
@@ -29,44 +26,28 @@ except Exception:
 
 _winmm_lock = threading.Lock()
 _winmm_period_active = False
-_original_switch_interval: Optional[float] = None
 
 
 def _ensure_winmm_timer_period() -> None:
-    """按需懒加载请求 Windows 1ms 高精度系统定时器分辨率，并优化 Python GIL 调度周期"""
-    global _winmm_period_active, _original_switch_interval
+    """按需懒加载 1ms 高精度系统定时器分辨率（不改进程级 GIL 切换周期）"""
+    global _winmm_period_active
     with _winmm_lock:
-        if not _winmm_period_active:
-            if winmm is not None:
-                try:
-                    res = winmm.timeBeginPeriod(1)
-                    if res == 0:
-                        _winmm_period_active = True
-                except Exception as e:
-                    logger.debug(f"winmm.timeBeginPeriod(1) failed: {e}")
+        if not _winmm_period_active and winmm is not None:
             try:
-                if _original_switch_interval is None:
-                    _original_switch_interval = sys.getswitchinterval()
-                if sys.getswitchinterval() > 0.0005:
-                    sys.setswitchinterval(0.0005)
-            except Exception:
-                pass
+                if winmm.timeBeginPeriod(1) == 0:
+                    _winmm_period_active = True
+            except Exception as e:
+                logger.debug(f"winmm.timeBeginPeriod(1) failed: {e}")
 
 
 def _release_winmm_timer_period() -> None:
-    """释放 Windows 定时器分辨率设置，恢复系统与 Python 默认设置"""
-    global _winmm_period_active, _original_switch_interval
+    """释放 Windows 定时器分辨率设置（幂等）"""
+    global _winmm_period_active
     with _winmm_lock:
         if _winmm_period_active and winmm is not None:
             try:
                 winmm.timeEndPeriod(1)
                 _winmm_period_active = False
-            except Exception:
-                pass
-        if _original_switch_interval is not None:
-            try:
-                sys.setswitchinterval(_original_switch_interval)
-                _original_switch_interval = None
             except Exception:
                 pass
 
@@ -75,9 +56,7 @@ atexit.register(_release_winmm_timer_period)
 
 
 class MicrosecondTimer:
-    """
-    高精度微秒级混合定时器（首次休眠时按需惰性初始化 timeBeginPeriod）
-    """
+    """高精度微秒级混合定时器（首次休眠时按需惰性初始化 timeBeginPeriod）"""
 
     @staticmethod
     def sleep_precise(duration_sec: float) -> None:
@@ -111,9 +90,7 @@ class MicrosecondTimer:
 
 
 class AdaptiveWindMouse:
-    """
-    自适应紧迫度 WindMouse 拟人化物理鼠标轨迹生成器（实时联动 GLOBAL_SETTINGS.mouse）
-    """
+    """自适应紧迫度 WindMouse 拟人化物理鼠标轨迹生成器（实时联动 GLOBAL_SETTINGS.mouse）"""
 
     @staticmethod
     def generate_path(
@@ -140,41 +117,34 @@ class AdaptiveWindMouse:
         wind_cfg = max(0.0, float(getattr(m_cfg, "wind", 3.0) if wind is None else wind))
         arrival_radius = max(1.0, float(getattr(m_cfg, "damping_dist", 15.0) if damping_dist is None else damping_dist))
         tol_radius = max(0.5, float(getattr(m_cfg, "target_tolerance", 1.5) if target_tolerance is None else target_tolerance))
-
         hypot = math.hypot
         gauss = random.gauss
         inv_sqrt3 = 1.0 / 1.732
-
         sx_i, sy_i = int(start_x), int(start_y)
         ex_i, ey_i = int(end_x), int(end_y)
         dx, dy = float(ex_i - sx_i), float(ey_i - sy_i)
         dist = hypot(dx, dy)
         if dist <= tol_radius or dist < 2.0:
             return [(sx_i, sy_i), (ex_i, ey_i)]
-
         step_dist = 18.0 + 36.0 * urgency_val
         expected_steps = max(8, int(dist / step_dist))
         max_steps = expected_steps * 2
-
         gravity_base = grav_cfg * (1.0 + 2.5 * urgency_val)
         wind_base = wind_cfg * (1.0 - 0.7 * urgency_val)
         wind_sigma_outer = max(0.01, wind_base)
         max_vel = (dist / expected_steps) * (1.3 + 1.2 * urgency_val)
         eff_max_vel_outer = min(max_step_cap, max(1.5, max_vel))
         inv_arrival = 1.0 / arrival_radius
-
         cur_x, cur_y = float(sx_i), float(sy_i)
         vx, vy = 0.0, 0.0
         wind_x, wind_y = 0.0, 0.0
         last_pt = (sx_i, sy_i)
         path: List[Tuple[int, int]] = [last_pt]
-
         for _ in range(max_steps):
             d_x, d_y = ex_i - cur_x, ey_i - cur_y
             d_mag = hypot(d_x, d_y)
             if d_mag <= tol_radius:
                 break
-
             if d_mag < arrival_radius:
                 ratio = d_mag * inv_arrival
                 g_eff = gravity_base * ratio
@@ -186,32 +156,26 @@ class AdaptiveWindMouse:
                 w_sigma = wind_sigma_outer
                 damping = inv_sqrt3
                 eff_max_vel = eff_max_vel_outer
-
             wind_x = (wind_x * inv_sqrt3) + gauss(0.0, w_sigma)
             wind_y = (wind_y * inv_sqrt3) + gauss(0.0, w_sigma)
-
             inv_d = g_eff / d_mag
             vx = (vx * damping) + wind_x + d_x * inv_d
             vy = (vy * damping) + wind_y + d_y * inv_d
-
             v_mag = hypot(vx, vy)
             if v_mag > eff_max_vel:
                 scale = eff_max_vel / v_mag
                 vx *= scale
                 vy *= scale
-
             cur_x += vx
             cur_y += vy
             pt = (int(round(cur_x)), int(round(cur_y)))
             if pt != last_pt:
                 path.append(pt)
                 last_pt = pt
-
         last_x, last_y = last_pt
         rem_dx = float(ex_i - last_x)
         rem_dy = float(ey_i - last_y)
         rem_dist = hypot(rem_dx, rem_dy)
-
         if rem_dist > max_step_cap:
             sub_cap = max(5.0, max_step_cap * 0.85)
             n_sub = int(math.ceil(rem_dist / sub_cap))
@@ -226,14 +190,9 @@ class AdaptiveWindMouse:
                 path.append((ex_i, ey_i))
         elif last_pt != (ex_i, ey_i):
             path.append((ex_i, ey_i))
-
         if len(path) < 2:
             path.append((ex_i, ey_i))
-
         return path
 
 
-__all__ = [
-    "MicrosecondTimer",
-    "AdaptiveWindMouse",
-]
+__all__ = ["MicrosecondTimer", "AdaptiveWindMouse"]

@@ -1,79 +1,39 @@
-import {
-  LayoutGrid,
-  Layers,
-  LineChart,
-  Settings,
-  Puzzle,
-  Moon,
-  Sun,
-} from "lucide-react";
+import { LayoutGrid, Layers, LineChart, Moon, Puzzle, Settings, SlidersHorizontal, Sun, type LucideIcon } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { getRegisteredPages, type PageDefinition } from "../registry/modules";
+import { apiClient } from "../services/apiClient";
+import { openExternalUrl } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
-
-function renderIcon(kind: PageDefinition["icon"]) {
-  const cls = "w-4 h-4";
-  switch (kind) {
-    case "home":
-      return <LayoutGrid className={cls} />;
-    case "strategy":
-      return <Layers className={cls} />;
-    case "report":
-      return <LineChart className={cls} />;
-    case "settings":
-      return <Settings className={cls} />;
-    default:
-      return <Puzzle className={cls} />;
-  }
-}
-
+const ICON_CLS = "w-[18px] h-[18px]";
+const STUDIO_LABEL = "高级调参工作台（角色/羁绊/装备/规则）";
+const RAIL_BTN = "w-full py-2 flex items-center justify-center text-fg-3 transition-colors hover:text-fg hover:bg-[var(--hover)]";
+const ICONS: Record<PageDefinition["icon"], LucideIcon> = { home: LayoutGrid, strategy: Layers, report: LineChart, settings: Settings, plugin: Puzzle };
+const renderIcon = (kind: PageDefinition["icon"]) => { const Icon = ICONS[kind] ?? Puzzle; return <Icon className={ICON_CLS} />; };
 export function SideRail() {
-  const { activeTab, setActiveTab, preferences, setTheme, apiConnected } = useAppStore();
+  const { activeTab, setActiveTab, theme, setTheme } = useAppStore(
+    useShallow((s) => ({ activeTab: s.activeTab, setActiveTab: s.setActiveTab, theme: s.preferences.theme, setTheme: s.setTheme })),
+  );
   const pages = getRegisteredPages();
-
   return (
-    <aside
-      className="w-16 py-3 flex flex-col items-center justify-between shrink-0 select-none"
-      style={{ background: "var(--rail)", borderRight: "1px solid var(--border)" }}
-    >
-      <nav className="flex flex-col gap-1.5 w-full px-2">
-        {pages.map((p) => {
-          const active = activeTab === p.id;
+    <aside className="w-14 py-2 flex flex-col items-center justify-between shrink-0 select-none" style={{ background: "var(--rail)", borderRight: "1px solid var(--border)" }}>
+      <nav className="flex flex-col gap-0.5 w-full">
+        {pages.map((page, idx) => {
+          const active = activeTab === page.id;
           return (
-            <button
-              key={p.id}
-              onClick={() => setActiveTab(p.id)}
-              className="flex flex-col items-center gap-1 py-2 rounded-xl text-xs transition cursor-pointer"
-              style={{
-                background: active ? "var(--accent-soft)" : "transparent",
-                color: active ? "var(--accent)" : "var(--text-3)",
-              }}
-            >
-              {renderIcon(p.icon)}
-              <span className="text-[11px]">{p.label}</span>
+            <button key={page.id} onClick={() => setActiveTab(page.id)} title={`${page.label} (Ctrl+${idx + 1})`} aria-current={active ? "page" : undefined}
+              className={`relative flex flex-col items-center gap-1 py-2 w-full transition-colors ${active ? "text-accent" : "text-fg-3 hover:text-fg hover:bg-[var(--hover)]"}`}>
+              {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full" style={{ background: "var(--accent)" }} />}
+              {renderIcon(page.icon)}
+              <span className="text-[10px] leading-none">{page.label}</span>
             </button>
           );
         })}
       </nav>
-
-      <div className="flex flex-col items-center gap-2.5">
-        <button
-          onClick={() => void setTheme(preferences.theme === "dark" ? "light" : "dark")}
-          className="w-9 h-9 rounded-xl flex items-center justify-center transition hover:opacity-80 cursor-pointer"
-          style={{
-            background: "var(--inset)",
-            border: "1px solid var(--border)",
-            color: "var(--text-2)",
-          }}
-          title={preferences.theme === "dark" ? "切换浅色" : "切换深色"}
-        >
-          {preferences.theme === "dark" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+      <div className="w-full">
+        <button onClick={() => void openExternalUrl(apiClient.studioUrl())} className={RAIL_BTN} title={STUDIO_LABEL} aria-label={STUDIO_LABEL}><SlidersHorizontal className={ICON_CLS} /></button>
+        <button onClick={() => void setTheme(theme === "dark" ? "light" : "dark")} className={RAIL_BTN} title={theme === "dark" ? "切换到浅色主题" : "切换到深色主题"} aria-label="切换主题">
+          {theme === "dark" ? <Moon className={ICON_CLS} /> : <Sun className={ICON_CLS} />}
         </button>
-
-        <span
-          className="w-2 h-2 rounded-full"
-          style={{ background: apiConnected ? "var(--ok)" : "var(--danger)" }}
-          title={apiConnected ? "本地服务已连接" : "本地服务未连接"}
-        />
       </div>
     </aside>
   );

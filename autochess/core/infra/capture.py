@@ -1,18 +1,14 @@
 # -*- coding: utf-8 -*-
-"""
-core/infra/capture.py - 《崩坏：星穹铁道》独立窗口内存屏幕捕捉模块
+"""core/infra/capture.py - 《崩坏：星穹铁道》独立窗口内存屏幕捕捉模块
 
-核心技术：
-- 基于 Windows Graphics Capture (WGC) API，直接从系统/显存的 DWM 合成表面捕获独占窗口纹理。
-- 非侵入性：零注入、零内存钩子、不修改游戏进程虚拟内存，安全合规。
-- 遮挡免疫：即使游戏窗口被浏览器、IDE、聊天工具遮挡，捕获到的画面依然是纯净的游戏渲染内容。
+基于 Windows Graphics Capture (WGC) 从 DWM 合成表面捕获独占窗口纹理（遮挡免疫、零注入），
+并提供 Win32 GDI BitBlt 备选；`CW_USE_NATIVE_DATAPLANE=1` 时可选用 Rust 原生数据面抓帧。
 """
 
 import ctypes
 from ctypes import wintypes
 import logging
-import os
-import re
+import math
 import threading
 import time
 from typing import Optional, Tuple
@@ -20,6 +16,7 @@ from typing import Optional, Tuple
 import cv2
 import numpy as np
 
+from core.infra._native_hook import native_bgra_frame
 from core.infra.elevation import ensure_system_context
 from core.infra.game_window import (
     TARGET_CLASS as _GAME_WINDOW_CLASS,
@@ -41,7 +38,6 @@ except ImportError:
     Frame = object
     InternalCaptureControl = object
 
-
 _CAPTURE_INIT_LOCK = threading.Lock()
 _CAPTURE_CONTEXT_INITIALIZED = False
 
@@ -61,57 +57,38 @@ def normalize_capture_backend(backend: Optional[str]) -> str:
 
 class _BITMAPINFOHEADER(ctypes.Structure):
     _fields_ = [
-        ("biSize", wintypes.DWORD),
-        ("biWidth", wintypes.LONG),
-        ("biHeight", wintypes.LONG),
-        ("biPlanes", wintypes.WORD),
-        ("biBitCount", wintypes.WORD),
-        ("biCompression", wintypes.DWORD),
-        ("biSizeImage", wintypes.DWORD),
-        ("biXPelsPerMeter", wintypes.LONG),
-        ("biYPelsPerMeter", wintypes.LONG),
-        ("biClrUsed", wintypes.DWORD),
-        ("biClrImportant", wintypes.DWORD),
+        ("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+        ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+        ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG),
+        ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD),
     ]
 
 
 class _BITMAPINFO(ctypes.Structure):
-    _fields_ = [
-        ("bmiHeader", _BITMAPINFOHEADER),
-        ("bmiColors", wintypes.DWORD * 3),
-    ]
+    _fields_ = [("bmiHeader", _BITMAPINFOHEADER), ("bmiColors", wintypes.DWORD * 3)]
 
 
 class _BitBltSurface:
     """复用同一分辨率的 GDI CompatibleDC + CreateDIBSection，避免每帧分配/泄漏 GDI 句柄。"""
 
     def __init__(self) -> None:
-        self.width: int = 0
-        self.height: int = 0
+        self.width = 0
+        self.height = 0
         self.hdc_mem: Optional[int] = None
         self.hbmp: Optional[int] = None
         self.old_obj: Optional[int] = None
-        self.bits_ptr: ctypes.c_void_p = ctypes.c_void_p()
+        self.bits_ptr = ctypes.c_void_p()
 
     def ensure(self, hdc_src: int, width: int, height: int) -> bool:
-        if (
-            self.width == width
-            and self.height == height
-            and self.hdc_mem
-            and self.hbmp
-            and self.bits_ptr.value
-        ):
+        if self.width == width and self.height == height and self.hdc_mem and self.hbmp and self.bits_ptr.value:
             return True
-
         self.close()
         if width <= 0 or height <= 0 or not hdc_src:
             return False
-
         gdi32 = ctypes.windll.gdi32
         hdc_mem = gdi32.CreateCompatibleDC(hdc_src)
         if not hdc_mem:
             return False
-
         bmi = _BITMAPINFO()
         bmi.bmiHeader.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
         bmi.bmiHeader.biWidth = width
@@ -119,120 +96,112 @@ class _BitBltSurface:
         bmi.bmiHeader.biPlanes = 1
         bmi.bmiHeader.biBitCount = 32
         bmi.bmiHeader.biCompression = _BI_RGB
-
         bits_ptr = ctypes.c_void_p()
-        hbmp = gdi32.CreateDIBSection(
-            hdc_mem,
-            ctypes.byref(bmi),
-            0,  # DIB_RGB_COLORS
-            ctypes.byref(bits_ptr),
-            None,
-            0,
-        )
+        hbmp = gdi32.CreateDIBSection(hdc_mem, ctypes.byref(bmi), 0, ctypes.byref(bits_ptr), None, 0)
         if not hbmp or not bits_ptr.value:
             if hbmp:
                 gdi32.DeleteObject(hbmp)
             gdi32.DeleteDC(hdc_mem)
             return False
-
-        old_obj = gdi32.SelectObject(hdc_mem, hbmp)
-        self.width = width
-        self.height = height
-        self.hdc_mem = hdc_mem
-        self.hbmp = hbmp
-        self.old_obj = old_obj
-        self.bits_ptr = bits_ptr
+        self.width, self.height = width, height
+        self.hdc_mem, self.hbmp, self.old_obj, self.bits_ptr = hdc_mem, hbmp, gdi32.SelectObject(hdc_mem, hbmp), bits_ptr
         return True
 
     def read_bgra(self) -> np.ndarray:
         buf_ptr = ctypes.cast(self.bits_ptr, ctypes.POINTER(ctypes.c_uint8))
-        arr = np.ctypeslib.as_array(buf_ptr, shape=(self.height, self.width, 4))
-        return arr.copy()
+        return np.ctypeslib.as_array(buf_ptr, shape=(self.height, self.width, 4)).copy()
 
     def close(self) -> None:
-        gdi32 = getattr(ctypes, "windll", None)
-        gdi32 = gdi32.gdi32 if gdi32 is not None else None
-        try:
-            if gdi32 is not None and self.hdc_mem:
-                if self.old_obj:
-                    try:
+        windll = getattr(ctypes, "windll", None)
+        gdi32 = windll.gdi32 if windll is not None else None
+        if gdi32 is not None:
+            try:
+                if self.hdc_mem:
+                    if self.old_obj:
                         gdi32.SelectObject(self.hdc_mem, self.old_obj)
-                    except Exception:
-                        pass
-                if self.hbmp:
-                    try:
+                    if self.hbmp:
                         gdi32.DeleteObject(self.hbmp)
-                    except Exception:
-                        pass
-                try:
                     gdi32.DeleteDC(self.hdc_mem)
-                except Exception:
-                    pass
-            elif gdi32 is not None and self.hbmp:
-                try:
+                elif self.hbmp:
                     gdi32.DeleteObject(self.hbmp)
-                except Exception:
-                    pass
-        finally:
-            self.width = 0
-            self.height = 0
-            self.hdc_mem = None
-            self.hbmp = None
-            self.old_obj = None
-            self.bits_ptr = ctypes.c_void_p()
+            except Exception:
+                pass
+        self.width = self.height = 0
+        self.hdc_mem = self.hbmp = self.old_obj = None
+        self.bits_ptr = ctypes.c_void_p()
+
+
+_WIN32_SPECS = (
+    ("IsWindow", [wintypes.HWND], wintypes.BOOL),
+    ("IsIconic", [wintypes.HWND], wintypes.BOOL),
+    ("IsWindowVisible", [wintypes.HWND], wintypes.BOOL),
+    ("GetClientRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+    ("GetWindowTextLengthW", [wintypes.HWND], ctypes.c_int),
+    ("GetWindowTextW", [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+    ("GetClassNameW", [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
+    ("OpenDesktopW", [wintypes.LPCWSTR, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], ctypes.c_void_p),
+    ("SetThreadDesktop", [ctypes.c_void_p], wintypes.BOOL),
+    ("CloseDesktop", [ctypes.c_void_p], wintypes.BOOL),
+    ("GetDC", [wintypes.HWND], wintypes.HDC),
+    ("ReleaseDC", [wintypes.HWND, wintypes.HDC], ctypes.c_int),
+)
+_GDI32_SPECS = (
+    ("CreateCompatibleDC", [wintypes.HDC], wintypes.HDC),
+    ("DeleteDC", [wintypes.HDC], wintypes.BOOL),
+    ("CreateDIBSection", [wintypes.HDC, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD], wintypes.HBITMAP),
+    ("SelectObject", [wintypes.HDC, wintypes.HGDIOBJ], wintypes.HGDIOBJ),
+    ("DeleteObject", [wintypes.HGDIOBJ], wintypes.BOOL),
+    ("BitBlt", [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD], wintypes.BOOL),
+)
 
 
 class StarRailCapture:
-    """针对《崩坏：星穹铁道》的独立窗口内存捕获器（支持 WGC 主引擎与 Win32 BitBlt 备选）。"""
+    """《崩坏：星穹铁道》独立窗口内存捕获器（WGC 主引擎 + Win32 BitBlt 备选）。"""
+
     TARGET_TITLES = _GAME_WINDOW_TITLES
     TARGET_CLASS = _GAME_WINDOW_CLASS
     TARGET_PROCESS = _GAME_WINDOW_PROCESS
 
-    def __init__(
-        self,
-        target_title: Optional[str] = None,
-        backend: Optional[str] = None,
-        max_fps_override: Optional[float] = None,
-    ):
+    def __init__(self, target_title: Optional[str] = None, backend: Optional[str] = None, max_fps_override: Optional[float] = None):
         self.user_target_title = target_title
-        self._explicit_backend: Optional[str] = (
-            normalize_capture_backend(backend) if backend is not None else None
-        )
-        self._active_backend: str = self.get_capture_backend()
-        self._max_fps_override: Optional[float] = (
-            max(0.2, float(max_fps_override)) if max_fps_override is not None else None
-        )
-        self._last_publish_mono: float = 0.0
+        self._explicit_backend: Optional[str] = normalize_capture_backend(backend) if backend is not None else None
+        self._active_backend = self.get_capture_backend()
+        self._max_fps_override = max(0.2, float(max_fps_override)) if max_fps_override is not None else None
+        self._last_publish_mono = 0.0
         self.matched_title: Optional[str] = None
         self.hwnd: Optional[int] = None
-        self.is_running: bool = False
-
+        self.is_running = False
+        # 生命周期互斥：start()/stop() 串行化（RLock 允许 start 回滚时自重入 stop）
+        self._state_lock = threading.RLock()
         self._latest_frame: Optional[np.ndarray] = None
         self._deferred_raw_frame: Optional[np.ndarray] = None
-        self._reusable_frame: Optional[np.ndarray] = None
-        self._last_frame_ts: float = 0.0
+        self._deferred_converted_frame: Optional[np.ndarray] = None
+        self._last_frame_ts = 0.0
         self._frame_lock = threading.Lock()
         self._frame_event = threading.Event()
         self._capture_thread: Optional[threading.Thread] = None
-        self._capture_control: Optional[InternalCaptureControl] = None
+        self._capture_control = None
         self._capture_obj: Optional[object] = None
         self._capture_ready = threading.Event()
-        self._last_consumed_ts: float = 0.0
+        self._last_consumed_ts = 0.0
         self._bitblt_surface: Optional[_BitBltSurface] = None
         self._bitblt_lock = threading.Lock()
-
         self._triple_buffer: Optional[LockFreeTripleBuffer] = None
-        self._geom_cache = GeometryCache(
-            ttl_sec=float(GLOBAL_SETTINGS.capture.geometry_cache_ttl_s)
-        )
-        self._fps_count: int = 0
-        self._fps_start_time: float = time.time()
-        self.current_fps: float = 0.0
-
+        self._geom_cache = GeometryCache(ttl_sec=float(GLOBAL_SETTINGS.capture.geometry_cache_ttl_s))
+        self._fps_count = 0
+        self._fps_start_time = time.time()
+        self.current_fps = 0.0
+        self._last_wgc_frame_mono = 0.0
+        self._session_reused_for_single = False
+        # 黑屏帧诊断（仅生产者线程写入；消费者经 get_frame_diagnostics() 取副本）
+        self.last_frame_diagnostics: dict = {}
+        self.black_frame_count = 0
+        self._black_frame_warn_ts = 0.0
+        self._black_frame_warn_interval_s = 5.0
         self._init_windows_context()
 
     def set_max_fps_override(self, max_fps: Optional[float]) -> Optional[float]:
-        """设置或清除捕获帧率上限（None 表示跟随全局配置，CLI 场景可设为 1~3 FPS 降载）。"""
+        """设置或清除捕获帧率上限（None 跟随全局配置）。"""
         self._max_fps_override = max(0.2, float(max_fps)) if max_fps is not None else None
         return self._max_fps_override
 
@@ -243,7 +212,7 @@ class StarRailCapture:
         return normalize_capture_backend(getattr(GLOBAL_SETTINGS.capture, "capture_backend", CAPTURE_BACKEND_WGC))
 
     def set_capture_backend(self, backend: Optional[str], restart_if_running: bool = True) -> str:
-        """切换截屏方式；若后台捕获正在运行且方式发生变化，则安全重启以立即生效。"""
+        """切换截屏方式；后台捕获运行中且方式变化时安全重启。"""
         self._explicit_backend = normalize_capture_backend(backend) if backend is not None else None
         target = self.get_capture_backend()
         if restart_if_running and self.is_running and self._active_backend != target:
@@ -252,59 +221,22 @@ class StarRailCapture:
             self.start()
         return target
 
-    def get_cached_geometry(self) -> Optional[dict]:
-        """使用 TTL 缓存获取当前窗口几何参数，避免高频 Win32 句柄查询。"""
-        if not self.hwnd:
-            return None
-        self._geom_cache.ttl = max(0.01, float(GLOBAL_SETTINGS.capture.geometry_cache_ttl_s))
-        return self._geom_cache.get_geometry(self.hwnd)
-
     @staticmethod
     def _init_windows_context():
-        """初始化 Windows 上下文与声明 64 位 Win32 API 参数类型"""
+        """初始化 Windows 上下文并声明 64 位 Win32 API 参数类型（模块级幂等）。"""
         ensure_system_context()
-
         global _CAPTURE_CONTEXT_INITIALIZED
         with _CAPTURE_INIT_LOCK:
             if _CAPTURE_CONTEXT_INITIALIZED:
                 return
-            u32 = ctypes.windll.user32
-            g32 = ctypes.windll.gdi32
-            specs = [
-                (u32.IsWindow, [wintypes.HWND], wintypes.BOOL),
-                (u32.IsIconic, [wintypes.HWND], wintypes.BOOL),
-                (u32.IsWindowVisible, [wintypes.HWND], wintypes.BOOL),
-                (u32.GetClientRect, [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
-                (u32.GetWindowTextLengthW, [wintypes.HWND], ctypes.c_int),
-                (u32.GetWindowTextW, [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
-                (u32.GetClassNameW, [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int], ctypes.c_int),
-                (u32.OpenDesktopW, [wintypes.LPCWSTR, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], ctypes.c_void_p),
-                (u32.SetThreadDesktop, [ctypes.c_void_p], wintypes.BOOL),
-                (u32.CloseDesktop, [ctypes.c_void_p], wintypes.BOOL),
-                (u32.GetDC, [wintypes.HWND], wintypes.HDC),
-                (u32.ReleaseDC, [wintypes.HWND, wintypes.HDC], ctypes.c_int),
-                (g32.CreateCompatibleDC, [wintypes.HDC], wintypes.HDC),
-                (g32.DeleteDC, [wintypes.HDC], wintypes.BOOL),
-                (
-                    g32.CreateDIBSection,
-                    [wintypes.HDC, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD],
-                    wintypes.HBITMAP,
-                ),
-                (g32.SelectObject, [wintypes.HDC, wintypes.HGDIOBJ], wintypes.HGDIOBJ),
-                (g32.DeleteObject, [wintypes.HGDIOBJ], wintypes.BOOL),
-                (
-                    g32.BitBlt,
-                    [wintypes.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD],
-                    wintypes.BOOL,
-                ),
-            ]
-            for fn, argtypes, restype in specs:
-                fn.argtypes, fn.restype = argtypes, restype
-
+            for lib, specs in ((ctypes.windll.user32, _WIN32_SPECS), (ctypes.windll.gdi32, _GDI32_SPECS)):
+                for fn_name, argtypes, restype in specs:
+                    fn = getattr(lib, fn_name)
+                    fn.argtypes, fn.restype = argtypes, restype
             _CAPTURE_CONTEXT_INITIALIZED = True
 
     def find_game_window(self) -> Tuple[Optional[int], Optional[str]]:
-        """枚举系统顶层窗口，结合窗口标题与类名精确定位游戏主窗口。"""
+        """枚举系统顶层窗口，结合标题与类名精确定位游戏主窗口。"""
         self._init_windows_context()
         found_hwnd, found_title = _find_game_window(
             target_title=self.user_target_title,
@@ -317,13 +249,12 @@ class StarRailCapture:
         return found_hwnd, found_title
 
     def check_window_status(self, hwnd: Optional[int] = None) -> Tuple[bool, str]:
-        """检查游戏窗口当前状态（是否存在、是否最小化、尺寸是否合法）。"""
+        """检查游戏窗口状态（存在、非最小化、尺寸合法）。"""
         target_hwnd = hwnd or self.hwnd
         if not target_hwnd or not ctypes.windll.user32.IsWindow(target_hwnd):
             return False, "窗口句柄无效或窗口已关闭"
         if ctypes.windll.user32.IsIconic(target_hwnd):
             return False, "游戏窗口处于最小化状态 (DWM 停止表面渲染)"
-
         rect = _get_window_client_rect(target_hwnd)
         if rect is None:
             return False, "窗口客户区尺寸异常 (0x0)"
@@ -333,53 +264,110 @@ class StarRailCapture:
         return True, f"窗口正常 ({w}x{h})"
 
     def start(self) -> bool:
-        """启动后台高帧率内存捕捉线程（根据配置选择 WGC 或 Win32 BitBlt）。"""
-        if self.is_running:
-            logger.warning("捕获器已处于运行状态。")
+        """启动后台高帧率内存捕捉线程（按配置选择 WGC 或 Win32 BitBlt）。"""
+        with self._state_lock:
+            if self.is_running:
+                logger.warning("捕获器已处于运行状态。")
+                return True
+            if self._capture_thread is not None:
+                if self._capture_thread.is_alive():
+                    logger.error("上一次捕获线程尚未退出，拒绝重复启动。")
+                    return False
+                self._capture_thread = None
+            backend = self.get_capture_backend()
+            self._active_backend = backend
+            if backend == CAPTURE_BACKEND_WGC and WindowsCapture is None:
+                raise RuntimeError("windows-capture 依赖缺失，无法启动 WGC 捕获服务（可切换为 BitBlt 备选方式）。")
+            self.hwnd, self.matched_title = self.find_game_window()
+            if not self.hwnd or not self.matched_title:
+                logger.error("未找到《崩坏：星穹铁道》游戏窗口！请确认游戏已运行且非完全最小化。")
+                return False
+            ok, msg = self.check_window_status()
+            if not ok:
+                logger.warning(f"窗口状态校验提示: {msg}")
+                # 最小化时 DWM/GDI 停止渲染表面，拒绝启动以避免首帧超时失败
+                if "最小化" in (msg or ""):
+                    return False
+            self.is_running = True
+            self._last_wgc_frame_mono = 0.0
+            self._last_publish_mono = 0.0
+            self._frame_event.clear()
+            self._capture_ready.clear()
+            worker = self._capture_worker_bitblt if backend == CAPTURE_BACKEND_BITBLT else self._capture_worker
+            self._capture_thread = threading.Thread(target=worker, daemon=True)
+            self._capture_thread.start()
+            if not self._capture_ready.wait(timeout=3.0):
+                logger.error("捕获会话初始化超时，回滚。")
+                self.stop()
+                return False
+            logger.info(f"已启动独立窗口内存捕获 [方式: {backend.upper()}]，目标窗口: [{self.matched_title}] (HWND: {self.hwnd})")
             return True
-        # 若上次停止超时遗留的线程现已结束，清理引用允许正常重启；若仍在存活则拒绝重入
-        if self._capture_thread is not None:
-            if self._capture_thread.is_alive():
-                logger.error("上一次捕获线程尚未退出，拒绝重复启动。")
-                return False
-            self._capture_thread = None
 
-        backend = self.get_capture_backend()
-        self._active_backend = backend
-        if backend == CAPTURE_BACKEND_WGC and WindowsCapture is None:
-            raise RuntimeError("windows-capture 依赖缺失，无法启动 WGC 捕获服务（可切换为 BitBlt 备选方式）。")
+    def _ensure_latest_frame_buffer(self, height: int, width: int) -> np.ndarray:
+        """在 _frame_lock 保护下取得自持有的 (h, w, 3) uint8 最新帧缓冲（按需重建）。"""
+        buf = self._latest_frame
+        if buf is None or buf.shape != (height, width, 3) or buf.dtype != np.uint8:
+            buf = np.empty((height, width, 3), dtype=np.uint8)
+            self._latest_frame = buf
+        return buf
 
-        self.hwnd, self.matched_title = self.find_game_window()
-        if not self.hwnd or not self.matched_title:
-            logger.error("未找到《崩坏：星穹铁道》游戏窗口！请确认游戏已运行且非完全最小化。")
+    def _update_fps(self, now: float) -> None:
+        """按秒滚动统计实际发布帧率。"""
+        self._fps_count += 1
+        if now - self._fps_start_time >= 1.0:
+            self.current_fps = self._fps_count / (now - self._fps_start_time)
+            self._fps_count = 0
+            self._fps_start_time = now
+
+    def _effective_max_fps(self) -> float:
+        """当前生效帧率上限：全局 max_fps 与实例覆盖值取较小者。"""
+        try:
+            base = float(getattr(GLOBAL_SETTINGS.capture, "max_fps", 60) or 60)
+        except Exception:
+            base = 60.0
+        if self._max_fps_override is not None:
+            base = min(base, float(self._max_fps_override))
+        return max(0.2, min(240.0, base))
+
+    def is_black_frame(self, frame: np.ndarray, *, max_mean: float = 8.0, max_peak: int = 32) -> bool:
+        """采样判定黑屏帧并写入 last_frame_diagnostics；黑屏帧仍正常发布。"""
+        if frame is None or getattr(frame, "size", 0) == 0:
             return False
-
-        ok, msg = self.check_window_status()
-        if not ok:
-            logger.warning(f"窗口状态校验提示: {msg}")
-            # 最小化时 DWM/GDI 停止渲染表面，拒绝启动以避免首帧超时失败
-            if "最小化" in (msg or ""):
+        try:
+            height, width = int(frame.shape[0]), int(frame.shape[1])
+            # 约 6000 个采样像素为基准（最小步长 8），1080p/4K 单帧开销稳定 <0.1ms
+            step = max(8, int(round(math.sqrt((height * width) / 6000.0))))
+            sample = frame[::step, ::step]
+            if sample.size == 0:
                 return False
-
-        self.is_running = True
-        self._frame_event.clear()
-        self._capture_ready.clear()
-        worker = self._capture_worker_bitblt if backend == CAPTURE_BACKEND_BITBLT else self._capture_worker
-        self._capture_thread = threading.Thread(target=worker, daemon=True)
-        self._capture_thread.start()
-
-        # 等控制句柄/轮询线程就绪（通常 <100ms）；失败则回滚，避免残留异常运行状态
-        if not self._capture_ready.wait(timeout=3.0):
-            logger.error("捕获会话初始化超时，回滚。")
-            self.stop()
+            brightness = float(sample.mean())
+            peak = int(sample.max())
+        except Exception as exc:
+            logger.debug(f"黑屏帧采样失败: {exc}")
             return False
-        logger.info(
-            f"已启动独立窗口内存捕获 [方式: {backend.upper()}]，目标窗口: [{self.matched_title}] (HWND: {self.hwnd})"
-        )
-        return True
+        black = bool(brightness <= float(max_mean) and peak <= int(max_peak))
+        self.last_frame_diagnostics = {
+            "brightness": round(brightness, 3), "peak": peak, "black": black, "width": width, "height": height, "ts": time.time(),
+        }
+        if black:
+            self.black_frame_count += 1
+            now_mono = time.monotonic()
+            if (now_mono - self._black_frame_warn_ts) >= self._black_frame_warn_interval_s:
+                self._black_frame_warn_ts = now_mono
+                logger.warning(
+                    f"捕获到黑屏帧 (brightness={brightness:.2f}, peak={peak}, "
+                    f"size={width}x{height}, 累计={self.black_frame_count})，"
+                    "请检查游戏窗口是否最小化/被遮挡或显卡驱动异常。"
+                )
+        return black
+
+    def get_frame_diagnostics(self) -> dict:
+        """返回最近一次发布帧的诊断快照副本。"""
+        diag = self.last_frame_diagnostics
+        return dict(diag) if diag else {}
 
     def _publish_bgra_frame(self, bgra_buf: np.ndarray) -> None:
-        """统一处理 BGRA 原始帧：按需转换 BGRA->BGR，写入三缓冲/复用缓冲并唤醒消费者。"""
+        """统一处理 BGRA 原始帧：转换至自持有缓冲，写入三缓冲并唤醒消费者。"""
         if bgra_buf is None or bgra_buf.size == 0:
             return
         now_mono = time.monotonic()
@@ -394,55 +382,49 @@ class StarRailCapture:
         h, w = bgra_buf.shape[:2]
         cap_cfg = GLOBAL_SETTINGS.capture
         need_convert = (self._latest_frame is None) or (now - self._last_consumed_ts < 0.50)
-        if need_convert:
-            if cap_cfg.triple_buffer_enabled:
-                with self._frame_lock:
-                    if self._triple_buffer is None or self._triple_buffer._shape != (h, w, 3):
-                        self._triple_buffer = LockFreeTripleBuffer((h, w, 3))
-                    tb = self._triple_buffer
-                p_buf = tb.get_producer_buffer()
-                cv2.cvtColor(bgra_buf, cv2.COLOR_BGRA2BGR, dst=p_buf)
-                tb.publish_producer_buffer(now)
-                with self._frame_lock:
-                    self._deferred_raw_frame = None
-                    self._last_frame_ts = now
-                    self._latest_frame = p_buf
-            else:
-                with self._frame_lock:
-                    if self._reusable_frame is None or self._reusable_frame.shape != (h, w, 3):
-                        self._reusable_frame = np.empty((h, w, 3), dtype=np.uint8)
-                    cv2.cvtColor(bgra_buf, cv2.COLOR_BGRA2BGR, dst=self._reusable_frame)
-                    self._latest_frame = self._reusable_frame
-                    self._deferred_raw_frame = None
-                    self._last_frame_ts = now
-            self._frame_event.set()
-        else:
+        if not need_convert:
+            # 长时间无消费者：仅暂存原始帧，跳过整帧 cvtColor
             with self._frame_lock:
                 self._deferred_raw_frame = bgra_buf
             self._frame_event.set()
-
-        self._fps_count += 1
-        if now - self._fps_start_time >= 1.0:
-            self.current_fps = self._fps_count / (now - self._fps_start_time)
-            self._fps_count = 0
-            self._fps_start_time = now
+            self._update_fps(now)
+            return
+        with self._frame_lock:
+            latest = self._ensure_latest_frame_buffer(h, w)
+            cv2.cvtColor(bgra_buf, cv2.COLOR_BGRA2BGR, dst=latest)
+            self._deferred_raw_frame = None
+            self._last_frame_ts = now
+        self.is_black_frame(latest)
+        if cap_cfg.triple_buffer_enabled:
+            with self._frame_lock:
+                tb = self._triple_buffer
+                if tb is None or tb.shape != (h, w, 3):
+                    tb = LockFreeTripleBuffer((h, w, 3))
+                    self._triple_buffer = tb
+            producer_buf = tb.get_producer_buffer()
+            # 独占生产者槽拷贝后再原子发布，消费者永远读不到正在写入的槽
+            with self._frame_lock:
+                np.copyto(producer_buf, latest)
+            tb.publish_producer_buffer(now)
+        self._frame_event.set()
+        self._update_fps(now)
 
     def _grab_bitblt_bgra(self, hwnd: int) -> Optional[np.ndarray]:
-        """使用 Win32 GDI BitBlt 抓取指定窗口客户区的 BGRA 图像。"""
+        """抓取指定窗口客户区的 BGRA 图像（原生数据面可用时优先委托）。"""
         if not hwnd:
             return None
+        native = native_bgra_frame()
+        if native is not None:
+            return native
         self._init_windows_context()
         user32 = ctypes.windll.user32
         gdi32 = ctypes.windll.gdi32
-
         rect = wintypes.RECT()
         if not user32.GetClientRect(hwnd, ctypes.byref(rect)):
             return None
-        w = rect.right - rect.left
-        h = rect.bottom - rect.top
+        w, h = rect.right - rect.left, rect.bottom - rect.top
         if w <= 0 or h <= 0:
             return None
-
         hdc_win = user32.GetDC(hwnd)
         if not hdc_win:
             return None
@@ -452,25 +434,35 @@ class StarRailCapture:
                     self._bitblt_surface = _BitBltSurface()
                 if not self._bitblt_surface.ensure(hdc_win, w, h):
                     return None
-                ok = gdi32.BitBlt(
-                    self._bitblt_surface.hdc_mem,
-                    0,
-                    0,
-                    w,
-                    h,
-                    hdc_win,
-                    0,
-                    0,
-                    _SRCCOPY,
-                )
-                if not ok:
+                if not gdi32.BitBlt(self._bitblt_surface.hdc_mem, 0, 0, w, h, hdc_win, 0, 0, _SRCCOPY):
                     return None
                 return self._bitblt_surface.read_bgra()
         finally:
             user32.ReleaseDC(hwnd, hdc_win)
 
+    def _reset_frames(self) -> None:
+        """清空帧缓冲并唤醒等待方（停止/窗口失效时使用）。"""
+        with self._frame_lock:
+            self._latest_frame = None
+            self._deferred_raw_frame = None
+            self._last_frame_ts = 0.0
+        self._frame_event.set()
+
+    def _sleep_until_next_frame(self, t_start: float) -> None:
+        """按目标帧率休眠到下一帧；长时间无消费者时降频到 20FPS 以下。"""
+        cap_cfg = GLOBAL_SETTINGS.capture
+        target_fps = max(1.0, min(120.0, float(getattr(cap_cfg, "max_fps", 60) or 60)))
+        if self._max_fps_override is not None:
+            target_fps = min(target_fps, self._max_fps_override)
+        frame_interval = 1.0 / target_fps
+        if self._latest_frame is not None and (time.time() - self._last_consumed_ts >= 0.50):
+            frame_interval = max(frame_interval, 0.05)
+        sleep_sec = frame_interval - (time.perf_counter() - t_start)
+        if sleep_sec > 0:
+            time.sleep(sleep_sec)
+
     def _capture_worker_bitblt(self):
-        """备选后台捕获线程：基于 Win32 GDI BitBlt 按目标帧率轮询抓取窗口客户区。"""
+        """备选后台捕获线程：Win32 GDI BitBlt 按目标帧率轮询抓取客户区。"""
         self._init_windows_context()
         self._capture_ready.set()
         try:
@@ -483,37 +475,16 @@ class StarRailCapture:
                         continue
                     logger.warning(f"BitBlt 目标窗口失效 ({msg})，停止捕获。")
                     self.is_running = False
-                    with self._frame_lock:
-                        self._latest_frame = None
-                        self._deferred_raw_frame = None
-                        self._last_frame_ts = 0.0
-                    self._frame_event.set()
+                    self._reset_frames()
                     break
-
                 bgra_buf = self._grab_bitblt_bgra(self.hwnd)
                 if bgra_buf is not None:
                     self._publish_bgra_frame(bgra_buf)
-
-                cap_cfg = GLOBAL_SETTINGS.capture
-                target_fps = max(1.0, min(120.0, float(getattr(cap_cfg, "max_fps", 60) or 60)))
-                if self._max_fps_override is not None:
-                    target_fps = min(target_fps, self._max_fps_override)
-                frame_interval = 1.0 / target_fps
-                # 长时间无消费者时降频休眠，降低 GDI 轮询开销
-                if self._latest_frame is not None and (time.time() - self._last_consumed_ts >= 0.50):
-                    frame_interval = max(frame_interval, 0.05)
-                elapsed = time.perf_counter() - t_start
-                sleep_sec = frame_interval - elapsed
-                if sleep_sec > 0:
-                    time.sleep(sleep_sec)
+                self._sleep_until_next_frame(t_start)
         except Exception as e:
             logger.error(f"BitBlt 捕获引擎运行错误: {e}")
             self.is_running = False
-            with self._frame_lock:
-                self._latest_frame = None
-                self._deferred_raw_frame = None
-                self._last_frame_ts = 0.0
-            self._frame_event.set()
+            self._reset_frames()
         finally:
             with self._bitblt_lock:
                 if self._bitblt_surface is not None:
@@ -532,6 +503,12 @@ class StarRailCapture:
                     capture_control.stop()
                     return
                 self._capture_control = capture_control
+                # WGC 以显示器刷新率回调：按 min(全局 max_fps, 实例覆盖值) 节流，首帧始终放行
+                now_mono = time.monotonic()
+                last_mono = self._last_wgc_frame_mono
+                if last_mono > 0.0 and (now_mono - last_mono) < (1.0 / self._effective_max_fps()):
+                    return
+                self._last_wgc_frame_mono = now_mono
                 try:
                     bgra_buf = frame.frame_buffer
                     if bgra_buf is not None and bgra_buf.size > 0:
@@ -543,33 +520,22 @@ class StarRailCapture:
             def on_closed():
                 logger.warning("目标窗口已关闭或捕获会话结束。")
                 self.is_running = False
-                with self._frame_lock:
-                    self._latest_frame = None
-                    self._deferred_raw_frame = None
-                    self._last_frame_ts = 0.0
-                self._frame_event.set()
+                self._reset_frames()
 
             self._capture_obj = capture
-            # start_free_threaded 同步返回可由外部安全 stop 的控制句柄
             self._capture_control = capture.start_free_threaded()
             self._capture_ready.set()
-
-            # 监督循环：仅维持 _capture_thread 的存活语义，停止逻辑全部交给 control
             while self.is_running:
                 time.sleep(0.05)
         except Exception as e:
             logger.error(f"捕获引擎运行错误: {e}")
             self.is_running = False
-            with self._frame_lock:
-                self._latest_frame = None
-                self._deferred_raw_frame = None
-                self._last_frame_ts = 0.0
-            self._frame_event.set()
+            self._reset_frames()
         finally:
-            self._capture_ready.set()   # 防止 start() 永久等待
+            self._capture_ready.set()  # 防止 start() 永久等待
 
     def get_latest_frame(self, timeout: float = 2.0) -> Optional[np.ndarray]:
-        """安全获取最新捕获到的游戏画面（BGR 格式 numpy 数组）。"""
+        """安全获取最新捕获画面（BGR numpy 数组，永远是独立副本）。"""
         if not self.is_running and self._latest_frame is None and self._deferred_raw_frame is None:
             return None
         if self._latest_frame is None and self._deferred_raw_frame is None:
@@ -579,17 +545,18 @@ class StarRailCapture:
         with self._frame_lock:
             self._last_consumed_ts = time.time()
             tb = self._triple_buffer
-            if self._deferred_raw_frame is not None:
-                raw = self._deferred_raw_frame
+            raw = self._deferred_raw_frame
+            if raw is not None:
+                # 延迟帧在消费者侧转换到独立缓冲，绝不覆写生产者持有的 _latest_frame
                 h, w = raw.shape[:2]
-                if self._reusable_frame is None or self._reusable_frame.shape != (h, w, 3):
-                    self._reusable_frame = np.empty((h, w, 3), dtype=np.uint8)
-                cv2.cvtColor(raw, cv2.COLOR_BGRA2BGR, dst=self._reusable_frame)
-                self._latest_frame = self._reusable_frame
-                self._last_frame_ts = self._last_consumed_ts
+                buf = self._deferred_converted_frame
+                if buf is None or buf.shape != (h, w, 3):
+                    buf = np.empty((h, w, 3), dtype=np.uint8)
+                    self._deferred_converted_frame = buf
+                cv2.cvtColor(raw, cv2.COLOR_BGRA2BGR, dst=buf)
                 self._deferred_raw_frame = None
-                return self._latest_frame.copy()
-
+                self._last_frame_ts = self._last_consumed_ts
+                return buf.copy()
         cap_cfg = GLOBAL_SETTINGS.capture
         if tb is not None and cap_cfg.triple_buffer_enabled:
             pin_flag = bool(cap_cfg.pin_consumer)
@@ -600,101 +567,57 @@ class StarRailCapture:
                 finally:
                     if pin_flag:
                         tb.release_consumer_pin()
-
         with self._frame_lock:
             return self._latest_frame.copy() if self._latest_frame is not None else None
 
-    def get_or_start_frame(
-        self,
-        max_wait_sec: float = 1.5,
-        max_stale_sec: float = 0.25,
-    ) -> Optional[np.ndarray]:
-        """获取当前最新画面；若后台未启动则自动拉起，超时平滑回退 capture_single_frame。"""
-
-        try:
-            now = time.time()
-            self._last_consumed_ts = now
-
-            if not self.is_running or not self.hwnd or not self.check_window_status(self.hwnd)[0]:
-                if self.is_running:
-                    self.stop()
-                if not self.start():
-                    return self.capture_single_frame(timeout=max_wait_sec)
-
-            now = time.time()
-            self._last_consumed_ts = now
-            with self._frame_lock:
-                if self._latest_frame is not None and (now - self._last_frame_ts <= max_stale_sec):
-                    return self._latest_frame.copy()
-
-            deadline = time.time() + max_wait_sec
-            while time.time() < deadline and self.is_running:
-                remaining = max(0.001, deadline - time.time())
-                self._frame_event.clear()
-                self._last_consumed_ts = time.time()
-                if self._frame_event.wait(timeout=min(0.05, remaining)):
-                    with self._frame_lock:
-                        self._last_consumed_ts = time.time()
-                        if self._latest_frame is not None and (time.time() - self._last_frame_ts <= max_stale_sec):
-                            return self._latest_frame.copy()
-
-            if self.is_running:
-                self.stop()
-            return self.capture_single_frame(timeout=max_wait_sec)
-        except Exception:
-            try:
-                if self.is_running:
-                    self.stop()
-                return self.capture_single_frame(timeout=max_wait_sec)
-            except Exception:
-                return None
-
     def stop(self):
-        """安全停止捕获会话并释放相关系统资源。"""
-        if not self.is_running and not self._capture_thread:
-            return
-        logger.info("正在停止捕获服务...")
-        self.is_running = False
-
-        ctl = self._capture_control
-        self._capture_control = None
-        if ctl is not None:
-            try:
-                ctl.stop()
-            except Exception:
-                pass
-            # 等待原生会话真正结束（最多 1s），避免帧池/会话滞留
-            is_fin = getattr(ctl, "is_finished", None)
-            t_end = time.time() + 1.0
-            while is_fin is not None and time.time() < t_end:
+        """安全停止捕获会话并释放系统资源（幂等，可并发调用）。"""
+        with self._state_lock:
+            if not self.is_running and not self._capture_thread:
+                return
+            logger.info("正在停止捕获服务...")
+            self.is_running = False
+            ctl, self._capture_control = self._capture_control, None
+            if ctl is not None:
                 try:
-                    if (is_fin() if callable(is_fin) else is_fin):
-                        break
+                    ctl.stop()
                 except Exception:
-                    break
-                time.sleep(0.01)
-
-        if self._capture_thread and self._capture_thread.is_alive():
-            self._capture_thread.join(timeout=2.0)
-            if self._capture_thread.is_alive():
-                # 不丢弃引用：保留线程对象，等待其自然结束，并阻止 start() 重入
-                logger.error("捕获线程 2s 内未退出（保留引用，等待其自然结束）")
+                    pass
+                # 等待原生会话真正结束（最多 1s），避免帧池/会话滞留
+                is_fin = getattr(ctl, "is_finished", None)
+                t_end = time.time() + 1.0
+                while is_fin is not None and time.time() < t_end:
+                    try:
+                        if (is_fin() if callable(is_fin) else is_fin):
+                            break
+                    except Exception:
+                        break
+                    time.sleep(0.01)
+            if self._capture_thread and self._capture_thread.is_alive():
+                self._capture_thread.join(timeout=2.0)
+                if self._capture_thread.is_alive():
+                    # 不丢弃引用：等待线程自然结束，并阻止 start() 重入
+                    logger.error("捕获线程 2s 内未退出（保留引用，等待其自然结束）")
+                else:
+                    self._capture_thread = None
             else:
                 self._capture_thread = None
-        else:
-            self._capture_thread = None
-
-        self._capture_obj = None
-        self._capture_ready.clear()
-        with self._bitblt_lock:
-            if self._bitblt_surface is not None:
-                self._bitblt_surface.close()
-        with self._frame_lock:
-            self._latest_frame = None
-            self._deferred_raw_frame = None
-            self._last_frame_ts = 0.0
-        self._frame_event.clear()
-        logger.info("捕获服务已安全退出。")
+            self._capture_obj = None
+            self._capture_ready.clear()
+            with self._bitblt_lock:
+                if self._bitblt_surface is not None:
+                    self._bitblt_surface.close()
+            with self._frame_lock:
+                self._latest_frame = None
+                self._deferred_raw_frame = None
+                self._deferred_converted_frame = None
+                self._triple_buffer = None
+                self._last_frame_ts = 0.0
+            self._last_wgc_frame_mono = 0.0
+            self._last_publish_mono = 0.0
+            self._session_reused_for_single = False
+            self._frame_event.clear()
+            logger.info("捕获服务已安全退出。")
 
     def __enter__(self):
         self.start()
@@ -704,7 +627,7 @@ class StarRailCapture:
         self.stop()
 
     def capture_single_frame_bitblt(self, hwnd: Optional[int] = None) -> Optional[np.ndarray]:
-        """使用 Win32 GDI BitBlt 同步截取单帧游戏画面（BGR 格式 numpy 数组）。"""
+        """Win32 GDI BitBlt 同步截取单帧（BGR numpy 数组）。"""
         target_hwnd = hwnd
         if not target_hwnd:
             target_hwnd, _ = self.find_game_window()
@@ -720,24 +643,38 @@ class StarRailCapture:
             return None
 
     def capture_single_frame(self, timeout: float = 2.5) -> Optional[np.ndarray]:
-        """按需单次捕获：根据当前截屏方式使用 WGC 或 Win32 BitBlt 获取一帧。"""
+        """按需单次捕获：优先原生数据面，其次复用常驻会话，最后退一次性瞬时会话。"""
+        native = native_bgra_frame()
+        if native is not None:
+            hwnd = self.hwnd
+            if not hwnd:
+                hwnd, _ = self.find_game_window()
+            if not hwnd or self.check_window_status(hwnd)[0]:
+                self._publish_bgra_frame(native)
+                return cv2.cvtColor(native, cv2.COLOR_BGRA2BGR)
+            return None
         backend = self.get_capture_backend()
         if self.is_running and self._active_backend == backend:
             return self.get_latest_frame(timeout=timeout)
-
         if backend == CAPTURE_BACKEND_BITBLT:
             return self.capture_single_frame_bitblt()
-
         if WindowsCapture is None:
             return None
+        # WGC: 复用常驻会话（on_demand 单帧开销从 ~会话重建降到取帧）
+        if self.start():
+            if self._active_backend == CAPTURE_BACKEND_WGC:
+                self._session_reused_for_single = True
+            self._last_consumed_ts = time.time()
+            return self.get_latest_frame(timeout=timeout)
+        return self._capture_single_frame_transient(timeout=timeout)
 
+    def _capture_single_frame_transient(self, timeout: float = 2.5) -> Optional[np.ndarray]:
+        """一次性 WGC 瞬时会话单帧抓取（常驻会话无法建立时的兜底路径）。"""
         hwnd, _ = self.find_game_window()
         if not hwnd or not self.check_window_status(hwnd)[0]:
             return None
-
         captured_frame = None
         frame_event = threading.Event()
-
         try:
             capture = WindowsCapture(window_hwnd=hwnd)
 
@@ -776,74 +713,6 @@ class StarRailCapture:
             logger.error(f"单帧捕获异常: {e}")
             return None
 
-    def run_interval_capture(
-        self,
-        output_dir: str = "captures",
-        interval: float = 5.0,
-        max_shots: Optional[int] = None,
-        start_index: int = 1,
-        auto_continue_seq: bool = False,
-    ):
-        """每隔 interval 秒执行一次屏幕内存捕捉并保存到指定目录。"""
-        os.makedirs(output_dir, exist_ok=True)
-        current_seq = start_index
-
-        if auto_continue_seq and os.path.exists(output_dir):
-            max_found = 0
-            for f in os.listdir(output_dir):
-                m = re.search(r"^\d+x\d+_(\d{4,})\.png$", f)
-                if m:
-                    max_found = max(max_found, int(m.group(1)))
-            if max_found > 0:
-                current_seq = max_found + 1
-
-        shot_count = 0
-        next_time = time.time()
-
-        try:
-            while max_shots is None or shot_count < max_shots:
-                t0 = time.time()
-                frame = self.capture_single_frame(timeout=3.0)
-                capture_cost = (time.time() - t0) * 1000
-
-                if frame is not None:
-                    h, w = frame.shape[:2]
-                    filename = f"{w}x{h}_{current_seq:04d}.png"
-                    filepath = os.path.join(output_dir, filename)
-
-                    t_write_start = time.time()
-                    try:
-                        encode_ok, encoded = cv2.imencode(".png", frame)
-                        if encode_ok and encoded is not None:
-                            with open(filepath, "wb") as fp:
-                                fp.write(encoded.tobytes())
-                            write_cost = (time.time() - t_write_start) * 1000
-                            file_size_mb = os.path.getsize(filepath) / (1024 * 1024) if os.path.exists(filepath) else 0.0
-                            shot_count += 1
-                            logger.info(
-                                f"[截图 #{shot_count:03d}] 存盘: {filename} | 大小: {file_size_mb:.2f}MB | "
-                                f"捕获耗时: {capture_cost:.1f}ms, 写入耗时: {write_cost:.1f}ms"
-                            )
-                            current_seq += 1
-                    except Exception as write_err:
-                        logger.error(f"截图写盘异常 ({filepath}): {write_err}")
-                        if os.path.exists(filepath):
-                            try:
-                                os.remove(filepath)
-                            except Exception:
-                                pass
-
-                next_time += interval
-                sleep_duration = next_time - time.time()
-                if sleep_duration > 0:
-                    time.sleep(sleep_duration)
-                else:
-                    next_time = time.time()
-        except KeyboardInterrupt:
-            logger.info("用户触发中止信号 (Ctrl+C)，安全停止定时截图。")
-        finally:
-            self.stop()
-
 
 _SHARED_CAPTURE_INSTANCE: Optional[StarRailCapture] = None
 _SHARED_CAPTURE_LOCK = threading.Lock()
@@ -856,3 +725,6 @@ def get_shared_capture(**kwargs) -> StarRailCapture:
         if _SHARED_CAPTURE_INSTANCE is None:
             _SHARED_CAPTURE_INSTANCE = StarRailCapture(**kwargs)
         return _SHARED_CAPTURE_INSTANCE
+
+
+__all__ = ["CAPTURE_BACKEND_WGC", "CAPTURE_BACKEND_BITBLT", "normalize_capture_backend", "StarRailCapture", "get_shared_capture"]

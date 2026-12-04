@@ -6,23 +6,13 @@ core/perception/_recognizer/card_structural_priors.py - L1 卡牌结构先验（
 
 三类结构先验：
 
-1. ``detect_position_badge(crop)`` —— 右上角黑底双格站位图标：
-   - 上格 = 前排槽位，下格 = 后排槽位；实心（白/红实块）= 该行可用，空心描边 = 该行不可用；
-   - 上实下空 => 前排，上空下实 => 后排，双实 => 前后排；
-   - 未检出黑底双格图标（被遮挡 / 模板缺角标，例如 gallery 的 zgn.png）时返回 ``(None, 0.0)``，
-     绝不强行给出站位结论，避免把「未检出」当成过滤依据。
+1. ``detect_position_badge(crop)`` —— 右上角黑底双格站位图标（上格前排 / 下格后排；实心=可用），
+   未检出黑底双格图标时返回 ``(None, 0.0)``，绝不强行给出站位结论。
+2. ``detect_cost_tier_bar(crop)`` —— 卡牌底部费用色带（1费灰 / 2费绿 / 3费蓝 / 4费紫 / 5费金）。
+3. ``mask_dynamic_overlays(crop, category)`` —— 高频动态角标温和屏蔽（默认全关=恒等映射）。
 
-2. ``detect_cost_tier_bar(crop)`` —— 卡牌底部费用色带（1费灰 / 2费绿 / 3费蓝 / 4费紫 / 5费金）：
-   - 在底部相对区间定位「行内色相高度一致」的色带行，再按 HSV 判级；
-   - 置信度不足（遮挡、战斗特效染色、卡框外露）时返回 ``(None, 低置信度)``，调用方平滑退化。
-
-3. ``mask_dynamic_overlays(crop, category)`` —— 高频动态角标温和屏蔽：
-   - ``recommend``（左上角推荐大拇指）与 ``badge``（右上角站位框）都只是可选增强，默认全关（恒等映射）；
-   - 实测「只掩 recommend」会让 shot_0020 的 5 个真实 bench 槽位中 3 个相似度下降（最多 -0.10），
-     说明未重训的 DINOv2 模板对齐会被掩码破坏，必须由调用方同步掩码模板后再开启。
-
-此外提供 61 角色的 ``(cost, position)`` 结构映射表与候选重排惩罚系数，
-把 ``zgnqg(2费·前后排)`` 与 ``kldl(1费·后排)`` / ``bl(2费·后排)`` 这类同色系误认从数学上分开。
+此外提供 61 角色的 ``(cost, position)`` 结构映射表与候选重排惩罚系数，把
+``zgnqg(2费·前后排)`` 与 ``kldl(1费·后排)`` / ``bl(2费·后排)`` 这类同色系误认从数学上分开。
 """
 from __future__ import annotations
 
@@ -37,15 +27,11 @@ import numpy as np
 
 logger = logging.getLogger("LiveGameRecognizer")
 
-# ---------------------------------------------------------------------------
 # 站位语义常量（与 data/characters.json 的 position 字段严格一致）
-# ---------------------------------------------------------------------------
 POSITION_FRONT = "前排"
 POSITION_BACK = "后排"
 POSITION_BOTH = "前后排"
-
 KNOWN_POSITIONS: Tuple[str, ...] = (POSITION_FRONT, POSITION_BACK, POSITION_BOTH)
-
 COST_TIER_NAMES: Dict[int, str] = {1: "1费灰", 2: "2费绿", 3: "3费蓝", 4: "4费紫", 5: "5费金"}
 
 # OpenCV HSV 色相（0~179）实测中位值（324 张 gallery 模板标定）：
@@ -58,7 +44,6 @@ _GREY_MAX_SAT = 62.0
 _DARK_V = 68.0
 _DARK_S = 130.0
 _BRIGHT_V = 118.0
-
 # 双格配对评分接受阈值（62 张真实 gallery 模板标定：正确样本最低 0.73，错误样本最高 0.60）
 _PAIR_ACCEPT_SCORE = 0.70
 
@@ -92,14 +77,13 @@ def is_blank_slot_crop(crop: Any, *, std_thresh: float = 14.0, edge_thresh: floa
     h, w = bgr.shape[:2]
     if h < 16 or w < 16:
         return True
-    inner = bgr[int(h * 0.12) : int(h * 0.88), int(w * 0.12) : int(w * 0.88)]
+    inner = bgr[int(h * 0.12):int(h * 0.88), int(w * 0.12):int(w * 0.88)]
     if inner.size < 64:
         return True
     gray = cv2.cvtColor(inner, cv2.COLOR_BGR2GRAY)
     if float(gray.std()) >= std_thresh:
         return False
-    edges = cv2.Canny(gray, 40, 110)
-    return float(edges.mean() / 255.0) < edge_thresh
+    return float(cv2.Canny(gray, 40, 110).mean() / 255.0) < edge_thresh
 
 
 # ---------------------------------------------------------------------------
@@ -122,14 +106,12 @@ def _glyph_candidates(roi: np.ndarray) -> Tuple[List[Dict[str, Any]], np.ndarray
     out: List[Dict[str, Any]] = []
     for i in range(1, n):
         gx, gy, gw, gh, area = (int(stats[i, 0]), int(stats[i, 1]), int(stats[i, 2]), int(stats[i, 3]), int(stats[i, 4]))
-        if area < max(6, roi_area * 0.0025) or area > roi_area * 0.09:
-            continue
-        if gw < 4 or gh < 4:
+        if area < max(6, roi_area * 0.0025) or area > roi_area * 0.09 or gw < 4 or gh < 4:
             continue
         aspect = gw / float(max(1, gh))
         if aspect < 0.5 or aspect > 2.0:
             continue
-        mask = lbl[gy : gy + gh, gx : gx + gw] == i
+        mask = lbl[gy:gy + gh, gx:gx + gw] == i
         cx0, cx1 = max(0, int(gw * 0.30)), max(1, int(gw * 0.70))
         cy0, cy1 = max(0, int(gh * 0.30)), max(1, int(gh * 0.70))
         center_ratio = float(mask[cy0:cy1, cx0:cx1].mean()) if mask.size else 0.0
@@ -138,23 +120,12 @@ def _glyph_candidates(roi: np.ndarray) -> Tuple[List[Dict[str, Any]], np.ndarray
         pad = max(2, int(round(max(gw, gh) * 0.22)))
         ex0, ey0 = max(0, gx - pad), max(0, gy - pad)
         ex1, ey1 = min(rw, gx + gw + pad), min(rh, gy + gh + pad)
-        region_dark = dark[ey0:ey1, ex0:ex1]
-        glyph_mask = lbl[ey0:ey1, ex0:ex1] == i
-        surround = region_dark & (~glyph_mask)
+        surround = dark[ey0:ey1, ex0:ex1] & (~(lbl[ey0:ey1, ex0:ex1] == i))
         surround_dark = float(surround.mean()) if surround.size else 0.0
-        out.append({
-            "x": gx,
-            "y": gy,
-            "w": gw,
-            "h": gh,
-            "area": area,
-            "cx": float(cents[i][0]),
-            "cy": float(cents[i][1]),
-            "center_ratio": center_ratio,
-            "fill_ratio": fill_ratio,
-            "surround_dark": surround_dark,
-            "filled": bool(center_ratio >= 0.55 and fill_ratio >= 0.45),
-        })
+        out.append({"x": gx, "y": gy, "w": gw, "h": gh, "area": area,
+                    "cx": float(cents[i][0]), "cy": float(cents[i][1]),
+                    "center_ratio": center_ratio, "fill_ratio": fill_ratio, "surround_dark": surround_dark,
+                    "filled": bool(center_ratio >= 0.55 and fill_ratio >= 0.45)})
     return out, dark
 
 
@@ -174,47 +145,21 @@ def _score_glyph_pair(u: Dict[str, Any], v: Dict[str, Any], dark: np.ndarray, ro
     align = max(0.0, 1.0 - dx * 2.2)
     if align < 0.35:
         return None
-    gy0 = int(u["y"] + u["h"])
-    gy1 = int(v["y"])
-    gx0 = int(max(u["x"], v["x"]))
-    gx1 = int(min(u["x"] + u["w"], v["x"] + v["w"]))
-    if gy1 - gy0 >= 1 and gx1 - gx0 >= 1:
-        gap_dark = float(dark[gy0:gy1, gx0:gx1].mean())
-    else:
-        gap_dark = 0.55
+    gy0, gy1 = int(u["y"] + u["h"]), int(v["y"])
+    gx0, gx1 = int(max(u["x"], v["x"])), int(min(u["x"] + u["w"], v["x"] + v["w"]))
+    gap_dark = float(dark[gy0:gy1, gx0:gx1].mean()) if (gy1 - gy0 >= 1 and gx1 - gx0 >= 1) else 0.55
     surround_dark = min(u["surround_dark"], v["surround_dark"])
     rightness = min(1.0, max(0.0, (u["cx"] + v["cx"]) * 0.5 / max(1.0, roi_w)))
-    score = (
-        0.26 * size_sim
-        + 0.24 * spacing
-        + 0.18 * align
-        + 0.16 * gap_dark
-        + 0.10 * min(1.0, surround_dark * 2.0)
-        + 0.06 * rightness
-    )
-    return {
-        "score": float(score),
-        "size_sim": float(size_sim),
-        "spacing": float(spacing),
-        "align": float(align),
-        "gap_dark": float(gap_dark),
-        "surround_dark": float(surround_dark),
-        "top": u,
-        "bottom": v,
-    }
+    score = (0.26 * size_sim + 0.24 * spacing + 0.18 * align + 0.16 * gap_dark
+             + 0.10 * min(1.0, surround_dark * 2.0) + 0.06 * rightness)
+    return {"score": float(score), "size_sim": float(size_sim), "spacing": float(spacing), "align": float(align),
+            "gap_dark": float(gap_dark), "surround_dark": float(surround_dark), "top": u, "bottom": v}
 
 
 def analyze_position_badge(crop: Any) -> Dict[str, Any]:
     """站位图标完整诊断输出（供单测 / 日志排查）。"""
-    out: Dict[str, Any] = {
-        "position": None,
-        "confidence": 0.0,
-        "top_state": "absent",
-        "bottom_state": "absent",
-        "pair_score": 0.0,
-        "reason": "",
-        "search_roi": None,
-    }
+    out: Dict[str, Any] = {"position": None, "confidence": 0.0, "top_state": "absent", "bottom_state": "absent",
+                           "pair_score": 0.0, "reason": "", "search_roi": None}
     bgr = _as_bgr(crop)
     if bgr is None:
         out["reason"] = "invalid_crop"
@@ -251,8 +196,7 @@ def analyze_position_badge(crop: Any) -> Dict[str, Any]:
     if best is None:
         out["reason"] = "badge_pair_rejected"
         return out
-    top = best["top"]
-    bottom = best["bottom"]
+    top, bottom = best["top"], best["bottom"]
     out["top_state"] = "filled" if top["filled"] else "hollow"
     out["bottom_state"] = "filled" if bottom["filled"] else "hollow"
     out["pair_score"] = round(best["score"], 4)
@@ -266,12 +210,7 @@ def analyze_position_badge(crop: Any) -> Dict[str, Any]:
         out["reason"] = "low_pair_score"
         out["confidence"] = round(_clamp01(best["score"] * 0.45), 4)
         return out
-    if top_avail and bottom_avail:
-        out["position"] = POSITION_BOTH
-    elif top_avail:
-        out["position"] = POSITION_FRONT
-    else:
-        out["position"] = POSITION_BACK
+    out["position"] = POSITION_BOTH if (top_avail and bottom_avail) else (POSITION_FRONT if top_avail else POSITION_BACK)
     clarity = min(1.0, min(abs(top["center_ratio"] - 0.5), abs(bottom["center_ratio"] - 0.5)) * 3.0)
     conf = 0.48 + 0.20 * best["surround_dark"] + 0.16 * best["gap_dark"] + 0.16 * clarity
     conf += max(0.0, best["score"] - _PAIR_ACCEPT_SCORE) * 0.8
@@ -291,6 +230,7 @@ def detect_position_badge(crop: Any) -> Tuple[Optional[str], float]:
         return None, min(conf, 0.30)
     return str(pos), conf
 
+
 # ---------------------------------------------------------------------------
 # 2. 底部费用色带
 # ---------------------------------------------------------------------------
@@ -303,9 +243,8 @@ def _row_color_stats(hsv_row: np.ndarray) -> Tuple[float, float, float, float]:
     wgt = np.maximum(sat, 1.0)
     cs = float(np.sum(np.cos(ang) * wgt) / np.sum(wgt))
     sn = float(np.sum(np.sin(ang) * wgt) / np.sum(wgt))
-    resultant = float(np.hypot(cs, sn))
-    mean_hue = float((np.degrees(np.arctan2(sn, cs)) * 0.5) % 180.0)
-    return mean_hue, float(np.median(sat)), float(np.median(val)), resultant
+    return (float((np.degrees(np.arctan2(sn, cs)) * 0.5) % 180.0), float(np.median(sat)),
+            float(np.median(val)), float(np.hypot(cs, sn)))
 
 
 def _classify_cost_color(hue: float, sat: float, val: float) -> Tuple[Optional[int], float]:
@@ -314,8 +253,7 @@ def _classify_cost_color(hue: float, sat: float, val: float) -> Tuple[Optional[i
         return None, 0.0
     if sat < _GREY_MAX_SAT:
         # 灰色带：实测 1费 S 约 32~34，彩色档 S>=100
-        conf = _clamp01(0.55 + (_GREY_MAX_SAT - sat) / 90.0)
-        return 1, conf
+        return 1, _clamp01(0.55 + (_GREY_MAX_SAT - sat) / 90.0)
     best_cost: Optional[int] = None
     best_score = 0.0
     for cost, center in _COST_HUE_CENTERS.items():
@@ -334,15 +272,8 @@ def _classify_cost_color(hue: float, sat: float, val: float) -> Tuple[Optional[i
 
 def analyze_cost_tier_bar(crop: Any) -> Dict[str, Any]:
     """底部费用色带完整诊断输出（供单测 / 日志排查）。"""
-    out: Dict[str, Any] = {
-        "cost": None,
-        "confidence": 0.0,
-        "band_rows": None,
-        "hue": None,
-        "sat": None,
-        "val": None,
-        "reason": "",
-    }
+    out: Dict[str, Any] = {"cost": None, "confidence": 0.0, "band_rows": None, "hue": None,
+                           "sat": None, "val": None, "reason": ""}
     bgr = _as_bgr(crop)
     if bgr is None:
         out["reason"] = "invalid_crop"
@@ -389,13 +320,10 @@ def analyze_cost_tier_bar(crop: Any) -> Dict[str, Any]:
     band = runs[-1]
     sel0 = y_from + band[0][0]
     sel1 = y_from + band[-1][0] + 1
-    band_px = bgr[sel0:sel1, x0:x1]
-    band_hsv = cv2.cvtColor(band_px, cv2.COLOR_BGR2HSV)
+    band_hsv = cv2.cvtColor(bgr[sel0:sel1, x0:x1], cv2.COLOR_BGR2HSV)
     mh, ms, mv, rr = _row_color_stats(band_hsv.reshape(-1, 3))
     out["band_rows"] = (sel0, sel1)
-    out["hue"] = round(mh, 2)
-    out["sat"] = round(ms, 2)
-    out["val"] = round(mv, 2)
+    out["hue"], out["sat"], out["val"] = round(mh, 2), round(ms, 2), round(mv, 2)
     cost, conf = _classify_cost_color(mh, ms, mv)
     if cost is None:
         out["reason"] = "unclassified_color"
@@ -429,11 +357,8 @@ _BADGE_REGION = (0.60, 0.02, 0.99, 0.36)
 _OVERLAY_CATEGORIES = ("characters_low", "characters", "slot_front", "slot_bench", "board")
 
 
-def _fill_region(
-    crop: np.ndarray,
-    region: Tuple[float, float, float, float],
-    fill: Optional[Tuple[int, int, int]] = None,
-) -> np.ndarray:
+def _fill_region(crop: np.ndarray, region: Tuple[float, float, float, float],
+                 fill: Optional[Tuple[int, int, int]] = None) -> np.ndarray:
     """把相对区域填充为给定颜色（默认取卡牌左右边缘中位色），返回副本。"""
     out = crop.copy()
     h, w = out.shape[:2]
@@ -444,28 +369,19 @@ def _fill_region(
         return out
     if fill is None:
         edge_w = max(1, int(round(w * 0.03)))
-        edge = np.concatenate(
-            [out[:, :edge_w].reshape(-1, 3), out[:, -edge_w:].reshape(-1, 3)], axis=0
-        )
+        edge = np.concatenate([out[:, :edge_w].reshape(-1, 3), out[:, -edge_w:].reshape(-1, 3)], axis=0)
         fill = tuple(int(v) for v in np.median(edge, axis=0))
     out[y0:y1, x0:x1] = np.array(fill, dtype=out.dtype)
     return out
 
 
-def mask_dynamic_overlays(
-    crop: Any,
-    category: str = "",
-    *,
-    mask_recommend: bool = False,
-    mask_badge: bool = False,
-) -> np.ndarray:
+def mask_dynamic_overlays(crop: Any, category: str = "", *, mask_recommend: bool = False,
+                          mask_badge: bool = False) -> np.ndarray:
     """温和屏蔽高频动态角标，返回新图（不修改入参）；默认全关=恒等映射。
 
-    实机实测（shot_0020_135952.png 的 5 个 bench 槽位 + 真实 DINOv2 模板）：
-    只屏蔽左上角绿色推荐大拇指时 Top-1 全部不变，但相似度 1 升 3 降
-    （bench1 +0.013 / bench2 -0.044 / bench4 -0.101 / bench5 -0.063），
-    说明未重训的 DINOv2 模板对齐会被掩码破坏；因此两项掩码均默认关闭，
-    仅在「查询与模板同步掩码 + 重抽特征」时才作为可选增强开启。
+    实机实测（shot_0020_135952.png 的 5 个 bench 槽位 + 真实 DINOv2 模板）：只屏蔽左上角绿色
+    推荐大拇指时 Top-1 全部不变但相似度 1 升 3 降，说明未重训的 DINOv2 模板对齐会被掩码破坏；
+    因此两项掩码均默认关闭，仅在「查询与模板同步掩码 + 重抽特征」时才作为可选增强开启。
     """
     bgr = _as_bgr(crop)
     if bgr is None:
@@ -481,9 +397,7 @@ def mask_dynamic_overlays(
     return out
 
 
-def is_visually_empty_item_crop(
-    crop: Any, *, std_thresh: float = 11.0, edge_thresh: float = 0.055
-) -> bool:
+def is_visually_empty_item_crop(crop: Any, *, std_thresh: float = 11.0, edge_thresh: float = 0.055) -> bool:
     """判定 item 槽位是否为视觉空槽（近乎纯色且几乎无边缘）。
 
     用于替代「相似度低于阈值即判空」的旧逻辑，避免补给界面真实装备被误判 empty。
@@ -494,14 +408,13 @@ def is_visually_empty_item_crop(
     h, w = bgr.shape[:2]
     if h < 16 or w < 16:
         return True
-    inner = bgr[int(h * 0.12) : int(h * 0.88), int(w * 0.12) : int(w * 0.88)]
+    inner = bgr[int(h * 0.12):int(h * 0.88), int(w * 0.12):int(w * 0.88)]
     if inner.size < 64:
         return True
     gray = cv2.cvtColor(inner, cv2.COLOR_BGR2GRAY)
     if float(gray.std()) >= std_thresh:
         return False
-    edges = cv2.Canny(gray, 40, 110)
-    return float(edges.mean() / 255.0) < edge_thresh
+    return float(cv2.Canny(gray, 40, 110).mean() / 255.0) < edge_thresh
 
 
 def item_aspect_variants(crop: Any, *, max_variants: int = 3) -> List[np.ndarray]:
@@ -527,10 +440,10 @@ def item_aspect_variants(crop: Any, *, max_variants: int = 3) -> List[np.ndarray
     for frac in (0.0, 0.18, 0.36)[:max_variants]:
         if h > w:
             ys = int(round((h - side) * frac))
-            variants.append(np.ascontiguousarray(bgr[ys : ys + side, 0:side]))
+            variants.append(np.ascontiguousarray(bgr[ys:ys + side, 0:side]))
         else:
             xs = int(round((w - side) * frac))
-            variants.append(np.ascontiguousarray(bgr[0:side, xs : xs + side]))
+            variants.append(np.ascontiguousarray(bgr[0:side, xs:xs + side]))
     return variants
 
 
@@ -543,9 +456,8 @@ _PRIOR_CACHE: Dict[str, Any] = {"by_name": {}, "alias": {}, "files": {}}
 
 def _data_dir_candidates() -> List[str]:
     """返回可能的数据目录（兼容工作目录 / 打包运行目录）。"""
-    here = os.path.dirname(os.path.abspath(__file__))
+    cur = os.path.dirname(os.path.abspath(__file__))
     roots: List[str] = []
-    cur = here
     for _ in range(6):
         cand = os.path.join(cur, "data")
         if os.path.isdir(cand):
@@ -627,7 +539,6 @@ def resolve_structure(candidate_name: str) -> Tuple[Optional[int], Optional[str]
     if entry is None:
         try:
             from core.season.manager import resolve_alias
-
             mapped = resolve_alias(name, kind="character")
             if mapped:
                 entry = table.get(mapped)
@@ -640,11 +551,8 @@ def resolve_structure(candidate_name: str) -> Tuple[Optional[int], Optional[str]
     return (int(cost) if isinstance(cost, int) else None), (str(position) if position else None)
 
 
-def position_penalty(
-    detected_position: Optional[str],
-    detected_conf: float,
-    candidate_position: Optional[str],
-) -> float:
+def position_penalty(detected_position: Optional[str], detected_conf: float,
+                     candidate_position: Optional[str]) -> float:
     """站位结构先验惩罚系数（乘到候选相似度上，1.0 表示不惩罚）。
 
     站位图标显示「该行可用」，等价于角色自身 position 属性：
@@ -670,11 +578,7 @@ def position_penalty(
     return float(1.0 - strength * (1.0 - base))
 
 
-def cost_penalty(
-    detected_cost: Optional[int],
-    detected_conf: float,
-    candidate_cost: Optional[int],
-) -> float:
+def cost_penalty(detected_cost: Optional[int], detected_conf: float, candidate_cost: Optional[int]) -> float:
     """费用结构先验的温和惩罚系数（费用信息噪声更大，仅作温和调整）。"""
     if not detected_cost or not candidate_cost:
         return 1.0
@@ -683,8 +587,7 @@ def cost_penalty(
     strength = _clamp01((float(detected_conf) - 0.55) / 0.35)
     if strength <= 0.0:
         return 1.0
-    gap = abs(int(detected_cost) - int(candidate_cost))
-    base = 0.90 if gap == 1 else 0.78
+    base = 0.90 if abs(int(detected_cost) - int(candidate_cost)) == 1 else 0.78
     return float(1.0 - strength * (1.0 - base))
 
 
@@ -722,22 +625,9 @@ def rerank_candidates_with_priors(
 
 
 __all__ = [
-    "POSITION_FRONT",
-    "POSITION_BACK",
-    "POSITION_BOTH",
-    "KNOWN_POSITIONS",
-    "COST_TIER_NAMES",
-    "detect_position_badge",
-    "analyze_position_badge",
-    "detect_cost_tier_bar",
-    "analyze_cost_tier_bar",
-    "mask_dynamic_overlays",
-    "is_blank_slot_crop",
-    "is_visually_empty_item_crop",
-    "item_aspect_variants",
-    "load_character_structure_map",
-    "resolve_structure",
-    "position_penalty",
-    "cost_penalty",
+    "POSITION_FRONT", "POSITION_BACK", "POSITION_BOTH", "KNOWN_POSITIONS", "COST_TIER_NAMES",
+    "detect_position_badge", "analyze_position_badge", "detect_cost_tier_bar", "analyze_cost_tier_bar",
+    "mask_dynamic_overlays", "is_blank_slot_crop", "is_visually_empty_item_crop", "item_aspect_variants",
+    "load_character_structure_map", "resolve_structure", "position_penalty", "cost_penalty",
     "rerank_candidates_with_priors",
 ]

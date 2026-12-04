@@ -1,8 +1,6 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "season": "S2 入画奇航",
-  "initial_team_hp": 100,
-  "max_team_hp": 100,
   "difficulty_tiers": [
     {
       "id": "standard",
@@ -87,6 +85,8 @@
       "note": "词缀叠加到 8 条时，仅『首领强化+三位面强化』即可达 速度+60%/生命上限+30% 的复合增益；系数上限参考 18~20 级难度区间"
     }
   ],
+  "initial_team_hp": 100,
+  "max_team_hp": 100,
   "stage_power_curve": [
     {
       "stage_id": "1-1",
@@ -275,14 +275,14 @@
   ],
   "hp_loss_rules": {
     "trigger": "倒计时（行动值）耗尽前未消灭全部敌人 → 战斗失败并按位面基数扣除小队生命值",
+    "formula": "loss = round(base_loss_by_plane * (1 + 0.05 * (A_level - 1)) * (is_boss ? 1.6 : 1.0))",
+    "death_rule": "小队生命值 <= 0 立即结束对局；优势布局『保险机制』可把首次致命伤害拦为保留 1 点",
+    "boss_extra_mult": 1.6,
     "base_loss_by_plane": {
       "plane1": 5,
       "plane2": 8,
       "plane3": 12
     },
-    "formula": "loss = round(base_loss_by_plane * (1 + 0.05 * (A_level - 1)) * (is_boss ? 1.6 : 1.0))",
-    "boss_extra_mult": 1.6,
-    "death_rule": "小队生命值 <= 0 立即结束对局；优势布局『保险机制』可把首次致命伤害拦为保留 1 点",
     "rank_from_hp": {
       ">=70": "+3 职级",
       ">=40": "+2 职级",

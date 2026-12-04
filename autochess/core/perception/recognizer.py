@@ -1,18 +1,14 @@
 # -*- coding: utf-8 -*-
-"""
-core/perception/recognizer.py - 视觉感知全要素识别中枢门面 (Facade)
+"""core/perception/recognizer.py - 视觉感知全要素识别中枢门面 (Facade)
 
-内部实现拆分于 `core/perception/_recognizer/`：
-- `yolo_runtime.py`: YOLO 模型初始化、设备切换、取框推理、静态帧判定与采帧；
-- `slot_ocr_pipeline.py`: 局部/批量 Det-skip OCR 识别、混淆纠偏与语义解析；
-- `slot_metric_matcher.py`: DeepMetric 槽位与装备向量检索、星标 HSV 估计 (B 类预留)；
-- `debug_dump.py`: 帧标注渲染、内存编码、分段耗时统计与会话报告导出（原 visualizer/html_reporter/frame_reporter 三件套已收口于此，旧路径保留极薄转发）。
+内部实现拆分于 `core/perception/_recognizer/`：yolo_runtime（模型/设备/取框/静态帧）、
+slot_ocr_pipeline（局部与批量 Det-skip OCR）、slot_metric_matcher（DeepMetric/ArcFace 检索）、
+debug_dump（帧标注渲染、内存编码、分段耗时统计与会话报告导出）。
 """
 from __future__ import annotations
 
 import argparse
 from collections import OrderedDict
-import copy
 import logging
 from pathlib import Path
 import sys
@@ -23,50 +19,102 @@ import weakref
 
 import numpy as np
 
-from core.infra.config import (
-    get_captures_dir,
-    get_gallery_dir,
-    get_yolo_weights,
-)
+from core.infra.config import get_captures_dir, get_gallery_dir, get_yolo_weights
 from core.perception.debug_dump import (
-    COLOR_PALETTE,
-    ChineseLabelDrawer,
-    FrameReporter,
-    encode_frame_to_bytes_io,
-    generate_html_report,
+    COLOR_PALETTE, ChineseLabelDrawer, FrameReporter, encode_frame_to_bytes_io, generate_html_report,
     print_terminal_summary,
 )
 from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
 from core.perception._recognizer.slot_ocr_pipeline import (
-    SlotOcrPipeline,
-    _clean_numeric_tokens,
-    _is_single_line_flat_box,
-    parse_ocr_decision,
-    parse_population_text,
+    SlotOcrPipeline, _clean_numeric_tokens, _is_single_line_flat_box, parse_ocr_decision, parse_population_text,
 )
 from core.perception._recognizer.yolo_runtime import (
-    BOARD_UNIT_CLASSES,
-    CHARACTER_SLOT_CLASSES,
-    CLASS_CN_NAMES,
-    CLASS_NAMES,
-    ITEM_SLOT_CLASSES,
-    OCR_ENABLED_CLASSES,
-    SHOP_CARD_CLASSES,
-    YoloRuntime,
+    BOARD_UNIT_CLASSES, CHARACTER_SLOT_CLASSES, CLASS_CN_NAMES, CLASS_NAMES, ITEM_SLOT_CLASSES,
+    OCR_ENABLED_CLASSES, SHOP_CARD_CLASSES, YoloRuntime,
 )
+from core.perception.types import DetPatch, StageOutcome, merge_det_patches
 from core.season.manager import get_season_manager
 from core.settings import GLOBAL_SETTINGS
 
 logger = logging.getLogger("LiveGameRecognizer")
 
+#: 需要靠度量/OCR 填名字的槽位类别（用于阶段失败时的降级标记）
+_SLOT_CLASSES_FOR_DEGRADE = frozenset(CHARACTER_SLOT_CLASSES) | frozenset(ITEM_SLOT_CLASSES)
+
+
+def _snapshot_detections(detections: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """生成检测框的只读快照：每个子线程各自持有一份浅拷贝，绝不共享可变 dict。"""
+    return [dict(det) for det in detections]
+
+
+def _diff_det_patches(before: Sequence[Dict[str, Any]], after: Sequence[Dict[str, Any]], source: str) -> List[DetPatch]:
+    """对比子线程私有快照与基线快照，产出只描述变更字段的 DetPatch 列表。"""
+    patches: List[DetPatch] = []
+    for idx in range(min(len(before), len(after))):
+        base, work = before[idx], after[idx]
+        updates = {k: v for k, v in work.items() if k not in base or base[k] is not v}
+        if updates:
+            patches.append(DetPatch(det_index=idx, updates=updates, source=source))
+    return patches
+
+
+def _mark_stage_degraded(detections: Sequence[Dict[str, Any]], stage: str, reason: str) -> None:
+    """阶段整体失败时把未识别槽位显式标记为降级 unknown，绝不伪装成真实空槽。"""
+    for det in detections:
+        if det.get("class_name") not in _SLOT_CLASSES_FOR_DEGRADE or str(det.get("name") or ""):
+            continue
+        det.update({
+            "is_empty": False, "name": "unknown", "similarity": 0.0, "degraded": True,
+            "degraded_stage": str(stage), "degraded_reason": str(reason)[:200],
+            "match": {"name": "unknown", "canonical_name": "unknown", "similarity": 0.0, "category": "",
+                      "is_empty": False, "template_path": "", "degraded": True},
+        })
+
+
+def _clone_recognition_result(result: Dict[str, Any]) -> Dict[str, Any]:
+    """识别结果的轻量结构化克隆（只复制外层容器与检测框两层，绝不 deepcopy 图像/大数组）。"""
+    if not isinstance(result, dict):
+        return result  # type: ignore[return-value]
+
+    def _clone_det(det: Any) -> Any:
+        if not isinstance(det, dict):
+            return det
+        out = dict(det)
+        for key in ("match", "ocr", "match_quality"):
+            if isinstance(out.get(key), dict):
+                out[key] = dict(out[key])
+        return out
+
+    cloned = dict(result)
+    for key in ("detections", "ocr_results"):
+        if isinstance(result.get(key), list):
+            cloned[key] = [_clone_det(d) for d in result[key]]
+    for key in ("extra_info", "timing_ms"):
+        if isinstance(result.get(key), dict):
+            cloned[key] = dict(result[key])
+    return cloned
+
+
+def _stage_worker(fn: Any) -> Tuple[bool, Any, Dict[str, Any], float, str]:
+    """在子线程内执行单个阶段：异常被就地收敛为 failed 结果，绝不外泄。"""
+    ts = time.perf_counter()
+    try:
+        value, extra = fn()
+    except Exception as exc:
+        return False, None, {}, max(0.0, (time.perf_counter() - ts) * 1000.0), f"{type(exc).__name__}: {exc}"
+    return True, value, dict(extra or {}), max(0.0, (time.perf_counter() - ts) * 1000.0), ""
+
+
+def _collect_future(fut: Any) -> Tuple[bool, Any, Dict[str, Any], float, str]:
+    """等待 future 并二次兜底：连工作线程自身崩溃也不会炸毁 recognize()。"""
+    try:
+        return fut.result()
+    except Exception as exc:
+        return False, None, {}, 0.0, f"{type(exc).__name__}: {exc}"
+
 
 class _LazyMetricGalleryView:
-    """延迟加载期间对外暴露的最小素材库视图。
-
-    slot_metric_matcher.run_metric_stage 每帧都会读取 metric_engine.gallery.categories
-    推断角色卡类别：此处直接返回空元组，避免为了读一个分类列表而把 DINOv2 拉进 CUDA。
-    一旦真正需要素材库（其他成员访问），才触发懒加载并透明转发。
-    """
+    """延迟加载期间对外暴露的最小素材库视图：categories 直接返回空元组，绝不触发 CUDA 初始化。"""
 
     __slots__ = ("_proxy",)
 
@@ -89,21 +137,16 @@ class _LazyMetricGalleryView:
 class _LazyMetricEngineProxy:
     """metric_engine 透明延迟代理：首次真正调用引擎方法时才构建 DeepMetricEngine。
 
-    设计目标（100% 向后兼容）：
-    - 对 is not None / bool() / isinstance(..., object) 等检查保持「已存在」语义；
-    - 读取 gallery 返回轻量占位视图，绝不触发 CUDA 初始化；
-    - 读取任意真实方法/属性（query_batch / configure / switch_device / _forward_batch …）时
-      才通过宿主识别器的 _ensure_metric_engine() 按需初始化并转发；
-    - _lazy_release() 只断开引用，释放流程绝不反向触发加载。
+    对 is not None / bool() 等检查保持「已存在」语义；读取 gallery 返回轻量占位视图；
+    读取任意真实方法/属性时才通过宿主识别器的 _ensure_metric_engine() 按需初始化并转发。
     """
 
     __slots__ = ("_owner_ref", "_gallery_view")
 
     def __init__(self, owner: "LiveGameRecognizer") -> None:
         self._owner_ref: Optional["weakref.ReferenceType[LiveGameRecognizer]"] = weakref.ref(owner)
-        self._gallery_view = _LazyMetricGalleryView(self)
+        self._gallery_view: Optional[_LazyMetricGalleryView] = _LazyMetricGalleryView(self)
 
-    # ---- 内部 ----
     def _owner(self) -> "LiveGameRecognizer":
         owner = self._owner_ref() if self._owner_ref is not None else None
         if owner is None:
@@ -124,10 +167,9 @@ class _LazyMetricEngineProxy:
     def _lazy_is_deferred(self) -> bool:
         return True
 
-    # ---- 对外透明代理 ----
     @property
     def gallery(self) -> _LazyMetricGalleryView:
-        return self._gallery_view
+        return self._gallery_view  # type: ignore[return-value]
 
     @staticmethod
     def _unavailable_attr(name: str) -> Any:
@@ -153,16 +195,13 @@ class _LazyMetricEngineProxy:
         if name.startswith("__"):
             raise AttributeError(name)
         engine = self._owner()._ensure_metric_engine()
-        if engine is None:
-            return self._unavailable_attr(name)
-        return getattr(engine, name)
+        return self._unavailable_attr(name) if engine is None else getattr(engine, name)
 
     def __bool__(self) -> bool:
         return True
 
     def __repr__(self) -> str:
-        pending = self._owner_ref is not None
-        return f"<LazyMetricEngineProxy {'pending' if pending else 'released'}>"
+        return f"<LazyMetricEngineProxy {'pending' if self._owner_ref is not None else 'released'}>"
 
 
 class LiveGameRecognizer:
@@ -192,20 +231,15 @@ class LiveGameRecognizer:
         self.yolo_weights = Path(yolo_weights or get_yolo_weights())
         self.gallery_dir = Path(gallery_dir or get_gallery_dir())
         self.conf_thresh = float(conf_thresh)
-        self._explicit_btn_battle_conf: Optional[float] = (
-            None if btn_battle_conf is None else float(btn_battle_conf)
-        )
+        self._explicit_btn_battle_conf: Optional[float] = None if btn_battle_conf is None else float(btn_battle_conf)
         self.iou_thresh = float(iou_thresh)
         self.device = self._resolve_device_str(device)
-        self._explicit_backbone_type: Optional[str] = (
-            None if backbone_type is None else str(backbone_type)
-        )
+        self._explicit_backbone_type: Optional[str] = None if backbone_type is None else str(backbone_type)
         raw_backbone = self._explicit_backbone_type or getattr(GLOBAL_SETTINGS.deep_metric, "backbone", "dinov2")
-        # 通用跨硬件提速路由：未显式指定 backbone 且在纯 CPU / DirectML / OpenVINO 上运行时，
-        # 若存在蒸馏轻量 ONNX（metric_mobilenetv3.onnx），自动选用 mobilenet_v3，避免 CPU 跑 ViT 耗时 >3s
+        # 未显式指定 backbone 且在纯 CPU / DirectML / OpenVINO 上运行时，若存在蒸馏轻量 ONNX
+        # （metric_mobilenetv3.onnx）自动选用 mobilenet_v3，避免 CPU 跑 ViT 耗时 >3s
         if self._explicit_backbone_type is None and str(self.device).lower() in ("cpu", "dml", "directml", "openvino"):
-            mn_onnx = self.gallery_dir.parent / "models" / "metric_mobilenetv3.onnx"
-            if mn_onnx.exists():
+            if (self.gallery_dir.parent / "models" / "metric_mobilenetv3.onnx").exists():
                 raw_backbone = "mobilenet_v3"
         self.backbone_type = self._resolve_backbone_name(raw_backbone)
         self.output_base = Path(output_base) if output_base else get_captures_dir()
@@ -222,45 +256,29 @@ class LiveGameRecognizer:
         dm_cfg = getattr(GLOBAL_SETTINGS, "deep_metric", None)
         det_cfg = getattr(GLOBAL_SETTINGS, "detection_loss", None)
         raw_threads = (
-            cpu_threads
-            if cpu_threads is not None
-            else (
-                getattr(vision_cfg, "cpu_threads", None)
-                or getattr(dm_cfg, "cpu_threads", None)
-                or getattr(GLOBAL_SETTINGS, "cpu_threads", None)
-                or 4
-            )
+            cpu_threads if cpu_threads is not None
+            else (getattr(vision_cfg, "cpu_threads", None) or getattr(dm_cfg, "cpu_threads", None)
+                  or getattr(GLOBAL_SETTINGS, "cpu_threads", None) or 4)
         )
         self.cpu_threads = max(1, int(raw_threads))
 
-        self._explicit_prefer_onnx: Optional[bool] = (
-            None if prefer_onnx is None else bool(prefer_onnx)
-        )
+        self._explicit_prefer_onnx: Optional[bool] = None if prefer_onnx is None else bool(prefer_onnx)
         if prefer_onnx is not None:
             self.prefer_onnx = bool(prefer_onnx)
         else:
             v_pref = getattr(vision_cfg, "prefer_onnx", None)
-            if v_pref is not None:
-                self.prefer_onnx = bool(v_pref)
-            else:
-                self.prefer_onnx = bool(getattr(dm_cfg, "prefer_onnx", False))
+            self.prefer_onnx = bool(v_pref) if v_pref is not None else bool(getattr(dm_cfg, "prefer_onnx", False))
 
         raw_imgsz = (
-            yolo_imgsz
-            if yolo_imgsz is not None
-            else (
-                getattr(vision_cfg, "yolo_imgsz", None)
-                or getattr(det_cfg, "yolo_imgsz", None)
-                or getattr(GLOBAL_SETTINGS, "yolo_imgsz", None)
-                or 1280
-            )
+            yolo_imgsz if yolo_imgsz is not None
+            else (getattr(vision_cfg, "yolo_imgsz", None) or getattr(det_cfg, "yolo_imgsz", None)
+                  or getattr(GLOBAL_SETTINGS, "yolo_imgsz", None) or 1280)
         )
         self.yolo_imgsz = max(32, int(raw_imgsz))
 
         self.yolo_model: Any = None
         self._yolo_loaded_from_weights: bool = False
-        # metric_engine 懒加载：ArcFace 可用时默认推迟 DINOv2/DeepMetric 初始化，杜绝常驻 CUDA 显存；
-        # 显式 lazy_metric=False 时保持旧行为（构造即加载），兼容旧的测试与专家调试用法。
+        # metric_engine 懒加载：ArcFace 可用时默认推迟 DeepMetric 初始化；显式 lazy_metric=False 保持旧行为
         self._lazy_metric_default: bool = True if lazy_metric is None else bool(lazy_metric)
         self._metric_engine_deferred: bool = False
         self._metric_engine_init_failed: bool = False
@@ -286,12 +304,12 @@ class LiveGameRecognizer:
         if self.warmup:
             self.warmup_engines(runs=2)
 
+    # -- 引擎装配 ---------------------------------------------------------
     def _get_cache_lock(self) -> threading.RLock:
         """懒加载缓存互斥锁，兼容测试中通过 __new__ 跳过 __init__ 构造的实例"""
         lock = getattr(self, "_cache_lock", None)
         if lock is None:
-            lock = threading.RLock()
-            self._cache_lock = lock
+            lock = self._cache_lock = threading.RLock()
         return lock
 
     @classmethod
@@ -347,16 +365,13 @@ class LiveGameRecognizer:
 
     def _should_defer_metric_engine(self) -> bool:
         """ArcFace 闭集分类器已接管绝大多数识别时，DINOv2 不再需要常驻显存。"""
-        if not bool(getattr(self, "_lazy_metric_default", True)):
-            return False
-        if not bool(getattr(self, "enable_metric", True)):
+        if not bool(getattr(self, "_lazy_metric_default", True)) or not bool(getattr(self, "enable_metric", True)):
             return False
         return getattr(self, "arcface_classifier", None) is not None
 
     def _defer_metric_engine(self) -> None:
         """以透明代理占位，首次真正回退识别时才构建 DeepMetricEngine。"""
-        lock = self._get_cache_lock()
-        with lock:
+        with self._get_cache_lock():
             self._metric_engine_deferred = True
             self._metric_engine_init_failed = False
             self.metric_engine = _LazyMetricEngineProxy(self)
@@ -369,25 +384,16 @@ class LiveGameRecognizer:
                 bool(getattr(dm_cfg, "fuse_color_score", True)),
                 float(getattr(dm_cfg, "color_score_weight", 0.25)),
             )
-        logger.info(
-            "DeepMetricEngine 已启用懒加载：ArcFace 命中时不再常驻 DINOv2 CUDA 显存，首次回退识别时按需初始化"
-        )
+        logger.info("DeepMetricEngine 已启用懒加载：ArcFace 命中时不再常驻 DINOv2 CUDA 显存，首次回退识别时按需初始化")
 
     def _peek_metric_engine(self) -> Any:
         """返回已真实实例化的 metric_engine（绝不触发懒加载）；未加载时返回 None。"""
         engine = self.__dict__.get("metric_engine", None)
-        if isinstance(engine, _LazyMetricEngineProxy):
-            return None
-        return engine
+        return None if isinstance(engine, _LazyMetricEngineProxy) else engine
 
     def _ensure_metric_engine(self) -> Any:
-        """按需构建真正的 DeepMetricEngine（幂等、线程安全、失败安全降级）。
-
-        构建失败时保持代理占位并记录失败标记，后续调用直接走空候选替身，
-        绝不向识别主链路抛异常（保证 ArcFace 主路径始终可用）。
-        """
-        lock = self._get_cache_lock()
-        with lock:
+        """按需构建真正的 DeepMetricEngine（幂等、线程安全、失败安全降级）。"""
+        with self._get_cache_lock():
             engine = self._peek_metric_engine()
             if engine is not None:
                 return engine
@@ -436,38 +442,17 @@ class LiveGameRecognizer:
         """动态切换整套感知引擎 (YOLO / DeepMetric / RapidOCR) 在 CPU 与 CUDA 间运行。"""
         YoloRuntime.switch_device(self, device, cpu_threads=cpu_threads)
 
-    def _call_ocr_single(
-        self,
-        frame: np.ndarray,
-        box_i: List[int],
-        mode: str,
-        det_skip: bool,
-        clean_conf: bool,
-    ) -> Any:
+    def _call_ocr_single(self, frame: np.ndarray, box_i: List[int], mode: str, det_skip: bool, clean_conf: bool) -> Any:
         return SlotOcrPipeline.call_ocr_single(self, frame, box_i, mode, det_skip, clean_conf)
 
-    def _compute_ocr_cache_key(
-        self,
-        frame: np.ndarray,
-        eff_box: Sequence[float],
-        mode: str,
-        det_skip: bool,
-        clean_conf: bool,
-    ) -> Optional[Tuple[List[int], Tuple[Any, ...]]]:
+    def _compute_ocr_cache_key(self, frame: np.ndarray, eff_box: Sequence[float], mode: str, det_skip: bool,
+                               clean_conf: bool) -> Optional[Tuple[List[int], Tuple[Any, ...]]]:
         return SlotOcrPipeline.compute_ocr_cache_key(frame, eff_box, mode, det_skip, clean_conf)
 
-    def _ocr_roi_cached(
-        self,
-        frame: np.ndarray,
-        box: Optional[Sequence[float]] = None,
-        mode: str = "text",
-        *,
-        bbox: Optional[Sequence[float]] = None,
-        det_skip_override: Optional[bool] = None,
-    ) -> Any:
-        return SlotOcrPipeline.ocr_roi_cached(
-            self, frame, box=box, mode=mode, bbox=bbox, det_skip_override=det_skip_override
-        )
+    def _ocr_roi_cached(self, frame: np.ndarray, box: Optional[Sequence[float]] = None, mode: str = "text", *,
+                        bbox: Optional[Sequence[float]] = None, det_skip_override: Optional[bool] = None) -> Any:
+        return SlotOcrPipeline.ocr_roi_cached(self, frame, box=box, mode=mode, bbox=bbox,
+                                              det_skip_override=det_skip_override)
 
     def _init_capture(self) -> None:
         YoloRuntime.init_capture(self)
@@ -476,18 +461,16 @@ class LiveGameRecognizer:
         """执行全零张量预热 (默认 2 次)，消除 ORT / CUDA / DirectML 首帧抖动。"""
         n_runs = max(1, int(runs))
         counts: Dict[str, int] = {"yolo": 0, "arcface": 0, "empty_head": 0, "metric": 0}
-        yolo = getattr(self, "yolo_model", None)
-        if yolo is not None:
-            detect_fn = getattr(yolo, "detect_boxes", None)
-            if callable(detect_fn):
-                dummy_frame = np.zeros((360, 640, 3), dtype=np.uint8)
-                for _ in range(n_runs):
-                    try:
-                        list(detect_fn(dummy_frame, conf_thresh=self.conf_thresh, btn_battle_conf=self.btn_battle_conf, iou_thresh=self.iou_thresh, imgsz=getattr(self, "yolo_imgsz", None)))
-                        counts["yolo"] += 1
-                    except Exception:
-                        break
-
+        detect_fn = getattr(getattr(self, "yolo_model", None), "detect_boxes", None)
+        if callable(detect_fn):
+            dummy_frame = np.zeros((360, 640, 3), dtype=np.uint8)
+            for _ in range(n_runs):
+                try:
+                    list(detect_fn(dummy_frame, conf_thresh=self.conf_thresh, btn_battle_conf=self.btn_battle_conf,
+                                   iou_thresh=self.iou_thresh, imgsz=getattr(self, "yolo_imgsz", None)))
+                    counts["yolo"] += 1
+                except Exception:
+                    break
         arc = getattr(self, "arcface_classifier", None)
         if arc is not None:
             sz = int(getattr(arc, "size", 192) or 192)
@@ -510,7 +493,6 @@ class LiveGameRecognizer:
                         counts["empty_head"] += 1
                     except Exception:
                         break
-
         # 懒加载代理未实例化时不做零张量预热，避免无谓地把 DINOv2 拉进 CUDA 显存
         me = self._peek_metric_engine()
         if me is not None and hasattr(me, "_forward_batch"):
@@ -544,6 +526,123 @@ class LiveGameRecognizer:
         """Pruning 3A: 使用 16x 降采样灰度 MAD 判断当前帧是否完全静止。"""
         return YoloRuntime.is_static_frame(self, frame, diff_thresh=diff_thresh)
 
+    # -- 识别主链路 -------------------------------------------------------
+    def _run_parallel_stages(self, frame: np.ndarray, detections: List[Dict[str, Any]],
+                             season_mgr: Any) -> Tuple[List[Dict[str, Any]], Dict[str, Any], Dict[str, Any], float, float, List[StageOutcome]]:
+        """GPU DeepMetric 与 CPU RapidOCR 并行执行。
+
+        并发安全契约：两阶段各自拿到只读检测框快照，通过 DetPatch 返回变更，主线程按
+        metric -> ocr 的明确优先级单点顺序合并，杜绝同一份 det 的并发写。
+        """
+        from concurrent.futures import ThreadPoolExecutor
+
+        pool = getattr(self, "_parallel_stage_pool", None)
+        if pool is None:
+            pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="RecStage")
+            self._parallel_stage_pool = pool
+        base_snapshot = _snapshot_detections(detections)
+        metric_work = _snapshot_detections(base_snapshot)
+        ocr_work = _snapshot_detections(base_snapshot)
+        fut_m = pool.submit(_stage_worker, lambda: SlotMetricMatcher.run_metric_stage(
+            self, frame, metric_work, run_metric=True, season_mgr=season_mgr))
+        # 度量依赖型复核（弹窗标题栏 / 商店名牌）必须延后到主线程合并后再跑，
+        # 否则子线程读不到 metric 写入的 is_empty / similarity / match_quality。
+        fut_o = pool.submit(_stage_worker, lambda: SlotOcrPipeline.run_ocr_stage(
+            self, frame, ocr_work, defer_metric_dependent=True))
+        m_ok, _metric_applied, metric_extra, metric_ms, m_reason = _collect_future(fut_m)
+        o_ok, ocr_results, ocr_extra, ocr_ms, o_reason = _collect_future(fut_o)
+        stage_outcomes: List[StageOutcome] = []
+        if m_ok:
+            stage_outcomes.append(StageOutcome("metric", "ok", "", metric_ms))
+        else:
+            logger.warning("识别子阶段 metric 失败（已隔离）: %s", m_reason)
+            metric_extra = {"metric_error": m_reason}
+            stage_outcomes.append(StageOutcome("metric", "failed", m_reason, metric_ms))
+        if o_ok:
+            stage_outcomes.append(StageOutcome("ocr", "ok", "", ocr_ms))
+        else:
+            logger.warning("识别子阶段 ocr 失败（已隔离）: %s", o_reason)
+            ocr_extra = {"ocr_error": o_reason}
+            stage_outcomes.append(StageOutcome("ocr", "failed", o_reason, ocr_ms))
+            ocr_results = ocr_results if isinstance(ocr_results, list) else []
+        # 主线程单点合并：metric 补丁先应用，ocr 补丁后应用（后者覆盖同名键）
+        patches: List[DetPatch] = []
+        if m_ok:
+            patches.extend(_diff_det_patches(base_snapshot, metric_work, "metric"))
+        if o_ok:
+            patches.extend(_diff_det_patches(base_snapshot, ocr_work, "ocr"))
+        merge_det_patches(detections, patches)
+        if not m_ok:
+            _mark_stage_degraded(detections, "metric", m_reason)
+        metric_extra["det_patches"] = len(patches)
+        if isinstance(ocr_extra, dict):
+            ocr_extra.pop("_ocr_secondary_deferred", None)
+        # metric 补丁合并 → 单线程补跑 ocr_nameplate（显式优先级，无竞态）
+        if o_ok:
+            t_sec = time.perf_counter()
+            try:
+                sec_results, sec_extra = SlotOcrPipeline.run_ocr_secondary_stage(self, frame, detections)
+            except Exception as exc:
+                reason = f"{type(exc).__name__}: {exc}"
+                logger.warning("识别子阶段 ocr_nameplate 失败（已隔离）: %s", reason)
+                stage_outcomes.append(StageOutcome("ocr_nameplate", "failed", reason, 0.0))
+            else:
+                ocr_results = list(ocr_results or []) + list(sec_results or [])
+                for key, value in (sec_extra or {}).items():
+                    if key == "_special_header_ocr":
+                        prev = str(ocr_extra.get(key) or "").strip()
+                        ocr_extra[key] = f"{prev} {value}".strip()
+                    else:
+                        ocr_extra.setdefault(key, value)
+                stage_outcomes.append(StageOutcome(
+                    "ocr_nameplate", "ok", "", max(0.0, (time.perf_counter() - t_sec) * 1000.0)))
+        return ocr_results, metric_extra, ocr_extra, metric_ms, ocr_ms, stage_outcomes
+
+    def _run_serial_stages(self, frame: np.ndarray, detections: List[Dict[str, Any]], season_mgr: Any,
+                           run_metric: bool, can_run_ocr: bool
+                           ) -> Tuple[List[Dict[str, Any]], Dict[str, Any], Dict[str, Any], float, float, List[StageOutcome]]:
+        """度量/OCR 不可并行（或其中之一被关闭）时的串行单点执行通道。"""
+        stage_outcomes: List[StageOutcome] = []
+        metric_extra: Dict[str, Any] = {}
+        ocr_extra: Dict[str, Any] = {}
+        ocr_results: List[Dict[str, Any]] = []
+        t_metric_start = time.perf_counter()
+        try:
+            _metric_applied, metric_extra = SlotMetricMatcher.run_metric_stage(
+                self, frame, detections, run_metric=run_metric, season_mgr=season_mgr)
+        except Exception as exc:
+            reason = f"{type(exc).__name__}: {exc}"
+            logger.warning("识别子阶段 metric 失败（已隔离）: %s", reason)
+            metric_extra = {"metric_error": reason}
+            stage_outcomes.append(StageOutcome("metric", "failed", reason, 0.0))
+            _mark_stage_degraded(detections, "metric", reason)
+        else:
+            stage_outcomes.append(StageOutcome("metric", "ok", "", 0.0))
+        metric_ms = max(0.0, (time.perf_counter() - t_metric_start) * 1000.0)
+        last = stage_outcomes[-1]
+        stage_outcomes[-1] = StageOutcome(last.stage, last.status, last.reason, metric_ms)
+
+        t_ocr_start = time.perf_counter()
+        if can_run_ocr:
+            try:
+                ocr_results, ocr_extra = SlotOcrPipeline.run_ocr_stage(self, frame, detections)
+            except Exception as exc:
+                reason = f"{type(exc).__name__}: {exc}"
+                logger.warning("识别子阶段 ocr 失败（已隔离）: %s", reason)
+                ocr_extra = {"ocr_error": reason}
+                stage_outcomes.append(StageOutcome("ocr", "failed", reason, 0.0))
+                ocr_results = []
+            else:
+                stage_outcomes.append(StageOutcome("ocr", "ok", "", 0.0))
+        else:
+            ocr_extra = {}
+            stage_outcomes.append(StageOutcome("ocr", "skipped", "ocr_disabled", 0.0))
+        ocr_ms = max(0.0, (time.perf_counter() - t_ocr_start) * 1000.0)
+        if stage_outcomes[-1].stage == "ocr":
+            last = stage_outcomes[-1]
+            stage_outcomes[-1] = StageOutcome(last.stage, last.status, last.reason, ocr_ms)
+        return ocr_results, metric_extra, ocr_extra, metric_ms, ocr_ms, stage_outcomes
+
     def recognize(
         self,
         frame: Optional[np.ndarray],
@@ -555,15 +654,11 @@ class LiveGameRecognizer:
     ) -> Dict[str, Any]:
         """默认快路径全要素识别（源头统一归一化判空与名称属性，记录真实子阶段耗时）"""
         empty_res: Dict[str, Any] = {
-            "detections": [],
-            "ocr_results": [],
-            "resolution": (1920, 1080),
-            "extra_info": {},
+            "detections": [], "ocr_results": [], "resolution": (1920, 1080), "extra_info": {},
             "timing_ms": {"yolo_ms": 0.0, "metric_ms": 0.0, "ocr_ms": 0.0},
         }
         if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0 or frame.ndim != 3:
             return empty_res
-
         h, w = frame.shape[:2]
         empty_res["resolution"] = (w, h)
         if getattr(self, "yolo_model", None) is None:
@@ -575,9 +670,9 @@ class LiveGameRecognizer:
             is_static = self.is_static_frame(frame, diff_thresh=diff_thresh)
             with lock:
                 last_res = getattr(self, "_last_recognition_result", None)
-                last_flags = getattr(self, "_last_recognition_flags", None)
-                if is_static and last_res is not None and last_flags == cur_flags:
-                    return copy.deepcopy(last_res)
+                if is_static and last_res is not None and getattr(self, "_last_recognition_flags", None) == cur_flags:
+                    # 缓存只读快照 + 轻量结构化克隆返回：避免 4Hz 热路径反复 deepcopy 整份结果
+                    return _clone_recognition_result(last_res)
         else:
             thumb = self._downsample_gray_thumb(frame, ensure_own=True)
             with lock:
@@ -587,94 +682,39 @@ class LiveGameRecognizer:
         detections: List[Dict[str, Any]] = []
         for cid, conf, (x1, y1, x2, y2), cname in self._iter_yolo_boxes(frame, h, w):
             detections.append({
-                "class_id": cid,
-                "class_name": cname,
-                "cn_name": CLASS_CN_NAMES.get(cid, cname),
-                "conf": round(conf, 4),
-                "box": [x1, y1, x2, y2],
+                "class_id": cid, "class_name": cname, "cn_name": CLASS_CN_NAMES.get(cid, cname),
+                "conf": round(conf, 4), "box": [x1, y1, x2, y2],
                 "center": [int(round((x1 + x2) / 2.0)), int(round((y1 + y2) / 2.0))],
-                "name": "",
-                "similarity": 0.0,
-                "is_empty": False,
-                "category": "",
-                "raw_label": "",
-                "match": None,
-                "ocr": None,
+                "name": "", "similarity": 0.0, "is_empty": False, "category": "",
+                "raw_label": "", "match": None, "ocr": None,
             })
         yolo_ms = max(0.0, (time.perf_counter() - t_yolo_start) * 1000.0)
-
         season_mgr = get_season_manager()
-        extra_info: Dict[str, Any] = {}
-
-        ocr_results: List[Dict[str, Any]] = []
         can_run_ocr = bool(run_ocr and getattr(self, "ocr_engine", None) is not None)
         can_run_metric = bool(run_metric and getattr(self, "metric_engine", None) is not None)
-
         if can_run_metric and can_run_ocr:
-            # GPU DeepMetric 与 CPU RapidOCR 作用于完全不相交的检测框集合，双线程并行重叠耗时！
-            from concurrent.futures import ThreadPoolExecutor
-
-            pool = getattr(self, "_parallel_stage_pool", None)
-            if pool is None:
-                pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="RecStage")
-                self._parallel_stage_pool = pool
-
-            def _timed_metric() -> Tuple[bool, Dict[str, Any], float]:
-                ts = time.perf_counter()
-                applied, m_ext = SlotMetricMatcher.run_metric_stage(
-                    self, frame, detections, run_metric=True, season_mgr=season_mgr
-                )
-                return applied, m_ext, max(0.0, (time.perf_counter() - ts) * 1000.0)
-
-            def _timed_ocr() -> Tuple[List[Dict[str, Any]], Dict[str, Any], float]:
-                ts = time.perf_counter()
-                o_res, o_ext = SlotOcrPipeline.run_ocr_stage(self, frame, detections)
-                return o_res, o_ext, max(0.0, (time.perf_counter() - ts) * 1000.0)
-
-            fut_m = pool.submit(_timed_metric)
-            fut_o = pool.submit(_timed_ocr)
-            _metric_applied, metric_extra, metric_ms = fut_m.result()
-            ocr_results, ocr_extra, ocr_ms = fut_o.result()
-            extra_info.update(metric_extra)
-            extra_info.update(ocr_extra)
+            ocr_results, metric_extra, ocr_extra, metric_ms, ocr_ms, stage_outcomes = self._run_parallel_stages(
+                frame, detections, season_mgr)
         else:
-            t_metric_start = time.perf_counter()
-            _metric_applied, metric_extra = SlotMetricMatcher.run_metric_stage(
-                self, frame, detections, run_metric=run_metric, season_mgr=season_mgr
-            )
-            metric_ms = max(0.0, (time.perf_counter() - t_metric_start) * 1000.0)
-            extra_info.update(metric_extra)
-
-            t_ocr_start = time.perf_counter()
-            if can_run_ocr:
-                ocr_results, ocr_extra = SlotOcrPipeline.run_ocr_stage(self, frame, detections)
-                extra_info.update(ocr_extra)
-            ocr_ms = max(0.0, (time.perf_counter() - t_ocr_start) * 1000.0)
-
-        timing_ms = {
-            "yolo_ms": round(yolo_ms, 3),
-            "metric_ms": round(metric_ms, 3),
-            "ocr_ms": round(ocr_ms, 3),
-        }
+            ocr_results, metric_extra, ocr_extra, metric_ms, ocr_ms, stage_outcomes = self._run_serial_stages(
+                frame, detections, season_mgr, run_metric, can_run_ocr)
+        extra_info: Dict[str, Any] = {}
+        extra_info.update(metric_extra)
+        extra_info.update(ocr_extra)
+        extra_info["stages"] = [outcome.to_dict() for outcome in stage_outcomes]
+        extra_info["degraded"] = any(outcome.status in ("failed", "degraded") for outcome in stage_outcomes)
+        timing_ms = {"yolo_ms": round(yolo_ms, 3), "metric_ms": round(metric_ms, 3), "ocr_ms": round(ocr_ms, 3)}
         extra_info["timing_ms"] = dict(timing_ms)
-
-        result = {
-            "detections": detections,
-            "ocr_results": ocr_results,
-            "resolution": (w, h),
-            "extra_info": extra_info,
-            "timing_ms": timing_ms,
-        }
+        result = {"detections": detections, "ocr_results": ocr_results, "resolution": (w, h),
+                  "extra_info": extra_info, "timing_ms": timing_ms}
         with lock:
-            self._last_recognition_result = copy.deepcopy(result)
+            # 缓存只读快照：两层浅克隆（不 deepcopy 大数组），与返回对象彻底解耦
+            self._last_recognition_result = _clone_recognition_result(result)
             self._last_recognition_flags = cur_flags
         return result
 
-    def recognize_rois_ocr(
-        self,
-        frame: np.ndarray,
-        boxes_or_detections: List[Union[List[int], Dict[str, Any]]],
-    ) -> List[Dict[str, Any]]:
+    def recognize_rois_ocr(self, frame: np.ndarray,
+                           boxes_or_detections: List[Union[List[int], Dict[str, Any]]]) -> List[Dict[str, Any]]:
         """B 类预留：按需局部 OCR，先查 _roi_ocr_memo，未命中且 det_skip 开启时走批量旁路。"""
         return SlotOcrPipeline.recognize_rois_ocr(self, frame, boxes_or_detections)
 
@@ -682,57 +722,25 @@ class LiveGameRecognizer:
         """B 类预留：局部星标 ROI HSV 金/银星级后验概率估计通道。"""
         return SlotMetricMatcher.estimate_star_from_roi(frame, box)
 
-    def draw_detections(
-        self, frame: np.ndarray, detections: List[Dict[str, Any]], *args: Any, **kwargs: Any
-    ) -> np.ndarray:
+    def draw_detections(self, frame: np.ndarray, detections: List[Dict[str, Any]], *args: Any, **kwargs: Any) -> np.ndarray:
         return FrameReporter.draw_detections(self, frame, detections, *args, **kwargs)
 
-    def _render_full_annotations(
-        self,
-        frame: np.ndarray,
-        targets: List[Dict[str, Any]],
-        capture_ms: float = 0.0,
-        yolo_ms: float = 0.0,
-        metric_ms: float = 0.0,
-        ocr_ms: float = 0.0,
-    ) -> np.ndarray:
-        return FrameReporter.render_full_annotations(
-            self, frame, targets, capture_ms, yolo_ms, metric_ms, ocr_ms
-        )
+    def _render_full_annotations(self, frame: np.ndarray, targets: List[Dict[str, Any]], capture_ms: float = 0.0,
+                                 yolo_ms: float = 0.0, metric_ms: float = 0.0, ocr_ms: float = 0.0) -> np.ndarray:
+        return FrameReporter.render_full_annotations(self, frame, targets, capture_ms, yolo_ms, metric_ms, ocr_ms)
 
-    def capture_frame(
-        self,
-        prefer_game: bool = True,
-        custom_image: Optional[str] = None,
-        allow_desktop_fallback: bool = True,
-    ) -> Tuple[Optional[np.ndarray], str, float]:
-        return YoloRuntime.capture_frame(
-            self,
-            prefer_game=prefer_game,
-            custom_image=custom_image,
-            allow_desktop_fallback=allow_desktop_fallback,
-        )
+    def capture_frame(self, prefer_game: bool = True, custom_image: Optional[str] = None,
+                      allow_desktop_fallback: bool = True) -> Tuple[Optional[np.ndarray], str, float]:
+        return YoloRuntime.capture_frame(self, prefer_game=prefer_game, custom_image=custom_image,
+                                         allow_desktop_fallback=allow_desktop_fallback)
 
-    def process_and_identify(
-        self,
-        frame: Optional[np.ndarray],
-        source_name: str = "capture",
-        capture_ms: float = 0.0,
-        fast_mode: bool = False,
-        save_session: Optional[bool] = None,
-        write_preview_file: Optional[bool] = None,
-        render_annotations: bool = True,
-    ) -> Optional[Dict[str, Any]]:
+    def process_and_identify(self, frame: Optional[np.ndarray], source_name: str = "capture",
+                             capture_ms: float = 0.0, fast_mode: bool = False,
+                             save_session: Optional[bool] = None, write_preview_file: Optional[bool] = None,
+                             render_annotations: bool = True) -> Optional[Dict[str, Any]]:
         return FrameReporter.process_and_identify(
-            self,
-            frame,
-            source_name=source_name,
-            capture_ms=capture_ms,
-            fast_mode=fast_mode,
-            save_session=save_session,
-            write_preview_file=write_preview_file,
-            render_annotations=render_annotations,
-        )
+            self, frame, source_name=source_name, capture_ms=capture_ms, fast_mode=fast_mode,
+            save_session=save_session, write_preview_file=write_preview_file, render_annotations=render_annotations)
 
     def release(self) -> None:
         YoloRuntime.release(self)
@@ -743,30 +751,19 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     parser.add_argument("--test-image", type=str, default=None, help="离线测试图片路径")
     parser.add_argument("--conf", type=float, default=0.25, help="置信度阈值")
     args = parser.parse_args(list(argv) if argv is not None else sys.argv[1:])
-
     recognizer = LiveGameRecognizer(conf_thresh=args.conf)
     if args.test_image:
         mat, src, _cost = recognizer.capture_frame(custom_image=args.test_image)
         if mat is not None:
-            res = recognizer.recognize(mat)
-            print("识别成功:", res)
+            print("识别成功:", recognizer.recognize(mat))
         else:
             print(f"读取图片失败: {src}")
 
 
 __all__ = [
-    "LiveGameRecognizer",
-    "CLASS_NAMES",
-    "CLASS_CN_NAMES",
-    "COLOR_PALETTE",
-    "OCR_ENABLED_CLASSES",
-    "parse_population_text",
-    "parse_ocr_decision",
-    "encode_frame_to_bytes_io",
-    "ChineseLabelDrawer",
-    "generate_html_report",
-    "print_terminal_summary",
-    "main",
+    "LiveGameRecognizer", "CLASS_NAMES", "CLASS_CN_NAMES", "COLOR_PALETTE", "OCR_ENABLED_CLASSES",
+    "parse_population_text", "parse_ocr_decision", "encode_frame_to_bytes_io", "ChineseLabelDrawer",
+    "generate_html_report", "print_terminal_summary", "main",
 ]
 
 

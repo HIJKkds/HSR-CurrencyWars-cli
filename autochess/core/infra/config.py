@@ -1,18 +1,8 @@
 # -*- coding: utf-8 -*-
-"""
-core/config.py - 统一系统路径自适应配置与环境解耦中枢
+"""core/infra/config.py - 系统路径自适应配置与环境解耦中枢
 
-支持特性：
-1. 路径自动探测：基于 __file__ 自动向上推导项目根目录 (autochess) 与兄弟 YOLO 目录；
-2. 环境变量高优先级覆盖：
-   - SR_YOLO_HOME: 自定义 YOLO 仓库根目录
-   - SR_YOLO_WEIGHTS: 自定义 YOLO 模型权重文件路径 (.pt)
-   - SR_PROJECT_ROOT: 自定义当前工作项目根目录
-   - SR_DATA_DIR: 自定义业务数据目录
-   - SR_CAPTURES_DIR: 自定义截图与识别会话保存目录
-   - SR_GALLERY_DIR: 自定义细粒度度量检索图库目录
-   - SR_VENV_PYTHON: 自定义专用 Python 解释器路径
-3. 动态属性访问与热重载支持，杜绝硬编码绝对路径。
+环境变量覆盖（高优先级）：SR_PROJECT_ROOT / SR_YOLO_HOME / SR_YOLO_WEIGHTS /
+SR_DATA_DIR / SR_CAPTURES_DIR / SR_GALLERY_DIR / SR_VENV_PYTHON。
 """
 
 import os
@@ -35,7 +25,7 @@ class SystemConfig:
 
     @cached_property
     def project_root(self) -> Path:
-        r"""获取当前项目根目录 (A:\StarRailAutoChess\autochess 或当前项目所在路径)"""
+        """当前项目根目录"""
         if "SR_PROJECT_ROOT" in os.environ:
             return Path(os.environ["SR_PROJECT_ROOT"]).resolve()
         base = Path(self._base_file).resolve()
@@ -46,7 +36,7 @@ class SystemConfig:
 
     @cached_property
     def yolo_home(self) -> Path:
-        r"""获取 YOLO 目录：环境变量 > 兄弟同级目录 (../YOLO) > 仓库根目录推导兜底"""
+        """YOLO 目录：环境变量 > 兄弟同级 ../YOLO > 仓库根推导兜底"""
         if "SR_YOLO_HOME" in os.environ:
             return Path(os.environ["SR_YOLO_HOME"]).resolve()
         sibling_yolo = self.project_root.parent / "YOLO"
@@ -59,27 +49,27 @@ class SystemConfig:
 
     @cached_property
     def yolo_weights(self) -> Path:
-        """获取 YOLO 模型权重文件路径：环境变量 > runs/my_model/weights/best.pt"""
+        """YOLO 权重文件路径"""
         return self._env_path("SR_YOLO_WEIGHTS", self.yolo_home / "runs" / "my_model" / "weights" / "best.pt")
 
     @cached_property
     def data_dir(self) -> Path:
-        """获取数据资产目录 (data)"""
+        """数据资产目录"""
         return self._env_path("SR_DATA_DIR", self.project_root / "data")
 
     @cached_property
     def captures_dir(self) -> Path:
-        """获取截图与预览输出目录 (captures)"""
+        """截图输出目录"""
         return self._env_path("SR_CAPTURES_DIR", self.project_root / "captures")
 
     @cached_property
     def gallery_dir(self) -> Path:
-        """获取细粒度检索特征图库目录 (deep_metric/gallery)"""
+        """细粒度检索特征图库目录"""
         return self._env_path("SR_GALLERY_DIR", self.yolo_home / "deep_metric" / "gallery")
 
     @cached_property
     def venv_python(self) -> Path:
-        """获取专用 Python 解释器路径"""
+        """专用 Python 解释器路径"""
         if "SR_VENV_PYTHON" in os.environ:
             return Path(os.environ["SR_VENV_PYTHON"]).resolve()
         candidate = self.yolo_home / ".venv" / "Scripts" / "python.exe"
@@ -95,49 +85,65 @@ class SystemConfig:
             sys.path.append(yolo_str)
 
 
-# 全局配置单例
 config = SystemConfig()
 config.ensure_environment()
-
-
-def get_project_root() -> Path:
-    """获取项目根目录"""
-    return config.project_root
-
-
-def get_yolo_home() -> Path:
-    """获取 YOLO 仓库根目录"""
-    return config.yolo_home
-
-
-def get_yolo_weights() -> Path:
-    """获取 YOLO 权重文件路径"""
-    return config.yolo_weights
-
-
-def get_data_dir() -> Path:
-    """获取数据目录"""
-    return config.data_dir
-
-
-def get_captures_dir() -> Path:
-    """获取截图输出目录"""
-    return config.captures_dir
-
-
-def get_gallery_dir() -> Path:
-    """获取细粒度检索图库目录"""
-    return config.gallery_dir
-
-
-def get_venv_python() -> Path:
-    """获取虚拟环境 Python 解释器路径"""
-    return config.venv_python
-
-
 PROJECT_ROOT = config.project_root
 YOLO_HOME = config.yolo_home
 DATA_DIR = config.data_dir
 CAPTURES_DIR = config.captures_dir
 GALLERY_DIR = config.gallery_dir
 VENV_PYTHON = config.venv_python
+
+
+def get_project_root() -> Path:
+    """项目根目录"""
+    return config.project_root
+
+
+def get_yolo_home() -> Path:
+    """YOLO 仓库根目录"""
+    return config.yolo_home
+
+
+def get_yolo_weights() -> Path:
+    """YOLO 权重文件路径"""
+    return config.yolo_weights
+
+
+def get_data_dir() -> Path:
+    """数据目录"""
+    return config.data_dir
+
+
+def get_captures_dir() -> Path:
+    """截图输出目录"""
+    return config.captures_dir
+
+
+def get_gallery_dir() -> Path:
+    """细粒度检索图库目录"""
+    return config.gallery_dir
+
+
+def get_venv_python() -> Path:
+    """虚拟环境 Python 解释器路径"""
+    return config.venv_python
+
+
+__all__ = [
+    "SystemConfig",
+    "config",
+    "PROJECT_ROOT",
+    "YOLO_HOME",
+    "DATA_DIR",
+    "CAPTURES_DIR",
+    "GALLERY_DIR",
+    "VENV_PYTHON",
+    "get_project_root",
+    "get_yolo_home",
+    "get_yolo_weights",
+    "get_data_dir",
+    "get_captures_dir",
+    "get_gallery_dir",
+    "get_venv_python",
+]

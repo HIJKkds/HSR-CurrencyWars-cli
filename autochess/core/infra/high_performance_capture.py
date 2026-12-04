@@ -38,6 +38,11 @@ class LockFreeTripleBuffer:
         self._consumer_pinned = False
         self._pin_owner_tid: Optional[int] = None
 
+    @property
+    def shape(self) -> Tuple[int, int, int]:
+        """当前缓冲几何 (h, w, c)，供上层判断是否需要重建三缓冲。"""
+        return self._shape
+
     def get_producer_buffer(self) -> np.ndarray:
         """获取生产者写入缓冲区（严格隔离于当前 consumer 缓冲区）"""
         with self._swap_lock:

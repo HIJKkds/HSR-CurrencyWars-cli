@@ -1,585 +1,46 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8"> <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>星穹铁道《货币战争》角色最优装备定制与装备权重可视化调优工作台</title>
   <style>
-    :root {
-      --bg: #0b0d13;
-      --panel: #131722;
-      --card-base: #181d2a;
-      --card-hover: #22293a;
-      --border: #262c3d;
-      --border-highlight: #38bdf8;
-      --text: #e2e8f0;
-      --text-muted: #8e9bb0;
-      --primary: #38bdf8;
-      --accent: #a855f7;
-      --success: #22c55e;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --highlight: #ec4899;
-      --rank1: #f59e0b;
-      --rank2: #c084fc;
-      --rank3: #38bdf8;
-      --rank4: #22c55e;
-      --rank5: #94a3b8;
-      --rank6: #64748b;
-      --cost1: #94a3b8;
-      --cost2: #22c55e;
-      --cost3: #0ea5e9;
-      --cost4: #a855f7;
-      --cost5: #f59e0b;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow-x: hidden;
-    }
-
-    header {
-      background: rgba(19, 23, 34, 0.95);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      padding: 12px 24px;
-    }
-
-    .header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .title-box h1 {
-      font-size: 19px;
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .badge-status {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 12px;
-      background: rgba(34, 197, 94, 0.15);
-      color: var(--success);
-      border: 1px solid rgba(34, 197, 94, 0.3);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .badge-status.offline {
-      background: rgba(245, 158, 11, 0.15);
-      color: var(--warning);
-      border-color: rgba(245, 158, 11, 0.3);
-    }
-
-    .actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    button {
-      padding: 7px 14px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      border: 1px solid transparent;
-      user-select: none;
-    }
-
-    .btn-primary { background: var(--primary); color: #0b0d13; font-weight: 600; }
-    .btn-primary:hover { background: #7dd3fc; transform: translateY(-1px); }
-    .btn-secondary { background: var(--card-base); color: var(--text); border-color: var(--border); }
-    .btn-secondary:hover { background: #202738; border-color: var(--primary); }
-    .btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
-    .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
-    .btn-sm { padding: 4px 8px; font-size: 12px; }
-
-    /* Tabs */
-    .tab-bar {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-    }
-
-    .tab-btn {
-      background: transparent;
-      color: var(--text-muted);
-      border: 1px solid transparent;
-      padding: 6px 16px;
-      border-radius: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .tab-btn.active {
-      background: var(--card-base);
-      color: var(--primary);
-      border-color: var(--border);
-    }
-
-    /* Main Container */
-    .main-container {
-      display: flex;
-      flex: 1;
-      height: calc(100vh - 110px);
-      overflow: hidden;
-    }
-
-    /* Tab 1: Character Equipment */
-    .char-tab-view {
-      display: flex;
-      width: 100%;
-      height: 100%;
-    }
-
-    .sidebar {
-      width: 340px;
-      border-right: 1px solid var(--border);
-      background: var(--panel);
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-
-    .sidebar-header {
-      padding: 12px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .search-box {
-      width: 100%;
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 13px;
-    }
-    .search-box:focus {
-      outline: none;
-      border-color: var(--primary);
-    }
-
-    .filters-row {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-
-    .filter-tag {
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 4px;
-      background: var(--card-base);
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-      cursor: pointer;
-    }
-    .filter-tag.active {
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--primary);
-      border-color: var(--primary);
-    }
-
-    .char-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .char-card {
-      padding: 10px 12px;
-      background: var(--card-base);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      transition: all 0.15s ease;
-    }
-    .char-card:hover {
-      background: var(--card-hover);
-      border-color: #3b455b;
-    }
-    .char-card.selected {
-      background: rgba(56, 189, 248, 0.1);
-      border-color: var(--primary);
-    }
-
-    .char-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: #252d3d;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 14px;
-      flex-shrink: 0;
-      border: 2px solid var(--cost3);
-    }
-
-    .char-info {
-      flex: 1;
-      min-width: 0;
-    }
-    .char-info-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 4px;
-    }
-    .char-name {
-      font-size: 14px;
-      font-weight: 600;
-      color: #fff;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .char-bonds {
-      display: flex;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-    .bond-badge {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: #222a3a;
-      color: var(--text-muted);
-    }
-    .char-eq-count {
-      font-size: 11px;
-      color: var(--primary);
-      background: rgba(56, 189, 248, 0.1);
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid rgba(56, 189, 248, 0.2);
-    }
-
-    /* Content Area */
-    .workspace {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .hero-header-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .hero-title {
-      font-size: 18px;
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .section-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: #cbd5e1;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-
-    /* Ranked Items Grid */
-    .ranked-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 12px;
-    }
-
-    .rank-slot-card {
-      background: var(--card-base);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      position: relative;
-      transition: all 0.2s ease;
-    }
-    .rank-slot-card:hover {
-      border-color: #3b455b;
-      transform: translateY(-1px);
-    }
-
-    .rank-slot-card.rank-1 { border-left: 4px solid var(--rank1); }
-    .rank-slot-card.rank-2 { border-left: 4px solid var(--rank2); }
-    .rank-slot-card.rank-3 { border-left: 4px solid var(--rank3); }
-    .rank-slot-card.rank-4 { border-left: 4px solid var(--rank4); }
-    .rank-slot-card.rank-5 { border-left: 4px solid var(--rank5); }
-    .rank-slot-card.rank-6 { border-left: 4px solid var(--rank6); }
-
-    .rank-slot-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .rank-badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 4px;
-      text-transform: uppercase;
-    }
-    .rank-1 .rank-badge { background: rgba(245, 158, 11, 0.2); color: var(--rank1); }
-    .rank-2 .rank-badge { background: rgba(192, 132, 252, 0.2); color: var(--rank2); }
-    .rank-3 .rank-badge { background: rgba(56, 189, 248, 0.2); color: var(--rank3); }
-    .rank-4 .rank-badge { background: rgba(34, 197, 94, 0.2); color: var(--rank4); }
-    .rank-5 .rank-badge { background: rgba(148, 163, 184, 0.2); color: var(--rank5); }
-    .rank-6 .rank-badge { background: rgba(100, 116, 139, 0.2); color: var(--rank6); }
-
-    .rank-item-name {
-      font-size: 15px;
-      font-weight: 600;
-      color: #fff;
-    }
-
-    .recipe-chips {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .comp-chip {
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 4px;
-      background: #232a39;
-      color: #94a3b8;
-      border: 1px solid #333d52;
-    }
-    .comp-plus {
-      font-size: 11px;
-      color: #64748b;
-    }
-
-    .slot-actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 4px;
-      border-top: 1px solid rgba(255,255,255,0.06);
-      padding-top: 8px;
-    }
-    .slot-move-btns {
-      display: flex;
-      gap: 4px;
-    }
-
-    /* Candidate Items Grid */
-    .candidate-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 10px;
-    }
-
-    .candidate-card {
-      background: var(--card-base);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .candidate-card:hover {
-      background: var(--card-hover);
-      border-color: var(--primary);
-    }
-    .candidate-card.in-use {
-      opacity: 0.5;
-      border-style: dashed;
-    }
-    .candidate-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .candidate-name {
-      font-size: 13px;
-      font-weight: 600;
-      color: #e2e8f0;
-    }
-    .candidate-desc {
-      font-size: 11px;
-      color: var(--text-muted);
-      line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    /* Tab 2: Weight Tuner */
-    .weights-tab-view {
-      padding: 20px 32px;
-      overflow-y: auto;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
-
-    .weights-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 12px;
-    }
-
-    .weight-card {
-      background: var(--card-base);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .weight-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .weight-item-name {
-      font-size: 14px;
-      font-weight: 600;
-      color: #fff;
-    }
-    .weight-ctrl-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .weight-slider {
-      flex: 1;
-      height: 6px;
-      accent-color: var(--primary);
-      cursor: pointer;
-    }
-    .weight-input {
-      width: 64px;
-      padding: 4px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      text-align: center;
-    }
-
-    /* Tab 3: Matrix */
-    .matrix-view {
-      padding: 20px 32px;
-      overflow: auto;
-      flex: 1;
-    }
-    .synthesis-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-    .synthesis-table th, .synthesis-table td {
-      border: 1px solid var(--border);
-      padding: 8px 10px;
-      text-align: center;
-    }
-    .synthesis-table th {
-      background: var(--panel);
-      color: var(--primary);
-      font-weight: 600;
-    }
-    .synthesis-table td {
-      background: var(--card-base);
-      transition: background 0.15s;
-    }
-    .synthesis-table td:hover {
-      background: rgba(56, 189, 248, 0.15);
-      cursor: pointer;
-    }
-
-    /* Toast */
-    #toast {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: #1e293b;
-      color: #fff;
-      padding: 10px 18px;
-      border-radius: 6px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
-      border: 1px solid var(--primary);
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: all 0.3s ease;
-      z-index: 1000;
-    }
-    #toast.show {
-      opacity: 1;
-      transform: translateY(-4px);
-    }
+:root{--bg:#0b0d13;--panel:#131722;--card-base:#181d2a;--card-hover:#22293a;--border:#262c3d;--border-highlight:#38bdf8;--text:#e2e8f0;--text-muted:#8e9bb0;--primary:#38bdf8;--accent:#a855f7;--success:#22c55e;--warning:#f59e0b;--danger:#ef4444;--highlight:#ec4899;--rank1:#f59e0b;--rank2:#c084fc;--rank3:#38bdf8;--rank4:#22c55e;--rank5:#94a3b8;--rank6:#64748b;--cost1:#94a3b8;--cost2:#22c55e;--cost3:#0ea5e9;--cost4:#a855f7;--cost5:#f59e0b}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+header{background:rgba(19,23,34,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;padding:12px 24px}.header-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}.title-box h1{font-size:19px;font-weight:700;color:#fff;display:flex;align-items:center;gap:10px}
+.badge-status{font-size:11px;padding:3px 8px;border-radius:12px;background:rgba(34,197,94,.15);color:var(--success);border:1px solid rgba(34,197,94,.3);display:inline-flex;align-items:center;gap:4px}.badge-status.offline{background:rgba(245,158,11,.15);color:var(--warning);border-color:rgba(245,158,11,.3)}.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{padding:7px 14px;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;user-select:none}.btn-primary{background:var(--primary);color:#0b0d13;font-weight:600}.btn-primary:hover{background:#7dd3fc;transform:translateY(-1px)}
+.btn-secondary{background:var(--card-base);color:var(--text);border-color:var(--border)}.btn-secondary:hover{background:#202738;border-color:var(--primary)}.btn-danger{background:rgba(239,68,68,.15);color:var(--danger);border-color:rgba(239,68,68,.3)}.btn-danger:hover{background:rgba(239,68,68,.25)}.btn-sm{padding:4px 8px;font-size:12px}
+.tab-bar{display:flex;gap:8px;margin-top:10px;border-bottom:1px solid var(--border);padding-bottom:8px}.tab-btn{background:transparent;color:var(--text-muted);border:1px solid transparent;padding:6px 16px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+.tab-btn.active{background:var(--card-base);color:var(--primary);border-color:var(--border)}.main-container{display:flex;flex:1;height:calc(100vh - 110px);overflow:hidden}.char-tab-view{display:flex;width:100%;height:100%}.sidebar{width:340px;border-right:1px solid var(--border);background:var(--panel);display:flex;flex-direction:column;flex-shrink:0}
+.sidebar-header{padding:12px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px}.search-box{width:100%;padding:8px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px}.search-box:focus{outline:none;border-color:var(--primary)}
+.filters-row{display:flex;gap:4px;flex-wrap:wrap}.filter-tag{font-size:11px;padding:3px 8px;border-radius:4px;background:var(--card-base);color:var(--text-muted);border:1px solid var(--border);cursor:pointer}.filter-tag.active{background:rgba(56,189,248,.15);color:var(--primary);border-color:var(--primary)}.char-list{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+.char-card{padding:10px 12px;background:var(--card-base);border:1px solid var(--border);border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:all .15s ease}.char-card:hover{background:var(--card-hover);border-color:#3b455b}.char-card.selected{background:rgba(56,189,248,.1);border-color:var(--primary)}
+.char-avatar{width:36px;height:36px;border-radius:50%;background:#252d3d;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;border:2px solid var(--cost3)}.char-info{flex:1;min-width:0}
+.char-info-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.char-name{font-size:14px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.char-bonds{display:flex;gap:4px;flex-wrap:wrap}.bond-badge{font-size:10px;padding:1px 6px;border-radius:4px;background:#222a3a;color:var(--text-muted)}
+.char-eq-count{font-size:11px;color:var(--primary);background:rgba(56,189,248,.1);padding:2px 6px;border-radius:4px;border:1px solid rgba(56,189,248,.2)}.workspace{flex:1;overflow-y:auto;padding:20px 28px;display:flex;flex-direction:column;gap:20px}
+.hero-header-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center}
+.hero-title{font-size:18px;font-weight:700;color:#fff;display:flex;align-items:center;gap:10px}.section-title{font-size:15px;font-weight:600;color:#cbd5e1;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.ranked-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.rank-slot-card{background:var(--card-base);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;position:relative;transition:all .2s ease}.rank-slot-card:hover{border-color:#3b455b;transform:translateY(-1px)}.rank-slot-card.rank-1{border-left:4px solid var(--rank1)}.rank-slot-card.rank-2{border-left:4px solid var(--rank2)}
+.rank-slot-card.rank-3{border-left:4px solid var(--rank3)}.rank-slot-card.rank-4{border-left:4px solid var(--rank4)}.rank-slot-card.rank-5{border-left:4px solid var(--rank5)}.rank-slot-card.rank-6{border-left:4px solid var(--rank6)}
+.rank-slot-header{display:flex;justify-content:space-between;align-items:center}.rank-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase}.rank-1 .rank-badge{background:rgba(245,158,11,.2);color:var(--rank1)}.rank-2 .rank-badge{background:rgba(192,132,252,.2);color:var(--rank2)}
+.rank-3 .rank-badge{background:rgba(56,189,248,.2);color:var(--rank3)}.rank-4 .rank-badge{background:rgba(34,197,94,.2);color:var(--rank4)}.rank-5 .rank-badge{background:rgba(148,163,184,.2);color:var(--rank5)}.rank-6 .rank-badge{background:rgba(100,116,139,.2);color:var(--rank6)}.rank-item-name{font-size:15px;font-weight:600;color:#fff}
+.recipe-chips{display:flex;gap:6px;align-items:center}.comp-chip{font-size:11px;padding:2px 7px;border-radius:4px;background:#232a39;color:#94a3b8;border:1px solid #333d52}.comp-plus{font-size:11px;color:#64748b}.slot-actions{display:flex;justify-content:space-between;align-items:center;margin-top:4px;border-top:1px solid rgba(255,255,255,.06);padding-top:8px}.slot-move-btns{display:flex;gap:4px}
+.candidate-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.candidate-card{background:var(--card-base);border:1px solid var(--border);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:all .15s ease}
+.candidate-card:hover{background:var(--card-hover);border-color:var(--primary)}.candidate-card.in-use{opacity:.5;border-style:dashed}.candidate-top{display:flex;justify-content:space-between;align-items:center}
+.candidate-name{font-size:13px;font-weight:600;color:#e2e8f0}.candidate-desc{font-size:11px;color:var(--text-muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.weights-tab-view{padding:20px 32px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:24px}.weights-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.weight-card{background:var(--card-base);border:1px solid var(--border);border-radius:8px;padding:12px 16px;display:flex;flex-direction:column;gap:10px}.weight-card-top{display:flex;justify-content:space-between;align-items:center}
+.weight-item-name{font-size:14px;font-weight:600;color:#fff}.weight-ctrl-row{display:flex;align-items:center;gap:12px}.weight-slider{flex:1;height:6px;accent-color:var(--primary);cursor:pointer}
+.weight-input{width:64px;padding:4px 6px;border-radius:4px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-weight:600;text-align:center}.matrix-view{padding:20px 32px;overflow:auto;flex:1}
+.synthesis-table{width:100%;border-collapse:collapse;font-size:12px}.synthesis-table th,.synthesis-table td{border:1px solid var(--border);padding:8px 10px;text-align:center}
+.synthesis-table th{background:var(--panel);color:var(--primary);font-weight:600}.synthesis-table td{background:var(--card-base);transition:background .15s}.synthesis-table td:hover{background:rgba(56,189,248,.15);cursor:pointer}
+#toast{position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:10px 18px;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.4);border:1px solid var(--primary);font-size:13px;opacity:0;pointer-events:none;transition:all .3s ease;z-index:1000}#toast.show{opacity:1;transform:translateY(-4px)}
   </style>
 </head>
 <body>
   <header>
     <div class="header-top">
-      <div class="title-box">
-        <h1>⚔️ 角色最优进阶装备定制与装备权重工作台</h1>
-        <span id="netStatus" class="badge-status">● 检测网络连接中...</span>
-      </div>
+      <div class="title-box"><h1>⚔️ 角色最优进阶装备定制与装备权重工作台</h1><span id="netStatus" class="badge-status">● 检测网络连接中...</span></div>
       <div class="actions">
         <button class="btn-primary" onclick="saveAllChanges()">💾 保存全部修改</button>
         <button class="btn-secondary" onclick="exportAllJSON()">📥 导出配置 JSON</button>
@@ -594,9 +55,7 @@
       <button class="tab-btn" onclick="switchTab('matrix')" id="matrixTabBtn">🌲 装备合成树速查谱 (8×8 配方)</button>
     </div>
   </header>
-
   <div class="main-container">
-    <!-- TAB 1: 角色最优进阶装备定制 -->
     <div id="tabChar" class="char-tab-view">
       <div class="sidebar">
         <div class="sidebar-header">
@@ -618,360 +77,217 @@
         </div>
         <div id="charList" class="char-list"></div>
       </div>
-
       <div class="workspace">
         <div id="heroHeader" class="hero-header-card"></div>
-
         <div>
-          <div class="section-title">
-            <span>⭐ 当前配置的最优 6 个进阶装备 (顺位从高到低排列，第 1 顺位最优先)</span>
-            <span style="font-size: 12px; color: var(--text-muted);">程序会优先穿戴第 1 顺位成装与合成所需的基础原料</span>
-          </div>
+          <div class="section-title"><span>⭐ 当前配置的最优 6 个进阶装备 (顺位从高到低排列，第 1 顺位最优先)</span><span style="font-size:12px;color:var(--text-muted);">程序会优先穿戴第 1 顺位成装与合成所需的基础原料</span></div>
           <div id="rankedList" class="ranked-list"></div>
         </div>
-
         <div>
-          <div class="section-title">
-            <span>📦 <span id="advEquipSectionTitle">进阶装备候选库</span> (点击直接添加至当前角色顺位)</span>
-            <input type="text" id="candidateSearch" class="search-box" style="width: 240px; padding: 4px 8px;" placeholder="🔍 筛选进阶装备..." oninput="renderCandidateGrid()">
-          </div>
+          <div class="section-title"><span>📦 <span id="advEquipSectionTitle">进阶装备候选库</span> (点击直接添加至当前角色顺位)</span><input type="text" id="candidateSearch" class="search-box" style="width:240px;padding:4px 8px;" placeholder="🔍 筛选进阶装备..." oninput="renderCandidateGrid()"></div>
           <div id="candidateGrid" class="candidate-grid"></div>
         </div>
       </div>
     </div>
-
-    <!-- TAB 2: 装备权重微调 -->
-    <div id="tabWeights" class="weights-tab-view" style="display: none;">
+    <div id="tabWeights" class="weights-tab-view" style="display:none;">
       <div>
-        <div class="section-title">
-          <span id="basicWeightSectionTitle">🔨 基础装备 (简易装备) 决策权重微调</span>
-          <button class="btn-secondary btn-sm" onclick="resetBasicWeights()">重置基础装备权重为 1.0</button>
-        </div>
+        <div class="section-title"><span id="basicWeightSectionTitle">🔨 基础装备 (简易装备) 决策权重微调</span><button class="btn-secondary btn-sm" onclick="resetBasicWeights()">重置基础装备权重为 1.0</button></div>
         <div id="basicWeightsGrid" class="weights-grid"></div>
       </div>
-
       <div>
-        <div class="section-title">
-          <span id="advWeightSectionTitle">🛡️ 进阶装备决策权重微调</span>
-          <button class="btn-secondary btn-sm" onclick="resetAdvancedWeights()">重置进阶装备权重为 1.0</button>
-        </div>
+        <div class="section-title"><span id="advWeightSectionTitle">🛡️ 进阶装备决策权重微调</span><button class="btn-secondary btn-sm" onclick="resetAdvancedWeights()">重置进阶装备权重为 1.0</button></div>
         <div id="advancedWeightsGrid" class="weights-grid"></div>
       </div>
     </div>
-
-    <!-- TAB 3: 装备合成树速查谱 -->
-    <div id="tabMatrix" class="matrix-view" style="display: none;">
-      <div class="section-title">
-        <span id="matrixSectionTitle">🌲 装备合成配方对照矩阵 (横竖坐标散件交叉合成进阶装备)</span>
-      </div>
+    <div id="tabMatrix" class="matrix-view" style="display:none;">
+      <div class="section-title"><span id="matrixSectionTitle">🌲 装备合成配方对照矩阵 (横竖坐标散件交叉合成进阶装备)</span></div>
       <table class="synthesis-table" id="synthesisTable"></table>
     </div>
   </div>
-
   <div id="toast"></div>
-
   <script>
-    // 默认内置全量数据 (即使离线/本地打开 file:// 也 100% 具备全量数据)
     const DEFAULT_DATA = {"character_equipment":{"星神★阿哈":{"id":"C01","name":"星神★阿哈","position":"前排","bonds":["欢愉","幻乐之主"],"optimal_advanced_equipments":["胜利之旗","武器大师","追逐星辰","行星钻地弹","碎星斩舰刀","星航履"]},"姬子·启行":{"id":"C16","name":"姬子·启行","position":"前排","bonds":["开拓银轨","能量"],"optimal_advanced_equipments":["高周波电锯","反螺旋舞步","火力风暴潮","碎星斩舰刀","星航履","冷笑话引擎"]},"千冶·刃":{"id":"C15","name":"千冶·刃","position":"前后排","bonds":["幻月游戏","星核猎手","群攻"],"optimal_advanced_equipments":["武器大师","胜利之旗","行星钻地弹","高周波电锯","碎星斩舰刀","火力风暴潮"]},"银狼LV.999":{"id":"C25","name":"银狼LV.999","position":"前排","bonds":["幻月游戏","星核猎手","欢愉"],"optimal_advanced_equipments":["火力风暴潮","高周波电锯","未唱名面具","碎星斩舰刀","光速螺旋桨","杀红眼"]},"托帕&账账":{"id":"C56","name":"托帕&账账","position":"前后排","bonds":["千星商会","追击"],"optimal_advanced_equipments":["高周波电锯","火力风暴潮","碎星斩舰刀","电磁弹射器","斩首行动","追逐星辰"]},"阿格莱雅":{"id":"C10","name":"阿格莱雅","position":"前排","bonds":["奇兽花园","连击"],"optimal_advanced_equipments":["反重力皮靴","反螺旋舞步","火力风暴潮","高周波电锯","永动机","物质分解液"]}},"equipment":[{"name":"以太钻头","category":"简易装备","description":"击破效率10%","source":null,"weight":1.0},{"name":"光能电池","category":"简易装备","description":"初始能量15","source":null,"weight":1.0},{"name":"和平手枪","category":"简易装备","description":"后台强度10%","source":null,"weight":1.0},{"name":"幸运星","category":"简易装备","description":"幸运一击率5%","source":null,"weight":1.0},{"name":"折叠小刀","category":"简易装备","description":"前台强度10%","source":null,"weight":1.0},{"name":"生命之花","category":"简易装备","description":"生命增幅5%","source":null,"weight":1.0},{"name":"轮滑鞋","category":"简易装备","description":"速度增幅5%","source":null,"weight":1.0},{"name":"量产型装甲","category":"简易装备","description":"伤害减免5%","source":null,"weight":1.0},{"name":"信心注入器","category":"进阶装备","description":"装备者对我方目标施放技能时，使其前台强度提高30%，获得10%伤害减免，持续2回合。","source":"折叠小刀 + 量产型装甲","weight":1.0},{"name":"光能盾牌","category":"进阶装备","description":"我方前台生命值降低至生命上限的50%以下时，装备者为目标提供等同于装备者600%防御力的护盾，持续2回合，该效果最多触发5次。我方前台持有护盾时，免疫行动延迟效果。","source":"光能电池 + 量产型装甲","weight":1.0},{"name":"光速螺旋桨","category":"进阶装备","description":"战斗中，装备者每有10点速度，获得2%前台强度，1%后台强度。","source":"轮滑鞋 + 以太钻头","weight":1.0},{"name":"冷笑话引擎","category":"进阶装备","description":"装备者施放终结技时，使装备者幸运一击率提高10%，最多叠加5层。","source":"幸运星 + 光能电池","weight":1.0},{"name":"动能激发剑","category":"进阶装备","description":"装备者回合开始时恢复1个战技点，消耗战技点后，获得1个战技点，每回合最多恢复3点。","source":"折叠小刀 + 以太钻头","weight":1.0},{"name":"反卫星狙击枪","category":"进阶装备","description":"战斗开始时，装备者若位于后台，使装备者的幸运一击伤害提高10%。","source":"和平手枪 + 幸运星","weight":1.0},{"name":"反重力皮靴","category":"进阶装备","description":"装备者的每个回合开始时，速度增幅提高15%，可叠加。","source":"轮滑鞋 + 轮滑鞋","weight":1.0},{"name":"天基轨道炮","category":"进阶装备","description":"大幅度提高后台强度。","source":"和平手枪 + 和平手枪","weight":1.0},{"name":"很硬的甲","category":"进阶装备","description":"我方小队获得18%伤害减免。","source":"量产型装甲 + 量产型装甲","weight":1.0},{"name":"战场进化手册","category":"进阶装备","description":"装备者的每个星级提供10%速度增幅和10%伤害增幅。","source":"折叠小刀 + 光能电池","weight":1.0},{"name":"掩体生成枪","category":"进阶装备","description":"装备者回合开始时，为我方全体前台提供等同于装备者30%生命上限的护盾，持续2回合。","source":"和平手枪 + 生命之花","weight":1.0},{"name":"斩首行动","category":"进阶装备","description":"装备者对精英和首领敌人的伤害增幅提高40%，弱点击破效率提高25%。","source":"和平手枪 + 以太钻头","weight":1.0},{"name":"杀红眼","category":"进阶装备","description":"装备者消灭1个敌人后，伤害增幅提高25%。","source":"折叠小刀 + 生命之花","weight":1.0},{"name":"武器大师","category":"进阶装备","description":"我方小队前/后台强度提高25%。","source":"折叠小刀 + 和平手枪","weight":1.0},{"name":"永动机","category":"进阶装备","description":"进入战斗时，装备者激活终结技。每施放3个终结技后，再次激活终结技，通过该装备激活的终结技不会计入施放次数。","source":"光能电池 + 光能电池","weight":1.0},{"name":"流星飞翼","category":"进阶装备","description":"装备者施放终结技后，恢复1个战技点，并使我方全体速度增幅提高15%，持续2回合。","source":"轮滑鞋 + 量产型装甲","weight":1.0},{"name":"火力风暴潮","category":"进阶装备","description":"装备者每次攻击后，前/后台强度提高8%，可叠加。","source":"轮滑鞋 + 折叠小刀","weight":1.0},{"name":"热血沸腾拳","category":"进阶装备","description":"装备者生命上限大于5000后，每1000生命值提高2%幸运一击率，最多40%。","source":"幸运星 + 生命之花","weight":1.0},{"name":"物质分解液","category":"进阶装备","description":"装备者每回合首次施放攻击后，对随机1个攻击目标造成等同于其3%最大生命值的真实伤害。","source":"生命之花 + 以太钻头","weight":1.0},{"name":"生命之环","category":"进阶装备","description":"我方小队生命上限提高15%。","source":"生命之花 + 生命之花","weight":1.0},{"name":"电磁弹射器","category":"进阶装备","description":"装备者若位于后台，战斗开始时行动提前50%。","source":"轮滑鞋 + 和平手枪","weight":1.0},{"name":"痛觉阻断芯片","category":"进阶装备","description":"装备者治疗我方目标或对其施加护盾后，使其获得15%伤害减免，持续2回合。","source":"生命之花 + 量产型装甲","weight":1.0},{"name":"碎星斩舰刀","category":"进阶装备","description":"大幅度提高前台强度。","source":"折叠小刀 + 折叠小刀","weight":1.0},{"name":"绝对热量","category":"进阶装备","description":"我方小队行动时回复等同于装备者20%生命上限的生命值，装备者施放终结技后，恢复10点能量。(唯一装备)","source":"生命之花 + 光能电池","weight":1.0},{"name":"胜利之旗","category":"进阶装备","description":"我方小队幸运一击率提高12%，并可以抵抗4次控制类负面状态，该效果可叠加。","source":"幸运星 + 以太钻头","weight":1.0},{"name":"蓄能帆","category":"进阶装备","description":"装备者经过的每点行动值，都会固定恢复2点能量。(唯一装备)","source":"和平手枪 + 光能电池","weight":1.0},{"name":"虫洞掘进钻头","category":"进阶装备","description":"大幅度提高弱点击破效率，击破特攻提高250%。","source":"以太钻头 + 以太钻头","weight":1.0},{"name":"行星钻地弹","category":"进阶装备","description":"装备者施放攻击后，使攻击目标陷入【脆弱】：受到的伤害提高35%，持续2回合。","source":"以太钻头 + 光能电池","weight":1.0},{"name":"追逐星辰","category":"进阶装备","description":"装备者施放攻击后，使攻击目标陷入【脆弱】：受到的伤害提高35%，持续2回合。","source":"轮滑鞋 + 幸运星","weight":1.0},{"name":"闪光手榴弹","category":"进阶装备","description":"敌人进入战斗后陷入【虚弱】：造成的伤害降低20%。","source":"量产型装甲 + 以太钻头","weight":1.0},{"name":"随便骰子","category":"进阶装备","description":"在每个节点中，随便骰子都会随机为角色填充两件装备(需要空装备栏才能装备随便骰子)。","source":"幸运星 + 幸运星","weight":1.0},{"name":"高周波电锯","category":"进阶装备","description":"战斗开始时，装备者若位于前台，使装备者的幸运一击伤害提高10%。","source":"折叠小刀 + 幸运星","weight":1.0},{"name":"反螺旋舞步","category":"进阶装备","description":"装备者每次施放普攻/战技后，伤害增幅提高#4%，可叠加。","source":"生命之花 + 轮滑鞋","weight":1.0},{"name":"星航履","category":"进阶装备","description":"大幅度提高速度增幅。装备者的每个回合开始时，固定恢复等同于能量上限#3%的能量。（唯一装备）","source":"光能电池 + 轮滑鞋","weight":1.0},{"name":"未唱名面具","category":"进阶装备","description":"装备者根据命途获得加成：\n记忆：装备者及其忆灵的前/后台强度提高#3%\n欢愉：欢愉度提高#4%，欢愉伤害增幅提高#5%。\n其他：#6%伤害减免。\n（唯一装备）","source":"量产型装甲 + 和平手枪","weight":1.0},{"name":"幻造巨铠","category":"进阶装备","description":"装备者受到敌方目标攻击或者消耗生命值后，获得#3%前/后台强度。该效果可叠加，单次行动内只能生效1次。","source":"量产型装甲 + 幸运星","weight":1.0}],"synthesis_tree":{"meta":{"version":"1.0","description":"《崩坏：星穹铁道》货币战争玩法完整装备合成树","total_basic_items":8,"total_advanced_recipes":36,"total_emblems":21},"base_items":{"以太钻头":{"name":"以太钻头","category":"简易装备","description":"击破效率10%","source":null},"光能电池":{"name":"光能电池","category":"简易装备","description":"初始能量15","source":null},"和平手枪":{"name":"和平手枪","category":"简易装备","description":"后台强度10%","source":null},"幸运星":{"name":"幸运星","category":"简易装备","description":"幸运一击率5%","source":null},"折叠小刀":{"name":"折叠小刀","category":"简易装备","description":"前台强度10%","source":null},"生命之花":{"name":"生命之花","category":"简易装备","description":"生命增幅5%","source":null},"轮滑鞋":{"name":"轮滑鞋","category":"简易装备","description":"速度增幅5%","source":null},"量产型装甲":{"name":"量产型装甲","category":"简易装备","description":"伤害减免5%","source":null}},"diamonds":{"红钻":{"name":"红钻","category":"钻石","description":"用于合成阵营星徽。","source":null},"蓝钻":{"name":"蓝钻","category":"钻石","description":"用于合成流派星徽。","source":null}},"synthesis_tree_by_base_item":{"轮滑鞋":{"以太钻头":"光速螺旋桨","轮滑鞋":"反重力皮靴","量产型装甲":"流星飞翼","折叠小刀":"火力风暴潮","和平手枪":"电磁弹射器","幸运星":"追逐星辰","生命之花":"反螺旋舞步","光能电池":"星航履"},"折叠小刀":{"量产型装甲":"信心注入器","以太钻头":"动能激发剑","光能电池":"战场进化手册","生命之花":"杀红眼","和平手枪":"武器大师","轮滑鞋":"火力风暴潮","折叠小刀":"碎星斩舰刀","幸运星":"高周波电锯"},"和平手枪":{"幸运星":"反卫星狙击枪","和平手枪":"天基轨道炮","生命之花":"掩体生成枪","以太钻头":"斩首行动","折叠小刀":"武器大师","轮滑鞋":"电磁弹射器","光能电池":"蓄能帆","量产型装甲":"未唱名面具"},"幸运星":{"光能电池":"冷笑话引擎","和平手枪":"反卫星狙击枪","生命之花":"热血沸腾拳","以太钻头":"胜利之旗","轮滑鞋":"追逐星辰","幸运星":"随便骰子","折叠小刀":"高周波电锯","量产型装甲":"幻造巨铠"},"生命之花":{"和平手枪":"掩体生成枪","折叠小刀":"杀红眼","幸运星":"热血沸腾拳","以太钻头":"物质分解液","生命之花":"生命之环","量产型装甲":"痛觉阻断芯片","光能电池":"绝对热量","轮滑鞋":"反螺旋舞步"},"量产型装甲":{"折叠小刀":"信心注入器","光能电池":"光能盾牌","量产型装甲":"很硬的甲","轮滑鞋":"流星飞翼","生命之花":"痛觉阻断芯片","以太钻头":"闪光手榴弹","和平手枪":"未唱名面具","幸运星":"幻造巨铠"},"以太钻头":{"轮滑鞋":"光速螺旋桨","折叠小刀":"动能激发剑","和平手枪":"斩首行动","生命之花":"物质分解液","幸运星":"胜利之旗","以太钻头":"虫洞掘进钻头","光能电池":"行星钻地弹","量产型装甲":"闪光手榴弹"},"光能电池":{"量产型装甲":"光能盾牌","幸运星":"冷笑话引擎","折叠小刀":"战场进化手册","光能电池":"永动机","生命之花":"绝对热量","和平手枪":"蓄能帆","以太钻头":"行星钻地弹","轮滑鞋":"星航履"}},"advanced_items":{"信心注入器":{"name":"信心注入器","components":["折叠小刀","量产型装甲"],"description":"装备者对我方目标施放技能时，使其前台强度提高30%，获得10%伤害减免，持续2回合。","category":"进阶装备"},"光能盾牌":{"name":"光能盾牌","components":["光能电池","量产型装甲"],"description":"我方前台生命值降低至生命上限的50%以下时，装备者为目标提供等同于装备者600%防御力的护盾，持续2回合，该效果最多触发5次。我方前台持有护盾时，免疫行动延迟效果。","category":"进阶装备"},"光速螺旋桨":{"name":"光速螺旋桨","components":["轮滑鞋","以太钻头"],"description":"战斗中，装备者每有10点速度，获得2%前台强度，1%后台强度。","category":"进阶装备"},"冷笑话引擎":{"name":"冷笑话引擎","components":["幸运星","光能电池"],"description":"装备者施放终结技时，使装备者幸运一击率提高10%，最多叠加5层。","category":"进阶装备"},"动能激发剑":{"name":"动能激发剑","components":["折叠小刀","以太钻头"],"description":"装备者回合开始时恢复1个战技点，消耗战技点后，获得1个战技点，每回合最多恢复3点。","category":"进阶装备"},"反卫星狙击枪":{"name":"反卫星狙击枪","components":["和平手枪","幸运星"],"description":"战斗开始时，装备者若位于后台，使装备者的幸运一击伤害提高10%。","category":"进阶装备"},"反重力皮靴":{"name":"反重力皮靴","components":["轮滑鞋","轮滑鞋"],"description":"装备者的每个回合开始时，速度增幅提高15%，可叠加。","category":"进阶装备"},"天基轨道炮":{"name":"天基轨道炮","components":["和平手枪","和平手枪"],"description":"大幅度提高后台强度。","category":"进阶装备"},"很硬的甲":{"name":"很硬的甲","components":["量产型装甲","量产型装甲"],"description":"我方小队获得18%伤害减免。","category":"进阶装备"},"战场进化手册":{"name":"战场进化手册","components":["折叠小刀","光能电池"],"description":"装备者的每个星级提供10%速度增幅和10%伤害增幅。","category":"进阶装备"},"掩体生成枪":{"name":"掩体生成枪","components":["和平手枪","生命之花"],"description":"装备者回合开始时，为我方全体前台提供等同于装备者30%生命上限的护盾，持续2回合。","category":"进阶装备"},"斩首行动":{"name":"斩首行动","components":["和平手枪","以太钻头"],"description":"装备者对精英和首领敌人的伤害增幅提高40%，弱点击破效率提高25%。","category":"进阶装备"},"杀红眼":{"name":"杀红眼","components":["折叠小刀","生命之花"],"description":"装备者消灭1个敌人后，伤害增幅提高25%。","category":"进阶装备"},"武器大师":{"name":"武器大师","components":["折叠小刀","和平手枪"],"description":"我方小队前/后台强度提高25%。","category":"进阶装备"},"永动机":{"name":"永动机","components":["光能电池","光能电池"],"description":"进入战斗时，装备者激活终结技。每施放3个终结技后，再次激活终结技，通过该装备激活的终结技不会计入施放次数。","category":"进阶装备"},"流星飞翼":{"name":"流星飞翼","components":["轮滑鞋","量产型装甲"],"description":"装备者施放终结技后，恢复1个战技点，并使我方全体速度增幅提高15%，持续2回合。","category":"进阶装备"},"火力风暴潮":{"name":"火力风暴潮","components":["轮滑鞋","折叠小刀"],"description":"装备者每次攻击后，前/后台强度提高8%，可叠加。","category":"进阶装备"},"热血沸腾拳":{"name":"热血沸腾拳","components":["幸运星","生命之花"],"description":"装备者生命上限大于5000后，每1000生命值提高2%幸运一击率，最多40%。","category":"进阶装备"},"物质分解液":{"name":"物质分解液","components":["生命之花","以太钻头"],"description":"装备者每回合首次施放攻击后，对随机1个攻击目标造成等同于其3%最大生命值的真实伤害。","category":"进阶装备"},"生命之环":{"name":"生命之环","components":["生命之花","生命之花"],"description":"我方小队生命上限提高15%。","category":"进阶装备"},"电磁弹射器":{"name":"电磁弹射器","components":["轮滑鞋","和平手枪"],"description":"装备者若位于后台，战斗开始时行动提前50%。","category":"进阶装备"},"痛觉阻断芯片":{"name":"痛觉阻断芯片","components":["生命之花","量产型装甲"],"description":"装备者治疗我方目标或对其施加护盾后，使其获得15%伤害减免，持续2回合。","category":"进阶装备"},"碎星斩舰刀":{"name":"碎星斩舰刀","components":["折叠小刀","折叠小刀"],"description":"大幅度提高前台强度。","category":"进阶装备"},"绝对热量":{"name":"绝对热量","components":["生命之花","光能电池"],"description":"我方小队行动时回复等同于装备者20%生命上限的生命值，装备者施放终结技后，恢复10点能量。(唯一装备)","category":"进阶装备"},"胜利之旗":{"name":"胜利之旗","components":["幸运星","以太钻头"],"description":"我方小队幸运一击率提高12%，并可以抵抗4次控制类负面状态，该效果可叠加。","category":"进阶装备"},"蓄能帆":{"name":"蓄能帆","components":["和平手枪","光能电池"],"description":"装备者经过的每点行动值，都会固定恢复2点能量。(唯一装备)","category":"进阶装备"},"虫洞掘进钻头":{"name":"虫洞掘进钻头","components":["以太钻头","以太钻头"],"description":"大幅度提高弱点击破效率，击破特攻提高250%。","category":"进阶装备"},"行星钻地弹":{"name":"行星钻地弹","components":["以太钻头","光能电池"],"description":"装备者施放攻击后，使攻击目标陷入【脆弱】：受到的伤害提高35%，持续2回合。","category":"进阶装备"},"追逐星辰":{"name":"追逐星辰","components":["轮滑鞋","幸运星"],"description":"装备者施放攻击后，使攻击目标陷入【脆弱】：受到的伤害提高35%，持续2回合。","category":"进阶装备"},"闪光手榴弹":{"name":"闪光手榴弹","components":["量产型装甲","以太钻头"],"description":"敌人进入战斗后陷入【虚弱】：造成的伤害降低20%。","category":"进阶装备"},"随便骰子":{"name":"随便骰子","components":["幸运星","幸运星"],"description":"在每个节点中，随便骰子都会随机为角色填充两件装备(需要空装备栏才能装备随便骰子)。","category":"进阶装备"},"高周波电锯":{"name":"高周波电锯","components":["折叠小刀","幸运星"],"description":"战斗开始时，装备者若位于前台，使装备者的幸运一击伤害提高10%。","category":"进阶装备"},"反螺旋舞步":{"name":"反螺旋舞步","components":["生命之花","轮滑鞋"],"description":"装备者每次施放普攻/战技后，伤害增幅提高#4%，可叠加。","category":"进阶装备"},"星航履":{"name":"星航履","components":["光能电池","轮滑鞋"],"description":"大幅度提高速度增幅。装备者的每个回合开始时，固定恢复等同于能量上限#3%的能量。（唯一装备）","category":"进阶装备"},"未唱名面具":{"name":"未唱名面具","components":["量产型装甲","和平手枪"],"description":"装备者根据命途获得加成：\n记忆：装备者及其忆灵的前/后台强度提高#3%\n欢愉：欢愉度提高#4%，欢愉伤害增幅提高#5%。\n其他：#6%伤害减免。\n（唯一装备）","category":"进阶装备"},"幻造巨铠":{"name":"幻造巨铠","components":["量产型装甲","幸运星"],"description":"装备者受到敌方目标攻击或者消耗生命值后，获得#3%前/后台强度。该效果可叠加，单次行动内只能生效1次。","category":"进阶装备"}},"special_recipes":{"红钻 + 蓝钻":{"name":"财富宝钻","category":"宝石","description":"提供金币并大幅提升战斗属性"}},"emblems":{"欢愉星徽":{"name":"欢愉星徽","category":"流派星徽","description":"装备者加入【欢愉】羁绊，可以获得【阿哈】20%的属性提高效果。获得欢愉技【极乐漩涡】，可对敌方全体造成100%的装备者属性欢愉伤害。","source":"蓝钻 / 红钻 + 垃圾袋"},"星间旅人星徽":{"name":"星间旅人星徽","category":"阵营星徽","description":"装备者加入【星间旅人】羁绊。","source":"红钻 + 以太钻头"},"击破星徽":{"name":"击破星徽","category":"流派星徽","description":"装备者加入【击破】羁绊，击破特攻提高150%。","source":"蓝钻 + 以太钻头"},"持续伤害星徽":{"name":"持续伤害星徽","category":"流派星徽","description":"装备者加入【持续伤害】羁绊，攻击后附加【业火】，使目标在回合开始时受到等同于装备者300%攻击力的火属性持续伤害。","source":""},"治疗星徽":{"name":"治疗星徽","category":"流派星徽","description":"装备者加入【治疗】羁绊，行动时为我方全体前台回复等同于装备者生命上限10%的生命。","source":"蓝钻 + 量产型装甲"},"群攻星徽":{"name":"群攻星徽","category":"流派星徽","description":"装备者加入【群攻】羁绊，场上每存在1名敌人，装备者的前/后台强度提高8%。","source":"蓝钻 + 幸运星"},"能量星徽":{"name":"能量星徽","category":"流派星徽","description":"装备者加入【能量】羁绊，造成的所有伤害视为终结技伤害，施放终结技后固定恢复10点能量。","source":"蓝钻 + 光能电池"},"追击星徽":{"name":"追击星徽","category":"流派星徽","description":"装备者加入【追击】羁绊，造成的所有伤害视为追击伤害，行动后行动提前10%。","source":"蓝钻 + 轮滑鞋"},"仙舟舰队星徽":{"name":"仙舟舰队星徽","category":"阵营星徽","description":"装备者加入【仙舟舰队】羁绊。","source":"红钻 + 折叠小刀"},"奇兽花园星徽":{"name":"奇兽花园星徽","category":"阵营星徽","description":"装备者加入【奇兽花园】羁绊。","source":"红钻 + 轮滑鞋"},"幻月游戏星徽":{"name":"幻月游戏星徽","category":"阵营星徽","description":"装备者加入【幻月游戏】羁绊。","source":"红钻 + 和平手枪"},"开拓银轨星徽":{"name":"开拓银轨星徽","category":"阵营星徽","description":"装备者加入【开拓银轨】羁绊。","source":"红钻 + 光能电池"},"千星商会星徽":{"name":"千星商会星徽","category":"阵营星徽","description":"装备者加入【千星商会】羁绊。","source":""},"星核猎手星徽":{"name":"星核猎手星徽","category":"阵营星徽","description":"装备者加入【星核猎手】羁绊。","source":"红钻 + 量产型装甲"},"小小巨人星徽":{"name":"小小巨人星徽","category":"阵营星徽","description":"装备者加入【小小巨人】羁绊。每点【身高】提高装备者#1%前/后台强度。","source":"红钻 + 幸运星"},"梦境交织星徽":{"name":"梦境交织星徽","category":"阵营星徽","description":"装备者加入【梦境交织】羁绊。","source":"红钻 + 生命之花"},"黄金大饭店星徽":{"name":"黄金大饭店星徽","category":"阵营星徽","description":"装备者加入【黄金大饭店】羁绊。","source":""},"连击星徽":{"name":"连击星徽","category":"流派星徽","description":"装备者加入【连击】羁绊，获得#1%基础【连击率】，在连击的额外回合中造成的伤害提高#2%。","source":"蓝钻 + 折叠小刀"},"召唤星徽":{"name":"召唤星徽","category":"流派星徽","description":"装备者加入【召唤】羁绊，每有1个友方目标，装备者及其忆灵造成的伤害提高#1%。","source":"蓝钻 + 生命之花"},"反击星徽":{"name":"反击星徽","category":"流派星徽","description":"装备者加入【反击】羁绊。\n战斗开始时，装备者若位于前台：受到敌方目标攻击后，行动提前#1%，造成的伤害提高#2%，持续#3回合，可叠加#4层。\n装备者若位于后台：使【反击王】攻击时，无视敌方目标#5%的防御力。","source":"蓝钻 + 和平手枪"},"守护星徽":{"name":"守护星徽","category":"流派星徽","description":"装备者加入【守护】羁绊，战斗开始时，为我方全体前台提供等同于装备者#1%防御力的护盾。战斗中，装备者获得等同于自身护盾强度*#2[f1]%的伤害增幅。","source":""}}},"characters":[{"id":"C01","name":"星神★阿哈","cost":5,"position":"前排","bonds":["欢愉","幻乐之主"]},{"id":"C16","name":"姬子·启行","cost":4,"position":"前排","bonds":["开拓银轨","能量"]},{"id":"C15","name":"千冶·刃","cost":4,"position":"前后排","bonds":["幻月游戏","星核猎手","群攻"]},{"id":"C25","name":"银狼LV.999","cost":3,"position":"前排","bonds":["幻月游戏","星核猎手","欢愉"]},{"id":"C56","name":"托帕&账账","cost":1,"position":"前后排","bonds":["千星商会","追击"]},{"id":"C10","name":"阿格莱雅","cost":5,"position":"前排","bonds":["奇兽花园","连击"]}]};
-
-    let appData = {
-      characters: DEFAULT_DATA.characters,
-      character_equipment: JSON.parse(JSON.stringify(DEFAULT_DATA.character_equipment)),
-      baseline_character_equipment: JSON.parse(JSON.stringify(DEFAULT_DATA.character_equipment)),
-      equipment_weights: {},
-      baseline_equipment_weights: {},
-      synthesis_tree: DEFAULT_DATA.synthesis_tree,
+    const clone = (v) => JSON.parse(JSON.stringify(v));
+    const appData = {
+      characters: DEFAULT_DATA.characters, character_equipment: clone(DEFAULT_DATA.character_equipment),
+      baseline_character_equipment: clone(DEFAULT_DATA.character_equipment),
+      equipment_weights: {}, baseline_equipment_weights: {}, synthesis_tree: DEFAULT_DATA.synthesis_tree,
     };
-
-    // 初始化装备权重映射
-    DEFAULT_DATA.equipment.forEach(item => {
-      if (item.name && item.weight !== undefined) {
-        appData.equipment_weights[item.name] = parseFloat(item.weight) || 1.0;
-      }
-    });
-    appData.baseline_equipment_weights = JSON.parse(JSON.stringify(appData.equipment_weights));
-
-    let state = {
+    DEFAULT_DATA.equipment.forEach((item) => { if (item.name && item.weight !== undefined) appData.equipment_weights[item.name] = parseFloat(item.weight) || 1.0; });
+    appData.baseline_equipment_weights = clone(appData.equipment_weights);
+    const state = {
       selectedCharName: (DEFAULT_DATA.characters[0] && DEFAULT_DATA.characters[0].name) || "星神★阿哈",
-      filterPos: "all",
-      filterCost: "all",
-      currentTab: "char",
-      isOnlineApi: false
+      filterPos: "all", filterCost: "all", currentTab: "char", isOnlineApi: false,
     };
-
     function updateDynamicCounts() {
-      const baseCount = Object.keys((appData.synthesis_tree && appData.synthesis_tree.base_items) || {}).length;
-      const advCount = Object.keys((appData.synthesis_tree && appData.synthesis_tree.advanced_items) || {}).length;
-      const badgeEl = document.getElementById('equipWeightCountBadge');
-      if (badgeEl) badgeEl.innerText = `基础 ${baseCount} + 进阶 ${advCount}`;
-      const matrixTabBtn = document.getElementById('matrixTabBtn');
-      if (matrixTabBtn) matrixTabBtn.innerText = `🌲 装备合成树速查谱 (${baseCount}×${baseCount} 配方)`;
-      const advTitle = document.getElementById('advEquipSectionTitle');
-      if (advTitle) advTitle.innerText = `全部 ${advCount} 种进阶装备候选库`;
-      const basicTitle = document.getElementById('basicWeightSectionTitle');
-      if (basicTitle) basicTitle.innerText = `🔨 ${baseCount} 种基础装备 (简易装备) 决策权重微调`;
-      const advWeightTitle = document.getElementById('advWeightSectionTitle');
-      if (advWeightTitle) advWeightTitle.innerText = `🛡️ ${advCount} 种进阶装备决策权重微调`;
-      const matrixTitle = document.getElementById('matrixSectionTitle');
-      if (matrixTitle) matrixTitle.innerText = `🌲 ${baseCount}×${baseCount} 装备合成配方对照矩阵 (横竖坐标散件交叉合成进阶装备)`;
+      const tree = appData.synthesis_tree || {};
+      const baseCount = Object.keys(tree.base_items || {}).length;
+      const advCount = Object.keys(tree.advanced_items || {}).length;
+      const set = (id, text) => { const el = document.getElementById(id); if (el) el.innerText = text; };
+      set("equipWeightCountBadge", `基础 ${baseCount} + 进阶 ${advCount}`);
+      set("matrixTabBtn", `🌲 装备合成树速查谱 (${baseCount}×${baseCount} 配方)`);
+      set("advEquipSectionTitle", `全部 ${advCount} 种进阶装备候选库`);
+      set("basicWeightSectionTitle", `🔨 ${baseCount} 种基础装备 (简易装备) 决策权重微调`);
+      set("advWeightSectionTitle", `🛡️ ${advCount} 种进阶装备决策权重微调`);
+      set("matrixSectionTitle", `🌲 ${baseCount}×${baseCount} 装备合成配方对照矩阵 (横竖坐标散件交叉合成进阶装备)`);
     }
-
-    // 检查并同步后端 API
     async function initData() {
       try {
-        const res = await fetch('/api/equipment', { cache: 'no-store' });
+        const res = await fetch("/api/equipment", { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
           if (json.success) {
             state.isOnlineApi = true;
-            document.getElementById('netStatus').innerHTML = '● 服务端已连接 (API)';
-            document.getElementById('netStatus').className = 'badge-status';
+            document.getElementById("netStatus").innerHTML = "● 服务端已连接 (API)";
+            document.getElementById("netStatus").className = "badge-status";
             if (Array.isArray(json.characters) && json.characters.length) {
-              appData.characters = json.characters.map(c => {
-                const multi = (c.multi_bonds || []).map(b => typeof b === 'object' ? b.name : b).filter(Boolean);
-                const single = c.single_bond ? [typeof c.single_bond === 'object' ? c.single_bond.name : c.single_bond].filter(Boolean) : [];
-                const bonds = Array.isArray(c.bonds) ? c.bonds : [...multi, ...single];
-                return { ...c, bonds };
+              appData.characters = json.characters.map((c) => {
+                const multi = (c.multi_bonds || []).map((b) => (typeof b === "object" ? b.name : b)).filter(Boolean);
+                const single = c.single_bond ? [typeof c.single_bond === "object" ? c.single_bond.name : c.single_bond].filter(Boolean) : [];
+                return { ...c, bonds: Array.isArray(c.bonds) ? c.bonds : [...multi, ...single] };
               });
             }
-            if (json.synthesis_tree && typeof json.synthesis_tree === 'object' && Object.keys(json.synthesis_tree).length) {
-              appData.synthesis_tree = json.synthesis_tree;
-            }
+            if (json.synthesis_tree && typeof json.synthesis_tree === "object" && Object.keys(json.synthesis_tree).length) appData.synthesis_tree = json.synthesis_tree;
             if (json.character_equipment && Object.keys(json.character_equipment).length) {
               appData.character_equipment = json.character_equipment;
-              appData.baseline_character_equipment = JSON.parse(JSON.stringify(json.character_equipment));
+              appData.baseline_character_equipment = clone(json.character_equipment);
             }
             if (Array.isArray(json.equipment) && json.equipment.length) {
               const nextWeights = {};
-              Object.keys((appData.synthesis_tree && appData.synthesis_tree.base_items) || {}).forEach(k => { nextWeights[k] = 1.0; });
-              Object.keys((appData.synthesis_tree && appData.synthesis_tree.advanced_items) || {}).forEach(k => { nextWeights[k] = 1.0; });
-              json.equipment.forEach(it => {
-                if (it.name && it.weight !== undefined) {
-                  nextWeights[it.name] = parseFloat(it.weight) || 1.0;
-                }
-              });
+              Object.keys((appData.synthesis_tree && appData.synthesis_tree.base_items) || {}).forEach((k) => { nextWeights[k] = 1.0; });
+              Object.keys((appData.synthesis_tree && appData.synthesis_tree.advanced_items) || {}).forEach((k) => { nextWeights[k] = 1.0; });
+              json.equipment.forEach((it) => { if (it.name && it.weight !== undefined) nextWeights[it.name] = parseFloat(it.weight) || 1.0; });
               appData.equipment_weights = nextWeights;
-              appData.baseline_equipment_weights = JSON.parse(JSON.stringify(nextWeights));
+              appData.baseline_equipment_weights = clone(nextWeights);
             }
           }
         }
       } catch (e) {
         state.isOnlineApi = false;
-        document.getElementById('netStatus').innerHTML = '● 本地独立离线模式 (支持下载/导入)';
-        document.getElementById('netStatus').className = 'badge-status offline';
+        document.getElementById("netStatus").innerHTML = "● 本地独立离线模式 (支持下载/导入)";
+        document.getElementById("netStatus").className = "badge-status offline";
       }
-
-      if (appData.characters.length && !appData.characters.some(c => c.name === state.selectedCharName)) {
-        state.selectedCharName = appData.characters[0].name;
-      }
-
+      if (appData.characters.length && !appData.characters.some((c) => c.name === state.selectedCharName)) state.selectedCharName = appData.characters[0].name;
       updateDynamicCounts();
       renderCharList();
       renderHeroWorkspace();
       renderWeightsTab();
       renderMatrixTab();
     }
-
     function switchTab(tab) {
       state.currentTab = tab;
-      document.querySelectorAll('.tab-btn').forEach((b, idx) => {
-        b.classList.toggle('active', (tab === 'char' && idx === 0) || (tab === 'weights' && idx === 1) || (tab === 'matrix' && idx === 2));
+      document.querySelectorAll(".tab-btn").forEach((b, idx) => {
+        b.classList.toggle("active", (tab === "char" && idx === 0) || (tab === "weights" && idx === 1) || (tab === "matrix" && idx === 2));
       });
-      document.getElementById('tabChar').style.display = tab === 'char' ? 'flex' : 'none';
-      document.getElementById('tabWeights').style.display = tab === 'weights' ? 'flex' : 'none';
-      document.getElementById('tabMatrix').style.display = tab === 'matrix' ? 'block' : 'none';
+      document.getElementById("tabChar").style.display = tab === "char" ? "flex" : "none";
+      document.getElementById("tabWeights").style.display = tab === "weights" ? "flex" : "none";
+      document.getElementById("tabMatrix").style.display = tab === "matrix" ? "block" : "none";
     }
-
     function setFilter(type, val, el) {
-      if (type === 'pos') state.filterPos = val;
-      if (type === 'cost') state.filterCost = val;
-      el.parentElement.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
-      el.classList.add('active');
+      if (type === "pos") state.filterPos = val;
+      if (type === "cost") state.filterCost = val;
+      el.parentElement.querySelectorAll(".filter-tag").forEach((t) => t.classList.remove("active"));
+      el.classList.add("active");
       renderCharList();
     }
-
-    function getCostColor(cost) {
-      return `var(--cost${cost || 3})`;
-    }
-
+    const getCostColor = (cost) => `var(--cost${cost || 3})`;
     function renderCharList() {
-      const q = document.getElementById('charSearch').value.trim().toLowerCase();
-      const listEl = document.getElementById('charList');
-      listEl.innerHTML = '';
-
-      const filtered = appData.characters.filter(c => {
-        if (state.filterPos !== 'all' && c.position !== state.filterPos) return false;
-        if (state.filterCost !== 'all' && String(c.cost) !== String(state.filterCost)) return false;
+      const q = document.getElementById("charSearch").value.trim().toLowerCase();
+      const listEl = document.getElementById("charList");
+      listEl.innerHTML = "";
+      const filtered = appData.characters.filter((c) => {
+        if (state.filterPos !== "all" && c.position !== state.filterPos) return false;
+        if (state.filterCost !== "all" && String(c.cost) !== String(state.filterCost)) return false;
         if (q) {
-          const matchName = c.name.toLowerCase().includes(q);
-          const matchBond = (c.bonds || []).some(b => b.toLowerCase().includes(q));
-          const matchPos = (c.position || '').includes(q);
-          if (!matchName && !matchBond && !matchPos) return false;
+          const hit = c.name.toLowerCase().includes(q) || (c.bonds || []).some((b) => b.toLowerCase().includes(q)) || (c.position || "").includes(q);
+          if (!hit) return false;
         }
         return true;
       });
-
-      filtered.forEach(c => {
-        const isSel = c.name === state.selectedCharName;
+      filtered.forEach((c) => {
         const conf = appData.character_equipment[c.name] || {};
         const opts = conf.optimal_advanced_equipments || [];
-        const card = document.createElement('div');
-        card.className = `char-card ${isSel ? 'selected' : ''}`;
+        const card = document.createElement("div");
+        card.className = `char-card ${c.name === state.selectedCharName ? "selected" : ""}`;
         card.onclick = () => selectCharacter(c.name);
-
-        const initial = c.name.substring(0, 1);
-        card.innerHTML = `
-          <div class="char-avatar" style="border-color: ${getCostColor(c.cost)}; color: ${getCostColor(c.cost)}">${initial}</div>
-          <div class="char-info">
-            <div class="char-info-top">
-              <span class="char-name">${c.name}</span>
-              <span class="char-eq-count">${opts.length}/6 装备</span>
-            </div>
-            <div class="char-bonds">
-              <span class="bond-badge" style="color:${getCostColor(c.cost)}">${c.cost}费 · ${c.position || '前后排'}</span>
-              ${(c.bonds || []).slice(0, 2).map(b => `<span class="bond-badge">${b}</span>`).join('')}
-            </div>
-          </div>
-        `;
+        const color = getCostColor(c.cost);
+        card.innerHTML = `<div class="char-avatar" style="border-color:${color};color:${color}">${c.name.substring(0, 1)}</div>`
+          + `<div class="char-info"><div class="char-info-top"><span class="char-name">${c.name}</span><span class="char-eq-count">${opts.length}/6 装备</span></div>`
+          + `<div class="char-bonds"><span class="bond-badge" style="color:${color}">${c.cost}费 · ${c.position || "前后排"}</span>`
+          + `${(c.bonds || []).slice(0, 2).map((b) => `<span class="bond-badge">${b}</span>`).join("")}</div></div>`;
         listEl.appendChild(card);
       });
     }
-
-    function selectCharacter(name) {
-      state.selectedCharName = name;
-      renderCharList();
-      renderHeroWorkspace();
-    }
-
+    function selectCharacter(name) { state.selectedCharName = name; renderCharList(); renderHeroWorkspace(); }
     function renderHeroWorkspace() {
-      const c = appData.characters.find(x => x.name === state.selectedCharName) || { name: state.selectedCharName, cost: 3, position: '前排', bonds: [] };
+      const c = appData.characters.find((x) => x.name === state.selectedCharName) || { name: state.selectedCharName, cost: 3, position: "前排", bonds: [] };
       const conf = appData.character_equipment[c.name] || { optimal_advanced_equipments: [] };
       const opts = conf.optimal_advanced_equipments || [];
-
-      // Render Header
-      document.getElementById('heroHeader').innerHTML = `
-        <div class="hero-title">
-          <div class="char-avatar" style="border-color: ${getCostColor(c.cost)}; color: ${getCostColor(c.cost)}">${c.name.substring(0, 1)}</div>
-          <div>
-            <div>${c.name} <span style="font-size: 13px; color: ${getCostColor(c.cost)}">(${c.cost}费 · ${c.position || '前后排'})</span></div>
-            <div style="font-size: 12px; color: var(--text-muted); font-weight: normal; margin-top: 4px;">
-              所属羁绊: ${(c.bonds || []).join(' / ') || '无'}
-            </div>
-          </div>
-        </div>
-        <div>
-          <button class="btn-secondary btn-sm" onclick="resetCharToDefault('${c.name}')">重置为初始推荐</button>
-        </div>
-      `;
-
-      // Render Ranked Slots (1 to 6)
-      const rankedListEl = document.getElementById('rankedList');
-      rankedListEl.innerHTML = '';
-
+      const color = getCostColor(c.cost);
+      document.getElementById("heroHeader").innerHTML = `<div class="hero-title"><div class="char-avatar" style="border-color:${color};color:${color}">${c.name.substring(0, 1)}</div>`
+        + `<div><div>${c.name} <span style="font-size:13px;color:${color}">(${c.cost}费 · ${c.position || "前后排"})</span></div>`
+        + `<div style="font-size:12px;color:var(--text-muted);font-weight:normal;margin-top:4px;">所属羁绊: ${(c.bonds || []).join(" / ") || "无"}</div></div></div>`
+        + `<div><button class="btn-secondary btn-sm" onclick="resetCharToDefault('${c.name}')">重置为初始推荐</button></div>`;
+      const rankedListEl = document.getElementById("rankedList");
+      rankedListEl.innerHTML = "";
       for (let i = 0; i < 6; i++) {
         const itemName = opts[i];
-        const slotCard = document.createElement('div');
+        const slotCard = document.createElement("div");
         slotCard.className = `rank-slot-card rank-${i + 1}`;
-
         if (itemName) {
-          const advInfo = appData.synthesis_tree.advanced_items[itemName] || {};
-          const comps = advInfo.components || ['散件A', '散件B'];
+          const advInfo = (appData.synthesis_tree.advanced_items || {})[itemName] || {};
+          const comps = advInfo.components || ["散件A", "散件B"];
           const weight = appData.equipment_weights[itemName] || 1.0;
-
-          slotCard.innerHTML = `
-            <div class="rank-slot-header">
-              <span class="rank-badge">第 ${i + 1} 顺位</span>
-              <span style="font-size: 11px; color: var(--primary); font-weight: 600;">权重: ${weight.toFixed(1)}</span>
-            </div>
-            <div class="rank-item-name">${itemName}</div>
-            <div class="recipe-chips">
-              <span class="comp-chip">${comps[0]}</span>
-              <span class="comp-plus">+</span>
-              <span class="comp-chip">${comps[1]}</span>
-            </div>
-            <div class="candidate-desc" style="margin-top:4px;white-space:pre-line;">${advInfo.description || ''}</div>
-            <div class="slot-actions">
-              <div class="slot-move-btns">
-                <button class="btn-secondary btn-sm" ${i === 0 ? 'disabled style="opacity:0.3"' : ''} onclick="moveRank(${i}, -1)" title="调高优先级">⬆️ 上移</button>
-                <button class="btn-secondary btn-sm" ${i >= opts.length - 1 ? 'disabled style="opacity:0.3"' : ''} onclick="moveRank(${i}, 1)" title="调低优先级">⬇️ 下移</button>
-              </div>
-              <button class="btn-danger btn-sm" onclick="removeRankItem(${i})">× 移除</button>
-            </div>
-          `;
+          slotCard.innerHTML = `<div class="rank-slot-header"><span class="rank-badge">第 ${i + 1} 顺位</span><span style="font-size:11px;color:var(--primary);font-weight:600;">权重: ${weight.toFixed(1)}</span></div>`
+            + `<div class="rank-item-name">${itemName}</div>`
+            + `<div class="recipe-chips"><span class="comp-chip">${comps[0]}</span><span class="comp-plus">+</span><span class="comp-chip">${comps[1]}</span></div>`
+            + `<div class="candidate-desc" style="margin-top:4px;white-space:pre-line;">${advInfo.description || ""}</div>`
+            + `<div class="slot-actions"><div class="slot-move-btns">`
+            + `<button class="btn-secondary btn-sm" ${i === 0 ? `disabled style="opacity:0.3"` : ""} onclick="moveRank(${i}, -1)" title="调高优先级">⬆️ 上移</button>`
+            + `<button class="btn-secondary btn-sm" ${i >= opts.length - 1 ? `disabled style="opacity:0.3"` : ""} onclick="moveRank(${i}, 1)" title="调低优先级">⬇️ 下移</button></div>`
+            + `<button class="btn-danger btn-sm" onclick="removeRankItem(${i})">× 移除</button></div>`;
         } else {
-          slotCard.innerHTML = `
-            <div class="rank-slot-header">
-              <span class="rank-badge">第 ${i + 1} 顺位 (空缺)</span>
-            </div>
-            <div style="color: #64748b; font-size: 13px; padding: 10px 0;">点击下方候选库装备即可填入此顺位</div>
-          `;
+          slotCard.innerHTML = `<div class="rank-slot-header"><span class="rank-badge">第 ${i + 1} 顺位 (空缺)</span></div><div style="color:#64748b;font-size:13px;padding:10px 0;">点击下方候选库装备即可填入此顺位</div>`;
         }
         rankedListEl.appendChild(slotCard);
       }
-
       renderCandidateGrid();
     }
-
     function renderCandidateGrid() {
-      const q = (document.getElementById('candidateSearch') ? document.getElementById('candidateSearch').value : '').trim().toLowerCase();
-      const gridEl = document.getElementById('candidateGrid');
-      gridEl.innerHTML = '';
-
+      const input = document.getElementById("candidateSearch");
+      const q = (input ? input.value : "").trim().toLowerCase();
+      const gridEl = document.getElementById("candidateGrid");
+      gridEl.innerHTML = "";
       const conf = appData.character_equipment[state.selectedCharName] || { optimal_advanced_equipments: [] };
       const currentOpts = conf.optimal_advanced_equipments || [];
-
-      const advItems = Object.keys(appData.synthesis_tree.advanced_items || {});
-
-      advItems.forEach(advName => {
+      Object.keys(appData.synthesis_tree.advanced_items || {}).forEach((advName) => {
         const info = appData.synthesis_tree.advanced_items[advName];
         const comps = info.components || [];
         const inUse = currentOpts.includes(advName);
-
         if (q) {
-          const matchName = advName.toLowerCase().includes(q);
-          const matchComp = comps.some(c => c.toLowerCase().includes(q));
-          const matchDesc = (info.description || '').toLowerCase().includes(q);
-          if (!matchName && !matchComp && !matchDesc) return;
+          const hit = advName.toLowerCase().includes(q) || comps.some((c) => c.toLowerCase().includes(q)) || (info.description || "").toLowerCase().includes(q);
+          if (!hit) return;
         }
-
-        const card = document.createElement('div');
-        card.className = `candidate-card ${inUse ? 'in-use' : ''}`;
-        card.innerHTML = `
-          <div class="candidate-top">
-            <span class="candidate-name">${advName}</span>
-            <span style="font-size: 11px; color: ${inUse ? 'var(--warning)' : 'var(--primary)'}">${inUse ? '已选顺位' : '+ 添加'}</span>
-          </div>
-          <div class="recipe-chips">
-            <span class="comp-chip">${comps[0]}</span>
-            <span class="comp-plus">+</span>
-            <span class="comp-chip">${comps[1]}</span>
-          </div>
-          <div class="candidate-desc">${info.description || ''}</div>
-        `;
+        const card = document.createElement("div");
+        card.className = `candidate-card ${inUse ? "in-use" : ""}`;
+        card.innerHTML = `<div class="candidate-top"><span class="candidate-name">${advName}</span>`
+          + `<span style="font-size:11px;color:${inUse ? "var(--warning)" : "var(--primary)"}">${inUse ? "已选顺位" : "+ 添加"}</span></div>`
+          + `<div class="recipe-chips"><span class="comp-chip">${comps[0]}</span><span class="comp-plus">+</span><span class="comp-chip">${comps[1]}</span></div>`
+          + `<div class="candidate-desc">${info.description || ""}</div>`;
         card.onclick = () => addCandidateToHero(advName);
         gridEl.appendChild(card);
       });
     }
-
     function addCandidateToHero(advName) {
-      if (!appData.character_equipment[state.selectedCharName]) {
-        appData.character_equipment[state.selectedCharName] = { optimal_advanced_equipments: [] };
-      }
+      if (!appData.character_equipment[state.selectedCharName]) appData.character_equipment[state.selectedCharName] = { optimal_advanced_equipments: [] };
       const opts = appData.character_equipment[state.selectedCharName].optimal_advanced_equipments;
-      if (opts.includes(advName)) {
-        showToast(`【${advName}】已在 ${state.selectedCharName} 的最优装备列表中！`);
-        return;
-      }
-      if (opts.length >= 6) {
-        showToast(`最多配置 6 个进阶装备，请先移除某一顺位！`);
-        return;
-      }
+      if (opts.includes(advName)) { showToast(`【${advName}】已在 ${state.selectedCharName} 的最优装备列表中！`); return; }
+      if (opts.length >= 6) { showToast(`最多配置 6 个进阶装备，请先移除某一顺位！`); return; }
       opts.push(advName);
       renderHeroWorkspace();
       renderCharList();
       showToast(`已将【${advName}】设为第 ${opts.length} 顺位！`);
     }
-
     function removeRankItem(idx) {
       const opts = appData.character_equipment[state.selectedCharName].optimal_advanced_equipments;
       const removed = opts.splice(idx, 1);
@@ -979,7 +295,6 @@
       renderCharList();
       showToast(`已移除【${removed}】`);
     }
-
     function moveRank(idx, direction) {
       const opts = appData.character_equipment[state.selectedCharName].optimal_advanced_equipments;
       const target = idx + direction;
@@ -989,207 +304,138 @@
       opts[target] = temp;
       renderHeroWorkspace();
     }
-
     function resetCharToDefault(charName) {
       const baseline = (appData.baseline_character_equipment && appData.baseline_character_equipment[charName]) || DEFAULT_DATA.character_equipment[charName];
       if (baseline) {
-        appData.character_equipment[charName] = JSON.parse(JSON.stringify(baseline));
+        appData.character_equipment[charName] = clone(baseline);
         renderHeroWorkspace();
         renderCharList();
         showToast(`已重置 ${charName} 为初始推荐装备！`);
       }
     }
-
-    // Tab 2: Weights Tab
     function renderWeightsTab() {
-      const basicGrid = document.getElementById('basicWeightsGrid');
-      const advGrid = document.getElementById('advancedWeightsGrid');
-      basicGrid.innerHTML = '';
-      advGrid.innerHTML = '';
-
-      const baseItems = Object.keys(appData.synthesis_tree.base_items || {});
-      baseItems.forEach(bName => {
+      const basicGrid = document.getElementById("basicWeightsGrid");
+      const advGrid = document.getElementById("advancedWeightsGrid");
+      basicGrid.innerHTML = "";
+      advGrid.innerHTML = "";
+      const weightRow = (name, weight) => `<div class="weight-ctrl-row"><span style="font-size:12px;color:#94a3b8;">决策权重:</span>`
+        + `<input type="range" class="weight-slider" min="0.1" max="10.0" step="0.1" value="${weight}" oninput="updateWeight('${name}', this.value)">`
+        + `<input type="number" class="weight-input" min="0.1" max="10.0" step="0.1" value="${weight.toFixed(1)}" onchange="updateWeight('${name}', this.value)"></div>`;
+      const baseItems = Object.keys((appData.synthesis_tree || {}).base_items || {});
+      baseItems.forEach((bName) => {
         const info = appData.synthesis_tree.base_items[bName] || {};
         const weight = appData.equipment_weights[bName] !== undefined ? appData.equipment_weights[bName] : 1.0;
-        const card = document.createElement('div');
-        card.className = 'weight-card';
-        card.innerHTML = `
-          <div class="weight-card-top">
-            <span class="weight-item-name">${bName}</span>
-            <span class="comp-chip" style="color:var(--primary)">简易基础装备</span>
-          </div>
-          <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">${info.description || ''}</div>
-          <div class="weight-ctrl-row">
-            <span style="font-size:12px; color:#94a3b8;">决策权重:</span>
-            <input type="range" class="weight-slider" min="0.1" max="10.0" step="0.1" value="${weight}" oninput="updateWeight('${bName}', this.value, true)">
-            <input type="number" class="weight-input" min="0.1" max="10.0" step="0.1" value="${weight.toFixed(1)}" onchange="updateWeight('${bName}', this.value, false)">
-          </div>
-        `;
+        const card = document.createElement("div");
+        card.className = "weight-card";
+        card.innerHTML = `<div class="weight-card-top"><span class="weight-item-name">${bName}</span><span class="comp-chip" style="color:var(--primary)">简易基础装备</span></div>`
+          + `<div style="font-size:11px;color:var(--text-muted);line-height:1.4;">${info.description || ""}</div>` + weightRow(bName, weight);
         basicGrid.appendChild(card);
       });
-
-      const advItems = Object.keys(appData.synthesis_tree.advanced_items || {});
-      advItems.forEach(advName => {
+      Object.keys((appData.synthesis_tree || {}).advanced_items || {}).forEach((advName) => {
         const info = appData.synthesis_tree.advanced_items[advName] || {};
         const comps = info.components || [];
         const weight = appData.equipment_weights[advName] !== undefined ? appData.equipment_weights[advName] : 1.0;
-        const card = document.createElement('div');
-        card.className = 'weight-card';
-        card.innerHTML = `
-          <div class="weight-card-top">
-            <span class="weight-item-name">${advName}</span>
-            <div class="recipe-chips">
-              <span class="comp-chip">${comps[0]}</span>
-              <span class="comp-plus">+</span>
-              <span class="comp-chip">${comps[1]}</span>
-            </div>
-          </div>
-          <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">${info.description || ''}</div>
-          <div class="weight-ctrl-row">
-            <span style="font-size:12px; color:#94a3b8;">决策权重:</span>
-            <input type="range" class="weight-slider" min="0.1" max="10.0" step="0.1" value="${weight}" oninput="updateWeight('${advName}', this.value, true)">
-            <input type="number" class="weight-input" min="0.1" max="10.0" step="0.1" value="${weight.toFixed(1)}" onchange="updateWeight('${advName}', this.value, false)">
-          </div>
-        `;
+        const card = document.createElement("div");
+        card.className = "weight-card";
+        card.innerHTML = `<div class="weight-card-top"><span class="weight-item-name">${advName}</span>`
+          + `<div class="recipe-chips"><span class="comp-chip">${comps[0]}</span><span class="comp-plus">+</span><span class="comp-chip">${comps[1]}</span></div></div>`
+          + `<div style="font-size:11px;color:var(--text-muted);line-height:1.4;">${info.description || ""}</div>` + weightRow(advName, weight);
         advGrid.appendChild(card);
       });
     }
-
-    function updateWeight(name, val, fromSlider) {
-      const num = parseFloat(val) || 1.0;
-      appData.equipment_weights[name] = num;
+    function updateWeight(name, val) {
+      appData.equipment_weights[name] = parseFloat(val) || 1.0;
       renderWeightsTab();
-      if (state.currentTab === 'char') {
-        renderHeroWorkspace();
-      }
+      if (state.currentTab === "char") renderHeroWorkspace();
     }
-
     function resetBasicWeights() {
-      const keys = Object.keys(appData.synthesis_tree.base_items || {});
-      keys.forEach(k => appData.equipment_weights[k] = 1.0);
+      const keys = Object.keys((appData.synthesis_tree || {}).base_items || {});
+      keys.forEach((k) => { appData.equipment_weights[k] = 1.0; });
       renderWeightsTab();
       showToast(`${keys.length} 种基础装备权重已全部重置为 1.0`);
     }
-
     function resetAdvancedWeights() {
-      const keys = Object.keys(appData.synthesis_tree.advanced_items || {});
-      keys.forEach(k => appData.equipment_weights[k] = 1.0);
+      const keys = Object.keys((appData.synthesis_tree || {}).advanced_items || {});
+      keys.forEach((k) => { appData.equipment_weights[k] = 1.0; });
       renderWeightsTab();
       showToast(`${keys.length} 种进阶装备权重已全部重置为 1.0`);
     }
-
-    // Tab 3: Matrix
     function renderMatrixTab() {
-      const table = document.getElementById('synthesisTable');
-      const baseItems = Object.keys(appData.synthesis_tree.base_items || {});
+      const table = document.getElementById("synthesisTable");
+      const baseItems = Object.keys((appData.synthesis_tree || {}).base_items || {});
       const matrix = appData.synthesis_tree.synthesis_tree_by_base_item || {};
-
-      let html = '<tr><th>配方交叉表</th>' + baseItems.map(b => `<th>${b}</th>`).join('') + '</tr>';
-      baseItems.forEach(rowItem => {
+      let html = `<tr><th>配方交叉表</th>` + baseItems.map((b) => `<th>${b}</th>`).join("") + `</tr>`;
+      baseItems.forEach((rowItem) => {
         html += `<tr><th>${rowItem}</th>`;
-        baseItems.forEach(colItem => {
-          const res = (matrix[rowItem] && matrix[rowItem][colItem]) || (matrix[colItem] && matrix[colItem][rowItem]) || '-';
+        baseItems.forEach((colItem) => {
+          const res = (matrix[rowItem] && matrix[rowItem][colItem]) || (matrix[colItem] && matrix[colItem][rowItem]) || "-";
           html += `<td><strong>${res}</strong></td>`;
         });
-        html += '</tr>';
+        html += `</tr>`;
       });
       table.innerHTML = html;
     }
-
-    // Save & Export
     async function saveAllChanges() {
-      showToast('正在保存配置到服务端...');
+      showToast("正在保存配置到服务端...");
       try {
-        const res1 = await fetch('/api/save_character_equipment', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(appData.character_equipment)
-        });
-        const res2 = await fetch('/api/save_equipment_weights', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(appData.equipment_weights)
-        });
-
-        if (res1.ok && res2.ok) {
-          showToast('✅ 角色装备顺位与装备权重已成功保存并同步！');
-        } else {
-          showToast('⚠️ 服务端保存失败，已自动转为导出 JSON 备份！');
-          exportAllJSON();
-        }
-      } catch (e) {
-        showToast('⚠️ 当前处于离线模式，正在导出 JSON 文件供本地保存！');
-        exportAllJSON();
-      }
+        const res1 = await fetch("/api/save_character_equipment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(appData.character_equipment) });
+        const res2 = await fetch("/api/save_equipment_weights", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(appData.equipment_weights) });
+        if (res1.ok && res2.ok) showToast("✅ 角色装备顺位与装备权重已成功保存并同步！");
+        else { showToast("⚠️ 服务端保存失败，已自动转为导出 JSON 备份！"); exportAllJSON(); }
+      } catch (e) { showToast("⚠️ 当前处于离线模式，正在导出 JSON 文件供本地保存！"); exportAllJSON(); }
     }
-
     function exportAllJSON() {
-      const blobChar = new Blob([JSON.stringify(appData.character_equipment, null, 2)], { type: 'application/json' });
-      const a1 = document.createElement('a');
-      a1.href = URL.createObjectURL(blobChar);
-      a1.download = 'character_equipment.json';
-      a1.click();
-
-      // 也导出 weights
-      const blobWeights = new Blob([JSON.stringify(appData.equipment_weights, null, 2)], { type: 'application/json' });
-      const a2 = document.createElement('a');
-      a2.href = URL.createObjectURL(blobWeights);
-      a2.download = 'equipment_weights.json';
-      setTimeout(() => a2.click(), 200);
-
-      showToast('已成功导出 character_equipment.json 与 equipment_weights.json！');
+      const dl = (data, name, delay) => {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url; a.download = name;
+        setTimeout(() => a.click(), delay || 0);
+      };
+      dl(appData.character_equipment, "character_equipment.json", 0);
+      dl(appData.equipment_weights, "equipment_weights.json", 200);
+      showToast("已成功导出 character_equipment.json 与 equipment_weights.json！");
     }
-
     function handleImportFile(event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = function (e) {
         try {
           const json = JSON.parse(e.target.result);
-          if (typeof json === 'object') {
+          if (typeof json === "object") {
             const firstVal = Object.values(json)[0];
             if (firstVal && (firstVal.optimal_advanced_equipments || Array.isArray(firstVal))) {
               appData.character_equipment = json;
-              renderCharList();
-              renderHeroWorkspace();
-              showToast('✅ 已成功导入角色最优装备配置！');
-            } else if (typeof firstVal === 'number') {
+              renderCharList(); renderHeroWorkspace();
+              showToast("✅ 已成功导入角色最优装备配置！");
+            } else if (typeof firstVal === "number") {
               appData.equipment_weights = Object.assign(appData.equipment_weights, json);
-              renderWeightsTab();
-              renderHeroWorkspace();
-              showToast('✅ 已成功导入装备权重配置！');
+              renderWeightsTab(); renderHeroWorkspace();
+              showToast("✅ 已成功导入装备权重配置！");
             }
           }
-        } catch (err) {
-          alert('解析 JSON 失败: ' + err.message);
-        }
+        } catch (err) { alert("解析 JSON 失败: " + err.message); }
       };
-      reader.readAsText(file, 'utf-8');
-      event.target.value = '';
+      reader.readAsText(file, "utf-8");
+      event.target.value = "";
     }
-
     function resetDefaults() {
       const charCount = appData.characters.length;
-      const eqCount = Object.keys(appData.synthesis_tree.base_items || {}).length + Object.keys(appData.synthesis_tree.advanced_items || {}).length;
+      const eqCount = Object.keys((appData.synthesis_tree || {}).base_items || {}).length + Object.keys((appData.synthesis_tree || {}).advanced_items || {}).length;
       if (confirm(`确认恢复全部 ${charCount} 个角色与 ${eqCount} 件装备的默认配置吗？当前未保存的修改将被覆盖。`)) {
-        appData.character_equipment = JSON.parse(JSON.stringify(appData.baseline_character_equipment || DEFAULT_DATA.character_equipment));
-        appData.equipment_weights = JSON.parse(JSON.stringify(appData.baseline_equipment_weights || {}));
-        renderCharList();
-        renderHeroWorkspace();
-        renderWeightsTab();
-        showToast('已全部恢复默认推荐与标准权重！');
+        appData.character_equipment = clone(appData.baseline_character_equipment || DEFAULT_DATA.character_equipment);
+        appData.equipment_weights = clone(appData.baseline_equipment_weights || {});
+        renderCharList(); renderHeroWorkspace(); renderWeightsTab();
+        showToast("已全部恢复默认推荐与标准权重！");
       }
     }
-
     function showToast(msg) {
-      const t = document.getElementById('toast');
+      const t = document.getElementById("toast");
       t.innerText = msg;
-      t.className = 'show';
+      t.className = "show";
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+      window._toastTimer = setTimeout(() => { t.className = ""; }, 3000);
     }
-
     window.onload = initData;
   </script>
 </body>

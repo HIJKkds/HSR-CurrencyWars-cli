@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "source_urls": [
     "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89",
     "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89%E2%80%A2%E5%85%A5%E7%94%BB%E5%A5%87%E8%88%AA"
@@ -33,29 +33,29 @@
   "shop_auto_refresh_per_node_source": "wiki",
   "base_round_income": {
     "plane1": {
+      "round1": 2,
+      "round2": 2,
+      "round3": 3,
+      "round4": 3,
+      "round5": 3
+    },
+    "plane2": {
       "round1": 3,
       "round2": 3,
       "round3": 4,
       "round4": 4,
       "round5": 4
     },
-    "plane2": {
+    "plane3": {
       "round1": 4,
       "round2": 4,
       "round3": 5,
       "round4": 5,
       "round5": 5
     },
-    "plane3": {
-      "round1": 5,
-      "round2": 5,
-      "round3": 6,
-      "round4": 6,
-      "round5": 6
-    },
-    "boss": 7
+    "boss": 6
   },
-  "base_round_income_source": "calibrated_post_p0_supply_fix",
+  "base_round_income_source": "estimated",
   "win_streak_bonus": {
     "1": 1,
     "2": 2,
@@ -80,26 +80,26 @@
     },
     "2": {
       "1star": 2,
-      "2star": 5,
-      "3star": 17
+      "2star": 6,
+      "3star": 18
     },
     "3": {
       "1star": 3,
-      "2star": 8,
-      "3star": 26
+      "2star": 9,
+      "3star": 27
     },
     "4": {
       "1star": 4,
-      "2star": 11,
-      "3star": 35
+      "2star": 12,
+      "3star": 36
     },
     "5": {
       "1star": 5,
-      "2star": 14,
-      "3star": 44
+      "2star": 15,
+      "3star": 45
     }
   },
-  "sell_refund_table_source": "verified_nga_17173_total_minus_1_for_2star_3star",
+  "sell_refund_table_source": "estimated",
   "notes": [
     "BWIKI 主页面「5.3 金币，等级与商店」只给出定性描述：每场战斗结束获得基础金币、按持有金币获得利息、连胜额外奖励、每个节点商店自动刷新 1 次、可花费金币刷新并锁定商店；未给出任何具体数值表。",
     "因此 base_round_income / exp / 刷新花费 / 出售返还 均为 estimated，需实战校验后回填。",
@@ -123,5 +123,11 @@
     "crystal_drop_independent_of_shop": true,
     "shop_slots": 5,
     "population_equals_level": true
-  }
+  },
+  "manual_overrides": [
+    "economy.initial_level",
+    "economy.win_streak_bonus",
+    "economy.interest",
+    "economy.loss_streak_bonus"
+  ]
 }

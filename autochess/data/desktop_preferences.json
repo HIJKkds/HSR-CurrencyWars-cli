@@ -1,0 +1,18 @@
+{
+  "preferences": {
+    "theme": "light",
+    "auto_show_hud": true,
+    "hud_shop_highlight": true,
+    "exit_with_game": false,
+    "hotkeys": {
+      "toggle_run": "F7",
+      "capture": "F8",
+      "toggle_hud": "F9",
+      "emergency_abort": "Shift+Escape"
+    }
+  },
+  "tools": {
+    "enable_wrench_guard": true,
+    "enable_furnace_reforge": true
+  }
+}

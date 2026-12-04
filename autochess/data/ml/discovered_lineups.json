@@ -1,704 +1,7456 @@
 {
-  "total_episodes": 1920,
-  "overall_clear_rate": 0.2135,
+  "total_episodes": 3000,
+  "overall_clear_rate": 0.1857,
   "top_carry_archetypes": [
     {
-      "primary_carry": "遐蝶",
-      "main_bond": "召唤",
-      "n": 36,
-      "clears": 22,
-      "clear_rate": 0.6111,
-      "wilson_lb": 0.5044,
-      "lift_vs_avg": 0.3976,
-      "avg_hp": 23.8
+      "primary_carry": "刃",
+      "main_bond": "反击",
+      "n": 5,
+      "clears": 4,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "lift_vs_avg": 0.6143,
+      "avg_hp": 30.8
     },
     {
-      "primary_carry": "银狼LV.999",
-      "main_bond": "幻月游戏",
-      "n": 20,
-      "clears": 12,
-      "clear_rate": 0.6,
-      "wilson_lb": 0.4574,
-      "lift_vs_avg": 0.3865,
-      "avg_hp": 24.6
+      "primary_carry": "白厄",
+      "main_bond": "追击",
+      "n": 5,
+      "clears": 4,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "lift_vs_avg": 0.6143,
+      "avg_hp": 15.8
     },
     {
-      "primary_carry": "瓦尔特",
-      "main_bond": "连击",
-      "n": 10,
-      "clears": 6,
-      "clear_rate": 0.6,
-      "wilson_lb": 0.4016,
-      "lift_vs_avg": 0.3865,
-      "avg_hp": 21.2
+      "primary_carry": "椒丘",
+      "main_bond": "持续伤害",
+      "n": 30,
+      "clears": 17,
+      "clear_rate": 0.5667,
+      "wilson_lb": 0.4504,
+      "lift_vs_avg": 0.381,
+      "avg_hp": 15.5
+    },
+    {
+      "primary_carry": "希露瓦",
+      "main_bond": "持续伤害",
+      "n": 12,
+      "clears": 7,
+      "clear_rate": 0.5833,
+      "wilson_lb": 0.4022,
+      "lift_vs_avg": 0.3977,
+      "avg_hp": 4.1
+    },
+    {
+      "primary_carry": "流萤",
+      "main_bond": "击破",
+      "n": 19,
+      "clears": 10,
+      "clear_rate": 0.5263,
+      "wilson_lb": 0.3835,
+      "lift_vs_avg": 0.3406,
+      "avg_hp": 14.6
+    },
+    {
+      "primary_carry": "飞霄",
+      "main_bond": "仙舟舰队",
+      "n": 16,
+      "clears": 8,
+      "clear_rate": 0.5,
+      "wilson_lb": 0.3476,
+      "lift_vs_avg": 0.3143,
+      "avg_hp": 7.5
     },
     {
       "primary_carry": "镜流",
       "main_bond": "连击",
-      "n": 29,
-      "clears": 11,
-      "clear_rate": 0.3793,
-      "wilson_lb": 0.2734,
-      "lift_vs_avg": 0.1658,
-      "avg_hp": 17.3
+      "n": 16,
+      "clears": 8,
+      "clear_rate": 0.5,
+      "wilson_lb": 0.3476,
+      "lift_vs_avg": 0.3143,
+      "avg_hp": 7.9
     },
     {
-      "primary_carry": "景元",
-      "main_bond": "召唤",
-      "n": 233,
-      "clears": 71,
-      "clear_rate": 0.3047,
-      "wilson_lb": 0.2676,
-      "lift_vs_avg": 0.0912,
-      "avg_hp": 11.0
-    },
-    {
-      "primary_carry": "那刻夏",
-      "main_bond": "连击",
-      "n": 260,
-      "clears": 78,
-      "clear_rate": 0.3,
-      "wilson_lb": 0.265,
-      "lift_vs_avg": 0.0865,
-      "avg_hp": 11.0
-    },
-    {
-      "primary_carry": "瓦尔特",
-      "main_bond": "群攻",
-      "n": 162,
-      "clears": 47,
-      "clear_rate": 0.2901,
-      "wilson_lb": 0.2468,
-      "lift_vs_avg": 0.0766,
-      "avg_hp": 10.8
-    },
-    {
-      "primary_carry": "瓦尔特",
-      "main_bond": "小小巨人",
+      "primary_carry": "砂金·戏浪",
+      "main_bond": "千星商会",
       "n": 7,
-      "clears": 3,
-      "clear_rate": 0.4286,
-      "wilson_lb": 0.2262,
-      "lift_vs_avg": 0.215,
-      "avg_hp": 15.1
+      "clears": 4,
+      "clear_rate": 0.5714,
+      "wilson_lb": 0.3419,
+      "lift_vs_avg": 0.3858,
+      "avg_hp": 25.0
     },
     {
       "primary_carry": "银狼LV.999",
       "main_bond": "欢愉",
-      "n": 7,
+      "n": 5,
       "clears": 3,
-      "clear_rate": 0.4286,
-      "wilson_lb": 0.2262,
-      "lift_vs_avg": 0.215,
-      "avg_hp": 14.9
-    },
-    {
-      "primary_carry": "瓦尔特",
-      "main_bond": "开拓银轨",
-      "n": 177,
-      "clears": 45,
-      "clear_rate": 0.2542,
-      "wilson_lb": 0.2147,
-      "lift_vs_avg": 0.0407,
-      "avg_hp": 7.8
+      "clear_rate": 0.6,
+      "wilson_lb": 0.3307,
+      "lift_vs_avg": 0.4143,
+      "avg_hp": 26.6
     },
     {
       "primary_carry": "大黑塔",
       "main_bond": "群攻",
-      "n": 22,
-      "clears": 7,
-      "clear_rate": 0.3182,
-      "wilson_lb": 0.2075,
-      "lift_vs_avg": 0.1046,
-      "avg_hp": 5.3
-    },
-    {
-      "primary_carry": "景元",
-      "main_bond": "持续伤害",
-      "n": 8,
-      "clears": 3,
-      "clear_rate": 0.375,
-      "wilson_lb": 0.1955,
-      "lift_vs_avg": 0.1615,
-      "avg_hp": 10.0
-    },
-    {
-      "primary_carry": "姬子·启行",
-      "main_bond": "开拓银轨",
-      "n": 20,
-      "clears": 6,
-      "clear_rate": 0.3,
-      "wilson_lb": 0.1881,
-      "lift_vs_avg": 0.0865,
-      "avg_hp": 6.7
+      "n": 42,
+      "clears": 16,
+      "clear_rate": 0.381,
+      "wilson_lb": 0.2912,
+      "lift_vs_avg": 0.1953,
+      "avg_hp": 5.0
     },
     {
       "primary_carry": "飞霄",
-      "main_bond": "群攻",
-      "n": 6,
-      "clears": 2,
-      "clear_rate": 0.3333,
-      "wilson_lb": 0.1479,
-      "lift_vs_avg": 0.1198,
-      "avg_hp": 19.5
+      "main_bond": "追击",
+      "n": 18,
+      "clears": 7,
+      "clear_rate": 0.3889,
+      "wilson_lb": 0.257,
+      "lift_vs_avg": 0.2032,
+      "avg_hp": 6.6
     },
     {
-      "primary_carry": "缇宝",
+      "primary_carry": "遐蝶",
+      "main_bond": "召唤",
+      "n": 15,
+      "clears": 6,
+      "clear_rate": 0.4,
+      "wilson_lb": 0.2558,
+      "lift_vs_avg": 0.2143,
+      "avg_hp": 6.3
+    },
+    {
+      "primary_carry": "绯英",
       "main_bond": "幻月游戏",
-      "n": 16,
-      "clears": 4,
-      "clear_rate": 0.25,
-      "wilson_lb": 0.1392,
-      "lift_vs_avg": 0.0365,
-      "avg_hp": 6.9
+      "n": 55,
+      "clears": 18,
+      "clear_rate": 0.3273,
+      "wilson_lb": 0.2523,
+      "lift_vs_avg": 0.1416,
+      "avg_hp": 3.4
+    },
+    {
+      "primary_carry": "流萤",
+      "main_bond": "星核猎手",
+      "n": 34,
+      "clears": 11,
+      "clear_rate": 0.3235,
+      "wilson_lb": 0.231,
+      "lift_vs_avg": 0.1379,
+      "avg_hp": 5.2
+    },
+    {
+      "primary_carry": "瓦尔特",
+      "main_bond": "开拓银轨",
+      "n": 319,
+      "clears": 81,
+      "clear_rate": 0.2539,
+      "wilson_lb": 0.224,
+      "lift_vs_avg": 0.0683,
+      "avg_hp": 2.1
     },
     {
       "primary_carry": "那刻夏",
-      "main_bond": "持续伤害",
-      "n": 12,
-      "clears": 3,
-      "clear_rate": 0.25,
-      "wilson_lb": 0.127,
-      "lift_vs_avg": 0.0365,
-      "avg_hp": 0.8
+      "main_bond": "连击",
+      "n": 362,
+      "clears": 90,
+      "clear_rate": 0.2486,
+      "wilson_lb": 0.2207,
+      "lift_vs_avg": 0.063,
+      "avg_hp": 3.2
     }
   ],
   "top_triad_combos": [
     {
-      "carry": "遐蝶",
-      "support": "知更鸟·晴歌",
-      "sustain": "真珠",
-      "combo": "遐蝶+知更鸟·晴歌+真珠",
-      "n": 4,
-      "clears": 4,
-      "clear_rate": 1.0,
-      "wilson_lb": 0.7094,
-      "lift_over_marginals": 0.7533,
-      "avg_hp": 20.0
-    },
-    {
-      "carry": "遐蝶",
-      "support": "长夜月",
-      "sustain": "真珠",
-      "combo": "遐蝶+长夜月+真珠",
-      "n": 4,
-      "clears": 4,
-      "clear_rate": 1.0,
-      "wilson_lb": 0.7094,
-      "lift_over_marginals": 0.7362,
-      "avg_hp": 31.2
-    },
-    {
-      "carry": "银狼LV.999",
+      "carry": "黄泉",
       "support": "千冶·刃",
       "sustain": "灵砂",
-      "combo": "银狼LV.999+千冶·刃+灵砂",
-      "n": 7,
-      "clears": 6,
-      "clear_rate": 0.8571,
-      "wilson_lb": 0.6226,
-      "lift_over_marginals": 0.5101,
-      "avg_hp": 43.6
+      "combo": "黄泉+千冶·刃+灵砂",
+      "n": 4,
+      "clears": 4,
+      "clear_rate": 1.0,
+      "wilson_lb": 0.7094,
+      "lift_over_marginals": 0.7685,
+      "avg_hp": 19.5
     },
     {
-      "carry": "遐蝶",
-      "support": "缇宝",
-      "sustain": "风堇",
-      "combo": "遐蝶+缇宝+风堇",
-      "n": 13,
-      "clears": 10,
-      "clear_rate": 0.7692,
-      "wilson_lb": 0.595,
-      "lift_over_marginals": 0.437,
-      "avg_hp": 35.3
+      "carry": "飞霄",
+      "support": "不死途",
+      "sustain": "灵砂",
+      "combo": "飞霄+不死途+灵砂",
+      "n": 4,
+      "clears": 4,
+      "clear_rate": 1.0,
+      "wilson_lb": 0.7094,
+      "lift_over_marginals": 0.7157,
+      "avg_hp": 18.0
     },
     {
-      "carry": "遐蝶",
+      "carry": "白厄",
       "support": "昔涟",
-      "sustain": "风堇",
-      "combo": "遐蝶+昔涟+风堇",
-      "n": 18,
-      "clears": 13,
-      "clear_rate": 0.7222,
-      "wilson_lb": 0.573,
-      "lift_over_marginals": 0.3654,
-      "avg_hp": 35.9
+      "sustain": "藿藿",
+      "combo": "白厄+昔涟+藿藿",
+      "n": 4,
+      "clears": 4,
+      "clear_rate": 1.0,
+      "wilson_lb": 0.7094,
+      "lift_over_marginals": 0.6558,
+      "avg_hp": 21.2
     },
     {
-      "carry": "遐蝶",
-      "support": "长夜月",
-      "sustain": "风堇",
-      "combo": "遐蝶+长夜月+风堇",
-      "n": 29,
-      "clears": 20,
-      "clear_rate": 0.6897,
-      "wilson_lb": 0.5721,
-      "lift_over_marginals": 0.3592,
-      "avg_hp": 30.4
+      "carry": "白厄",
+      "support": "缇宝",
+      "sustain": "藿藿",
+      "combo": "白厄+缇宝+藿藿",
+      "n": 4,
+      "clears": 4,
+      "clear_rate": 1.0,
+      "wilson_lb": 0.7094,
+      "lift_over_marginals": 0.63,
+      "avg_hp": 26.5
     },
     {
-      "carry": "遐蝶",
-      "support": "赛飞儿",
-      "sustain": "风堇",
-      "combo": "遐蝶+赛飞儿+风堇",
-      "n": 15,
-      "clears": 11,
-      "clear_rate": 0.7333,
-      "wilson_lb": 0.5697,
-      "lift_over_marginals": 0.4088,
-      "avg_hp": 34.2
-    },
-    {
-      "carry": "银狼LV.999",
-      "support": "花火",
-      "sustain": "风堇",
-      "combo": "银狼LV.999+花火+风堇",
-      "n": 9,
-      "clears": 7,
-      "clear_rate": 0.7778,
-      "wilson_lb": 0.5663,
-      "lift_over_marginals": 0.4178,
-      "avg_hp": 38.6
-    },
-    {
-      "carry": "银狼LV.999",
-      "support": "星期日",
-      "sustain": "风堇",
-      "combo": "银狼LV.999+星期日+风堇",
-      "n": 8,
-      "clears": 6,
-      "clear_rate": 0.75,
-      "wilson_lb": 0.524,
-      "lift_over_marginals": 0.3862,
-      "avg_hp": 28.5
+      "carry": "椒丘",
+      "support": "卡芙卡",
+      "sustain": "娜塔莎",
+      "combo": "椒丘+卡芙卡+娜塔莎",
+      "n": 4,
+      "clears": 4,
+      "clear_rate": 1.0,
+      "wilson_lb": 0.7094,
+      "lift_over_marginals": 0.6054,
+      "avg_hp": 66.2
     },
     {
       "carry": "遐蝶",
       "support": "知更鸟·晴歌",
       "sustain": "风堇",
       "combo": "遐蝶+知更鸟·晴歌+风堇",
-      "n": 28,
-      "clears": 18,
-      "clear_rate": 0.6429,
-      "wilson_lb": 0.522,
-      "lift_over_marginals": 0.3296,
-      "avg_hp": 26.9
-    },
-    {
-      "carry": "银狼LV.999",
-      "support": "爻光",
-      "sustain": "风堇",
-      "combo": "银狼LV.999+爻光+风堇",
-      "n": 5,
-      "clears": 4,
-      "clear_rate": 0.8,
-      "wilson_lb": 0.5139,
-      "lift_over_marginals": 0.4717,
-      "avg_hp": 32.4
-    },
-    {
-      "carry": "银狼LV.999",
-      "support": "千冶·刃",
-      "sustain": "符玄",
-      "combo": "银狼LV.999+千冶·刃+符玄",
-      "n": 5,
-      "clears": 4,
-      "clear_rate": 0.8,
-      "wilson_lb": 0.5139,
-      "lift_over_marginals": 0.4555,
-      "avg_hp": 44.4
-    },
-    {
-      "carry": "银狼LV.999",
-      "support": "火花",
-      "sustain": "风堇",
-      "combo": "银狼LV.999+火花+风堇",
-      "n": 5,
-      "clears": 4,
-      "clear_rate": 0.8,
-      "wilson_lb": 0.5139,
-      "lift_over_marginals": 0.4546,
-      "avg_hp": 30.0
-    },
-    {
-      "carry": "银狼LV.999",
-      "support": "千冶·刃",
-      "sustain": "风堇",
-      "combo": "银狼LV.999+千冶·刃+风堇",
-      "n": 7,
-      "clears": 5,
-      "clear_rate": 0.7143,
-      "wilson_lb": 0.4727,
-      "lift_over_marginals": 0.322,
-      "avg_hp": 29.4
-    },
-    {
-      "carry": "银狼LV.999",
-      "support": "开拓者·欢愉",
-      "sustain": "灵砂",
-      "combo": "银狼LV.999+开拓者·欢愉+灵砂",
       "n": 14,
-      "clears": 9,
-      "clear_rate": 0.6429,
-      "wilson_lb": 0.4721,
-      "lift_over_marginals": 0.3163,
-      "avg_hp": 25.9
+      "clears": 10,
+      "clear_rate": 0.7143,
+      "wilson_lb": 0.5439,
+      "lift_over_marginals": 0.538,
+      "avg_hp": 7.6
+    },
+    {
+      "carry": "椒丘",
+      "support": "海瑟音",
+      "sustain": "娜塔莎",
+      "combo": "椒丘+海瑟音+娜塔莎",
+      "n": 14,
+      "clears": 10,
+      "clear_rate": 0.7143,
+      "wilson_lb": 0.5439,
+      "lift_over_marginals": 0.3967,
+      "avg_hp": 18.4
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "火花",
+      "sustain": "真珠",
+      "combo": "砂金·戏浪+火花+真珠",
+      "n": 11,
+      "clears": 8,
+      "clear_rate": 0.7273,
+      "wilson_lb": 0.5348,
+      "lift_over_marginals": 0.5073,
+      "avg_hp": 33.0
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "花火",
+      "sustain": "真珠",
+      "combo": "银狼LV.999+花火+真珠",
+      "n": 8,
+      "clears": 6,
+      "clear_rate": 0.75,
+      "wilson_lb": 0.524,
+      "lift_over_marginals": 0.482,
+      "avg_hp": 23.2
+    },
+    {
+      "carry": "刃",
+      "support": "花火",
+      "sustain": "罗刹",
+      "combo": "刃+花火+罗刹",
+      "n": 5,
+      "clears": 4,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "lift_over_marginals": 0.6202,
+      "avg_hp": 23.6
+    },
+    {
+      "carry": "飞霄",
+      "support": "云璃",
+      "sustain": "风堇",
+      "combo": "飞霄+云璃+风堇",
+      "n": 5,
+      "clears": 4,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "lift_over_marginals": 0.5612,
+      "avg_hp": 17.4
+    },
+    {
+      "carry": "流萤",
+      "support": "千冶·刃",
+      "sustain": "罗刹",
+      "combo": "流萤+千冶·刃+罗刹",
+      "n": 5,
+      "clears": 4,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "lift_over_marginals": 0.5604,
+      "avg_hp": 14.2
+    },
+    {
+      "carry": "大黑塔",
+      "support": "缇宝",
+      "sustain": "白露",
+      "combo": "大黑塔+缇宝+白露",
+      "n": 5,
+      "clears": 4,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "lift_over_marginals": 0.54,
+      "avg_hp": 16.0
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "开拓者·欢愉",
+      "sustain": "真珠",
+      "combo": "砂金·戏浪+开拓者·欢愉+真珠",
+      "n": 5,
+      "clears": 4,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "lift_over_marginals": 0.537,
+      "avg_hp": 33.6
+    },
+    {
+      "carry": "椒丘",
+      "support": "黑天鹅",
+      "sustain": "娜塔莎",
+      "combo": "椒丘+黑天鹅+娜塔莎",
+      "n": 20,
+      "clears": 13,
+      "clear_rate": 0.65,
+      "wilson_lb": 0.5069,
+      "lift_over_marginals": 0.422,
+      "avg_hp": 21.8
+    },
+    {
+      "carry": "飞霄",
+      "support": "缇宝",
+      "sustain": "灵砂",
+      "combo": "飞霄+缇宝+灵砂",
+      "n": 20,
+      "clears": 13,
+      "clear_rate": 0.65,
+      "wilson_lb": 0.5069,
+      "lift_over_marginals": 0.387,
+      "avg_hp": 11.4
     },
     {
       "carry": "银狼LV.999",
       "support": "火花",
       "sustain": "真珠",
       "combo": "银狼LV.999+火花+真珠",
-      "n": 16,
-      "clears": 10,
-      "clear_rate": 0.625,
-      "wilson_lb": 0.4654,
-      "lift_over_marginals": 0.3462,
-      "avg_hp": 23.4
+      "n": 10,
+      "clears": 7,
+      "clear_rate": 0.7,
+      "wilson_lb": 0.4976,
+      "lift_over_marginals": 0.4592,
+      "avg_hp": 20.4
     },
     {
-      "carry": "景元",
-      "support": "开拓者·欢愉",
-      "sustain": "风堇",
-      "combo": "景元+开拓者·欢愉+风堇",
-      "n": 48,
-      "clears": 26,
-      "clear_rate": 0.5417,
-      "wilson_lb": 0.4498,
-      "lift_over_marginals": 0.2557,
-      "avg_hp": 17.7
+      "carry": "希露瓦",
+      "support": "黑天鹅",
+      "sustain": "娜塔莎",
+      "combo": "希露瓦+黑天鹅+娜塔莎",
+      "n": 10,
+      "clears": 7,
+      "clear_rate": 0.7,
+      "wilson_lb": 0.4976,
+      "lift_over_marginals": 0.4567,
+      "avg_hp": 5.4
+    },
+    {
+      "carry": "那刻夏",
+      "support": "星期日",
+      "sustain": "娜塔莎",
+      "combo": "那刻夏+星期日+娜塔莎",
+      "n": 7,
+      "clears": 5,
+      "clear_rate": 0.7143,
+      "wilson_lb": 0.4727,
+      "lift_over_marginals": 0.5024,
+      "avg_hp": 10.3
+    },
+    {
+      "carry": "大黑塔",
+      "support": "赛飞儿",
+      "sustain": "白露",
+      "combo": "大黑塔+赛飞儿+白露",
+      "n": 7,
+      "clears": 5,
+      "clear_rate": 0.7143,
+      "wilson_lb": 0.4727,
+      "lift_over_marginals": 0.4897,
+      "avg_hp": 17.4
     },
     {
       "carry": "遐蝶",
-      "support": "花火",
+      "support": "缇宝",
       "sustain": "风堇",
-      "combo": "遐蝶+花火+风堇",
+      "combo": "遐蝶+缇宝+风堇",
+      "n": 7,
+      "clears": 5,
+      "clear_rate": 0.7143,
+      "wilson_lb": 0.4727,
+      "lift_over_marginals": 0.4826,
+      "avg_hp": 8.7
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "爻光",
+      "sustain": "真珠",
+      "combo": "砂金·戏浪+爻光+真珠",
+      "n": 9,
+      "clears": 6,
+      "clear_rate": 0.6667,
+      "wilson_lb": 0.4542,
+      "lift_over_marginals": 0.4164,
+      "avg_hp": 28.9
+    },
+    {
+      "carry": "椒丘",
+      "support": "希露瓦",
+      "sustain": "灵砂",
+      "combo": "椒丘+希露瓦+灵砂",
       "n": 11,
       "clears": 7,
       "clear_rate": 0.6364,
       "wilson_lb": 0.4446,
-      "lift_over_marginals": 0.3214,
-      "avg_hp": 32.6
+      "lift_over_marginals": 0.3698,
+      "avg_hp": 13.0
     },
     {
-      "carry": "银狼LV.999",
-      "support": "花火",
+      "carry": "椒丘",
+      "support": "海瑟音",
       "sustain": "灵砂",
-      "combo": "银狼LV.999+花火+灵砂",
-      "n": 17,
-      "clears": 10,
-      "clear_rate": 0.5882,
-      "wilson_lb": 0.4344,
-      "lift_over_marginals": 0.2735,
-      "avg_hp": 22.1
-    },
-    {
-      "carry": "遐蝶",
-      "support": "长夜月",
-      "sustain": "灵砂",
-      "combo": "遐蝶+长夜月+灵砂",
-      "n": 25,
-      "clears": 14,
-      "clear_rate": 0.56,
-      "wilson_lb": 0.4331,
-      "lift_over_marginals": 0.2747,
-      "avg_hp": 20.8
-    },
-    {
-      "carry": "遐蝶",
-      "support": "开拓者·欢愉",
-      "sustain": "真珠",
-      "combo": "遐蝶+开拓者·欢愉+真珠",
-      "n": 4,
-      "clears": 3,
-      "clear_rate": 0.75,
-      "wilson_lb": 0.4329,
-      "lift_over_marginals": 0.4898,
-      "avg_hp": 14.8
-    },
-    {
-      "carry": "遐蝶",
-      "support": "知更鸟·晴歌",
-      "sustain": "灵砂",
-      "combo": "遐蝶+知更鸟·晴歌+灵砂",
-      "n": 30,
-      "clears": 16,
-      "clear_rate": 0.5333,
-      "wilson_lb": 0.4181,
-      "lift_over_marginals": 0.2652,
-      "avg_hp": 21.1
-    },
-    {
-      "carry": "那刻夏",
-      "support": "开拓者·欢愉",
-      "sustain": "风堇",
-      "combo": "那刻夏+开拓者·欢愉+风堇",
-      "n": 24,
-      "clears": 13,
-      "clear_rate": 0.5417,
-      "wilson_lb": 0.413,
-      "lift_over_marginals": 0.2647,
-      "avg_hp": 16.8
-    },
-    {
-      "carry": "遐蝶",
-      "support": "长夜月",
-      "sustain": "符玄",
-      "combo": "遐蝶+长夜月+符玄",
-      "n": 6,
-      "clears": 4,
-      "clear_rate": 0.6667,
-      "wilson_lb": 0.4097,
-      "lift_over_marginals": 0.3839,
-      "avg_hp": 30.0
+      "combo": "椒丘+海瑟音+灵砂",
+      "n": 11,
+      "clears": 7,
+      "clear_rate": 0.6364,
+      "wilson_lb": 0.4446,
+      "lift_over_marginals": 0.3256,
+      "avg_hp": 19.9
     }
   ],
   "top_full_lineups": [
     {
-      "primary_carry": "遐蝶",
-      "main_bond": "召唤",
-      "n": 36,
-      "clear_rate": 0.6111,
-      "wilson_lb": 0.5044,
-      "avg_hp": 23.8,
+      "primary_carry": "刃",
+      "main_bond": "反击",
+      "n": 5,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "avg_hp": 30.8,
       "core_board": [
-        "知更鸟·晴歌",
-        "遐蝶",
-        "长夜月",
-        "风堇",
-        "昔涟",
-        "景元",
-        "灵砂"
+        "云璃",
+        "刃",
+        "符玄",
+        "罗刹",
+        "花火",
+        "灵砂",
+        "知更鸟·晴歌"
       ]
     },
     {
-      "primary_carry": "银狼LV.999",
-      "main_bond": "幻月游戏",
-      "n": 20,
-      "clear_rate": 0.6,
-      "wilson_lb": 0.4574,
-      "avg_hp": 24.6,
+      "primary_carry": "白厄",
+      "main_bond": "追击",
+      "n": 5,
+      "clear_rate": 0.8,
+      "wilson_lb": 0.5139,
+      "avg_hp": 15.8,
       "core_board": [
-        "开拓者·欢愉",
-        "星期日",
-        "银狼LV.999",
-        "火花",
-        "千冶·刃",
-        "真珠",
+        "昔涟",
+        "白厄",
+        "知更鸟",
+        "不死途",
+        "缇宝",
+        "藿藿",
+        "开拓者·欢愉"
+      ]
+    },
+    {
+      "primary_carry": "椒丘",
+      "main_bond": "持续伤害",
+      "n": 30,
+      "clear_rate": 0.5667,
+      "wilson_lb": 0.4504,
+      "avg_hp": 15.5,
+      "core_board": [
+        "椒丘",
+        "娜塔莎",
+        "黑天鹅",
+        "希露瓦",
+        "海瑟音",
+        "灵砂",
         "花火"
       ]
     },
     {
-      "primary_carry": "瓦尔特",
-      "main_bond": "连击",
-      "n": 10,
-      "clear_rate": 0.6,
-      "wilson_lb": 0.4016,
-      "avg_hp": 21.2,
+      "primary_carry": "希露瓦",
+      "main_bond": "持续伤害",
+      "n": 12,
+      "clear_rate": 0.5833,
+      "wilson_lb": 0.4022,
+      "avg_hp": 4.1,
       "core_board": [
-        "刻律德菈",
-        "星期日",
-        "瓦尔特",
-        "开拓者·欢愉",
-        "赛飞儿",
+        "娜塔莎",
+        "希露瓦",
+        "黑天鹅",
+        "花火",
         "千冶·刃",
-        "白露"
+        "火花",
+        "桂乃芬"
+      ]
+    },
+    {
+      "primary_carry": "流萤",
+      "main_bond": "击破",
+      "n": 19,
+      "clear_rate": 0.5263,
+      "wilson_lb": 0.3835,
+      "avg_hp": 14.6,
+      "core_board": [
+        "忘归人",
+        "流萤",
+        "灵砂",
+        "千冶·刃",
+        "开拓者·欢愉",
+        "大丽花",
+        "花火"
+      ]
+    },
+    {
+      "primary_carry": "飞霄",
+      "main_bond": "仙舟舰队",
+      "n": 16,
+      "clear_rate": 0.5,
+      "wilson_lb": 0.3476,
+      "avg_hp": 7.5,
+      "core_board": [
+        "灵砂",
+        "飞霄",
+        "云璃",
+        "缇宝",
+        "寒鸦",
+        "椒丘",
+        "知更鸟"
       ]
     },
     {
       "primary_carry": "镜流",
       "main_bond": "连击",
-      "n": 29,
-      "clear_rate": 0.3793,
-      "wilson_lb": 0.2734,
-      "avg_hp": 17.3,
+      "n": 16,
+      "clear_rate": 0.5,
+      "wilson_lb": 0.3476,
+      "avg_hp": 7.9,
       "core_board": [
-        "刻律德菈",
         "星期日",
+        "白露",
         "镜流",
-        "寒鸦",
-        "白露",
-        "那刻夏",
-        "风堇"
-      ]
-    },
-    {
-      "primary_carry": "景元",
-      "main_bond": "召唤",
-      "n": 233,
-      "clear_rate": 0.3047,
-      "wilson_lb": 0.2676,
-      "avg_hp": 11.0,
-      "core_board": [
-        "景元",
-        "长夜月",
-        "知更鸟·晴歌",
-        "昔涟",
-        "风堇",
-        "遐蝶",
-        "灵砂"
-      ]
-    },
-    {
-      "primary_carry": "那刻夏",
-      "main_bond": "连击",
-      "n": 260,
-      "clear_rate": 0.3,
-      "wilson_lb": 0.265,
-      "avg_hp": 11.0,
-      "core_board": [
-        "那刻夏",
         "刻律德菈",
-        "花火",
-        "白露",
-        "星期日",
         "寒鸦",
-        "风堇"
-      ]
-    },
-    {
-      "primary_carry": "瓦尔特",
-      "main_bond": "群攻",
-      "n": 162,
-      "clear_rate": 0.2901,
-      "wilson_lb": 0.2468,
-      "avg_hp": 10.8,
-      "core_board": [
-        "灵砂",
-        "瓦尔特",
-        "赛飞儿",
-        "千冶·刃",
         "花火",
-        "开拓者·欢愉",
-        "风堇"
+        "那刻夏"
       ]
     },
     {
-      "primary_carry": "瓦尔特",
-      "main_bond": "小小巨人",
+      "primary_carry": "砂金·戏浪",
+      "main_bond": "千星商会",
       "n": 7,
-      "clear_rate": 0.4286,
-      "wilson_lb": 0.2262,
-      "avg_hp": 15.1,
+      "clear_rate": 0.5714,
+      "wilson_lb": 0.3419,
+      "avg_hp": 25.0,
       "core_board": [
-        "刻律德菈",
-        "灵砂",
-        "瓦尔特",
-        "花火",
-        "符玄",
-        "赛飞儿",
-        "姬子·启行"
+        "真珠",
+        "知更鸟·晴歌",
+        "砂金·戏浪",
+        "火花",
+        "爻光",
+        "缇宝",
+        "托帕&账账"
       ]
     },
     {
       "primary_carry": "银狼LV.999",
       "main_bond": "欢愉",
-      "n": 7,
-      "clear_rate": 0.4286,
-      "wilson_lb": 0.2262,
-      "avg_hp": 14.9,
+      "n": 5,
+      "clear_rate": 0.6,
+      "wilson_lb": 0.3307,
+      "avg_hp": 26.6,
       "core_board": [
-        "开拓者·欢愉",
         "火花",
-        "爻光",
+        "真珠",
         "花火",
         "银狼LV.999",
-        "星神★阿哈",
-        "符玄"
-      ]
-    },
-    {
-      "primary_carry": "瓦尔特",
-      "main_bond": "开拓银轨",
-      "n": 177,
-      "clear_rate": 0.2542,
-      "wilson_lb": 0.2147,
-      "avg_hp": 7.8,
-      "core_board": [
+        "千冶·刃",
         "开拓者·欢愉",
-        "瓦尔特",
-        "灵砂",
-        "三月七·巡猎",
-        "姬子·启行",
-        "星期日",
-        "花火"
+        "星神★阿哈"
       ]
     },
     {
       "primary_carry": "大黑塔",
       "main_bond": "群攻",
-      "n": 22,
-      "clear_rate": 0.3182,
-      "wilson_lb": 0.2075,
-      "avg_hp": 5.3,
+      "n": 42,
+      "clear_rate": 0.381,
+      "wilson_lb": 0.2912,
+      "avg_hp": 5.0,
       "core_board": [
         "大黑塔",
         "灵砂",
-        "赛飞儿",
-        "风堇",
         "千冶·刃",
+        "赛飞儿",
         "瓦尔特",
-        "花火"
+        "缇宝",
+        "刻律德菈"
       ]
     },
     {
-      "primary_carry": "景元",
-      "main_bond": "持续伤害",
-      "n": 8,
-      "clear_rate": 0.375,
-      "wilson_lb": 0.1955,
-      "avg_hp": 10.0,
+      "primary_carry": "飞霄",
+      "main_bond": "追击",
+      "n": 18,
+      "clear_rate": 0.3889,
+      "wilson_lb": 0.257,
+      "avg_hp": 6.6,
       "core_board": [
-        "希露瓦",
-        "昔涟",
-        "景元",
+        "灵砂",
+        "缇宝",
+        "飞霄",
+        "不死途",
+        "知更鸟",
+        "云璃",
+        "开拓者·欢愉"
+      ]
+    },
+    {
+      "primary_carry": "遐蝶",
+      "main_bond": "召唤",
+      "n": 15,
+      "clear_rate": 0.4,
+      "wilson_lb": 0.2558,
+      "avg_hp": 6.3,
+      "core_board": [
+        "知更鸟·晴歌",
+        "遐蝶",
         "长夜月",
-        "娜塔莎",
-        "开拓者·欢愉",
-        "知更鸟·晴歌"
+        "风堇",
+        "灵砂",
+        "缇宝",
+        "花火"
       ]
     }
   ],
   "combo_bias": {
-    "千冶·刃+灵砂+银狼LV.999": 22.0,
-    "真珠+知更鸟·晴歌+遐蝶": 22.0,
-    "真珠+遐蝶+长夜月": 22.0,
-    "缇宝+遐蝶+风堇": 21.17,
-    "花火+银狼LV.999+风堇": 19.91,
-    "赛飞儿+遐蝶+风堇": 19.78,
-    "爻光+银狼LV.999+风堇": 19.73,
-    "千冶·刃+符玄+银狼LV.999": 19.34,
-    "火花+银狼LV.999+风堇": 19.32,
-    "昔涟+遐蝶+风堇": 18.84,
-    "遐蝶+长夜月+风堇": 18.66,
-    "星期日+银狼LV.999+风堇": 17.96,
-    "开拓者·欢愉+真珠+遐蝶": 17.9,
-    "知更鸟·晴歌+遐蝶+风堇": 16.55,
-    "火花+真珠+银狼LV.999": 15.36,
-    "千冶·刃+银狼LV.999+风堇": 14.99,
-    "开拓者·欢愉+灵砂+银狼LV.999": 14.83,
-    "符玄+遐蝶+长夜月": 14.71,
-    "花火+遐蝶+风堇": 14.18,
-    "刻律德菈+瓦尔特+白露": 14.13,
-    "昔涟+符玄+遐蝶": 14.08,
-    "火花+符玄+银狼LV.999": 13.16,
-    "万敌+遐蝶+风堇": 13.05,
-    "灵砂+赛飞儿+遐蝶": 12.96,
-    "千冶·刃+景元+风堇": 12.95,
-    "开拓者·欢愉+景元+风堇": 12.75,
-    "灵砂+花火+银狼LV.999": 12.75,
-    "灵砂+遐蝶+长夜月": 12.74,
-    "灵砂+缇宝+遐蝶": 12.15,
-    "灵砂+知更鸟·晴歌+遐蝶": 12.09,
-    "开拓者·欢愉+那刻夏+风堇": 11.94,
-    "景元+缇宝+风堇": 11.88,
-    "昔涟+灵砂+遐蝶": 11.56,
-    "瓦尔特+翡翠+风堇": 11.51,
-    "千冶·刃+景元+符玄": 11.47,
-    "千冶·刃+符玄+缇宝": 11.39,
-    "开拓者·欢愉+银狼LV.999+风堇": 11.38,
-    "白露+缇宝+镜流": 11.31,
-    "开拓者·欢愉+瓦尔特+白露": 11.24,
-    "灵砂+爻光+银狼LV.999": 10.89
-  }
+    "星期日+灵砂+瓦尔特": 0.61,
+    "开拓者·欢愉+灵砂+瓦尔特": 0.19,
+    "刻律德菈+灵砂+瓦尔特": 0.13,
+    "刻律德菈+瓦尔特+风堇": 0.72,
+    "开拓者·欢愉+瓦尔特+风堇": 0.57,
+    "星期日+瓦尔特+风堇": 1.59,
+    "瓦尔特+赛飞儿+风堇": 0.72,
+    "千冶·刃+灵砂+瓦尔特": 0.35,
+    "刻律德菈+藿藿+那刻夏": 0.22,
+    "花火+藿藿+那刻夏": 0.31,
+    "星期日+藿藿+那刻夏": 1.8,
+    "瓦尔特+花火+风堇": 0.5,
+    "千冶·刃+瓦尔特+风堇": 0.21,
+    "灵砂+瓦尔特+缇宝": 1.14,
+    "刻律德菈+白露+那刻夏": 0.22,
+    "大黑塔+灵砂+赛飞儿": 1.26,
+    "千冶·刃+大黑塔+灵砂": 2.15,
+    "大黑塔+灵砂+花火": 0.7,
+    "星期日+白露+那刻夏": 0.57,
+    "火花+真珠+绯英": 0.88,
+    "星期日+真珠+绯英": 0.72,
+    "星期日+真珠+那刻夏": 0.36,
+    "星期日+那刻夏+风堇": 1.31,
+    "花火+那刻夏+风堇": 0.96,
+    "白露+缇宝+那刻夏": 0.68,
+    "姬子·启行+灵砂+瓦尔特": 0.25,
+    "瓦尔特+白露+花火": 0.81,
+    "刻律德菈+符玄+那刻夏": 0.94,
+    "符玄+花火+那刻夏": 0.5,
+    "刻律德菈+那刻夏+风堇": 2.02,
+    "忘归人+流萤+灵砂": 2.3,
+    "流萤+灵砂+花火": 0.86,
+    "寒鸦+白露+那刻夏": 1.22,
+    "刻律德菈+大黑塔+灵砂": 2.44,
+    "开拓者·欢愉+符玄+那刻夏": 2.75,
+    "星期日+符玄+那刻夏": 2.13,
+    "开拓者·欢愉+流萤+灵砂": 1.25,
+    "真珠+知更鸟·晴歌+绯英": 1.43,
+    "开拓者·欢愉+真珠+绯英": 1.12,
+    "姬子·启行+瓦尔特+风堇": 0.14
+  },
+  "free_exploration_candidates": [
+    {
+      "carry": "大黑塔",
+      "support": "云璃",
+      "sustain": "藿藿",
+      "combo": "大黑塔+云璃+藿藿",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "昔涟",
+      "sustain": "娜塔莎",
+      "combo": "椒丘+昔涟+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "符玄",
+      "sustain": "藿藿",
+      "combo": "阿格莱雅+符玄+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "罗刹",
+      "sustain": "白露",
+      "combo": "万敌+罗刹+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "风堇",
+      "sustain": "砂金",
+      "combo": "流萤+风堇+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "火花",
+      "sustain": "藿藿",
+      "combo": "椒丘+火花+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "千冶·刃",
+      "sustain": "砂金",
+      "combo": "三月七·巡猎+千冶·刃+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "星期日",
+      "sustain": "真珠",
+      "combo": "绯英+星期日+真珠",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "云璃",
+      "sustain": "砂金",
+      "combo": "遐蝶+云璃+砂金",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "星期日",
+      "sustain": "符玄",
+      "combo": "克拉拉+星期日+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "万敌",
+      "sustain": "砂金",
+      "combo": "刃+万敌+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "不死途",
+      "sustain": "藿藿",
+      "combo": "瓦尔特+不死途+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "星期日",
+      "sustain": "藿藿",
+      "combo": "卡芙卡+星期日+藿藿",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "大丽花",
+      "sustain": "白露",
+      "combo": "瓦尔特+大丽花+白露",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "缇宝",
+      "sustain": "风堇",
+      "combo": "银狼LV.999+缇宝+风堇",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "三月七·巡猎",
+      "sustain": "砂金",
+      "combo": "波提欧+三月七·巡猎+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "花火",
+      "sustain": "娜塔莎",
+      "combo": "桂乃芬+花火+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "云璃",
+      "sustain": "藿藿",
+      "combo": "不死途+云璃+藿藿",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "丹恒·腾荒",
+      "sustain": "灵砂",
+      "combo": "黄泉+丹恒·腾荒+灵砂",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "椒丘",
+      "sustain": "风堇",
+      "combo": "姬子·启行+椒丘+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "真珠",
+      "sustain": "符玄",
+      "combo": "砂金·戏浪+真珠+符玄",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "大丽花",
+      "sustain": "藿藿",
+      "combo": "飞霄+大丽花+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "姬子·启行",
+      "sustain": "真珠",
+      "combo": "那刻夏+姬子·启行+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "三月七·巡猎",
+      "sustain": "丹恒·腾荒",
+      "combo": "海瑟音+三月七·巡猎+丹恒·腾荒",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "忘归人",
+      "sustain": "罗刹",
+      "combo": "白厄+忘归人+罗刹",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "罗刹",
+      "sustain": "真珠",
+      "combo": "三月七·巡猎+罗刹+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "罗刹",
+      "sustain": "娜塔莎",
+      "combo": "白厄+罗刹+娜塔莎",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "刻律德菈",
+      "sustain": "娜塔莎",
+      "combo": "绯英+刻律德菈+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "雪衣",
+      "sustain": "真珠",
+      "combo": "海瑟音+雪衣+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "星神★阿哈",
+      "sustain": "风堇",
+      "combo": "万敌+星神★阿哈+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "长夜月",
+      "sustain": "藿藿",
+      "combo": "飞霄+长夜月+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "万敌",
+      "sustain": "砂金",
+      "combo": "银狼LV.999+万敌+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "卡芙卡",
+      "sustain": "灵砂",
+      "combo": "不死途+卡芙卡+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "三月七·巡猎",
+      "sustain": "罗刹",
+      "combo": "砂金·戏浪+三月七·巡猎+罗刹",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "知更鸟",
+      "sustain": "娜塔莎",
+      "combo": "绯英+知更鸟+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "万敌",
+      "sustain": "风堇",
+      "combo": "白厄+万敌+风堇",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "卡芙卡",
+      "sustain": "丹恒·腾荒",
+      "combo": "三月七·巡猎+卡芙卡+丹恒·腾荒",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "托帕&账账",
+      "sustain": "丹恒·腾荒",
+      "combo": "海瑟音+托帕&账账+丹恒·腾荒",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "丹恒·腾荒",
+      "sustain": "真珠",
+      "combo": "桂乃芬+丹恒·腾荒+真珠",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "花火",
+      "sustain": "丹恒·腾荒",
+      "combo": "桂乃芬+花火+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "椒丘",
+      "sustain": "风堇",
+      "combo": "刃+椒丘+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "椒丘",
+      "sustain": "白露",
+      "combo": "卡芙卡+椒丘+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "千冶·刃",
+      "sustain": "真珠",
+      "combo": "瓦尔特+千冶·刃+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "椒丘",
+      "sustain": "灵砂",
+      "combo": "那刻夏+椒丘+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "椒丘",
+      "sustain": "罗刹",
+      "combo": "银狼LV.999+椒丘+罗刹",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "灵砂",
+      "sustain": "白露",
+      "combo": "飞霄+灵砂+白露",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "开拓者·欢愉",
+      "sustain": "白露",
+      "combo": "绯英+开拓者·欢愉+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "三月七·巡猎",
+      "sustain": "符玄",
+      "combo": "卡芙卡+三月七·巡猎+符玄",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "娜塔莎",
+      "sustain": "灵砂",
+      "combo": "托帕&账账+娜塔莎+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "丹恒·腾荒",
+      "sustain": "砂金",
+      "combo": "姬子·启行+丹恒·腾荒+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "托帕&账账",
+      "sustain": "真珠",
+      "combo": "万敌+托帕&账账+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "寒鸦",
+      "sustain": "藿藿",
+      "combo": "流萤+寒鸦+藿藿",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "刻律德菈",
+      "sustain": "罗刹",
+      "combo": "万敌+刻律德菈+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "花火",
+      "sustain": "砂金",
+      "combo": "遐蝶+花火+砂金",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "罗刹",
+      "sustain": "丹恒·腾荒",
+      "combo": "大丽花+罗刹+丹恒·腾荒",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "椒丘",
+      "sustain": "灵砂",
+      "combo": "遐蝶+椒丘+灵砂",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "刻律德菈",
+      "sustain": "罗刹",
+      "combo": "绯英+刻律德菈+罗刹",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "花火",
+      "sustain": "白露",
+      "combo": "刃+花火+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "椒丘",
+      "sustain": "真珠",
+      "combo": "阿格莱雅+椒丘+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "黑天鹅",
+      "sustain": "砂金",
+      "combo": "流萤+黑天鹅+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "真珠",
+      "sustain": "白露",
+      "combo": "砂金·戏浪+真珠+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "爻光",
+      "sustain": "罗刹",
+      "combo": "丹恒·饮月+爻光+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "千冶·刃",
+      "sustain": "符玄",
+      "combo": "不死途+千冶·刃+符玄",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "不死途",
+      "sustain": "丹恒·腾荒",
+      "combo": "卡芙卡+不死途+丹恒·腾荒",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "昔涟",
+      "sustain": "符玄",
+      "combo": "桂乃芬+昔涟+符玄",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "不死途",
+      "sustain": "娜塔莎",
+      "combo": "克拉拉+不死途+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "桂乃芬",
+      "sustain": "风堇",
+      "combo": "刃+桂乃芬+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "知更鸟·晴歌",
+      "sustain": "灵砂",
+      "combo": "希露瓦+知更鸟·晴歌+灵砂",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "不死途",
+      "sustain": "娜塔莎",
+      "combo": "砂金·戏浪+不死途+娜塔莎",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "托帕&账账",
+      "sustain": "砂金",
+      "combo": "万敌+托帕&账账+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "藿藿",
+      "sustain": "真珠",
+      "combo": "桂乃芬+藿藿+真珠",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "爻光",
+      "sustain": "灵砂",
+      "combo": "银狼LV.999+爻光+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "三月七·巡猎",
+      "sustain": "砂金",
+      "combo": "乱破+三月七·巡猎+砂金",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "丹恒·腾荒",
+      "sustain": "罗刹",
+      "combo": "丹恒·饮月+丹恒·腾荒+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "符玄",
+      "sustain": "风堇",
+      "combo": "桂乃芬+符玄+风堇",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "希露瓦",
+      "sustain": "砂金",
+      "combo": "镜流+希露瓦+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "翡翠",
+      "sustain": "藿藿",
+      "combo": "流萤+翡翠+藿藿",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "真珠",
+      "sustain": "娜塔莎",
+      "combo": "克拉拉+真珠+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "忘归人",
+      "sustain": "灵砂",
+      "combo": "姬子·启行+忘归人+灵砂",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "三月七·巡猎",
+      "sustain": "灵砂",
+      "combo": "黄泉+三月七·巡猎+灵砂",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "椒丘",
+      "sustain": "娜塔莎",
+      "combo": "大黑塔+椒丘+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "知更鸟·晴歌",
+      "sustain": "符玄",
+      "combo": "流萤+知更鸟·晴歌+符玄",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "椒丘",
+      "sustain": "风堇",
+      "combo": "镜流+椒丘+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "刻律德菈",
+      "sustain": "罗刹",
+      "combo": "银狼LV.999+刻律德菈+罗刹",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "桂乃芬",
+      "sustain": "娜塔莎",
+      "combo": "那刻夏+桂乃芬+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "托帕&账账",
+      "sustain": "符玄",
+      "combo": "镜流+托帕&账账+符玄",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "灵砂",
+      "sustain": "真珠",
+      "combo": "托帕&账账+灵砂+真珠",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "大丽花",
+      "sustain": "娜塔莎",
+      "combo": "刃+大丽花+娜塔莎",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "希露瓦",
+      "sustain": "娜塔莎",
+      "combo": "砂金·戏浪+希露瓦+娜塔莎",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "灵砂",
+      "sustain": "风堇",
+      "combo": "绯英+灵砂+风堇",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "寒鸦",
+      "sustain": "罗刹",
+      "combo": "丹恒·饮月+寒鸦+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "丹恒·腾荒",
+      "sustain": "风堇",
+      "combo": "那刻夏+丹恒·腾荒+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "真珠",
+      "sustain": "灵砂",
+      "combo": "砂金·戏浪+真珠+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "希露瓦",
+      "sustain": "丹恒·腾荒",
+      "combo": "桂乃芬+希露瓦+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "长夜月",
+      "sustain": "符玄",
+      "combo": "银狼LV.999+长夜月+符玄",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "缇宝",
+      "sustain": "藿藿",
+      "combo": "白厄+缇宝+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "丹恒·腾荒",
+      "sustain": "罗刹",
+      "combo": "大黑塔+丹恒·腾荒+罗刹",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "昔涟",
+      "sustain": "罗刹",
+      "combo": "白厄+昔涟+罗刹",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "开拓者·欢愉",
+      "sustain": "砂金",
+      "combo": "不死途+开拓者·欢愉+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "花火",
+      "sustain": "真珠",
+      "combo": "流萤+花火+真珠",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "昔涟",
+      "sustain": "符玄",
+      "combo": "大黑塔+昔涟+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "知更鸟·晴歌",
+      "sustain": "罗刹",
+      "combo": "大丽花+知更鸟·晴歌+罗刹",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "娜塔莎",
+      "sustain": "丹恒·腾荒",
+      "combo": "波提欧+娜塔莎+丹恒·腾荒",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "爻光",
+      "sustain": "砂金",
+      "combo": "波提欧+爻光+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "不死途",
+      "sustain": "灵砂",
+      "combo": "托帕&账账+不死途+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "万敌",
+      "sustain": "砂金",
+      "combo": "海瑟音+万敌+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "卡芙卡",
+      "sustain": "风堇",
+      "combo": "银狼LV.999+卡芙卡+风堇",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "托帕&账账",
+      "sustain": "灵砂",
+      "combo": "卡芙卡+托帕&账账+灵砂",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "刻律德菈",
+      "sustain": "丹恒·腾荒",
+      "combo": "桂乃芬+刻律德菈+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "灵砂",
+      "sustain": "真珠",
+      "combo": "那刻夏+灵砂+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "缇宝",
+      "sustain": "灵砂",
+      "combo": "托帕&账账+缇宝+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "赛飞儿",
+      "sustain": "藿藿",
+      "combo": "波提欧+赛飞儿+藿藿",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "灵砂",
+      "sustain": "丹恒·腾荒",
+      "combo": "飞霄+灵砂+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "赛飞儿",
+      "sustain": "藿藿",
+      "combo": "镜流+赛飞儿+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "花火",
+      "sustain": "藿藿",
+      "combo": "大丽花+花火+藿藿",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "火花",
+      "sustain": "砂金",
+      "combo": "万敌+火花+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "海瑟音",
+      "sustain": "藿藿",
+      "combo": "白厄+海瑟音+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "昔涟",
+      "sustain": "真珠",
+      "combo": "绯英+昔涟+真珠",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "姬子·启行",
+      "sustain": "白露",
+      "combo": "希露瓦+姬子·启行+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "真珠",
+      "sustain": "藿藿",
+      "combo": "瓦尔特+真珠+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "丹恒·腾荒",
+      "sustain": "白露",
+      "combo": "那刻夏+丹恒·腾荒+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "赛飞儿",
+      "sustain": "白露",
+      "combo": "托帕&账账+赛飞儿+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "娜塔莎",
+      "sustain": "罗刹",
+      "combo": "大丽花+娜塔莎+罗刹",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "海瑟音",
+      "sustain": "丹恒·腾荒",
+      "combo": "阿格莱雅+海瑟音+丹恒·腾荒",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "符玄",
+      "sustain": "真珠",
+      "combo": "砂金·戏浪+符玄+真珠",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "卡芙卡",
+      "sustain": "符玄",
+      "combo": "白厄+卡芙卡+符玄",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "昔涟",
+      "sustain": "砂金",
+      "combo": "托帕&账账+昔涟+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "星神★阿哈",
+      "sustain": "符玄",
+      "combo": "克拉拉+星神★阿哈+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "黑天鹅",
+      "sustain": "砂金",
+      "combo": "桂乃芬+黑天鹅+砂金",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "知更鸟·晴歌",
+      "sustain": "砂金",
+      "combo": "绯英+知更鸟·晴歌+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "姬子·启行",
+      "sustain": "丹恒·腾荒",
+      "combo": "椒丘+姬子·启行+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "赛飞儿",
+      "sustain": "藿藿",
+      "combo": "大丽花+赛飞儿+藿藿",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "星期日",
+      "sustain": "灵砂",
+      "combo": "那刻夏+星期日+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "火花",
+      "sustain": "符玄",
+      "combo": "卡芙卡+火花+符玄",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "灵砂",
+      "sustain": "罗刹",
+      "combo": "阿格莱雅+灵砂+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "翡翠",
+      "sustain": "娜塔莎",
+      "combo": "大丽花+翡翠+娜塔莎",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "寒鸦",
+      "sustain": "娜塔莎",
+      "combo": "银狼LV.999+寒鸦+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "藿藿",
+      "sustain": "白露",
+      "combo": "乱破+藿藿+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "罗刹",
+      "sustain": "白露",
+      "combo": "卡芙卡+罗刹+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "娜塔莎",
+      "sustain": "藿藿",
+      "combo": "阿格莱雅+娜塔莎+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "桂乃芬",
+      "sustain": "罗刹",
+      "combo": "海瑟音+桂乃芬+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "希露瓦",
+      "sustain": "风堇",
+      "combo": "托帕&账账+希露瓦+风堇",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "寒鸦",
+      "sustain": "风堇",
+      "combo": "绯英+寒鸦+风堇",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "昔涟",
+      "sustain": "丹恒·腾荒",
+      "combo": "托帕&账账+昔涟+丹恒·腾荒",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "万敌",
+      "sustain": "藿藿",
+      "combo": "克拉拉+万敌+藿藿",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "丹恒·腾荒",
+      "sustain": "符玄",
+      "combo": "托帕&账账+丹恒·腾荒+符玄",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "托帕&账账",
+      "sustain": "风堇",
+      "combo": "飞霄+托帕&账账+风堇",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "卡芙卡",
+      "sustain": "砂金",
+      "combo": "瓦尔特+卡芙卡+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "椒丘",
+      "sustain": "真珠",
+      "combo": "银狼LV.999+椒丘+真珠",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "罗刹",
+      "sustain": "灵砂",
+      "combo": "丹恒·饮月+罗刹+灵砂",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "托帕&账账",
+      "sustain": "娜塔莎",
+      "combo": "阿格莱雅+托帕&账账+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "开拓者·欢愉",
+      "sustain": "真珠",
+      "combo": "刃+开拓者·欢愉+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "三月七·巡猎",
+      "sustain": "白露",
+      "combo": "景元+三月七·巡猎+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "黑天鹅",
+      "sustain": "风堇",
+      "combo": "大丽花+黑天鹅+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "赛飞儿",
+      "sustain": "罗刹",
+      "combo": "镜流+赛飞儿+罗刹",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "火花",
+      "sustain": "白露",
+      "combo": "托帕&账账+火花+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "海瑟音",
+      "sustain": "娜塔莎",
+      "combo": "白厄+海瑟音+娜塔莎",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "赛飞儿",
+      "sustain": "娜塔莎",
+      "combo": "波提欧+赛飞儿+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "三月七·巡猎",
+      "sustain": "砂金",
+      "combo": "那刻夏+三月七·巡猎+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "知更鸟·晴歌",
+      "sustain": "真珠",
+      "combo": "克拉拉+知更鸟·晴歌+真珠",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "希露瓦",
+      "sustain": "灵砂",
+      "combo": "万敌+希露瓦+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "火花",
+      "sustain": "真珠",
+      "combo": "瓦尔特+火花+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "长夜月",
+      "sustain": "风堇",
+      "combo": "桂乃芬+长夜月+风堇",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "三月七·巡猎",
+      "sustain": "娜塔莎",
+      "combo": "卡芙卡+三月七·巡猎+娜塔莎",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "雪衣",
+      "sustain": "风堇",
+      "combo": "海瑟音+雪衣+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "丹恒·腾荒",
+      "sustain": "真珠",
+      "combo": "万敌+丹恒·腾荒+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "桂乃芬",
+      "sustain": "真珠",
+      "combo": "乱破+桂乃芬+真珠",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "火花",
+      "sustain": "白露",
+      "combo": "景元+火花+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "翡翠",
+      "sustain": "丹恒·腾荒",
+      "combo": "希露瓦+翡翠+丹恒·腾荒",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "姬子·启行",
+      "sustain": "罗刹",
+      "combo": "大丽花+姬子·启行+罗刹",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "不死途",
+      "sustain": "白露",
+      "combo": "景元+不死途+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "卡芙卡",
+      "sustain": "藿藿",
+      "combo": "大丽花+卡芙卡+藿藿",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "星神★阿哈",
+      "sustain": "白露",
+      "combo": "姬子·启行+星神★阿哈+白露",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "桂乃芬",
+      "sustain": "砂金",
+      "combo": "托帕&账账+桂乃芬+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "姬子·启行",
+      "sustain": "藿藿",
+      "combo": "大黑塔+姬子·启行+藿藿",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "桂乃芬",
+      "sustain": "灵砂",
+      "combo": "白厄+桂乃芬+灵砂",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "寒鸦",
+      "sustain": "罗刹",
+      "combo": "托帕&账账+寒鸦+罗刹",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "帕姆王",
+      "sustain": "砂金",
+      "combo": "不死途+帕姆王+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "大丽花",
+      "sustain": "灵砂",
+      "combo": "景元+大丽花+灵砂",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "帕姆王",
+      "sustain": "罗刹",
+      "combo": "阿格莱雅+帕姆王+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "开拓者·欢愉",
+      "sustain": "丹恒·腾荒",
+      "combo": "卡芙卡+开拓者·欢愉+丹恒·腾荒",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "爻光",
+      "sustain": "砂金",
+      "combo": "飞霄+爻光+砂金",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "翡翠",
+      "sustain": "罗刹",
+      "combo": "波提欧+翡翠+罗刹",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "赛飞儿",
+      "sustain": "砂金",
+      "combo": "那刻夏+赛飞儿+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "黑天鹅",
+      "sustain": "丹恒·腾荒",
+      "combo": "大黑塔+黑天鹅+丹恒·腾荒",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "开拓者·欢愉",
+      "sustain": "真珠",
+      "combo": "景元+开拓者·欢愉+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "开拓者·欢愉",
+      "sustain": "灵砂",
+      "combo": "不死途+开拓者·欢愉+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "雪衣",
+      "sustain": "藿藿",
+      "combo": "砂金·戏浪+雪衣+藿藿",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "翡翠",
+      "sustain": "风堇",
+      "combo": "镜流+翡翠+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "椒丘",
+      "sustain": "娜塔莎",
+      "combo": "丹恒·饮月+椒丘+娜塔莎",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "长夜月",
+      "sustain": "真珠",
+      "combo": "椒丘+长夜月+真珠",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "花火",
+      "sustain": "砂金",
+      "combo": "瓦尔特+花火+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "娜塔莎",
+      "sustain": "砂金",
+      "combo": "姬子·启行+娜塔莎+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "火花",
+      "sustain": "白露",
+      "combo": "不死途+火花+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "椒丘",
+      "sustain": "娜塔莎",
+      "combo": "景元+椒丘+娜塔莎",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "姬子·启行",
+      "sustain": "白露",
+      "combo": "阿格莱雅+姬子·启行+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "云璃",
+      "sustain": "风堇",
+      "combo": "那刻夏+云璃+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "卡芙卡",
+      "sustain": "符玄",
+      "combo": "波提欧+卡芙卡+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "海瑟音",
+      "sustain": "真珠",
+      "combo": "刃+海瑟音+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "千冶·刃",
+      "sustain": "娜塔莎",
+      "combo": "丹恒·饮月+千冶·刃+娜塔莎",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "开拓者·欢愉",
+      "sustain": "罗刹",
+      "combo": "镜流+开拓者·欢愉+罗刹",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "灵砂",
+      "sustain": "砂金",
+      "combo": "银狼LV.999+灵砂+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "椒丘",
+      "sustain": "灵砂",
+      "combo": "乱破+椒丘+灵砂",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "花火",
+      "sustain": "真珠",
+      "combo": "卡芙卡+花火+真珠",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "卡芙卡",
+      "sustain": "白露",
+      "combo": "希露瓦+卡芙卡+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "不死途",
+      "sustain": "风堇",
+      "combo": "丹恒·饮月+不死途+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "卡芙卡",
+      "sustain": "白露",
+      "combo": "椒丘+卡芙卡+白露",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "刻律德菈",
+      "sustain": "灵砂",
+      "combo": "绯英+刻律德菈+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "星神★阿哈",
+      "sustain": "罗刹",
+      "combo": "瓦尔特+星神★阿哈+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "三月七·巡猎",
+      "sustain": "罗刹",
+      "combo": "阿格莱雅+三月七·巡猎+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "娜塔莎",
+      "sustain": "符玄",
+      "combo": "飞霄+娜塔莎+符玄",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "花火",
+      "sustain": "砂金",
+      "combo": "波提欧+花火+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "昔涟",
+      "sustain": "丹恒·腾荒",
+      "combo": "刃+昔涟+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "海瑟音",
+      "sustain": "白露",
+      "combo": "景元+海瑟音+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "丹恒·腾荒",
+      "sustain": "罗刹",
+      "combo": "飞霄+丹恒·腾荒+罗刹",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "雪衣",
+      "sustain": "风堇",
+      "combo": "丹恒·饮月+雪衣+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "知更鸟",
+      "sustain": "丹恒·腾荒",
+      "combo": "椒丘+知更鸟+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "星神★阿哈",
+      "sustain": "娜塔莎",
+      "combo": "桂乃芬+星神★阿哈+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "罗刹",
+      "sustain": "白露",
+      "combo": "托帕&账账+罗刹+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "罗刹",
+      "sustain": "丹恒·腾荒",
+      "combo": "托帕&账账+罗刹+丹恒·腾荒",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "缇宝",
+      "sustain": "灵砂",
+      "combo": "不死途+缇宝+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "大丽花",
+      "sustain": "罗刹",
+      "combo": "托帕&账账+大丽花+罗刹",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "托帕&账账",
+      "sustain": "白露",
+      "combo": "白厄+托帕&账账+白露",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "寒鸦",
+      "sustain": "藿藿",
+      "combo": "遐蝶+寒鸦+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "翡翠",
+      "sustain": "风堇",
+      "combo": "希露瓦+翡翠+风堇",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "云璃",
+      "sustain": "藿藿",
+      "combo": "遐蝶+云璃+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "海瑟音",
+      "sustain": "符玄",
+      "combo": "不死途+海瑟音+符玄",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "娜塔莎",
+      "sustain": "白露",
+      "combo": "希露瓦+娜塔莎+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "托帕&账账",
+      "sustain": "白露",
+      "combo": "波提欧+托帕&账账+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "雪衣",
+      "sustain": "真珠",
+      "combo": "三月七·巡猎+雪衣+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "帕姆王",
+      "sustain": "真珠",
+      "combo": "桂乃芬+帕姆王+真珠",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "缇宝",
+      "sustain": "娜塔莎",
+      "combo": "波提欧+缇宝+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "海瑟音",
+      "sustain": "灵砂",
+      "combo": "大丽花+海瑟音+灵砂",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "藿藿",
+      "sustain": "罗刹",
+      "combo": "景元+藿藿+罗刹",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "桂乃芬",
+      "sustain": "丹恒·腾荒",
+      "combo": "刃+桂乃芬+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "风堇",
+      "sustain": "符玄",
+      "combo": "镜流+风堇+符玄",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "桂乃芬",
+      "sustain": "罗刹",
+      "combo": "砂金·戏浪+桂乃芬+罗刹",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "帕姆王",
+      "sustain": "丹恒·腾荒",
+      "combo": "黄泉+帕姆王+丹恒·腾荒",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "姬子·启行",
+      "sustain": "白露",
+      "combo": "那刻夏+姬子·启行+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "花火",
+      "sustain": "符玄",
+      "combo": "瓦尔特+花火+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "知更鸟",
+      "sustain": "风堇",
+      "combo": "椒丘+知更鸟+风堇",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "雪衣",
+      "sustain": "藿藿",
+      "combo": "托帕&账账+雪衣+藿藿",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "缇宝",
+      "sustain": "丹恒·腾荒",
+      "combo": "希露瓦+缇宝+丹恒·腾荒",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "开拓者·欢愉",
+      "sustain": "风堇",
+      "combo": "大丽花+开拓者·欢愉+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "黑天鹅",
+      "sustain": "藿藿",
+      "combo": "阿格莱雅+黑天鹅+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "风堇",
+      "sustain": "藿藿",
+      "combo": "流萤+风堇+藿藿",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "罗刹",
+      "sustain": "风堇",
+      "combo": "大丽花+罗刹+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "娜塔莎",
+      "sustain": "白露",
+      "combo": "流萤+娜塔莎+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "姬子·启行",
+      "sustain": "灵砂",
+      "combo": "阿格莱雅+姬子·启行+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "开拓者·欢愉",
+      "sustain": "砂金",
+      "combo": "瓦尔特+开拓者·欢愉+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "雪衣",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+雪衣+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "不死途",
+      "sustain": "灵砂",
+      "combo": "万敌+不死途+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "藿藿",
+      "sustain": "风堇",
+      "combo": "镜流+藿藿+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "娜塔莎",
+      "sustain": "丹恒·腾荒",
+      "combo": "飞霄+娜塔莎+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "知更鸟",
+      "sustain": "娜塔莎",
+      "combo": "姬子·启行+知更鸟+娜塔莎",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "知更鸟",
+      "sustain": "砂金",
+      "combo": "飞霄+知更鸟+砂金",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "千冶·刃",
+      "sustain": "罗刹",
+      "combo": "阿格莱雅+千冶·刃+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "知更鸟·晴歌",
+      "sustain": "丹恒·腾荒",
+      "combo": "波提欧+知更鸟·晴歌+丹恒·腾荒",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "娜塔莎",
+      "sustain": "白露",
+      "combo": "大丽花+娜塔莎+白露",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "丹恒·腾荒",
+      "sustain": "符玄",
+      "combo": "波提欧+丹恒·腾荒+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "风堇",
+      "sustain": "真珠",
+      "combo": "桂乃芬+风堇+真珠",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "万敌",
+      "sustain": "风堇",
+      "combo": "白厄+万敌+风堇",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "不死途",
+      "sustain": "砂金",
+      "combo": "乱破+不死途+砂金",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "千冶·刃",
+      "sustain": "白露",
+      "combo": "那刻夏+千冶·刃+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "符玄",
+      "sustain": "白露",
+      "combo": "阿格莱雅+符玄+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "昔涟",
+      "sustain": "符玄",
+      "combo": "姬子·启行+昔涟+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "希露瓦",
+      "sustain": "罗刹",
+      "combo": "丹恒·饮月+希露瓦+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "椒丘",
+      "sustain": "风堇",
+      "combo": "海瑟音+椒丘+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "大丽花",
+      "sustain": "罗刹",
+      "combo": "姬子·启行+大丽花+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "长夜月",
+      "sustain": "罗刹",
+      "combo": "桂乃芬+长夜月+罗刹",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "不死途",
+      "sustain": "罗刹",
+      "combo": "阿格莱雅+不死途+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "星期日",
+      "sustain": "藿藿",
+      "combo": "希露瓦+星期日+藿藿",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "昔涟",
+      "sustain": "符玄",
+      "combo": "希露瓦+昔涟+符玄",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "藿藿",
+      "sustain": "罗刹",
+      "combo": "刃+藿藿+罗刹",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "卡芙卡",
+      "sustain": "灵砂",
+      "combo": "波提欧+卡芙卡+灵砂",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "昔涟",
+      "sustain": "藿藿",
+      "combo": "姬子·启行+昔涟+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "花火",
+      "sustain": "砂金",
+      "combo": "希露瓦+花火+砂金",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "三月七·巡猎",
+      "sustain": "砂金",
+      "combo": "银狼LV.999+三月七·巡猎+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "桂乃芬",
+      "sustain": "砂金",
+      "combo": "托帕&账账+桂乃芬+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "椒丘",
+      "sustain": "砂金",
+      "combo": "砂金·戏浪+椒丘+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "灵砂",
+      "sustain": "符玄",
+      "combo": "桂乃芬+灵砂+符玄",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "希露瓦",
+      "sustain": "丹恒·腾荒",
+      "combo": "卡芙卡+希露瓦+丹恒·腾荒",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "罗刹",
+      "sustain": "砂金",
+      "combo": "不死途+罗刹+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "希露瓦",
+      "sustain": "丹恒·腾荒",
+      "combo": "白厄+希露瓦+丹恒·腾荒",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "大丽花",
+      "sustain": "白露",
+      "combo": "镜流+大丽花+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "忘归人",
+      "sustain": "丹恒·腾荒",
+      "combo": "遐蝶+忘归人+丹恒·腾荒",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "桂乃芬",
+      "sustain": "符玄",
+      "combo": "三月七·巡猎+桂乃芬+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "开拓者·欢愉",
+      "sustain": "丹恒·腾荒",
+      "combo": "希露瓦+开拓者·欢愉+丹恒·腾荒",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "刻律德菈",
+      "sustain": "白露",
+      "combo": "刃+刻律德菈+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "知更鸟·晴歌",
+      "sustain": "罗刹",
+      "combo": "卡芙卡+知更鸟·晴歌+罗刹",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "丹恒·腾荒",
+      "sustain": "真珠",
+      "combo": "三月七·巡猎+丹恒·腾荒+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "桂乃芬",
+      "sustain": "符玄",
+      "combo": "海瑟音+桂乃芬+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "风堇",
+      "sustain": "砂金",
+      "combo": "乱破+风堇+砂金",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "卡芙卡",
+      "sustain": "真珠",
+      "combo": "椒丘+卡芙卡+真珠",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "符玄",
+      "sustain": "真珠",
+      "combo": "波提欧+符玄+真珠",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "缇宝",
+      "sustain": "娜塔莎",
+      "combo": "桂乃芬+缇宝+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "赛飞儿",
+      "sustain": "风堇",
+      "combo": "万敌+赛飞儿+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "黑天鹅",
+      "sustain": "藿藿",
+      "combo": "丹恒·饮月+黑天鹅+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "知更鸟",
+      "sustain": "真珠",
+      "combo": "绯英+知更鸟+真珠",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "爻光",
+      "sustain": "娜塔莎",
+      "combo": "乱破+爻光+娜塔莎",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "椒丘",
+      "sustain": "罗刹",
+      "combo": "大黑塔+椒丘+罗刹",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "帕姆王",
+      "sustain": "白露",
+      "combo": "不死途+帕姆王+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "刻律德菈",
+      "sustain": "藿藿",
+      "combo": "托帕&账账+刻律德菈+藿藿",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "火花",
+      "sustain": "灵砂",
+      "combo": "砂金·戏浪+火花+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "开拓者·欢愉",
+      "sustain": "罗刹",
+      "combo": "那刻夏+开拓者·欢愉+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "星神★阿哈",
+      "sustain": "符玄",
+      "combo": "不死途+星神★阿哈+符玄",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "真珠",
+      "sustain": "符玄",
+      "combo": "三月七·巡猎+真珠+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "罗刹",
+      "sustain": "灵砂",
+      "combo": "海瑟音+罗刹+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "卡芙卡",
+      "sustain": "白露",
+      "combo": "砂金·戏浪+卡芙卡+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "爻光",
+      "sustain": "罗刹",
+      "combo": "遐蝶+爻光+罗刹",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "符玄",
+      "sustain": "砂金",
+      "combo": "克拉拉+符玄+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "长夜月",
+      "sustain": "真珠",
+      "combo": "黄泉+长夜月+真珠",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "知更鸟",
+      "sustain": "丹恒·腾荒",
+      "combo": "那刻夏+知更鸟+丹恒·腾荒",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "长夜月",
+      "sustain": "丹恒·腾荒",
+      "combo": "不死途+长夜月+丹恒·腾荒",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "真珠",
+      "sustain": "砂金",
+      "combo": "大黑塔+真珠+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "爻光",
+      "sustain": "风堇",
+      "combo": "波提欧+爻光+风堇",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "星期日",
+      "sustain": "真珠",
+      "combo": "卡芙卡+星期日+真珠",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "昔涟",
+      "sustain": "罗刹",
+      "combo": "丹恒·饮月+昔涟+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "大丽花",
+      "sustain": "娜塔莎",
+      "combo": "姬子·启行+大丽花+娜塔莎",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "帕姆王",
+      "sustain": "白露",
+      "combo": "流萤+帕姆王+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "娜塔莎",
+      "sustain": "灵砂",
+      "combo": "流萤+娜塔莎+灵砂",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "花火",
+      "sustain": "风堇",
+      "combo": "姬子·启行+花火+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "花火",
+      "sustain": "丹恒·腾荒",
+      "combo": "飞霄+花火+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "知更鸟",
+      "sustain": "符玄",
+      "combo": "克拉拉+知更鸟+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "千冶·刃",
+      "sustain": "符玄",
+      "combo": "乱破+千冶·刃+符玄",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "托帕&账账",
+      "sustain": "罗刹",
+      "combo": "遐蝶+托帕&账账+罗刹",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "丹恒·腾荒",
+      "sustain": "砂金",
+      "combo": "卡芙卡+丹恒·腾荒+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "长夜月",
+      "sustain": "风堇",
+      "combo": "黄泉+长夜月+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "三月七·巡猎",
+      "sustain": "灵砂",
+      "combo": "景元+三月七·巡猎+灵砂",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "姬子·启行",
+      "sustain": "娜塔莎",
+      "combo": "景元+姬子·启行+娜塔莎",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "符玄",
+      "sustain": "藿藿",
+      "combo": "桂乃芬+符玄+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "爻光",
+      "sustain": "娜塔莎",
+      "combo": "阿格莱雅+爻光+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "桂乃芬",
+      "sustain": "符玄",
+      "combo": "克拉拉+桂乃芬+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "万敌",
+      "sustain": "符玄",
+      "combo": "姬子·启行+万敌+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "缇宝",
+      "sustain": "真珠",
+      "combo": "克拉拉+缇宝+真珠",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "真珠",
+      "sustain": "白露",
+      "combo": "不死途+真珠+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "开拓者·欢愉",
+      "sustain": "风堇",
+      "combo": "白厄+开拓者·欢愉+风堇",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "刻律德菈",
+      "sustain": "藿藿",
+      "combo": "砂金·戏浪+刻律德菈+藿藿",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "黑天鹅",
+      "sustain": "砂金",
+      "combo": "不死途+黑天鹅+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "黑天鹅",
+      "sustain": "符玄",
+      "combo": "三月七·巡猎+黑天鹅+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "娜塔莎",
+      "sustain": "风堇",
+      "combo": "瓦尔特+娜塔莎+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "丹恒·腾荒",
+      "sustain": "白露",
+      "combo": "镜流+丹恒·腾荒+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "大丽花",
+      "sustain": "娜塔莎",
+      "combo": "姬子·启行+大丽花+娜塔莎",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "开拓者·欢愉",
+      "sustain": "灵砂",
+      "combo": "波提欧+开拓者·欢愉+灵砂",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "藿藿",
+      "sustain": "罗刹",
+      "combo": "椒丘+藿藿+罗刹",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "桂乃芬",
+      "sustain": "白露",
+      "combo": "黄泉+桂乃芬+白露",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "灵砂",
+      "sustain": "丹恒·腾荒",
+      "combo": "万敌+灵砂+丹恒·腾荒",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "罗刹",
+      "sustain": "藿藿",
+      "combo": "希露瓦+罗刹+藿藿",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "赛飞儿",
+      "sustain": "符玄",
+      "combo": "刃+赛飞儿+符玄",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "火花",
+      "sustain": "灵砂",
+      "combo": "黄泉+火花+灵砂",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "大丽花",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+大丽花+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "风堇",
+      "sustain": "灵砂",
+      "combo": "三月七·巡猎+风堇+灵砂",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "赛飞儿",
+      "sustain": "丹恒·腾荒",
+      "combo": "波提欧+赛飞儿+丹恒·腾荒",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "真珠",
+      "sustain": "娜塔莎",
+      "combo": "流萤+真珠+娜塔莎",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "火花",
+      "sustain": "白露",
+      "combo": "乱破+火花+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "长夜月",
+      "sustain": "丹恒·腾荒",
+      "combo": "克拉拉+长夜月+丹恒·腾荒",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "云璃",
+      "sustain": "罗刹",
+      "combo": "流萤+云璃+罗刹",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "翡翠",
+      "sustain": "白露",
+      "combo": "流萤+翡翠+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "知更鸟",
+      "sustain": "娜塔莎",
+      "combo": "托帕&账账+知更鸟+娜塔莎",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "知更鸟",
+      "sustain": "砂金",
+      "combo": "姬子·启行+知更鸟+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "娜塔莎",
+      "sustain": "砂金",
+      "combo": "椒丘+娜塔莎+砂金",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "千冶·刃",
+      "sustain": "丹恒·腾荒",
+      "combo": "黄泉+千冶·刃+丹恒·腾荒",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "希露瓦",
+      "sustain": "丹恒·腾荒",
+      "combo": "绯英+希露瓦+丹恒·腾荒",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "刻律德菈",
+      "sustain": "娜塔莎",
+      "combo": "卡芙卡+刻律德菈+娜塔莎",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "帕姆王",
+      "sustain": "真珠",
+      "combo": "砂金·戏浪+帕姆王+真珠",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "知更鸟·晴歌",
+      "sustain": "风堇",
+      "combo": "流萤+知更鸟·晴歌+风堇",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "真珠",
+      "sustain": "丹恒·腾荒",
+      "combo": "遐蝶+真珠+丹恒·腾荒",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "刻律德菈",
+      "sustain": "灵砂",
+      "combo": "那刻夏+刻律德菈+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "赛飞儿",
+      "sustain": "砂金",
+      "combo": "黄泉+赛飞儿+砂金",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "花火",
+      "sustain": "真珠",
+      "combo": "希露瓦+花火+真珠",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "刻律德菈",
+      "sustain": "娜塔莎",
+      "combo": "飞霄+刻律德菈+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "寒鸦",
+      "sustain": "罗刹",
+      "combo": "黄泉+寒鸦+罗刹",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "藿藿",
+      "sustain": "罗刹",
+      "combo": "砂金·戏浪+藿藿+罗刹",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "黑天鹅",
+      "sustain": "藿藿",
+      "combo": "景元+黑天鹅+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "托帕&账账",
+      "sustain": "灵砂",
+      "combo": "景元+托帕&账账+灵砂",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "千冶·刃",
+      "sustain": "砂金",
+      "combo": "砂金·戏浪+千冶·刃+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "托帕&账账",
+      "sustain": "丹恒·腾荒",
+      "combo": "砂金·戏浪+托帕&账账+丹恒·腾荒",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "云璃",
+      "sustain": "符玄",
+      "combo": "丹恒·饮月+云璃+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "忘归人",
+      "sustain": "娜塔莎",
+      "combo": "乱破+忘归人+娜塔莎",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "灵砂",
+      "sustain": "罗刹",
+      "combo": "卡芙卡+灵砂+罗刹",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "长夜月",
+      "sustain": "符玄",
+      "combo": "克拉拉+长夜月+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "翡翠",
+      "sustain": "罗刹",
+      "combo": "海瑟音+翡翠+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "寒鸦",
+      "sustain": "风堇",
+      "combo": "流萤+寒鸦+风堇",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "娜塔莎",
+      "sustain": "灵砂",
+      "combo": "白厄+娜塔莎+灵砂",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "云璃",
+      "sustain": "真珠",
+      "combo": "卡芙卡+云璃+真珠",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "火花",
+      "sustain": "符玄",
+      "combo": "大黑塔+火花+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "符玄",
+      "sustain": "罗刹",
+      "combo": "姬子·启行+符玄+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "姬子·启行",
+      "sustain": "符玄",
+      "combo": "遐蝶+姬子·启行+符玄",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "椒丘",
+      "sustain": "真珠",
+      "combo": "刃+椒丘+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "不死途",
+      "sustain": "丹恒·腾荒",
+      "combo": "镜流+不死途+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "风堇",
+      "sustain": "丹恒·腾荒",
+      "combo": "遐蝶+风堇+丹恒·腾荒",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "千冶·刃",
+      "sustain": "丹恒·腾荒",
+      "combo": "刃+千冶·刃+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "千冶·刃",
+      "sustain": "娜塔莎",
+      "combo": "大黑塔+千冶·刃+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "寒鸦",
+      "sustain": "真珠",
+      "combo": "黄泉+寒鸦+真珠",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "星神★阿哈",
+      "sustain": "罗刹",
+      "combo": "砂金·戏浪+星神★阿哈+罗刹",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "托帕&账账",
+      "sustain": "风堇",
+      "combo": "大丽花+托帕&账账+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "云璃",
+      "sustain": "罗刹",
+      "combo": "阿格莱雅+云璃+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "椒丘",
+      "sustain": "藿藿",
+      "combo": "瓦尔特+椒丘+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "风堇",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+风堇+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "风堇",
+      "sustain": "砂金",
+      "combo": "阿格莱雅+风堇+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "罗刹",
+      "sustain": "真珠",
+      "combo": "三月七·巡猎+罗刹+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "缇宝",
+      "sustain": "符玄",
+      "combo": "那刻夏+缇宝+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "藿藿",
+      "sustain": "灵砂",
+      "combo": "黄泉+藿藿+灵砂",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "寒鸦",
+      "sustain": "罗刹",
+      "combo": "绯英+寒鸦+罗刹",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "万敌",
+      "sustain": "风堇",
+      "combo": "刃+万敌+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "火花",
+      "sustain": "罗刹",
+      "combo": "银狼LV.999+火花+罗刹",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "丹恒·腾荒",
+      "sustain": "风堇",
+      "combo": "绯英+丹恒·腾荒+风堇",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "知更鸟",
+      "sustain": "砂金",
+      "combo": "卡芙卡+知更鸟+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "赛飞儿",
+      "sustain": "真珠",
+      "combo": "银狼LV.999+赛飞儿+真珠",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "长夜月",
+      "sustain": "砂金",
+      "combo": "托帕&账账+长夜月+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "灵砂",
+      "sustain": "真珠",
+      "combo": "托帕&账账+灵砂+真珠",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "万敌",
+      "sustain": "丹恒·腾荒",
+      "combo": "卡芙卡+万敌+丹恒·腾荒",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "桂乃芬",
+      "sustain": "白露",
+      "combo": "流萤+桂乃芬+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "娜塔莎",
+      "sustain": "风堇",
+      "combo": "那刻夏+娜塔莎+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "昔涟",
+      "sustain": "砂金",
+      "combo": "万敌+昔涟+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "黑天鹅",
+      "sustain": "白露",
+      "combo": "阿格莱雅+黑天鹅+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "寒鸦",
+      "sustain": "符玄",
+      "combo": "刃+寒鸦+符玄",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "黑天鹅",
+      "sustain": "真珠",
+      "combo": "白厄+黑天鹅+真珠",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "椒丘",
+      "sustain": "砂金",
+      "combo": "波提欧+椒丘+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "帕姆王",
+      "sustain": "娜塔莎",
+      "combo": "克拉拉+帕姆王+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "丹恒·腾荒",
+      "sustain": "白露",
+      "combo": "桂乃芬+丹恒·腾荒+白露",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "千冶·刃",
+      "sustain": "白露",
+      "combo": "乱破+千冶·刃+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "不死途",
+      "sustain": "娜塔莎",
+      "combo": "那刻夏+不死途+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "云璃",
+      "sustain": "风堇",
+      "combo": "阿格莱雅+云璃+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "灵砂",
+      "sustain": "丹恒·腾荒",
+      "combo": "流萤+灵砂+丹恒·腾荒",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "不死途",
+      "sustain": "藿藿",
+      "combo": "椒丘+不死途+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "忘归人",
+      "sustain": "罗刹",
+      "combo": "流萤+忘归人+罗刹",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "知更鸟",
+      "sustain": "砂金",
+      "combo": "砂金·戏浪+知更鸟+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "翡翠",
+      "sustain": "丹恒·腾荒",
+      "combo": "姬子·启行+翡翠+丹恒·腾荒",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "花火",
+      "sustain": "灵砂",
+      "combo": "阿格莱雅+花火+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "寒鸦",
+      "sustain": "真珠",
+      "combo": "海瑟音+寒鸦+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "大丽花",
+      "sustain": "白露",
+      "combo": "遐蝶+大丽花+白露",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "寒鸦",
+      "sustain": "符玄",
+      "combo": "托帕&账账+寒鸦+符玄",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "寒鸦",
+      "sustain": "罗刹",
+      "combo": "镜流+寒鸦+罗刹",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "三月七·巡猎",
+      "sustain": "符玄",
+      "combo": "海瑟音+三月七·巡猎+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "千冶·刃",
+      "sustain": "罗刹",
+      "combo": "大丽花+千冶·刃+罗刹",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "希露瓦",
+      "sustain": "风堇",
+      "combo": "阿格莱雅+希露瓦+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "不死途",
+      "sustain": "砂金",
+      "combo": "景元+不死途+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "寒鸦",
+      "sustain": "风堇",
+      "combo": "那刻夏+寒鸦+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "海瑟音",
+      "sustain": "风堇",
+      "combo": "姬子·启行+海瑟音+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "万敌",
+      "sustain": "风堇",
+      "combo": "黄泉+万敌+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "椒丘",
+      "sustain": "白露",
+      "combo": "克拉拉+椒丘+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "星期日",
+      "sustain": "藿藿",
+      "combo": "托帕&账账+星期日+藿藿",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "卡芙卡",
+      "sustain": "罗刹",
+      "combo": "大黑塔+卡芙卡+罗刹",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "希露瓦",
+      "sustain": "符玄",
+      "combo": "不死途+希露瓦+符玄",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "知更鸟·晴歌",
+      "sustain": "符玄",
+      "combo": "托帕&账账+知更鸟·晴歌+符玄",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "藿藿",
+      "sustain": "砂金",
+      "combo": "流萤+藿藿+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "昔涟",
+      "sustain": "丹恒·腾荒",
+      "combo": "遐蝶+昔涟+丹恒·腾荒",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "罗刹",
+      "sustain": "真珠",
+      "combo": "万敌+罗刹+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "星期日",
+      "sustain": "娜塔莎",
+      "combo": "流萤+星期日+娜塔莎",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "刻律德菈",
+      "sustain": "娜塔莎",
+      "combo": "万敌+刻律德菈+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "缇宝",
+      "sustain": "罗刹",
+      "combo": "瓦尔特+缇宝+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "云璃",
+      "sustain": "娜塔莎",
+      "combo": "不死途+云璃+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "罗刹",
+      "sustain": "藿藿",
+      "combo": "景元+罗刹+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "灵砂",
+      "sustain": "罗刹",
+      "combo": "瓦尔特+灵砂+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "缇宝",
+      "sustain": "符玄",
+      "combo": "三月七·巡猎+缇宝+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "知更鸟",
+      "sustain": "丹恒·腾荒",
+      "combo": "托帕&账账+知更鸟+丹恒·腾荒",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "椒丘",
+      "sustain": "白露",
+      "combo": "遐蝶+椒丘+白露",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "大丽花",
+      "sustain": "风堇",
+      "combo": "希露瓦+大丽花+风堇",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "桂乃芬",
+      "sustain": "藿藿",
+      "combo": "银狼LV.999+桂乃芬+藿藿",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "长夜月",
+      "sustain": "白露",
+      "combo": "流萤+长夜月+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "黑天鹅",
+      "sustain": "风堇",
+      "combo": "遐蝶+黑天鹅+风堇",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "爻光",
+      "sustain": "风堇",
+      "combo": "镜流+爻光+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "丹恒·腾荒",
+      "sustain": "真珠",
+      "combo": "丹恒·饮月+丹恒·腾荒+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "风堇",
+      "sustain": "白露",
+      "combo": "阿格莱雅+风堇+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "娜塔莎",
+      "sustain": "符玄",
+      "combo": "流萤+娜塔莎+符玄",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "卡芙卡",
+      "sustain": "罗刹",
+      "combo": "丹恒·饮月+卡芙卡+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "长夜月",
+      "sustain": "风堇",
+      "combo": "乱破+长夜月+风堇",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "知更鸟",
+      "sustain": "白露",
+      "combo": "黄泉+知更鸟+白露",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "缇宝",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+缇宝+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "姬子·启行",
+      "sustain": "丹恒·腾荒",
+      "combo": "大丽花+姬子·启行+丹恒·腾荒",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "星期日",
+      "sustain": "真珠",
+      "combo": "丹恒·饮月+星期日+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "不死途",
+      "sustain": "风堇",
+      "combo": "阿格莱雅+不死途+风堇",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "赛飞儿",
+      "sustain": "真珠",
+      "combo": "银狼LV.999+赛飞儿+真珠",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "火花",
+      "sustain": "真珠",
+      "combo": "阿格莱雅+火花+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "缇宝",
+      "sustain": "砂金",
+      "combo": "不死途+缇宝+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "花火",
+      "sustain": "真珠",
+      "combo": "阿格莱雅+花火+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "长夜月",
+      "sustain": "灵砂",
+      "combo": "波提欧+长夜月+灵砂",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "藿藿",
+      "sustain": "风堇",
+      "combo": "椒丘+藿藿+风堇",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "不死途",
+      "sustain": "娜塔莎",
+      "combo": "波提欧+不死途+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "真珠",
+      "sustain": "灵砂",
+      "combo": "波提欧+真珠+灵砂",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "海瑟音",
+      "sustain": "真珠",
+      "combo": "阿格莱雅+海瑟音+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "海瑟音",
+      "sustain": "符玄",
+      "combo": "阿格莱雅+海瑟音+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "藿藿",
+      "sustain": "娜塔莎",
+      "combo": "那刻夏+藿藿+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "帕姆王",
+      "sustain": "丹恒·腾荒",
+      "combo": "桂乃芬+帕姆王+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "昔涟",
+      "sustain": "真珠",
+      "combo": "克拉拉+昔涟+真珠",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "海瑟音",
+      "sustain": "风堇",
+      "combo": "丹恒·饮月+海瑟音+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "三月七·巡猎",
+      "sustain": "符玄",
+      "combo": "丹恒·饮月+三月七·巡猎+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "符玄",
+      "sustain": "白露",
+      "combo": "遐蝶+符玄+白露",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "卡芙卡",
+      "sustain": "符玄",
+      "combo": "那刻夏+卡芙卡+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "桂乃芬",
+      "sustain": "丹恒·腾荒",
+      "combo": "黄泉+桂乃芬+丹恒·腾荒",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "万敌",
+      "sustain": "白露",
+      "combo": "托帕&账账+万敌+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "知更鸟",
+      "sustain": "罗刹",
+      "combo": "飞霄+知更鸟+罗刹",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "三月七·巡猎",
+      "sustain": "符玄",
+      "combo": "遐蝶+三月七·巡猎+符玄",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "灵砂",
+      "sustain": "白露",
+      "combo": "不死途+灵砂+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "爻光",
+      "sustain": "藿藿",
+      "combo": "万敌+爻光+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "忘归人",
+      "sustain": "真珠",
+      "combo": "大黑塔+忘归人+真珠",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "刻律德菈",
+      "sustain": "藿藿",
+      "combo": "海瑟音+刻律德菈+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "不死途",
+      "sustain": "灵砂",
+      "combo": "托帕&账账+不死途+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "椒丘",
+      "sustain": "白露",
+      "combo": "乱破+椒丘+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "寒鸦",
+      "sustain": "藿藿",
+      "combo": "银狼LV.999+寒鸦+藿藿",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "娜塔莎",
+      "sustain": "真珠",
+      "combo": "流萤+娜塔莎+真珠",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "星神★阿哈",
+      "sustain": "砂金",
+      "combo": "白厄+星神★阿哈+砂金",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "知更鸟·晴歌",
+      "sustain": "娜塔莎",
+      "combo": "希露瓦+知更鸟·晴歌+娜塔莎",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "姬子·启行",
+      "sustain": "砂金",
+      "combo": "万敌+姬子·启行+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "万敌",
+      "sustain": "娜塔莎",
+      "combo": "镜流+万敌+娜塔莎",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "翡翠",
+      "sustain": "娜塔莎",
+      "combo": "克拉拉+翡翠+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "卡芙卡",
+      "sustain": "藿藿",
+      "combo": "飞霄+卡芙卡+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "大丽花",
+      "sustain": "白露",
+      "combo": "万敌+大丽花+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "罗刹",
+      "sustain": "符玄",
+      "combo": "景元+罗刹+符玄",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "大丽花",
+      "sustain": "罗刹",
+      "combo": "那刻夏+大丽花+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "大丽花",
+      "sustain": "白露",
+      "combo": "瓦尔特+大丽花+白露",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "丹恒·腾荒",
+      "sustain": "灵砂",
+      "combo": "银狼LV.999+丹恒·腾荒+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "昔涟",
+      "sustain": "符玄",
+      "combo": "瓦尔特+昔涟+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "知更鸟·晴歌",
+      "sustain": "风堇",
+      "combo": "景元+知更鸟·晴歌+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "爻光",
+      "sustain": "符玄",
+      "combo": "砂金·戏浪+爻光+符玄",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "火花",
+      "sustain": "符玄",
+      "combo": "椒丘+火花+符玄",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "椒丘",
+      "sustain": "娜塔莎",
+      "combo": "银狼LV.999+椒丘+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "万敌",
+      "sustain": "灵砂",
+      "combo": "飞霄+万敌+灵砂",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "赛飞儿",
+      "sustain": "符玄",
+      "combo": "海瑟音+赛飞儿+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "千冶·刃",
+      "sustain": "符玄",
+      "combo": "丹恒·饮月+千冶·刃+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "赛飞儿",
+      "sustain": "风堇",
+      "combo": "瓦尔特+赛飞儿+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "符玄",
+      "sustain": "白露",
+      "combo": "白厄+符玄+白露",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "长夜月",
+      "sustain": "罗刹",
+      "combo": "三月七·巡猎+长夜月+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "大丽花",
+      "sustain": "罗刹",
+      "combo": "三月七·巡猎+大丽花+罗刹",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "黑天鹅",
+      "sustain": "砂金",
+      "combo": "克拉拉+黑天鹅+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "大丽花",
+      "sustain": "娜塔莎",
+      "combo": "流萤+大丽花+娜塔莎",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "帕姆王",
+      "sustain": "娜塔莎",
+      "combo": "不死途+帕姆王+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "云璃",
+      "sustain": "白露",
+      "combo": "大黑塔+云璃+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "卡芙卡",
+      "sustain": "藿藿",
+      "combo": "遐蝶+卡芙卡+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "帕姆王",
+      "sustain": "藿藿",
+      "combo": "桂乃芬+帕姆王+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "寒鸦",
+      "sustain": "灵砂",
+      "combo": "希露瓦+寒鸦+灵砂",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "寒鸦",
+      "sustain": "罗刹",
+      "combo": "克拉拉+寒鸦+罗刹",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "爻光",
+      "sustain": "灵砂",
+      "combo": "砂金·戏浪+爻光+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "真珠",
+      "sustain": "砂金",
+      "combo": "克拉拉+真珠+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "托帕&账账",
+      "sustain": "丹恒·腾荒",
+      "combo": "乱破+托帕&账账+丹恒·腾荒",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "长夜月",
+      "sustain": "白露",
+      "combo": "乱破+长夜月+白露",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "希露瓦",
+      "sustain": "真珠",
+      "combo": "姬子·启行+希露瓦+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "云璃",
+      "sustain": "砂金",
+      "combo": "景元+云璃+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "藿藿",
+      "sustain": "砂金",
+      "combo": "姬子·启行+藿藿+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "椒丘",
+      "sustain": "灵砂",
+      "combo": "瓦尔特+椒丘+灵砂",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "藿藿",
+      "sustain": "真珠",
+      "combo": "流萤+藿藿+真珠",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "刻律德菈",
+      "sustain": "罗刹",
+      "combo": "黄泉+刻律德菈+罗刹",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "桂乃芬",
+      "sustain": "罗刹",
+      "combo": "海瑟音+桂乃芬+罗刹",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "昔涟",
+      "sustain": "砂金",
+      "combo": "银狼LV.999+昔涟+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "风堇",
+      "sustain": "真珠",
+      "combo": "克拉拉+风堇+真珠",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "缇宝",
+      "sustain": "娜塔莎",
+      "combo": "黄泉+缇宝+娜塔莎",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "灵砂",
+      "sustain": "藿藿",
+      "combo": "刃+灵砂+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "昔涟",
+      "sustain": "罗刹",
+      "combo": "遐蝶+昔涟+罗刹",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "长夜月",
+      "sustain": "真珠",
+      "combo": "白厄+长夜月+真珠",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "云璃",
+      "sustain": "丹恒·腾荒",
+      "combo": "三月七·巡猎+云璃+丹恒·腾荒",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "桂乃芬",
+      "sustain": "丹恒·腾荒",
+      "combo": "海瑟音+桂乃芬+丹恒·腾荒",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "三月七·巡猎",
+      "sustain": "砂金",
+      "combo": "阿格莱雅+三月七·巡猎+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "姬子·启行",
+      "sustain": "灵砂",
+      "combo": "那刻夏+姬子·启行+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "海瑟音",
+      "sustain": "藿藿",
+      "combo": "镜流+海瑟音+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "不死途",
+      "sustain": "风堇",
+      "combo": "大丽花+不死途+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "黑天鹅",
+      "sustain": "符玄",
+      "combo": "丹恒·饮月+黑天鹅+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "三月七·巡猎",
+      "sustain": "风堇",
+      "combo": "银狼LV.999+三月七·巡猎+风堇",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "不死途",
+      "sustain": "罗刹",
+      "combo": "希露瓦+不死途+罗刹",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "姬子·启行",
+      "sustain": "白露",
+      "combo": "银狼LV.999+姬子·启行+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "丹恒·腾荒",
+      "sustain": "白露",
+      "combo": "镜流+丹恒·腾荒+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "忘归人",
+      "sustain": "丹恒·腾荒",
+      "combo": "不死途+忘归人+丹恒·腾荒",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "花火",
+      "sustain": "罗刹",
+      "combo": "波提欧+花火+罗刹",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "真珠",
+      "sustain": "白露",
+      "combo": "波提欧+真珠+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "罗刹",
+      "sustain": "灵砂",
+      "combo": "希露瓦+罗刹+灵砂",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "赛飞儿",
+      "sustain": "丹恒·腾荒",
+      "combo": "瓦尔特+赛飞儿+丹恒·腾荒",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "罗刹",
+      "sustain": "白露",
+      "combo": "不死途+罗刹+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "罗刹",
+      "sustain": "白露",
+      "combo": "桂乃芬+罗刹+白露",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "知更鸟·晴歌",
+      "sustain": "风堇",
+      "combo": "遐蝶+知更鸟·晴歌+风堇",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "风堇",
+      "sustain": "砂金",
+      "combo": "刃+风堇+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "知更鸟·晴歌",
+      "sustain": "娜塔莎",
+      "combo": "飞霄+知更鸟·晴歌+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "刻律德菈",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+刻律德菈+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "星期日",
+      "sustain": "风堇",
+      "combo": "遐蝶+星期日+风堇",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "姬子·启行",
+      "sustain": "风堇",
+      "combo": "丹恒·饮月+姬子·启行+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "三月七·巡猎",
+      "sustain": "真珠",
+      "combo": "刃+三月七·巡猎+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "帕姆王",
+      "sustain": "风堇",
+      "combo": "大黑塔+帕姆王+风堇",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "丹恒·腾荒",
+      "sustain": "罗刹",
+      "combo": "克拉拉+丹恒·腾荒+罗刹",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "姬子·启行",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+姬子·启行+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "翡翠",
+      "sustain": "娜塔莎",
+      "combo": "黄泉+翡翠+娜塔莎",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "缇宝",
+      "sustain": "灵砂",
+      "combo": "波提欧+缇宝+灵砂",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "娜塔莎",
+      "sustain": "灵砂",
+      "combo": "刃+娜塔莎+灵砂",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "寒鸦",
+      "sustain": "真珠",
+      "combo": "镜流+寒鸦+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "万敌",
+      "sustain": "砂金",
+      "combo": "三月七·巡猎+万敌+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "知更鸟",
+      "sustain": "灵砂",
+      "combo": "卡芙卡+知更鸟+灵砂",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "翡翠",
+      "sustain": "丹恒·腾荒",
+      "combo": "刃+翡翠+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "雪衣",
+      "sustain": "藿藿",
+      "combo": "托帕&账账+雪衣+藿藿",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "星期日",
+      "sustain": "藿藿",
+      "combo": "三月七·巡猎+星期日+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "刻律德菈",
+      "sustain": "白露",
+      "combo": "景元+刻律德菈+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "星神★阿哈",
+      "sustain": "砂金",
+      "combo": "海瑟音+星神★阿哈+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "不死途",
+      "sustain": "丹恒·腾荒",
+      "combo": "黄泉+不死途+丹恒·腾荒",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "姬子·启行",
+      "sustain": "灵砂",
+      "combo": "椒丘+姬子·启行+灵砂",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "刻律德菈",
+      "sustain": "灵砂",
+      "combo": "镜流+刻律德菈+灵砂",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "雪衣",
+      "sustain": "娜塔莎",
+      "combo": "桂乃芬+雪衣+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "三月七·巡猎",
+      "sustain": "砂金",
+      "combo": "阿格莱雅+三月七·巡猎+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "海瑟音",
+      "sustain": "娜塔莎",
+      "combo": "希露瓦+海瑟音+娜塔莎",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "缇宝",
+      "sustain": "白露",
+      "combo": "砂金·戏浪+缇宝+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "翡翠",
+      "sustain": "丹恒·腾荒",
+      "combo": "镜流+翡翠+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "万敌",
+      "sustain": "符玄",
+      "combo": "景元+万敌+符玄",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "椒丘",
+      "sustain": "风堇",
+      "combo": "黄泉+椒丘+风堇",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "椒丘",
+      "sustain": "白露",
+      "combo": "绯英+椒丘+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "刻律德菈",
+      "sustain": "白露",
+      "combo": "飞霄+刻律德菈+白露",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "托帕&账账",
+      "sustain": "丹恒·腾荒",
+      "combo": "椒丘+托帕&账账+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "符玄",
+      "sustain": "灵砂",
+      "combo": "桂乃芬+符玄+灵砂",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "希露瓦",
+      "sustain": "真珠",
+      "combo": "海瑟音+希露瓦+真珠",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "刻律德菈",
+      "sustain": "藿藿",
+      "combo": "刃+刻律德菈+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "椒丘",
+      "sustain": "符玄",
+      "combo": "瓦尔特+椒丘+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "昔涟",
+      "sustain": "砂金",
+      "combo": "桂乃芬+昔涟+砂金",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "寒鸦",
+      "sustain": "符玄",
+      "combo": "丹恒·饮月+寒鸦+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "花火",
+      "sustain": "丹恒·腾荒",
+      "combo": "卡芙卡+花火+丹恒·腾荒",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "刻律德菈",
+      "sustain": "符玄",
+      "combo": "克拉拉+刻律德菈+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "雪衣",
+      "sustain": "丹恒·腾荒",
+      "combo": "景元+雪衣+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "风堇",
+      "sustain": "灵砂",
+      "combo": "卡芙卡+风堇+灵砂",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "忘归人",
+      "sustain": "白露",
+      "combo": "波提欧+忘归人+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "知更鸟",
+      "sustain": "真珠",
+      "combo": "流萤+知更鸟+真珠",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "千冶·刃",
+      "sustain": "藿藿",
+      "combo": "飞霄+千冶·刃+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "寒鸦",
+      "sustain": "灵砂",
+      "combo": "万敌+寒鸦+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "姬子·启行",
+      "sustain": "娜塔莎",
+      "combo": "海瑟音+姬子·启行+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "风堇",
+      "sustain": "符玄",
+      "combo": "万敌+风堇+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "罗刹",
+      "sustain": "真珠",
+      "combo": "瓦尔特+罗刹+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "丹恒·腾荒",
+      "sustain": "灵砂",
+      "combo": "遐蝶+丹恒·腾荒+灵砂",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "翡翠",
+      "sustain": "娜塔莎",
+      "combo": "姬子·启行+翡翠+娜塔莎",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "娜塔莎",
+      "sustain": "白露",
+      "combo": "卡芙卡+娜塔莎+白露",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "娜塔莎",
+      "sustain": "藿藿",
+      "combo": "丹恒·饮月+娜塔莎+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "符玄",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+符玄+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "藿藿",
+      "sustain": "真珠",
+      "combo": "镜流+藿藿+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "风堇",
+      "sustain": "砂金",
+      "combo": "镜流+风堇+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "万敌",
+      "sustain": "灵砂",
+      "combo": "阿格莱雅+万敌+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "灵砂",
+      "sustain": "真珠",
+      "combo": "刃+灵砂+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "刻律德菈",
+      "sustain": "白露",
+      "combo": "克拉拉+刻律德菈+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "藿藿",
+      "sustain": "符玄",
+      "combo": "瓦尔特+藿藿+符玄",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "寒鸦",
+      "sustain": "罗刹",
+      "combo": "镜流+寒鸦+罗刹",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "缇宝",
+      "sustain": "白露",
+      "combo": "绯英+缇宝+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "雪衣",
+      "sustain": "真珠",
+      "combo": "三月七·巡猎+雪衣+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "姬子·启行",
+      "sustain": "白露",
+      "combo": "波提欧+姬子·启行+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "姬子·启行",
+      "sustain": "砂金",
+      "combo": "卡芙卡+姬子·启行+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "帕姆王",
+      "sustain": "风堇",
+      "combo": "克拉拉+帕姆王+风堇",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "托帕&账账",
+      "sustain": "藿藿",
+      "combo": "大黑塔+托帕&账账+藿藿",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "符玄",
+      "sustain": "砂金",
+      "combo": "海瑟音+符玄+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "知更鸟·晴歌",
+      "sustain": "藿藿",
+      "combo": "海瑟音+知更鸟·晴歌+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "风堇",
+      "sustain": "砂金",
+      "combo": "托帕&账账+风堇+砂金",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "不死途",
+      "sustain": "藿藿",
+      "combo": "镜流+不死途+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "托帕&账账",
+      "sustain": "砂金",
+      "combo": "绯英+托帕&账账+砂金",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "卡芙卡",
+      "sustain": "灵砂",
+      "combo": "椒丘+卡芙卡+灵砂",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "海瑟音",
+      "sustain": "符玄",
+      "combo": "镜流+海瑟音+符玄",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "罗刹",
+      "sustain": "丹恒·腾荒",
+      "combo": "托帕&账账+罗刹+丹恒·腾荒",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "三月七·巡猎",
+      "sustain": "灵砂",
+      "combo": "那刻夏+三月七·巡猎+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "寒鸦",
+      "sustain": "灵砂",
+      "combo": "流萤+寒鸦+灵砂",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "桂乃芬",
+      "sustain": "娜塔莎",
+      "combo": "椒丘+桂乃芬+娜塔莎",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "帕姆王",
+      "sustain": "白露",
+      "combo": "椒丘+帕姆王+白露",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "爻光",
+      "sustain": "罗刹",
+      "combo": "白厄+爻光+罗刹",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "大丽花",
+      "sustain": "风堇",
+      "combo": "刃+大丽花+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "星神★阿哈",
+      "sustain": "砂金",
+      "combo": "流萤+星神★阿哈+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "长夜月",
+      "sustain": "砂金",
+      "combo": "白厄+长夜月+砂金",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "真珠",
+      "sustain": "灵砂",
+      "combo": "海瑟音+真珠+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "海瑟音",
+      "sustain": "真珠",
+      "combo": "白厄+海瑟音+真珠",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "真珠",
+      "sustain": "白露",
+      "combo": "刃+真珠+白露",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "真珠",
+      "sustain": "藿藿",
+      "combo": "白厄+真珠+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "姬子·启行",
+      "sustain": "灵砂",
+      "combo": "阿格莱雅+姬子·启行+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "黑天鹅",
+      "sustain": "灵砂",
+      "combo": "瓦尔特+黑天鹅+灵砂",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "大丽花",
+      "sustain": "藿藿",
+      "combo": "流萤+大丽花+藿藿",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "帕姆王",
+      "sustain": "真珠",
+      "combo": "三月七·巡猎+帕姆王+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "不死途",
+      "sustain": "白露",
+      "combo": "瓦尔特+不死途+白露",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "开拓者·欢愉",
+      "sustain": "灵砂",
+      "combo": "砂金·戏浪+开拓者·欢愉+灵砂",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "丹恒·腾荒",
+      "sustain": "白露",
+      "combo": "大黑塔+丹恒·腾荒+白露",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "千冶·刃",
+      "sustain": "风堇",
+      "combo": "砂金·戏浪+千冶·刃+风堇",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "花火",
+      "sustain": "藿藿",
+      "combo": "乱破+花火+藿藿",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "云璃",
+      "sustain": "丹恒·腾荒",
+      "combo": "白厄+云璃+丹恒·腾荒",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "藿藿",
+      "sustain": "灵砂",
+      "combo": "卡芙卡+藿藿+灵砂",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "开拓者·欢愉",
+      "sustain": "丹恒·腾荒",
+      "combo": "桂乃芬+开拓者·欢愉+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "真珠",
+      "sustain": "丹恒·腾荒",
+      "combo": "桂乃芬+真珠+丹恒·腾荒",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "真珠",
+      "sustain": "砂金",
+      "combo": "飞霄+真珠+砂金",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "海瑟音",
+      "sustain": "灵砂",
+      "combo": "镜流+海瑟音+灵砂",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "椒丘",
+      "sustain": "白露",
+      "combo": "白厄+椒丘+白露",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "黑天鹅",
+      "sustain": "娜塔莎",
+      "combo": "那刻夏+黑天鹅+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "知更鸟",
+      "sustain": "丹恒·腾荒",
+      "combo": "白厄+知更鸟+丹恒·腾荒",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "桂乃芬",
+      "sustain": "娜塔莎",
+      "combo": "银狼LV.999+桂乃芬+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "飞霄",
+      "support": "开拓者·欢愉",
+      "sustain": "风堇",
+      "combo": "飞霄+开拓者·欢愉+风堇",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "绯英",
+      "support": "姬子·启行",
+      "sustain": "风堇",
+      "combo": "绯英+姬子·启行+风堇",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "卡芙卡",
+      "sustain": "白露",
+      "combo": "白厄+卡芙卡+白露",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "昔涟",
+      "sustain": "娜塔莎",
+      "combo": "阿格莱雅+昔涟+娜塔莎",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "姬子·启行",
+      "sustain": "风堇",
+      "combo": "镜流+姬子·启行+风堇",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "黄泉",
+      "support": "三月七·巡猎",
+      "sustain": "白露",
+      "combo": "黄泉+三月七·巡猎+白露",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "赛飞儿",
+      "sustain": "藿藿",
+      "combo": "克拉拉+赛飞儿+藿藿",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "那刻夏",
+      "support": "忘归人",
+      "sustain": "灵砂",
+      "combo": "那刻夏+忘归人+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "知更鸟",
+      "sustain": "风堇",
+      "combo": "椒丘+知更鸟+风堇",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "忘归人",
+      "sustain": "砂金",
+      "combo": "阿格莱雅+忘归人+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "赛飞儿",
+      "sustain": "娜塔莎",
+      "combo": "不死途+赛飞儿+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "乱破",
+      "support": "开拓者·欢愉",
+      "sustain": "灵砂",
+      "combo": "乱破+开拓者·欢愉+灵砂",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "大丽花",
+      "sustain": "符玄",
+      "combo": "不死途+大丽花+符玄",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "大丽花",
+      "sustain": "风堇",
+      "combo": "遐蝶+大丽花+风堇",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "星神★阿哈",
+      "sustain": "砂金",
+      "combo": "刃+星神★阿哈+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "知更鸟",
+      "sustain": "真珠",
+      "combo": "银狼LV.999+知更鸟+真珠",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "黑天鹅",
+      "sustain": "符玄",
+      "combo": "万敌+黑天鹅+符玄",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "托帕&账账",
+      "sustain": "藿藿",
+      "combo": "万敌+托帕&账账+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "帕姆王",
+      "sustain": "真珠",
+      "combo": "姬子·启行+帕姆王+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "椒丘",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+椒丘+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "星神★阿哈",
+      "sustain": "丹恒·腾荒",
+      "combo": "大丽花+星神★阿哈+丹恒·腾荒",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "风堇",
+      "sustain": "白露",
+      "combo": "姬子·启行+风堇+白露",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "娜塔莎",
+      "sustain": "真珠",
+      "combo": "姬子·启行+娜塔莎+真珠",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "真珠",
+      "sustain": "藿藿",
+      "combo": "白厄+真珠+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "托帕&账账",
+      "sustain": "灵砂",
+      "combo": "不死途+托帕&账账+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "刻律德菈",
+      "sustain": "砂金",
+      "combo": "流萤+刻律德菈+砂金",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "真珠",
+      "sustain": "灵砂",
+      "combo": "三月七·巡猎+真珠+灵砂",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "赛飞儿",
+      "sustain": "藿藿",
+      "combo": "卡芙卡+赛飞儿+藿藿",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "花火",
+      "sustain": "藿藿",
+      "combo": "遐蝶+花火+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "瓦尔特",
+      "support": "藿藿",
+      "sustain": "风堇",
+      "combo": "瓦尔特+藿藿+风堇",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "不死途",
+      "sustain": "灵砂",
+      "combo": "刃+不死途+灵砂",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "三月七·巡猎",
+      "sustain": "白露",
+      "combo": "海瑟音+三月七·巡猎+白露",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "桂乃芬",
+      "sustain": "娜塔莎",
+      "combo": "银狼LV.999+桂乃芬+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "流萤",
+      "support": "知更鸟",
+      "sustain": "藿藿",
+      "combo": "流萤+知更鸟+藿藿",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "藿藿",
+      "sustain": "砂金",
+      "combo": "大黑塔+藿藿+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "风堇",
+      "sustain": "符玄",
+      "combo": "白厄+风堇+符玄",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "景元",
+      "support": "云璃",
+      "sustain": "丹恒·腾荒",
+      "combo": "景元+云璃+丹恒·腾荒",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "丹恒·腾荒",
+      "sustain": "符玄",
+      "combo": "大黑塔+丹恒·腾荒+符玄",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "符玄",
+      "sustain": "白露",
+      "combo": "银狼LV.999+符玄+白露",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "托帕&账账",
+      "sustain": "灵砂",
+      "combo": "大黑塔+托帕&账账+灵砂",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "桂乃芬",
+      "sustain": "丹恒·腾荒",
+      "combo": "卡芙卡+桂乃芬+丹恒·腾荒",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "卡芙卡",
+      "support": "长夜月",
+      "sustain": "灵砂",
+      "combo": "卡芙卡+长夜月+灵砂",
+      "main_bond": "星核猎手",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "星期日",
+      "sustain": "灵砂",
+      "combo": "希露瓦+星期日+灵砂",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大丽花",
+      "support": "千冶·刃",
+      "sustain": "藿藿",
+      "combo": "大丽花+千冶·刃+藿藿",
+      "main_bond": "梦境交织",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "姬子·启行",
+      "sustain": "藿藿",
+      "combo": "镜流+姬子·启行+藿藿",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "符玄",
+      "sustain": "娜塔莎",
+      "combo": "克拉拉+符玄+娜塔莎",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "爻光",
+      "sustain": "藿藿",
+      "combo": "万敌+爻光+藿藿",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "波提欧",
+      "support": "万敌",
+      "sustain": "风堇",
+      "combo": "波提欧+万敌+风堇",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "阿格莱雅",
+      "support": "开拓者·欢愉",
+      "sustain": "灵砂",
+      "combo": "阿格莱雅+开拓者·欢愉+灵砂",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "三月七·巡猎",
+      "support": "雪衣",
+      "sustain": "藿藿",
+      "combo": "三月七·巡猎+雪衣+藿藿",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "赛飞儿",
+      "sustain": "砂金",
+      "combo": "遐蝶+赛飞儿+砂金",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "镜流",
+      "support": "灵砂",
+      "sustain": "砂金",
+      "combo": "镜流+灵砂+砂金",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "希露瓦",
+      "support": "不死途",
+      "sustain": "藿藿",
+      "combo": "希露瓦+不死途+藿藿",
+      "main_bond": "少女乐队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "希露瓦",
+      "sustain": "藿藿",
+      "combo": "白厄+希露瓦+藿藿",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "海瑟音",
+      "support": "符玄",
+      "sustain": "砂金",
+      "combo": "海瑟音+符玄+砂金",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "黑天鹅",
+      "sustain": "丹恒·腾荒",
+      "combo": "不死途+黑天鹅+丹恒·腾荒",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "砂金·戏浪",
+      "support": "爻光",
+      "sustain": "真珠",
+      "combo": "砂金·戏浪+爻光+真珠",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "银狼LV.999",
+      "support": "知更鸟·晴歌",
+      "sustain": "娜塔莎",
+      "combo": "银狼LV.999+知更鸟·晴歌+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "真珠",
+      "sustain": "灵砂",
+      "combo": "桂乃芬+真珠+灵砂",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "刃",
+      "support": "姬子·启行",
+      "sustain": "真珠",
+      "combo": "刃+姬子·启行+真珠",
+      "main_bond": "云上五骁",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "知更鸟·晴歌",
+      "sustain": "灵砂",
+      "combo": "不死途+知更鸟·晴歌+灵砂",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "万敌",
+      "support": "黑天鹅",
+      "sustain": "丹恒·腾荒",
+      "combo": "万敌+黑天鹅+丹恒·腾荒",
+      "main_bond": "奇兽花园",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "遐蝶",
+      "support": "万敌",
+      "sustain": "灵砂",
+      "combo": "遐蝶+万敌+灵砂",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "丹恒·腾荒",
+      "sustain": "藿藿",
+      "combo": "椒丘+丹恒·腾荒+藿藿",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "不死途",
+      "support": "罗刹",
+      "sustain": "娜塔莎",
+      "combo": "不死途+罗刹+娜塔莎",
+      "main_bond": "幻月游戏",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "姬子·启行",
+      "support": "长夜月",
+      "sustain": "砂金",
+      "combo": "姬子·启行+长夜月+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "丹恒·饮月",
+      "support": "藿藿",
+      "sustain": "砂金",
+      "combo": "丹恒·饮月+藿藿+砂金",
+      "main_bond": "开拓银轨",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "姬子·启行",
+      "sustain": "符玄",
+      "combo": "椒丘+姬子·启行+符玄",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "克拉拉",
+      "support": "灵砂",
+      "sustain": "风堇",
+      "combo": "克拉拉+灵砂+风堇",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "椒丘",
+      "support": "藿藿",
+      "sustain": "真珠",
+      "combo": "椒丘+藿藿+真珠",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "桂乃芬",
+      "support": "帕姆王",
+      "sustain": "罗刹",
+      "combo": "桂乃芬+帕姆王+罗刹",
+      "main_bond": "仙舟舰队",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "大黑塔",
+      "support": "姬子·启行",
+      "sustain": "砂金",
+      "combo": "大黑塔+姬子·启行+砂金",
+      "main_bond": "星间旅人",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "托帕&账账",
+      "support": "椒丘",
+      "sustain": "白露",
+      "combo": "托帕&账账+椒丘+白露",
+      "main_bond": "千星商会",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    },
+    {
+      "carry": "白厄",
+      "support": "希露瓦",
+      "sustain": "砂金",
+      "combo": "白厄+希露瓦+砂金",
+      "main_bond": "黄金大饭店",
+      "source": "free_exploration",
+      "covered_by_guide": false
+    }
+  ]
 }

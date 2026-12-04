@@ -245,9 +245,14 @@ economy_policy:
       critical: 1.20
     exp_mult:
       healthy: 1.00
-      warning: 1.05
-      danger: 0.70
-      critical: 0.00
+      warning: 1.15
+      danger: 1.25
+      critical: 1.20
+    exp_add:
+      healthy: 0.00
+      warning: 0.14
+      danger: 0.28
+      critical: 0.45
   plane_multipliers:
     "1":
       roll: 0.70
@@ -271,10 +276,23 @@ economy_policy:
       lv9: 0.65
       lv10: 0.00
   stage_node_bonuses:
-    encounter_roll_add: 0.10
-    boss_roll_add: 0.18
-    boss_low_hp_roll_add: 0.25
-    final_stage_roll_add: 1.20
+    encounter_roll_add: 0.16
+    boss_roll_add: 0.24
+    boss_low_hp_roll_add: 0.32
+    final_stage_roll_add: 1.35
+    encounter_exp_add: 0.08
+    boss_exp_add: 0.12
+    stage_roll_add:
+      "1-7": 0.02
+      "2-5": 0.04
+      "2-7": 0.05
+      "3-5": 0.06
+      "3-7": 0.10
+    stage_exp_add:
+      "1-7": 0.02
+      "2-5": 0.04
+      "2-7": 0.05
+      "3-5": 0.06
 
 # 阶段调度表引用：stage_schedule.json 的 supply_stages / boss_stages / encounter_stages 均已录入并参与运行时分流
 stage_schedule_ref:
@@ -286,13 +304,13 @@ stage_schedule_ref:
 bond_main_carries:
   "开拓银轨": ["丹恒·饮月", "姬子·启行"]
   "幻月游戏": ["不死途", "千冶·刃"]
-  "仙舟舰队": ["雪衣", "飞霄"]
+  "仙舟舰队": ["飞霄"]
   "千星商会": ["翡翠", "砂金·戏浪"]
   "奇兽花园": ["阿格莱雅"]
   "梦境交织": ["黄泉"]
   "黄金大饭店": ["白厄"]
   "云上五骁": ["丹恒·饮月", "刃"]
-  "小小巨人": ["缇宝"]
+  "小小巨人": []
   "少女乐队": ["希露瓦", "乱破"]
   "星核猎手": ["卡芙卡", "千冶·刃"]
   "星间旅人": ["克拉拉"]
@@ -302,7 +320,7 @@ bond_main_carries:
   "反击": ["克拉拉", "刃"]
   "群攻": ["翡翠", "黄泉"]
   "能量": ["姬子·启行"]
-  "击破": ["雪衣", "乱破"]
+  "击破": ["乱破"]
   "持续伤害": ["卡芙卡"]
   "欢愉": ["砂金·戏浪", "银狼LV.999"]
   "守护": ["砂金"]
@@ -400,6 +418,25 @@ item_classification:
     - "hjtc"
     - "坍缩奇点"
     - "tsjd"
+  # 永久功能道具（重铸/拆装/特权卡等）：无论 season.czbs / season.yjl 开关如何，都只能由
+  # EquipmentReforgeEngine 专用通道调度，绝不允许被常规穿装引擎当成进阶装备穿给角色。
+  # Layer 2 AST 守卫要求上述业务中文名只允许存在于本配置（mechanics/ 下零中文业务字面量）。
+  permanent_functional_tools:
+    - "yjl"
+    - "czbs"
+    - "jmczbs"
+    - "tqfyk"
+    - "qxtqk"
+    - "冶金炉"
+    - "拆装扳手"
+    - "精密拆装扳手"
+    - "特权赋予卡"
+    - "千星特权卡"
+    - "重铸器"
+    - "重组器"
+    - "阿哈·拆装扳手"
+    - "阿哈·冶金炉"
+    - "阿哈·特权赋予卡"
   extra_tool_items:
     - "千星特权卡"
     - "qxtqk"

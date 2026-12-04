@@ -1,266 +1,236 @@
-import { useEffect } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../store/appStore";
-
-/**
- * HudOverlayPage - 游戏窗口右上角固定跟随大悬浮窗 (#/hud)
- *
- * 在 Tauri v2 中由原生 Win32 追踪线程紧贴《崩坏：星穹铁道》客户区右上角，
- * 以 transparent + decorations:false + alwaysOnTop + ignoreCursorEvents(true) 运行；
- * 游戏窗口非最上方或最小化时自动隐藏，游戏关闭时联动主程序自动退出。
- */
+import type { AgentFeedEntry, AgentFeedState, MatchState } from "../types/api";
+import { bondReached, getActivePlaneIdx } from "../utils/match";
+const HUD_ICE = "#9dd7ef";
+const FEED_ENTRY_LIMIT = 3;
+const PLANE_LABELS = ["一位面", "二位面", "三位面"];
+const METRIC_VALUE = "font-mono-code num text-[18px] font-semibold leading-none";
+const isFiniteNumber = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+export function hasAgentFeedContent(feed: AgentFeedState | null | undefined): boolean {
+  if (!feed) return false;
+  return Boolean(feed.latest_thinking?.trim() || feed.latest_next_plan?.trim() || feed.latest_output?.trim() || (feed.entries?.length ?? 0) > 0);
+}
+export const isAgentControlling = (feed: AgentFeedState | null | undefined, engineState: string | undefined): boolean =>
+  engineState === "idle" && hasAgentFeedContent(feed);
+export interface HudMetrics {
+  stage: string; gold: number; hp: number; popCurrent: number; popCap: number;
+  fromAgentFeed: boolean;
+}
+/** HUD 指标回退：Agent 接管时优先采用 agentFeed.hud 的实时值，缺失/null 时回落到内置引擎 matchState，绝不把已有数据抹成 0 */
+export function resolveHudMetrics(
+  match: Pick<MatchState, "stage" | "gold" | "hp" | "board_count" | "board_cap">,
+  feed: AgentFeedState | null | undefined,
+  agentActive: boolean,
+): HudMetrics {
+  const hud = feed?.hud ?? {};
+  const gold = agentActive && isFiniteNumber(hud.gold) ? hud.gold : null;
+  const hpValue = agentActive && isFiniteNumber(hud.hp) ? hud.hp : null;
+  const pop = agentActive && isFiniteNumber(hud.current_pop) ? hud.current_pop : null;
+  const cap = agentActive && isFiniteNumber(hud.max_pop) ? hud.max_pop : null;
+  return {
+    stage: (agentActive ? (hud.stage ?? "").trim() : "") || match.stage || "待机", gold: gold ?? match.gold, hp: hpValue ?? match.hp,
+    popCurrent: pop ?? match.board_count, popCap: cap ?? match.board_cap,
+    fromAgentFeed: agentActive && (gold !== null || hpValue !== null || pop !== null || cap !== null),
+  };
+}
+export function pickRecentEntries(entries: AgentFeedEntry[] | null | undefined, limit: number = FEED_ENTRY_LIMIT): AgentFeedEntry[] {
+  const usable = (entries ?? []).filter(
+    (entry) => Boolean(entry) && Boolean(entry.output?.trim() || entry.action?.trim() || entry.next_plan?.trim() || entry.thinking?.trim()),
+  );
+  return usable.slice().sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0)).slice(-Math.max(1, limit));
+}
+export const entryDisplayText = (entry: AgentFeedEntry): string =>
+  entry.output?.trim() || entry.action?.trim() || entry.next_plan?.trim() || entry.thinking?.trim() || "";
+export function formatClock(tsSeconds: number | null | undefined): string {
+  if (!isFiniteNumber(tsSeconds) || tsSeconds <= 0) return "--:--";
+  const date = new Date(tsSeconds * 1000);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+const entryBadge = (entry: AgentFeedEntry): { glyph: string; color: string } => {
+  if (entry.action?.trim()) return entry.ok === false ? { glyph: "✗", color: "var(--hud-danger)" } : { glyph: "✓", color: "var(--hud-ok)" };
+  if (entry.kind === "thought") return { glyph: "💭", color: HUD_ICE };
+  return entry.kind === "action" ? { glyph: "•", color: "var(--hud-accent)" } : { glyph: "·", color: "var(--hud-text-3)" };
+};
+function hudStatus(agentActive: boolean, agentDryRun: boolean, detected: boolean, running: boolean, paused: boolean, foreground: boolean) {
+  if (agentActive) return { color: agentDryRun ? "var(--hud-warn)" : "var(--hud-ok)", label: "Agent 接管中", pulse: !agentDryRun, badge: agentDryRun ? "[演练]" : "" };
+  if (!detected) return { color: "var(--hud-warn)", label: "等待游戏", pulse: false, badge: "" };
+  if (running && !foreground) return { color: "var(--hud-warn)", label: "未置顶暂停", pulse: false, badge: "" };
+  if (running) return { color: "var(--hud-ok)", label: "自动运行中", pulse: true, badge: "" };
+  if (paused) return { color: "var(--hud-accent)", label: "已暂停", pulse: false, badge: "" };
+  return { color: "var(--hud-text-3)", label: "待机就绪", pulse: false, badge: "" };
+}
+const Metric = ({ label, left, footer, children }: { label: string; left?: boolean; footer?: ReactNode; children: ReactNode }) => (
+  <div className={`min-w-0 ${left ? "px-2" : "pr-2"}`} style={left ? { borderLeft: "1px solid var(--hud-line)" } : undefined}>
+    <div className="text-[10px]" style={{ color: "var(--hud-text-3)" }}>{label}</div>
+    <div className="flex items-baseline gap-1">{children}</div>{footer}
+  </div>
+);
+const FeedRow = ({ ts, glyph, glyphColor, text, textColor, tail, testId }: { ts: string; glyph?: string; glyphColor?: string; text: string; textColor: string; tail?: ReactNode; testId?: string }) => (
+  <div className="flex items-center gap-1.5 min-w-0 text-[10.5px] leading-tight" data-testid={testId}>
+    <span className="font-mono-code num shrink-0" style={{ color: "var(--hud-text-3)" }}>{ts}</span>
+    {glyph !== undefined && <span className="shrink-0" style={{ color: glyphColor }}>{glyph}</span>}
+    <span className="truncate min-w-0" style={{ color: textColor }}>{text}</span>{tail}
+  </div>
+);
 export function HudOverlayPage() {
-  const { bootstrap, matchState, engineStatus, gameStatus, preferences } = useAppStore();
-
-  useEffect(() => {
-    document.body.classList.add("window-hud");
-    void bootstrap();
-    return () => document.body.classList.remove("window-hud");
-  }, [bootstrap]);
-
+  const { bootstrap, matchState, engineStatus, gameStatus, shopHighlight, agentFeed } = useAppStore(useShallow((s) => ({
+    bootstrap: s.bootstrap, matchState: s.matchState, engineStatus: s.engineStatus, gameStatus: s.gameStatus, agentFeed: s.agentFeed, shopHighlight: s.preferences.hud_shop_highlight,
+  })));
+  useEffect(() => { document.body.classList.add("window-hud"); void bootstrap(); return () => document.body.classList.remove("window-hud"); }, [bootstrap]);
   const isRunning = engineStatus.state === "running";
   const isPaused = engineStatus.state === "paused";
   const isForeground = gameStatus.is_foreground;
-  const hpPct = Math.max(0, Math.min(100, matchState.hp));
-
-  const statusMeta = !gameStatus.detected
-    ? { dot: "#e09f5a", label: "等待游戏", bg: "rgba(224, 159, 90, 0.16)", fg: "#f2c48d" }
-    : isRunning && !isForeground
-      ? { dot: "#e09f5a", label: "未置顶暂停", bg: "rgba(224, 159, 90, 0.18)", fg: "#f5c589" }
-      : isRunning
-        ? { dot: "#52be8c", label: "自动运行中", bg: "rgba(82, 190, 140, 0.18)", fg: "#82e0b4" }
-        : isPaused
-          ? { dot: "#d8b36c", label: "已暂停", bg: "rgba(216, 179, 108, 0.18)", fg: "#f0d394" }
-          : { dot: "#7da6d8", label: "待机就绪", bg: "rgba(125, 166, 216, 0.16)", fg: "#b5d2f5" };
-
-  const topBonds = matchState.active_bonds.slice(0, 4);
+  const agentActive = isAgentControlling(agentFeed, engineStatus.state);
+  const agentDryRun = agentActive && Boolean((agentFeed?.hud ?? {}).dry_run);
+  const metrics = resolveHudMetrics(matchState, agentFeed, agentActive);
+  const hp = Math.max(0, Math.min(100, metrics.hp));
+  const hpColor = hp <= 15 ? "var(--hud-danger)" : hp <= 30 ? "var(--hud-warn)" : "var(--hud-ok)";
+  const recentEntries = pickRecentEntries(agentFeed?.entries);
+  const newestEntry = recentEntries[recentEntries.length - 1] ?? null;
+  const planText = (agentFeed?.latest_next_plan ?? "").trim() || (newestEntry?.next_plan ?? "").trim();
+  const thinkingText = (agentFeed?.latest_thinking ?? "").trim() || (newestEntry?.thinking ?? "").trim();
+  const latestOutput = (agentFeed?.latest_output ?? "").trim();
+  const showLatestOutputRow = Boolean(latestOutput) && latestOutput !== (newestEntry ? entryDisplayText(newestEntry) : "") && latestOutput !== (agentFeed?.latest_next_plan ?? "").trim();
+  const status = hudStatus(agentActive, agentDryRun, gameStatus.detected, isRunning, isPaused, isForeground);
+  const adminAlert = gameStatus.detected && !gameStatus.is_admin;
+  const focusAlert = isRunning && !isForeground;
+  const decisionBar = adminAlert ? "var(--hud-danger)" : focusAlert ? "var(--hud-warn)" : "var(--hud-accent)";
+  const decisionText = adminAlert ? "需管理员权限 · 请在主窗口处理"
+    : focusAlert ? "游戏窗口未置顶 · 已暂停，切回游戏自动恢复" : matchState.action_hint || "已挂接至游戏右上角，按 F7 开始 / 暂停对局";
+  const showDecisionRow = !agentActive || adminAlert;
+  const activePlane = getActivePlaneIdx(matchState);
+  const partner = matchState.partner || matchState.partner_name || "伙伴待识别";
+  const topBonds = matchState.active_bonds.slice(0, 3);
   const shopTips = Object.values(matchState.shop_highlights || {}).filter(Boolean).slice(0, 3);
-  const planeBosses: Array<string | null> = [
-    matchState.match_bosses?.[0] ?? null,
-    matchState.match_bosses?.[1] ?? null,
-    matchState.match_bosses?.[2] ?? null,
-  ];
-  const activePlaneIdx = matchState.stage.startsWith("1-")
-    ? 0
-    : matchState.stage.startsWith("2-")
-      ? 1
-      : matchState.stage.startsWith("3-")
-        ? 2
-        : -1;
-  const partnerDisplay = matchState.partner || matchState.partner_name || "";
-
+  // Agent 接管时：位面/羁绊行只在真有数据时显示，避免待机期整屏"待识别 / 暂无羁绊"
+  const hasPlaneData = Boolean(matchState.partner || matchState.partner_name || (matchState.match_bosses ?? []).some(Boolean));
+  const showPlaneRow = !agentActive || hasPlaneData;
+  const showBondRow = !agentActive || topBonds.length > 0;
+  const showBenchChip = !agentActive || matchState.bench_count > 0;
+  const showInterest = !agentActive || matchState.interest > 0;
+  const showStreak = !agentActive || matchState.streak > 0;
   return (
     <div className="w-screen h-screen p-1.5 pointer-events-none select-none overflow-hidden">
       <div
-        className="w-full h-full rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 shadow-2xl"
-        style={{
-          background: "linear-gradient(160deg, rgba(16, 20, 30, 0.90) 0%, rgba(11, 14, 22, 0.86) 100%)",
-          border: "1.5px solid rgba(216, 179, 108, 0.45)",
-          color: "#eef1f6",
-          backdropFilter: "blur(14px)",
-        }}
+        className="w-full h-full p-3 flex flex-col gap-2 rounded-[14px] anim-fade overflow-hidden"
+        style={{ background: "var(--hud-bg)", border: "1px solid var(--hud-line)", color: "var(--hud-text)", textShadow: "var(--hud-shadow-text)" }}
       >
-        {/* Header: 状态 + 阶段 + 权限/置顶提示 */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-2.5 h-2.5 rounded-full shrink-0 ${isRunning && isForeground ? "dot-pulse" : ""}`}
-              style={{ background: statusMeta.dot }}
-            />
-            <span className="text-sm font-semibold tracking-wide shrink-0" style={{ color: "#f3dc9e" }}>
-              货币战争
-            </span>
-            <span
-              className="text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0"
-              style={{ background: statusMeta.bg, color: statusMeta.fg }}
-            >
-              {statusMeta.label}
-            </span>
+        <div className="h-5 min-h-5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${status.pulse ? "dot-pulse" : ""}`} style={{ background: status.color }} />
+            <span className="text-[11px] truncate" style={{ color: "var(--hud-text-2)" }}>{status.label}</span>
+            {status.badge && <span className="text-[10px] font-mono-code shrink-0" style={{ color: "var(--hud-warn)" }}>{status.badge}</span>}
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0 text-xs font-mono-code">
-            <span
-              className="px-2 py-0.5 rounded-md font-semibold"
-              style={{ background: "rgba(255, 255, 255, 0.08)", color: "#f5dfaa" }}
-            >
-              {matchState.stage || "待机"}
-            </span>
-            {matchState.round > 0 && (
-              <span className="text-[11px] opacity-70">R{matchState.round}</span>
-            )}
+          <div className="flex items-baseline gap-1.5 shrink-0 font-mono-code num">
+            <span className="text-[13px] font-semibold" style={{ color: "var(--hud-accent)" }}>{metrics.stage}</span>
+            {matchState.round > 0 && <span className="text-[11px]" style={{ color: "var(--hud-text-3)" }}>R{matchState.round}</span>}
           </div>
         </div>
-
-        {/* 权限告警（非管理员时醒目提醒） */}
-        {gameStatus.detected && !gameStatus.is_admin && (
-          <div
-            className="px-2.5 py-1 rounded-lg text-[11px] font-medium truncate"
-            style={{
-              background: "rgba(229, 107, 107, 0.20)",
-              border: "1px solid rgba(229, 107, 107, 0.45)",
-              color: "#ffb4b4",
-            }}
-          >
-            ⚠ 非管理员运行，请右键主目录 currency-war-desktop.exe 以管理员身份启动
+        {showDecisionRow && (
+          <div className="min-h-[40px] flex items-stretch gap-2 shrink-0">
+            <span className="w-[2px] rounded-full shrink-0 self-stretch" style={{ background: decisionBar }} />
+            <div className="min-h-[40px] flex items-center min-w-0"><p className="text-[13px] font-medium leading-snug line-clamp-2">{decisionText}</p></div>
           </div>
         )}
-
-        {/* Core 3 Metric Tiles */}
-        <div className="grid grid-cols-3 gap-2">
-          <div
-            className="rounded-xl px-2.5 py-2"
-            style={{ background: "rgba(255, 255, 255, 0.055)", border: "1px solid rgba(255, 255, 255, 0.08)" }}
-          >
-            <div className="flex items-center justify-between text-[11px] opacity-65">
-              <span>金币</span>
-              <span style={{ color: "#e8c882" }}>+{matchState.interest}</span>
+        <div className="grid grid-cols-3 shrink-0">
+          <Metric label="金币">
+            <span className={METRIC_VALUE} style={{ color: "var(--hud-accent)" }}>{metrics.gold}</span>
+            {showInterest && <span className="text-[10px] num" style={{ color: "var(--hud-text-3)" }}>+{matchState.interest}</span>}
+          </Metric>
+          <Metric label="生命" left footer={
+            <div className="mt-1 rounded-full overflow-hidden" style={{ height: 2, background: "var(--hud-line)" }}>
+              <div className="h-full rounded-full" style={{ width: `${hp}%`, background: hpColor, transition: "background var(--dur-2) var(--ease-out)" }} />
             </div>
-            <div className="mt-0.5 text-lg font-bold tabular-nums leading-tight" style={{ color: "#f8e2a8" }}>
-              {matchState.gold}
-            </div>
-          </div>
-
-          <div
-            className="rounded-xl px-2.5 py-2"
-            style={{ background: "rgba(255, 255, 255, 0.055)", border: "1px solid rgba(255, 255, 255, 0.08)" }}
-          >
-            <div className="flex items-center justify-between text-[11px] opacity-65">
-              <span>生命</span>
-              {matchState.streak > 0 && <span style={{ color: "#7fd6ab" }}>{matchState.streak}连</span>}
-            </div>
-            <div className="mt-0.5 text-lg font-bold tabular-nums leading-tight" style={{ color: "#7fd6ab" }}>
-              {matchState.hp}
-            </div>
-            <div className="mt-1 h-1 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.12)" }}>
-              <div className="h-full rounded-full" style={{ width: `${hpPct}%`, background: "#52be8c" }} />
-            </div>
-          </div>
-
-          <div
-            className="rounded-xl px-2.5 py-2"
-            style={{ background: "rgba(255, 255, 255, 0.055)", border: "1px solid rgba(255, 255, 255, 0.08)" }}
-          >
-            <div className="text-[11px] opacity-65">人口 / 备战</div>
-            <div className="mt-0.5 text-lg font-bold tabular-nums leading-tight">
-              {matchState.board_count}/{matchState.board_cap || "-"}
-            </div>
-            <div className="text-[10px] opacity-65 tabular-nums">
-              备战 {matchState.bench_count}/{matchState.bench_cap}
-            </div>
-          </div>
+          }>
+            <span className={METRIC_VALUE} style={{ color: hpColor, transition: "color var(--dur-2) var(--ease-out)" }}>{metrics.hp}</span>
+            {showStreak && <span className="text-[10px] num" style={{ color: "var(--hud-text-3)" }}>{matchState.streak}连</span>}
+          </Metric>
+          <Metric label="人口 / 备战" left>
+            <span className={METRIC_VALUE} style={{ color: "var(--hud-text)" }}>{metrics.popCurrent}/{metrics.popCap > 0 ? metrics.popCap : "-"}</span>
+            {showBenchChip && <span className="text-[10px] num" style={{ color: "var(--hud-text-3)" }}>备战 {matchState.bench_count}/{matchState.bench_cap}</span>}
+          </Metric>
         </div>
-
-        {/* 本局奇遇伙伴 + 三位面首领 */}
-        <div
-          className="rounded-xl px-2.5 py-2 space-y-1.5"
-          style={{
-            background: "rgba(255, 255, 255, 0.05)",
-            border: "1px solid rgba(216, 179, 108, 0.22)",
-          }}
-        >
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="opacity-65 shrink-0">奇遇伙伴</span>
-            <span
-              className="font-medium truncate"
-              style={{ color: partnerDisplay ? "#f5dfaa" : "rgba(238, 241, 246, 0.45)" }}
-              title={partnerDisplay || "待识别"}
-            >
-              {partnerDisplay || "待识别"}
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {(["一位面", "二位面", "三位面"] as const).map((planeLabel, idx) => {
-              const bossName = planeBosses[idx];
-              const isCurrent =
-                activePlaneIdx === idx ||
-                (Boolean(bossName) && Boolean(matchState.current_boss) && bossName === matchState.current_boss);
-              return (
-                <div
-                  key={planeLabel}
-                  className="rounded-lg px-1.5 py-1 min-w-0"
-                  style={{
-                    background: isCurrent ? "rgba(216, 179, 108, 0.18)" : "rgba(0, 0, 0, 0.24)",
-                    border: isCurrent
-                      ? "1px solid rgba(216, 179, 108, 0.55)"
-                      : "1px solid rgba(255, 255, 255, 0.07)",
-                  }}
-                >
-                  <div
-                    className="text-[10px] leading-none"
-                    style={{ color: isCurrent ? "#f5dfaa" : "rgba(238, 241, 246, 0.55)" }}
-                  >
-                    {planeLabel}
-                  </div>
-                  <div
-                    className="mt-1 text-[11px] font-medium truncate leading-tight"
-                    style={{ color: bossName ? "#eef1f6" : "rgba(238, 241, 246, 0.40)" }}
-                    title={bossName || "待识别"}
-                  >
-                    {bossName || "待识别"}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Active Bonds + Shop Recommendations */}
-        <div className="space-y-1.5 min-h-0 flex-1 flex flex-col justify-center">
-          {topBonds.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {topBonds.map((b) => (
-                <span
-                  key={b.id}
-                  className="px-2 py-0.5 rounded-md text-[11px] font-medium tabular-nums"
-                  style={{
-                    background: b.count >= b.next_tier ? "rgba(216, 179, 108, 0.22)" : "rgba(255, 255, 255, 0.07)",
-                    border: "1px solid rgba(216, 179, 108, 0.28)",
-                    color: b.count >= b.next_tier ? "#f5dfaa" : "#d8dee9",
-                  }}
-                >
-                  {b.name} {b.count}/{b.next_tier || b.count}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {preferences.hud_shop_highlight && shopTips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="px-1.5 py-0.5 rounded font-semibold" style={{ background: "#d8b36c", color: "#15120a" }}>
-                推荐买入
-              </span>
-              {shopTips.map((tip, i) => (
-                <span key={i} className="truncate max-w-[110px]" style={{ color: "#f6e3b3" }}>
-                  {tip}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* Action Hint */}
-          <div
-            className="rounded-xl px-2.5 py-2 text-xs leading-snug"
-            style={{
-              background: "rgba(0, 0, 0, 0.30)",
-              border: "1px solid rgba(255, 255, 255, 0.08)",
-              color: "#e6ebf3",
-            }}
-          >
-            <div className="line-clamp-2">
-              {isRunning && !isForeground
-                ? "游戏窗口未置顶，已暂停模拟操作，切回游戏自动恢复"
-                : matchState.action_hint || "已挂接至游戏右上角，按 F7 开始 / 暂停对局"}
+        {agentActive && (
+          <div className="min-h-0 flex flex-col gap-1.5 overflow-hidden shrink" data-testid="hud-agent-feed">
+            {planText && (
+              <div className="flex items-stretch gap-2 min-w-0 shrink-0" data-testid="hud-agent-plan">
+                <span className="w-[2px] rounded-full shrink-0 self-stretch" style={{ background: "var(--hud-accent)" }} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-semibold leading-none" style={{ color: "var(--hud-accent)" }}>🎯 下一步计划</div>
+                  <p className="mt-1 text-[12px] font-semibold leading-snug line-clamp-2">{planText}</p></div>
+              </div>
+            )}
+            {thinkingText && (
+              <div className="min-w-0 shrink-0" data-testid="hud-agent-thinking">
+                <div className="text-[10px] font-semibold leading-none" style={{ color: HUD_ICE }}>💭 思考</div>
+                <p className="mt-0.5 text-[11px] leading-snug line-clamp-3" style={{ color: "var(--hud-text-2)" }}>{thinkingText}</p></div>
+            )}
+            <div className="min-h-0 flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between shrink-0">
+                <span className="text-[10px] font-semibold leading-none" style={{ color: HUD_ICE }}>💬 输出 / 动作流</span>
+                {agentFeed?.seq > 0 && <span className="text-[10px] font-mono-code num" style={{ color: "var(--hud-text-3)" }}>#{agentFeed.seq}</span>}
+              </div>
+              <div className="mt-1 min-h-0 flex flex-col justify-end gap-0.5 overflow-hidden" data-testid="hud-agent-entries">
+                {recentEntries.length === 0 && latestOutput ? (
+                  <FeedRow ts={formatClock(agentFeed?.updated_at)} text={latestOutput} textColor="var(--hud-text-2)" />
+                ) : recentEntries.map((entry, idx) => {
+                  const badge = entryBadge(entry);
+                  return (
+                    <FeedRow
+                      key={`${entry.seq}-${idx}`} ts={entry.time_str || "--:--"} glyph={badge.glyph} glyphColor={badge.color}
+                      text={entryDisplayText(entry)} textColor="var(--hud-text-2)" testId="hud-agent-entry"
+                      tail={(entry.repeat_count ?? 0) > 1 ? <span className="shrink-0 font-mono-code num" style={{ color: "var(--hud-text-3)" }}>×{entry.repeat_count}</span> : undefined}
+                    />
+                  );
+                })}
+                {recentEntries.length > 0 && showLatestOutputRow && (
+                  <FeedRow ts={formatClock(agentFeed?.updated_at)} glyph="▸" glyphColor="var(--hud-accent)" text={latestOutput} textColor="var(--hud-text)" testId="hud-agent-latest-output" />
+                )}
+              </div>
             </div>
           </div>
-        </div>
-
-        {/* Footer Hotkey Strip */}
-        <div
-          className="pt-1.5 flex items-center justify-between text-[10px] opacity-65 font-mono-code"
-          style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
-        >
-          <span>F7 启停 · F9 显隐</span>
-          <span>Shift+Esc 紧急停止</span>
-        </div>
+        )}
+        {showPlaneRow && (
+          <div className="min-h-[18px] flex items-center gap-3 text-[11px] min-w-0 shrink-0">
+            <span className="shrink-0 truncate max-w-[92px]" style={{ color: "var(--hud-text-3)" }}>{partner}</span>
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              {PLANE_LABELS.map((label, idx) => {
+                const boss = matchState.match_bosses?.[idx] ?? null;
+                const isCurrent = activePlane === idx;
+                return (
+                  <span key={label} className="truncate min-w-0" title={`${label} · ${boss || "待识别"}`}
+                    style={{ color: isCurrent ? "var(--hud-text)" : "var(--hud-text-3)", boxShadow: isCurrent ? "inset 0 -1px 0 var(--hud-accent)" : undefined }}>
+                    {label}·{boss || "待识别"}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {showBondRow && (
+          <div className="min-h-[16px] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-mono-code num shrink-0">
+            {topBonds.length === 0 ? <span style={{ color: "var(--hud-text-3)" }}>暂无羁绊</span> : topBonds.map((bond, idx) => (
+              <Fragment key={bond.id}>
+                {idx > 0 && <span style={{ color: "var(--hud-text-3)" }}>·</span>}
+                <span style={{ color: bondReached(bond) ? "var(--hud-accent)" : "var(--hud-text-2)" }}>{bond.name} {bond.count}/{bond.next_tier || bond.count}</span>
+              </Fragment>
+            ))}
+          </div>
+        )}
+        {shopHighlight && shopTips.length > 0 && (
+          <div className="min-h-[16px] flex items-center gap-1.5 text-[11px] min-w-0 shrink-0">
+            <span className="font-semibold shrink-0" style={{ color: "var(--hud-accent)" }}>买</span>
+            <span className="truncate min-w-0" style={{ color: "var(--hud-text-2)" }}>{shopTips.join(" · ")}</span>
+          </div>
+        )}
+        {!isRunning && (
+          <div className="mt-auto pt-1 flex items-center justify-between text-[10px] font-mono-code shrink-0" style={{ borderTop: "1px solid var(--hud-line)", color: "var(--hud-text-3)" }}>
+            <span>F7 启停 · F9 显隐</span><span>Shift+Esc 紧急停止</span>
+          </div>
+        )}
       </div>
     </div>
   );

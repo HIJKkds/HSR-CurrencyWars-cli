@@ -1,0 +1,180 @@
+# autochess/tools 现役工具登记表（Wave 3 · 泳道 3C）
+#
+# 约定：
+#   - 只登记「现役」脚本；新增工具必须在同一次提交内补登记。
+#   - verify_tools.py 会双向校验：登记表无悬空路径、磁盘无未登记脚本、全部可编译、
+#     且字符串字面量里没有硬编码的私机绝对路径。
+#   - name 一律使用相对 autochess/tools/ 的路径，禁止出现本机绝对路径。
+#   - category 取值必须来自下方 categories 声明。
+#
+# 使用：python autochess/tools/verify_tools.py [--quiet|--json]
+version: 1
+categories:
+  pipeline: 数据抓取、采集、切片、训练与解析主链路
+  builder: SSOT 数据构建与静态资源生成
+  dataset: 数据集标注与导出
+  debug: 诊断、回放与调试工具
+  tuner: 可交互权重调参看板生成器
+  devtool: 工具链与数据契约校验入口
+  shared: 工具链共享基建（路径 / 网络 / JSON / 图像切片去重 / HTML 外壳）
+tools:
+  - name: _common.py
+    category: shared
+    purpose: 工具链共享基建（路径、日志、JSON、HTTP 重试、HTML 解析、图像切片与视觉去重、HTML 外壳）
+    entry: python autochess/tools/_common.py --help
+  - name: apply_cleaned_opening_conditions.py
+    category: pipeline
+    purpose: 基于用户拍板的别名词表与边界口径，批量清洗开局条件数据
+    entry: python autochess/tools/apply_cleaned_opening_conditions.py
+  - name: auto_capture_and_crop.py
+    category: pipeline
+    purpose: 游戏窗口定时自动捕获、5 类槽位实时切片与智能视觉去重
+    entry: python autochess/tools/auto_capture_and_crop.py
+  - name: build_star_templates.py
+    category: pipeline
+    purpose: 从实机 1 星 / 2 星参考切片合成 1~4 星透明 RGBA 模板
+    entry: python autochess/tools/build_star_templates.py
+  - name: capture_interval.py
+    category: pipeline
+    purpose: 轻量级定时截取游戏窗口原图（默认每 3 秒一帧）
+    entry: python autochess/tools/capture_interval.py
+  - name: colab_train_lineup_model.py
+    category: pipeline
+    purpose: 通过 Google Colab CLI 调用云端 CUDA 训练阵容排序模型
+    entry: python autochess/tools/colab_train_lineup_model.py
+  - name: crawler.py
+    category: pipeline
+    purpose: 项目网页与图鉴数据爬虫，统一输出 JSON 图鉴
+    entry: python autochess/tools/crawler.py
+  - name: crop_and_dedup_slots.py
+    category: pipeline
+    purpose: 15 分类 YOLO 槽位切片与智能视觉去重
+    entry: python autochess/tools/crop_and_dedup_slots.py
+  - name: crop_snapshots_slots.py
+    category: pipeline
+    purpose: 截图快照按槽位几何自动批量切片
+    entry: python autochess/tools/crop_snapshots_slots.py
+  - name: currency_wars_showcase_harvester.py
+    category: pipeline
+    purpose: 官方货币战争专题展示页无损 JSON 采集与 HAR 导入
+    entry: python autochess/tools/currency_wars_showcase_harvester.py
+  - name: distill_metric_mobilenetv3.py
+    category: pipeline
+    purpose: 把 DINOv2-Small 知识蒸馏为轻量 MobileNetV3 度量 ONNX
+    entry: python autochess/tools/distill_metric_mobilenetv3.py
+  - name: harvest_protagonist_halo_codex.py
+    category: pipeline
+    purpose: 游戏内主角光环图鉴的适配角色自动采集与解析
+    entry: python autochess/tools/harvest_protagonist_halo_codex.py
+  - name: miyoushe_guide_harvester.py
+    category: pipeline
+    purpose: 米游社星穹铁道货币战争攻略采集与离线导入
+    entry: python autochess/tools/miyoushe_guide_harvester.py
+  - name: parse_settlement_screenshots.py
+    category: pipeline
+    purpose: 货币战争结算界面截图批量解析器
+    entry: python autochess/tools/parse_settlement_screenshots.py
+  - name: record_live_match.py
+    category: pipeline
+    purpose: 货币战争实战被动观察记录，落 2/3/4 全流程决策日志
+    entry: python autochess/tools/record_live_match.py
+  - name: season_harvester.py
+    category: pipeline
+    purpose: 赛季资产采集的兼容薄转发入口（规范实现位于 YOLO 目录）
+    entry: python autochess/tools/season_harvester.py
+  - name: builders/build_skin_templates.py
+    category: builder
+    purpose: 皮肤图标精配准与差分蒙版生成方案 A 模板
+    entry: python autochess/tools/builders/build_skin_templates.py
+  - name: builders/consolidate_equipment_codex.py
+    category: builder
+    purpose: 将 154 件实机装备图鉴数据整合进项目 SSOT 数据集
+    entry: python autochess/tools/builders/consolidate_equipment_codex.py
+  - name: builders/crawl_bwiki_competitors.py
+    category: builder
+    purpose: 抓取 BWIKI 竞争对手一览，生成 Boss 与敌人词条 JSON
+    entry: python autochess/tools/builders/crawl_bwiki_competitors.py
+  - name: builders/crawl_sr_wiki_equipment_8195.py
+    category: builder
+    purpose: 抓取米游社货币战争入画奇航专题页的全量装备数据
+    entry: python autochess/tools/builders/crawl_sr_wiki_equipment_8195.py
+  - name: builders/crop_equipment_matrix.py
+    category: builder
+    purpose: 装备合成矩阵图自动精准切片工具
+    entry: python autochess/tools/builders/crop_equipment_matrix.py
+  - name: builders/deploy_codex_item_gallery.py
+    category: builder
+    purpose: 154 张装备图鉴图标按拼音部署至 DINOv2 模板库
+    entry: python autochess/tools/builders/deploy_codex_item_gallery.py
+  - name: builders/export_equipment_tree.py
+    category: builder
+    purpose: 导出结构化装备合成树 JSON 与 Markdown 文档
+    entry: python autochess/tools/builders/export_equipment_tree.py
+  - name: builders/extract_sample_features.py
+    category: builder
+    purpose: 样本集多模态感知特征批处理提取与离线缓存
+    entry: python autochess/tools/builders/extract_sample_features.py
+  - name: builders/harvest_codex_equipment.py
+    category: builder
+    purpose: 合规采集游戏内装备图鉴右侧详情框并解析
+    entry: python autochess/tools/builders/harvest_codex_equipment.py
+  - name: builders/render_state_visual_diagrams.py
+    category: builder
+    purpose: 渲染状态机状态迁移的可视化示意图
+    entry: python autochess/tools/builders/render_state_visual_diagrams.py
+  - name: dataset/annotate_snapshots_for_label_studio.py
+    category: dataset
+    purpose: 用项目 YOLO 权重对截图批量推理并生成 Label Studio 预标注
+    entry: python autochess/tools/dataset/annotate_snapshots_for_label_studio.py
+  - name: dataset/export_label_studio_to_yolo15.py
+    category: dataset
+    purpose: Label Studio JSON 到 YOLO 15 分类数据集的导出工具
+    entry: python autochess/tools/dataset/export_label_studio_to_yolo15.py
+  - name: debug/clean_captures.py
+    category: debug
+    purpose: captures 目录清理与角色切片合并
+    entry: python autochess/tools/debug/clean_captures.py
+  - name: debug/diagnose_frames.py
+    category: debug
+    purpose: 逐帧诊断截图识别结果，定位感知偏差
+    entry: python autochess/tools/debug/diagnose_frames.py
+  - name: debug/diagnose_state_machine.py
+    category: debug
+    purpose: 状态机多模态逐样本诊断与可解释性分析
+    entry: python autochess/tools/debug/diagnose_state_machine.py
+  - name: debug/optimize_state_weights.py
+    category: debug
+    purpose: 多模态状态权重网格寻优与鲁棒性探究
+    entry: python autochess/tools/debug/optimize_state_weights.py
+  - name: debug/replay_dataset_benchmark.py
+    category: debug
+    purpose: 货币战争端到端全链路历史回放基准评测
+    entry: python autochess/tools/debug/replay_dataset_benchmark.py
+  - name: tuners/_tuner_generator_base.py
+    category: tuner
+    purpose: 调参看板生成器共享基座（HTML 外壳、公共 CSS、通用 JS 与落盘管线）
+    entry: python autochess/tools/tuners/_tuner_generator_base.py --help
+  - name: tuners/build_alias_tuner_html.py
+    category: tuner
+    purpose: 编译生成缩写中文名在线标注工作台 HTML 页面
+    entry: python autochess/tools/tuners/build_alias_tuner_html.py
+  - name: tuners/generate_environment_tuner.py
+    category: tuner
+    purpose: 生成投资环境权重与 T 度分级的可交互看板 HTML
+    entry: python autochess/tools/tuners/generate_environment_tuner.py
+  - name: tuners/generate_strategy_tuner.py
+    category: tuner
+    purpose: 生成投资策略权重与 T 度分级的可交互看板 HTML
+    entry: python autochess/tools/tuners/generate_strategy_tuner.py
+  - name: tuners/run_alias_tuner.py
+    category: tuner
+    purpose: 缩写中文名标注工作台的本地服务与快速启动器
+    entry: python autochess/tools/tuners/run_alias_tuner.py
+  - name: verify_data.py
+    category: devtool
+    purpose: Season 2 数据一致性契约门禁
+    entry: python autochess/tools/verify_data.py
+  - name: verify_tools.py
+    category: devtool
+    purpose: 工具目录卫生校验（登记表双向一致、可编译、无私机路径）
+    entry: python autochess/tools/verify_tools.py

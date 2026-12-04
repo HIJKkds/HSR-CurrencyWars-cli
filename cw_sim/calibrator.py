@@ -1,324 +1,243 @@
-# -*- coding: utf-8 -*-
-"""
-cw_sim/calibrator.py - 双轴战斗公式校准器（真实 A8 SSS 满血样本 + 5 类反例分离度 + 装备集中度单调性）
-
-校准闭环（全部在 A8_20 / A8_18 的 3-7 首领战上检验，见 COMBAT_FORMULA.md §4）：
-  1. 正样本：社区 3 份真实 A8 财富造物主 18~20 · SSS 满血通关阵容，要求
-     win_prob >= 0.85 且 clear_time_ratio <= 0.80；
-  2. 反例：5 类典型崩盘阵容（1★ 杂牌 / 纯辅助无主C / 无生存脆皮 / 缺人口 /
-     装备散乱平摊），要求 win_prob <= 0.35；
-  3. 正负分离度 separation_gap >= 0.70；
-  4. 装备集中度单调性：在**完全相同的阵容与完全相同的装备总量**下，只把装备
-     从 1 费挂件逐步搬回主 C，win_prob 必须单调递增（主 C 满装核爆 vs 平摊散装）。
-"""
-from __future__ import annotations
-
-import random
-from typing import Any, Dict, List, Optional, Sequence, Tuple
-
-from cw_sim.combat_model import DualAxisCombatModel
-from cw_sim.data_loader import SimDataBundle, load_sim_data
-from cw_sim.schemas import SimActiveModifiers, SimUnit
-
-# --- 正反例判定阈值（与 COMBAT_FORMULA.md §4 保持一致） ---
-POS_MIN_WIN_PROB = 0.85
-POS_MAX_CLEAR_TIME_RATIO = 0.80
-NEG_MAX_WIN_PROB = 0.35
-MIN_SEPARATION_GAP = 0.70
-
-# --- 装备集中度验证板：与真实 A8 SSS 阵容同构（4 个高费核心 + 4 个 1 费挂件） ---
-# 主 C 遐蝶 3★ 承载 "满装集中" 变量；其余核心与挂件装备在扫描中保持不变，
-# 从而把「装备集中度」隔离成唯一自变量（装备总量恒定 12 件）。
-_CONCENTRATION_CARRY: Tuple[str, int] = ("遐蝶", 3)
-_CONCENTRATION_CORE: Tuple[Tuple[str, int], ...] = (("刃", 2), ("风堇", 2), ("昔涟", 2))
-_CONCENTRATION_FILLERS: Tuple[Tuple[str, int], ...] = (("长夜月", 2), ("火花", 2), ("灵砂", 2))
-_CONCENTRATION_SINK: Tuple[str, int] = ("真珠", 2)  # 承载被"匀摊"出去的剩余装备的 1 费挂件
-_CONCENTRATION_ITEM_BUDGET = 12
-
-
-# 社区样本里的简写 → 真实角色全名（觉醒/形态后缀）。缺这一层会让"开拓者/三月七"
-# 回退成"3 费无职责无羁绊"，系统性低估社区样本。
-_CHARACTER_ALIASES: Dict[str, str] = {
-    "开拓者": "开拓者·欢愉",
-    "三月七": "三月七·巡猎",
-}
-
-
+from __future__ import annotations; import json, math, os, random; from collections import Counter, defaultdict; from pathlib import Path; from typing import Any, Dict, List, Optional, Sequence, Tuple
+from cw_sim.combat_model import DualAxisCombatModel; from cw_sim.data_loader import SimDataBundle, load_sim_data; from cw_sim.schemas import SimActiveModifiers, SimUnit
+_ENV_LIVE_LOG_DIR = os.environ.get('CW_LIVE_LOG_DIR')
+DEFAULT_LIVE_LOG_DIR: Path = Path(_ENV_LIVE_LOG_DIR).expanduser() if _ENV_LIVE_LOG_DIR else Path(__file__).resolve().parents[1] / 'autochess' / 'data' / 'ml' / 'live_match_logs'
+LIVE_LOG_SIM_EPISODES = 16; LIVE_LOG_MAX_KS = 0.35; LIVE_LOG_MAX_BIAS = 0.45; LIVE_LOG_MAX_WIN_RATE_GAP = 0.2; LIVE_LOG_GATING_AXES = ('gold', 'pop', 'combat_win_rate')
+LIVE_LOG_DIAGNOSTIC_AXES = ('hp', 'hp_delta_combat', 'bonds_per_record', 'rounds_per_match'); POS_MIN_WIN_PROB, POS_MAX_CLEAR_TIME_RATIO, NEG_MAX_WIN_PROB, MIN_SEPARATION_GAP = (0.85, 0.8, 0.35, 0.7)
+_CONCENTRATION_CARRY, _CONCENTRATION_SINK = (('遐蝶', 3), ('真珠', 2)); _CONCENTRATION_CORE = (('刃', 2), ('风堇', 2), ('昔涟', 2)); _CONCENTRATION_FILLERS = (('长夜月', 2), ('火花', 2), ('灵砂', 2))
+_CONCENTRATION_ITEM_BUDGET = 12; _CHARACTER_ALIASES: Dict[str, str] = {'开拓者': '开拓者·欢愉', '三月七': '三月七·巡猎'}
 def _resolve_spec(bundle: SimDataBundle, role_name: str) -> Optional[Any]:
-    """解析角色名，越靠前的来源越可信（全部 miss 才返回 None）。
-
-    1. bundle.resolve_character(name)：代理 1 在 data_loader 提供的统一入口
-       （含 aliases.json 与"开拓者 → 开拓者·欢愉"这类前缀根别名），存在即优先；
-    2. bundle.characters 精确名；
-    3. 中点变体（阮•梅 ↔ 阮·梅）；
-    4. _CHARACTER_ALIASES 简写别名（开拓者 → 开拓者·欢愉、三月七 → 三月七·巡猎）；
-    5. 前缀根匹配（name 是某角色全名 "·" 之前的部分），按名称排序保证确定性。
-    """
-    raw = str(role_name or "").strip()
-    if not raw:
-        return None
-
-    resolver = getattr(bundle, "resolve_character", None)
+    raw = str(role_name or '').strip()
+    if not raw: return None
+    resolver = getattr(bundle, 'resolve_character', None)
     if callable(resolver):
-        try:
-            spec = resolver(raw)
-        except Exception:  # noqa: BLE001 - 解析异常不得打断校准
-            spec = None
-        if spec is not None:
-            return spec
-
-    spec = bundle.characters.get(raw)
-    if spec is not None:
-        return spec
-
-    for variant in (raw.replace("•", "·"), raw.replace("·", "•")):
-        spec = bundle.characters.get(variant)
-        if spec is not None:
-            return spec
-
-    alias = _CHARACTER_ALIASES.get(raw)
-    if alias:
-        spec = bundle.characters.get(alias)
-        if spec is not None:
-            return spec
-
-    head = raw.split("·", 1)[0]
+        try: spec = resolver(raw)
+        except Exception: spec = None
+        if spec is not None: return spec
+    for cand in (raw, raw.replace('•', '·'), raw.replace('·', '•'), _CHARACTER_ALIASES.get(raw)):
+        spec = bundle.characters.get(cand) if cand else None
+        if spec is not None: return spec
+    head = raw.split('·', 1)[0]
     for full_name in sorted(bundle.characters):
-        if full_name.split("·", 1)[0] == head:
-            return bundle.characters[full_name]
+        if full_name.split('·', 1)[0] == head: return bundle.characters[full_name]
     return None
-
-
 def _build_unit(bundle: SimDataBundle, uid: int, role_name: str, star: int, item_count: int) -> SimUnit:
-    # 统一走 _resolve_spec：官方 resolve_character → 精确名 → 中点变体 → 别名 → 前缀根
-    spec = _resolve_spec(bundle, role_name)
-    cost = spec.cost if spec else 3
-    bonds = spec.bonds if spec else ()
-    role_types = spec.role_types if spec else ()
-    pref_row = spec.preferred_row if spec else "front"
-    zone = "back" if pref_row == "back" else "front"
-    rec = list(spec.recommended_items) if spec else []
-    items = [rec[k] if k < len(rec) else f"进阶装备_{k}" for k in range(max(0, int(item_count)))]
-    return SimUnit(
-        uid=uid,
-        role_name=spec.name if spec else role_name,
-        cost=cost,
-        star=star,
-        bonds=bonds,
-        role_types=role_types,
-        preferred_row=pref_row,
-        zone=zone,
-        slot_idx=uid - 1,
-        equipped_items=items,
-    )
-
-
+    spec = _resolve_spec(bundle, role_name); pref_row = spec.preferred_row if spec else 'front'; rec = list(spec.recommended_items) if spec else []
+    return SimUnit(uid=uid, role_name=spec.name if spec else role_name, cost=spec.cost if spec else 3, star=star, bonds=spec.bonds if spec else (), role_types=spec.role_types if spec else (),
+             preferred_row=pref_row, zone='back' if pref_row == 'back' else 'front', slot_idx=uid - 1, equipped_items=[rec[k] if k < len(rec) else f'进阶装备_{k}' for k in range(max(0, int(item_count)))])
 def _sample_modifiers(bundle: SimDataBundle, sample: Dict[str, Any]) -> SimActiveModifiers:
-    """把社区样本的环境/策略/光环/词缀还原成局内修正器（词缀作用于敌方三维）。"""
-    mods = SimActiveModifiers(
-        selected_adventure=sample.get("adventure"),
-        selected_env="calibration_env",
-        selected_strategies=["s1", "s2", "s3"],
-        selected_halos=[(f"h{k}", r) for k, r in enumerate(sample.get("halo_targets") or [])],
-        active_affixes=list(sample.get("affixes") or []),
-    )
+    mods = SimActiveModifiers(selected_adventure=sample.get('adventure'), selected_env='calibration_env', selected_strategies=['s1', 's2', 's3'], selected_halos=[(f'h{k}', r) for k,
+             r in enumerate(sample.get('halo_targets') or [])], active_affixes=list(sample.get('affixes') or []))
     for af in mods.active_affixes:
         eff = bundle.affix_effects.get(af, {})
-        if eff.get("boss_enemy_mult"):
-            mods.boss_enemy_mult *= float(eff["boss_enemy_mult"])
-        if eff.get("enemy_hp_mult"):
-            mods.enemy_hp_mult *= float(eff["enemy_hp_mult"])
-        if eff.get("enemy_atk_mult"):
-            mods.enemy_atk_mult *= float(eff["enemy_atk_mult"])
+        for key in ('boss_enemy_mult', 'enemy_hp_mult', 'enemy_atk_mult'):
+            if eff.get(key): setattr(mods, key, getattr(mods, key) * float(eff[key]))
     return mods
-
-
 def build_concentration_board(bundle: SimDataBundle, carry_items: int) -> Tuple[List[SimUnit], int]:
-    """构造装备集中度验证板：装备总量恒定，只改变「主 C 背包」与「1 费挂件」的归属。
-
-    - carry_items = 3：主 C 满装集中（3 件 BiS 成装，挂件仅保留 9 件散装）
-    - carry_items = 0：主 C 裸装，全部 12 件装备匀摊到 4 个 1 费挂件（neg_scattered_items）
-    """
-    k = max(0, min(3, int(carry_items)))
-    layout: List[Tuple[str, int, int]] = [(_CONCENTRATION_CARRY[0], _CONCENTRATION_CARRY[1], k)]
-    layout += [(name, star, 0) for name, star in _CONCENTRATION_CORE]
-    layout += [(name, star, 3) for name, star in _CONCENTRATION_FILLERS]
-    layout.append((_CONCENTRATION_SINK[0], _CONCENTRATION_SINK[1], _CONCENTRATION_ITEM_BUDGET - 9 - k))
-    units = [_build_unit(bundle, i + 1, name, star, cnt) for i, (name, star, cnt) in enumerate(layout)]
-    total_items = sum(len(u.equipped_items) for u in units)
-    return units, total_items
-
-
-def evaluate_concentration_sweep(
-    bundle: Optional[SimDataBundle] = None,
-    model: Optional[DualAxisCombatModel] = None,
-    *,
-    max_carry_items: int = 3,
-) -> Dict[str, Any]:
-    """装备集中度扫描：装备总量恒定 12 件，主 C 从 0 件 → 3 件满装，胜率必须单调递增。"""
-    data = bundle or load_sim_data()
-    cm = model or DualAxisCombatModel(data)
-    rng = random.Random(2026)
-    base_mods = SimActiveModifiers(selected_env="env", selected_strategies=["s1", "s2"])
-
+    k = max(0, min(3, int(carry_items))); layout = [(_CONCENTRATION_CARRY[0], _CONCENTRATION_CARRY[1], k)]; layout += [(name, star, 0) for name, star in _CONCENTRATION_CORE]
+    layout += [(name, star, 3) for name, star in _CONCENTRATION_FILLERS]; layout.append((_CONCENTRATION_SINK[0], _CONCENTRATION_SINK[1], _CONCENTRATION_ITEM_BUDGET - 9 - k))
+    units = [_build_unit(bundle, i + 1, name, star, cnt) for i, (name, star, cnt) in enumerate(layout)]; return (units, sum((len(u.equipped_items) for u in units)))
+def evaluate_concentration_sweep(bundle: Optional[SimDataBundle]=None, model: Optional[DualAxisCombatModel]=None, *, max_carry_items: int=3) -> Dict[str, Any]:
+    data = bundle or load_sim_data(); cm = model or DualAxisCombatModel(data); rng = random.Random(2026); mods = SimActiveModifiers(selected_env='env', selected_strategies=['s1', 's2'])
     rows: List[Dict[str, Any]] = []
     for k in range(0, max(1, int(max_carry_items)) + 1):
-        units, total_items = build_concentration_board(data, k)
-        rep = cm.resolve_battle(
-            stage_id="3-7",
-            plane=3,
-            node_type="boss",
-            difficulty="A8_20",
-            field_units=units,
-            modifiers=base_mods,
-            rng=rng,
-        )
-        rows.append({
-            "carry_items": k,
-            "carry_item_share": round(k / 3.0, 3),
-            "total_items": total_items,
-            "team_dps": rep.team_dps,
-            "team_ehp": rep.team_ehp,
-            "clear_time_ratio": rep.clear_time_ratio,
-            "win_prob": rep.win_prob,
-        })
-
-    probs = [r["win_prob"] for r in rows]
-    monotonic = all(b >= a - 1e-9 for a, b in zip(probs, probs[1:]))
-    item_counts = {r["total_items"] for r in rows}
-    return {
-        "board": "遐蝶3★(主C) + 刃/风堇/昔涟 + 长夜月/火花/灵砂/真珠(1费挂件)",
-        "item_budget_constant": len(item_counts) == 1,
-        "total_items": rows[0]["total_items"],
-        "rows": rows,
-        "monotonic_in_win_prob": bool(monotonic),
-        "scattered_win_prob": probs[0],
-        "concentrated_win_prob": probs[-1],
-        "concentration_spread": round(probs[-1] - probs[0], 4),
-    }
-
-
-def evaluate_calibration_suite(
-    bundle: Optional[SimDataBundle] = None,
-    model: Optional[DualAxisCombatModel] = None,
-) -> Dict[str, Any]:
-    """用 3 份真实 A8 SSS 样本 + 5 份典型反例阵容验证双轴战斗公式的合理性与分离度。"""
-    data = bundle or load_sim_data()
-    cm = model or DualAxisCombatModel(data)
-    rng = random.Random(2026)
-
-    positives: List[Dict[str, Any]] = []
-    for sample in data.community_samples:
-        units = [
-            _build_unit(
-                data,
-                i + 1,
-                str(u.get("role_name") or ""),
-                int(u.get("star", 2) or 2),
-                int(u.get("item_count", 0) or 0),
-            )
-            for i, u in enumerate(sample.get("lineup") or [])
-        ]
-        mods = _sample_modifiers(data, sample)
-
-        diff = str(sample.get("difficulty_tier") or "A8_20")
-        rep = cm.resolve_battle(
-            stage_id="3-7",
-            plane=3,
-            node_type="boss",
-            difficulty=diff,
-            field_units=units,
-            modifiers=mods,
-            rng=rng,
-        )
-        positives.append({
-            "id": sample.get("id"),
-            "difficulty": diff,
-            "win_prob": rep.win_prob,
-            "clear_time_ratio": rep.clear_time_ratio,
-            "team_dps": rep.team_dps,
-            "team_ehp": rep.team_ehp,
-            "team_power": rep.team_power,
-            "enemy_power": rep.enemy_power,
-            "passed": bool(
-                rep.win_prob >= POS_MIN_WIN_PROB and rep.clear_time_ratio <= POS_MAX_CLEAR_TIME_RATIO
-            ),
-            "breakdown": rep.breakdown,
-        })
-
-    # 构造 5 类反例阵容（在 A8_20 3-7 首领战应显著弱于真实 SSS 队）
-    all_specs = list(data.characters.values())
-    low_cost = [s for s in all_specs if s.cost <= 2][:8]
-    supports_only = [s for s in all_specs if "主c" not in s.role_types and "输出" not in s.role_types][:8]
-    carries_no_sustain = [s for s in all_specs if ("主c" in s.role_types or "输出" in s.role_types) and "生存" not in s.role_types][:8]
-    scattered_units, scattered_items = build_concentration_board(data, 0)
-
-    neg_cases: List[Tuple[str, str, Sequence[SimUnit]]] = [
-        ("neg_1star_ragtag", "全 1★ 低费杂牌（无升星/无成装）", [_build_unit(data, i + 1, s.name, 1, 0) for i, s in enumerate(low_cost)]),
-        ("neg_no_carry_support_only", "纯辅助无主 C（打不死怪）", [_build_unit(data, i + 1, s.name, 2, 1) for i, s in enumerate(supports_only)]),
-        ("neg_no_sustain_glass", "8 个纯输出 0 生存（无治疗/无守护，EHP 崩溃）", [_build_unit(data, i + 1, s.name, 2, 1) for i, s in enumerate(carries_no_sustain)]),
-        ("neg_underpop_5units", "缺人口 5 单位（前排与羁绊全断档）", [_build_unit(data, i + 1, s.name, 2, 1) for i, s in enumerate(all_specs[:5])]),
-        ("neg_scattered_items", "装备散乱平摊给 1 费挂件（主 C 裸装，同 12 件总量）", scattered_units),
-    ]
-    negatives: List[Dict[str, Any]] = []
-    base_mods = SimActiveModifiers(selected_env="env", selected_strategies=["s1", "s2"])
-    for name, desc, units in neg_cases:
-        rep = cm.resolve_battle(
-            stage_id="3-7",
-            plane=3,
-            node_type="boss",
-            difficulty="A8_20",
-            field_units=units,
-            modifiers=base_mods,
-            rng=rng,
-        )
-        negatives.append({
-            "id": name,
-            "desc": desc,
-            "units": len(units),
-            "items": sum(len(u.equipped_items) for u in units),
-            "win_prob": rep.win_prob,
-            "clear_time_ratio": rep.clear_time_ratio,
-            "team_dps": rep.team_dps,
-            "team_ehp": rep.team_ehp,
-            "team_power": rep.team_power,
-            "enemy_power": rep.enemy_power,
-            "survival_ratio": rep.breakdown.get("survival_ratio"),
-            "survival_factor": rep.breakdown.get("survival_factor"),
-            "passed": bool(rep.win_prob <= NEG_MAX_WIN_PROB),
-        })
-
-    pos_avg = sum(p["win_prob"] for p in positives) / max(1, len(positives))
-    neg_avg = sum(n["win_prob"] for n in negatives) / max(1, len(negatives))
-    sep = pos_avg - neg_avg
-    sweep = evaluate_concentration_sweep(data, cm)
-
-    positives_ok = all(p["passed"] for p in positives)
-    negatives_ok = all(n["passed"] for n in negatives)
-    return {
-        "positive_avg_win_prob": round(pos_avg, 4),
-        "negative_avg_win_prob": round(neg_avg, 4),
-        "separation_gap": round(sep, 4),
-        "worst_positive_win_prob": round(min(p["win_prob"] for p in positives), 4),
-        "max_positive_clear_time_ratio": round(max(p["clear_time_ratio"] for p in positives), 4),
-        "worst_negative_win_prob": round(max(n["win_prob"] for n in negatives), 4),
-        "thresholds": {
-            "pos_min_win_prob": POS_MIN_WIN_PROB,
-            "pos_max_clear_time_ratio": POS_MAX_CLEAR_TIME_RATIO,
-            "neg_max_win_prob": NEG_MAX_WIN_PROB,
-            "min_separation_gap": MIN_SEPARATION_GAP,
-        },
-        "all_positives_passed": bool(positives_ok),
-        "all_negatives_passed": bool(negatives_ok),
-        "concentration_sweep": sweep,
-        "calibration_passed": bool(
-            positives_ok
-            and negatives_ok
-            and pos_avg >= POS_MIN_WIN_PROB
-            and neg_avg <= NEG_MAX_WIN_PROB
-            and sep >= MIN_SEPARATION_GAP
-            and sweep["monotonic_in_win_prob"]
-        ),
-        "positives": positives,
-        "negatives": negatives,
-    }
+        units, total_items = build_concentration_board(data, k); rep = cm.resolve_battle(stage_id='3-7', plane=3, node_type='boss', difficulty='A8_20', field_units=units, modifiers=mods, rng=rng)
+        rows.append({'carry_items': k, 'carry_item_share': round(k / 3.0, 3), 'total_items': total_items, 'team_dps': rep.team_dps, 'team_ehp': rep.team_ehp, 'clear_time_ratio': rep.clear_time_ratio,
+                 'win_prob': rep.win_prob})
+    probs = [r['win_prob'] for r in rows]
+    return {'board': '遐蝶3★(主C) + 刃/风堇/昔涟 + 长夜月/火花/灵砂/真珠(1费挂件)', 'item_budget_constant': len({r['total_items'] for r in rows}) == 1, 'total_items': rows[0]['total_items'], 'rows': rows,
+             'monotonic_in_win_prob': bool(all((b >= a - 1e-09 for a, b in zip(probs, probs[1:])))), 'scattered_win_prob': probs[0], 'concentrated_win_prob': probs[-1],
+             'concentration_spread': round(probs[-1] - probs[0], 4)}
+def evaluate_calibration_suite(bundle: Optional[SimDataBundle]=None, model: Optional[DualAxisCombatModel]=None, *, live_log_dir: Optional[Any]=None, live_logs: Optional[Sequence[Dict[str, Any]]]=None,
+         live_sim_episodes: int=LIVE_LOG_SIM_EPISODES) -> Dict[str, Any]:
+    data = bundle or load_sim_data(); cm = model or DualAxisCombatModel(data); rng = random.Random(2026); specs = list(data.characters.values())
+    carries = [s for s in specs if '主c' in s.role_types or '输出' in s.role_types]; base = SimActiveModifiers(selected_env='env', selected_strategies=['s1', 's2'])
+    mk = lambda i, s, star, n: _build_unit(data, i + 1, s.name, star, n); scattered, _ = build_concentration_board(data, 0)
+    neg_cases = (('neg_1star_ragtag', '全 1★ 低费杂牌（无升星/无成装）', [mk(i, s, 1, 0) for i, s in enumerate([s for s in specs if s.cost <= 2][:8])]), ('neg_no_carry_support_only', '纯辅助无主 C（打不死怪）', [mk(i, s, 2,
+             1) for i, s in enumerate([s for s in specs if s not in carries][:8])]), ('neg_no_sustain_glass', '8 个纯输出 0 生存（无治疗/无守护，EHP 崩溃）', [mk(i, s, 2, 1) for i,
+             s in enumerate([s for s in carries if '生存' not in s.role_types][:8])]), ('neg_underpop_5units', '缺人口 5 单位（前排与羁绊全断档）', [mk(i, s, 2, 1) for i, s in enumerate(specs[:5])]),
+             ('neg_scattered_items', '装备散乱平摊给 1 费挂件（主 C 裸装，同 12 件总量）', scattered))
+    cases = [('pos', str(s.get('id')), '', [_build_unit(data, i + 1, str(u.get('role_name') or ''), int(u.get('star', 2) or 2), int(u.get('item_count', 0) or 0)) for i,
+             u in enumerate(s.get('lineup') or [])], _sample_modifiers(data, s), str(s.get('difficulty_tier') or 'A8_20')) for s in data.community_samples]
+    cases += [('neg', name, desc, units, base, 'A8_20') for name, desc, units in neg_cases]; positives: List[Dict[str, Any]] = []; negatives: List[Dict[str, Any]] = []
+    for kind, cid, desc, units, mods, diff in cases:
+        rep = cm.resolve_battle(stage_id='3-7', plane=3, node_type='boss', difficulty=diff, field_units=units, modifiers=mods, rng=rng)
+        if kind == 'pos':
+            positives.append({'id': cid, 'difficulty': diff, 'win_prob': rep.win_prob, 'clear_time_ratio': rep.clear_time_ratio, 'team_dps': rep.team_dps, 'team_ehp': rep.team_ehp,
+                     'team_power': rep.team_power, 'enemy_power': rep.enemy_power, 'passed': bool(rep.win_prob >= POS_MIN_WIN_PROB and rep.clear_time_ratio <= POS_MAX_CLEAR_TIME_RATIO),
+                     'breakdown': rep.breakdown})
+        else:
+            negatives.append({'id': cid, 'desc': desc, 'units': len(units), 'items': sum((len(u.equipped_items) for u in units)), 'win_prob': rep.win_prob, 'clear_time_ratio': rep.clear_time_ratio,
+                     'team_dps': rep.team_dps, 'team_ehp': rep.team_ehp, 'team_power': rep.team_power, 'enemy_power': rep.enemy_power, 'survival_ratio': rep.breakdown.get('survival_ratio'),
+                     'survival_factor': rep.breakdown.get('survival_factor'), 'passed': bool(rep.win_prob <= NEG_MAX_WIN_PROB)})
+    pos_avg = sum((p['win_prob'] for p in positives)) / max(1, len(positives)); neg_avg = sum((n['win_prob'] for n in negatives)) / max(1, len(negatives)); sep = pos_avg - neg_avg
+    sweep = evaluate_concentration_sweep(data, cm); positives_ok = all((p['passed'] for p in positives)); negatives_ok = all((n['passed'] for n in negatives))
+    live_cal = evaluate_live_log_calibration(live_logs, bundle=data, dir_path=live_log_dir, sim_episodes=live_sim_episodes)
+    static_passed = bool(positives_ok and negatives_ok and (pos_avg >= POS_MIN_WIN_PROB) and (neg_avg <= NEG_MAX_WIN_PROB) and (sep >= MIN_SEPARATION_GAP) and sweep['monotonic_in_win_prob'])
+    live_verdict = live_cal.get('passed')
+    return {'positive_avg_win_prob': round(pos_avg, 4), 'negative_avg_win_prob': round(neg_avg, 4), 'separation_gap': round(sep, 4),
+             'worst_positive_win_prob': round(min((p['win_prob'] for p in positives)), 4), 'max_positive_clear_time_ratio': round(max((p['clear_time_ratio'] for p in positives)), 4),
+             'worst_negative_win_prob': round(max((n['win_prob'] for n in negatives)), 4), 'thresholds': {'pos_min_win_prob': POS_MIN_WIN_PROB, 'pos_max_clear_time_ratio': POS_MAX_CLEAR_TIME_RATIO,
+             'neg_max_win_prob': NEG_MAX_WIN_PROB, 'min_separation_gap': MIN_SEPARATION_GAP}, 'all_positives_passed': bool(positives_ok), 'all_negatives_passed': bool(negatives_ok),
+             'concentration_sweep': sweep, 'calibration_passed': bool(static_passed and (live_verdict is None or bool(live_verdict))), 'calibration_passed_without_live_logs': bool(static_passed),
+             'live_log_calibration': live_cal, 'evidence_sources': {'positive_samples': len(positives), 'negative_samples': len(negatives), 'concentration_sweep_rows': len(sweep.get('rows') or ()),
+             'live_match_logs': {'available': bool(live_cal.get('available')), 'matches': int(live_cal.get('matches') or 0), 'records': int(live_cal.get('records') or 0),
+             'reason': live_cal.get('reason')}}, 'positives': positives, 'negatives': negatives}
+def _resolve_live_log_dir(dir_path: Optional[Any]=None) -> Path: return Path(DEFAULT_LIVE_LOG_DIR) if dir_path is None else Path(dir_path).expanduser()
+def load_live_match_logs(dir_path: Optional[Any]=None) -> List[Dict[str, Any]]:
+    root = _resolve_live_log_dir(dir_path)
+    try:
+        if not root.is_dir(): return []
+        files = sorted(root.glob('*.jsonl'))
+    except OSError: return []
+    records: List[Dict[str, Any]] = []
+    for path in files:
+        try: text = path.read_text(encoding='utf-8-sig', errors='replace')
+        except OSError: continue
+        for line_no, raw_line in enumerate(text.splitlines(), 1):
+            line = raw_line.strip()
+            if not line: continue
+            try: obj = json.loads(line)
+            except (json.JSONDecodeError, ValueError, TypeError): continue
+            if isinstance(obj, dict): records.append(dict(obj, _source_file=path.name, _line_no=line_no))
+    return records
+def _num(value: Any, cast: Any) -> Optional[Any]:
+    try: return None if value is None or isinstance(value, bool) else cast(value)
+    except (TypeError, ValueError): return None
+_as_int = lambda value: _num(value, int); _as_float = lambda value: _num(value, float)
+def _stage_plane(stage: Any) -> int:
+    try: return int(str(stage or '').split('-', 1)[0])
+    except (TypeError, ValueError): return 0
+def _quantile(values: Sequence[float], q: float) -> Optional[float]:
+    if not values: return None
+    xs = sorted((float(v) for v in values))
+    if len(xs) == 1: return round(xs[0], 4)
+    pos = (len(xs) - 1) * max(0.0, min(1.0, float(q))); lo, hi = (int(math.floor(pos)), int(math.ceil(pos)))
+    if lo == hi: return round(xs[lo], 4)
+    frac = pos - lo; return round(xs[lo] * (1.0 - frac) + xs[hi] * frac, 4)
+def _quantile_summary(values: Sequence[float]) -> Dict[str, Any]:
+    if not values: return {'n': 0}
+    return {'n': len(values), 'q10': _quantile(values, 0.1), 'q50': _quantile(values, 0.5), 'q90': _quantile(values, 0.9), 'mean': round(sum((float(v) for v in values)) / len(values), 4)}
+def _ks_two_sample(a: Sequence[float], b: Sequence[float]) -> Optional[float]:
+    if not a or not b: return None
+    xs, ys = (sorted((float(v) for v in a)), sorted((float(v) for v in b))); n, m, i, j, best = (len(xs), len(ys), 0, 0, 0.0)
+    while i < n or j < m:
+        cur = xs[i] if j >= m else ys[j] if i >= n else xs[i] if xs[i] <= ys[j] else ys[j]
+        while i < n and xs[i] <= cur: i += 1
+        while j < m and ys[j] <= cur: j += 1
+        gap = abs(i / float(n) - j / float(m)); best = gap if gap > best else best
+    return round(best, 4)
+def _axis_report(name: str, live: Sequence[float], sim: Sequence[float], *, gating: bool) -> Dict[str, Any]:
+    out: Dict[str, Any] = {'axis': name, 'gating': bool(gating), 'live_n': len(live), 'sim_n': len(sim), 'live_quantiles': _quantile_summary(live), 'sim_quantiles': _quantile_summary(sim)}
+    out['ks'] = _ks_two_sample(live, sim); ql, qs = (out['live_quantiles'], out['sim_quantiles']); out['median_gap'] = out['normalized_gap'] = None
+    if ql.get('n') and qs.get('n'):
+        median_gap = abs(float(ql['q50']) - float(qs['q50'])); spread = max(abs(float(qs['q90']) - float(qs['q10'])), abs(float(ql['q90']) - float(ql['q10'])), abs(float(qs['q50'])) * 0.25, 1e-06)
+        out['median_gap'], out['normalized_gap'] = (round(median_gap, 4), round(median_gap / spread, 4))
+    return out
+def _blank_stats() -> Dict[str, Any]:
+    return {'hp': [], 'gold': [], 'pop': [], 'pop_cap': [], 'hp_delta': [], 'bonds': [], 'rounds': [], 'final_hp': [], 'hp_by_plane': defaultdict(list), 'gold_by_plane': defaultdict(list),
+             'bonds_c': Counter(), 'outcomes': Counter(), 'grades': Counter()}
+def _stats_report(d: Dict[str, Any], *, matches: int, prep: int, combat: int) -> Dict[str, Any]:
+    total = sum(d['outcomes'].values()); win_rate = d['outcomes'].get('win', 0) / total if total else None; q = lambda key: _quantile_summary(d[key])
+    return {'matches': matches, 'prep_records': prep, 'combat_records': combat, 'hp': q('hp'), 'gold': q('gold'), 'pop': q('pop'), 'pop_cap': q('pop_cap'), 'hp_delta': q('hp_delta'),
+             'bonds_per_record': q('bonds'), 'rounds_per_match': q('rounds'), 'final_hp': q('final_hp'), 'combat_win_rate': round(win_rate, 4) if win_rate is not None else None,
+             'outcomes': dict(d['outcomes']), 'grades': dict(d['grades']), 'top_bonds': [[b, int(c)] for b, c in d['bonds_c'].most_common(15)], 'hp_by_plane': {int(k): _quantile_summary(v) for k,
+             v in sorted(d['hp_by_plane'].items()) if v}, 'gold_by_plane': {int(k): _quantile_summary(v) for k, v in sorted(d['gold_by_plane'].items()) if v}, '_series': dict(zip(('hp', 'gold', 'pop',
+             'hp_delta_combat', 'rounds_per_match', 'bonds_per_record'), (d['hp'], d['gold'], d['pop'], d['hp_delta'], d['rounds'], d['bonds'])))}
+def _collect(obs) -> Tuple[Dict[str, Any], int, int]:
+    d = _blank_stats(); prep = combat = 0
+    for o in obs:
+        if 'rounds' in o: d['rounds'].append(o['rounds'])
+        elif 'outcome' in o:
+            combat += 1
+            if o['delta'] is not None: d['hp_delta'].append(o['delta'])
+            if o['outcome']: d['outcomes'][o['outcome']] += 1
+        elif 'grade' in o:
+            if o['grade']: d['grades'][str(o['grade'])] += 1
+            if o['final_hp'] is not None: d['final_hp'].append(o['final_hp'])
+        else:
+            prep += 1
+            for key, bucket in (('hp', 'hp'), ('gold', 'gold')):
+                if o[key] is not None:
+                    d[bucket].append(o[key]); d[bucket + '_by_plane'][o['plane']].append(o[key])
+            if o['pop'] is not None: d['pop'].append(o['pop'])
+            if o['cap'] is not None: d['pop_cap'].append(o['cap'])
+            if o['bonds'] is not None:
+                valid = [str(k) for k, v in o['bonds'].items() if (_as_int(v) or 0) > 0]; d['bonds_c'].update(valid); d['bonds'].append(float(len(valid)))
+    return (d, prep, combat)
+def _live_obs(by_match):
+    ok = lambda v, lo, hi: float(v) if v is not None and lo <= v <= hi else None
+    for _key, group in sorted(by_match.items()):
+        rows = sorted(group, key=lambda r: _as_int(r.get('seq')) or 0)
+        if not rows: continue
+        stages, combat = (set(), 0)
+        for rec in rows:
+            event = str(rec.get('event') or '')
+            if event == 'prep_decision':
+                stage, pop, bonds = (rec.get('stage'), rec.get('pop'), rec.get('active_bonds'))
+                if stage: stages.add(str(stage))
+                has_pop = isinstance(pop, (list, tuple))
+                yield {'plane': _stage_plane(stage), 'hp': ok(_as_int(rec.get('hp')), 1, 100), 'gold': ok(_as_int(rec.get('gold')), 0, 200), 'pop': ok(_as_int(pop[0]), 0,
+                         12) if has_pop and pop else None, 'cap': ok(_as_int(pop[1]), 0, 12) if has_pop and len(pop) > 1 else None, 'bonds': bonds if isinstance(bonds, dict) else None}
+            elif event == 'combat_result':
+                combat += 1; delta = _as_int(rec.get('hp_delta'))
+                if delta is None:
+                    before, after = (_as_int(rec.get('hp_before')), _as_int(rec.get('hp_after'))); delta = None if before is None or after is None else after - before
+                yield {'delta': ok(delta, -100, 100), 'outcome': {'win': 'win', 'lose': 'lose', 'loss': 'lose', 'draw': 'draw'}.get(str(rec.get('round_outcome') or '').strip().lower())}
+            elif event == 'match_label': yield {'grade': rec.get('grade'), 'final_hp': ok(_as_int(rec.get('final_hp')), 0, 100)}
+        yield {'rounds': float(len(stages)) if stages else float(combat)}
+def summarize_live_log_traces(logs: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    by_match: Dict[str, List[Dict[str, Any]]] = {}
+    for rec in logs or ():
+        if isinstance(rec, dict): by_match.setdefault(str(rec.get('_source_file') or rec.get('match_id') or 'unknown'), []).append(rec)
+    d, prep, combat = _collect(_live_obs(by_match)); return _stats_report(d, matches=len(by_match), prep=prep, combat=combat)
+def _sim_obs(rows):
+    ok = lambda v, lo, hi: v if v is not None and lo <= v <= hi else None
+    for s in rows:
+        traces = list(getattr(s, 'traces', None) or ())
+        for tr in traces:
+            plane = int(getattr(tr, 'plane', 0) or 0)
+            yield {'plane': plane, 'hp': ok(_as_float(getattr(tr, 'hp_after', None)), 0, 100), 'gold': ok(_as_float(getattr(tr, 'gold_end', None)), 0, 200), 'pop': ok(_as_float(getattr(tr, 'level',
+                     None)), 0, 12), 'cap': None, 'bonds': getattr(tr, 'active_bonds', None) if isinstance(getattr(tr, 'active_bonds', None), dict) else None}
+            battle = getattr(tr, 'combat', None)
+            if battle is not None:
+                before, after = (_as_float(getattr(tr, 'hp_before', None)), _as_float(getattr(tr, 'hp_after', None)))
+                yield {'delta': None if before is None or after is None else after - before, 'outcome': 'win' if bool(getattr(battle, 'won', False)) else 'lose'}
+        yield {'rounds': float(len(traces))}; yield {'grade': getattr(s, 'rank_grade', None), 'final_hp': ok(_as_float(getattr(s, 'final_hp', None)), 0, 100)}
+def summarize_sim_traces(summaries: Sequence[Any]) -> Dict[str, Any]:
+    rows = list(summaries or ()); d, prep, combat = _collect(_sim_obs(rows)); d['pop_cap'] = d['pop']; return _stats_report(d, matches=len(rows), prep=prep, combat=combat)
+def _run_reference_sim(bundle: SimDataBundle, *, episodes: int, difficulty: str, base_seed: int) -> Optional[List[Any]]:
+    try:
+        from cw_sim.self_play import run_batch
+        res = run_batch(episodes=max(1, int(episodes)), base_seed=int(base_seed), difficulty=str(difficulty), realism='realistic', record_traces=True, workers=1, bundle=bundle)
+        return list(res.get('summaries') or ())
+    except Exception: return None
+def evaluate_live_log_calibration(logs: Optional[Sequence[Dict[str, Any]]]=None, *, bundle: Optional[SimDataBundle]=None, dir_path: Optional[Any]=None, sim_summaries: Optional[Sequence[Any]]=None,
+         sim_episodes: int=LIVE_LOG_SIM_EPISODES, difficulty: str='A8_20', base_seed: int=7654321) -> Dict[str, Any]:
+    result: Dict[str, Any] = {'available': False, 'reason': '', 'log_dir': str(_resolve_live_log_dir(dir_path)), 'matches': 0, 'records': 0, 'live_stats': {}, 'sim_stats': {}, 'axes': {},
+             'metrics': {}, 'thresholds': {'max_ks': LIVE_LOG_MAX_KS, 'max_bias': LIVE_LOG_MAX_BIAS, 'max_win_rate_gap': LIVE_LOG_MAX_WIN_RATE_GAP, 'gating_axes': list(LIVE_LOG_GATING_AXES)},
+             'passed': None}
+    if logs is None: logs = load_live_match_logs(dir_path)
+    records = [r for r in logs or () if isinstance(r, dict)]; result['records'] = len(records)
+    if not records:
+        result['reason'] = 'no_live_logs'; return result
+    live = summarize_live_log_traces(records); result['live_stats'] = {k: v for k, v in live.items() if k != '_series'}; result['matches'] = int(live.get('matches') or 0)
+    if not live.get('matches') or not live.get('_series', {}).get('hp'):
+        result['reason'] = 'no_usable_live_traces'; return result
+    result['available'] = True; data = bundle or load_sim_data()
+    rows = list(sim_summaries) if sim_summaries is not None else _run_reference_sim(data, episodes=sim_episodes, difficulty=difficulty, base_seed=base_seed)
+    if not rows:
+        result['reason'] = 'sim_reference_unavailable'; return result
+    sim = summarize_sim_traces(rows); result['sim_stats'] = {k: v for k, v in sim.items() if k != '_series'}; live_series, sim_series = (live['_series'], sim['_series'])
+    axes: Dict[str, Dict[str, Any]] = {axis: _axis_report(axis, live_series.get(axis) or (), sim_series.get(axis) or (), gating=axis in LIVE_LOG_GATING_AXES) for axis in ('hp', 'gold', 'pop',
+             'bonds_per_record', 'rounds_per_match', 'hp_delta_combat')}
+    live_wr, sim_wr = (live.get('combat_win_rate'), sim.get('combat_win_rate')); wr_gap = abs(float(live_wr) - float(sim_wr)) if live_wr is not None and sim_wr is not None else None
+    axes['combat_win_rate'] = {'axis': 'combat_win_rate', 'gating': True, 'live_value': live_wr, 'sim_value': sim_wr, 'abs_gap': round(wr_gap, 4) if wr_gap is not None else None}
+    result['axes'] = axes; gating_ks = [axes[a]['ks'] for a in LIVE_LOG_GATING_AXES if a in axes and axes[a].get('ks') is not None]
+    gating_gaps = [axes[a]['normalized_gap'] for a in LIVE_LOG_GATING_AXES if a in axes and axes[a].get('normalized_gap') is not None]; max_ks = round(max(gating_ks), 4) if gating_ks else None
+    bias_score = round(sum(gating_gaps) / len(gating_gaps), 4) if gating_gaps else None; ks_ok = max_ks is None or max_ks <= LIVE_LOG_MAX_KS
+    bias_ok = bias_score is None or bias_score <= LIVE_LOG_MAX_BIAS; wr_ok = wr_gap is None or wr_gap <= LIVE_LOG_MAX_WIN_RATE_GAP
+    result['metrics'] = {'max_ks': max_ks, 'bias_score': bias_score, 'combat_win_rate_gap': round(wr_gap, 4) if wr_gap is not None else None, 'ks_ok': bool(ks_ok), 'bias_ok': bool(bias_ok),
+             'win_rate_ok': bool(wr_ok), 'live_hp_delta_median': axes['hp_delta_combat']['live_quantiles'].get('q50'), 'sim_hp_delta_median': axes['hp_delta_combat']['sim_quantiles'].get('q50'),
+             'live_rounds_median': axes['rounds_per_match']['live_quantiles'].get('q50'), 'sim_rounds_median': axes['rounds_per_match']['sim_quantiles'].get('q50')}
+    result['passed'] = bool(ks_ok and bias_ok and wr_ok); return result

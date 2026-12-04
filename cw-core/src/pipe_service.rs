@@ -1,0 +1,379 @@
+//! Native data plane: newline-delimited JSON frames over a SYSTEM + current-user named pipe.
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Map, Value};
+pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\StarRailAutoChessNativeDataPlane";
+pub const PROTOCOL_VERSION: u64 = 1;
+/// Max bytes of one framed line.
+pub const MAX_LINE_BYTES: usize = 8 * 1024 * 1024;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NativeOp { Ping, Health, WindowInfo, CaptureFrame, MouseClick, MouseDrag, VisionInfer, EmergencyStop, ResetAbort }
+impl NativeOp {
+    const NAMES: [&str; 9] = ["ping", "health", "window_info", "capture_frame", "mouse_click", "mouse_drag", "vision_infer", "emergency_stop", "reset_abort"];
+    pub fn as_str(self) -> &'static str { Self::NAMES[self as usize] }
+    pub fn parse(raw: &str) -> Option<Self> {
+        Some(match raw.trim().to_ascii_lowercase().as_str() {
+            "ping" | "alive" => NativeOp::Ping,
+            "health" | "status" | "healthz" => NativeOp::Health,
+            "window_info" | "window" | "geometry" => NativeOp::WindowInfo,
+            "capture_frame" | "capture" | "frame" => NativeOp::CaptureFrame,
+            "mouse_click" | "click" => NativeOp::MouseClick,
+            "mouse_drag" | "drag" => NativeOp::MouseDrag,
+            "vision_infer" | "infer" | "vision" => NativeOp::VisionInfer,
+            "emergency_stop" | "estop" | "fuse" => NativeOp::EmergencyStop,
+            "reset_abort" | "reset" | "rearm" => NativeOp::ResetAbort,
+            _ => return None,
+        })
+    }
+    pub fn all() -> [NativeOp; 9] { use NativeOp::*; [Ping, Health, WindowInfo, CaptureFrame, MouseClick, MouseDrag, VisionInfer, EmergencyStop, ResetAbort] }
+    pub fn is_mutating(self) -> bool { matches!(self, Self::MouseClick | Self::MouseDrag | Self::VisionInfer) }
+}
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum ProtocolError {
+    #[error("空协议帧")] Empty,
+    #[error("协议帧不是合法 JSON: {0}")] Json(String),
+    #[error("协议帧缺少字段: {0}")] MissingField(&'static str),
+    #[error("协议版本不匹配: got {got}, want {want}")] VersionMismatch { got: u64, want: u64 },
+    #[error("协议帧超长: {0} 字节")] TooLarge(usize),
+    #[error("急停已锁存（FUSED），拒绝操作")] Fused,
+    #[error("dry_run 只能单调收紧，放宽需先 reset_abort")] DryRunRelaxDenied,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NativeRequest { pub id: u64, pub op: String, pub v: u64, pub params: Value }
+impl Default for NativeRequest {
+    fn default() -> Self { Self { id: 0, op: String::new(), v: PROTOCOL_VERSION, params: Value::Object(Map::new()) } }
+}
+impl NativeRequest {
+    pub fn new(op: NativeOp) -> Self { Self { op: op.as_str().to_string(), ..Self::default() } }
+    pub fn with_id(mut self, id: u64) -> Self { self.id = id; self }
+    pub fn with_param(mut self, key: &str, value: impl Into<Value>) -> Self {
+        if !self.params.is_object() { self.params = Value::Object(Map::new()); }
+        if let Some(map) = self.params.as_object_mut() { map.insert(key.to_string(), value.into()); }
+        self
+    }
+    pub fn parsed_op(&self) -> Option<NativeOp> { NativeOp::parse(&self.op) }
+    pub fn param(&self, key: &str) -> Option<&Value> { self.params.get(key) }
+    pub fn param_bool(&self, key: &str) -> Option<bool> { self.param(key).map(py_truthy) }
+    pub fn param_f64(&self, key: &str) -> Option<f64> { let v = self.param(key)?; v.as_f64().or_else(|| v.as_i64().map(|i| i as f64)) }
+    pub fn to_value(&self) -> Value { serde_json::to_value(self).unwrap_or(Value::Null) }
+    pub fn encode_line(&self) -> Vec<u8> { line_bytes(&self.to_value()) }
+    pub fn parse_line(line: &str) -> Result<Self, ProtocolError> { Self::from_value(&parse_obj(line)?) }
+    pub fn from_value(value: &Value) -> Result<Self, ProtocolError> {
+        let obj = value.as_object().ok_or_else(|| ProtocolError::Json("帧根节点不是对象".into()))?;
+        let op = obj.get("op").and_then(Value::as_str).ok_or(ProtocolError::MissingField("op"))?.trim();
+        let v = obj_u64(obj, "v", 1);
+        if op.is_empty() { return Err(ProtocolError::MissingField("op")); }
+        if v != PROTOCOL_VERSION { return Err(ProtocolError::VersionMismatch { got: v, want: PROTOCOL_VERSION }); }
+        let params = obj.get("params").cloned().unwrap_or_else(|| Value::Object(Map::new()));
+        Ok(Self { id: obj_u64(obj, "id", 0), op: op.to_string(), v, params })
+    }
+}
+/// Empty optional fields are omitted on the wire.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NativeResponse {
+    pub id: u64, pub op: String, pub ok: bool,
+    #[serde(skip_serializing_if = "Value::is_null")] pub result: Value,
+    #[serde(skip_serializing_if = "String::is_empty")] pub reason: String,
+    #[serde(skip_serializing_if = "String::is_empty")] pub message: String,
+    pub dry_run: bool, pub fused: bool,
+}
+impl NativeResponse {
+    pub fn success(request: &NativeRequest, state: &DataPlaneState, result: Value) -> Self {
+        Self { id: request.id, op: request.op.clone(), ok: true, result, message: "ok".into(), dry_run: state.dry_run(), fused: state.is_fused(), ..Default::default() }
+    }
+    pub fn failure(request: &NativeRequest, state: &DataPlaneState, reason: impl Into<String>, message: impl Into<String>) -> Self {
+        Self { id: request.id, op: request.op.clone(), reason: reason.into(), message: message.into(), dry_run: state.dry_run(), fused: state.is_fused(), ..Default::default() }
+    }
+    pub fn to_value(&self) -> Value { serde_json::to_value(self).unwrap_or(Value::Null) }
+    pub fn encode_line(&self) -> Vec<u8> { line_bytes(&self.to_value()) }
+    pub fn parse_line(line: &str) -> Result<Self, ProtocolError> {
+        let value = parse_obj(line)?;
+        let obj = value.as_object().ok_or_else(|| ProtocolError::Json("帧根节点不是对象".into()))?;
+        let text = |k: &str| obj.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+        let flag = |k: &str| obj.get(k).map(py_truthy).unwrap_or(false);
+        let result = obj.get("result").cloned().unwrap_or(Value::Null);
+        Ok(Self { id: obj_u64(obj, "id", 0), op: text("op"), ok: flag("ok"), result, reason: text("reason"), message: text("message"), dry_run: flag("dry_run"), fused: flag("fused") })
+    }
+}
+pub fn py_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false, Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().map(|v| v != 0.0).unwrap_or(true),
+        Value::String(s) => !s.is_empty(), Value::Array(a) => !a.is_empty(), Value::Object(o) => !o.is_empty(),
+    }
+}
+fn obj_u64(obj: &Map<String, Value>, key: &str, fallback: u64) -> u64 { obj.get(key).and_then(Value::as_i64).unwrap_or(fallback as i64).max(0) as u64 }
+fn parse_obj(line: &str) -> Result<Value, ProtocolError> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() { return Err(ProtocolError::Empty); }
+    if trimmed.len() > MAX_LINE_BYTES { return Err(ProtocolError::TooLarge(trimmed.len())); }
+    serde_json::from_str(trimmed).map_err(|e| ProtocolError::Json(e.to_string()))
+}
+fn line_bytes(value: &Value) -> Vec<u8> { let mut bytes = serde_json::to_vec(value).unwrap_or_default(); bytes.push(b'\n'); bytes }
+/// Safety state: one-way `dry_run` tightening plus a FUSED latch.
+#[derive(Debug)]
+pub struct DataPlaneState { dry_run: AtomicBool, fused: AtomicBool, abort_epoch: AtomicU64, frame_seq: AtomicU64, started_ms: f64, max_instances: u32 }
+impl Default for DataPlaneState { fn default() -> Self { Self::new(false) } }
+impl DataPlaneState {
+    pub fn new(dry_run: bool) -> Self {
+        Self { dry_run: AtomicBool::new(dry_run), fused: AtomicBool::new(false), abort_epoch: AtomicU64::new(0), frame_seq: AtomicU64::new(0), started_ms: crate::capture::now_ms(), max_instances: 8 }
+    }
+    pub fn dry_run(&self) -> bool { self.dry_run.load(Ordering::Acquire) }
+    pub fn is_fused(&self) -> bool { self.fused.load(Ordering::Acquire) }
+    pub fn abort_epoch(&self) -> u64 { self.abort_epoch.load(Ordering::Acquire) }
+    pub fn frame_seq(&self) -> u64 { self.frame_seq.load(Ordering::Acquire) }
+    pub fn max_instances(&self) -> u32 { self.max_instances }
+    pub fn bump_frame(&self) -> u64 { self.frame_seq.fetch_add(1, Ordering::AcqRel) + 1 }
+    pub fn uptime_ms(&self) -> f64 { (crate::capture::now_ms() - self.started_ms).max(0.0) }
+    pub fn with_max_instances(mut self, value: u32) -> Self { self.max_instances = value.max(1); self }
+    /// One-way: relaxing needs `reset_abort`.
+    pub fn request_dry_run(&self, desired: bool) -> Result<bool, ProtocolError> {
+        if desired { self.dry_run.store(true, Ordering::Release); return Ok(true); }
+        if self.dry_run() { return Err(ProtocolError::DryRunRelaxDenied); }
+        Ok(false)
+    }
+    pub fn fuse(&self) -> bool { self.fused.swap(true, Ordering::AcqRel) }
+    /// Clear the latch; `(was_fused, was_dry_run, dry_run)`.
+    pub fn reset_abort(&self, relax_dry_run: bool) -> (bool, bool, bool) {
+        let (was_fused, was_dry) = (self.fused.swap(false, Ordering::AcqRel), self.dry_run());
+        self.dry_run.store(!relax_dry_run, Ordering::Release);
+        self.abort_epoch.fetch_add(1, Ordering::AcqRel);
+        (was_fused, was_dry, self.dry_run())
+    }
+    pub fn allows(&self, op: NativeOp) -> bool {
+        !self.is_fused() || matches!(op, NativeOp::Ping | NativeOp::Health | NativeOp::EmergencyStop | NativeOp::ResetAbort)
+    }
+    pub fn health_value(&self, pipe_name: &str) -> Value {
+        json!({
+            "service": "cw_native_svc", "version": crate::VERSION, "protocol": PROTOCOL_VERSION,
+            "pipe": pipe_name, "dry_run": self.dry_run(), "fused": self.is_fused(),
+            "abort_epoch": self.abort_epoch(), "frame_seq": self.frame_seq(), "uptime_ms": self.uptime_ms(),
+            "ops": NativeOp::all().iter().map(|op| op.as_str()).collect::<Vec<_>>() })
+    }
+}
+pub trait DataPlaneOps: Send + Sync {
+    fn window_info(&self) -> Result<Value, String> { Err("window_info 未实现".into()) }
+    fn capture_frame(&self) -> Result<Value, String> { Err("capture_frame 未实现".into()) }
+    fn mouse_click(&self, _params: &Value, _dry_run: bool) -> Result<Value, String> { Err("mouse_click 未实现".into()) }
+    fn mouse_drag(&self, _params: &Value, _dry_run: bool) -> Result<Value, String> { Err("mouse_drag 未实现".into()) }
+    fn vision_infer(&self, _params: &Value) -> Result<Value, String> { Err("vision_infer 未实现".into()) }
+}
+#[derive(Debug, Default)]
+pub struct NullDataPlaneOps;
+impl DataPlaneOps for NullDataPlaneOps {}
+/// Turn one request into one response (pure, testable).
+pub fn dispatch(request: &NativeRequest, state: &DataPlaneState, ops: &dyn DataPlaneOps, pipe_name: &str) -> NativeResponse {
+    let Some(op) = request.parsed_op() else {
+        return NativeResponse::failure(request, state, "unknown_op", format!("未知操作: {}", request.op));
+    };
+    if !state.allows(op) { return NativeResponse::failure(request, state, "fused", "急停已锁存（FUSED），拒绝操作"); }
+    let result = match op {
+        NativeOp::Ping => json!({ "pong": true, "ts": crate::capture::now_ms() }),
+        NativeOp::Health => state.health_value(pipe_name),
+        NativeOp::EmergencyStop => json!({ "fused": true, "already_fused": state.fuse() }),
+        NativeOp::ResetAbort => {
+            let relax = request.param_bool("relax_dry_run").unwrap_or(false);
+            let (was_fused, was_dry, now_dry) = state.reset_abort(relax);
+            json!({ "fused": false, "was_fused": was_fused, "was_dry_run": was_dry, "dry_run": now_dry })
+        }
+        _ => {
+            // Optional one-way tightening; relaxing is refused.
+            if let Some(desired) = request.param_bool("dry_run") {
+                if let Err(err) = state.request_dry_run(desired) {
+                    return NativeResponse::failure(request, state, "dry_run_relax_denied", err.to_string());
+                }
+            }
+            let outcome = match op {
+                NativeOp::WindowInfo => ops.window_info(),
+                NativeOp::CaptureFrame => ops.capture_frame(),
+                NativeOp::MouseClick => ops.mouse_click(&request.params, state.dry_run()),
+                NativeOp::MouseDrag => ops.mouse_drag(&request.params, state.dry_run()),
+                _ => ops.vision_infer(&request.params),
+            };
+            let mut value = match outcome { Ok(v) => v, Err(m) => return NativeResponse::failure(request, state, "op_failed", m) };
+            if state.dry_run() { if let Some(map) = value.as_object_mut() { map.insert("dry_run".into(), Value::Bool(true)); } }
+            value
+        }
+    };
+    NativeResponse::success(request, state, result)
+}
+/// Handle one line of text, returning one response line (with `\n`).
+pub fn handle_line(line: &str, state: &DataPlaneState, ops: &dyn DataPlaneOps, pipe_name: &str) -> String {
+    let bytes = match NativeRequest::parse_line(line) {
+        Ok(r) => dispatch(&r, state, ops, pipe_name).encode_line(),
+        Err(e) => NativeResponse::failure(&NativeRequest::default(), state, "protocol_error", e.to_string()).encode_line(),
+    };
+    String::from_utf8_lossy(&bytes).to_string()
+}
+/// SDDL granting SYSTEM and one user full access (no inheritance).
+pub fn user_scoped_sddl(user_sid: &str) -> String { format!("D:P(A;;GA;;;SY)(A;;GA;;;{})", user_sid.trim()) }
+/// Validate `S-1-...` SID text so it cannot inject SDDL.
+pub fn is_valid_sid(sid: &str) -> bool {
+    let Some(rest) = sid.trim().strip_prefix("S-1-") else { return false };
+    let parts: Vec<&str> = rest.split('-').collect();
+    rest.len() <= 96 && parts.len() >= 2 && parts.iter().all(|p| !p.is_empty() && p.len() <= 10 && p.bytes().all(|c| c.is_ascii_digit()))
+}
+/// Resolved pipe ACL (SDDL + user SID).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PipeAcl { pub sddl: String, pub user_sid: String }
+impl PipeAcl {
+    pub fn for_user(user_sid: &str) -> Result<Self, ProtocolError> {
+        if !is_valid_sid(user_sid) { return Err(ProtocolError::MissingField("user_sid")); }
+        Ok(Self { sddl: user_scoped_sddl(user_sid), user_sid: user_sid.trim().to_string() })
+    }
+    /// Whether Everyone / Authenticated Users / Builtin Users are excluded.
+    pub fn is_user_scoped(&self) -> bool {
+        let sddl = self.sddl.to_ascii_uppercase();
+        sddl.starts_with("D:P") && sddl.contains("(A;;GA;;;SY)") && !sddl.contains(";;;WD)") && !sddl.contains(";;;AU)") && !sddl.contains(";;;BU)")
+    }
+}
+#[derive(Debug, thiserror::Error)]
+pub enum PipeError {
+    #[error("当前平台不支持 Windows 命名管道: {0}")] Unsupported(&'static str),
+    #[error("Win32 {api} 失败: {code}")] Win32 { api: &'static str, code: i32 },
+    #[error("安全描述符构造失败: {0}")] Security(String),
+}
+#[derive(Clone, Debug)]
+pub struct PipeServiceConfig { pub pipe_name: String, pub user_sid: Option<String>, pub max_connections: Option<u64>, pub reject_remote_clients: bool }
+impl Default for PipeServiceConfig {
+    fn default() -> Self {
+        Self { pipe_name: DEFAULT_PIPE_NAME.to_string(), user_sid: None, max_connections: None, reject_remote_clients: true }
+    }
+}
+impl PipeServiceConfig {
+    pub fn with_pipe_name(mut self, name: impl Into<String>) -> Self { self.pipe_name = name.into(); self }
+    pub fn with_user_sid(mut self, sid: impl Into<String>) -> Self { self.user_sid = Some(sid.into()); self }
+    pub fn with_max_connections(mut self, value: u64) -> Self { self.max_connections = Some(value); self }
+}
+pub mod util {
+    /// Split complete `\n` frames, keeping a partial tail buffered.
+    pub fn drain_lines(buffer: &mut Vec<u8>) -> Vec<String> {
+        let mut lines = Vec::new();
+        while let Some(i) = buffer.iter().position(|b| *b == b'\n') {
+            let raw: Vec<u8> = buffer.drain(..=i).collect();
+            let text = String::from_utf8_lossy(&raw[..raw.len() - 1]).trim().to_string();
+            if !text.is_empty() { lines.push(text); }
+        }
+        lines
+    }
+}
+/// Zeroed operation histogram (health observability).
+pub fn op_histogram() -> BTreeMap<&'static str, u32> { NativeOp::all().iter().map(|op| (op.as_str(), 0u32)).collect() }
+/// Resolve the current process user SID (Windows only).
+pub fn current_user_sid() -> Option<String> {
+    #[cfg(windows)]
+    { winp::current_user_sid() }
+    #[cfg(not(windows))]
+    { None }
+}
+/// Run the named-pipe server (blocks until `max_connections` is reached).
+pub fn serve(config: PipeServiceConfig, state: Arc<DataPlaneState>, ops: Arc<dyn DataPlaneOps>) -> Result<(), PipeError> {
+    #[cfg(windows)]
+    { winp::serve(config, state, ops) }
+    #[cfg(not(windows))]
+    { let _ = (config, state, ops); Err(PipeError::Unsupported("named_pipe")) }
+}
+#[cfg(windows)]
+mod winp {
+    use super::*;
+    use std::ffi::c_void;
+    use windows::core::{PCWSTR, PWSTR};
+    use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL};
+    use windows::Win32::Security::Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW};
+    use windows::Win32::Security::{GetTokenInformation, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser};
+    use windows::Win32::Storage::FileSystem::{ReadFile, WriteFile, FILE_FLAGS_AND_ATTRIBUTES};
+    use windows::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    fn to_wide(value: &str) -> Vec<u16> { value.encode_utf16().chain(std::iter::once(0)).collect() }
+    fn last_error_code() -> i32 { unsafe { windows::Win32::Foundation::GetLastError().0 as i32 } }
+    /// Owns the SD memory handed to CreateNamedPipeW.
+    struct PipeSecurity { descriptor: PSECURITY_DESCRIPTOR, attributes: SECURITY_ATTRIBUTES }
+    impl Drop for PipeSecurity {
+        fn drop(&mut self) { if !self.descriptor.0.is_null() { unsafe { let _ = LocalFree(Some(HLOCAL(self.descriptor.0 as *mut c_void))); } } }
+    }
+    impl PipeSecurity {
+        fn from_sddl(sddl: &str) -> Result<Self, PipeError> {
+            let wide = to_wide(sddl);
+            let mut descriptor = PSECURITY_DESCRIPTOR::default();
+            unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(wide.as_ptr()), 1, &mut descriptor, None) }
+                .map_err(|e| PipeError::Security(format!("ConvertStringSecurityDescriptor: {e}")))?;
+            let attributes = SECURITY_ATTRIBUTES { nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: descriptor.0, bInheritHandle: windows::core::BOOL(0) };
+            Ok(Self { descriptor, attributes })
+        }
+    }
+    pub(crate) fn current_user_sid() -> Option<String> {
+        unsafe {
+            let mut token = HANDLE::default();
+            if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() { return None; }
+            let mut size: u32 = 0;
+            let _ = GetTokenInformation(token, TokenUser, None, 0, &mut size);
+            if size == 0 { let _ = CloseHandle(token); return None; }
+            let mut buffer = vec![0u8; size as usize];
+            let ok = GetTokenInformation(token, TokenUser, Some(buffer.as_mut_ptr() as *mut c_void), size, &mut size);
+            let _ = CloseHandle(token);
+            if ok.is_err() { return None; }
+            sid_to_string((*(buffer.as_ptr() as *const TOKEN_USER)).User.Sid)
+        }
+    }
+    fn sid_to_string(sid: PSID) -> Option<String> {
+        let mut raw = PWSTR::null();
+        unsafe {
+            ConvertSidToStringSidW(sid, &mut raw).ok()?;
+            let text = raw.to_string().ok();
+            let _ = LocalFree(Some(HLOCAL(raw.0 as *mut c_void)));
+            text
+        }
+    }
+    pub(crate) fn serve(config: PipeServiceConfig, state: Arc<DataPlaneState>, ops: Arc<dyn DataPlaneOps>) -> Result<(), PipeError> {
+        let sid = match config.user_sid.clone().or_else(current_user_sid) {
+            Some(sid) if is_valid_sid(&sid) => sid,
+            Some(sid) => return Err(PipeError::Security(format!("非法用户 SID: {sid}"))),
+            None => return Err(PipeError::Security("无法解析当前用户 SID".to_string())),
+        };
+        let security = PipeSecurity::from_sddl(&user_scoped_sddl(&sid))?;
+        let (wide_name, mut handled) = (to_wide(&config.pipe_name), 0u64);
+        loop {
+            let mut mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT;
+            if config.reject_remote_clients { mode |= PIPE_REJECT_REMOTE_CLIENTS; }
+            let handle = unsafe {
+                // 3 = PIPE_ACCESS_DUPLEX.
+                CreateNamedPipeW(PCWSTR(wide_name.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(3), mode, state.max_instances(), 64 * 1024, 64 * 1024, 0, Some(&security.attributes))
+            };
+            if handle.is_invalid() { return Err(PipeError::Win32 { api: "CreateNamedPipeW", code: last_error_code() }); }
+            // ERROR_PIPE_CONNECTED: the client connected during the blocking call.
+            if unsafe { ConnectNamedPipe(handle, None) }.is_err() {
+                let code = last_error_code();
+                if code != ERROR_PIPE_CONNECTED.0 as i32 {
+                    unsafe { let _ = DisconnectNamedPipe(handle); let _ = CloseHandle(handle); }
+                    return Err(PipeError::Win32 { api: "ConnectNamedPipe", code });
+                }
+            }
+            serve_client(handle, &state, ops.as_ref(), &config.pipe_name);
+            unsafe { let _ = DisconnectNamedPipe(handle); let _ = CloseHandle(handle); }
+            handled += 1;
+            if config.max_connections.is_some_and(|limit| handled >= limit) { return Ok(()); }
+        }
+    }
+    fn serve_client(handle: HANDLE, state: &DataPlaneState, ops: &dyn DataPlaneOps, pipe_name: &str) {
+        let (mut pending, mut chunk) = (Vec::new(), vec![0u8; 8192]);
+        loop {
+            let mut read: u32 = 0;
+            if unsafe { ReadFile(handle, Some(&mut chunk), Some(&mut read), None) }.is_err() || read == 0 { break; }
+            pending.extend_from_slice(&chunk[..read as usize]);
+            if pending.len() > MAX_LINE_BYTES {
+                let response = NativeResponse::failure(&NativeRequest::default(), state, "frame_too_large", "帧超长");
+                let _ = unsafe { WriteFile(handle, Some(&response.encode_line()), None, None) };
+                break;
+            }
+            for line in util::drain_lines(&mut pending) {
+                let bytes = handle_line(&line, state, ops, pipe_name).into_bytes();
+                if unsafe { WriteFile(handle, Some(&bytes), None, None) }.is_err() { return; }
+            }
+        }
+    }
+}

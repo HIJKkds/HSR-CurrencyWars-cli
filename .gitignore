@@ -32,6 +32,7 @@ desktop.ini
 
 # Desktop release binary & local export archives (distributed via Releases / Cloud Drive, not tracked in Git)
 currency-war-desktop.exe
+currency-war-desktop.exe.old
 /*.zip
 dist/*.zip
 
@@ -42,4 +43,17 @@ YOLO/my_dataset_v15_clean/
 YOLO/my_dataset_v15/labels/
 YOLO/my_dataset_v15/train.txt
 YOLO/my_dataset_v15/val.txt
+YOLO/my_dataset_v16_retrain/
+YOLO/cloud_package_yolo11s_15cls_v5_p2/
 
+
+# Large runtime / crawler artifacts under autochess/data (regenerable, never tracked)
+autochess/data/raw_official/
+autochess/data/ml/live_match_logs/
+autochess/data/ml/models/
+autochess/data/.backups/
+autochess/data/sessions/
+autochess/data/sim/
+autochess/data/community_lineup_samples/
+autochess/data/captures/
+autochess/data/bad_case_captures/

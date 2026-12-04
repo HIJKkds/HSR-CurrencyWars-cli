@@ -10,6 +10,10 @@ description: >-
 
 # 货币战争（Currency Wars）Agent 实战操控规范（DSH + CLI 统一版）
 
+> 本文件是 **DSH 原生插件与 CLI 的唯一能力真源**：工具数量（8）、查询类型（17）、语义动作（28）、
+> 状态路由、文本优先读图纪律、安全铁律全部在此对齐；契约 `contract/cw-bridge.v1.json` 与本文件
+> 由 `autochess/tests/unit/test_plugin_contract_sync.py` 自动交叉校验，任何漂移都会红。
+
 ## 0. 入口唯一判定（先看工具列表，严禁混用）
 
 - **如果你当前已挂载 `cw_daemon` / `cw_observe` / `cw_act` / `cw_coach` 等原生工具（DSH 环境）**：**全程只调用这 8 个 `cw_*` 原生工具**，不要去终端执行 `cw.cmd`！
@@ -18,40 +22,55 @@ description: >-
   $CW = "A:\StarRailAutoChess\cli_plugin\cw.cmd"
   # 或 Antigravity 插件内置路径：C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw.cmd
   ```
+- CLI 启动器优先级：环境变量 `CW_REPO_DIR` / `CW_APP_DIR` / `CW_PYTHON` → 内置默认路径 → `python`。
+- **后端唯一**：所有 `cw_*` 工具默认直连桌面端统一后端 `http://127.0.0.1:18765` + `/api/v1/agent`（自动读 `logs/cw_api_server.json` 与 `CW_API_TOKEN`）；
+  仅当显式设置 `CW_BRIDGE_PORT`（如旧 18766）时才走无前缀 legacy 协议（读 `logs/cw_bridge_daemon.json`）。
 
 ---
 
-## 1. 职责边界与核心原则（结构化数据优先 · 尽量少读图）
+## 1. 职责边界与「文本优先」核心原则
 
-- **插件负责（低速按需感知 + 操控 + 知识库）**：默认以**低开销按需单帧模式（`capture_mode="on_demand"`，不常驻 60fps 后台截屏，最小截屏间隔 `0.35s`，流模式限速 `2 FPS`）**捕获游戏画面，经 YOLO + ArcFace ONNX + DeepMetric + 星级模板 + PaddleOCR 完成全量解析，输出结构化 JSON 与语义句柄（`front:i` / `back:i` / `bench:i` / `shop:i` / `bag:i` / `card:i` / `mineral:i` / `btn:*`），并负责 DPI 换算、Win32 `SendInput` + WindMouse 拟人键鼠操控、前台守护与 `Shift+ESC` / 左上角物理熔断、S2 赛季 SSOT 知识查询。
-- **你（Agent）负责（纯结构化数据决策）**：直接读取 `observe()` 返回的结构化 JSON（`state` / `hud` / `board` / `bench` / `shop` / `bag` / `modal` / `buttons` / `ocr_summary` / `hints`）完成阵容/经济/买卖/站位/装备/弹窗决策并下发语义指令。
-- **JSON-First 与极致省 Token 原则（尽量少读图 · 严禁等待期全量轮询）**：
-  1. **默认紧凑输出**：`cw_observe` 与 `cw_act(observe_after=true)` 已默认 `compact=true`（自动省去 ~29% 的冗余 `box/center` 像素坐标；仅确需原始坐标时传 `compact=false` / `--full`）。
-  2. **等待期优先用本地 `wait_until`，手动轮询必开 `lite=true`**：战斗（`hud.in_action == true`）、过场或结算等待时，**优先调用 `cw_act(action="wait_until", params={"until": "ready"})`**（由 Python 守护进程本地按 2.5s 低频自轮询，1 次调用替代 60 轮 LLM 空转）；若需手动轮询，必须传 **`cw_observe(lite=true)`**（≤ 260 字符，且帧未变时自动返回 `unchanged: true` 跳过重复识别）或 `fields=[...]`，**严禁在等待期拉全量盘面或开 `with_hints=true`**。
-  3. **`with_hints` 仅备战期开启**：只在 `shop_decision` / 备战期首次决策观察时传 `with_hints=true`；战斗、结算、弹窗期间不要开 `with_hints`。
-  4. **动作回执即快照**：`observe_after=true` 返回的 `observation` 已是动作后的最新帧，不要紧接着再调一次 `cw_observe()` 读同一帧。
-  5. **常规回合严禁抓图/读图**：不要在正常回合传 `save_annotated` 或调用看图工具。当 `state.id == "unknown"` 时系统会**自动附带像素诊断 `diagnostics`（`frame_changed`/`diff_mean`/`brightness`/`dhash`）**，可直接据此分辨黑屏加载、画面静止或动画播放；仅在极端异常无法解释时才临时 `save_annotated="temp"` 排障。
-  6. **匹配低速 `on_demand` 截屏语义**：`observe` 之间内核不自动后台采帧（空闲 0% 截屏占用），等待状态翻转需用 `wait_until` 或 `wait + observe(lite=true)`。
-  7. **前台守护显式恢复**：若任何动作返回 `ok: false, reason: "window_not_foreground"`，立刻调 `cw_act(action="focus")` 切回游戏前台再重试，切勿盲目轮询。
+- **插件负责（低速按需感知 + 操控 + 知识库）**：默认以**低开销按需单帧模式（`capture_mode="on_demand"`，不常驻 60fps 后台截屏，最小截屏间隔 `0.35s`，流模式限速 `2 FPS`）**捕获游戏画面，经 YOLO + ArcFace ONNX + DeepMetric + 星级模板 + PaddleOCR 完成全量解析，输出结构化 JSON 与语义句柄（`front:i` / `back:i` / `bench:i` / `shop:i` / `bag:i` / `card:i` / `mineral:i` / `protagonist:0` / `btn:*`），并负责 DPI 换算、Win32 `SendInput` + WindMouse 拟人键鼠操控、前台守护与 `Shift+ESC` / 左上角物理熔断、S2 赛季 SSOT 知识查询。
+- **你（Agent）负责（文本优先的结构化决策）**：直接读取 `observe()` 返回的结构化 JSON（`state` / `hud` / `board` / `bench` / `shop` / `bag` / `modal` / `buttons` / `ocr_summary` / `hints`）完成阵容/经济/买卖/站位/装备/弹窗决策并下发语义指令。
+
+### 1.1 文本优先铁律（Play 与 Coach 通用）
+
+0. **自动战斗 / 画面波动期 → 绝对禁读图（覆盖以下全部条款，详见第 10 节）**：只要 `hud.auto_combat` / `hud.in_action` / `hud.auto_battle_visible` / `hud.screen_fluctuating` 任一为真或 `state.id == "combat"`，**不读任何截图**，直接 `wait_until(until="combat_end")` 或 `wait_until(until="ready")`。
+1. **所有战略事实都已是文本**：`hud`（含 `shop_surface`）、`board` / `bench` / `shop` / `bag`、`modal.cards[].ocr`、`modal.boss_preview`（首领 / 词缀 / 奇遇伙伴 / 克制对策）、`modal.protagonist_slot`、`buttons.extra`、`ocr_summary`、`hints`。**正常回合不需要看任何截图**。
+2. **只有这三种情况才按需读图**：① `cw_coach(command="poll")` 返回的某条里程碑 `needs_image_review === true`；② 你需要的那段 OCR 文本确实为空；③ `state.id == "unknown"` 持续无法归类（此时先看自动附带的像素 `diagnostics`）。
+3. **`state.id == "unknown"` 会自动附带 `diagnostics`**（`frame_changed` / `diff_mean` / `brightness` / `dhash`）：`brightness < 15` 是黑屏加载、`diff_mean < 1.5` 是静止画面、`diff_mean > 15` 是过场动画——**这些判断都不需要读图**。
+
+### 1.2 JSON-First 与极致省 Token 原则（严禁等待期全量轮询）
+
+1. **默认紧凑输出**：`cw_observe` 与 `cw_act(observe_after=true)` 已默认 `compact=true`（自动省去 ~29% 的冗余 `box/center` 像素坐标；仅确需原始坐标时传 `compact=false` / `--full`）。
+2. **等待期优先用本地 `wait_until`，手动轮询必开 `lite=true`**：战斗（`hud.in_action == true` / `hud.auto_battle_visible == true` / `hud.auto_combat == true` / `state.id == "combat"`）、过场或结算等待时，**优先调用 `cw_act(action="wait_until", params={"until": "ready"})`**（由 Python 守护进程本地按 2.5s 低频自轮询，1 次调用替代 60 轮 LLM 空转；`timeout_s` 上限 `600`，插件外壳会自动把 HTTP/CLI 超时放宽到 `max(140s, (timeout_s + 20s))`，硬上限 `630s`）；若需手动轮询，必须传 **`cw_observe(lite=true)`**（≤ 260 字符，且帧未变时自动返回 `unchanged: true`）或 `fields=[...]`。
+3. **`with_hints` 仅备战期开启**：只在 `shop_decision` / 备战期首次决策观察时传 `with_hints=true`；战斗、结算、弹窗期间不要开。
+4. **动作回执即快照**：`observe_after=true` 返回的 `observation` 已是动作后的最新帧，不要紧接着再调一次 `cw_observe()` 读同一帧。
+5. **常规回合严禁抓图/读图**：不要传 `save_annotated`，不要调用看图工具；仅在极端异常无法解释时才临时 `save_annotated="temp"` 排障。
+6. **匹配低速 `on_demand` 截屏语义**：`observe` 之间内核不自动后台采帧（空闲 0% 截屏占用）。
+7. **前台守护显式恢复**：若任何动作返回 `ok: false, reason: "window_not_foreground"`，立刻调 `cw_act(action="focus")` 切回游戏前台再重试。
 
 ---
 
-## 2. 开局固定 4 步冷启动（严格按顺序执行，杜绝 UAC/失焦/无句柄报错）
+## 2. 开局固定 4 步冷启动（严格按顺序执行 · 单后端模式）
 
-1. **启动热守护进程（端口 `127.0.0.1:18766`，默认自动随游戏维护置顶悬浮窗）**：
-   - 实机接管（自动弹 UAC 提权为管理员，并由管理员守护进程随游戏自动拉起/隐藏/关闭悬浮窗，稳压在游戏窗口之上）：`cw_daemon(command="start")`（CLI：`& $CW daemon start`）
-   - 演练测试（不发真键鼠、不弹 UAC）：`cw_daemon(command="start", dry_run=true)`；确认切实机时再调 `cw_daemon(command="start", elevated=true)`
-   - **禁止**在没调 `cw_daemon(command="start")` 的情况下直接调 `cw_act`（句柄表依赖运行中的守护进程内存）。
-2. **确认置顶思维悬浮窗（随游戏自动显隐与退出）**：
-   - 守护进程已默认开启随游戏悬浮窗，DSH 中你的文本回复与思考也会**自动镜像**到悬浮窗上（游戏在前台时显示、切后台/最小化自动隐身、关闭游戏或停服自动退出）；如需手动重开可调 `cw_overlay(command="open")`。
-3. **核验窗口与前台焦点**：
-   - 调 `cw_status(lite=true)`（CLI：`& $CW status --lite`），检查：
-     - `window.found == true`（若为 `false` 提示用户先启动游戏）
-     - 实机模式下 `admin == true`（若为 `false` 调 `cw_daemon(command="start", elevated=true)`）
-     - 若 `window.foreground == false`，**必须先调 `cw_act(action="focus")`**（CLI：`& $CW act focus`）将游戏切到前台，否则所有键鼠点击会被明确拦截（`ok: false, reason: "window_not_foreground"`）。
-4. **首次感知（一切句柄操作的前置条件）**：
-   - `cw_observe(with_hints=true)`（默认 `compact=true`；CLI：`& $CW observe --with-hints`）
-   - **硬铁律**：每次界面变化后旧句柄坐标都会失效，执行动作时请带 `observe_after=true`（默认紧凑快照，且返回后直接复用，勿紧接着再调 `cw_observe()`）。
+> **架构铁律**：全机只有 **一个受控后端** —— 货币战争桌面端 **CurrencyWarDesktop** 启动后自动托管 `127.0.0.1:18765`
+> （FastAPI，Agent 前缀 `/api/v1/agent`，状态发现文件 `logs/cw_api_server.json`），并同时托管**游戏右上角原生 Tauri 悬浮窗**。
+> **不要再启动任何独立后台守护进程（旧 18766 已废弃），也不要拉起任何 PyQt6 / pythonw 悬浮窗进程。**
+
+1. **确认唯一后端在线（打开桌面端即可，无需任何命令）**：
+   - 让用户先打开 **CurrencyWarDesktop**（它就是 18765 后端 + 右上角 Tauri 悬浮窗的宿主）；
+   - 想确认可以直接调 `cw_daemon(command="start")`：在线时它会返回 `{ok:true, already_running:true, unified_backend:true, port:18765}`（纯复用，**不会**再起进程）；
+   - 离线时它返回 `reason: "desktop_backend_not_running"` —— **请提示用户打开桌面端**，不要尝试 `pythonw`/`cw daemon start` 之类另起后台；
+   - `cw_daemon(command="stop")` 会拒绝强杀（关闭桌面端即自动清理 后端 + 引擎 + 悬浮窗 整个进程树）。
+2. **确认右上角 Tauri 悬浮窗（F9 显隐 · 全鼠标穿透 · 失焦不隐 · 防截屏）**：由桌面端常驻托管，你的文本回复与思考会**自动镜像**过去；也可显式 `cw_overlay(command="open")` 唤醒它（只通告 Tauri HUD，**绝不拉起 PyQt 进程**）。
+3. **核验窗口与前台焦点**：`cw_status(lite=true)`（CLI：`& $CW status --lite`）：
+   - `window.found == true`（否则提示用户先启动游戏）；
+   - 实机模式下 `admin == true`（否则请用户以管理员身份重启桌面端）；
+   - `window.foreground == false` → **必须先 `cw_act(action="focus")`**；
+   - `fused == true` 表示物理急停熔断已锁存，需 `cw_act(action="reset_abort", params={"confirm": true})`。
+4. **首次感知**：`cw_observe(with_hints=true)`（默认 `compact=true`；CLI：`& $CW observe --with-hints`）。
+   - **硬铁律**：每次界面变化后旧句柄坐标都会失效，执行动作时带 `observe_after=true` 并直接复用返回快照。
 
 ---
 
@@ -63,40 +82,70 @@ description: >-
   "hud": {
     "stage": "2-3", "gold": 42, "hp": 76,
     "current_pop": 4, "max_pop": 5, "trailblaze_power": 20,
-    "modal_title": null,
-    "in_action": false,
-    "shop_open": true,
-    "is_modal": false
+    "modal_title": null, "in_action": false, "shop_open": true, "is_modal": false,
+    "shop_surface": "regular_shop",
+    "auto_battle_visible": false, "auto_combat": false, "screen_fluctuating": false
   },
   "board": {
-    "front": [{ "handle": "front:0", "name": "阿格莱雅", "star": 2, "occupied": true, "items": ["武器大师"] }],
+    "front": [{ "handle": "front:0", "name": "阿格莱雅", "star": 2, "occupied": true, "items": ["火力风暴潮"] }],
     "back":  [{ "handle": "back:0",  "name": "星期日",   "star": 1, "occupied": true, "items": [] }]
   },
   "bench":   [{ "handle": "bench:0", "name": "风堇", "star": 1, "occupied": true, "clickable_box": false, "items": [] }],
   "shop":    [{ "handle": "shop:0", "index": 0, "name": "刻律德菈", "cost": 4, "empty": false, "sim": 0.94, "ocr": "..." }],
   "bag":     [{ "handle": "bag:0",  "index": 0, "name": "折叠小刀", "kind": "equipment" }],
   "minerals":[{ "handle": "mineral:0", "index": 0 }],
-  "modal":   { "title": null, "card_count": 0, "cards": [{ "handle": "card:0", "index": 0, "name": "...", "ocr": "..." }], "has_confirm": false },
-  "buttons": { "battle": {...}, "confirm": {...}, "refresh": {...}, "buy_exp": {...}, "gold": {...}, "auto_battle": {...}, "special_shop": {...} },
+  "buttons": {
+    "battle": {...}, "confirm": {...}, "refresh": {...}, "refresh_all": [...],
+    "buy_exp": {...}, "gold": {...}, "auto_battle": {...}, "special_shop": {...},
+    "extra": [{ "handle": "btn:extra:0", "class_name": "btn_close", "ocr": "关闭", "center": [1860, 90] }]
+  },
+  "modal": {
+    "title": null, "card_count": 0,
+    "cards": [{ "handle": "card:0", "index": 0, "name": "...", "ocr": "...", "refresh_handle": "refresh:0" }],
+    "has_confirm": false,
+    "boss_preview": {
+      "bosses": ["可可利亚", "史瓦罗", "合金机铠•帕姆王"],
+      "affixes": ["首领强化", "决战在即"],
+      "partner": "绯绯狐",
+      "boss_counters": [{ "boss": "可可利亚", "severity": "high", "counter_roles": [...], "need_healer": true }]
+    },
+    "protagonist_slot": { "handle": "protagonist:0", "front_handle": "front:1", "name": "星期日", "occupied": true, "star": 1 }
+  },
   "ocr_summary": "全屏紧凑 OCR 文本（用于读事件/策略/奇美拉/茶歇/结算说明）",
   "hints": { "active_bond_counts": {"连击": 4}, "missing_role_types": ["奶盾"], "ml_shop_bonus_reference": {"刻律德菈": 12.5} }
 }
 ```
 
----
+**新增结构化块（全部是文本，无需读图）**：
 
-## 4. 12 种 `state.id` 逐状态操作路由表（按表决策，绝不迷路）
+| 字段 | 含义 |
+| :--- | :--- |
+| `modal.boss_preview` | `bosses`（本局 3 位面首领）/ `affixes`（全部敌方词缀）/ `partner`（奇遇伙伴）/ `boss_counters`（克制对策、是否需奶需解控），与状态机 `boss_preview_node` 同源解析 |
+| `modal.protagonist_slot` | 固定主角位 `protagonist:0`（最上方 `slot_front`）、`front_handle` 对照、占用角色/星级 |
+| `modal.cards[].refresh_handle` | 该卡片的**单列刷新**按钮句柄 `refresh:j`（按最近水平中心配对） |
+| `buttons.extra` | 未被归类为已知按钮的 `btn_*` 检测（`btn:extra:k`），避免只能靠原始坐标盲点 |
+| `hud.shop_surface` | `regular_shop`（金币商店）/ `train_shop`（列车商店）/ `null`（未判定），与状态机同源 |
+| `status.fused` | 物理急停熔断锁存位（`/health?lite=1` 中为 `daemon.fused`） |
+| `hud.auto_battle_visible` | 本帧检出 `btn_auto_battle`（自动战斗控件）→ 正在自动战斗 |
+| `hud.auto_combat` | 战斗态三源合一：`in_action` ∨ `auto_battle_visible` ∨ `state.id == "combat"` |
+| `hud.screen_fluctuating` | 战斗切屏/特效波动期：最近 4s 打过仗、当前非战斗态、且落到 `unknown` 或无稳定控件 |
+| `hud.do_not_read_image` | **仅在** `auto_combat` 或 `screen_fluctuating` 为真时出现且为 `true`：硬性禁止读图 |
+| `hud.recommended_action` | 同上一并出现：自动战斗 → `wait_until(until="combat_end")`；波动期 → `wait_until(until="ready")` |
+
+---
+## 4. 状态路由表（12 种 `state.id`，按表决策绝不迷路）
 
 收到 `cw_observe()` 后，**先看 `hud.is_modal` 和 `state.id`，严格按此表路由**：
 
 | 画面状态 (`state.id` / HUD 条件) | 含义 | 标准动作闭环 |
 | :--- | :--- | :--- |
-| **`env_select` / `strategy_select` / `protagonist_select` / `special_multi_select` / `supply` / `encounter` / `tea_break`** (`hud.is_modal == true`) | 各类多选一弹窗（环境、策略、主角/特质、奇美拉、补给、遭遇、茶歇） | **严禁调 `buy`**！先读 `modal.cards[].ocr` 与 `ocr_summary`（不懂角色/装备先 `cw_query`），再调 `cw_act(action="pick_card", params={"index": i, "confirm": true}, observe_after=true)`；若无卡片只有确认按钮则调 `confirm`；若是可退出的特惠/查看页可用 `safe_exit` |
-| **`boss_preview` / `settlement`** (`hud.is_modal == true`) | Boss 预告或对局结算 | 有 `buttons.confirm` 则调 `confirm`；否则调 `click` 点击空白继续处 `{"x": 0.5, "y": 0.85, "normalized": true}`，再 `cw_observe()` |
-| **`lobby`** | 货币战争大厅 | 读 `ocr_summary` 与 `buttons`，点开始/继续（`confirm` / `battle` / `click`），进入新对局时调一次 `cw_act(action="reset_match")` 清空旧台账 |
-| **`shop_decision`** 或 **`combat` 且 `hud.in_action == false`** | **回合备战期**（核心运营阶段） | 按下方「第 5 节标准备战闭环」依次执行：拾矿 → 开箱 → 查知识 → 买牌/升人口/刷店 → 布阵换位 → 穿装备 → 出战 |
-| **`combat` 且 `hud.in_action == true`** | **战斗行动中** | **严禁点 `battle`**（底层会自动拦截）！若未开自动战斗可按 `key({"key": "v"})`；**优先调用 `cw_act(action="wait_until", params={"until": "ready", "timeout_s": 45, "poll_interval_s": 2.5})`** 让守护进程本地等待至战斗结束或弹窗出现（零空转 Token）；若手动轮询必须用 `wait` + `cw_observe(lite=true)` |
-| **`unknown`** | 过场动画或特殊界面 | **切勿盲点**！先读自动附带的 `diagnostics`（`brightness < 15` 为黑屏加载、`diff_mean < 1.5` 为静止、`diff_mean > 15` 为过场动画）与 `ocr_summary`/`buttons`；过场动画可直接 `cw_act(action="wait_until", params={"until": "ready", "timeout_s": 15})`；**仅在连续静止未知且 JSON/OCR 无法解释时**，才临时 `cw_observe(save_annotated="temp")` 看图兜底 |
+| **`env_select` / `strategy_select` / `protagonist_select` / `special_multi_select` / `supply` / `encounter` / `tea_break`** (`hud.is_modal == true`) | 各类多选一弹窗（环境、策略、主角/特质、奇美拉、补给、遭遇、茶歇） | **严禁调 `buy`**！先读 `modal.cards[].ocr` 与 `ocr_summary`（不懂先 `cw_query`），再 `cw_act(action="pick_card", params={"index": i, "confirm": true}, observe_after=true)`；**多选弹窗（需要连选多张）用 `pick_card(confirm=false)` 串联多步再 `confirm`**；若只想换掉某一列卡片，用该卡的 `refresh_handle` 调 `refresh`；只有确认按钮时调 `confirm`；可退出的特惠/查看页用 `safe_exit`。 |
+| **`protagonist_select`（主角光环）** | 需要把某位场上角色拖入固定主角位 | 读 `modal.protagonist_slot`（`handle=protagonist:0`、`front_handle` 指向对应 `front:i`），再 `cw_act(action="set_protagonist", params={"from": "front:1", "to": "protagonist:0"})`；不要用 `swap` 硬凑坐标。 |
+| **`boss_preview` / `settlement`** (`hud.is_modal == true`) | Boss 预告或对局结算 | **先读 `modal.boss_preview`（3 首领 / 全部词缀 / 奇遇伙伴 / 克制对策）——这是纯文本，不需要看截图**；有 `buttons.confirm` 则 `confirm`；否则 `click` 空白处 `{"x": 0.5, "y": 0.85, "normalized": true}` 再 `cw_observe()`。 |
+| **`lobby`** | 货币战争大厅 | 读 `ocr_summary` 与 `buttons`，点开始/继续（`confirm` / `battle` / `click`），进入新对局时调一次 `cw_act(action="reset_match")` 清空旧台账。 |
+| **`shop_decision`** 或 **`combat` 且 `hud.in_action == false`** | **回合备战期**（核心运营阶段） | 按第 5 节标准备战闭环执行：拾矿 → 开箱 → 查知识 → 买牌/升人口/刷店 → 布阵换位 → 穿装备 → 出战。 |
+| **`combat` 且 `hud.in_action == true`** | **战斗行动中** | **严禁点 `battle`**（底层会拦截并返回 `in_action_blocked`），**更严禁读图（见第 10 节铁律）**！若未开自动战斗可 `key({"key": "v"})`；随后**必须 `cw_act(action="wait_until", params={"until": "combat_end", "timeout_s": 45, "poll_interval_s": 2.5})`** 让守护进程本地等待（零空转 Token），画面波动期改用 `until="ready"`。 |
+| **`unknown`** | 过场动画或特殊界面 | **切勿盲点**！先读自动附带的 `diagnostics`（`brightness < 15` 黑屏加载、`diff_mean < 1.5` 静止、`diff_mean > 15` 过场）与 `ocr_summary`/`buttons`；过场可直接 `wait_until(until="ready", timeout_s=15)`；**仅在连续静止未知且 JSON/OCR 无法解释时**才临时 `cw_observe(save_annotated="temp")` 看图兜底。 |
 
 ---
 
@@ -104,104 +153,264 @@ description: >-
 
 1. **先拾矿、开箱**：
    - `minerals` 非空 → `pickup_mineral({"index": 0})`；
-   - `bench` 里有 `clickable_box == true`（武装箱/星徽盲袋/聘用书）→ `click_item({"bench": i})`（CLI：`act click-item --bench i`），开启后若弹三选一立刻走弹窗路由。
+   - `bench` 里有 `clickable_box == true`（武装箱/星徽盲袋/聘用书）→ `click_item({"bench": i})`，开启后若弹三选一立刻走弹窗路由。
 2. **查 SSOT 定阵容方向（开局 & 关键转折点）**：
-   - 不确定的角色/羁绊/装备配方/主流攻略，一律先调 `cw_query`（`role` / `bond` / `item` / `recipe` / `guides`），**禁止臆测**。
+   - 不确定的角色/羁绊/装备配方/主流攻略，一律先调 `cw_query`（见第 7 节 17 类），**禁止臆测**。
 3. **打开商店与买卖升人口**：
-   - 若 `hud.shop_open == false` 且需要买牌/刷店/买经验 → 先调 `cw_act(action="toggle_shop", observe_after=true)`；
+   - `hud.shop_open == false` 且需要买牌/刷店/买经验 → 先 `cw_act(action="toggle_shop", observe_after=true)`；
    - 多步连续购买可用 `batch` 合并：`cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2}]}, observe_after=true)`；
-   - 买经验 `buy_exp`（4 金币），刷新 `refresh`（2 金币）。
-4. **布阵、换位与出售**：
-   - 备战席上场：`deploy({"bench": i, "to": "front"})` 或 `to: "back"` / `"front:2"`（**先用 `cw_query(kind="role", name=...)` 核对角色 `position` 是 `FRONT_ONLY` / `BACK_ONLY` / `DUAL_ROLE`**）；
-   - 换位：`swap({"a": "front:0", "b": "front:2"})`；
-   - 卖出：`sell({"bench": 4})` 或 `sell({"target": "front:1"})`（也兼容 `handle` / `from`）。
+   - 买经验 `buy_exp`（4 金币），刷新 `refresh`（2 金币）；`hud.shop_surface == "train_shop"` 时按钮语义是列车商店，别和金币商店混用。
+4. **布阵、换位、下场与出售**：
+   - 备战席上场：`deploy({"bench": i, "to": "front"})` 或 `to: "back"` / `"front:2"`（**先用 `cw_query(kind="role", name=...)` 核对 `position`**）；
+   - 槽位互换：`swap({"a": "front:0", "b": "front:2"})` —— **`swap` 只换场上槽位，不碰备战席**；
+   - 场上撤回备战席空位（下场）：`retract({"from": "front:0"})`（省略 `to` 自动取首个空备战席；目标已占用会被 `bench_slot_occupied` 拒绝，绝不覆盖）；
+   - 卖出：`sell({"bench": 4})` 或 `sell({"target": "front:1"})`（受保护角色会被 `protected_unit` 拦截）。
 5. **合成与穿戴装备**：
    - 右侧 `bag[]` 装备拖给角色：`equip({"bag": 0, "to": "front:0"}, observe_after=true)`；
-   - **合成方式**：把两件散件依次 `equip` 拖到**同一角色**身上即自动合成为成装（先用 `cw_query(kind="recipe", name="折叠小刀")` 查配方）。
-6. **汇报思路并开战**：
-   - 确认站位、人口（`current_pop == max_pop` 或有意空城）、装备无误后，调用 `cw_act(action="battle", thought="...", next_plan="...", observe_after=true)` 进入战斗。
+   - **合成方式**：两件散件依次 `equip` 拖到**同一角色**身上自动合成（先用 `cw_query(kind="recipe", name="折叠小刀")` 查配方）。
+6. **汇报思路并开战**：确认站位、人口、装备无误后 `cw_act(action="battle", thought="...", next_plan="...", observe_after=true)`。
 
 ---
 
-## 6. 全 22 动作精确参数速查表（`cw_act` & `cw.cmd` 一一对应）
+## 6. 全 28 语义动作精确参数速查表（`cw_act` 与 `cw.cmd` 一一对应）
 
-> 提示：所有涉及槽位句柄的动作在底层均已统一兼容 `handle` / `target` / `from` 别名；`cw_act` 同时兼容 `thought` 与 `thinking`、`next_plan` 与 `plan`。
+> 所有涉及槽位句柄的动作在底层均兼容 `handle` / `target` / `from` 别名；`cw_act` 同时兼容 `thought` 与 `thinking`、`next_plan` 与 `plan`。
 
-| 分类 | `cw_act` 调用示例（DSH 原生优先） | `cw.cmd` CLI 对应写法 |
+| # | 动作 | `cw_act` 调用示例（DSH 原生优先） | `cw.cmd` CLI 对应写法 |
+| :-- | :--- | :--- | :--- |
+| 1 | 窗口聚焦 | `cw_act(action="focus")` | `& $CW act focus` |
+| 2 | 买牌 | `cw_act(action="buy", params={"index": 0}, observe_after=true)` | `& $CW act buy --index 0 --observe-after` |
+| 3 | 刷新（含单列刷新） | `cw_act(action="refresh", params={"index": 0}, observe_after=true)` | `& $CW act refresh --observe-after` |
+| 4 | 买经验 | `cw_act(action="buy_exp", observe_after=true)` | `& $CW act buy-exp --observe-after` |
+| 5 | 开关商店 | `cw_act(action="toggle_shop", observe_after=true)` | `& $CW act toggle-shop --observe-after` |
+| 6 | 出战 | `cw_act(action="battle")` | `& $CW act battle` |
+| 7 | 确认 | `cw_act(action="confirm", observe_after=true)` | `& $CW act confirm --observe-after` |
+| 8 | 弹窗选卡 | `cw_act(action="pick_card", params={"index": 1, "confirm": true}, observe_after=true)` | `& $CW act pick-card --index 1 --confirm --observe-after` |
+| 9 | 部署上场 | `cw_act(action="deploy", params={"bench": 0, "to": "front"}, observe_after=true)` | `& $CW act deploy --bench 0 --to front --observe-after` |
+| 10 | 槽位互换 | `cw_act(action="swap", params={"a": "front:0", "b": "back:0"}, observe_after=true)` | `& $CW act swap --a front:0 --b back:0 --observe-after` |
+| 11 | 出售 | `cw_act(action="sell", params={"bench": 4})` / `{"target": "front:1"}` | `& $CW act sell --bench 4` / `--target front:1` |
+| 12 | **撤回下场** | `cw_act(action="retract", params={"from": "front:0", "to": "bench:2"})` | `& $CW act retract --from front:0 --to bench:2` |
+| 13 | **主角光环置位** | `cw_act(action="set_protagonist", params={"from": "front:1"})` | `& $CW act set-protagonist --from front:1`（别名 `set_protagonist`） |
+| 14 | 穿戴装备 | `cw_act(action="equip", params={"bag": 0, "to": "front:0"}, observe_after=true)` | `& $CW act equip --bag 0 --to front:0 --observe-after` |
+| 15 | 开箱 | `cw_act(action="click_item", params={"bench": 8})` | `& $CW act click-item --bench 8` |
+| 16 | 拾矿 | `cw_act(action="pickup_mineral", params={"index": 0})` | `& $CW act pickup-mineral --index 0` |
+| 17 | 列车商店 | `cw_act(action="open_train_shop", observe_after=true)` | `& $CW act open-train-shop --observe-after` |
+| 18 | 安全退弹窗 | `cw_act(action="safe_exit")` | `& $CW act safe-exit` |
+| 19 | **悬停** | `cw_act(action="hover", params={"handle": "front:0", "hold_s": 0.5})` | `& $CW act hover --handle front:0 --hold 0.5` |
+| 20 | **滚轮** | `cw_act(action="scroll", params={"handle": "bag:0", "clicks": -2})` | `& $CW act scroll --handle bag:0 --clicks -2` |
+| 21 | 原始坐标点击 | `cw_act(action="click", params={"x": 0.5, "y": 0.85, "normalized": true})` | `& $CW act click --x 0.5 --y 0.85 --normalized` |
+| 22 | 原始坐标拖拽 | `cw_act(action="drag", params={"x1":500,"y1":900,"x2":600,"y2":450})` | `& $CW act drag --x1 500 --y1 900 --x2 600 --y2 450` |
+| 23 | 按键 | `cw_act(action="key", params={"key": "v"})` | `& $CW act key --key v` |
+| 24 | 等待 | `cw_act(action="wait", params={"seconds": 3.0})`（上限 60s） | `& $CW act wait --seconds 3.0` |
+| 25 | **本地条件等待** | `cw_act(action="wait_until", params={"until": "combat_end", "timeout_s": 45, "poll_interval_s": 2.5})`（`timeout_s` ≤ 600，`poll_interval_s` ≤ 10）；战斗判据为三源合一：`in_action` ∨ `auto_battle_visible`（`btn_auto_battle`）∨ `auto_combat` ∨ `state.id=="combat"`，`until="ready"` 还要求 `screen_fluctuating == false` | `& $CW act wait-until --until combat-end --timeout 45` |
+| 26 | 重置对局台账 | `cw_act(action="reset_match")` | `& $CW act reset-match` |
+| 27 | **熔断恢复** | `cw_act(action="reset_abort", params={"confirm": true})` | `& $CW act reset-abort --confirm`（别名 `reset_abort`） |
+| 28 | 批量原子动作 | `cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2}], "delay_s": 0.22}, observe_after=true)` | `& $CW act batch --json '[{"action":"buy","index":0}]' --observe-after` |
+
+**动作边界三条铁律**：
+1. `swap` = 场上 ↔ 场上槽位互换；`retract` = 场上 → 备战席空位；`sell` = 拖入出售区。三者不可混用。
+2. `reset_abort` **必须** 显式 `confirm: true`，否则返回 `ok=false, reason="confirm_required"`；熔断锁存期间所有动作与等待都会被 `emergency_abort` 拒绝。
+3. `batch` **移位句柄护栏**：`bag:*` / `mineral:*` 是按可见顺序连续编号的移位句柄，同一批次里操作多个会导致后续索引前移错拖，默认直接拒绝（`reason="shifting_handle_in_batch"`）。要么拆成多次 `cw_act`，要么显式传 `allow_shifting_handles: true` 自担风险。
+
+---
+## 7. 赛季知识查询（`cw_query` / `cw query`，共 17 类）
+
+| kind | 用途 | CLI 写法 |
 | :--- | :--- | :--- |
-| 窗口聚焦 | `cw_act(action="focus")` | `& $CW act focus` |
-| 开关商店 | `cw_act(action="toggle_shop", observe_after=true)` | `& $CW act toggle-shop --observe-after` |
-| 买牌 | `cw_act(action="buy", params={"index": 0}, observe_after=true)` | `& $CW act buy --index 0 --observe-after` |
-| 刷店 / 买经验 | `cw_act(action="refresh", observe_after=true)` / `cw_act(action="buy_exp", observe_after=true)` | `& $CW act refresh --observe-after` / `buy-exp` |
-| 弹窗选卡 | `cw_act(action="pick_card", params={"index": 1, "confirm": true}, observe_after=true)` | `& $CW act pick-card --index 1 --confirm --observe-after` |
-| 确认 / 退弹窗 | `cw_act(action="confirm", observe_after=true)` / `cw_act(action="safe_exit")` | `& $CW act confirm` / `safe-exit` |
-| 列车商店 | `cw_act(action="open_train_shop", observe_after=true)` | `& $CW act open-train-shop --observe-after` |
-| 部署上场 | `cw_act(action="deploy", params={"bench": 0, "to": "front"}, observe_after=true)` | `& $CW act deploy --bench 0 --to front --observe-after` |
-| 换位 | `cw_act(action="swap", params={"a": "front:0", "b": "back:0"}, observe_after=true)` | `& $CW act swap --a front:0 --b back:0 --observe-after` |
-| 出售 | `cw_act(action="sell", params={"bench": 4})` 或 `{"target": "front:1"}` | `& $CW act sell --bench 4` 或 `--target front:1` |
-| 穿戴装备 | `cw_act(action="equip", params={"bag": 0, "to": "front:0"}, observe_after=true)` | `& $CW act equip --bag 0 --to front:0 --observe-after` |
-| 开箱 / 拾矿 | `cw_act(action="click_item", params={"bench": 8})` / `pickup_mineral` `{"index": 0}` | `& $CW act click-item --bench 8` / `pickup-mineral --index 0` |
-| 出战 / 按键 | `cw_act(action="battle")` / `cw_act(action="key", params={"key": "v"})` | `& $CW act battle` / `key --key v` |
-| 等待 / 本地条件等待 / 重置 | `cw_act(action="wait", params={"seconds": 3.0})` / `cw_act(action="wait_until", params={"until": "ready", "timeout_s": 45})` / `reset_match` | `& $CW act wait --seconds 3.0` / `wait-until --until ready` / `reset-match` |
-| 原始坐标兜底 | `cw_act(action="click", params={"x": 0.5, "y": 0.85, "normalized": true})` / `drag` `{"x1":..,"y1":..,"x2":..,"y2":..,"normalized":true}` | `& $CW act click --x 0.5 --y 0.85 --normalized` |
-| 批量原子动作 | `cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2}], "delay_s": 0.22}, observe_after=true)` | `& $CW act batch --json '[...]' --observe-after` |
+| `summary` | 赛季资产总览（角色/装备/羁绊/配方数量） | `& $CW query summary` |
+| `role` | 角色费用、羁绊、站位、定位、推荐与避坑装备 | `& $CW query role 阿格莱雅` |
+| `bond` | 羁绊档位、分类、成员名单 | `& $CW query bond 连击` |
+| `item` | 装备分类、权重、合成原料、可合成成装、官方推荐角色 | `& $CW query item 折叠小刀` |
+| `recipe` | 成装配方 / 散件可合成列表 | `& $CW query recipe 折叠小刀` |
+| `guides` | 官方非刷成就高权攻略阵容（**部分官方攻略是陷阱，需与 `dossier` 交叉验证**） | `& $CW query guides --bond 连击 --limit 5` |
+| `kb` | S2 核心机制、三桶装备铁律、避坑警告、文本优先读图纪律 | `& $CW query kb` |
+| `dossier` | 精选高难主 C 实战档案（配队/BIS/风险/陷阱） | `& $CW query dossier 阿格莱雅` |
+| `blackbox_stats` | 跨局真实黑箱经验胜率表（按主C/词缀/首领/主C×词缀） | `& $CW query blackbox-stats` |
+| `strategy` | 投资策略 SSOT（权重表 + 官方 wiki + 高影响规则） | `& $CW query strategy 反击` |
+| `environment` | 投资环境 SSOT（权重表 + 官方 wiki） | `& $CW query environment 概念股` |
+| `halo` | 主角光环 SSOT（权重表 + 声明式规则 + 用户特殊规则备注） | `& $CW query halo 闭关` |
+| `boss` | 位面首领 SSOT（首领表 + 机制克制对策） | `& $CW query boss 可可利亚` |
+| `affix` | 敌方词缀 SSOT | `& $CW query affix 首领强化` |
+| `partner` | 奇遇伙伴 SSOT（规则 + 变体） | `& $CW query partner 三月兔` |
+| `special_rules` | 用户特殊规则备注 + 茶歇/奇美拉/梦境交织/特殊多选权重表 | `& $CW query special-rules` |
+| `lessons` | **跨局公共复盘经验记忆**（`agent_lessons_memory.md`，关键词检索，严格控字数） | `& $CW query lessons --max-chars 1500` |
 
-### 赛季知识查询（`cw_query` / `cw query`）
-- `cw_query(kind="summary")` / `role` (`name="阿格莱雅"`) / `bond` (`name="连击"`) / `item` (`name="武器大师"`) / `recipe` (`name="折叠小刀"`) / `guides` (`bond="连击", limit=5`)
-- **教练模式必查知识库**：`cw_query(kind="kb")`（S2 机制、三桶装备铁律、官方垃圾攻略避坑、VLM 里程碑读图指南）、`cw_query(kind="dossier", name="阿格莱雅")`（精选高难主 C 实战档案）、`cw_query(kind="blackbox_stats")`（跨局真实黑箱经验胜率表）。
+> CLI 用连字符（`special-rules` / `blackbox-stats`），HTTP 与运行时用下划线（`special_rules` / `blackbox_stats`），`cli.py` 自动归一，两者等价。
 
----
+**教练模式必查**：`cw_query(kind="kb")` + `cw_query(kind="dossier", name=...)` + `cw_query(kind="blackbox_stats")`。
 
-## 9. 多模态 LLM 监考与实时指导模式（方案 B+A：不改 YOLO · 关键节点看图 + 清洗日志 + 跨局黑箱概率）
-
-当用户要求你**监控运行中的自动对局程序（`autochess`）、根据词缀/首领给出实时战略指导、或在多局后总结真实黑箱概率分布**时，按以下 4 步闭环运行（无需频繁接管每一步键鼠）：
-
-1. **先学机制与历史黑箱数据（开局 1 次）**：
-   - 调 `cw_query(kind="kb")` 学习 S2 核心铁律（**单主 C 输出装 3/3 铁律、严禁轻信高风险官方垃圾/赌狗攻略、非关联纯主 C 位面 2 前必须换下、专辅硬约束**）；
-   - 调 `cw_query(kind="blackbox_stats")` 读取已积累的真实跨局胜率与暴毙归因（按主 C / 词缀 / 首领 / 主 C×词缀）；需要查具体体系时调 `cw_query(kind="dossier", name=...)`。
-2. **增量轮询清洗日志 + 按需读取关键阶段清晰截图（零战斗噪音）**：
-   - 调 `cw_coach(command="poll", since_offset=..., since_seq=...)`（CLI：`& $CW coach poll --since-offset ... --since-seq ...`）。
-   - 返回的 `strategic_logs` 已自动剥离 `combat_running` / `unknown` / 重复帧刷屏，只保留买卡/升人口/换主羁绊/装备合成/弹窗选卡/教练事件并折叠重复计数 `(×N)`；请保存返回的 `next_offset` 与 `milestones.latest_seq` 供下次增量拉取。
-   - 当 `milestones.milestones[]` 出现新截图时，**用你的原生多模态看图能力直接读取该 JPEG 路径**（重点优先读 `boss_preview`：识别 3 个位面首领、奇遇伙伴与全部敌方词缀；其次按需读 `env_select` / `strategy_select` / `protagonist_select` / `stage_2_1` / `stage_3_1` / `low_hp_alert` / `settlement`）。如需主动补拍当前画面，可调 `cw_coach(command="capture_milestone", tag="check_board")`。
-3. **下发实时结构化战略指导（`autochess` 自动热加载生效）**：
-   - 结合 VLM 读到的首领/词缀、精选档案 `dossier` 与历史黑箱胜率，调用：
-     ```json
-     cw_coach(
-       command="guide",
-       primary_carry="阿格莱雅",
-       main_bond="连击",
-       support_bonds=["治疗", "护盾"],
-       preferred_roles=["阿格莱雅", "星期日", "风堇", "刻律德菈"],
-       forbidden_roles=["瓦尔特", "卡芙卡"],
-       priority_items=["武器大师", "风起之时", "破晓"],
-       tempo_mode="fast_8",
-       bosses_observed=["萨姆", "史瓦罗", "幻胧"],
-       affixes_observed=["敌方行动提前", "回合开始护盾"],
-       reasoning="词缀带护盾且首领为高爆发，避开慢热DoT陷阱，锁阿格莱雅单核速8补盾奶"
-     )
-     ```
-   - `autochess` 运行循环每 tick 按 `mtime` 零开销检测并热注入 `CurrencyWarPolicyEngine`（锁定唯一主 C、设置主/副羁绊、优先抓取与禁用防坑角色、节奏模式），同时自动同步到置顶悬浮窗。
-4. **结算归档反哺黑箱概率（每局结束 1 次）**：
-   - 看到 `settlement` 里程碑截图后，读出最终段位、血量、阵容与暴毙/通关原因，调用 `cw_coach(command="record_match", record={...})` 持久化到 `coach_match_memory.jsonl` 并立即重算 `coach_empirical_stats.json`，供后续所有对局直接查询！
+**`max_chars` 字数控管（仅文本密集型 kind 生效）**：`lessons` 默认 `1500` 字、**绝对硬上限 `2400` 字**、最小 `200` 字；
+其他 kind 返回结构化 JSON，不受该参数影响。**开局读经验固定 `max_chars=1500`，绝不读到 2400 以上**。
 
 ---
 
-## 7. 货币战争 S2 基础规则速查卡（防止常识性失误）
+## 8. 货币战争 S2 基础规则速查卡（防止常识性失误）
 
-1. **经济与利息**：每存满 `10 / 20 / 30 / 40 / 50` 金币每回合额外吃息（前期优先保经济阈值，血量健康尽量不无脑 D 干）；每次买经验花 `4` 金币，刷新花 `2` 金币。
-2. **前后排机制**：战场分**前排作战位（最多 4 人）**与**后排辅助位**；角色有 `FRONT_ONLY` / `BACK_ONLY` / `DUAL_ROLE` 站位限制，放错排会大幅掉战力甚至无法触发技能，不确定就 `cw_query(kind="role", ...)`。
-3. **备战席与三合一**：备战席共 9 格（`bench:0..8`），同名 3 个自动升星；备战席满了会买不下新卡，及时卖掉无用打工卡或开掉 `clickable_box`。
-4. **装备铁律**：两件基础散件拖给同一角色自动合成进阶成装；**`随便骰子` / `随便骰子·特权` 只能穿给当前 0 件装备的角色**（底层也会以 `reason: "slot_not_empty"` 拦截）。
-5. **保护与安全熔断**：受保护特殊角色不可卖（底层 `reason: "protected_unit"` 拦截）；战斗 `in_action == true` 严禁强点出战；玩家按 **`Shift+ESC`** 或把鼠标移到屏幕左上角 `(<=2, <=2)` 会立即触发 `emergency_abort` 停止一切操作。
+1. **经济与利息**：每存满 `10 / 20 / 30 / 40 / 50` 金币每回合额外吃息（前期优先保经济阈值）；每次买经验花 `4` 金币，刷新花 `2` 金币。
+2. **前后排机制**：战场分**前排作战位（最多 4 人）**与**后排辅助位**；角色有 `FRONT_ONLY` / `BACK_ONLY` / `DUAL_ROLE` 站位限制，放错排会大幅掉战力，不确定就 `cw_query(kind="role", ...)`。
+3. **备战席与三合一**：备战席共 9 格（`bench:0..8`），同名 3 个自动升星；备战席满了会买不下新卡。
+4. **装备三桶铁律**：进阶装备分**输出桶 / 防御辅助桶 / 星徽桶**；两件散件拖给同一角色自动合成；**`随便骰子` / `随便骰子·特权` 只能穿给当前 0 件装备的角色**（底层以 `reason: "slot_not_empty"` 拦截）。
+   - **`武器大师` 属于防御/辅助桶的团队增益装**（我方小队前/后台强度 +25%，官方推荐为星期日/缇宝/千冶·刃/开拓者/花火/知更鸟这类辅助），**严禁发给纯输出主 C**。
+   - 以 `阿格莱雅`（5 费 / 前排 / 主羁绊连击 / 输出）为例：**输出 BIS 用 `光速螺旋桨`、`反重力皮靴`、`火力风暴潮`、`高周波电锯`、`星航履`**，官方推荐另有 `反螺旋舞步` / `永动机` / `物质分解液`；**避坑**：`信心注入器`、`很硬的甲`、`幻造巨铠`。绑定辅助 `星期日`，优先抓 `知更鸟` / `昔涟` / `缇宝` / `寒鸦`，续航 `藿藿` / `风堇`。
+5. **保护与安全熔断**：受保护特殊角色不可卖（`reason: "protected_unit"`）；`in_action == true` 严禁强点出战；玩家按 **`Shift+ESC`** 或把鼠标移到屏幕左上角 `(<=2, <=2)` 会立即触发 `emergency_abort` 并锁存 `fused=true`，需 `reset_abort(confirm=true)` 才能恢复。
 
 ---
 
-## 8. 悬浮窗与思路播报习惯（必须主动执行）
+## 9. Coach 文本优先监考模式（方案 B+A：不改 YOLO · 先读文本 · 必要时才读图）
 
-由于你接管操作时《崩坏：星穹铁道》窗口始终在最上方，玩家看不到背后的对话窗，请保持以下习惯：
-1. **开局先开悬浮窗**：`cw_overlay(command="open")`（CLI：`& $CW overlay open`）。
-2. **主动说说“接下来想做什么”（what you plan to do next）**：每次关键决策（定阵容、开店买/刷/留钱、合装备、弹窗三选一、出战前），用 **1~3 句简短口语化思路** 推送到悬浮窗：
-   - 独立发言：`cw_overlay(command="say", thinking="2-3有42金币，场上已4连击", next_plan="买刻律德菈并给阿格莱雅合武器大师，留30金币吃息", output="稳血走连击主C路线")`
-   - 或直接附带在动作上（零额外轮次）：`cw_act(action="buy", params={"index": 0}, thought="补连击核心", next_plan="买完看是否拉人口留30息", observe_after=true)`
+当用户要求你**监控运行中的自动对局程序（`autochess`）、根据词缀/首领给出实时战略指导、或多局后总结真实黑箱概率**时，按以下 4 步闭环运行：
+
+### 9.1 先学机制与历史黑箱数据（开局 1 次）
+- `cw_query(kind="kb")` 学习 S2 核心铁律（单主 C 输出装 3/3 铁律、严禁轻信高风险赌狗攻略、非关联纯主 C 位面 2 前必须换下、专辅硬约束）；
+- `cw_query(kind="blackbox_stats")` 读取已积累的真实跨局胜率与暴毙归因；
+- 需要具体体系时 `cw_query(kind="dossier", name="阿格莱雅")`。
+
+### 9.2 增量轮询：**先读文本，再看是否需要读图**
+```
+cw_coach(command="poll", since_offset=<上次 next_offset>, since_seq=<上次 latest_seq>)
+```
+- 返回体固定携带 **`reading_policy = "text_first"`** 与 `reading_policy_note`；
+- `milestones[]` 每条都带 **结构化 `summary`**（`bosses` / `affixes` / `partner` / `board_front` / `board_back` / `bench` / `shop` / `bag` / `modal_cards` / `gold` / `pop` / `stage` / `hp`）以及 **`needs_image_review` + `image_review_reason`**；
+- **决策依据优先取 `milestones[].summary`**（例如 `summary.bosses` 就是 3 位面首领、`summary.affixes` 就是全部敌方词缀，**不需要读 JPEG**）；
+- `milestone_overview` 汇总 `{total, text_ready, needs_image_review, review_targets[]}`；**只有当某条 `needs_image_review === true`（典型为 `state.id == "unknown"`，或 boss_preview/弹窗 OCR 文本返回为空）时**，才打开该条 `path` JPEG 兜底核验；
+- `strategic_logs` 已剥离 `combat_running` / `unknown` / 重复帧刷屏，只保留买卡/升人口/换主羁绊/装备合成/弹窗选卡/教练事件并折叠重复计数 `(×N)`；保存 `next_offset` 与 `milestones.latest_seq` 供下次增量拉取。
+- 需要主动补拍时才 `cw_coach(command="capture_milestone", tag="check_board")`（这是兜底手段，不是常规流程）。
+
+### 9.3 下发实时结构化战略指导（`autochess` 自动热加载生效）
+```json
+cw_coach(
+  command="guide",
+  primary_carry="阿格莱雅",
+  main_bond="连击",
+  support_bonds=["召唤", "能量", "治疗"],
+  preferred_roles=["阿格莱雅", "星期日", "知更鸟", "藿藿", "风堇"],
+  forbidden_roles=["瓦尔特", "卡芙卡"],
+  priority_items=["火力风暴潮", "反重力皮靴", "光速螺旋桨", "高周波电锯"],
+  avoid_items=["信心注入器", "很硬的甲", "幻造巨铠"],
+  tempo_mode="fast_8",
+  bosses_observed=["可可利亚", "史瓦罗", "合金机铠•帕姆王"],
+  affixes_observed=["首领强化", "决战在即"],
+  reasoning="词缀带护盾且首领高爆发，锁阿格莱雅单核速8，辅助带胜利之旗抵控"
+)
+```
+- `autochess` 运行循环每 tick 按 `mtime` 零开销检测并热注入 `CurrencyWarPolicyEngine`（锁定唯一主 C、设置主/副羁绊、优先/禁用角色、节奏模式），同时同步到置顶悬浮窗。
+- `bosses_observed` / `affixes_observed` **优先从 `summary.bosses` / `summary.affixes` 直接抄**（文本来源），不要为了填这两个字段去读图。
+- 需要撤销全部指导时用 **`cw_coach(command="clear_guidance")`**。
+
+### 9.4 结算归档反哺黑箱概率（每局结束 1 次）
+- 从 `settlement` 里程碑的 `summary` 读出最终段位/血量/阵容/暴毙原因（文本即可；仅当该条 `needs_image_review === true` 才读图）；
+- `cw_coach(command="record_match", record={...})` 持久化到 `coach_match_memory.jsonl` 并立即重算 `coach_empirical_stats.json`；
+- 需要看全量统计时 `cw_coach(command="stats")`。
+
+### 9.5 公共复盘经验记忆（`lessons` / `record_lesson` / `prune_lessons`）
+
+| 命令 | 作用 | 关键参数 |
+| :--- | :--- | :--- |
+| `cw_coach(command="lessons")` | 读取 `agent_lessons_memory.md` 的文本摘要（置顶优先 + 最新优先） | `query`（关键词）、`limit`（默认 15）、`max_chars`（默认 **1500**，硬上限 **2400**） |
+| `cw_coach(command="record_lesson")` | 写入/原位更新**一条**教训（同 `match_id` 或同文本会原位替换） | `lesson`（**必填，硬上限 140 字**）、`match_id`、`primary_carry`、`main_bond`、`outcome`、`rank_grade`、`pinned` |
+| `cw_coach(command="prune_lessons")` | 裁剪旧条目（置顶条目永不被裁） | `keep`（默认 10）、`match_id`（删单条）、`clear_non_pinned`（清空全部非置顶） |
+
+- 返回体：`lessons` → `{total_entries, returned_entries, char_count, max_chars, entry_max_chars, max_entries, entries[], text}`；`record_lesson` → `{entry, replaced, truncated, pruned_count, total_entries}`；`prune_lessons` → `{removed, remaining}`。
+- CLI 对应：`& $CW coach lessons --max-chars 1500`、`& $CW coach record-lesson --lesson "..." --carry 阿格莱雅 --bond 连击 --outcome clear --grade SSS`、`& $CW coach prune-lessons --keep 10`。
+
+---
+
+## 10. 自动战斗 / 画面波动**禁读图**铁律（最高优先级）
+
+> 这是本文件里唯一可以覆盖其他所有「读图纪律」的硬门控：**自动战斗与切屏波动期间，严禁任何形式的读图。**
+
+**只要下列任一条件成立，绝对禁止调用 `save_annotated`、禁止打开/读取任何截图文件（`read_file` / 多模态看图 / 里程碑 JPEG）：**
+
+| 判据 | 含义 |
+| :--- | :--- |
+| `hud.auto_combat === true` | 战斗态三源合一（`in_action` ∨ 自动战斗控件 ∨ `state.id=="combat"`） |
+| `hud.in_action === true` | 出战按钮处于「行动中」 |
+| `hud.auto_battle_visible === true` | 帧内检出 `btn_auto_battle`（自动战斗已开启） |
+| `state.id === "combat"` | 状态机判定为战斗态 |
+| `hud.screen_fluctuating === true` | 战斗切屏 / 特效转场波动期 |
+
+**正确做法（唯一）**：直接 `cw_act(action="wait_until", params={"until": "combat_end"})`（自动战斗）或
+`cw_act(action="wait_until", params={"until": "ready"})`（波动期/等画面稳定），让守护进程本地低频轮询，**不要逐帧看图**。
+
+**插件已替你判定，不要重复猜测**：
+- 上述状态成立时 `observe` 会附带 `hud.do_not_read_image: true` 与 `hud.recommended_action`（`wait_until(until="combat_end")` / `wait_until(until="ready")`），**照做即可**；
+- `wait_until` 的战斗判据同样是三源合一（`in_action` ∨ `auto_battle_visible` ∨ `auto_combat` ∨ `state.id=="combat"`），`until="ready"` 还额外要求 `screen_fluctuating == false`，所以**不会在战斗中途误判为「已就绪」**；
+- Coach 侧同样如此：`derive_image_review()` 对 `combat` / `auto_combat` / `auto_battle_visible` / `in_action` / `screen_fluctuating` 帧**强制返回 `needs_image_review = false`**，这些里程碑永远不会要求你读图。
+
+---
+
+## 11. 局后公共经验教训记忆（`agent_lessons_memory.md`）与字数控管
+
+**文件**：`autochess/data/knowledge/agent_lessons_memory.md`（跨对局公共记忆，所有会话共享）。
+
+### 11.1 硬约束（写入前必须自查）
+
+| 约束 | 数值 |
+| :--- | :--- |
+| 单条教训正文 | **<= 140 字（硬上限）**，实际建议 **<= 120 字** |
+| 文件条目上限 | **15 条**，超出按 FIFO 淘汰最旧的非置顶条目（`pinned` 条目永不被裁） |
+| 单次读取预算 | 默认 **1500 字**，**绝对硬上限 2400 字**，最小 200 字 |
+| 写入频率 | **每局结算恰好 1 条**，绝不写流水账、绝不编造对局或数值 |
+
+### 11.2 标准闭环
+
+1. **开局读一次**：`cw_query(kind="lessons", max_chars=1500)`（CLI：`& $CW query lessons --max-chars 1500`），读取返回的 `text` 作为本局先验经验；**不要**每回合重复读。
+2. **每局结算写一条**：`cw_coach(command="record_lesson", lesson="…<=120字…", primary_carry="阿格莱雅", main_bond="连击", outcome="clear", rank_grade="SSS", match_id="…")`。
+   - 同 `match_id` 或同文本会**原位替换**（幂等，不会刷屏堆积）；超长会被自动截断到 140 字并标记 `truncated: true`；
+   - 只有真正值得跨局复用的结论才写（如「位面2前必须换下非关联纯主C」「阿格莱雅绑定星期日+胜利之旗抵控」）。
+3. **按需裁剪**：`cw_coach(command="prune_lessons", keep=10)`；删单局用 `match_id=...`；清空非置顶用 `clear_non_pinned=true`。
+4. **置顶重要结论**：`pinned=true`（如用户明确要求长期记住的教训），裁剪时受保护。
+
+### 11.3 写作模板（一条只讲一件事，可执行、可验证）
+
+- 好：`阿格莱雅单核必须在位面2前凑齐火力风暴潮+反重力皮靴，否则中期掉战力暴毙。`（38 字）
+- 好：`词缀带控时辅助位必带胜利之旗抵控，否则高速循环被打断。`（28 字）
+- 差：把整局买卖流水账写进去（超 140 字、无复用价值、禁止）。
+
+---
+## 12. 游戏右上角 Tauri 悬浮窗与思路播报（必须主动执行）
+
+由于你接管操作时《崩坏：星穹铁道》窗口始终在最上方，玩家看不到背后的对话窗，请保持：
+
+- **悬浮窗形态**：桌面端原生 **Tauri HUD**，精准贴合**游戏窗口右上角**（物理像素）、**全鼠标穿透**、**失焦不隐**、`WDA_EXCLUDEFROMCAPTURE` 防截屏遮挡；`F9` 随时显隐。
+- **零进程**：它由 CurrencyWarDesktop 常驻托管，**不要再拉起 PyQt6 / pythonw 悬浮窗**（旧 `overlay.py` 已彻底退役）。
+- **推流链路**：`cw_overlay(command="say")` → `POST /api/v1/agent/overlay/push` → `EventBus` 主题 `agent.feed` → WebSocket `/ws/events` → 右上角 HUD 实时刷新。
+
+1. **开局唤醒并确认**：`cw_overlay(command="open")`（CLI：`& $CW overlay open`；返回 `mode:"tauri_hud"` 即正常，属纯通告，不会创建进程）。
+2. **主动说说接下来想做什么**：每次关键决策（定阵容、开店买/刷/留钱、合装备、弹窗三选一、出战前），用 **1~3 句简短口语化思路** 推送到悬浮窗：
+   - 独立发言：`cw_overlay(command="say", thinking="2-3 有 42 金币，场上已 4 连击", next_plan="买刻律德菈并给阿格莱雅合火力风暴潮，留 30 金币吃息", output="稳血走连击主 C 路线")`
+   - 或直接附带在动作上（零额外轮次）：`cw_act(action="buy", params={"index": 0}, thought="补连击核心", next_plan="买完看是否拉人口留 30 息", observe_after=true)`
    - 不要把整段原始 JSON 抄进悬浮窗。
-3. **结束后收尾**：`cw_daemon(command="stop")` 与 `cw_overlay(command="close")`。
+3. **结束后收尾**：`cw_overlay(command="close")` 通知 HUD 收起（不是杀进程）；**不要** `cw_daemon(command="stop")`（统一后端由桌面端托管，关闭桌面端才会真正结束后端）。
+
+---
+
+## 13. 安全铁律与故障恢复（踩线必被底层拦截）
+
+| 铁律 | 表现 | 正确恢复 |
+| :--- | :--- | :--- |
+| **`dry_run` 单调收紧** | 禁止 `True -> False`；`/config` 返回 `monotonic_dry_run_violation` | 需要实机就用 `cw_daemon(command="start", dry_run=false)`（UAC 提权重启），**不要试图用 `cw_config(dry_run=false)` 放开** |
+| **`click_mode` 白名单** | 仅 `physical` / `fast_restore`；`background_msg` 已弃用并拒绝（`unsupported_click_mode`） | 用默认 `physical` |
+| **前台守护** | `window_not_foreground` 时所有实机输入被拦截 | `cw_act(action="focus")` 后重试 |
+| **行动中禁点出战** | `in_action_blocked` | `wait_until(until="ready")` |
+| **弹窗不用 buy** | `modal_active` | `pick_card` / `confirm` / `safe_exit` |
+| **受保护单位** | `protected_unit` | 换别的打工卡，别硬卖 |
+| **`随便骰子` 零装备** | `slot_not_empty` | 换一个 0 装备的角色，或先用 `click_item` 开箱 |
+| **`batch` 移位句柄** | `shifting_handle_in_batch` | 拆分多次 `cw_act`，或显式 `allow_shifting_handles=true` |
+| **物理急停熔断** | `status.fused == true`，所有动作 `emergency_abort` | `cw_act(action="reset_abort", params={"confirm": true})` |
+| **未知动作** | `unknown_action` | 只用本文件第 6 节列出的 28 个动作名 |
+
+---
+
+## 14. 工具总览（恰好 8 个 `cw_*` 原生工具）
+
+| 工具 | 作用 |
+| :--- | :--- |
+| `cw_status` | 经**桌面端统一后端 18765**（`/api/v1/agent`）读窗口/前台/管理员/熔断（`fused`）/Tauri 悬浮窗状态，`lite=true` 极简 |
+| `cw_daemon` | `start` 只复用桌面端统一后端（离线回 `desktop_backend_not_running` 引导开桌面端）、`stop` 拒绝强杀托管后端、`status` 报 `unified_api`/`legacy_daemon`/`absent` |
+| `cw_observe` | 按需单帧结构化快照（`compact`/`lite`/`fields`/`with_hints`）；战斗/波动期自动带 `hud.do_not_read_image` + `hud.recommended_action` |
+| `cw_act` | 28 个语义动作 + `batch`（`observe_after` 回执即快照） |
+| `cw_config` | 运行期安全/输入/采帧参数（`dry_run` 只能收紧） |
+| `cw_query` | **17 类**只读查询（含跨局经验 `lessons`，`max_chars` 控字数） |
+| `cw_overlay` | **游戏右上角 Tauri 悬浮窗** `say`（实时 push）/ `clear` / `open` / `close` / `status`（`mode:"tauri_hud"`，零 PyQt 进程） |
+| `cw_coach` | `poll` / `capture_milestone` / `guide` / `clear_guidance` / `record_match` / `stats` / **`lessons` / `record_lesson` / `prune_lessons`**（文本优先 + 公共复盘记忆） |

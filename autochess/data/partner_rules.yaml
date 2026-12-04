@@ -126,6 +126,29 @@ rules:
       enemy_difficulty_reduced: true
 
   # ==========================================================================
+  # 姬奇猫 (jiqimao_1..2)
+  # ==========================================================================
+  - rule_id: "partner_jiqimao_1"
+    variant_id: "jiqimao_1"
+    partner_name: "姬奇猫"
+    display_label: "姬奇猫·品尝咖啡"
+    impact_level: "medium"
+    active_planes: [1, 2]
+    decision_notes: "一/二位面幕后茶歇品尝不同咖啡获得不同效果：临场按咖啡实际效果择优，不改变整体经济基调"
+    behavior_flags:
+      partner_coffee_tasting: true
+
+  - rule_id: "partner_jiqimao_2"
+    variant_id: "jiqimao_2"
+    partner_name: "姬奇猫"
+    display_label: "姬奇猫·特殊咖啡"
+    impact_level: "medium"
+    active_planes: [1, 2]
+    decision_notes: "一/二位面幕后茶歇出现特殊咖啡变体：按更高质量的效果优先选择"
+    behavior_flags:
+      partner_special_coffee: true
+
+  # ==========================================================================
   # 杨叔 (yangshu_1..7)
   # ==========================================================================
   - rule_id: "partner_yangshu_1"

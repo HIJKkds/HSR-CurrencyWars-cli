@@ -1,19 +1,20 @@
 # -*- coding: utf-8 -*-
-"""
-core/decision/mechanics/equip_consensus.py - Generic multi-frame visual equipment consensus
-and action-semantic Dirty-ROI mask tracker (Layer II domain-agnostic mechanics).
-"""
+"""core/decision/mechanics/equip_consensus.py - multi-frame visual equipment consensus and action dirty-ROI masks."""
 from __future__ import annotations
 
 import collections
 import threading
 from enum import IntFlag
-from typing import Deque, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Deque, Dict, List, Mapping, Sequence, Tuple
+
+from core.decision.mechanics._duck import _float
+
+_NULL_NAMES = ("empty", "none", "null")
+_IDLE_TOKENS = ("idle", "wait", "noop", "observe", "skip", "none")
+_MOVE_TOKENS = ("swap", "deploy", "move", "row", "place", "drag")
 
 
 class DirtyMask(IntFlag):
-    """Bitmask of screen/state regions invalidated by a simulated input action."""
-
     NONE = 0
     SHOP = 1 << 0
     BENCH = 1 << 1
@@ -24,42 +25,33 @@ class DirtyMask(IntFlag):
     ALL = SHOP | BENCH | FIELD | EQUIP | GOLD | STAGE
 
 
+_MASK_RULES = (
+    (("equip", "synth", "reforge", "click_item", "wrench", "anvil"), DirtyMask.EQUIP | DirtyMask.FIELD),
+    (("buy_exp", "level_up", "exp"), DirtyMask.GOLD | DirtyMask.STAGE | DirtyMask.FIELD),
+    (("refresh", "reroll"), DirtyMask.SHOP | DirtyMask.GOLD),
+    (("sell", "evict", "cleanup"), DirtyMask.BENCH | DirtyMask.FIELD | DirtyMask.GOLD),
+)
+_BUY_MASK = DirtyMask.SHOP | DirtyMask.BENCH | DirtyMask.FIELD | DirtyMask.GOLD
+_MOVE_MASK = DirtyMask.FIELD | DirtyMask.BENCH
+
+
 def dirty_mask_for_action(action_type: str) -> DirtyMask:
-    """Map an executed state-machine action_type to the minimal DirtyMask regions requiring refresh."""
     act = str(action_type or "").strip().lower()
-    if not act or any(tok in act for tok in ("idle", "wait", "noop", "observe", "skip", "none")):
-        return DirtyMask.NONE
-    if any(tok in act for tok in ("equip", "synth", "reforge", "click_item", "wrench", "anvil")):
-        return DirtyMask.EQUIP | DirtyMask.FIELD
-    if any(tok in act for tok in ("buy_exp", "level_up", "exp")):
-        return DirtyMask.GOLD | DirtyMask.STAGE | DirtyMask.FIELD
-    if any(tok in act for tok in ("refresh", "reroll")):
-        return DirtyMask.SHOP | DirtyMask.GOLD
-    if any(tok in act for tok in ("sell", "evict", "cleanup")):
-        return DirtyMask.BENCH | DirtyMask.FIELD | DirtyMask.GOLD
-    if "buy" in act:
-        return DirtyMask.SHOP | DirtyMask.BENCH | DirtyMask.FIELD | DirtyMask.GOLD
-    if any(tok in act for tok in ("swap", "deploy", "move", "row", "place", "drag")):
-        return DirtyMask.FIELD | DirtyMask.BENCH
-    return DirtyMask.ALL
+    if not act or any(tok in act for tok in _IDLE_TOKENS): return DirtyMask.NONE
+    for tokens, mask in _MASK_RULES:
+        if any(tok in act for tok in tokens): return mask
+    if "buy" in act: return _BUY_MASK
+    return _MOVE_MASK if any(tok in act for tok in _MOVE_TOKENS) else DirtyMask.ALL
+
+
+def _norm_entry(entry: Any) -> Tuple[str, float]:
+    if isinstance(entry, tuple) and len(entry) >= 2: return str(entry[0] or "").strip(), _float(entry[1], 0.80)
+    return str(entry or "").strip(), 0.80
 
 
 class MultiFrameEquipConsensus:
-    """Sliding-window multi-frame majority-vote filter for visual per-role equipment observations.
-
-    Prevents transient single-frame OCR/DeepMetric flickers from corrupting the match temp table,
-    while allowing high-confidence (>= high_conf_threshold) single-frame updates after actions.
-    """
-
-    def __init__(
-        self,
-        *,
-        window_size: int = 3,
-        min_votes: int = 2,
-        min_conf_threshold: float = 0.65,
-        high_conf_threshold: float = 0.88,
-        max_items_per_role: int = 3,
-    ) -> None:
+    def __init__(self, *, window_size: int = 3, min_votes: int = 2, min_conf_threshold: float = 0.65,
+                 high_conf_threshold: float = 0.88, max_items_per_role: int = 3) -> None:
         self._lock = threading.RLock()
         self.window_size = max(1, int(window_size))
         self.min_votes = max(1, min(int(min_votes), self.window_size))
@@ -70,120 +62,63 @@ class MultiFrameEquipConsensus:
         self._confirmed: Dict[str, List[str]] = {}
 
     def reset(self) -> None:
-        with self._lock:
-            self._history.clear()
-            self._confirmed.clear()
+        with self._lock: self._history.clear(); self._confirmed.clear()
 
     def invalidate_role(self, role_key: str) -> None:
         rk = str(role_key or "").strip()
-        if not rk:
-            return
-        with self._lock:
-            self._history.pop(rk, None)
-            self._confirmed.pop(rk, None)
+        if rk:
+            with self._lock: self._history.pop(rk, None); self._confirmed.pop(rk, None)
 
     def invalidate_all(self) -> None:
-        """Clear sliding history after an equipment action while keeping last confirmed until new votes arrive."""
-        with self._lock:
-            self._history.clear()
+        with self._lock: self._history.clear()
 
-    def observe_role(
-        self,
-        role_key: str,
-        observations: Sequence[Tuple[str, float] | str],
-        *,
-        force_commit: bool = False,
-    ) -> List[str]:
-        """Record one frame's visual equipment list for `role_key` and return confirmed consensus list."""
+    def get_confirmed(self, role_key: str) -> List[str]:
         rk = str(role_key or "").strip()
-        if not rk:
-            return []
+        if not rk: return []
+        with self._lock: return list(self._confirmed.get(rk, ()))
 
-        norm_obs: List[Tuple[str, float]] = []
-        for entry in observations or ():
-            if isinstance(entry, tuple) and len(entry) >= 2:
-                name = str(entry[0] or "").strip()
-                try:
-                    conf = float(entry[1])
-                except (TypeError, ValueError):
-                    conf = 0.80
-            else:
-                name = str(entry or "").strip()
-                conf = 0.80
-            if not name or name.lower() in ("empty", "none", "null"):
-                continue
-            if conf < self.min_conf_threshold:
-                continue
-            norm_obs.append((name, conf))
+    def snapshot_confirmed(self) -> Dict[str, List[str]]:
+        with self._lock: return {k: list(v) for k, v in self._confirmed.items() if v}
 
+    def observe_role(self, role_key: str, observations: Sequence[Tuple[str, float] | str], *,
+                     force_commit: bool = False) -> List[str]:
+        rk = str(role_key or "").strip()
+        if not rk: return []
+        obs = tuple((name, conf) for name, conf in map(_norm_entry, observations or ())
+                    if name and name.lower() not in _NULL_NAMES and conf >= self.min_conf_threshold)
         with self._lock:
             dq = self._history.get(rk)
             if dq is None:
                 dq = collections.deque(maxlen=self.window_size)
                 self._history[rk] = dq
-            dq.append(tuple(norm_obs))
-
-            # Count frame presence and peak confidence per item across the window
-            frame_votes: Dict[str, int] = {}
-            max_multiplicity: Dict[str, int] = {}
-            peak_conf: Dict[str, float] = {}
+            dq.append(obs)
+            votes: Dict[str, int] = {}
+            mult: Dict[str, int] = {}
+            peak: Dict[str, float] = {}
             order: List[str] = []
-
-            for frame_items in dq:
-                per_frame_cnt: Dict[str, int] = {}
-                for it_name, conf in frame_items:
-                    per_frame_cnt[it_name] = per_frame_cnt.get(it_name, 0) + 1
-                    if conf > peak_conf.get(it_name, 0.0):
-                        peak_conf[it_name] = conf
-                    if it_name not in frame_votes:
-                        order.append(it_name)
-                for it_name, cnt in per_frame_cnt.items():
-                    frame_votes[it_name] = frame_votes.get(it_name, 0) + 1
-                    if cnt > max_multiplicity.get(it_name, 0):
-                        max_multiplicity[it_name] = cnt
-
-            confirmed: List[str] = []
-            for it_name in order:
-                votes = frame_votes.get(it_name, 0)
-                pconf = peak_conf.get(it_name, 0.0)
-                if force_commit or votes >= self.min_votes or pconf >= self.high_conf_threshold:
-                    # Only multiply count when seen repeatedly across frames
-                    mult = max_multiplicity.get(it_name, 1) if (force_commit or votes >= self.min_votes) else 1
-                    confirmed.extend([it_name] * mult)
-                    if len(confirmed) >= self.max_items_per_role:
-                        confirmed = confirmed[: self.max_items_per_role]
+            for frame in dq:
+                per = collections.Counter(name for name, _ in frame)
+                for name, conf in frame:
+                    if conf > peak.get(name, 0.0): peak[name] = conf
+                    if name not in votes: order.append(name)
+                for name, cnt in per.items():
+                    votes[name] = votes.get(name, 0) + 1
+                    if cnt > mult.get(name, 0): mult[name] = cnt
+            out: List[str] = []
+            for name in order:
+                seen = force_commit or votes.get(name, 0) >= self.min_votes
+                if seen or peak.get(name, 0.0) >= self.high_conf_threshold:
+                    out.extend([name] * (mult.get(name, 1) if seen else 1))
+                    if len(out) >= self.max_items_per_role:
+                        out = out[: self.max_items_per_role]
                         break
-
-            # Require >= min_votes consecutive empty frames to wipe an existing confirmed record
-            if confirmed or force_commit or (len(dq) >= self.min_votes and all(len(fr) == 0 for fr in dq)):
-                self._confirmed[rk] = list(confirmed)
+            if out or force_commit or (len(dq) >= self.min_votes and not any(dq)): self._confirmed[rk] = list(out)
             return list(self._confirmed.get(rk, ()))
 
-    def observe_frame(
-        self,
-        role_observations: Mapping[str, Sequence[Tuple[str, float] | str]],
-        *,
-        force_commit: bool = False,
-    ) -> Dict[str, List[str]]:
-        out: Dict[str, List[str]] = {}
-        for rk, obs in (role_observations or {}).items():
-            out[str(rk)] = self.observe_role(str(rk), obs, force_commit=force_commit)
-        return out
-
-    def get_confirmed(self, role_key: str) -> List[str]:
-        rk = str(role_key or "").strip()
-        if not rk:
-            return []
-        with self._lock:
-            return list(self._confirmed.get(rk, ()))
-
-    def snapshot_confirmed(self) -> Dict[str, List[str]]:
-        with self._lock:
-            return {k: list(v) for k, v in self._confirmed.items() if v}
+    def observe_frame(self, role_observations: Mapping[str, Sequence[Tuple[str, float] | str]], *,
+                      force_commit: bool = False) -> Dict[str, List[str]]:
+        return {str(rk): self.observe_role(str(rk), obs, force_commit=force_commit)
+                for rk, obs in (role_observations or {}).items()}
 
 
-__all__ = [
-    "DirtyMask",
-    "MultiFrameEquipConsensus",
-    "dirty_mask_for_action",
-]
+__all__ = ["DirtyMask", "MultiFrameEquipConsensus", "dirty_mask_for_action"]

@@ -1,78 +1,35 @@
 # -*- coding: utf-8 -*-
-"""
-core/settings_adapter.py - 无 GUI 依赖的全局配置安全适配器
+"""core/settings_adapter.py - 无 GUI 依赖的全局配置安全适配器
 
 为 GLOBAL_SETTINGS 中所有不可变配置数据类 (frozen=True) 提供线程安全的原子更新、
 自适应类型转换、策略/运行器双向同步与重置默认能力。
 """
 from __future__ import annotations
 
-from dataclasses import fields, is_dataclass, replace
+from dataclasses import MISSING, fields, is_dataclass, replace
 import json
 import logging
 import threading
-from typing import (
-    Any,
-    Callable,
-    Dict,
-    FrozenSet,
-    List,
-    Optional,
-    Set,
-    Tuple,
-    Union,
-    get_args,
-    get_origin,
-    get_type_hints,
-)
+from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple, Union, get_args, get_origin, get_type_hints
 
-from core.settings import (
-    GLOBAL_SETTINGS,
-    BenchSettings,
-    CaptureSettings,
-    DeepMetricSettings,
-    DetectionLossSettings,
-    EconomySettings,
-    EquipmentSettings,
-    HotkeySettings,
-    MouseSettings,
-    OCRSettings,
-    PlacementSettings,
-    SeasonSettings,
-    ShopSettings,
-    StrategySettings,
-    TimingSettings,
-    UISettings,
-    VisionSettings,
-)
+from core.settings import GLOBAL_SETTINGS, GameSettings
 
 logger = logging.getLogger("SettingsAdapter")
 
+_STR_TYPES = {"bool": bool, "boolean": bool, "int": int, "integer": int, "float": float, "double": float,
+              "str": str, "string": str, "tuple": tuple, "list": list, "frozenset": frozenset, "set": set, "dict": dict}
+
 
 def _cast_value_to_type(target_type: Any, value: Any) -> Any:
+    """把外部输入（多为字符串）自适应转换为目标注解类型；无法识别时原样返回。"""
     if target_type is Any or target_type is None:
         return value
-
     if isinstance(target_type, str):
-        t_clean = target_type.strip().lower()
-        if t_clean in ("bool", "boolean"):
-            target_type = bool
-        elif t_clean in ("int", "integer"):
-            target_type = int
-        elif t_clean in ("float", "double"):
-            target_type = float
-        elif t_clean in ("str", "string"):
-            target_type = str
-        elif "tuple" in t_clean:
-            target_type = tuple
-        elif "list" in t_clean:
-            target_type = list
-        elif "frozenset" in t_clean:
-            target_type = frozenset
-        elif "set" in t_clean:
-            target_type = set
-        elif "dict" in t_clean:
-            target_type = dict
+        clean = target_type.strip().lower()
+        for token, resolved in _STR_TYPES.items():
+            if (token in clean) if token in ("tuple", "list", "frozenset", "set", "dict") else (clean == token):
+                target_type = resolved
+                break
 
     origin = get_origin(target_type)
     if origin is Union:
@@ -84,18 +41,21 @@ def _cast_value_to_type(target_type: Any, value: Any) -> Any:
                     pass
         return value
 
+    def _split(text: str) -> List[str]:
+        return [x.strip() for x in text.replace("，", ",").split(",") if x.strip()]
+
     if origin in (tuple, Tuple) or target_type in (tuple, Tuple):
         if isinstance(value, str):
-            v_clean = value.strip()
-            if v_clean.startswith("(") and v_clean.endswith(")"):
-                v_clean = "[" + v_clean[1:-1] + "]"
+            clean = value.strip()
+            if clean.startswith("(") and clean.endswith(")"):
+                clean = "[" + clean[1:-1] + "]"
             try:
-                parsed = json.loads(v_clean)
+                parsed = json.loads(clean)
                 if isinstance(parsed, (list, tuple)):
                     return tuple(parsed)
             except Exception:
                 pass
-            return tuple(x.strip() for x in value.replace("，", ",").split(",") if x.strip())
+            return tuple(_split(value))
         return tuple(value)
 
     if origin in (list, List) or target_type in (list, List):
@@ -103,7 +63,7 @@ def _cast_value_to_type(target_type: Any, value: Any) -> Any:
             try:
                 return list(json.loads(value))
             except Exception:
-                return [x.strip() for x in value.split(",") if x.strip()]
+                return _split(value)
         return list(value)
 
     if origin in (set, Set, frozenset, FrozenSet) or target_type in (set, Set, frozenset, FrozenSet):
@@ -112,69 +72,28 @@ def _cast_value_to_type(target_type: Any, value: Any) -> Any:
             try:
                 return cls(json.loads(value))
             except Exception:
-                return cls(x.strip() for x in value.split(",") if x.strip())
+                return cls(_split(value))
         return cls(value)
 
     if origin in (dict, Dict) or target_type in (dict, Dict):
         return json.loads(value) if isinstance(value, str) else dict(value)
-
     if target_type is bool:
-        if isinstance(value, str):
-            return value.strip().lower() in ("true", "1", "yes", "y", "t", "on")
-        return bool(value)
-
+        return value.strip().lower() in ("true", "1", "yes", "y", "t", "on") if isinstance(value, str) else bool(value)
     if target_type is int:
         return int(round(float(value.strip() if isinstance(value, str) else value)))
-
     if target_type is float:
         return float(value)
-
     if target_type is str:
         return str(value)
-
     return value
 
 
 class SettingsAdapter:
-    """无 PyQt 依赖的线程安全配置适配器"""
+    """无 PyQt 依赖的线程安全配置适配器（分类映射与默认工厂全部由 GameSettings 反射派生）。"""
 
-    CATEGORY_MAP: Dict[str, str] = {
-        "economy": "economy",
-        "shop": "shop",
-        "bench": "bench",
-        "equipment": "equipment",
-        "placement": "placement",
-        "ocr": "ocr",
-        "ui": "ui",
-        "timing": "timing",
-        "strategy": "strategy",
-        "capture": "capture",
-        "mouse": "mouse",
-        "detection_loss": "detection_loss",
-        "vision": "vision",
-        "deep_metric": "deep_metric",
-        "season": "season",
-        "hotkey": "hotkey",
-    }
-
+    CATEGORY_MAP: Dict[str, str] = {f.name: f.name for f in fields(GameSettings)}
     DEFAULT_FACTORIES: Dict[str, Callable[[], Any]] = {
-        "economy": EconomySettings,
-        "shop": ShopSettings,
-        "bench": BenchSettings,
-        "equipment": EquipmentSettings,
-        "placement": PlacementSettings,
-        "ocr": OCRSettings,
-        "ui": UISettings,
-        "timing": TimingSettings,
-        "strategy": StrategySettings,
-        "capture": CaptureSettings,
-        "mouse": MouseSettings,
-        "detection_loss": DetectionLossSettings,
-        "vision": VisionSettings,
-        "deep_metric": DeepMetricSettings,
-        "season": SeasonSettings,
-        "hotkey": HotkeySettings,
-    }
+        f.name: f.default_factory for f in fields(GameSettings) if f.default_factory is not MISSING}  # type: ignore[misc]
 
     def __init__(self, settings_instance: Any = GLOBAL_SETTINGS) -> None:
         self.settings = settings_instance
@@ -186,30 +105,32 @@ class SettingsAdapter:
         self._runners: List[Any] = []
         self._listeners: List[Callable[[str, str, Any], None]] = []
 
-    def register_policy_engine(self, engine: Any) -> None:
+    def _register(self, bucket: str, item: Any) -> None:
         with self._lock:
-            if engine is not None and engine not in self._policy_engines:
-                self._policy_engines.append(engine)
+            target = getattr(self, bucket)
+            if item is not None and item not in target:
+                target.append(item)
+
+    def _unregister(self, bucket: str, item: Any) -> None:
+        with self._lock:
+            target = getattr(self, bucket)
+            if item in target:
+                target.remove(item)
+
+    def register_policy_engine(self, engine: Any) -> None:
+        self._register("_policy_engines", engine)
 
     def unregister_policy_engine(self, engine: Any) -> None:
-        with self._lock:
-            if engine in self._policy_engines:
-                self._policy_engines.remove(engine)
+        self._unregister("_policy_engines", engine)
 
     def register_runner(self, runner: Any) -> None:
-        with self._lock:
-            if runner is not None and runner not in self._runners:
-                self._runners.append(runner)
+        self._register("_runners", runner)
 
     def unregister_runner(self, runner: Any) -> None:
-        with self._lock:
-            if runner in self._runners:
-                self._runners.remove(runner)
+        self._unregister("_runners", runner)
 
     def add_listener(self, listener: Callable[[str, str, Any], None]) -> None:
-        with self._lock:
-            if listener not in self._listeners:
-                self._listeners.append(listener)
+        self._register("_listeners", listener)
 
     def _resolve_category(self, category: str) -> str:
         clean_key = str(category or "").strip().lower()
@@ -229,29 +150,25 @@ class SettingsAdapter:
             return getattr(obj, param)
 
     def update_setting(self, category: str, param: str, value: Any) -> bool:
+        """原子替换某分类下的单个参数并广播（失败仅记录日志并返回 False）。"""
         with self._lock:
             cat_key = self._resolve_category(category)
             current_obj = getattr(self.settings, cat_key)
             field_dict = {f.name: f for f in fields(current_obj)}
             if param not in field_dict:
                 return False
-
             target_type = field_dict[param].type
             try:
                 hints = get_type_hints(type(current_obj))
-                if param in hints:
-                    target_type = hints[param]
+                target_type = hints.get(param, target_type)
             except Exception:
                 pass
-
             try:
                 converted_value = _cast_value_to_type(target_type, value)
-                new_obj = replace(current_obj, **{param: converted_value})
-                setattr(self.settings, cat_key, new_obj)
+                setattr(self.settings, cat_key, replace(current_obj, **{param: converted_value}))
             except Exception as e:
                 logger.error("更新参数失败 [%s.%s=%s]: %s", cat_key, param, value, e)
                 return False
-
             self._propagate_update(cat_key, param, converted_value)
             for listener in list(self._listeners):
                 try:
@@ -261,34 +178,34 @@ class SettingsAdapter:
             return True
 
     def _propagate_update(self, category: str, param: str, value: Any) -> None:
+        """把配置变更同步到已注册的策略引擎 / 运行时子系统。"""
         for pe in self._policy_engines:
             try:
-                if category == "bench":
-                    if param == "max_support_units" and hasattr(pe, "max_support_units"):
-                        pe.max_support_units = int(value)
-                    elif param == "low_score_sell_threshold" and hasattr(pe, "LOW_SCORE_SELL_THRESHOLD"):
-                        pe.LOW_SCORE_SELL_THRESHOLD = float(value)
-                    elif param == "high_cost_support_roles":
-                        roles = tuple(str(x).strip() for x in (value or ()) if str(x).strip())
-                        if hasattr(pe, "set_high_cost_support_roles"):
-                            pe.set_high_cost_support_roles(roles)
-                        elif hasattr(pe, "high_cost_support_roles"):
-                            pe.high_cost_support_roles = set(roles)
+                if category != "bench":
+                    continue
+                if param == "max_support_units" and hasattr(pe, "max_support_units"):
+                    pe.max_support_units = int(value)
+                elif param == "low_score_sell_threshold" and hasattr(pe, "LOW_SCORE_SELL_THRESHOLD"):
+                    pe.LOW_SCORE_SELL_THRESHOLD = float(value)
+                elif param == "high_cost_support_roles":
+                    roles = tuple(str(x).strip() for x in (value or ()) if str(x).strip())
+                    if hasattr(pe, "set_high_cost_support_roles"):
+                        pe.set_high_cost_support_roles(roles)
+                    elif hasattr(pe, "high_cost_support_roles"):
+                        pe.high_cost_support_roles = set(roles)
             except Exception:
                 pass
 
         if category == "season":
             try:
-                eq = getattr(self.settings, "equipment", None)
-                if eq and hasattr(eq, "ignored_tool_items"):
-                    current_ignored = set(eq.ignored_tool_items)
-                    if param == "czbs":
-                        tokens = {"czbs", "jmczbs", "拆装扳手", "精密拆装扳手"}
+                equipment = getattr(self.settings, "equipment", None)
+                if equipment and hasattr(equipment, "ignored_tool_items"):
+                    current_ignored = set(equipment.ignored_tool_items)
+                    tokens = {"czbs", "jmczbs", "拆装扳手", "精密拆装扳手"} if param == "czbs" else (
+                        {"yjl", "冶金炉", "重铸器", "重组器"} if param == "yjl" else set())
+                    if tokens:
                         current_ignored.difference_update(tokens) if value else current_ignored.update(tokens)
-                    elif param == "yjl":
-                        tokens = {"yjl", "冶金炉", "重铸器", "重组器"}
-                        current_ignored.difference_update(tokens) if value else current_ignored.update(tokens)
-                    setattr(self.settings, "equipment", replace(eq, ignored_tool_items=frozenset(current_ignored)))
+                        setattr(self.settings, "equipment", replace(equipment, ignored_tool_items=frozenset(current_ignored)))
             except Exception:
                 pass
 
@@ -311,21 +228,19 @@ class SettingsAdapter:
                 pass
 
     def get_all_settings(self) -> Dict[str, Dict[str, Any]]:
+        """导出全部分类参数（集合转排序列表、元组转列表，保证 JSON 可序列化）。"""
         with self._lock:
             result: Dict[str, Dict[str, Any]] = {}
             for cat_key in self.DEFAULT_FACTORIES:
                 obj = getattr(self.settings, cat_key, None)
-                if is_dataclass(obj):
-                    cat_dict: Dict[str, Any] = {}
-                    for f in fields(obj):
-                        val = getattr(obj, f.name)
-                        if isinstance(val, (frozenset, set)):
-                            cat_dict[f.name] = sorted(list(val))
-                        elif isinstance(val, tuple):
-                            cat_dict[f.name] = list(val)
-                        else:
-                            cat_dict[f.name] = val
-                    result[cat_key] = cat_dict
+                if not is_dataclass(obj):
+                    continue
+                cat_dict: Dict[str, Any] = {}
+                for f in fields(obj):
+                    val = getattr(obj, f.name)
+                    cat_dict[f.name] = sorted(val) if isinstance(val, (frozenset, set)) else (
+                        list(val) if isinstance(val, tuple) else val)
+                result[cat_key] = cat_dict
             return result
 
     def reset_defaults(self, category: Optional[str] = None) -> None:
@@ -333,3 +248,4 @@ class SettingsAdapter:
             targets = [self._resolve_category(category)] if category else list(self.DEFAULT_FACTORIES.keys())
             for cat_key in targets:
                 setattr(self.settings, cat_key, self.DEFAULT_FACTORIES[cat_key]())
+

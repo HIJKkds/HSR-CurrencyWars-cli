@@ -104,9 +104,10 @@ rules:
     halo_id: "halo_053"
     title: "薪火相传"
     impact_level: "critical"
-    decision_notes: "持有角色熄火仅造成 1 点伤害，严禁拖给主 C；并提示主 C 站前后台 1 号位"
+    decision_notes: "持有角色熄火仅造成 1 点伤害，严禁拖给主 C，优先装在低权重角色；并提示主 C 站前后台 1 号位"
     target_constraints:
       avoid_main_carry: true
+      prefer_low_weight_role: true
     runtime_effects:
       priority_slot_1_carry: true
 
@@ -140,9 +141,10 @@ rules:
     halo_id: "halo_073"
     title: "替罪羊"
     impact_level: "critical"
-    decision_notes: "战败时直接出售该角色抵消失败，严禁拖给主 C"
+    decision_notes: "战败时直接出售该角色抵消失败并重选光环，严禁拖给主 C，优先装在场上权重最低的角色身上保活"
     target_constraints:
       avoid_main_carry: true
+      prefer_low_weight_role: true
 
   # ==========================================================================
   # High 级核心经济 / 限定生效 / 站位与散件偏好主角光环（16 条）

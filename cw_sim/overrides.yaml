@@ -1,0 +1,106 @@
+# cw_sim/overrides.yaml - 显式人工校准覆盖表（SSOT）
+#
+# 设计原则：任何「与源数据不一致、由人工确认」的取值都必须写在这里，
+# 不得散落在各 builder 的硬编码分支里。cw_sim/sync_data.py 在生成快照时应用，
+# 并在同步报告 / data/meta.json 的 manual_overrides 中逐条列出（可审计、可 diff）。
+#
+# 字段说明：
+#   id     稳定标识（报告与 meta.json 使用）
+#   target 生效的产物文件（mechanics 表示运行时机制常量，由 data_loader 消费）
+#   key    产物内的字段名
+#   value  人工确认后的权威取值
+#   reason 为什么必须覆盖源数据（审计依据）
+
+schema_version: "2.0"
+season: season_2
+source: user_confirmed_hard_rules + 实机审计校准
+
+entries:
+  # ---- 经济硬规则（用户确认） ----
+  - id: economy.initial_level
+    target: economy_tables.json
+    key: initial_level
+    value: 3
+    reason: 用户确认初始等级 Lv3，且人口 = 等级
+
+  - id: economy.win_streak_bonus
+    target: economy_tables.json
+    key: win_streak_bonus
+    value: {1: 1, 2: 2, 3: 3}
+    reason: 用户确认连胜 1/2/>=3 分别为 +1/+2/+3，战败归零
+
+  - id: economy.interest
+    target: economy_tables.json
+    key: interest
+    value: {step: 10, bonus_per_step: 1, max_bonus: 5}
+    reason: 每 10 金币 +1 利息，上限 +5（50G 满息）
+
+  - id: economy.loss_streak_bonus
+    target: economy_tables.json
+    key: loss_streak_bonus
+    value: null
+    reason: 连败不提供额外金币（源数据为 null，显式固定防止回归）
+
+  # ---- 商店 / 卡池硬规则 ----
+  - id: shop.default_copies_per_card
+    target: shop_odds.json
+    key: default_copies_per_card
+    value: 9
+    reason: 每张卡池 9 张（5 费严格 9 张）
+
+  - id: shop.crystal_drop_independent_of_shop
+    target: shop_odds.json
+    key: crystal_drop_independent_of_shop
+    value: true
+    reason: 晶矿掉落与未刷新商店异步独立
+
+  - id: shop.shop_slots
+    target: shop_odds.json
+    key: shop_slots
+    value: 5
+    reason: 商店固定 5 格
+
+  - id: shop.population_by_level
+    target: shop_odds.json
+    key: population_by_level
+    value: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10}
+    reason: 源数据为 estimated 且与 hard_rules.population_equals_level 冲突，按用户确认强制人口=等级
+
+  - id: card_pool.copies_by_cost
+    target: mechanics
+    key: copies_by_cost
+    value: {1: 24, 2: 20, 3: 16, 4: 11, 5: 9}
+    reason: 分费卡池深度实机审计校准（客观审计 P0/P1），5 费严格回到 9
+
+  # ---- 难度 / 词缀 ----
+  - id: difficulty.a8_affix_count
+    target: mechanics
+    key: affix_count_a8
+    value: 8
+    reason: A8 完整 8 词条，禁止 data_loader 静默丢词条
+
+  # ---- 核心机制规则（实机确认） ----
+  - id: mechanics.zero_equip_slot_roles
+    target: mechanics
+    key: zero_equip_slot_roles
+    value: [随便骰子, 随便骰子·特权]
+    reason: 这类单位严格 0 装备空槽，绝不按 1 格 +38% DPS 装备结算
+
+  - id: mechanics.aha_cost_tiers
+    target: mechanics
+    key: aha_cost_tiers
+    value: [4, 5, 7]
+    reason: 星神★阿哈为 4→5→7 特殊升费，7 费不进入 1~5 费商店池
+
+  - id: mechanics.aha_bond_base_score
+    target: mechanics
+    key: aha_bond_base_score
+    value: {bond: 欢愉, min_count: 2, base_score: 130}
+    reason: 欢愉 >= 2 时星神★阿哈基础分 130
+
+  - id: mechanics.dual_form_exclusive_stems
+    target: mechanics
+    key: dual_form_exclusive_stems
+    value: [丹恒]
+    reason: 丹恒双形态互斥 + 同源卡池去重（共享 copies）
+

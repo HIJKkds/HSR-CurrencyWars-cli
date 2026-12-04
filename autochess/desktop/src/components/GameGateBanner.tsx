@@ -1,137 +1,97 @@
-import { AlertCircle, RefreshCw, ShieldAlert } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, RefreshCw, ShieldAlert, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { relaunchAsAdmin } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
 import { formatError } from "../utils/format";
-
+import { Button } from "./ui";
+type Tone = "danger" | "warn";
+interface Notice { key: string; tone: Tone; icon: LucideIcon; title: string; desc: string; action?: ReactNode }
+const BANNER_ROW = "relative flex items-center gap-2 h-9 pl-3.5 pr-2 overflow-hidden";
+const STRIPE = "absolute left-0 top-0 bottom-0 w-[3px]";
+const toneColor = (tone: Tone): string => (tone === "danger" ? "var(--danger)" : "var(--warn)");
+const actionBtn = (text: string, onClick: () => void, disabled: boolean, variant: "primary" | "secondary") => (
+  <Button size="sm" variant={variant} onClick={onClick} disabled={disabled}>{text}</Button>
+);
+/** 单条最高优先级状态通知（未连接后端 > 未检测到游戏 > 需要管理员 > 前台守护暂停），其余折叠为 +N。文案中不写死端口号。 */
 export function GameGateBanner() {
-  const { gameStatus, engineStatus, apiConnected, recheckGame, showToast } = useAppStore();
+  const { gameStatus, engineStatus, agentFeed, apiConnected, recheckGame, releaseAgentTakeover, showToast } = useAppStore(
+    useShallow((s) => ({
+      gameStatus: s.gameStatus, engineStatus: s.engineStatus, agentFeed: s.agentFeed, apiConnected: s.apiConnected,
+      recheckGame: s.recheckGame, releaseAgentTakeover: s.releaseAgentTakeover, showToast: s.showToast,
+    })),
+  );
   const [checking, setChecking] = useState(false);
   const [elevating, setElevating] = useState(false);
-
-  const handleRecheck = async () => {
-    setChecking(true);
-    try {
-      await recheckGame();
-    } finally {
-      setChecking(false);
-    }
-  };
-
+  const [releasing, setReleasing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const handleRecheck = async () => { setChecking(true); try { await recheckGame(); } finally { setChecking(false); } };
   const handleRelaunchAdmin = async () => {
     setElevating(true);
-    try {
-      await relaunchAsAdmin();
-    } catch (e) {
-      showToast(formatError(e, "未能以管理员身份重启"));
-    } finally {
-      setElevating(false);
-    }
+    try { await relaunchAsAdmin(); } catch (e) { showToast(formatError(e, "未能以管理员身份重启")); } finally { setElevating(false); }
   };
-
+  const handleReleaseTakeover = async () => { setReleasing(true); try { await releaseAgentTakeover(); } finally { setReleasing(false); } };
   const needsAdmin = apiConnected && !gameStatus.is_admin;
+  const agentTakeover = apiConnected && agentFeed.takeover === true;
   const pausedByFocus = gameStatus.detected && engineStatus.state === "running" && !gameStatus.is_foreground;
-
-  if (gameStatus.detected && !needsAdmin && !pausedByFocus) {
-    return null;
-  }
-
+  const recheckButton = (text: string) => (
+    <Button size="sm" variant="secondary" onClick={() => void handleRecheck()} disabled={checking} icon={<RefreshCw className={`w-3 h-3 ${checking ? "animate-spin" : ""}`} />}>
+      {text}
+    </Button>
+  );
+  const candidates: Array<Notice | null> = [
+    !apiConnected ? { key: "backend", tone: "danger", icon: AlertCircle, title: "正在连接本地服务…", desc: "本地后端服务尚未就绪，连接成功后自动解锁控制；也可手动重试。", action: recheckButton("重新连接") } : null,
+    apiConnected && !gameStatus.detected ? {
+      key: "game", tone: "warn", icon: AlertCircle, title: gameStatus.window_minimized ? "游戏窗口已最小化" : "未检测到《崩坏：星穹铁道》",
+      desc: gameStatus.message, action: recheckButton("重新检测"),
+    } : null,
+    needsAdmin ? {
+      key: "admin", tone: "danger", icon: ShieldAlert, title: "需要管理员权限", desc: "游戏以高权限运行时，模拟鼠标/键盘会被系统拦截。",
+      action: actionBtn(elevating ? "拉起授权…" : "以管理员重启", () => void handleRelaunchAdmin(), elevating, "primary"),
+    } : null,
+    agentTakeover ? {
+      key: "agent_takeover", tone: "warn", icon: ShieldAlert, title: "Agent 接管中（已隔离内置自动对局）",
+      desc: "外部 Agent 正在独占操控，内置推理模型与自动战斗已自动锁定；无需启动自动对局。",
+      action: actionBtn(releasing ? "释放中…" : "释放接管", () => void handleReleaseTakeover(), releasing, "secondary"),
+    } : null,
+    pausedByFocus ? { key: "focus", tone: "warn", icon: AlertCircle, title: "前台安全守护生效中", desc: "当前最前窗口不是游戏，已暂停模拟操作与悬浮窗；切回游戏窗口后自动恢复。" } : null,
+  ];
+  const notices = candidates.filter((item): item is Notice => item !== null);
+  if (notices.length === 0) return null;
+  const top = notices[0];
+  const extra = notices.length - 1;
+  const Icon = top.icon;
+  const color = toneColor(top.tone);
+  const soft = top.tone === "danger" ? "var(--danger-soft)" : "var(--warn-soft)";
+  const expandLabel = expanded ? "收起其余告警" : `展开其余 ${extra} 条告警`;
   return (
-    <div className="space-y-2">
-      {needsAdmin && (
-        <div
-          className="rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
-          style={{
-            border: "1px solid var(--danger)",
-            background: "var(--danger-soft)",
-          }}
-        >
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "var(--danger)" }} />
-            <div className="text-xs leading-relaxed min-w-0">
-              <div className="font-semibold" style={{ color: "var(--danger)" }}>
-                请以管理员身份启动 currency-war-desktop.exe
-              </div>
-              <div style={{ color: "var(--text)" }}>
-                《崩坏：星穹铁道》以高权限运行，普通权限下模拟鼠标/键盘会被系统拦截。点击右侧按钮完成首次 UAC 管理员授权后，后续双击{" "}
-                <code className="font-mono-code">currency-war-desktop.exe</code> 将自动以管理员权限启动（无需重复弹窗）：
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => void handleRelaunchAdmin()}
-            disabled={elevating}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 transition hover:opacity-90 cursor-pointer disabled:opacity-50"
-            style={{ background: "var(--danger)", color: "#ffffff" }}
-          >
-            {elevating ? "正在拉起授权..." : "以管理员身份重启"}
+    <div className="relative rounded-md overflow-hidden" style={{ background: soft, border: "1px solid var(--border)" }} role="status">
+      <div className={BANNER_ROW}>
+        <span className={STRIPE} style={{ background: color }} />
+        <Icon className="w-3.5 h-3.5 shrink-0" style={{ color }} />
+        <span className="text-[12px] font-semibold shrink-0" style={{ color }}>{top.title}</span>
+        <span className="text-[11px] text-fg-2 truncate min-w-0 flex-1" title={top.desc}>{top.desc}</span>
+        {extra > 0 && (
+          <button onClick={() => setExpanded((prev) => !prev)} className="text-[11px] text-fg-3 shrink-0 transition-colors hover:text-fg" aria-expanded={expanded} aria-label={expandLabel} title={expandLabel}>
+            {expanded ? "收起" : `+${extra}`}
           </button>
-        </div>
-      )}
-
-      {pausedByFocus && (
-        <div
-          className="rounded-xl px-4 py-2.5 flex items-center gap-3"
-          style={{
-            border: "1px solid var(--warn)",
-            background: "var(--warn-soft)",
-          }}
-        >
-          <AlertCircle className="w-4 h-4 shrink-0" style={{ color: "var(--warn)" }} />
-          <div className="text-xs" style={{ color: "var(--text)" }}>
-            <span className="font-semibold" style={{ color: "var(--warn)" }}>
-              前台安全守护生效中：
-            </span>
-            当前最上方窗口不是《崩坏：星穹铁道》，已暂停模拟操作与悬浮窗显示；切回游戏窗口后自动恢复。
-          </div>
-        </div>
-      )}
-
-      {!gameStatus.detected && (
-        <div
-          className="rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-          style={{
-            border: "1px solid var(--warn)",
-            background: "var(--warn-soft)",
-          }}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: "var(--card)", color: "var(--warn)" }}
-            >
-              <AlertCircle className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold">
-                {apiConnected
-                  ? gameStatus.window_minimized
-                    ? "《崩坏：星穹铁道》窗口已最小化"
-                    : "未检测到《崩坏：星穹铁道》"
-                  : "正在连接本地服务..."}
+        )}
+        {top.action !== undefined && <div className="shrink-0">{top.action}</div>}
+      </div>
+      {expanded && extra > 0 && (
+        <div style={{ borderTop: "1px solid var(--border)" }}>
+          {notices.slice(1).map((item, idx) => {
+            const RowIcon = item.icon;
+            const rowColor = toneColor(item.tone);
+            return (
+              <div key={item.key} className={BANNER_ROW} style={idx > 0 ? { borderTop: "1px solid var(--border)" } : undefined}>
+                <span className={STRIPE} style={{ background: rowColor }} />
+                <RowIcon className="w-3.5 h-3.5 shrink-0" style={{ color: rowColor }} />
+                <span className="text-[12px] font-semibold shrink-0" style={{ color: rowColor }}>{item.title}</span>
+                <span className="text-[11px] text-fg-2 truncate min-w-0 flex-1" title={item.desc}>{item.desc}</span>
               </div>
-              <div className="text-xs mt-0.5" style={{ color: "var(--text-2)" }}>
-                {apiConnected
-                  ? `${gameStatus.message}；检测到游戏窗口后自动解锁运行并挂载右上角悬浮窗，游戏关闭时本程序将自动退出。`
-                  : "正在初始化本地后端服务 (127.0.0.1:18765)，通常 3~5 秒内自动就绪。"}
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => void handleRecheck()}
-            disabled={checking}
-            className="px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 shrink-0 transition hover:opacity-90 cursor-pointer disabled:opacity-50"
-            style={{
-              background: "var(--card)",
-              border: "1px solid var(--border)",
-              color: "var(--text)",
-            }}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />
-            <span>重新检测</span>
-          </button>
+            );
+          })}
         </div>
       )}
     </div>

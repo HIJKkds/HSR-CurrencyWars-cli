@@ -12,6 +12,7 @@
 autochess/tools/
 ├── README.md                              # 本工具链文档
 ├── __init__.py                            # tools 子包导出说明
+├── _common.py                             # 共享基建：路径/日志/JSON/HTTP 重试/HTML/图像切片去重/HTML 外壳
 │
 ├── 【采集、切片与图鉴/攻略爬取】
 ├── auto_capture_and_crop.py               # 游戏窗口定时自动截图 (10s) 与槽位实时切片工具

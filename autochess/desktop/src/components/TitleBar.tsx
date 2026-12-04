@@ -1,171 +1,81 @@
-import { Minus, Square, X, Search } from "lucide-react";
+import { Camera, Minus, OctagonX, PanelTopOpen, Pause, Play, Search, Square, X } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
+import { exitApp, minimizeWindow, startDraggingWindow, toggleMaximizeWindow } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
-import {
-  exitApp,
-  minimizeWindow,
-  startDraggingWindow,
-  toggleMaximizeWindow,
-} from "../services/tauriBridge";
 import { formatSeasonName } from "../utils/format";
-
+import { Button, Kbd } from "./ui";
+const WIN_BTN = "w-10 h-10 flex items-center justify-center text-fg-3 transition-colors hover:bg-[var(--hover)] hover:text-fg";
+const CLOSE_BTN = "w-10 h-10 flex items-center justify-center text-fg-3 transition-colors hover:bg-[#c42b1c] hover:text-white";
+const WIN_BUTTONS = [
+  { key: "min", label: "最小化", title: "最小化", cls: WIN_BTN, icon: <Minus className="w-3.5 h-3.5" />, run: minimizeWindow },
+  { key: "max", label: "最大化", title: "最大化 / 还原", cls: WIN_BTN, icon: <Square className="w-3 h-3" />, run: toggleMaximizeWindow },
+  { key: "close", label: "退出程序", title: "彻底关闭程序与后台服务", cls: CLOSE_BTN, icon: <X className="w-3.5 h-3.5" />, run: exitApp },
+];
+function resolveStatus(apiConnected: boolean, detected: boolean, agentTakeover: boolean, running: boolean, paused: boolean, foreground: boolean) {
+  if (!apiConnected) return { bg: "var(--danger-soft)", fg: "var(--danger)", text: "连接服务中", pulse: true };
+  if (!detected) return { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未检测到游戏", pulse: false };
+  if (agentTakeover) return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "Agent 接管中", pulse: true };
+  if (running && !foreground) return { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未置顶暂停", pulse: false };
+  if (running) return { bg: "var(--ok-soft)", fg: "var(--ok)", text: "运行中", pulse: true };
+  if (paused) return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已暂停", pulse: false };
+  return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已连接游戏", pulse: false };
+}
 export function TitleBar() {
-  const {
-    apiConnected,
-    gameStatus,
-    engineStatus,
-    seasonCatalog,
-    hudVisible,
-    toggleRun,
-    captureOnce,
-    toggleHud,
-    emergencyAbort,
-    setCmdPaletteOpen,
-  } = useAppStore();
-
-  const isRunning = engineStatus.state === "running";
-  const isPaused = engineStatus.state === "paused";
+  const { apiConnected, gameStatus, engineStatus, agentFeed, seasonCatalog, hudVisible, toggleRun, captureOnce, toggleHud, emergencyAbort, setCmdPaletteOpen } = useAppStore(
+    useShallow((s) => ({
+      apiConnected: s.apiConnected, gameStatus: s.gameStatus, engineStatus: s.engineStatus, agentFeed: s.agentFeed, seasonCatalog: s.seasonCatalog, hudVisible: s.hudVisible,
+      toggleRun: s.toggleRun, captureOnce: s.captureOnce, toggleHud: s.toggleHud, emergencyAbort: s.emergencyAbort, setCmdPaletteOpen: s.setCmdPaletteOpen,
+    })),
+  );
+  const isRunning = engineStatus.state === "running", isPaused = engineStatus.state === "paused";
+  const agentTakeover = agentFeed.takeover === true;
   const locked = !gameStatus.detected;
+  const runBlocked = locked || (agentTakeover && !isRunning && !isPaused);
   const canStop = !locked || engineStatus.state !== "idle";
-
-  const pillStyle = !apiConnected
-    ? { bg: "var(--danger-soft)", fg: "var(--danger)", text: "连接服务中", pulse: true }
-    : locked
-      ? { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未检测到游戏", pulse: false }
-      : isRunning && !gameStatus.is_foreground
-        ? { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未置顶暂停", pulse: false }
-        : isRunning
-          ? { bg: "var(--ok-soft)", fg: "var(--ok)", text: "运行中", pulse: true }
-          : isPaused
-            ? { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已暂停", pulse: false }
-            : { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已连接游戏", pulse: false };
-
-  const seasonLabel = formatSeasonName(seasonCatalog?.season_name);
-
+  const status = resolveStatus(apiConnected, gameStatus.detected, agentTakeover, isRunning, isPaused, gameStatus.is_foreground);
+  const runLabel = isRunning ? "暂停" : isPaused ? "继续" : "开始";
   return (
     <header
-      className="h-11 px-3.5 flex items-center justify-between select-none shrink-0"
+      className="h-10 pl-3 flex items-center gap-3 select-none shrink-0 overflow-hidden"
       style={{ background: "var(--shell)", borderBottom: "1px solid var(--border)" }}
       onMouseDown={(e) => {
-        if ((e.target as HTMLElement).closest("button")) return;
+        const el = e.target as HTMLElement;
+        if (el.closest("button") || el.closest("input")) return;
         void startDraggingWindow();
       }}
     >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div
-          className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-semibold shrink-0"
-          style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
-        >
-          币
-        </div>
-        <span className="text-xs font-semibold shrink-0">货币战争</span>
-        <span
-          className="text-[11px] px-1.5 py-0.5 rounded shrink-0"
-          style={{ background: "var(--inset)", color: "var(--text-3)" }}
-        >
-          {seasonLabel}
+      <div className="flex items-center gap-2 min-w-0 shrink">
+        <div className="w-5 h-5 rounded-[4px] flex items-center justify-center text-[11px] font-semibold shrink-0" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>币</div>
+        <span className="text-[12px] font-semibold shrink-0">货币战争</span>
+        <span className="hidden md:inline text-[11px] text-fg-3 truncate max-w-[130px]">{formatSeasonName(seasonCatalog?.season_name)}</span>
+        <span className="hidden sm:inline-flex items-center gap-1.5 h-[18px] px-2 rounded-full text-[11px] shrink-0" style={{ background: status.bg, color: status.fg }}>
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${status.pulse ? "dot-pulse" : ""}`} style={{ background: status.fg }} />
+          <span className="truncate">{status.text}</span>
         </span>
-        <div className="h-3.5 w-px mx-0.5 shrink-0" style={{ background: "var(--border)" }} />
-        <div
-          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs shrink-0"
-          style={{ background: pillStyle.bg, color: pillStyle.fg }}
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${pillStyle.pulse ? "dot-pulse" : ""}`}
-            style={{ background: pillStyle.fg }}
-          />
-          <span className="font-medium">{pillStyle.text}</span>
-        </div>
       </div>
-
-      <button
-        onClick={() => setCmdPaletteOpen(true)}
-        className="hidden md:flex items-center justify-between w-52 px-2.5 py-1 rounded-lg text-xs transition hover:opacity-85 cursor-pointer"
-        style={{
-          background: "var(--inset)",
-          border: "1px solid var(--border)",
-          color: "var(--text-3)",
-        }}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Search className="w-3.5 h-3.5" />
-          <span>搜索功能或角色...</span>
-        </span>
-        <span className="kbd-badge">Ctrl K</span>
+      <button onClick={() => setCmdPaletteOpen(true)} title="命令面板 (Ctrl K)"
+        className="hidden md:flex items-center justify-between gap-2 w-56 h-7 px-2 rounded-md text-[11px] text-fg-3 shrink-0 mx-auto transition-colors hover:text-fg-2"
+        style={{ background: "var(--inset)", border: "1px solid var(--border)" }}>
+        <span className="inline-flex items-center gap-1.5 min-w-0"><Search className="w-3 h-3 shrink-0" /><span className="truncate">搜索功能或角色…</span></span>
+        <Kbd>Ctrl K</Kbd>
       </button>
-
-      <div className="flex items-center gap-1.5 shrink-0">
-        <button
-          disabled={locked}
+      <div className="flex items-center gap-1 ml-auto shrink-0">
+        <Button
+          variant="primary"
           onClick={() => void toggleRun()}
-          className="px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{ background: "var(--accent)", color: "var(--accent-fg)" }}
-          title={locked ? "请先启动《崩坏：星穹铁道》" : "开始或暂停自动对局"}
+          disabled={runBlocked}
+          title={locked ? "请先启动《崩坏：星穹铁道》" : agentTakeover ? engineStatus.block_reason || "Agent 接管中，已隔离内置自动对局" : "开始 / 暂停自动对局 (F7)"}
+          icon={isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          kbd="F7"
         >
-          <span>{isRunning ? "暂停" : isPaused ? "继续" : "开始运行"}</span>
-          <span className="opacity-70 text-[11px] font-mono-code">F7</span>
-        </button>
-
-        <button
-          disabled={locked}
-          onClick={() => void captureOnce()}
-          className="px-2 py-1 rounded-lg text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{
-            background: "var(--card)",
-            border: "1px solid var(--border)",
-            color: "var(--text-2)",
-          }}
-        >
-          截图识别 <span className="opacity-60 font-mono-code">F8</span>
-        </button>
-
-        <button
-          disabled={locked}
-          onClick={() => void toggleHud()}
-          className="px-2 py-1 rounded-lg text-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{
-            background: hudVisible ? "var(--accent-soft)" : "var(--card)",
-            border: `1px solid ${hudVisible ? "var(--accent)" : "var(--border)"}`,
-            color: hudVisible ? "var(--accent)" : "var(--text-2)",
-          }}
-        >
-          悬浮窗 <span className="opacity-60 font-mono-code">F9</span>
-        </button>
-
-        <button
-          disabled={!canStop}
-          onClick={() => void emergencyAbort()}
-          className="px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{ background: "var(--danger-soft)", color: "var(--danger)" }}
-          title="Shift+Esc 紧急停止"
-        >
-          停止
-        </button>
-
-        <div className="h-3.5 w-px mx-1" style={{ background: "var(--border)" }} />
-
-        <div className="flex items-center gap-0.5" style={{ color: "var(--text-3)" }}>
-          <button
-            onClick={() => void minimizeWindow()}
-            className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-black/10 transition cursor-pointer"
-            aria-label="最小化"
-          >
-            <Minus className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => void toggleMaximizeWindow()}
-            className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-black/10 transition cursor-pointer"
-            aria-label="最大化"
-          >
-            <Square className="w-3 h-3" />
-          </button>
-          <button
-            onClick={() => void exitApp()}
-            className="w-7 h-7 rounded-md flex items-center justify-center hover:bg-red-500/20 hover:text-red-400 transition cursor-pointer"
-            aria-label="退出程序"
-            title="彻底关闭程序与后台服务"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <span className="hidden lg:inline">{runLabel}</span>
+        </Button>
+        <Button className="btn-icon" icon={<Camera className="w-3.5 h-3.5" />} title="截图识别 (F8)" aria-label="截图识别" disabled={locked} onClick={() => void captureOnce()} />
+        <Button className="btn-icon" icon={<PanelTopOpen className="w-3.5 h-3.5" />} pressed={hudVisible} title="显示 / 隐藏悬浮窗 (F9)" aria-label="悬浮窗" disabled={locked} onClick={() => void toggleHud()} />
+        <Button variant="danger" className="btn-icon" icon={<OctagonX className="w-3.5 h-3.5" />} title="紧急停止 (Shift+Esc)" aria-label="停止" disabled={!canStop} onClick={() => void emergencyAbort()} />
+        <div className="h-4 w-px mx-1.5" style={{ background: "var(--border)" }} />
+        <div className="flex items-center shrink-0">
+          {WIN_BUTTONS.map((btn) => (<button key={btn.key} onClick={() => void btn.run()} className={btn.cls} aria-label={btn.label} title={btn.title}>{btn.icon}</button>))}
         </div>
       </div>
     </header>

@@ -1,43 +1,341 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "season": "season_2",
-  "generated_at": "2026-12-03 17:25:48",
-  "source_root": "autochess/data",
-  "independent": true,
   "files": {
     "characters.json": {
-      "bytes": 52384
+      "bytes": 67386,
+      "generated_sha256": "f1ddbbdeb2de81c32623c170cb5b932b4698cb0511afb81041c59dc663b30c28",
+      "sources": [
+        {
+          "path": "bwiki_characters_s2.json",
+          "sha256": "65171befb37decd2ac493dc8cb86b757205e21eae8fc2589f6e3c2ed4fa99274"
+        },
+        {
+          "path": "role_classifications.json",
+          "sha256": "ed15b5422bec9f5dd81995403168ebcb991a40fd8134e01a120afa3c695436f0"
+        },
+        {
+          "path": "character_equipment.json",
+          "sha256": "81c9e0b8694e12ff937edcb7e202fbf6d70c45ecfca521d97811db09d461a75a"
+        }
+      ]
     },
     "bonds.json": {
-      "bytes": 91271
+      "bytes": 91271,
+      "generated_sha256": "5b53bedf4cb6a236bb3dce52385b9809a5419431cf52cdb5852d32628dc8354f",
+      "sources": [
+        {
+          "path": "bonds.json",
+          "sha256": "d2608452e739b0ab97c53e8a12f4a07258cf519b9abee3e160860c82549d0748"
+        },
+        {
+          "path": "bond_tiers.json",
+          "sha256": "72dd9d70d15d63f97c086dda5a2659dabc4d5b42dd0b071aaed7f952a119ccde"
+        },
+        {
+          "path": "bond_classifications.json",
+          "sha256": "8b8bc1b403038c526cd97a4838df6203a07473dc0ffef62762abe34e8847318e"
+        },
+        {
+          "path": "bwiki_characters_s2.json",
+          "sha256": "65171befb37decd2ac493dc8cb86b757205e21eae8fc2589f6e3c2ed4fa99274"
+        }
+      ]
     },
     "equipment.json": {
-      "bytes": 81021
+      "bytes": 81021,
+      "generated_sha256": "51a11590a44361932766f15ed074249fb59a27ce54e36c9f4fe31a6533f6a0d3",
+      "sources": [
+        {
+          "path": "equipment_synthesis_tree.json",
+          "sha256": "67508dca883701aab7ef95993e1798c59bb1667837c6de3d7af942d006f7b481"
+        },
+        {
+          "path": "equipment.json",
+          "sha256": "dab2094b42e7b15d884d642b9914f529b568a2bc972df89ef316cfe81d69478f"
+        }
+      ]
     },
     "economy_tables.json": {
-      "bytes": 3468
+      "bytes": 3561,
+      "generated_sha256": "663c79d1ca0c02a33688a4593e8372a1646fa13751a8ca6b8c73c7ea525e27c7",
+      "sources": [
+        {
+          "path": "sim/economy_tables.json",
+          "sha256": "17489aec5537218423f6721816e57d12cfa81502876ffb50dfe6c380af022e0a"
+        }
+      ]
     },
     "shop_odds.json": {
-      "bytes": 3048
+      "bytes": 3027,
+      "generated_sha256": "eefc8ef087ff964294a0ba7db7ccd7488df0753eeb1e80cf4f1d42d2e2eae55b",
+      "sources": [
+        {
+          "path": "sim/shop_odds.json",
+          "sha256": "3531fb54ca7eb432f5f800120fd9ff085c5f0abf79a81aa4ca66b86f19044649"
+        }
+      ]
     },
     "stage_flow.json": {
-      "bytes": 12936
+      "bytes": 12815,
+      "generated_sha256": "825f10ca9e4abdb0a28e8dd387aacec1cf06cbf1dafb24307954b01e2c5827c1",
+      "sources": [
+        {
+          "path": "sim/stage_flow.json",
+          "sha256": "9f269f155f351e8f7f3a51ad9331f9b94e86a16df8e27f53e89e882b77bbf6ed"
+        }
+      ]
     },
     "combat_benchmark.json": {
-      "bytes": 47534
+      "bytes": 47534,
+      "generated_sha256": "e885f697fbcb7a691e24e0ed1c411e15ccaf5954d92aa2b0e05e663be9d91f60",
+      "sources": [
+        {
+          "path": "sim/combat_benchmark.json",
+          "sha256": "bdecb090882194c0913f504e7d949382275e5ac11a8ca2c4e7f5a62e0169f106"
+        }
+      ]
     },
     "affixes.json": {
-      "bytes": 28775
+      "bytes": 28775,
+      "generated_sha256": "49b6b8f4b3afc37fdd0d111eb1de6d6e1aa8f73a84a8d528e3fb0e4442373613",
+      "sources": [
+        {
+          "path": "sim/combat_benchmark.json",
+          "sha256": "bdecb090882194c0913f504e7d949382275e5ac11a8ca2c4e7f5a62e0169f106"
+        },
+        {
+          "path": "bwiki_affixes.json",
+          "sha256": "c7237cb537136611ffd4d4488fec441386cf8f1294efae6dafa33ad1f95aeff0"
+        }
+      ]
+    },
+    "bosses.json": {
+      "bytes": 19317,
+      "generated_sha256": "41753b30f0e58fae834a33982e344380427adc99095fbde8fa89f611248847ef",
+      "sources": [
+        {
+          "path": "bwiki_bosses.json",
+          "sha256": "2180b468cf26205b5f4ef326a1f01d99e2264f1021f2105ee2bd28869b88b264"
+        }
+      ]
     },
     "modals.json": {
-      "bytes": 144847
+      "bytes": 153447,
+      "generated_sha256": "b2ff223c22c6ed13b08c2b933d2ea0f29f64aafa3a08fd527a516acd15279293",
+      "sources": [
+        {
+          "path": "investment_environment_weights.json",
+          "sha256": "4ea2012ec84ee0f4ed34a11a12dea8f1f3b068e0d45f114cc2d79ee34fed51cf"
+        },
+        {
+          "path": "investment_strategy_weights.json",
+          "sha256": "262b52865d32fec99ddd82311077806d76d48fea890b06dbc2a0b571a24d701d"
+        },
+        {
+          "path": "protagonist_halo_weights.json",
+          "sha256": "6f2852655a18148afc7026de313e777255edc404fc1d90392a9e51f957aa9adf"
+        },
+        {
+          "path": "protagonist_halo_rules.yaml",
+          "sha256": "0ff906cb20d84993df06634664bba94bd926daf98e960a7834a904c4a953e0e1"
+        },
+        {
+          "path": "tea_break_weights.json",
+          "sha256": "67e0377ab6e442aad3f7f3b99c3302b6c72fef6b248f05895ebe76e88d483a35"
+        },
+        {
+          "path": "chimera_garden_weights.json",
+          "sha256": "0beb82ffe53a140f71695fd7cc56fb4bceb5594d80257e070863443883d84e69"
+        }
+      ]
     },
     "community_samples.json": {
-      "bytes": 4556
-    },
-    "guide_structure_prior.json": {
-      "bytes": 87291
+      "bytes": 5404,
+      "generated_sha256": "64fb97ba6983d511941bfe098f0e39d04097c4953088dda9368768910246b190",
+      "sources": []
     }
   },
-  "issues": []
+  "issues": [
+    "shop_odds_population_estimated_overridden"
+  ],
+  "generated_at": "2026-12-04 23:23:20",
+  "source_root": "autochess/data",
+  "independent": true,
+  "exporter": "cw_sim.sync_data",
+  "source_sha256": {
+    "sim/combat_benchmark.json": "bdecb090882194c0913f504e7d949382275e5ac11a8ca2c4e7f5a62e0169f106",
+    "bwiki_affixes.json": "c7237cb537136611ffd4d4488fec441386cf8f1294efae6dafa33ad1f95aeff0",
+    "bonds.json": "d2608452e739b0ab97c53e8a12f4a07258cf519b9abee3e160860c82549d0748",
+    "bond_tiers.json": "72dd9d70d15d63f97c086dda5a2659dabc4d5b42dd0b071aaed7f952a119ccde",
+    "bond_classifications.json": "8b8bc1b403038c526cd97a4838df6203a07473dc0ffef62762abe34e8847318e",
+    "bwiki_characters_s2.json": "65171befb37decd2ac493dc8cb86b757205e21eae8fc2589f6e3c2ed4fa99274",
+    "bwiki_bosses.json": "2180b468cf26205b5f4ef326a1f01d99e2264f1021f2105ee2bd28869b88b264",
+    "role_classifications.json": "ed15b5422bec9f5dd81995403168ebcb991a40fd8134e01a120afa3c695436f0",
+    "character_equipment.json": "81c9e0b8694e12ff937edcb7e202fbf6d70c45ecfca521d97811db09d461a75a",
+    "community_lineup_samples/20261201_a8_sss/samples.json": "143a6be6950941685091d79a7ab494551e4d099fc898198d5abef74dd6deadc1",
+    "sim/economy_tables.json": "17489aec5537218423f6721816e57d12cfa81502876ffb50dfe6c380af022e0a",
+    "equipment_synthesis_tree.json": "67508dca883701aab7ef95993e1798c59bb1667837c6de3d7af942d006f7b481",
+    "equipment.json": "dab2094b42e7b15d884d642b9914f529b568a2bc972df89ef316cfe81d69478f",
+    "investment_environment_weights.json": "4ea2012ec84ee0f4ed34a11a12dea8f1f3b068e0d45f114cc2d79ee34fed51cf",
+    "investment_strategy_weights.json": "262b52865d32fec99ddd82311077806d76d48fea890b06dbc2a0b571a24d701d",
+    "protagonist_halo_weights.json": "6f2852655a18148afc7026de313e777255edc404fc1d90392a9e51f957aa9adf",
+    "protagonist_halo_rules.yaml": "0ff906cb20d84993df06634664bba94bd926daf98e960a7834a904c4a953e0e1",
+    "tea_break_weights.json": "67e0377ab6e442aad3f7f3b99c3302b6c72fef6b248f05895ebe76e88d483a35",
+    "chimera_garden_weights.json": "0beb82ffe53a140f71695fd7cc56fb4bceb5594d80257e070863443883d84e69",
+    "sim/shop_odds.json": "3531fb54ca7eb432f5f800120fd9ff085c5f0abf79a81aa4ca66b86f19044649",
+    "sim/stage_flow.json": "9f269f155f351e8f7f3a51ad9331f9b94e86a16df8e27f53e89e882b77bbf6ed"
+  },
+  "manual_overrides": [
+    {
+      "id": "economy.initial_level",
+      "target": "economy_tables.json",
+      "key": "initial_level",
+      "value": 3,
+      "reason": "用户确认初始等级 Lv3，且人口 = 等级",
+      "applied": true
+    },
+    {
+      "id": "economy.win_streak_bonus",
+      "target": "economy_tables.json",
+      "key": "win_streak_bonus",
+      "value": {
+        "1": 1,
+        "2": 2,
+        "3": 3
+      },
+      "reason": "用户确认连胜 1/2/>=3 分别为 +1/+2/+3，战败归零",
+      "applied": true
+    },
+    {
+      "id": "economy.interest",
+      "target": "economy_tables.json",
+      "key": "interest",
+      "value": {
+        "step": 10,
+        "bonus_per_step": 1,
+        "max_bonus": 5
+      },
+      "reason": "每 10 金币 +1 利息，上限 +5（50G 满息）",
+      "applied": true
+    },
+    {
+      "id": "economy.loss_streak_bonus",
+      "target": "economy_tables.json",
+      "key": "loss_streak_bonus",
+      "value": null,
+      "reason": "连败不提供额外金币（源数据为 null，显式固定防止回归）",
+      "applied": true
+    },
+    {
+      "id": "shop.default_copies_per_card",
+      "target": "shop_odds.json",
+      "key": "default_copies_per_card",
+      "value": 9,
+      "reason": "每张卡池 9 张（5 费严格 9 张）",
+      "applied": true
+    },
+    {
+      "id": "shop.crystal_drop_independent_of_shop",
+      "target": "shop_odds.json",
+      "key": "crystal_drop_independent_of_shop",
+      "value": true,
+      "reason": "晶矿掉落与未刷新商店异步独立",
+      "applied": true
+    },
+    {
+      "id": "shop.shop_slots",
+      "target": "shop_odds.json",
+      "key": "shop_slots",
+      "value": 5,
+      "reason": "商店固定 5 格",
+      "applied": true
+    },
+    {
+      "id": "shop.population_by_level",
+      "target": "shop_odds.json",
+      "key": "population_by_level",
+      "value": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 8,
+        "9": 9,
+        "10": 10
+      },
+      "reason": "源数据为 estimated 且与 hard_rules.population_equals_level 冲突，按用户确认强制人口=等级",
+      "applied": true
+    },
+    {
+      "id": "card_pool.copies_by_cost",
+      "target": "mechanics",
+      "key": "copies_by_cost",
+      "value": {
+        "1": 24,
+        "2": 20,
+        "3": 16,
+        "4": 11,
+        "5": 9
+      },
+      "reason": "分费卡池深度实机审计校准（客观审计 P0/P1），5 费严格回到 9",
+      "applied": true
+    },
+    {
+      "id": "difficulty.a8_affix_count",
+      "target": "mechanics",
+      "key": "affix_count_a8",
+      "value": 8,
+      "reason": "A8 完整 8 词条，禁止 data_loader 静默丢词条",
+      "applied": true
+    },
+    {
+      "id": "mechanics.zero_equip_slot_roles",
+      "target": "mechanics",
+      "key": "zero_equip_slot_roles",
+      "value": [
+        "随便骰子",
+        "随便骰子·特权"
+      ],
+      "reason": "这类单位严格 0 装备空槽，绝不按 1 格 +38% DPS 装备结算",
+      "applied": true
+    },
+    {
+      "id": "mechanics.aha_cost_tiers",
+      "target": "mechanics",
+      "key": "aha_cost_tiers",
+      "value": [
+        4,
+        5,
+        7
+      ],
+      "reason": "星神★阿哈为 4→5→7 特殊升费，7 费不进入 1~5 费商店池",
+      "applied": true
+    },
+    {
+      "id": "mechanics.aha_bond_base_score",
+      "target": "mechanics",
+      "key": "aha_bond_base_score",
+      "value": {
+        "bond": "欢愉",
+        "min_count": 2,
+        "base_score": 130
+      },
+      "reason": "欢愉 >= 2 时星神★阿哈基础分 130",
+      "applied": true
+    },
+    {
+      "id": "mechanics.dual_form_exclusive_stems",
+      "target": "mechanics",
+      "key": "dual_form_exclusive_stems",
+      "value": [
+        "丹恒"
+      ],
+      "reason": "丹恒双形态互斥 + 同源卡池去重（共享 copies）",
+      "applied": true
+    }
+  ]
 }

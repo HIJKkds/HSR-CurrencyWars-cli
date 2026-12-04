@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "source_urls": [
     "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89",
     "https://wiki.biligame.com/sr/%E8%B4%A7%E5%B8%81%E6%88%98%E4%BA%89%E2%80%A2%E5%85%A5%E7%94%BB%E5%A5%87%E8%88%AA"
@@ -100,8 +100,7 @@
   "notes": [
     "level_cost_odds 逐行来自 BWIKI「刷新概率」真实表格（原文用 \"-\" 表示 0%），每行合计 100。",
     "wiki 明确：等级越高，高费角色刷新概率越高；等级对应可上阵角色数量（具体人数表未给出 => population_by_level estimated）。",
-    "刷新机制：每个节点自动刷新 1 次商店，玩家可花金币刷新，也可锁定商店避免自动刷新。",
-    "population_by_level 原为 estimated（1->3,2->3,3->4...）且与 hard_rules.population_equals_level 冲突，已按用户确认规则强制为 人口=等级（审核：代理1）。"
+    "刷新机制：每个节点自动刷新 1 次商店，玩家可花金币刷新，也可锁定商店避免自动刷新。"
   ],
   "season": "season_2",
   "hard_rules": {
@@ -121,5 +120,11 @@
     "crystal_drop_independent_of_shop": true,
     "shop_slots": 5,
     "population_equals_level": true
-  }
+  },
+  "manual_overrides": [
+    "shop.default_copies_per_card",
+    "shop.crystal_drop_independent_of_shop",
+    "shop.shop_slots",
+    "shop.population_by_level"
+  ]
 }

@@ -1,333 +1,219 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Download, Lock, RefreshCw, RotateCcw, Upload } from "lucide-react";
+import { Button, Kbd, Panel, Segmented, Switch } from "../components/ui";
 import { apiClient } from "../services/apiClient";
-import {
-  getAutoElevateStatus,
-  isTauriEnv,
-  relaunchAsAdmin,
-  setAutoElevateEnabled,
-  type AutoElevateStatus,
-} from "../services/tauriBridge";
+import { getAutoElevateStatus, isTauriEnv, relaunchAsAdmin, setAutoElevateEnabled, type AutoElevateStatus, type ElevationMode } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
+import type { HotkeyStatus, ThemeMode, UserPreferences } from "../types/api";
 import { formatError } from "../utils/format";
-
+import { EngineSection, type EngineRow } from "./settings/EngineSection";
+const ROW_CLS = "grid grid-cols-[1fr_auto] items-center gap-3 py-2 border-t border-line first:border-t-0 first:pt-0 last:pb-0";
+const Row = ({ title, desc, children, tone }: { title: ReactNode; desc?: ReactNode; children?: ReactNode; tone?: "danger" }) => (
+  <div className={ROW_CLS}>
+    <div className="min-w-0">
+      <div className={`text-[12px] ${tone === "danger" ? "text-danger" : "text-fg"}`}>{title}</div>
+      {desc !== undefined && <div className="mt-0.5 text-[11px] text-fg-3">{desc}</div>}
+    </div>
+    {children !== undefined && <div className="flex items-center gap-2 shrink-0">{children}</div>}
+  </div>
+);
+const ReadonlyFlag = ({ text }: { text: string }) => (<span className="inline-flex items-center gap-1.5 text-[11px] text-fg-3"><Lock className="w-3 h-3 shrink-0" />{text}</span>);
+const HotkeyBadge = ({ status }: { status?: HotkeyStatus }) => status ? (
+  <span className={`text-[11px] ${status.registered ? "text-ok" : "text-danger"}`} title={status.error || (status.registered ? "已注册到系统" : "注册冲突")}>{status.registered ? "已注册" : "冲突"}</span>
+) : null;
+interface HotkeyRowDef { action: string; title: string; fallback: string; danger?: boolean }
+const HOTKEY_ROWS: HotkeyRowDef[] = [
+  { action: "toggle_run", title: "开始 / 暂停", fallback: "F7" }, { action: "capture", title: "单步截图识别", fallback: "F8" },
+  { action: "toggle_hud", title: "显示 / 隐藏悬浮窗", fallback: "F9" }, { action: "emergency_abort", title: "紧急停止", fallback: "Shift + Esc", danger: true },
+];
+const ELEVATION_MODE_LABEL: Record<ElevationMode, string> = { scheduled_task: "计划任务提权", explicit_uac: "单次 UAC", already_elevated: "已提权运行", unsupported: "不支持自动提权" };
+const normalizeHotkeyAction = (action: string): string => action.toLowerCase().replace(/[-:\s]/g, "_");
+interface SwitchRowDef { key: string; title: string; desc: string; label: string; checked: boolean; patch: (next: boolean) => Partial<UserPreferences> }
+const THEME_OPTIONS = [["dark", "深色"], ["light", "浅色"]] as const;
 export function SettingsPage() {
-  const {
-    preferences,
-    setTheme,
-    updatePreferences,
-    gameStatus,
-    recheckGame,
-    extensions,
-    showToast,
-    bootstrap,
-  } = useAppStore();
+  const preferences = useAppStore((s) => s.preferences);
+  const setTheme = useAppStore((s) => s.setTheme);
+  const updatePreferences = useAppStore((s) => s.updatePreferences);
+  const engineStatus = useAppStore((s) => s.engineStatus);
+  const gameStatus = useAppStore((s) => s.gameStatus);
+  const recheckGame = useAppStore((s) => s.recheckGame);
+  const extensions = useAppStore((s) => s.extensions);
+  const showToast = useAppStore((s) => s.showToast);
+  const bootstrap = useAppStore((s) => s.bootstrap);
+  const backendState = useAppStore((s) => s.backendState);
+  const hotkeyStatuses = useAppStore((s) => s.hotkeyStatuses);
+  const refreshHotkeyStatuses = useAppStore((s) => s.refreshHotkeyStatuses);
+  const updateHotkeys = useAppStore((s) => s.updateHotkeys);
   const importRef = useRef<HTMLInputElement>(null);
   const [elevating, setElevating] = useState(false);
   const [autoElevate, setAutoElevate] = useState<AutoElevateStatus | null>(null);
   const [togglingAutoElevate, setTogglingAutoElevate] = useState(false);
-
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const resetTimerRef = useRef<number | null>(null);
   useEffect(() => {
     if (!isTauriEnv()) return;
     let cancelled = false;
-    const load = () => {
-      void getAutoElevateStatus()
-        .then((st) => {
-          if (!cancelled && st) setAutoElevate(st);
-        })
-        .catch(() => {});
-    };
+    const load = () => { void getAutoElevateStatus().then((st) => { if (!cancelled && st) setAutoElevate(st); }).catch(() => {}); };
     load();
     const timer = window.setTimeout(load, 1800);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [gameStatus.is_admin]);
-
+  useEffect(() => () => { if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current); }, []);
+  useEffect(() => { void refreshHotkeyStatuses(); }, [refreshHotkeyStatuses]);
   const handleRelaunchAdmin = async () => {
     setElevating(true);
-    try {
-      await relaunchAsAdmin();
-    } catch (e) {
-      showToast(formatError(e, "未能以管理员身份重启"));
-    } finally {
-      setElevating(false);
-    }
+    try { await relaunchAsAdmin(); } catch (e) { showToast(formatError(e, "未能以管理员身份重启")); } finally { setElevating(false); }
   };
-
   const handleToggleAutoElevate = async (nextEnabled: boolean) => {
     setTogglingAutoElevate(true);
     try {
-      const updated = await setAutoElevateEnabled(nextEnabled);
-      setAutoElevate(updated);
-      showToast(
-        nextEnabled
-          ? "已启用后续启动免 UAC 自动管理员授权"
-          : "已撤销后续启动免 UAC 自动管理员授权",
-      );
-    } catch (e) {
-      showToast(formatError(e, nextEnabled ? "启用自动管理员授权失败" : "撤销自动管理员授权失败"));
-    } finally {
-      setTogglingAutoElevate(false);
-    }
+      setAutoElevate(await setAutoElevateEnabled(nextEnabled));
+      showToast(nextEnabled ? "已启用后续启动免 UAC 自动管理员授权" : "已撤销后续启动免 UAC 自动管理员授权");
+    } catch (e) { showToast(formatError(e, nextEnabled ? "启用自动管理员授权失败" : "撤销自动管理员授权失败")); }
+    finally { setTogglingAutoElevate(false); }
   };
-
   const handleExportConfig = async () => {
     try {
-      const data = await apiClient.exportUserConfig();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(await apiClient.exportUserConfig(), null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = "currency_war_profile.json";
-      a.click();
+      a.href = url; a.download = "currency_war_profile.json"; a.click();
       URL.revokeObjectURL(url);
       showToast("已导出用户配置文件");
-    } catch (e) {
-      showToast(formatError(e, "导出失败"));
-    }
+    } catch (e) { showToast(formatError(e, "导出失败")); }
   };
-
   const handleImportConfig = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
-      await apiClient.importUserConfig(parsed);
+      await apiClient.importUserConfig(JSON.parse(await file.text()) as Record<string, unknown>);
       await bootstrap();
       showToast(`已导入配置：${file.name}`);
-    } catch (e) {
-      showToast(formatError(e, "导入配置失败"));
-    }
+    } catch (e) { showToast(formatError(e, "导入配置失败")); }
   };
-
   const handleResetDefaults = async () => {
+    if (!confirmingReset) {
+      setConfirmingReset(true);
+      resetTimerRef.current = window.setTimeout(() => { resetTimerRef.current = null; setConfirmingReset(false); }, 3000);
+      return;
+    }
+    setConfirmingReset(false);
+    if (resetTimerRef.current !== null) { window.clearTimeout(resetTimerRef.current); resetTimerRef.current = null; }
     try {
       const res = await apiClient.resetUserDefaults();
       document.documentElement.setAttribute("data-theme", res.preferences.theme);
       useAppStore.setState({ preferences: res.preferences, tools: res.tools });
       showToast("已恢复默认设置");
-    } catch (e) {
-      showToast(formatError(e, "恢复默认失败"));
-    }
+    } catch (e) { showToast(formatError(e, "恢复默认失败")); }
   };
-
+  const engineTone =
+    engineStatus.state === "running" ? "ok" : engineStatus.state === "paused" ? "accent"
+      : engineStatus.state === "error" || engineStatus.state === "aborted" ? "danger" : "default";
+  const engineRows: EngineRow[] = [
+    { label: "引擎状态", value: engineStatus.text, tone: engineTone },
+    { label: "运行模式", value: engineStatus.dry_run ? "演练模式（不发送真实输入）" : "实际控制", tone: engineStatus.dry_run ? "warn" : "ok" },
+    { label: "启动阻塞原因", value: engineStatus.block_reason || "无", tone: engineStatus.block_reason ? "warn" : "ok" },
+  ];
+  const hudSwitches: SwitchRowDef[] = [
+    { key: "auto_show_hud", title: "启动后在游戏右上角固定跟随显示悬浮窗", desc: "跟随游戏窗口移动，停止对局时自动隐藏", label: "启动后显示悬浮窗", checked: preferences.auto_show_hud, patch: (next) => ({ auto_show_hud: next }) },
+    { key: "hud_shop_highlight", title: "在商店槽位标注推荐买入角色", desc: "HUD 中显示「买」推荐行", label: "标注推荐买入角色", checked: preferences.hud_shop_highlight, patch: (next) => ({ hud_shop_highlight: next }) },
+  ];
+  const hotkeyConflicts = hotkeyStatuses.filter((item) => !item.registered);
+  const hotkeyHint = hotkeyConflicts.length > 0
+    ? `注册失败：${hotkeyConflicts.map((item) => `${item.accelerator || item.action}（${item.error || "系统占用"}）`).join("；")}`
+    : "重新向系统注册当前快捷键；失败会在此显示具体冲突原因";
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
-      {/* Appearance & Overlay (Dark / Light only) */}
-      <div className="surface-card rounded-xl p-4 space-y-3.5">
-        <h3 className="text-sm font-semibold">外观与悬浮窗</h3>
-
-        <div>
-          <div className="mb-1.5" style={{ color: "var(--text-2)" }}>界面色系</div>
-          <div
-            className="grid grid-cols-2 p-0.5 rounded-lg"
-            style={{ background: "var(--inset)", border: "1px solid var(--border)" }}
-          >
-            <button
-              onClick={() => void setTheme("dark")}
-              className="py-1.5 rounded-md font-medium transition cursor-pointer"
-              style={{
-                background: preferences.theme === "dark" ? "var(--card)" : "transparent",
-                color: preferences.theme === "dark" ? "var(--text)" : "var(--text-3)",
-              }}
-            >
-              深色
-            </button>
-            <button
-              onClick={() => void setTheme("light")}
-              className="py-1.5 rounded-md font-medium transition cursor-pointer"
-              style={{
-                background: preferences.theme === "light" ? "var(--card)" : "transparent",
-                color: preferences.theme === "light" ? "var(--text)" : "var(--text-3)",
-              }}
-            >
-              浅色
-            </button>
-          </div>
-        </div>
-
-        <label className="flex items-center justify-between pt-1 cursor-pointer">
-          <span>启动后在游戏右上角固定跟随显示悬浮窗</span>
-          <input
-            type="checkbox"
-            checked={preferences.auto_show_hud}
-            onChange={(e) => void updatePreferences({ auto_show_hud: e.target.checked })}
-            className="accent-amber-500 w-4 h-4"
-          />
-        </label>
-
-        <label className="flex items-center justify-between cursor-pointer">
-          <span>在商店槽位标注推荐买入角色</span>
-          <input
-            type="checkbox"
-            checked={preferences.hud_shop_highlight}
-            onChange={(e) => void updatePreferences({ hud_shop_highlight: e.target.checked })}
-            className="accent-amber-500 w-4 h-4"
-          />
-        </label>
-
-        <div
-          className="flex items-center justify-between text-[11px] pt-1"
-          style={{ color: "var(--text-2)" }}
-        >
-          <span>关闭主窗口行为</span>
-          <span style={{ color: "var(--ok)" }}>完全退出（不留最小化进程）</span>
-        </div>
-
-        <div
-          className="pt-2.5 flex flex-wrap items-center gap-2"
-          style={{ borderTop: "1px solid var(--border)" }}
-        >
-          <input
-            ref={importRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(e) => {
-              void handleImportConfig(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <button
-            onClick={() => void handleExportConfig()}
-            className="px-2.5 py-1 rounded-lg cursor-pointer hover:opacity-85"
-            style={{ background: "var(--inset)", border: "1px solid var(--border)", color: "var(--text-2)" }}
-          >
-            导出配置
-          </button>
-          <button
-            onClick={() => importRef.current?.click()}
-            className="px-2.5 py-1 rounded-lg cursor-pointer hover:opacity-85"
-            style={{ background: "var(--inset)", border: "1px solid var(--border)", color: "var(--text-2)" }}
-          >
-            导入配置
-          </button>
-          <button
-            onClick={() => void handleResetDefaults()}
-            className="px-2.5 py-1 rounded-lg cursor-pointer hover:opacity-85 ml-auto"
-            style={{ background: "var(--danger-soft)", color: "var(--danger)" }}
-          >
-            恢复默认
-          </button>
-        </div>
-      </div>
-
-      {/* Hotkeys & Game Detection */}
-      <div className="surface-card rounded-xl p-4 space-y-3.5">
-        <h3 className="text-sm font-semibold">快捷键与启动检查</h3>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span>开始 / 暂停</span>
-            <span className="kbd-badge">{preferences.hotkeys.toggle_run || "F7"}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>单步截图识别</span>
-            <span className="kbd-badge">{preferences.hotkeys.capture || "F8"}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>显示 / 隐藏悬浮窗</span>
-            <span className="kbd-badge">{preferences.hotkeys.toggle_hud || "F9"}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span style={{ color: "var(--danger)" }}>紧急停止</span>
-            <span className="kbd-badge">Shift + Esc</span>
-          </div>
-        </div>
-
-        <div
-          className="pt-2.5 space-y-1.5 text-[11px]"
-          style={{ borderTop: "1px solid var(--border)", color: "var(--text-2)" }}
-        >
-          <div className="flex items-center justify-between">
-            <span>非游戏窗口置顶时暂停操作</span>
-            <span style={{ color: "var(--ok)" }}>已强制开启</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>游戏关闭时自动停止并退出程序</span>
-            <span style={{ color: "var(--ok)" }}>已开启</span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span>模拟输入权限状态</span>
-            <div className="flex items-center gap-2">
-              <span style={{ color: gameStatus.is_admin ? "var(--ok)" : "var(--danger)" }}>
-                {gameStatus.is_admin ? "管理员权限已就绪" : "普通权限（需以管理员启动）"}
-              </span>
-              {!gameStatus.is_admin && (
-                <button
-                  onClick={() => void handleRelaunchAdmin()}
-                  disabled={elevating}
-                  className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                  style={{ background: "var(--danger)", color: "#ffffff" }}
-                >
-                  {elevating ? "提权中..." : "以管理员重启"}
-                </button>
-              )}
-            </div>
-          </div>
-          {autoElevate && (
-            <div className="flex items-center justify-between gap-2">
-              <span>后续启动自动管理员授权（免 UAC）</span>
-              <div className="flex items-center gap-2">
-                <span style={{ color: autoElevate.auto_elevate_enabled ? "var(--ok)" : "var(--text-3)" }}>
-                  {autoElevate.auto_elevate_enabled ? "已开启" : "未开启"}
-                </span>
-                <button
-                  onClick={() => void handleToggleAutoElevate(!autoElevate.auto_elevate_enabled)}
-                  disabled={togglingAutoElevate}
-                  className="px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                  style={{
-                    background: "var(--inset)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-2)",
-                  }}
-                >
-                  {togglingAutoElevate
-                    ? "处理中..."
-                    : autoElevate.auto_elevate_enabled
-                      ? "撤销授权"
-                      : "开启"}
-                </button>
-              </div>
-            </div>
+    <div className="max-w-[880px] space-y-3">
+      <Panel title="外观">
+        <Row title="界面色系" desc="深色 / 浅色主题即时生效并保存到本地配置">
+          <Segmented<ThemeMode> value={preferences.theme} onChange={(next) => void setTheme(next)} ariaLabel="界面色系" options={THEME_OPTIONS} />
+        </Row>
+      </Panel>
+      <Panel title="悬浮窗">
+        {hudSwitches.map((item) => (
+          <Row key={item.key} title={item.title} desc={item.desc}>
+            <Switch checked={item.checked} onChange={(next) => void updatePreferences(item.patch(next))} label={item.label} />
+          </Row>
+        ))}
+      </Panel>
+      <Panel title="快捷键" meta="全局生效，无需窗口置顶">
+        {HOTKEY_ROWS.map((hotkey) => (
+          <Row key={hotkey.action} title={hotkey.title} tone={hotkey.danger ? "danger" : undefined}>
+            <HotkeyBadge status={hotkeyStatuses.find((item) => normalizeHotkeyAction(item.action) === hotkey.action)} />
+            <Kbd>{preferences.hotkeys[hotkey.action] || hotkey.fallback}</Kbd>
+          </Row>
+        ))}
+        <Row title="重新注册全局快捷键" desc={hotkeyHint}>
+          <Button size="sm" variant="secondary" onClick={() => void updateHotkeys(preferences.hotkeys)}>重新注册</Button>
+        </Row>
+      </Panel>
+      <Panel title="权限与安全">
+        <Row title="模拟输入权限" desc={gameStatus.is_admin ? "管理员权限已就绪，Win32 模拟输入可用" : "普通权限下模拟鼠标/键盘会被系统拦截"}>
+          <span className={`text-[11px] ${gameStatus.is_admin ? "text-ok" : "text-danger"}`}>{gameStatus.is_admin ? "管理员" : "普通用户"}</span>
+          {!gameStatus.is_admin && <Button size="sm" variant="primary" onClick={() => void handleRelaunchAdmin()} disabled={elevating}>{elevating ? "提权中…" : "以管理员重启"}</Button>}
+        </Row>
+        <Row title="后续启动自动管理员授权（免 UAC）" desc={autoElevate?.elevation_reason || "通过计划任务在启动时自动提权"}>
+          {autoElevate?.elevation_mode !== undefined && <span className="text-[11px] text-fg-3 shrink-0">{ELEVATION_MODE_LABEL[autoElevate.elevation_mode]}</span>}
+          {autoElevate ? (
+            <Switch checked={autoElevate.auto_elevate_enabled} disabled={togglingAutoElevate} onChange={(next) => void handleToggleAutoElevate(next)} label="自动管理员授权" />
+          ) : <span className="text-[11px] text-fg-3">仅桌面端可配置</span>}
+        </Row>
+        <Row title="非游戏窗口置顶时暂停操作" desc="前台安全守护，强制开启且不可关闭"><ReadonlyFlag text="已强制开启" /></Row>
+        <Row title="游戏关闭时自动停止并退出程序">
+          <Switch checked={preferences.exit_with_game} onChange={(next) => void updatePreferences({ exit_with_game: next })} label="游戏关闭时退出程序" />
+        </Row>
+        <Row title="关闭主窗口行为"><ReadonlyFlag text="完全退出" /></Row>
+      </Panel>
+      <Panel title="游戏检测">
+        <Row title="检测结果" desc={gameStatus.message}>
+          <span className={`text-[11px] ${gameStatus.detected ? "text-ok" : "text-fg-3"}`}>{gameStatus.detected ? "已检测到游戏窗口" : "未检测到"}</span>
+        </Row>
+        <Row title="进程与窗口">
+          <span className="text-[11px] font-mono-code num text-fg-2">PID {gameStatus.pid ?? "--"}</span>
+          <span className="text-[11px] font-mono-code num text-fg-2">{gameStatus.width > 0 ? `${gameStatus.width}×${gameStatus.height}` : "--"}</span>
+        </Row>
+        <Row title="重新检测">
+          <Button size="sm" variant="secondary" icon={<RefreshCw className="w-3 h-3" />} onClick={() => void recheckGame()}>重新检测</Button>
+        </Row>
+      </Panel>
+      {backendState.state === "failed" && (
+        <Panel title="本地服务诊断" meta="后端启动失败">
+          <Row title="失败原因" desc={backendState.reason || "Python 后端进程未能启动，请查看日志定位"}>
+            <span className="text-[11px] text-danger">failed</span>
+          </Row>
+          {backendState.log_path !== undefined && (
+            <Row title="后端日志路径">
+              <span className="text-[11px] font-mono-code text-fg-2 break-all text-right max-w-[380px]">{backendState.log_path}</span>
+            </Row>
           )}
-        </div>
-
-        <div
-          className="pt-2.5 flex items-center justify-between gap-2"
-          style={{ borderTop: "1px solid var(--border)" }}
-        >
-          <div className="min-w-0">
-            <div className="font-medium">游戏进程状态</div>
-            <div className="text-[11px] mt-0.5 truncate" style={{ color: "var(--text-3)" }}>
-              {gameStatus.message}
-            </div>
-          </div>
-          <button
-            onClick={() => void recheckGame()}
-            className="px-2.5 py-1 rounded-lg shrink-0 cursor-pointer hover:opacity-85"
-            style={{ background: "var(--inset)", border: "1px solid var(--border)", color: "var(--text-2)" }}
+        </Panel>
+      )}
+      <EngineSection rows={engineRows} />
+      <Panel title="数据">
+        <Row title="导出 / 导入配置" desc="包含偏好、道具开关与留牌名单">
+          <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { void handleImportConfig(e.target.files?.[0]); e.target.value = ""; }} />
+          <Button size="sm" variant="secondary" icon={<Download className="w-3 h-3" />} onClick={() => void handleExportConfig()}>导出配置</Button>
+          <Button size="sm" variant="secondary" icon={<Upload className="w-3 h-3" />} onClick={() => importRef.current?.click()}>导入配置</Button>
+        </Row>
+        <Row title="恢复默认" desc="清空本地偏好与道具开关，需再次点击确认">
+          <Button
+            size="sm" variant={confirmingReset ? "ghost" : "secondary"} className={confirmingReset ? "text-white" : ""}
+            style={confirmingReset ? { background: "var(--danger)", borderColor: "var(--danger)" } : undefined}
+            icon={<RotateCcw className="w-3 h-3" />} onClick={() => void handleResetDefaults()}
           >
-            重新检测
-          </button>
-        </div>
-
-        {extensions.length > 0 && (
-          <div className="pt-2.5 space-y-1.5" style={{ borderTop: "1px solid var(--border)" }}>
-            <div className="font-medium">已挂载扩展模块</div>
-            {extensions.map((ext) => (
-              <div
-                key={ext.id}
-                className="flex items-center justify-between text-[11px]"
-                style={{ color: "var(--text-3)" }}
-              >
-                <span>{ext.name}</span>
-                <span className="font-mono-code">{ext.prefix}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+            {confirmingReset ? "再次点击确认" : "恢复默认"}
+          </Button>
+        </Row>
+      </Panel>
+      {extensions.length > 0 && (
+        <Panel title="扩展">
+          {extensions.map((ext) => (
+            <Row key={ext.id} title={ext.name} desc={ext.description || undefined}>
+              <span className="text-[11px] font-mono-code text-fg-2">{ext.prefix}</span>
+              <span className="text-[11px] font-mono-code num text-fg-3">v{ext.version}</span>
+            </Row>
+          ))}
+        </Panel>
+      )}
     </div>
   );
 }

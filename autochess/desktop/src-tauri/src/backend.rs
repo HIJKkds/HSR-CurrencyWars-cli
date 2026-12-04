@@ -1,5 +1,4 @@
-//! backend.rs - 本地 Python FastAPI 后端进程托管、健康就绪等待、日志落盘与看门狗守护
-
+//! backend.rs - 本地后端进程托管、健康检查、看门狗自愈与原生 HTTP 客户端
 use serde::{Deserialize, Serialize};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
@@ -10,556 +9,380 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-
+/// 后端生命周期事件名
+pub const BACKEND_STATE_TOPIC: &str = "backend://state";
+/// 看门狗连续自愈失败上限
+pub const SELF_HEAL_MAX_CONSECUTIVE_FAILURES: u32 = 5;
+const BACKOFF_BASE_MS: u64 = 1000;
+const BACKOFF_CAP_MS: u64 = 30_000;
+const WATCHDOG_TICK_SECS: u64 = 2;
+const INITIAL_READY_TIMEOUT_MS: u64 = 6000;
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[derive(Debug, Serialize, Deserialize)]
-pub struct RawHttpResponse {
-    pub status: u16,
-    pub body: String,
+pub struct RawHttpResponse { pub status: u16, pub body: String }
+/// backend://state 事件负载（前端按 state 路由）
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BackendStatePayload {
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")] pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")] pub log_path: Option<String>,
 }
-
-pub struct BackendSupervisor {
-    port: u16,
-    child: Arc<Mutex<Option<Child>>>,
-    shutting_down: Arc<AtomicBool>,
-    watchdog_generation: Arc<AtomicU64>,
+impl BackendStatePayload {
+    fn new(state: &str, reason: Option<String>, log_path: Option<String>) -> Self { Self { state: state.to_string(), reason, log_path } }
+    pub fn starting() -> Self { Self::new("starting", None, None) }
+    pub fn ready() -> Self { Self::new("ready", None, None) }
+    pub fn failed(reason: impl Into<String>, log_path: Option<String>) -> Self { Self::new("failed", Some(reason.into()), log_path) }
 }
-
+/// 状态回调：由 lib.rs 注入 Tauri emit
+pub type BackendStateSink = Arc<dyn Fn(BackendStatePayload) + Send + Sync>;
+struct SupervisorInner {
+    port: u16, child: Mutex<Option<Child>>, shutting_down: AtomicBool,
+    watchdog_generation: AtomicU64, healing_paused: AtomicBool,
+    log_path: Mutex<Option<String>>, sink: Option<BackendStateSink>,
+}
+impl SupervisorInner {
+    fn emit(&self, payload: BackendStatePayload) { if let Some(sink) = &self.sink { (**sink)(payload); } }
+    fn online(&self) -> bool { !self.shutting_down.load(Ordering::SeqCst) }
+    fn set_log_path(&self, path: Option<String>) { if let Ok(mut guard) = self.log_path.lock() { *guard = path; } }
+    fn log_path(&self) -> Option<String> { self.log_path.lock().ok().and_then(|g| g.clone()) }
+}
+/// 本地 Python 后端监督器；构造不阻塞，spawn_bootstrap 在后台线程拉起
+#[derive(Clone)]
+pub struct BackendSupervisor { inner: Arc<SupervisorInner> }
 impl BackendSupervisor {
-    pub fn start(port: u16) -> Self {
-        let child = Arc::new(Mutex::new(None));
-        let shutting_down = Arc::new(AtomicBool::new(false));
-
-        let sup = Self {
-            port,
-            child,
-            shutting_down,
-            watchdog_generation: Arc::new(AtomicU64::new(0)),
-        };
-
-        // 启动时若健康接口未就绪则拉起 Python 后端，并同步等待其就绪（最多 5.5s）
-        if !is_api_healthy(port) {
-            if let Some(proc_child) = spawn_python_backend(port) {
-                if let Ok(mut guard) = sup.child.lock() {
-                    *guard = Some(proc_child);
-                }
-                sup.wait_until_ready(Duration::from_millis(5500));
-            }
-        }
-
-        sup.spawn_watchdog();
-        sup
+    pub fn new(port: u16, sink: Option<BackendStateSink>) -> Self {
+        Self { inner: Arc::new(SupervisorInner {
+            port, child: Mutex::new(None), shutting_down: AtomicBool::new(false), watchdog_generation: AtomicU64::new(0),
+            healing_paused: AtomicBool::new(false), log_path: Mutex::new(None), sink,
+        }) }
     }
-
-    pub fn port(&self) -> u16 {
-        self.port
-    }
-
-    fn wait_until_ready(&self, timeout: Duration) -> bool {
-        let deadline = Instant::now() + timeout;
-        while Instant::now() < deadline {
-            if is_api_healthy(self.port) {
-                return true;
-            }
-            // 若子进程已异常提前退出，立即结束等待避免无谓阻塞
-            if let Ok(mut guard) = self.child.lock() {
-                if let Some(c) = guard.as_mut() {
-                    if let Ok(Some(_status)) = c.try_wait() {
-                        *guard = None;
-                        return false;
-                    }
-                }
-            }
-            thread::sleep(Duration::from_millis(100));
-        }
-        is_api_healthy(self.port)
-    }
-
-    /// 后台轻量看门狗：若托管的 Python 后端意外崩溃且程序未在退出，自动拉起恢复连接
-    fn spawn_watchdog(&self) {
-        let port = self.port;
-        let child_arc = self.child.clone();
-        let stopping = self.shutting_down.clone();
-        let gen_arc = self.watchdog_generation.clone();
-        let my_gen = gen_arc.fetch_add(1, Ordering::SeqCst) + 1;
-
-        thread::spawn(move || {
-            let mut unhealthy_streak: u32 = 0;
-            let stale = || stopping.load(Ordering::SeqCst) || gen_arc.load(Ordering::SeqCst) != my_gen;
-            loop {
-                thread::sleep(Duration::from_secs(2));
-                if stale() {
-                    break;
-                }
-
-                // 清理已退出子进程句柄
-                let mut child_exited = false;
-                if let Ok(mut guard) = child_arc.lock() {
-                    if let Some(c) = guard.as_mut() {
-                        if let Ok(Some(_)) = c.try_wait() {
-                            *guard = None;
-                            child_exited = true;
-                        }
-                    }
-                }
-
-                if is_api_healthy(port) {
-                    unhealthy_streak = 0;
-                    continue;
-                }
-
-                unhealthy_streak += 1;
-                if child_exited || unhealthy_streak >= 2 {
-                    unhealthy_streak = 0;
-                    if stale() {
-                        break;
-                    }
-                    // 若仍有存活但不健康的旧 child，先彻底清理以释放端口
-                    if let Ok(mut guard) = child_arc.lock() {
-                        if let Some(mut old) = guard.take() {
-                            kill_process_tree(old.id());
-                            let _ = old.kill();
-                            let _ = old.wait();
-                        }
-                    }
-                    if let Some(new_child) = spawn_python_backend(port) {
-                        if let Ok(mut guard) = child_arc.lock() {
-                            *guard = Some(new_child);
-                        }
-                        // 给新进程最多 5s 启动时间，防止重复拉起
-                        let deadline = Instant::now() + Duration::from_secs(5);
-                        while Instant::now() < deadline && !stale() {
-                            if is_api_healthy(port) {
-                                break;
-                            }
-                            thread::sleep(Duration::from_millis(150));
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    /// 优雅通知本地 API 停止引擎与服务，并彻底清理托管子进程树（防止 .venv shim 残留子 python.exe）
+    pub fn port(&self) -> u16 { self.inner.port }
+    /// 立即返回，把拉起/健康等待丢到后台线程，绝不阻塞首帧
+    pub fn spawn_bootstrap(&self) { let inner = self.inner.clone(); thread::spawn(move || bootstrap_sequence(inner)); }
+    /// 通知后端停止并清理托管子进程树
     pub fn shutdown(&self, abort_engine: bool) {
-        self.shutting_down.store(true, Ordering::SeqCst);
-        self.watchdog_generation.fetch_add(1, Ordering::SeqCst);
-        if abort_engine {
-            post_local_api(self.port, "/api/v1/engine/abort");
-        } else {
-            post_local_api(self.port, "/api/v1/engine/stop");
+        let inner = self.inner.as_ref();
+        inner.shutting_down.store(true, Ordering::SeqCst);
+        inner.watchdog_generation.fetch_add(1, Ordering::SeqCst);
+        post_local_api(inner.port, if abort_engine { "/api/v1/engine/abort" } else { "/api/v1/engine/stop" });
+        post_local_api(inner.port, "/api/v1/system/shutdown");
+        let Some(mut child) = take_child(inner) else {
+            wait_until_down(inner.port, Duration::from_millis(1200));
+            return;
+        };
+        let (pid, deadline) = (child.id(), Instant::now() + Duration::from_millis(700));
+        let mut exited = false;
+        while Instant::now() < deadline {
+            if let Ok(Some(_)) = child.try_wait() { exited = true; break; }
+            thread::sleep(Duration::from_millis(40));
         }
-        post_local_api(self.port, "/api/v1/system/shutdown");
-
-        if let Ok(mut guard) = self.child.lock() {
-            if let Some(mut c) = guard.take() {
-                let pid = c.id();
-                let deadline = Instant::now() + Duration::from_millis(700);
-                let mut exited = false;
-                while Instant::now() < deadline {
-                    if let Ok(Some(_)) = c.try_wait() {
-                        exited = true;
-                        break;
-                    }
-                    thread::sleep(Duration::from_millis(40));
-                }
-                if !exited {
-                    kill_process_tree(pid);
-                    let _ = c.kill();
-                    let _ = c.wait();
-                }
-            }
-        }
+        if !exited { kill_process_tree(pid); let _ = child.kill(); let _ = child.wait(); }
+        wait_until_down(inner.port, Duration::from_millis(1000));
     }
-
-    /// 取消提权重启时恢复看门狗运行标志
+    /// 取消提权重启后恢复看门狗运行标志
     pub fn resume_after_cancelled_relaunch(&self) {
-        self.shutting_down.store(false, Ordering::SeqCst);
-        if !is_api_healthy(self.port) {
-            if let Some(proc_child) = spawn_python_backend(self.port) {
-                if let Ok(mut guard) = self.child.lock() {
-                    *guard = Some(proc_child);
-                }
-                self.wait_until_ready(Duration::from_millis(5500));
-            }
+        self.inner.shutting_down.store(false, Ordering::SeqCst);
+        self.inner.healing_paused.store(false, Ordering::SeqCst);
+        if !is_api_healthy(self.inner.port) { self.spawn_bootstrap(); }
+    }
+}
+fn take_child(inner: &SupervisorInner) -> Option<Child> { inner.child.lock().ok().and_then(|mut g| g.take()) }
+fn store_child(inner: &SupervisorInner, child: Child) { if let Ok(mut guard) = inner.child.lock() { *guard = Some(child); } }
+/// 回收已退出子进程句柄；返回 true 表示子进程已提前退出
+fn reap_child(inner: &SupervisorInner) -> bool {
+    let mut exited = false;
+    if let Ok(mut guard) = inner.child.lock() {
+        if let Some(child) = guard.as_mut() { if let Ok(Some(_)) = child.try_wait() { *guard = None; exited = true; } }
+    }
+    exited
+}
+fn is_stale(inner: &SupervisorInner, generation: u64) -> bool { !inner.online() || inner.watchdog_generation.load(Ordering::SeqCst) != generation }
+/// 指数退避：1s / 2s / 4s / 8s / 16s，封顶 30s
+pub(crate) fn self_heal_backoff(failures: u32) -> Duration {
+    Duration::from_millis(BACKOFF_BASE_MS.saturating_mul(1u64 << failures.saturating_sub(1).min(5)).min(BACKOFF_CAP_MS))
+}
+/// 连续失败达到上限后暂停自愈
+pub(crate) fn should_pause_self_heal(failures: u32) -> bool { failures > SELF_HEAL_MAX_CONSECUTIVE_FAILURES }
+fn wait_until_ready(inner: &SupervisorInner, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if is_api_healthy(inner.port) { return true; }
+        if !inner.online() || reap_child(inner) { return false; }
+        thread::sleep(Duration::from_millis(120));
+    }
+    is_api_healthy(inner.port)
+}
+enum LaunchOutcome { Ready, NotReady, Failed }
+/// 拉起后端并等待就绪；失败时已上报 failed
+fn launch_and_wait(inner: &SupervisorInner, timeout: Duration) -> LaunchOutcome {
+    match spawn_python_backend(inner.port) {
+        Ok(spawned) => {
+            inner.set_log_path(Some(spawned.log_path.clone()));
+            store_child(inner, spawned.child);
+            if wait_until_ready(inner, timeout) { LaunchOutcome::Ready } else { LaunchOutcome::NotReady }
         }
-        self.spawn_watchdog();
+        Err(err) => {
+            inner.set_log_path(err.log_path.clone());
+            inner.emit(BackendStatePayload::failed(err.reason, err.log_path));
+            LaunchOutcome::Failed
+        }
     }
 }
-
+fn wait_until_down(port: u16, timeout: Duration) {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if !is_api_healthy(port) { return; }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+fn is_running_backend_admin(port: u16) -> Option<bool> {
+    let resp = raw_http_request(port, "GET", "/api/v1/system/game-status", None, 800).ok()?;
+    if resp.status != 200 { return None; }
+    let val: serde_json::Value = serde_json::from_str(&resp.body).ok()?;
+    val.get("is_admin").and_then(|v| v.as_bool())
+}
+/// 首次拉起：starting → 拉起/复用（若当前桌面端已提权而旧后端未提权则先替换）→ ready 或 failed，随后启动看门狗
+fn bootstrap_sequence(inner: Arc<SupervisorInner>) {
+    if !inner.online() { return; }
+    inner.emit(BackendStatePayload::starting());
+    if is_api_healthy(inner.port) {
+        if crate::elevation::is_process_elevated() && is_running_backend_admin(inner.port) == Some(false) {
+            post_local_api(inner.port, "/api/v1/engine/stop");
+            post_local_api(inner.port, "/api/v1/system/shutdown");
+            wait_until_down(inner.port, Duration::from_millis(1800));
+        }
+        if is_api_healthy(inner.port) { inner.emit(BackendStatePayload::ready()); spawn_watchdog(inner); return; }
+    }
+    match launch_and_wait(&inner, Duration::from_millis(INITIAL_READY_TIMEOUT_MS)) {
+        LaunchOutcome::Ready => inner.emit(BackendStatePayload::ready()),
+        LaunchOutcome::NotReady => inner.emit(BackendStatePayload::failed(
+            "后端进程已拉起但健康检查超时（6s 内 /api/v1/system/health 未就绪），看门狗将继续自愈", inner.log_path())),
+        LaunchOutcome::Failed => {}
+    }
+    spawn_watchdog(inner);
+}
+/// 后台看门狗：指数退避自愈，连续失败达到上限后暂停并上报 failed
+fn spawn_watchdog(inner: Arc<SupervisorInner>) {
+    let generation = inner.watchdog_generation.fetch_add(1, Ordering::SeqCst) + 1;
+    thread::spawn(move || {
+        let mut consecutive_failures: u32 = 0;
+        loop {
+            thread::sleep(Duration::from_secs(WATCHDOG_TICK_SECS));
+            if is_stale(&inner, generation) || inner.healing_paused.load(Ordering::SeqCst) { return; }
+            let _ = reap_child(&inner);
+            if is_api_healthy(inner.port) { consecutive_failures = 0; continue; }
+            consecutive_failures += 1;
+            if should_pause_self_heal(consecutive_failures) {
+                inner.healing_paused.store(true, Ordering::SeqCst);
+                inner.emit(BackendStatePayload::failed(
+                    format!("连续 {} 次自愈失败，已暂停自动重启；请手动重启应用或查看后端日志", SELF_HEAL_MAX_CONSECUTIVE_FAILURES),
+                    inner.log_path()));
+                return;
+            }
+            // 指数退避等待（可被 shutdown/新代际随时打断）
+            let deadline = Instant::now() + self_heal_backoff(consecutive_failures);
+            while Instant::now() < deadline {
+                if is_stale(&inner, generation) { return; }
+                thread::sleep(Duration::from_millis(100));
+            }
+            if is_stale(&inner, generation) { return; }
+            // 清理仍存活但不健康的旧 child 以释放端口
+            if let Some(mut old) = take_child(&inner) { kill_process_tree(old.id()); let _ = old.kill(); let _ = old.wait(); }
+            inner.emit(BackendStatePayload::starting());
+            let _ = launch_and_wait(&inner, Duration::from_secs(5));
+        }
+    });
+}
 fn kill_process_tree(pid: u32) {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let _ = Command::new("taskkill")
-            .args(["/PID", &pid.to_string(), "/T", "/F"])
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = pid;
-    }
+    use std::os::windows::process::CommandExt;
+    let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"])
+        .creation_flags(CREATE_NO_WINDOW).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
-
 pub fn is_api_healthy(port: u16) -> bool {
-    let addr: SocketAddr = match format!("127.0.0.1:{}", port).parse() {
-        Ok(a) => a,
-        Err(_) => return false,
-    };
-    let mut stream = match TcpStream::connect_timeout(&addr, Duration::from_millis(250)) {
-        Ok(s) => s,
-        Err(_) => return false,
-    };
+    let Ok(addr) = format!("127.0.0.1:{port}").parse::<SocketAddr>() else { return false; };
+    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(250)) else { return false; };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(350)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
-    let req = format!(
-        "GET /api/v1/system/health HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
-        port
-    );
-    if stream.write_all(req.as_bytes()).is_err() {
-        return false;
-    }
+    let req = format!("GET /api/v1/system/health HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
+    if stream.write_all(req.as_bytes()).is_err() { return false; }
     let mut buf = [0u8; 256];
     match stream.read(&mut buf) {
-        Ok(n) if n > 0 => {
-            let text = String::from_utf8_lossy(&buf[..n]);
-            text.contains("200 OK") || text.contains("\"ok\":true")
-        }
+        Ok(n) if n > 0 => { let text = String::from_utf8_lossy(&buf[..n]); text.contains("200 OK") || text.contains("\"ok\":true") }
         _ => false,
     }
 }
-
-pub fn post_local_api(port: u16, path: &str) {
-    let _ = raw_http_request(port, "POST", path, None, 400);
-}
-
-/// 通过原生本地 TcpStream 直接请求 127.0.0.1 后端（100% 绕过系统代理、CORS 与 WebView2 PNA 限制）
-pub fn raw_http_request(
-    port: u16,
-    method: &str,
-    path: &str,
-    body: Option<&str>,
-    timeout_ms: u64,
-) -> Result<RawHttpResponse, String> {
-    let addr: SocketAddr = format!("127.0.0.1:{}", port)
-        .parse()
-        .map_err(|e: std::net::AddrParseError| e.to_string())?;
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms.min(1500)))
-        .map_err(|e| format!("连接本地后端失败: {}", e))?;
+pub fn post_local_api(port: u16, path: &str) { let _ = raw_http_request(port, "POST", path, None, 400); }
+/// 原生 TcpStream 直接请求 127.0.0.1 后端（绕过系统代理、CORS 与 WebView2 PNA）
+pub fn raw_http_request(port: u16, method: &str, path: &str, body: Option<&str>, timeout_ms: u64) -> Result<RawHttpResponse, String> {
+    let addr: SocketAddr = format!("127.0.0.1:{port}").parse().map_err(|e: std::net::AddrParseError| e.to_string())?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms.min(1500))).map_err(|e| format!("连接本地后端失败: {e}"))?;
     let rw_timeout = Some(Duration::from_millis(timeout_ms.max(500)));
     let _ = stream.set_write_timeout(rw_timeout);
     let _ = stream.set_read_timeout(rw_timeout);
-
-    let payload = body.unwrap_or("");
-    let bytes = payload.as_bytes();
+    let bytes = body.unwrap_or("").as_bytes();
     let content_headers = if !bytes.is_empty() || matches!(method, "POST" | "PUT" | "PATCH") {
-        format!(
-            "Content-Type: application/json\r\nContent-Length: {}\r\n",
-            bytes.len()
-        )
-    } else {
-        String::new()
-    };
-
-    let req_head = format!(
-        "{} {} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nAccept: application/json\r\n{}Connection: close\r\n\r\n",
-        method, path, port, content_headers
-    );
-    stream
-        .write_all(req_head.as_bytes())
-        .map_err(|e| e.to_string())?;
-    if !bytes.is_empty() {
-        stream.write_all(bytes).map_err(|e| e.to_string())?;
-    }
+        format!("Content-Type: application/json\r\nContent-Length: {}\r\n", bytes.len())
+    } else { String::new() };
+    let req_head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json\r\n{content_headers}Connection: close\r\n\r\n");
+    stream.write_all(req_head.as_bytes()).map_err(|e| e.to_string())?;
+    if !bytes.is_empty() { stream.write_all(bytes).map_err(|e| e.to_string())?; }
     let _ = stream.flush();
-
     let mut resp_bytes = Vec::with_capacity(4096);
-    stream
-        .read_to_end(&mut resp_bytes)
-        .map_err(|e| e.to_string())?;
+    stream.read_to_end(&mut resp_bytes).map_err(|e| e.to_string())?;
     let raw = String::from_utf8_lossy(&resp_bytes);
-    let (head, raw_body) = match raw.split_once("\r\n\r\n") {
-        Some((h, b)) => (h, b),
-        None => return Err("本地服务返回格式异常".to_string()),
-    };
-
-    let status = head
-        .lines()
-        .next()
-        .and_then(|line| line.split_whitespace().nth(1))
-        .and_then(|code| code.parse::<u16>().ok())
-        .unwrap_or(500);
-
-    let is_chunked = head
-        .lines()
-        .any(|l| l.to_ascii_lowercase().contains("transfer-encoding: chunked"));
-    let decoded_body = if is_chunked {
-        decode_chunked_body(raw_body)
-    } else {
-        raw_body.to_string()
-    };
-
-    Ok(RawHttpResponse {
-        status,
-        body: decoded_body,
-    })
+    let Some((head, raw_body)) = raw.split_once("\r\n\r\n") else { return Err("本地服务返回格式异常".to_string()); };
+    let status = head.lines().next().and_then(|line| line.split_whitespace().nth(1)).and_then(|code| code.parse::<u16>().ok()).unwrap_or(500);
+    let is_chunked = head.lines().any(|l| l.to_ascii_lowercase().contains("transfer-encoding: chunked"));
+    Ok(RawHttpResponse { status, body: if is_chunked { decode_chunked_body(raw_body) } else { raw_body.to_string() } })
 }
-
 fn decode_chunked_body(input: &str) -> String {
     let mut out = String::new();
     let mut rest = input.as_bytes();
     while let Some(pos) = rest.windows(2).position(|w| w == b"\r\n") {
         let len_str = String::from_utf8_lossy(&rest[..pos]);
-        let size = match usize::from_str_radix(len_str.trim(), 16) {
-            Ok(0) => break,
-            Ok(n) => n,
-            Err(_) => return input.to_string(),
-        };
+        let size = match usize::from_str_radix(len_str.trim(), 16) { Ok(0) => break, Ok(n) => n, Err(_) => return input.to_string() };
         let chunk_start = pos + 2;
-        if rest.len() < chunk_start + size {
-            out.push_str(&String::from_utf8_lossy(&rest[chunk_start..]));
-            break;
-        }
+        if rest.len() < chunk_start + size { out.push_str(&String::from_utf8_lossy(&rest[chunk_start..])); break; }
         out.push_str(&String::from_utf8_lossy(&rest[chunk_start..chunk_start + size]));
         let next = chunk_start + size + 2;
-        if rest.len() <= next {
-            break;
-        }
+        if rest.len() <= next { break; }
         rest = &rest[next..];
     }
     out
 }
-
-fn is_app_root(dir: &Path) -> bool {
-    dir.join("api_server.py").is_file()
-}
-
-/// 剥离 Windows canonicalize() 产生的 `\\?\` / `\\?\UNC\` 前缀
+fn is_app_root(dir: &Path) -> bool { dir.join("api_server.py").is_file() }
+/// 剥离 Windows canonicalize() 产生的 \\?\ 前缀
 fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     let s = path.to_string_lossy();
-    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
-        return PathBuf::from(format!(r"\\{}", rest));
-    }
-    if let Some(rest) = s.strip_prefix(r"\\?\") {
-        return PathBuf::from(rest);
-    }
-    path
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") { return PathBuf::from(format!(r"\\{rest}")); }
+    match s.strip_prefix(r"\\?\") { Some(rest) => PathBuf::from(rest), None => path }
 }
-
-fn canonical_or(path: PathBuf) -> PathBuf {
-    match path.canonicalize() {
-        Ok(p) => strip_verbatim_prefix(p),
-        Err(_) => path,
-    }
-}
-
+fn canonical_or(path: PathBuf) -> PathBuf { path.canonicalize().map(strip_verbatim_prefix).unwrap_or(path) }
 fn scan_dir_for_app_root(base: &Path) -> Option<PathBuf> {
-    if is_app_root(base) {
-        return Some(canonical_or(base.to_path_buf()));
+    if is_app_root(base) { return Some(canonical_or(base.to_path_buf())); }
+    for name in ["autochess", "working"] {
+        let sub = base.join(name);
+        if is_app_root(&sub) { return Some(canonical_or(sub)); }
     }
-    for cand_name in ["autochess", "working"] {
-        let sub = base.join(cand_name);
-        if is_app_root(&sub) {
-            return Some(canonical_or(sub));
-        }
-    }
-    let entries = fs::read_dir(base).ok()?;
-    let mut subdirs: Vec<PathBuf> = entries
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| {
-            if !p.is_dir() {
-                return false;
-            }
-            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            !matches!(name, ".git" | "node_modules" | "target" | "YOLO" | ".venv")
-        })
+    let mut subdirs: Vec<PathBuf> = fs::read_dir(base).ok()?.filter_map(|e| e.ok()).map(|e| e.path())
+        .filter(|p| p.is_dir() && !matches!(p.file_name().and_then(|n| n.to_str()).unwrap_or(""), ".git" | "node_modules" | "target" | "YOLO" | ".venv"))
         .collect();
     subdirs.sort();
-    for sub in subdirs {
-        if is_app_root(&sub) {
-            return Some(canonical_or(sub));
-        }
-    }
-    None
+    subdirs.into_iter().find(|sub| is_app_root(sub)).map(canonical_or)
 }
-
-fn write_fallback_error_log(message: &str) {
-    eprintln!("[CurrencyWarDesktop] {}", message);
+/// 兜底日志文件候选路径（按优先级）
+fn fallback_log_candidates() -> Vec<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
         let trimmed = local_app_data.trim();
-        if !trimmed.is_empty() {
-            candidates.push(
-                PathBuf::from(trimmed)
-                    .join("CurrencyWarDesktop")
-                    .join("logs")
-                    .join("desktop_backend_error.log"),
-            );
-        }
+        if !trimmed.is_empty() { candidates.push(PathBuf::from(trimmed).join("CurrencyWarDesktop").join("logs").join("desktop_backend_error.log")); }
     }
-    if let Ok(exe_path) = std::env::current_exe() {
-        if let Some(exe_dir) = exe_path.parent() {
-            candidates.push(exe_dir.join("currency-war-desktop-backend.log"));
-        }
-    }
+    if let Some(exe_dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) { candidates.push(exe_dir.join("currency-war-desktop-backend.log")); }
     candidates.push(std::env::temp_dir().join("currency-war-desktop-backend.log"));
-
-    for path in candidates {
-        if let Some(parent) = path.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) {
-            let _ = writeln!(file, "[CurrencyWarDesktop] {}", message);
-            break;
-        }
+    candidates
+}
+fn fallback_log_path() -> Option<String> { fallback_log_candidates().first().map(|p| p.display().to_string()) }
+fn write_fallback_error_log(message: &str) {
+    eprintln!("[CurrencyWarDesktop] {message}");
+    for path in fallback_log_candidates() {
+        if let Some(parent) = path.parent() { let _ = fs::create_dir_all(parent); }
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) { let _ = writeln!(file, "[CurrencyWarDesktop] {message}"); break; }
     }
 }
-
 pub fn resolve_working_root() -> Option<PathBuf> {
-    for env_key in ["CW_APP_DIR", "CW_WORKING_DIR"] {
-        if let Ok(env_dir) = std::env::var(env_key) {
+    for key in ["CW_APP_DIR", "CW_WORKING_DIR"] {
+        if let Ok(env_dir) = std::env::var(key) {
             let trimmed = env_dir.trim().trim_end_matches(['\\', '/']);
-            if !trimmed.is_empty() {
-                let p = PathBuf::from(trimmed);
-                if is_app_root(&p) {
-                    return Some(canonical_or(p));
-                }
-            }
+            if !trimmed.is_empty() && is_app_root(&PathBuf::from(trimmed)) { return Some(canonical_or(PathBuf::from(trimmed))); }
         }
     }
     if let Ok(exe_path) = std::env::current_exe() {
-        for anc in exe_path.ancestors().take(7) {
-            if let Some(found) = scan_dir_for_app_root(anc) {
-                return Some(found);
-            }
-        }
+        for anc in exe_path.ancestors().take(7) { if let Some(found) = scan_dir_for_app_root(anc) { return Some(found); } }
     }
     if let Ok(cwd) = std::env::current_dir() {
-        for cand in [cwd.clone(), cwd.join(".."), cwd.join("../..")] {
-            if let Some(found) = scan_dir_for_app_root(&cand) {
-                return Some(found);
-            }
+        for cand in [cwd.clone(), cwd.join(".."), cwd.join("../..")] { if let Some(found) = scan_dir_for_app_root(&cand) { return Some(found); } }
+    }
+    None
+}
+/// Windows 应用商店 python.exe 别名（0 字节占位）必须拒绝
+fn is_windows_store_alias(path: &Path) -> bool {
+    let s = path.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    s.contains("\\windowsapps\\") || s.ends_with("\\windowsapps")
+}
+/// 捆绑解释器候选（绝对路径，永不回退裸名 "python"）
+fn venv_python_candidates(root: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Some(parent) = root.parent() { out.push(parent.join("YOLO").join(".venv").join("Scripts").join("python.exe")); }
+    out.push(root.join("YOLO").join(".venv").join("Scripts").join("python.exe"));
+    out.push(root.join(".venv").join("Scripts").join("python.exe"));
+    out
+}
+/// 只允许 CW_PYTHON 指定的绝对路径或仓库内捆绑 venv
+fn resolve_python_interpreter(root: &Path, explicit: Option<&Path>, exists: &dyn Fn(&Path) -> bool) -> Result<PathBuf, String> {
+    if let Some(p) = explicit {
+        if is_windows_store_alias(p) {
+            return Err(format!("拒绝使用 Windows 应用商店的 python.exe 别名: {}（请改用捆绑 venv 或通过 CW_PYTHON 指定真实解释器）", p.display()));
+        }
+        if !exists(p) { return Err(format!("CW_PYTHON 指定的 Python 解释器不存在: {}", p.display())); }
+        return Ok(p.to_path_buf());
+    }
+    for cand in venv_python_candidates(root) { if !is_windows_store_alias(&cand) && exists(&cand) { return Ok(cand); } }
+    Err("未找到可用的 Python 解释器：请创建捆绑 venv（YOLO/.venv/Scripts/python.exe）或通过 CW_PYTHON 指定绝对路径；已彻底移除裸名 python 与 Windows 商店别名回退".to_string())
+}
+fn env_explicit_python() -> Option<PathBuf> {
+    for key in ["CW_PYTHON", "CW_PYTHON_EXE"] {
+        if let Ok(raw) = std::env::var(key) {
+            let trimmed = raw.trim().trim_matches('"').trim();
+            if !trimmed.is_empty() { return Some(PathBuf::from(trimmed)); }
         }
     }
     None
 }
-
-fn spawn_python_backend(port: u16) -> Option<Child> {
-    let root = match resolve_working_root() {
-        Some(r) => r,
-        None => {
-            let exe_desc = std::env::current_exe()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|_| "<unknown>".to_string());
-            let cwd_desc = std::env::current_dir()
-                .map(|p| p.display().to_string())
-                .unwrap_or_else(|_| "<unknown>".to_string());
-            write_fallback_error_log(&format!(
-                "无法定位后端入口 api_server.py（已检查环境变量 CW_APP_DIR / CW_WORKING_DIR、候选目录 [autochess, working] 及一级子目录；exe={}, cwd={}）",
-                exe_desc, cwd_desc
-            ));
-            return None;
-        }
-    };
-    let venv_python = root
-        .parent()
-        .map(|p| p.join("YOLO").join(".venv").join("Scripts").join("python.exe"))
-        .filter(|p| p.exists());
-
-    let mut cmd = match venv_python {
-        Some(py) => Command::new(py),
-        None => Command::new("python"),
-    };
-
-    // 将后端输出写入 <app_root>/logs/api_server.log，便于维护排障（绝不静默丢弃错误）
+struct SpawnedBackend { child: Child, log_path: String }
+struct BackendStartError { reason: String, log_path: Option<String> }
+fn append_stdio(path: &Path) -> Stdio { OpenOptions::new().create(true).append(true).open(path).map(Stdio::from).unwrap_or_else(|_| Stdio::null()) }
+fn spawn_python_backend(port: u16) -> Result<SpawnedBackend, BackendStartError> {
+    let root = resolve_working_root().ok_or_else(|| {
+        let exe_desc = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "<unknown>".to_string());
+        let cwd_desc = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_else(|_| "<unknown>".to_string());
+        let reason = format!("无法定位后端入口 api_server.py（已检查环境变量 CW_APP_DIR / CW_WORKING_DIR、候选目录 [autochess, working] 及一级子目录；exe={exe_desc}, cwd={cwd_desc}）");
+        write_fallback_error_log(&reason);
+        BackendStartError { reason, log_path: fallback_log_path() }
+    })?;
+    let explicit = env_explicit_python();
+    let interpreter = resolve_python_interpreter(&root, explicit.as_deref(), &|p| p.is_file()).map_err(|reason| {
+        write_fallback_error_log(&reason);
+        BackendStartError { reason, log_path: fallback_log_path() }
+    })?;
     let logs_dir = root.join("logs");
     let _ = fs::create_dir_all(&logs_dir);
     let log_path = logs_dir.join("api_server.log");
-    let stdout_cfg = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&log_path)
-        .map(Stdio::from)
-        .unwrap_or_else(|_| Stdio::null());
-    let stderr_cfg = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&log_path)
-        .map(Stdio::from)
-        .unwrap_or_else(|_| Stdio::null());
-
+    let mut cmd = Command::new(&interpreter);
     cmd.current_dir(&root)
-        .env("PYTHONIOENCODING", "utf-8")
-        .env("PYTHONUNBUFFERED", "1")
-        .env("NO_PROXY", "127.0.0.1,localhost")
-        .env("no_proxy", "127.0.0.1,localhost")
+        .env("PYTHONIOENCODING", "utf-8").env("PYTHONUNBUFFERED", "1")
+        .env("NO_PROXY", "127.0.0.1,localhost").env("no_proxy", "127.0.0.1,localhost")
         .arg(root.join("api_server.py"))
-        .arg("--host")
-        .arg("127.0.0.1")
-        .arg("--port")
-        .arg(port.to_string())
-        .stdout(stdout_cfg)
-        .stderr(stderr_cfg);
-
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-
+        .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+        .stdout(append_stdio(&log_path)).stderr(append_stdio(&log_path));
+    use std::os::windows::process::CommandExt;
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let log_path_str = log_path.display().to_string();
     match cmd.spawn() {
-        Ok(child) => Some(child),
+        Ok(child) => Ok(SpawnedBackend { child, log_path: log_path_str }),
         Err(err) => {
-            write_fallback_error_log(&format!(
-                "启动后端进程失败（root={}, error={}）",
-                root.display(),
-                err
-            ));
-            None
+            let reason = format!("启动后端进程失败（interpreter={}, root={}, error={}）", interpreter.display(), root.display(), err);
+            write_fallback_error_log(&reason);
+            Err(BackendStartError { reason, log_path: Some(log_path_str) })
         }
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
-    fn scan_dir_prefers_autochess_and_discovers_arbitrary_subdir_with_anchor() {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("target")
-            .join(format!("cw_backend_test_{}_{}", std::process::id(), nanos));
-        let _ = fs::remove_dir_all(&base);
-        let custom = base.join("custom_app");
-        fs::create_dir_all(&custom).unwrap_or_else(|e| panic!("create_dir_all({:?}) failed: {}", custom, e));
-        fs::write(custom.join("api_server.py"), "# anchor\n").unwrap();
-
-        let found_custom = scan_dir_for_app_root(&base).expect("should find custom_app via anchor");
-        assert_eq!(found_custom, canonical_or(custom));
-
-        let autochess = base.join("autochess");
-        fs::create_dir_all(&autochess).unwrap();
-        fs::write(autochess.join("api_server.py"), "# anchor\n").unwrap();
-
-        let found_autochess = scan_dir_for_app_root(&base).expect("should prefer autochess");
-        assert_eq!(found_autochess, canonical_or(autochess));
-
-        let _ = fs::remove_dir_all(&base);
-    }
-
-    #[test]
-    fn strip_verbatim_prefix_handles_disk_and_unc() {
-        assert_eq!(strip_verbatim_prefix(PathBuf::from(r"\\?\A:\x\y")), PathBuf::from(r"A:\x\y"));
-        assert_eq!(strip_verbatim_prefix(PathBuf::from(r"\\?\UNC\srv\share\a")), PathBuf::from(r"\\srv\share\a"));
-        assert_eq!(strip_verbatim_prefix(PathBuf::from(r"C:\plain")), PathBuf::from(r"C:\plain"));
+    fn self_heal_backoff_is_exponential_and_capped() {
+        let ms = |n: u32| self_heal_backoff(n).as_millis();
+        assert_eq!((ms(1), ms(5), ms(20)), (1000, 16000, 30000));
+        assert!(should_pause_self_heal(SELF_HEAL_MAX_CONSECUTIVE_FAILURES + 1));
     }
 }

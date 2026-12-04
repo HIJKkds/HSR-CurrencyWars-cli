@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "total_matches": 1,
+  "overall": {
+    "clears": 1,
+    "clear_rate": 1.0,
+    "sss_rate": 0.0,
+    "avg_final_hp": 0.0
+  },
+  "by_carry": {
+    "阿格莱雅": {
+      "n": 1,
+      "clears": 1,
+      "clear_rate": 1.0,
+      "wilson_lb": 0.379,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0
+    }
+  },
+  "by_affix": {},
+  "by_boss": {},
+  "by_carry_x_affix": {},
+  "by_main_bond": {},
+  "top_failure_causes": {},
+  "recent_lessons": []
+}

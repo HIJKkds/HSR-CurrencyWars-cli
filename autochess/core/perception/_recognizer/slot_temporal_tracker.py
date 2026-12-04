@@ -48,23 +48,21 @@ def is_empty_identity(name: Any) -> bool:
     return False
 
 
-def normalize_bucket_key(
-    class_name: str,
-    cx: float,
-    cy: float,
-    frame_w: float,
-    frame_h: float,
-    bucket: float = DEFAULT_BUCKET,
-) -> Tuple[str, int, int]:
+def normalize_bucket_key(class_name: str, cx: float, cy: float, frame_w: float, frame_h: float,
+                         bucket: float = DEFAULT_BUCKET) -> Tuple[str, int, int]:
     """把像素坐标归一化为 (类别, 列桶, 行桶)；分辨率无关。"""
     w = float(frame_w) if frame_w else 0.0
     h = float(frame_h) if frame_h else 0.0
     if w <= 0.0 or h <= 0.0:
         return (str(class_name or ""), -1, -1)
     step = max(0.01, float(bucket))
-    col = int(round((float(cx) / w) / step))
-    row = int(round((float(cy) / h) / step))
-    return (str(class_name or ""), col, row)
+    return (str(class_name or ""), int(round((float(cx) / w) / step)), int(round((float(cy) / h) / step)))
+
+
+def _decision(name: str, raw_name: str, locked: bool, switched: bool, stabilized: bool, reason: str) -> Dict[str, Any]:
+    """构造统一形状的迟滞决策对象。"""
+    return {"name": name, "raw_name": raw_name, "locked": locked, "switched": switched,
+            "temporal_stabilized": stabilized, "reason": reason}
 
 
 class SlotTemporalTracker:
@@ -139,11 +137,7 @@ class SlotTemporalTracker:
                 logger.debug("SlotTemporalTracker 空闲超时清理全部槽位锁定")
             self._idle_since = None
             return
-        stale = [
-            key
-            for key, st in self._slots.items()
-            if (now - float(st.get("last_ts", now))) >= self.stale_seconds
-        ]
+        stale = [key for key, st in self._slots.items() if (now - float(st.get("last_ts", now))) >= self.stale_seconds]
         for key in stale:
             self._slots.pop(key, None)
             self.stats["expired"] += 1
@@ -162,16 +156,7 @@ class SlotTemporalTracker:
         empty: bool = False,
         ts: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """记录一次槽位观测，返回迟滞决策。
-
-        返回字段：
-        - name: 最终采用的槽位身份（可能仍是旧锁定 A）；
-        - raw_name: 本帧原始观测；
-        - locked: 是否已有生效锁定；
-        - switched: 本帧是否发生了身份切换；
-        - temporal_stabilized: 本帧是否被迟滞逻辑否决（保留旧身份）；
-        - reason: 决策原因。
-        """
+        """记录一次槽位观测，返回迟滞决策（name / raw_name / locked / switched / temporal_stabilized / reason）。"""
         now = float(ts) if ts is not None else time.time()
         name = "" if empty else str(observed_name or "").strip()
         considered_empty = bool(empty) or is_empty_identity(name)
@@ -180,38 +165,16 @@ class SlotTemporalTracker:
             st = self._slots.get(key)
             if st is None:
                 if considered_empty:
-                    return {
-                        "name": "",
-                        "raw_name": name,
-                        "locked": False,
-                        "switched": False,
-                        "temporal_stabilized": False,
-                        "reason": "empty_unlocked",
-                    }
+                    return _decision("", name, False, False, False, "empty_unlocked")
                 if len(self._slots) >= self.max_slots:
                     oldest = min(self._slots.items(), key=lambda kv: kv[1].get("last_ts", 0.0))
                     self._slots.pop(oldest[0], None)
                 self._slots[key] = {
-                    "name": name,
-                    "votes": {name: 1},
-                    "pending": None,
-                    "pending_count": 0,
-                    "absent": 0,
-                    "last_ts": now,
-                    "locked_at": now,
-                    "sim": float(similarity),
-                    "margin": float(margin),
-                    "switches": 0,
+                    "name": name, "votes": {name: 1}, "pending": None, "pending_count": 0, "absent": 0,
+                    "last_ts": now, "locked_at": now, "sim": float(similarity), "margin": float(margin), "switches": 0,
                 }
                 self._idle_since = None
-                return {
-                    "name": name,
-                    "raw_name": name,
-                    "locked": False,
-                    "switched": False,
-                    "temporal_stabilized": False,
-                    "reason": "first_lock",
-                }
+                return _decision(name, name, False, False, False, "first_lock")
 
             st["last_ts"] = now
             self._idle_since = None
@@ -228,22 +191,8 @@ class SlotTemporalTracker:
                 if st["absent"] >= self.empty_clear_frames:
                     votes.clear()
                     self._slots.pop(key, None)
-                    return {
-                        "name": "",
-                        "raw_name": "",
-                        "locked": False,
-                        "switched": False,
-                        "temporal_stabilized": False,
-                        "reason": "empty_clear",
-                    }
-                return {
-                    "name": locked_name,
-                    "raw_name": "",
-                    "locked": bool(locked_name),
-                    "switched": False,
-                    "temporal_stabilized": bool(locked_name),
-                    "reason": "empty_pending",
-                }
+                    return _decision("", "", False, False, False, "empty_clear")
+                return _decision(locked_name, "", bool(locked_name), False, bool(locked_name), "empty_pending")
 
             st["absent"] = 0
             votes[name] = int(votes.get(name, 0)) + 1
@@ -256,28 +205,14 @@ class SlotTemporalTracker:
                 st["pending_count"] = 0
                 st["sim"] = float(similarity)
                 st["margin"] = float(margin)
-                return {
-                    "name": name,
-                    "raw_name": name,
-                    "locked": False,
-                    "switched": False,
-                    "temporal_stabilized": False,
-                    "reason": "relock",
-                }
+                return _decision(name, name, False, False, False, "relock")
 
             if name == locked_name:
                 st["pending"] = None
                 st["pending_count"] = 0
                 st["sim"] = float(similarity)
                 st["margin"] = float(margin)
-                return {
-                    "name": locked_name,
-                    "raw_name": name,
-                    "locked": True,
-                    "switched": False,
-                    "temporal_stabilized": False,
-                    "reason": "hold_same",
-                }
+                return _decision(locked_name, name, True, False, False, "hold_same")
 
             use_cos_gap_lock = cos_gap is not None or str(backend or "").strip().lower() == "arcface_onnx"
             if use_cos_gap_lock:
@@ -299,32 +234,13 @@ class SlotTemporalTracker:
                 st["sim"] = float(similarity)
                 st["margin"] = float(margin)
                 self.stats["switch"] += 1
-                return {
-                    "name": name,
-                    "raw_name": name,
-                    "locked": True,
-                    "switched": True,
-                    "temporal_stabilized": False,
-                    "reason": "switch_strong" if strong else "switch_confirmed",
-                }
+                return _decision(name, name, True, True, False, "switch_strong" if strong else "switch_confirmed")
 
             self.stats["stabilized"] += 1
-            return {
-                "name": locked_name,
-                "raw_name": name,
-                "locked": True,
-                "switched": False,
-                "temporal_stabilized": True,
-                "reason": "hold_locked",
-            }
+            return _decision(locked_name, name, True, False, True, "hold_locked")
 
     # -- 帧结束 -----------------------------------------------------------
-    def end_frame(
-        self,
-        observed_keys: Optional[Iterable[Tuple[str, int, int]]] = None,
-        *,
-        ts: Optional[float] = None,
-    ) -> None:
+    def end_frame(self, observed_keys: Optional[Iterable[Tuple[str, int, int]]] = None, *, ts: Optional[float] = None) -> None:
         """帧结束时调用：未被观测到的槽位累计缺席，用于「槽位变空 / 离开备战界面」自动清理。"""
         now = float(ts) if ts is not None else time.time()
         seen: Set[Tuple[str, int, int]] = set(observed_keys or ())
@@ -353,19 +269,9 @@ class SlotTemporalTracker:
 
     def snapshot(self) -> List[Dict[str, Any]]:
         with self._lock:
-            out: List[Dict[str, Any]] = []
-            for key, st in self._slots.items():
-                out.append(
-                    {
-                        "key": key,
-                        "name": st.get("name"),
-                        "pending": st.get("pending"),
-                        "pending_count": st.get("pending_count"),
-                        "switches": st.get("switches"),
-                        "last_ts": st.get("last_ts"),
-                    }
-                )
-            return out
+            return [{"key": key, "name": st.get("name"), "pending": st.get("pending"),
+                     "pending_count": st.get("pending_count"), "switches": st.get("switches"),
+                     "last_ts": st.get("last_ts")} for key, st in self._slots.items()]
 
     @property
     def generation(self) -> int:

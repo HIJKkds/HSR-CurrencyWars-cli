@@ -1,10 +1,6 @@
 # -*- coding: utf-8 -*-
-"""
-core/infra/game_window.py - 《崩坏：星穹铁道》Win32 窗口探测与客户区几何查询公共原语
+"""core/infra/game_window.py - 《崩坏：星穹铁道》Win32 窗口探测与客户区几何查询公共原语"""
 
-收口全仓重复的窗口枚举、标题/类名常量与客户区矩形查询逻辑：
-- capture.py / high_performance_capture.py / api/game_detector.py / agent_bridge/overlay.py
-"""
 from __future__ import annotations
 
 import ctypes
@@ -13,11 +9,11 @@ import os
 import sys
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from core.infra._native_hook import native_window_geometry
+
 TARGET_PROCESS = "StarRail.exe"
 TARGET_TITLES: Tuple[str, ...] = ("崩坏：星穹铁道", "崩坏: 星穹铁道", "Honkai: Star Rail")
 TARGET_CLASS = "UnityWndClass"
-
-# 《云·星穹铁道》PC 桌面客户端 / PWA / 浏览器独立窗口兼容配置
 CLOUD_TARGET_TITLES: Tuple[str, ...] = (
     "云·星穹铁道",
     "云·崩坏：星穹铁道",
@@ -72,7 +68,7 @@ def _is_cloud_class_acceptable(cls_name: str, w: int, h: int) -> bool:
         return False
     if any(cls_name.startswith(pref) for pref in CLOUD_ALLOWED_CLASS_PREFIXES):
         return True
-    # 兜底：若未来云客户端更换桌面框架类名，允许足够大的顶层非终端/非编辑器窗口匹配
+    # 兜底：云客户端换壳时允许足够大的顶层非终端/非编辑器窗口匹配
     return w >= 640 and h >= 360
 
 
@@ -100,11 +96,7 @@ def _read_class_name(user32: Any, hwnd: int) -> str:
     return buf.value
 
 
-def _title_matches(
-    title: str,
-    target_title: Optional[str],
-    target_titles: Sequence[str],
-) -> bool:
+def _title_matches(title: str, target_title: Optional[str], target_titles: Sequence[str]) -> bool:
     if target_title:
         return target_title in title
     return any(t in title for t in target_titles)
@@ -121,29 +113,18 @@ def find_game_window(
     min_height: int = 0,
     allow_cloud: bool = True,
 ) -> Tuple[Optional[int], Optional[str]]:
-    """枚举顶层窗口，按优先级定位《崩坏：星穹铁道》原生客户端或《云·星穹铁道》PC 桌面客户端。
-
-    优先级：
-    0. 环境变量 `SR_GAME_WINDOW_TITLE`（及可选 `SR_GAME_WINDOW_CLASS`）显式覆盖；
-    1. 原生 PC 客户端（`TARGET_TITLES` + `UnityWndClass`）；
-    2. 云·星穹铁道 PC 客户端 / 独立窗口（`CLOUD_TARGET_TITLES`，优先取面积最大的游戏主窗体）。
-    """
+    """枚举顶层窗口定位游戏主窗口：环境变量覆盖 > 原生客户端 > 《云·星穹铁道》。"""
     user32 = _get_user32()
     if user32 is None:
         return None, None
-
     env_title = str(os.environ.get("SR_GAME_WINDOW_TITLE") or "").strip()
     env_class = str(os.environ.get("SR_GAME_WINDOW_CLASS") or "").strip()
     use_default_cloud_fallback = (
-        allow_cloud
-        and not target_title
-        and not env_title
-        and target_class == TARGET_CLASS
+        allow_cloud and not target_title and not env_title and target_class == TARGET_CLASS
     )
-
     native_match: Optional[Tuple[int, str]] = None
-    env_match: Optional[Tuple[int, str, int]] = None  # (hwnd, title, area)
-    cloud_candidates: List[Tuple[int, int, str]] = []  # (area, hwnd, title)
+    env_match: Optional[Tuple[int, str, int]] = None
+    cloud_candidates: List[Tuple[int, int, str]] = []
     WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def _get_client_wh(hwnd: int) -> Tuple[int, int]:
@@ -161,8 +142,6 @@ def find_game_window(
         title = _read_window_text(user32, hwnd)
         if not title:
             return True
-
-        # 0. 环境变量显式覆盖
         if env_title and not target_title:
             if env_title in title:
                 cls_name = _read_class_name(user32, hwnd)
@@ -177,13 +156,10 @@ def find_game_window(
                 if env_match is None or area > env_match[2]:
                     env_match = (int(hwnd), title, area)
             return True
-
-        # 1. 原生客户端精确匹配（或调用方显式指定 target_title / target_class）
         if _title_matches(title, target_title, target_titles):
             cls_ok = True
             if target_class:
-                cls_name = _read_class_name(user32, hwnd)
-                cls_ok = (cls_name == target_class)
+                cls_ok = _read_class_name(user32, hwnd) == target_class
             if cls_ok:
                 if min_width > 0 or min_height > 0:
                     w, h = _get_client_wh(hwnd)
@@ -191,8 +167,6 @@ def find_game_window(
                         return True
                 native_match = (int(hwnd), title)
                 return False
-
-        # 2. 《云·星穹铁道》PC 桌面客户端 / 独立窗口匹配
         if use_default_cloud_fallback and is_cloud_game_title(title):
             cls_name = _read_class_name(user32, hwnd)
             w, h = _get_client_wh(hwnd)
@@ -200,9 +174,7 @@ def find_game_window(
                 return True
             if (min_width > 0 and w < min_width) or (min_height > 0 and h < min_height):
                 return True
-            # 排除极小托盘/气泡壳窗口（未最小化时宽高应正常）
-            is_min = bool(user32.IsIconic(hwnd))
-            if not is_min and (w < 300 or h < 200):
+            if not bool(user32.IsIconic(hwnd)) and (w < 300 or h < 200):
                 return True
             cloud_candidates.append((w * h, int(hwnd), title))
         return True
@@ -211,7 +183,6 @@ def find_game_window(
         user32.EnumWindows(WNDENUMPROC(_enum_cb), 0)
     except Exception:
         return None, None
-
     if env_match is not None:
         return env_match[0], env_match[1]
     if native_match is not None:
@@ -231,38 +202,34 @@ def client_rect(hwnd: int) -> Optional[Tuple[int, int, int, int]]:
     try:
         if not user32.IsWindow(hwnd):
             return None
-        rc = wintypes.RECT()
+        rc, pt = wintypes.RECT(), wintypes.POINT(0, 0)
         if not user32.GetClientRect(hwnd, ctypes.byref(rc)):
             return None
-        pt = wintypes.POINT(0, 0)
         user32.ClientToScreen(hwnd, ctypes.byref(pt))
-        w = max(0, int(rc.right - rc.left))
-        h = max(0, int(rc.bottom - rc.top))
-        return int(pt.x), int(pt.y), w, h
+        return int(pt.x), int(pt.y), max(0, int(rc.right - rc.left)), max(0, int(rc.bottom - rc.top))
     except Exception:
         return None
 
 
 def get_window_geometry(hwnd: int) -> Optional[Dict[str, Any]]:
-    """查询指定窗口的基础 Win32 几何字典 (兼容 GeometryCache 格式)。"""
+    """查询指定窗口的基础 Win32 几何字典 (兼容 GeometryCache 格式)；原生数据面可用时优先委托。"""
+    native = native_window_geometry(hwnd)
+    if native is not None:
+        return native
     user32 = _get_user32()
     if user32 is None or not hwnd:
         return None
     try:
         if not user32.IsWindow(hwnd):
             return None
-        rc_win = wintypes.RECT()
-        rc_cli = wintypes.RECT()
-        pt_org = wintypes.POINT(0, 0)
+        rc_win, rc_cli, pt_org = wintypes.RECT(), wintypes.RECT(), wintypes.POINT(0, 0)
         user32.GetWindowRect(hwnd, ctypes.byref(rc_win))
         user32.GetClientRect(hwnd, ctypes.byref(rc_cli))
         user32.ClientToScreen(hwnd, ctypes.byref(pt_org))
-        w = max(1, int(rc_cli.right - rc_cli.left))
-        h = max(1, int(rc_cli.bottom - rc_cli.top))
         return {
             "hwnd": int(hwnd),
             "client_origin": (int(pt_org.x), int(pt_org.y)),
-            "client_size": (w, h),
+            "client_size": (max(1, int(rc_cli.right - rc_cli.left)), max(1, int(rc_cli.bottom - rc_cli.top))),
             "window_rect": (int(rc_win.left), int(rc_win.top), int(rc_win.right), int(rc_win.bottom)),
         }
     except Exception:
@@ -270,118 +237,70 @@ def get_window_geometry(hwnd: int) -> Optional[Dict[str, Any]]:
 
 
 def find_game_client_rect(
-    *,
-    target_title: Optional[str] = None,
-    target_titles: Sequence[str] = TARGET_TITLES,
-    target_class: Optional[str] = TARGET_CLASS,
-    min_width: int = 300,
-    min_height: int = 200,
+    *, target_title: Optional[str] = None, target_titles: Sequence[str] = TARGET_TITLES,
+    target_class: Optional[str] = TARGET_CLASS, min_width: int = 300, min_height: int = 200,
 ) -> Optional[Tuple[int, int, int, int]]:
     """定位非最小化游戏主窗口并返回其客户区屏幕矩形 (left, top, width, height)。"""
     hwnd, _ = find_game_window(
-        target_title=target_title,
-        target_titles=target_titles,
-        target_class=target_class,
-        require_visible=True,
-        require_non_minimized=True,
-        min_width=min_width,
-        min_height=min_height,
+        target_title=target_title, target_titles=target_titles, target_class=target_class,
+        require_visible=True, require_non_minimized=True, min_width=min_width, min_height=min_height,
     )
-    if not hwnd:
-        return None
-    rect = client_rect(hwnd)
+    rect = client_rect(hwnd) if hwnd else None
     if rect is None:
         return None
     _, _, w, h = rect
-    if w < min_width or h < min_height:
-        return None
-    return rect
+    return None if (w < min_width or h < min_height) else rect
 
 
 def probe_game_window(
-    *,
-    target_title: Optional[str] = None,
-    target_titles: Sequence[str] = TARGET_TITLES,
+    *, target_title: Optional[str] = None, target_titles: Sequence[str] = TARGET_TITLES,
     target_class: Optional[str] = TARGET_CLASS,
 ) -> Dict[str, Any]:
     """探测游戏窗口完整状态（供 GameProcessDetector 使用）。"""
     found: Dict[str, Any] = {
-        "hwnd": None,
-        "title": None,
-        "pid": None,
-        "minimized": False,
-        "is_foreground": False,
-        "w": 0,
-        "h": 0,
-        "client_x": 0,
-        "client_y": 0,
-        "win_x": 0,
-        "win_y": 0,
-        "win_w": 0,
-        "win_h": 0,
+        "hwnd": None, "title": None, "pid": None, "minimized": False, "is_foreground": False,
+        "w": 0, "h": 0, "client_x": 0, "client_y": 0, "win_x": 0, "win_y": 0, "win_w": 0, "win_h": 0,
     }
     user32 = _get_user32()
     if user32 is None:
         return found
-
     hwnd, title = find_game_window(
-        target_title=target_title,
-        target_titles=target_titles,
-        target_class=target_class,
-        require_visible=True,
-        require_non_minimized=False,
+        target_title=target_title, target_titles=target_titles, target_class=target_class,
+        require_visible=True, require_non_minimized=False,
     )
     if not hwnd:
         return found
-
     try:
         pid = wintypes.DWORD(0)
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         minimized = bool(user32.IsIconic(hwnd))
-        rect = wintypes.RECT()
-        user32.GetClientRect(hwnd, ctypes.byref(rect))
-        w = max(0, int(rect.right - rect.left))
-        h = max(0, int(rect.bottom - rect.top))
-
-        pt_cli = wintypes.POINT(0, 0)
+        rc, pt_cli, rc_win = wintypes.RECT(), wintypes.POINT(0, 0), wintypes.RECT()
+        user32.GetClientRect(hwnd, ctypes.byref(rc))
         user32.ClientToScreen(hwnd, ctypes.byref(pt_cli))
-
-        rc_win = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(rc_win))
-
         fg_hwnd = user32.GetForegroundWindow()
-        is_fg = bool(fg_hwnd and int(fg_hwnd) == int(hwnd) and not minimized)
-
-        found["hwnd"] = int(hwnd)
-        found["title"] = title
-        found["pid"] = int(pid.value) if pid.value else None
-        found["minimized"] = minimized
-        found["is_foreground"] = is_fg
-        found["w"] = w
-        found["h"] = h
-        found["client_x"] = int(pt_cli.x)
-        found["client_y"] = int(pt_cli.y)
-        found["win_x"] = int(rc_win.left)
-        found["win_y"] = int(rc_win.top)
-        found["win_w"] = max(0, int(rc_win.right - rc_win.left))
-        found["win_h"] = max(0, int(rc_win.bottom - rc_win.top))
+        found.update({
+            "hwnd": int(hwnd),
+            "title": title,
+            "pid": int(pid.value) if pid.value else None,
+            "minimized": minimized,
+            "is_foreground": bool(fg_hwnd and int(fg_hwnd) == int(hwnd) and not minimized),
+            "w": max(0, int(rc.right - rc.left)),
+            "h": max(0, int(rc.bottom - rc.top)),
+            "client_x": int(pt_cli.x),
+            "client_y": int(pt_cli.y),
+            "win_x": int(rc_win.left),
+            "win_y": int(rc_win.top),
+            "win_w": max(0, int(rc_win.right - rc_win.left)),
+            "win_h": max(0, int(rc_win.bottom - rc_win.top)),
+        })
     except Exception:
         pass
     return found
 
 
 __all__ = [
-    "TARGET_PROCESS",
-    "TARGET_PROCESSES",
-    "CLOUD_TARGET_PROCESSES",
-    "TARGET_TITLES",
-    "CLOUD_TARGET_TITLES",
-    "TARGET_CLASS",
-    "CLOUD_ALLOWED_CLASS_PREFIXES",
-    "is_cloud_game_title",
-    "find_game_window",
-    "client_rect",
-    "get_window_geometry",
-    "find_game_client_rect",
-    "probe_game_window",
+    "TARGET_PROCESS", "TARGET_PROCESSES", "CLOUD_TARGET_PROCESSES", "TARGET_TITLES", "CLOUD_TARGET_TITLES",
+    "TARGET_CLASS", "CLOUD_ALLOWED_CLASS_PREFIXES", "is_cloud_game_title", "find_game_window",
+    "client_rect", "get_window_geometry", "find_game_client_rect", "probe_game_window",
 ]

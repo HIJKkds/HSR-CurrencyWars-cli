@@ -25,32 +25,16 @@ from core.infra.ort_providers import create_ort_session
 logger = logging.getLogger("LiveGameRecognizer")
 
 DEFAULT_CLASS_CONF_THRESHOLDS: Dict[str, float] = {
-    "btn_battle": 0.45,
-    "slot_front": 0.40,
-    "slot_item": 0.20,
-    "num_gold": 0.30,
-    "num_pop": 0.30,
-    "num_hp": 0.30,
-    "num_stage": 0.30,
+    "btn_battle": 0.45, "slot_front": 0.40, "slot_item": 0.20,
+    "num_gold": 0.30, "num_pop": 0.30, "num_hp": 0.30, "num_stage": 0.30,
 }
 
 DEFAULT_CLASS_IOU_THRESHOLDS: Dict[str, float] = {
-    "slot_item": 0.55,
-    "slot_front": 0.60,
-    "slot_bench": 0.60,
-    "slot_shop": 0.60,
+    "slot_item": 0.55, "slot_front": 0.60, "slot_bench": 0.60, "slot_shop": 0.60,
 }
 
 
-def is_degenerate_yolo_box(
-    cname: str,
-    x1: int,
-    y1: int,
-    x2: int,
-    y2: int,
-    frame_w: int = 0,
-    frame_h: int = 0,
-) -> bool:
+def is_degenerate_yolo_box(cname: str, x1: int, y1: int, x2: int, y2: int, frame_w: int = 0, frame_h: int = 0) -> bool:
     """过滤明显违反几何先验的畸形误检框（例如屏幕边缘 18×133 细条被误检为近正方形 slot_item）。"""
     bw = x2 - x1
     bh = y2 - y1
@@ -94,9 +78,7 @@ class DirectOnnxYoloRunner:
                 self.class_iou_thresholds[str(k)] = float(v)
 
         self.session, self.active_provider = create_ort_session(
-            str(self.onnx_path),
-            device=device,
-            cpu_threads=cpu_threads,
+            str(self.onnx_path), device=device, cpu_threads=cpu_threads,
         )
         # CPU 后端下将动态矩形输入分辨率上限锚定至 960（兼顾小件/首领/伙伴召回率与推理耗时）
         self._cpu_imgsz_cap: Optional[int] = 960 if self.active_provider == "CPUExecutionProvider" else None
@@ -115,10 +97,7 @@ class DirectOnnxYoloRunner:
         )
         logger.info(
             "DirectOnnxYoloRunner 已就绪: model=%s | provider=%s | imgsz=%s | fixed_hw=%s",
-            self.onnx_path.name,
-            self.active_provider,
-            self.imgsz,
-            self._fixed_hw,
+            self.onnx_path.name, self.active_provider, self.imgsz, self._fixed_hw,
         )
 
     def _preprocess(self, frame: np.ndarray, imgsz: int) -> Tuple[np.ndarray, float, int, int]:
@@ -141,9 +120,7 @@ class DirectOnnxYoloRunner:
 
         resized = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_LINEAR)
         if pad_w > 0 or pad_h > 0:
-            canvas = cv2.copyMakeBorder(
-                resized, top, bot, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114)
-            )
+            canvas = cv2.copyMakeBorder(resized, top, bot, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
         else:
             canvas = resized
 
@@ -156,13 +133,9 @@ class DirectOnnxYoloRunner:
         return blob[None, ...], r, left, top
 
     def _resolve_effective_thresholds(
-        self,
-        *,
-        conf_thresh: float,
-        btn_battle_conf: Optional[float],
-        iou_thresh: float,
-        class_conf_thresholds: Optional[Mapping[str, float]],
-        class_iou_thresholds: Optional[Mapping[str, float]],
+        self, *, conf_thresh: float = 0.25, btn_battle_conf: Optional[float] = None, iou_thresh: float = 0.45,
+        class_conf_thresholds: Optional[Mapping[str, float]] = None,
+        class_iou_thresholds: Optional[Mapping[str, float]] = None,
     ) -> Tuple[Dict[str, float], Dict[str, float]]:
         eff_conf = dict(self.class_conf_thresholds)
         if class_conf_thresholds is not None:
@@ -170,7 +143,6 @@ class DirectOnnxYoloRunner:
                 eff_conf[str(k)] = float(v)
         if btn_battle_conf is not None:
             eff_conf["btn_battle"] = float(btn_battle_conf)
-
         eff_iou = dict(self.class_iou_thresholds)
         if class_iou_thresholds is not None:
             for k, v in class_iou_thresholds.items():
@@ -207,20 +179,13 @@ class DirectOnnxYoloRunner:
         arr = raw_out[0]
         if arr.ndim != 2:
             return []
-        if arr.shape[0] < arr.shape[1] and arr.shape[0] <= 128:
-            pred = arr.T  # (N, 4+nc)
-        else:
-            pred = arr
-
+        pred = arr.T if (arr.shape[0] < arr.shape[1] and arr.shape[0] <= 128) else arr
         if pred.shape[1] <= 4:
             return []
 
         eff_conf_map, eff_iou_map = self._resolve_effective_thresholds(
-            conf_thresh=float(conf_thresh),
-            btn_battle_conf=btn_battle_conf,
-            iou_thresh=float(iou_thresh),
-            class_conf_thresholds=class_conf_thresholds,
-            class_iou_thresholds=class_iou_thresholds,
+            conf_thresh=float(conf_thresh), btn_battle_conf=btn_battle_conf, iou_thresh=float(iou_thresh),
+            class_conf_thresholds=class_conf_thresholds, class_iou_thresholds=class_iou_thresholds,
         )
 
         cls_scores = pred[:, 4:]
@@ -233,13 +198,11 @@ class DirectOnnxYoloRunner:
         if not np.any(coarse_keep):
             return []
 
-        cand_indices = np.flatnonzero(coarse_keep)
         kept_indices: List[int] = []
-        for i in cand_indices:
+        for i in np.flatnonzero(coarse_keep):
             cid = int(cids[i])
             cname = self.class_names.get(cid, f"class_{cid}")
-            min_c = eff_conf_map.get(cname, float(conf_thresh))
-            if float(scores[i]) >= min_c:
+            if float(scores[i]) >= eff_conf_map.get(cname, float(conf_thresh)):
                 kept_indices.append(int(i))
         if not kept_indices:
             return []
@@ -260,32 +223,21 @@ class DirectOnnxYoloRunner:
         iou_buckets: Dict[float, List[int]] = collections.defaultdict(list)
         for local_i, cid_val in enumerate(kc):
             cname = self.class_names.get(int(cid_val), f"class_{int(cid_val)}")
-            cls_iou = float(eff_iou_map.get(cname, float(iou_thresh)))
-            iou_buckets[cls_iou].append(local_i)
+            iou_buckets[float(eff_iou_map.get(cname, float(iou_thresh)))].append(local_i)
 
         idxs_list: List[int] = []
         if len(iou_buckets) == 1:
             only_iou = next(iter(iou_buckets))
-            raw_idxs = cv2.dnn.NMSBoxesBatched(
-                nms_boxes,
-                ks.tolist(),
-                kc.tolist(),
-                0.0,
-                only_iou,
-            )
+            raw_idxs = cv2.dnn.NMSBoxesBatched(nms_boxes, ks.tolist(), kc.tolist(), 0.0, only_iou)
             if raw_idxs is not None and len(raw_idxs) > 0:
                 idxs_list.extend(int(x) for x in np.asarray(raw_idxs).ravel())
         else:
             for bucket_iou, local_positions in iou_buckets.items():
-                sub_boxes = [nms_boxes[p] for p in local_positions]
-                sub_scores = [float(ks[p]) for p in local_positions]
-                sub_cids = [int(kc[p]) for p in local_positions]
                 raw_idxs = cv2.dnn.NMSBoxesBatched(
-                    sub_boxes,
-                    sub_scores,
-                    sub_cids,
-                    0.0,
-                    bucket_iou,
+                    [nms_boxes[p] for p in local_positions],
+                    [float(ks[p]) for p in local_positions],
+                    [int(kc[p]) for p in local_positions],
+                    0.0, bucket_iou,
                 )
                 if raw_idxs is not None and len(raw_idxs) > 0:
                     for sub_i in np.asarray(raw_idxs).ravel():

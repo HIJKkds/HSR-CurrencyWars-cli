@@ -1,0 +1,1744 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "contract_id": "cw-bridge",
+  "contract_version": "1.1.0",
+  "description": "Honkai: Star Rail Currency Wars cross-language bridge contract. Single source of truth shared by the Python daemon (127.0.0.1:18766), the DSH/Node plugin, the Tauri desktop shell and the FastAPI local API (127.0.0.1:18765).",
+  "transport": {
+    "daemon": {
+      "host": "127.0.0.1",
+      "default_port": 18766,
+      "protocol": "http+json",
+      "state_file": "logs/cw_bridge_daemon.json",
+      "lease_file": "logs/cw_bridge_daemon.lock"
+    },
+    "local_api": {
+      "host": "127.0.0.1",
+      "default_port": 18765,
+      "protocol": "http+json",
+      "websocket": "/ws/events",
+      "env_token": "CW_API_TOKEN"
+    },
+    "security": {
+      "host_allowlist": [
+        "127.0.0.1[:port]",
+        "localhost[:port]",
+        "[::1][:port]",
+        "testserver"
+      ],
+      "origin_allowlist": [
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "https://tauri.localhost",
+        "http://127.0.0.1[:port]",
+        "http://localhost[:port]",
+        "https://127.0.0.1[:port]",
+        "https://localhost[:port]"
+      ],
+      "auth": {
+        "scheme": "bearer",
+        "headers": [
+          "Authorization: Bearer <token>",
+          "X-CW-Token: <token>"
+        ],
+        "query_param": "token",
+        "compare": "hmac.compare_digest",
+        "token_bytes": 32
+      },
+      "limits": {
+        "daemon_request_body_bytes": 2097152,
+        "api_upload_bytes": 5242880
+      }
+    }
+  },
+  "unified_backend": {
+    "enabled": true,
+    "owner": "CurrencyWarDesktop",
+    "description": "货币战争桌面端（CurrencyWarDesktop）唯一托管的单一受控后端：FastAPI 服务同时承载 REST Agent 接口、桌面 UI 与 Tauri 右上角悬浮窗，取代旧的独立 18766 守护进程与 PyQt6 悬浮窗。",
+    "port": 18765,
+    "prefix": "/api/v1/agent",
+    "health_path": "/api/v1/system/health",
+    "state_file": "logs/cw_api_server.json",
+    "state_file_fields": {
+      "host": "string",
+      "port": "integer",
+      "pid": "integer",
+      "started_at": "number",
+      "unified_backend": "boolean",
+      "impl": "fastapi",
+      "token": "string|null"
+    },
+    "env_token": "CW_API_TOKEN",
+    "token_source_order": [
+      "logs/cw_api_server.json (port-matched)",
+      "CW_API_TOKEN",
+      "CW_DAEMON_TOKEN (legacy)"
+    ],
+    "overlay_mode": "tauri_hud_top_right",
+    "overlay": {
+      "implementation": "Tauri HUD window (win_tracker.rs)",
+      "position": "game window top-right corner (physical pixels)",
+      "click_through": true,
+      "hide_on_focus_loss": false,
+      "capture_excluded": "WDA_EXCLUDEFROMCAPTURE (best effort)",
+      "hotkey_show_hide": "F9",
+      "replaces": "overlay.py (PyQt6)"
+    },
+    "ws_topic": "agent.feed",
+    "ws_path": "/ws/events",
+    "broadcast_events": [
+      "observe",
+      "act",
+      "overlay/push",
+      "overlay/clear",
+      "coach(guide)"
+    ],
+    "endpoints": [
+      "/api/v1/agent/health",
+      "/api/v1/agent/status",
+      "/api/v1/agent/observe",
+      "/api/v1/agent/act",
+      "/api/v1/agent/query",
+      "/api/v1/agent/coach",
+      "/api/v1/agent/config",
+      "/api/v1/agent/overlay/push",
+      "/api/v1/agent/overlay/feed",
+      "/api/v1/agent/overlay/clear",
+      "/api/v1/agent/overlay/open",
+      "/api/v1/agent/overlay/close"
+    ],
+    "discovery_order": [
+      "logs/cw_api_server.json (port-matched)",
+      "127.0.0.1:18765",
+      "legacy 18766 daemon (compatibility fallback only)"
+    ],
+    "legacy_daemon_deprecated": true,
+    "legacy_daemon": {
+      "port": 18766,
+      "prefix": "",
+      "state_file": "logs/cw_bridge_daemon.json",
+      "env_override": "CW_BRIDGE_PORT",
+      "note": "仅当显式设置 CW_BRIDGE_PORT（或 CLI --legacy-daemon）时才走无前缀旧协议；默认一律连统一后端，绝不偷偷拉起独立 18766 进程。"
+    },
+    "lifecycle": {
+      "start": "桌面端启动即托管；cw_daemon(start) 在线复用、离线返回 desktop_backend_not_running 引导打开桌面端",
+      "stop": "拒绝强杀：关闭桌面端即自动清理 后端 + 引擎 + Tauri 悬浮窗 整个进程树",
+      "offline_readonly": "query / coach（含 lessons）离线可无状态本地直跑；所有实机操控必须桌面端后端在线"
+    }
+  },
+  "implementations": {
+    "python": {
+      "impl": "python",
+      "exposes_digest": true,
+      "endpoints": "daemon"
+    },
+    "rust": {
+      "impl": "rust",
+      "exposes_digest": true,
+      "endpoints": "daemon",
+      "transitional_port": 18767
+    }
+  },
+  "capabilities": {
+    "ocr": true,
+    "hints": true,
+    "gallery": false,
+    "coach": true,
+    "overlay": true,
+    "semantic_actions": true,
+    "capture_backends": [
+      "bitblt",
+      "dxgi"
+    ]
+  },
+  "capabilities_schema": {
+    "ocr": {
+      "type": "boolean",
+      "description": "PaddleOCR HUD/card text extraction is available."
+    },
+    "hints": {
+      "type": "boolean",
+      "description": "Read-only advisory hints (bonds, interest tier, shop copies, craftable recipes)."
+    },
+    "gallery": {
+      "type": "boolean",
+      "description": "Persistent screenshot gallery / replay archive is available."
+    },
+    "coach": {
+      "type": "boolean",
+      "description": "Multimodal LLM coach monitor endpoints (/coach) are available."
+    },
+    "overlay": {
+      "type": "boolean",
+      "description": "Standalone always-on-top agent overlay window is available."
+    },
+    "semantic_actions": {
+      "type": "boolean",
+      "description": "Handle-based semantic actions are supported."
+    },
+    "capture_backends": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Screen capture backends compiled into this implementation."
+    }
+  },
+  "handles": {
+    "domains": [
+      "front",
+      "back",
+      "bench",
+      "shop",
+      "bag",
+      "card",
+      "mineral",
+      "protagonist",
+      "btn"
+    ],
+    "grammar": "<domain>:<non-negative integer index> or btn:<button_name>[:<index>]",
+    "regex": [
+      "^(front|back|bench|shop|bag|card|mineral|protagonist):[0-9]+$",
+      "^btn:[a-z_]+(:[0-9]+)?$"
+    ],
+    "domains_detail": {
+      "front": "Board front row slot, 0-based.",
+      "back": "Board back row slot, 0-based.",
+      "bench": "Bench (reserve) slot, 0-based.",
+      "shop": "Shop card slot, 0-based.",
+      "bag": "Right-side bag / equipment slot, 0-based.",
+      "card": "Modal pick-card slot (three-choice / env / strategy / supply / tea break), 0-based.",
+      "mineral": "Dropped mineral pickup, 0-based.",
+      "btn": "Named UI button (battle, refresh, buy_exp, confirm, gold, special_shop, shop_toggle, train_shop, safe_exit, focus).",
+      "protagonist": "Fixed protagonist halo slot (protagonist:0), only registered while state.id == protagonist_select."
+    },
+    "special_handles": {
+      "refresh:<i>": "Refresh buttons discovered on the current frame (sorted left-to-right); modal cards bind the nearest one as card.refresh_handle.",
+      "btn:extra:<k>": "Any remaining btn_* detection that is not one of the well-known buttons; keeps unexpected buttons clickable without raw coordinates.",
+      "protagonist:0": "Fixed protagonist slot on the protagonist_select screen (top-most slot_front, same rule as protagonist_node.py)."
+    }
+  },
+  "endpoints": [
+    {
+      "path": "/health",
+      "methods": [
+        "GET"
+      ],
+      "auth_required": false,
+      "summary": "Liveness + capability probe. Always allowed without a token so local supervisors can detect a busy daemon.",
+      "response": {
+        "ok": "boolean",
+        "impl": "string",
+        "contract_version": "string",
+        "contract_digest": "string",
+        "capabilities": "object",
+        "boot_id": "string",
+        "daemon": "object",
+        "window": "object",
+        "admin": "boolean",
+        "dry_run": "boolean"
+      }
+    },
+    {
+      "path": "/status",
+      "methods": [
+        "GET"
+      ],
+      "auth_required": true,
+      "summary": "Full status snapshot (window, capture, vision, control plane, overlay).",
+      "response": {
+        "ok": "boolean",
+        "impl": "string",
+        "contract_version": "string",
+        "contract_digest": "string",
+        "capabilities": "object",
+        "boot_id": "string",
+        "daemon": "object",
+        "overlay": "object",
+        "fused": "boolean",
+        "fused_reason": "string"
+      }
+    },
+    {
+      "path": "/observe",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Capture one frame on demand and return the structured observation snapshot.",
+      "request": {
+        "image_path": "string|null",
+        "run_ocr": "boolean",
+        "with_hints": "boolean",
+        "compact": "boolean",
+        "lite": "boolean",
+        "fields": "string[]|null",
+        "diagnostics": "boolean",
+        "save_annotated": "string|null"
+      }
+    },
+    {
+      "path": "/act",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Execute one semantic action (or an atomic batch).",
+      "request": {
+        "action": "string",
+        "params": "object",
+        "dry_run": "boolean|null",
+        "observe_after": "boolean",
+        "observe_delay_s": "number",
+        "observe_with_hints": "boolean",
+        "observe_compact": "boolean",
+        "observe_fields": "string[]|null",
+        "thought": "string",
+        "next_plan": "string",
+        "output": "string"
+      }
+    },
+    {
+      "path": "/query",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Read-only Season 2 SSOT knowledge lookup (17 kinds).",
+      "request": {
+        "kind": "string",
+        "name": "string",
+        "bond": "string",
+        "limit": "integer",
+        "max_chars": "integer (200..2400, default 1500)"
+      },
+      "kinds": [
+        "summary",
+        "role",
+        "bond",
+        "item",
+        "recipe",
+        "guides",
+        "kb",
+        "dossier",
+        "blackbox_stats",
+        "strategy",
+        "environment",
+        "halo",
+        "boss",
+        "affix",
+        "partner",
+        "special_rules",
+        "lessons"
+      ],
+      "notes": "max_chars only affects text-heavy kinds (`lessons`); other kinds keep their structured payloads."
+    },
+    {
+      "path": "/config",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Live-toggle runtime safety / input / capture settings (dry_run is monotonically tightening only).",
+      "request": {
+        "dry_run": "boolean",
+        "require_foreground": "boolean",
+        "click_mode": "string (physical|fast_restore)",
+        "capture_mode": "string (on_demand|stream)",
+        "capture_fps": "number",
+        "capture_min_interval_s": "number"
+      },
+      "rejections": {
+        "monotonic_dry_run_violation": "dry_run True -> False is refused; restart the daemon with cw_daemon(action=\"start\", dry_run=false) (UAC elevation) instead.",
+        "unsupported_click_mode": "click_mode=background_msg is refused: PostMessage bypass would escape the foreground-focus safety loop."
+      }
+    },
+    {
+      "path": "/coach",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Multimodal coach monitor: poll / capture_milestone / guide / clear_guidance / record_match / stats / lessons / record_lesson / prune_lessons.",
+      "request": {
+        "command": "string",
+        "params": "object"
+      },
+      "commands": [
+        "poll",
+        "capture_milestone",
+        "guide",
+        "clear_guidance",
+        "record_match",
+        "stats",
+        "lessons",
+        "record_lesson",
+        "prune_lessons"
+      ],
+      "command_params": {
+        "lessons": {
+          "query": "string (keyword filter: carry / bond / outcome / lesson text; omit for most recent)",
+          "limit": "integer (default 15, max 15)",
+          "max_chars": "integer (default 1500, hard cap 2400)"
+        },
+        "record_lesson": {
+          "lesson": "string (required; hard-capped at 140 chars, <=120 recommended - never a play-by-play log)",
+          "match_id": "string",
+          "primary_carry": "string",
+          "main_bond": "string",
+          "outcome": "string (win|lose|clear|...)",
+          "rank_grade": "string (e.g. SSS / SS / A)",
+          "pinned": "boolean (pinned entries survive FIFO pruning)"
+        },
+        "prune_lessons": {
+          "keep": "integer (default 10 non-pinned entries kept)",
+          "match_id": "string (delete that single match's entry)",
+          "clear_non_pinned": "boolean (drop every non-pinned entry)"
+        }
+      },
+      "response": {
+        "lessons": "{ok, path, total_entries, returned_entries, char_count, max_chars, entry_max_chars, max_entries, entries[], text}",
+        "record_lesson": "{ok, path, entry, replaced, truncated, pruned_count, total_entries, char_count}",
+        "prune_lessons": "{ok, path, removed, remaining}"
+      },
+      "cli_aliases": {
+        "record_lesson": "record-lesson",
+        "prune_lessons": "prune-lessons"
+      }
+    },
+    {
+      "path": "/thought",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Alias of /overlay/push for agent thinking text.",
+      "request": {
+        "thinking": "string",
+        "next_plan": "string",
+        "output": "string"
+      }
+    },
+    {
+      "path": "/overlay/push",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Push thinking / next_plan / output onto the floating overlay feed.",
+      "request": {
+        "thinking": "string",
+        "next_plan": "string",
+        "output": "string",
+        "action": "string",
+        "kind": "string"
+      }
+    },
+    {
+      "path": "/overlay/feed",
+      "methods": [
+        "GET"
+      ],
+      "auth_required": true,
+      "summary": "Read the overlay feed snapshot since a sequence number.",
+      "query": {
+        "since": "integer"
+      }
+    },
+    {
+      "path": "/overlay/ensure",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Spawn or reuse the standalone overlay window.",
+      "request": {
+        "force": "boolean",
+        "width": "integer",
+        "height": "integer",
+        "opacity": "number",
+        "follow_game": "boolean"
+      }
+    },
+    {
+      "path": "/overlay/close",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Close the overlay window."
+    },
+    {
+      "path": "/overlay/clear",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Clear overlay entries."
+    },
+    {
+      "path": "/shutdown",
+      "methods": [
+        "POST"
+      ],
+      "auth_required": true,
+      "summary": "Gracefully stop the daemon and release its lease."
+    }
+  ],
+  "actions": [
+    {
+      "name": "focus",
+      "params": {},
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "game window discoverable"
+      ],
+      "summary": "Restore and foreground the game window, then read back the foreground state."
+    },
+    {
+      "name": "buy",
+      "params": {
+        "index": {
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 4
+        },
+        "handle": {
+          "type": "string",
+          "domain": "shop"
+        }
+      },
+      "handle_domains": [
+        "shop"
+      ],
+      "preconditions": [
+        "observed",
+        "hud.shop_open",
+        "not hud.is_modal",
+        "slot occupied"
+      ],
+      "summary": "Buy a shop slot card."
+    },
+    {
+      "name": "refresh",
+      "params": {
+        "index": {
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        }
+      },
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed",
+        "hud.shop_open == true (regular / train shop) OR modal card exposes refresh_handle"
+      ],
+      "summary": "Click a refresh button: regular shop refresh, or the single-column refresh of a three-choice / environment / strategy / halo modal.",
+      "notes": [
+        "Shop: when hud.shop_open == true click refresh:<index>; re-observe after buy_exp because the button cost/label changes.",
+        "Modal: three-choice / env / strategy / halo single-column refresh buttons are exposed per card as modal.cards[i].refresh_handle (refresh:j), bound by nearest horizontal centre - refresh that column instead of blind-clicking the screen.",
+        "hud.shop_surface == \"train_shop\" means the train shop is on screen; do not mix it with the regular gold shop."
+      ]
+    },
+    {
+      "name": "buy_exp",
+      "params": {},
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed",
+        "hud.shop_open"
+      ],
+      "summary": "Click buy-experience."
+    },
+    {
+      "name": "toggle_shop",
+      "params": {},
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Toggle the shop open/closed."
+    },
+    {
+      "name": "battle",
+      "params": {
+        "force": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed",
+        "not hud.in_action",
+        "not hud.is_modal"
+      ],
+      "summary": "Click the battle button (hard-blocked while the opponent is acting)."
+    },
+    {
+      "name": "confirm",
+      "params": {},
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed",
+        "modal or confirm button visible"
+      ],
+      "summary": "Click the modal confirm button."
+    },
+    {
+      "name": "pick_card",
+      "params": {
+        "index": {
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        },
+        "handle": {
+          "type": "string",
+          "domain": "card"
+        },
+        "confirm": {
+          "type": "boolean",
+          "default": false
+        },
+        "delay_s": {
+          "type": "number",
+          "default": 0.22
+        }
+      },
+      "handle_domains": [
+        "card",
+        "btn"
+      ],
+      "preconditions": [
+        "observed",
+        "hud.is_modal"
+      ],
+      "summary": "Pick one card in a multi-choice modal, optionally confirm."
+    },
+    {
+      "name": "deploy",
+      "params": {
+        "bench": {
+          "type": "integer",
+          "default": 0,
+          "min": 0,
+          "max": 8
+        },
+        "from": {
+          "type": "string",
+          "domain": "bench"
+        },
+        "to": {
+          "type": "string",
+          "default": "front",
+          "pattern": "^(front|back)(:[0-9]+)?$"
+        }
+      },
+      "handle_domains": [
+        "bench",
+        "front",
+        "back"
+      ],
+      "preconditions": [
+        "observed",
+        "hud.is_modal == false"
+      ],
+      "summary": "Drag a unit from the bench onto the board."
+    },
+    {
+      "name": "swap",
+      "params": {
+        "a": {
+          "type": "string",
+          "required": true,
+          "domain": [
+            "front",
+            "back"
+          ]
+        },
+        "b": {
+          "type": "string",
+          "required": true,
+          "domain": [
+            "front",
+            "back"
+          ]
+        }
+      },
+      "handle_domains": [
+        "front",
+        "back"
+      ],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Swap two BOARD slots (front/back <-> front/back).",
+      "boundary": "swap 仅用于场上槽位互换；把场上单位撤回备战席空位请用 retract（swap never touches the bench）。"
+    },
+    {
+      "name": "sell",
+      "params": {
+        "bench": {
+          "type": "integer",
+          "min": 0,
+          "max": 8
+        },
+        "target": {
+          "type": "string",
+          "domain": [
+            "bench",
+            "front",
+            "back"
+          ]
+        },
+        "handle": {
+          "type": "string"
+        }
+      },
+      "handle_domains": [
+        "bench",
+        "front",
+        "back"
+      ],
+      "preconditions": [
+        "observed",
+        "unit not protected"
+      ],
+      "summary": "Drag a unit onto the sell zone."
+    },
+    {
+      "name": "retract",
+      "params": {
+        "from": {
+          "type": "string",
+          "required": true,
+          "domain": [
+            "front",
+            "back"
+          ]
+        },
+        "to": {
+          "type": "string",
+          "domain": "bench"
+        },
+        "handle": {
+          "type": "string",
+          "domain": [
+            "front",
+            "back"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "domain": [
+            "front",
+            "back"
+          ]
+        }
+      },
+      "handle_domains": [
+        "front",
+        "back",
+        "bench"
+      ],
+      "preconditions": [
+        "observed",
+        "hud.is_modal == false",
+        "source slot occupied",
+        "free bench slot (auto-picked when `to` is omitted)"
+      ],
+      "summary": "Drag a board unit back onto an empty bench slot (retreat); the sell zone is never used.",
+      "boundary": "retract 专用于「场上 -> 备战席空位」的撤回下场；槽位互换请用 swap。省略 to 时自动取首个空备战席句柄（bench:j）。",
+      "reasons": [
+        "handle_not_found",
+        "invalid_source",
+        "source_empty",
+        "invalid_target",
+        "no_empty_bench",
+        "bench_slot_occupied"
+      ]
+    },
+    {
+      "name": "set_protagonist",
+      "params": {
+        "from": {
+          "type": "string",
+          "required": true,
+          "domain": [
+            "front",
+            "back"
+          ]
+        },
+        "to": {
+          "type": "string",
+          "default": "protagonist:0"
+        },
+        "handle": {
+          "type": "string",
+          "domain": [
+            "front",
+            "back"
+          ]
+        }
+      },
+      "handle_domains": [
+        "front",
+        "back",
+        "protagonist"
+      ],
+      "preconditions": [
+        "observed",
+        "state.id == protagonist_select",
+        "modal.protagonist_slot present (handle protagonist:0)"
+      ],
+      "summary": "Drag a board unit into the fixed protagonist halo slot protagonist:0.",
+      "notes": [
+        "protagonist:0 is the top-most slot_front and is only registered while state.id == protagonist_select (same rule as protagonist_node.py)."
+      ],
+      "reasons": [
+        "handle_not_found",
+        "protagonist_slot_not_found",
+        "already_protagonist",
+        "invalid_source"
+      ]
+    },
+    {
+      "name": "equip",
+      "params": {
+        "bag": {
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        },
+        "from": {
+          "type": "string",
+          "domain": "bag"
+        },
+        "to": {
+          "type": "string",
+          "required": true,
+          "domain": [
+            "front",
+            "back",
+            "bench"
+          ]
+        }
+      },
+      "handle_domains": [
+        "bag",
+        "front",
+        "back",
+        "bench"
+      ],
+      "preconditions": [
+        "observed",
+        "target slot occupied"
+      ],
+      "summary": "Drag a bag item onto a unit."
+    },
+    {
+      "name": "click_item",
+      "params": {
+        "bench": {
+          "type": "integer"
+        },
+        "bag": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "handle_domains": [
+        "bench",
+        "bag"
+      ],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Open an armory box / emblem pouch / hire contract."
+    },
+    {
+      "name": "pickup_mineral",
+      "params": {
+        "index": {
+          "type": "integer",
+          "default": 0,
+          "min": 0
+        },
+        "handle": {
+          "type": "string",
+          "domain": "mineral"
+        }
+      },
+      "handle_domains": [
+        "mineral"
+      ],
+      "preconditions": [
+        "observed",
+        "mineral visible"
+      ],
+      "summary": "Pick up a dropped mineral."
+    },
+    {
+      "name": "open_train_shop",
+      "params": {},
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Open the train shop via the trailblaze badge."
+    },
+    {
+      "name": "safe_exit",
+      "params": {},
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed",
+        "modal open"
+      ],
+      "summary": "Click a safe empty area to dismiss a special modal."
+    },
+    {
+      "name": "hover",
+      "params": {
+        "handle": {
+          "type": "string",
+          "domain": [
+            "front",
+            "back",
+            "bench",
+            "shop",
+            "bag",
+            "card"
+          ],
+          "optional": true
+        },
+        "x": {
+          "type": "number",
+          "optional": true
+        },
+        "y": {
+          "type": "number",
+          "optional": true
+        },
+        "normalized": {
+          "type": "boolean",
+          "default": false
+        },
+        "hold_s": {
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "max": 30
+        }
+      },
+      "handle_domains": [
+        "front",
+        "back",
+        "bench",
+        "shop",
+        "bag",
+        "card"
+      ],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Move the cursor onto a handle or coordinate and hold it (no click); used to read tooltips without mutating the board.",
+      "reasons": [
+        "handle_not_found",
+        "invalid_params",
+        "invalid_target"
+      ]
+    },
+    {
+      "name": "scroll",
+      "params": {
+        "handle": {
+          "type": "string",
+          "optional": true
+        },
+        "delta": {
+          "type": "integer",
+          "optional": true
+        },
+        "clicks": {
+          "type": "integer",
+          "default": 0
+        },
+        "x": {
+          "type": "number",
+          "optional": true
+        },
+        "y": {
+          "type": "number",
+          "optional": true
+        },
+        "normalized": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "handle_domains": [
+        "front",
+        "back",
+        "bench",
+        "shop",
+        "bag",
+        "card"
+      ],
+      "preconditions": [
+        "observed",
+        "delta or non-zero clicks supplied"
+      ],
+      "summary": "Scroll the mouse wheel at a handle / coordinate anchor (positive = up, 120 units = one notch).",
+      "reasons": [
+        "invalid_params",
+        "handle_not_found",
+        "invalid_target"
+      ]
+    },
+    {
+      "name": "click",
+      "params": {
+        "x": {
+          "type": "number",
+          "required": true
+        },
+        "y": {
+          "type": "number",
+          "required": true
+        },
+        "normalized": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "handle_domains": [],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Raw human-like click at frame pixels or normalized coordinates."
+    },
+    {
+      "name": "drag",
+      "params": {
+        "x1": {
+          "type": "number",
+          "required": true
+        },
+        "y1": {
+          "type": "number",
+          "required": true
+        },
+        "x2": {
+          "type": "number",
+          "required": true
+        },
+        "y2": {
+          "type": "number",
+          "required": true
+        },
+        "normalized": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "handle_domains": [],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Raw human-like drag between two points."
+    },
+    {
+      "name": "key",
+      "params": {
+        "key": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "handle_domains": [],
+      "preconditions": [],
+      "summary": "Hardware scan-code key press (v/esc/space/enter/f/d ...)."
+    },
+    {
+      "name": "wait",
+      "params": {
+        "seconds": {
+          "type": "number",
+          "default": 0.35,
+          "min": 0.05,
+          "max": 60
+        }
+      },
+      "handle_domains": [],
+      "preconditions": [],
+      "summary": "Sleep for N seconds inside the daemon (capped at 60s; interrupted immediately when the emergency kill-switch latches)."
+    },
+    {
+      "name": "wait_until",
+      "params": {
+        "until": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "in_action_false",
+            "combat_end",
+            "modal",
+            "state_change"
+          ],
+          "default": "ready"
+        },
+        "timeout_s": {
+          "type": "number",
+          "default": 45,
+          "min": 0.5,
+          "max": 600
+        },
+        "poll_interval_s": {
+          "type": "number",
+          "default": 2.5,
+          "min": 0.1,
+          "max": 10
+        },
+        "with_hints": {
+          "type": "boolean",
+          "default": false
+        },
+        "lite": {
+          "type": "boolean",
+          "default": false
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "handle_domains": [],
+      "preconditions": [],
+      "summary": "Low-frequency local polling until the HUD state flips (replaces LLM polling loops). timeout_s is capped at 600s; combat detection merges in_action / auto_battle_visible / state.id=='combat', and 'ready' also waits out screen_fluctuating transitions.",
+      "notes": [
+        "timeout_s max 600s. The DSH plugin widens its own HTTP/CLI shell timeout to max(140s, (timeout_s + 20)s) capped at 630s so long waits are not killed by the outer wrapper.",
+        "A latched emergency abort refuses to wait: call reset_abort with confirm=true first.",
+        "Combat is detected from THREE sources merged into hud.auto_combat: hud.in_action, hud.auto_battle_visible (btn_auto_battle present) and state.id == 'combat'. 'combat_end'/'in_action_false' only fire when all of them are false (or a modal opened).",
+        "until='ready' additionally requires hud.screen_fluctuating == false, so combat cut-scenes are not mistaken for a ready prep phase."
+      ]
+    },
+    {
+      "name": "reset_match",
+      "params": {},
+      "handle_domains": [],
+      "preconditions": [],
+      "summary": "Clear the board ledger and visual temporal locks for a new match."
+    },
+    {
+      "name": "reset_abort",
+      "params": {
+        "confirm": {
+          "type": "boolean",
+          "required": true,
+          "description": "Must be true; without it the call is refused to prevent accidental un-fusing."
+        }
+      },
+      "handle_domains": [],
+      "preconditions": [
+        "confirm == true"
+      ],
+      "summary": "Clear the physical emergency-abort latch (Shift+ESC / top-left kill-switch) and restore input.",
+      "requires_confirm": true,
+      "notes": [
+        "reset_abort REQUIRES confirm=true; a call without it returns ok=false, reason=\"confirm_required\".",
+        "Check status.fused (or daemon.fused from /health?lite=1) before and after: while fused is true every action and wait is refused with reason=\"emergency_abort\"."
+      ]
+    },
+    {
+      "name": "batch",
+      "params": {
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "required": true
+        },
+        "delay_s": {
+          "type": "number",
+          "default": 0.22
+        },
+        "stop_on_error": {
+          "type": "boolean",
+          "default": true
+        },
+        "allow_shifting_handles": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "handle_domains": [],
+      "preconditions": [
+        "nested batch forbidden",
+        "no more than one bag:*/mineral:* shifting handle per batch unless allow_shifting_handles == true"
+      ],
+      "summary": "Run several actions atomically in one round-trip (with a shifting-handle guard).",
+      "notes": [
+        "bag:*/mineral:* are order-dependent shifting handles: dragging/picking one shifts every later index, so a batch containing more than one of them is refused with reason=\"shifting_handle_in_batch\".",
+        "Fixed slots (shop:*, front:*, back:*, bench:*) and repeated buys are always allowed.",
+        "Split into several act calls, or pass allow_shifting_handles=true to accept the risk.",
+        "delay_s is clamped to [0, 2]; stop_on_error defaults to true."
+      ]
+    }
+  ],
+  "actions_legend": {
+    "count": 28,
+    "names": [
+      "focus",
+      "buy",
+      "refresh",
+      "buy_exp",
+      "toggle_shop",
+      "battle",
+      "confirm",
+      "pick_card",
+      "deploy",
+      "swap",
+      "sell",
+      "retract",
+      "set_protagonist",
+      "equip",
+      "click_item",
+      "pickup_mineral",
+      "open_train_shop",
+      "safe_exit",
+      "hover",
+      "scroll",
+      "click",
+      "drag",
+      "key",
+      "wait",
+      "wait_until",
+      "reset_match",
+      "reset_abort",
+      "batch"
+    ]
+  },
+  "query_kinds": {
+    "count": 17,
+    "http_kinds": [
+      "summary",
+      "role",
+      "bond",
+      "item",
+      "recipe",
+      "guides",
+      "kb",
+      "dossier",
+      "blackbox_stats",
+      "strategy",
+      "environment",
+      "halo",
+      "boss",
+      "affix",
+      "partner",
+      "special_rules",
+      "lessons"
+    ],
+    "cli_aliases": {
+      "special_rules": "special-rules",
+      "blackbox_stats": "blackbox-stats"
+    },
+    "kinds": [
+      {
+        "kind": "summary",
+        "params": [],
+        "summary": "Season asset overview (character / item / bond / recipe counts)."
+      },
+      {
+        "kind": "role",
+        "params": [
+          "name",
+          "bond",
+          "limit"
+        ],
+        "summary": "Role cost, bonds, position, role traits and recommended items."
+      },
+      {
+        "kind": "bond",
+        "params": [
+          "name"
+        ],
+        "summary": "Bond breakpoints, classification and member rosters."
+      },
+      {
+        "kind": "item",
+        "params": [
+          "name"
+        ],
+        "summary": "Item kind, weight, components, craftable builds_into and recommended wearers."
+      },
+      {
+        "kind": "recipe",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "Recipe tree for an advanced item, or the advanced items a component builds into."
+      },
+      {
+        "kind": "guides",
+        "params": [
+          "bond",
+          "limit"
+        ],
+        "summary": "Official non-achievement archetypes (some official guides are known baits)."
+      },
+      {
+        "kind": "kb",
+        "params": [
+          "name"
+        ],
+        "summary": "Structured S2 core mechanics, 3-bucket equipment law, trap warnings, text-first reading policy."
+      },
+      {
+        "kind": "dossier",
+        "params": [
+          "name"
+        ],
+        "summary": "Vetted high-difficulty primary-carry dossiers (lineup / BIS / risks)."
+      },
+      {
+        "kind": "blackbox_stats",
+        "params": [],
+        "summary": "Empirical multi-match clear/SSS tables by carry / affix / boss / carry x affix."
+      },
+      {
+        "kind": "strategy",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "Investment strategy SSOT (weight table + official wiki + high-impact rules)."
+      },
+      {
+        "kind": "environment",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "Investment environment SSOT (weight table + official wiki)."
+      },
+      {
+        "kind": "halo",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "Protagonist halo SSOT (weight table + declarative rules + user special-rule notes)."
+      },
+      {
+        "kind": "boss",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "Plane boss SSOT (bwiki boss table + counter profiles)."
+      },
+      {
+        "kind": "affix",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "Enemy affix SSOT (bwiki_affixes.json)."
+      },
+      {
+        "kind": "partner",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "Adventure partner SSOT (partner_rules.yaml + partner_variants.json)."
+      },
+      {
+        "kind": "special_rules",
+        "params": [
+          "name",
+          "limit"
+        ],
+        "summary": "User special-rule notes + tea-break / chimera / dreamweave / special multi-select weight tables."
+      },
+      {
+        "kind": "lessons",
+        "params": [
+          "name",
+          "query",
+          "limit",
+          "max_chars"
+        ],
+        "summary": "Cross-match public lesson memory (agent_lessons_memory.md): returns a tightly budgeted text digest of past matches (default 1500 chars, hard cap 2400)."
+      }
+    ],
+    "notes": "HTTP /query and the runtime use snake_case kinds; the CLI subcommands use hyphens (special-rules / blackbox-stats) and cli.py normalises them to snake_case. `max_chars` is honoured only by the text-heavy `lessons` kind.",
+    "token_budget": {
+      "default_max_chars": 1500,
+      "hard_max_chars": 2400,
+      "min_max_chars": 200,
+      "applies_to": [
+        "lessons"
+      ],
+      "rule": "Text-heavy kinds must be read under a hard character budget: prefer max_chars=1500 at match start, never above 2400."
+    }
+  },
+  "public_lessons_memory": {
+    "id": "agent_lessons_memory",
+    "path": "autochess/data/knowledge/agent_lessons_memory.md",
+    "format": "markdown-9-column-table",
+    "limits": {
+      "entry_max_chars": 140,
+      "entry_recommended_chars": 120,
+      "max_entries": 15,
+      "default_read_max_chars": 1500,
+      "hard_read_max_chars": 2400,
+      "min_read_max_chars": 200
+    },
+    "eviction": "FIFO on the oldest non-pinned entry once the 15-entry cap is exceeded; pinned entries are never evicted.",
+    "write_policy": "Exactly one <<= 120 char distilled lesson per finished match (hard cap 140), written at settlement via cw_coach(command='record_lesson'). No play-by-play logs, no invented matches or numbers.",
+    "read_policy": "Read once at match start with cw_query(kind='lessons', max_chars=1500). Never exceed 2400 chars in a single read.",
+    "readers": [
+      "runtime.query(kind='lessons')",
+      "runtime.coach('lessons'|'record_lesson'|'prune_lessons')",
+      "cw_query / cw_coach"
+    ],
+    "writer": "coach_monitor.record_agent_lesson()"
+  },
+  "state_legend": {
+    "unknown": "Pixel diagnostics attached; screen is black/frozen/animating.",
+    "shop_decision": "Prep phase with the shop open.",
+    "combat": "Combat in progress; hud.in_action is authoritative for battle clicks.",
+    "modal": "env / strategy / protagonist / special_multi_select / supply / encounter / tea_break / boss_preview / settlement - use pick_card or confirm, never buy."
+  },
+  "safety_invariants": {
+    "monotonic_dry_run": {
+      "rule": "dry_run 严格单调收紧：允许 False -> True（随时可收紧为演练），严禁 True -> False。",
+      "enforced_at": [
+        "/config",
+        "/act (per-call dry_run)"
+      ],
+      "violation_reason": "monotonic_dry_run_violation",
+      "escape_hatch": "Restart the daemon in real mode: cw_daemon(action=\"start\", dry_run=false) (UAC elevated). A running dry_run daemon can never be widened by /config."
+    },
+    "click_mode": {
+      "allowed": [
+        "physical",
+        "fast_restore"
+      ],
+      "deprecated": [
+        "background_msg"
+      ],
+      "deprecation_reason": "background_msg sends PostMessage straight to the window and bypasses the foreground-focus guard; /config refuses it with reason=\"unsupported_click_mode\"."
+    },
+    "emergency_abort": {
+      "triggers": [
+        "Shift+ESC",
+        "cursor moved into the top-left 2x2 pixel kill zone"
+      ],
+      "effect": "The executor latches fused=true; every action and wait is refused with reason=\"emergency_abort\".",
+      "recovery": "cw_act(action=\"reset_abort\", params={\"confirm\": true})"
+    },
+    "foreground_guard": {
+      "rule": "Live input requires the Star Rail window to be foreground unless require_foreground is disabled.",
+      "violation_reason": "window_not_foreground",
+      "recovery": "cw_act(action=\"focus\") then retry."
+    }
+  },
+  "error_codes": {
+    "daemon_busy": {
+      "http": 409,
+      "retryable": true,
+      "summary": "Another daemon instance holds the lease or the current action is still running."
+    },
+    "unauthorized": {
+      "http": 401,
+      "retryable": false,
+      "summary": "Missing or mismatched bearer token / X-CW-Token."
+    },
+    "forbidden_origin": {
+      "http": 403,
+      "retryable": false,
+      "summary": "Origin header is not in the allowlist, or a cross-site simple (text/plain) write was attempted."
+    },
+    "forbidden_host": {
+      "http": 403,
+      "retryable": false,
+      "summary": "Host header is not a loopback / testserver host."
+    },
+    "invalid_params": {
+      "http": 400,
+      "retryable": false,
+      "summary": "Malformed JSON body or action parameters."
+    },
+    "invalid_body": {
+      "http": 400,
+      "retryable": false,
+      "summary": "Body is not a JSON object."
+    },
+    "window_not_foreground": {
+      "http": 409,
+      "retryable": true,
+      "summary": "Game window is not foreground; call focus then retry."
+    },
+    "in_action_blocked": {
+      "http": 409,
+      "retryable": true,
+      "summary": "Opponent is acting; the battle click was refused."
+    },
+    "emergency_abort": {
+      "http": 409,
+      "retryable": false,
+      "summary": "Emergency abort hotkey tripped; all input halted."
+    },
+    "payload_too_large": {
+      "http": 413,
+      "retryable": false,
+      "summary": "Declared or streamed body exceeded the hard limit."
+    },
+    "path_outside_project": {
+      "http": 403,
+      "retryable": false,
+      "summary": "Requested local file path escapes the project root."
+    },
+    "not_found": {
+      "http": 404,
+      "retryable": false,
+      "summary": "Unknown endpoint or file."
+    },
+    "method_not_allowed": {
+      "http": 405,
+      "retryable": false,
+      "summary": "HTTP method not supported by this endpoint."
+    },
+    "not_observed": {
+      "http": 409,
+      "retryable": true,
+      "summary": "No observation snapshot cached yet; call observe first."
+    },
+    "modal_active": {
+      "http": 409,
+      "retryable": true,
+      "summary": "A modal is open; use pick_card / confirm instead."
+    },
+    "shop_closed": {
+      "http": 409,
+      "retryable": true,
+      "summary": "Shop is closed; toggle_shop first."
+    },
+    "slot_empty": {
+      "http": 409,
+      "retryable": true,
+      "summary": "Target slot is empty."
+    },
+    "protected_unit": {
+      "http": 409,
+      "retryable": false,
+      "summary": "Sell guard refused to remove a protected unit."
+    },
+    "nested_batch_not_allowed": {
+      "http": 400,
+      "retryable": false,
+      "summary": "batch cannot contain another batch."
+    },
+    "game_not_running": {
+      "http": 409,
+      "retryable": true,
+      "summary": "Star Rail process/window not found."
+    },
+    "engine_start_failed": {
+      "http": 500,
+      "retryable": true,
+      "summary": "Engine failed to start."
+    },
+    "game_screen_missing": {
+      "http": 409,
+      "retryable": true,
+      "summary": "Screen capture backend produced no frame."
+    },
+    "http_error": {
+      "http": 502,
+      "retryable": true,
+      "summary": "Downstream HTTP error from the local daemon."
+    },
+    "connection_error": {
+      "http": 502,
+      "retryable": true,
+      "summary": "Could not connect to the local daemon."
+    },
+    "cli_usage_error": {
+      "http": 400,
+      "retryable": false,
+      "summary": "CLI argument parsing failed; stdout still carries JSON."
+    },
+    "internal_error": {
+      "http": 500,
+      "retryable": true,
+      "summary": "Unhandled server-side error."
+    },
+    "shifting_handle_in_batch": {
+      "http": 400,
+      "retryable": true,
+      "summary": "batch touched more than one bag:*/mineral:* shifting handle without allow_shifting_handles=true; split the batch."
+    },
+    "confirm_required": {
+      "http": 400,
+      "retryable": false,
+      "summary": "reset_abort was called without confirm=true."
+    },
+    "monotonic_dry_run_violation": {
+      "http": 409,
+      "retryable": false,
+      "summary": "/config refused to widen dry_run from True to False; restart the daemon in real mode instead."
+    },
+    "unsupported_click_mode": {
+      "http": 400,
+      "retryable": false,
+      "summary": "click_mode=background_msg is refused because it bypasses the foreground-focus guard."
+    },
+    "protagonist_slot_not_found": {
+      "http": 409,
+      "retryable": true,
+      "summary": "No protagonist:0 handle on this frame; only available on protagonist_select."
+    },
+    "no_empty_bench": {
+      "http": 409,
+      "retryable": true,
+      "summary": "retract found no empty bench slot to retreat into."
+    },
+    "bench_slot_occupied": {
+      "http": 409,
+      "retryable": true,
+      "summary": "retract target bench slot is already occupied; overwrite retreat is refused."
+    }
+  },
+  "receipt": {
+    "required": [
+      "ok",
+      "action"
+    ],
+    "fields": {
+      "ok": "boolean",
+      "action": "string",
+      "message": "string",
+      "dry_run": "boolean",
+      "skipped": "boolean",
+      "reason": "string|null",
+      "detail": "object",
+      "observation": "object|null",
+      "results": "array|null",
+      "completed": "integer|null",
+      "total": "integer|null"
+    }
+  },
+  "observation": {
+    "root_required": [
+      "ok",
+      "schema_version",
+      "frame_id",
+      "resolution"
+    ],
+    "sections": [
+      "state",
+      "hud",
+      "board.front",
+      "board.back",
+      "bench",
+      "shop",
+      "bag",
+      "minerals",
+      "buttons",
+      "buttons.extra",
+      "modal",
+      "modal.boss_preview",
+      "modal.protagonist_slot",
+      "ocr_summary",
+      "hints",
+      "diagnostics",
+      "hud.auto_combat",
+      "hud.screen_fluctuating"
+    ],
+    "lite_fields": [
+      "state.id",
+      "state.score",
+      "hud.stage",
+      "hud.gold",
+      "hud.hp",
+      "hud.current_pop",
+      "hud.max_pop",
+      "hud.in_action",
+      "hud.is_modal",
+      "hud.shop_open",
+      "hud.modal_title",
+      "hud.ocr"
+    ],
+    "structured_blocks": {
+      "modal.boss_preview": {
+        "summary": "Structured boss-preview block on boss_preview frames (text-first: no screenshot needed).",
+        "fields": {
+          "bosses": "string[] - the 3 plane bosses of this run",
+          "affixes": "string[] - every enemy affix read from the bottom affix bar",
+          "partner": "string|null - adventure partner shown on the right",
+          "boss_counters": "object[] - {boss, group_name, severity, summary, counter_bonds, counter_roles, avoid_bonds, avoid_roles, need_healer, need_cleanse}"
+        },
+        "source": "core.state_machine.nodes.boss_preview_node (same parser as the runtime state machine)"
+      },
+      "modal.protagonist_slot": {
+        "summary": "Fixed protagonist halo slot block on protagonist_select frames.",
+        "fields": {
+          "handle": "\"protagonist:0\"",
+          "front_handle": "matching front:i handle, or null",
+          "name": "current occupant role name",
+          "occupied": "boolean",
+          "star": "integer",
+          "center": "[x, y]",
+          "rule": "top-most (smallest y) slot_front is the fixed protagonist slot"
+        }
+      },
+      "modal.cards[].refresh_handle": "Per-card single-column refresh handle (refresh:j) bound to the nearest refresh button, or absent when the frame has no refresh buttons.",
+      "buttons.extra": "Array of otherwise-unclaimed btn_* detections, each with handle \"btn:extra:<k>\", class_name, ocr, box, center.",
+      "hud.shop_surface": "Same-source shop surface classification: \"regular_shop\" | \"train_shop\" | null (null when undecided).",
+      "status.fused": "Top-level status field: true when the physical emergency-abort latch is engaged (mirrored as daemon.fused in /health?lite=1).",
+      "hud.auto_battle_visible": "true when the frame contains the auto-battle control (btn_auto_battle) - i.e. combat is running automatically.",
+      "hud.auto_combat": "Unified combat flag: in_action OR auto_battle_visible OR state.id == 'combat'. While true the agent must NOT read images.",
+      "hud.screen_fluctuating": "true during combat cut-scenes / effect transitions: recent combat within 4s, not currently in combat, and the frame is unknown or has no stable UI control.",
+      "hud.do_not_read_image": "Present (true) only while auto_combat or screen_fluctuating is true: a hard instruction to skip every screenshot / save_annotated / image read.",
+      "hud.recommended_action": "Present together with do_not_read_image: 'wait_until(until=\"combat_end\")' for auto combat, 'wait_until(until=\"ready\")' for fluctuating transitions."
+    },
+    "text_first": {
+      "rule": "Play and Coach both decide from this structured JSON (plus cw_coach milestones[].summary). Read an image ONLY when needs_image_review == true, when OCR text is missing, or when state.id stays 'unknown' AND the frame is calm.",
+      "auto_combat_hard_gate": "HARD GATE: while hud.auto_combat == true OR hud.in_action == true OR hud.auto_battle_visible == true (btn_auto_battle detected) OR state.id == 'combat' OR hud.screen_fluctuating == true, NEVER call save_annotated or read an image file - call cw_act(action='wait_until', params={'until':'combat_end'|'ready'}) instead. coach_monitor.derive_image_review() returns needs_image_review=false for exactly these frames.",
+      "auto_diagnostics": "state.id == 'unknown' attaches pixel diagnostics (frame_changed / diff_mean / brightness / dhash) so a black screen, a frozen frame and a cutscene can be told apart without images."
+    }
+  },
+  "digest": {
+    "algorithm": "sha256",
+    "over": "canonical-json(sort_keys, separators)",
+    "length": 12
+  }
+}

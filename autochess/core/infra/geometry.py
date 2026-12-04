@@ -1,12 +1,7 @@
 # -*- coding: utf-8 -*-
-"""
-core/infra/geometry.py - 窗口几何属性与多维坐标系转换中枢
-参考 BetterGI (Better Genshin Impact) 的分辨率与坐标自适应设计 (ResolutionAdapter)：
+"""core/infra/geometry.py - 窗口几何属性与多维坐标系转换中枢
 
-解决三套坐标空间的转换映射：
-1. 捕获帧空间 (Captured Frame Space): 来自 WGC / StarRailCapture 的像素矩阵
-2. 游戏客户区空间 (Client Space): 游戏 3D/UI 引擎渲染的局部相对坐标
-3. 物理桌面绝对空间 (Desktop Screen Space): Windows 系统全局物理显示器坐标 (用于硬件级 SendInput)
+三套坐标空间：捕获帧空间 / 游戏客户区空间 / 物理桌面绝对空间（SendInput 用）。
 """
 
 import random
@@ -14,7 +9,7 @@ import ctypes
 from ctypes import wintypes
 import logging
 from dataclasses import dataclass
-from typing import Tuple, List, Optional, Sequence, Sequence
+from typing import Tuple, List, Optional, Sequence
 
 from core.infra.elevation import ensure_system_context
 from core.infra.high_performance_capture import GeometryCache
@@ -37,25 +32,19 @@ class WINDOWPLACEMENT(ctypes.Structure):
 
 class WindowGeometry:
     """游戏窗口几何参数容器"""
+
     def __init__(
         self,
         hwnd: int,
-        win_rect: Tuple[int, int, int, int],     # (left, top, right, bottom)
-        cli_rect: Tuple[int, int, int, int],     # (0, 0, width, height)
-        client_origin: Tuple[int, int],          # (origin_x, origin_y) 物理屏幕坐标
-        desktop_size: Tuple[int, int]            # (screen_w, screen_h)
+        win_rect: Tuple[int, int, int, int],
+        cli_rect: Tuple[int, int, int, int],
+        client_origin: Tuple[int, int],
+        desktop_size: Tuple[int, int],
     ):
-        self.hwnd = hwnd
-        self.win_rect = win_rect
-        self.cli_rect = cli_rect
-        self.client_origin = client_origin
-        self.desktop_size = desktop_size
-
-        self.win_width = win_rect[2] - win_rect[0]
-        self.win_height = win_rect[3] - win_rect[1]
-        self.cli_width = cli_rect[2] - cli_rect[0]
-        self.cli_height = cli_rect[3] - cli_rect[1]
-
+        self.hwnd, self.win_rect, self.cli_rect = hwnd, win_rect, cli_rect
+        self.client_origin, self.desktop_size = client_origin, desktop_size
+        self.win_width, self.win_height = win_rect[2] - win_rect[0], win_rect[3] - win_rect[1]
+        self.cli_width, self.cli_height = cli_rect[2] - cli_rect[0], cli_rect[3] - cli_rect[1]
         self.border_left = max(0, client_origin[0] - win_rect[0])
         self.title_bar_height = max(0, client_origin[1] - win_rect[1])
         self.border_right = max(0, self.win_rect[2] - (self.client_origin[0] + self.cli_width))
@@ -81,65 +70,45 @@ class CoordinateTransformer:
 
     @staticmethod
     def _compute_geometry(hwnd: int) -> Optional[WindowGeometry]:
-        """实时查询 Win32 窗口矩形、客户区、DPI 与虚拟桌面尺寸"""
+        """查询 Win32 窗口矩形、客户区与虚拟桌面尺寸（最小化时改用 WINDOWPLACEMENT 还原位置）"""
         ensure_system_context()
         if not hwnd or not user32.IsWindow(hwnd):
             return None
-
         rc_win = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(rc_win))
-
         rc_cli = wintypes.RECT()
         user32.GetClientRect(hwnd, ctypes.byref(rc_cli))
-
         pt_origin = wintypes.POINT(0, 0)
         user32.ClientToScreen(hwnd, ctypes.byref(pt_origin))
-
-        # 计算窗口 DPI 缩放比率 (以 96 DPI 为基准 1.0)
-        dpi_scale = 1.0
-        try:
-            get_dpi = getattr(user32, "GetDpiForWindow", None)
-            if get_dpi:
-                win_dpi = get_dpi(hwnd)
-                if win_dpi > 0:
-                    dpi_scale = win_dpi / 96.0
-        except Exception:
-            dpi_scale = 1.0
-
         if user32.IsIconic(hwnd) or rc_win.left <= -30000:
+            # 最小化窗口 GetWindowRect 返回哨兵坐标：用还原位置做窗口矩形，客户区仍以真实 GetClientRect 为准
             wp = WINDOWPLACEMENT()
             wp.length = ctypes.sizeof(WINDOWPLACEMENT)
             if user32.GetWindowPlacement(hwnd, ctypes.byref(wp)):
                 rc_win = wp.rcNormalPosition
-                border_x = int(round(8 * dpi_scale))
-                title_h = int(round(31 * dpi_scale))
-                border_total_x = int(round(16 * dpi_scale))
-                border_total_y = int(round(39 * dpi_scale))
-                pt_origin.x = rc_win.left + border_x
-                pt_origin.y = rc_win.top + title_h
-                rc_cli.left = 0
-                rc_cli.top = 0
-                rc_cli.right = max(0, rc_win.right - rc_win.left - border_total_x)
-                rc_cli.bottom = max(0, rc_win.bottom - rc_win.top - border_total_y)
-
-        # 多显示器虚拟桌面尺寸 (SM_CXVIRTUALSCREEN=78, SM_CYVIRTUALSCREEN=79)，获取失败回退主屏
+                win_w = int(rc_win.right - rc_win.left)
+                win_h = int(rc_win.bottom - rc_win.top)
+                cli_w = int(rc_cli.right - rc_cli.left)
+                cli_h = int(rc_cli.bottom - rc_cli.top)
+                if win_w > 0 and win_h > 0 and 0 < cli_w <= win_w and 0 < cli_h <= win_h:
+                    pt_origin.x = int(rc_win.left) + (win_w - cli_w) // 2
+                    pt_origin.y = int(rc_win.top) + (win_h - cli_h) // 2
         vw = user32.GetSystemMetrics(78)
         vh = user32.GetSystemMetrics(79)
         if vw <= 0 or vh <= 0:
             vw = user32.GetSystemMetrics(0)
             vh = user32.GetSystemMetrics(1)
-
         return WindowGeometry(
             hwnd=hwnd,
             win_rect=(rc_win.left, rc_win.top, rc_win.right, rc_win.bottom),
             cli_rect=(rc_cli.left, rc_cli.top, rc_cli.right, rc_cli.bottom),
             client_origin=(pt_origin.x, pt_origin.y),
-            desktop_size=(vw, vh)
+            desktop_size=(vw, vh),
         )
 
     @classmethod
     def get_geometry(cls, hwnd: int, use_cache: bool = True) -> Optional[WindowGeometry]:
-        """获取当前指定窗口的几何结构（默认复用 TTL GeometryCache，窗口失效时立即淘汰）"""
+        """获取指定窗口几何结构（默认复用 TTL 缓存，窗口失效时立即淘汰）"""
         ensure_system_context()
         if not hwnd or not user32.IsWindow(hwnd):
             cls._geom_cache.invalidate(hwnd)
@@ -158,7 +127,7 @@ class CoordinateTransformer:
         cap_x: float,
         cap_y: float,
         cap_w: Optional[int] = None,
-        cap_h: Optional[int] = None
+        cap_h: Optional[int] = None,
     ) -> Tuple[int, int]:
         """在已取得的窗口几何上执行捕获帧→屏幕坐标换算（纯计算，不重复查询窗口）"""
         if cap_w is not None and cap_h is not None and cap_w > 0 and cap_h > 0:
@@ -174,11 +143,10 @@ class CoordinateTransformer:
                 screen_x = geom.client_origin[0] + int(round(cap_x * scale_x))
                 screen_y = geom.client_origin[1] + int(round(cap_y * scale_y))
         else:
-            is_window_framed = (geom.win_height > geom.cli_height + 10)
+            is_window_framed = geom.win_height > geom.cli_height + 10
             base_x, base_y = (geom.win_rect[0], geom.win_rect[1]) if is_window_framed else geom.client_origin
             screen_x = base_x + int(round(cap_x))
             screen_y = base_y + int(round(cap_y))
-
         return screen_x, screen_y
 
     @classmethod
@@ -188,9 +156,9 @@ class CoordinateTransformer:
         cap_x: float,
         cap_y: float,
         cap_w: Optional[int] = None,
-        cap_h: Optional[int] = None
+        cap_h: Optional[int] = None,
     ) -> Tuple[int, int]:
-        """将捕获帧中的像素坐标转换为物理桌面屏幕绝对坐标（自适应标题栏补偿与高 DPI / 分辨率缩放）"""
+        """捕获帧像素坐标 → 物理桌面屏幕绝对坐标（自适应标题栏补偿与高 DPI 缩放）"""
         geom = cls.get_geometry(hwnd)
         if not geom:
             return int(round(cap_x)), int(round(cap_y))
@@ -202,9 +170,9 @@ class CoordinateTransformer:
         hwnd: int,
         box: List[float],
         cap_w: Optional[int] = None,
-        cap_h: Optional[int] = None
+        cap_h: Optional[int] = None,
     ) -> Tuple[int, int, int, int]:
-        """将捕获帧内的矩形框 [x1, y1, x2, y2] 映射为物理屏幕绝对矩形框 (left, top, right, bottom)"""
+        """捕获帧矩形 [x1, y1, x2, y2] → 物理屏幕绝对矩形 (left, top, right, bottom)"""
         geom = cls.get_geometry(hwnd)
         if not geom:
             x1, y1 = int(round(box[0])), int(round(box[1]))
@@ -216,21 +184,19 @@ class CoordinateTransformer:
 
     @classmethod
     def capture_to_client(cls, *args, **kwargs) -> Tuple[int, int]:
-        """将捕获图像坐标精确转换为游戏窗口客户区坐标（含 DPI/分辨率缩放因子修正）"""
+        """捕获图像坐标 → 游戏窗口客户区坐标（含 DPI/分辨率缩放修正）；兼容多组位置参数形态"""
         geom: Optional[WindowGeometry] = None
-        cap_w = int(kwargs.get("cap_w", 0) or 0)
-        cap_h = int(kwargs.get("cap_h", 0) or 0)
-
+        cap_w, cap_h = int(kwargs.get("cap_w", 0) or 0), int(kwargs.get("cap_h", 0) or 0)
         if len(args) >= 3:
             if isinstance(args[2], WindowGeometry):
                 cap_x, cap_y, geom = args[0], args[1], args[2]
-                if len(args) > 3: cap_w = int(args[3] or 0)
-                if len(args) > 4: cap_h = int(args[4] or 0)
+                cap_w = int(args[3] or 0) if len(args) > 3 else cap_w
+                cap_h = int(args[4] or 0) if len(args) > 4 else cap_h
             elif isinstance(args[0], int):
                 hwnd, cap_x, cap_y = args[0], args[1], args[2]
                 geom = cls.get_geometry(hwnd)
-                if len(args) > 3: cap_w = int(args[3] or 0)
-                if len(args) > 4: cap_h = int(args[4] or 0)
+                cap_w = int(args[3] or 0) if len(args) > 3 else cap_w
+                cap_h = int(args[4] or 0) if len(args) > 4 else cap_h
             else:
                 cap_x, cap_y = args[0], args[1]
         else:
@@ -239,10 +205,8 @@ class CoordinateTransformer:
             geom = kwargs.get("geom")
             if geom is None and "hwnd" in kwargs:
                 geom = cls.get_geometry(kwargs["hwnd"])
-
         if not geom:
             return int(round(cap_x)), int(round(cap_y))
-
         rel_x = max(0, cap_x - geom.border_left)
         rel_y = max(0, cap_y - geom.title_bar_height)
         border_r = getattr(geom, "border_right", 0)
@@ -255,7 +219,7 @@ class CoordinateTransformer:
 
     @classmethod
     def client_to_screen(cls, hwnd: int, client_x: float, client_y: float) -> Tuple[int, int]:
-        """将客户区坐标转换为物理屏幕坐标"""
+        """客户区坐标 → 物理屏幕坐标"""
         geom = cls.get_geometry(hwnd)
         if not geom:
             return int(client_x), int(client_y)
@@ -267,41 +231,35 @@ class CoordinateTransformer:
         box: List[float],
         max_jitter_pixels: float = 3.5,
         inner_ratio: float = 0.08,
-        sigma_ratio: float = 0.025
+        sigma_ratio: float = 0.025,
     ) -> Tuple[int, int]:
-        """精准定位到标识框几何中心，并按 sigma_ratio 施加受 inner_ratio/max_jitter_pixels 约束的高斯微抖动"""
+        """定位标识框几何中心，并按 sigma_ratio 施加受 inner_ratio/max_jitter_pixels 约束的高斯微抖动"""
         x1, y1, x2, y2 = box[:4]
         w = max(1.0, float(x2 - x1))
         h = max(1.0, float(y2 - y1))
         cx = (x1 + x2) / 2.0
         cy = (y1 + y2) / 2.0
-
         max_dx = min(float(max_jitter_pixels), (w * inner_ratio) / 2.0)
         max_dy = min(float(max_jitter_pixels), (h * inner_ratio) / 2.0)
-
         ratio = max(0.0, float(sigma_ratio))
         if ratio <= 0.0 or max_dx <= 0.0 or max_dy <= 0.0:
             return int(round(cx)), int(round(cy))
-
         sigma_x = min(max_dx, w * ratio)
         sigma_y = min(max_dy, h * ratio)
-
         dx = max(-max_dx, min(max_dx, random.gauss(0, sigma_x)))
         dy = max(-max_dy, min(max_dy, random.gauss(0, sigma_y)))
-
         return int(round(cx + dx)), int(round(cy + dy))
 
     @staticmethod
     def get_slot_foot_anchor(box: List[int]) -> Tuple[int, int]:
-        """计算槽位底部中心吸附点"""
+        """槽位底部中心吸附点"""
         return int(round((box[0] + box[2]) / 2.0)), int(round(box[3]))
 
 
 @dataclass(frozen=True)
 class UILayoutAnchors:
-    """
-    标准化归一化 UI 几何锚点坐标系统 (基于 16:9 视口归一化比例 (norm_x, norm_y))
-    """
+    """标准化归一化 UI 几何锚点坐标系统（16:9 视口归一化比例）"""
+
     bench_zone_sell_left: Tuple[float, float] = GLOBAL_SETTINGS.ui.bench_zone_sell_left
     bench_zone_sell_right: Tuple[float, float] = GLOBAL_SETTINGS.ui.bench_zone_sell_right
 
@@ -312,34 +270,23 @@ class UILayoutAnchors:
         screen_h: int,
         target_aspect: Optional[float] = None,
     ) -> Tuple[int, int, int, int]:
-        """计算捕获帧内 16:9 游戏内容有效区域 (offset_x, offset_y, vp_w, vp_h)。
-
-        - 标准 16:9（如 1920x1080、2560x1440）：零偏移，返回 (0, 0, screen_w, screen_h)；
-        - 超宽屏（current_aspect > 16:9，如 21:9/32:9）：左右黑边补偿；
-        - 窄高/带标题栏窗口（current_aspect < 16:9，如 16:10 或 2562x1479）：上下黑边/边框补偿。
-        """
-        sw = int(screen_w or 0)
-        sh = int(screen_h or 0)
+        """16:9 游戏内容有效区域 (offset_x, offset_y, vp_w, vp_h)，超宽/窄高屏做黑边补偿"""
+        sw, sh = int(screen_w or 0), int(screen_h or 0)
         if sw <= 0 or sh <= 0:
             return 0, 0, 0, 0
         eff_aspect = float(target_aspect) if target_aspect is not None else float(GLOBAL_SETTINGS.ui.target_aspect_ratio)
         current_aspect = sw / float(sh)
-
         if abs(current_aspect - eff_aspect) < 0.01:
             return 0, 0, sw, sh
-
         if current_aspect > eff_aspect:
             vp_w = int(round(sh * eff_aspect))
-            offset_x = (sw - vp_w) // 2
-            return offset_x, 0, vp_w, sh
-
+            return (sw - vp_w) // 2, 0, vp_w, sh
         vp_h = int(round(sw / eff_aspect))
-        offset_y = (sh - vp_h) // 2
-        return 0, offset_y, sw, vp_h
+        return 0, (sh - vp_h) // 2, sw, vp_h
 
     @classmethod
     def get_anchor_pos(cls, anchor: Tuple[float, float], screen_w: int, screen_h: int) -> Tuple[int, int]:
-        """基于 16:9 标准安全视口做自适应黑边补偿，完美兼容 16:9、16:10、21:9、32:9"""
+        """归一化锚点 → 屏幕像素坐标（兼容 16:9 / 16:10 / 21:9 / 32:9）"""
         offset_x, offset_y, vp_w, vp_h = cls.get_content_viewport(screen_w, screen_h)
         if vp_w <= 0 or vp_h <= 0:
             return 0, 0
@@ -352,7 +299,7 @@ class UILayoutAnchors:
         screen_w: int,
         screen_h: int,
     ) -> List[int]:
-        """将 16:9 内容区归一化矩形 [nx1, ny1, nx2, ny2] 转换为帧像素坐标。"""
+        """16:9 内容区归一化矩形 → 帧像素矩形"""
         if not isinstance(norm_box, (list, tuple)) or len(norm_box) < 4:
             return [0, 0, 0, 0]
         x1, y1 = cls.get_anchor_pos((float(norm_box[0]), float(norm_box[1])), screen_w, screen_h)
@@ -361,7 +308,7 @@ class UILayoutAnchors:
 
 
 def get_anchor_pos(anchor: Tuple[float, float], screen_w: int, screen_h: int) -> Tuple[int, int]:
-    """转换归一化锚点至屏幕像素坐标快捷函数"""
+    """归一化锚点 → 屏幕像素坐标"""
     return UILayoutAnchors.get_anchor_pos(anchor, screen_w, screen_h)
 
 
@@ -370,7 +317,7 @@ def get_content_viewport(
     screen_h: int,
     target_aspect: Optional[float] = None,
 ) -> Tuple[int, int, int, int]:
-    """获取 16:9 内容有效区域 (offset_x, offset_y, vp_w, vp_h) 快捷函数"""
+    """16:9 内容有效区域 (offset_x, offset_y, vp_w, vp_h)"""
     return UILayoutAnchors.get_content_viewport(screen_w, screen_h, target_aspect=target_aspect)
 
 
@@ -379,7 +326,7 @@ def normalized_box_to_pixels(
     screen_w: int,
     screen_h: int,
 ) -> List[int]:
-    """将 16:9 内容区归一化矩形转换为像素矩形快捷函数"""
+    """16:9 内容区归一化矩形 → 像素矩形"""
     return UILayoutAnchors.normalized_box_to_pixels(norm_box, screen_w, screen_h)
 
 
