@@ -713,8 +713,15 @@ class DualAxisCombatModel:
         dps_m = max(0.68, min(1.12, dps_m)); ehp_m = max(0.68, min(1.12, ehp_m))
         enemy_hp_m = max(0.90, min(1.60, enemy_hp_m)); enemy_dps_m = max(0.90, min(1.60, enemy_dps_m)); cd_delta = max(-0.18, min(0.04, cd_delta))
         return (round(dps_m, 4), round(ehp_m, 4), round(enemy_hp_m, 4), round(enemy_dps_m, 4), round(cd_delta, 4), notes)
+    def _resolve_node_number(self, stage_id: str, plane: int, round_index: Optional[int]) -> int:
+        if round_index is not None and int(round_index) >= 0: return int(round_index) + 1
+        for idx, st in enumerate(getattr(self.bundle, "stage_flow", None) or ()):
+            if str(st.get("stage_id") or "") == str(stage_id): return idx + 1
+        try: p, r = (int(x) for x in str(stage_id).split("-", 1))
+        except (TypeError, ValueError): return max(1, (int(plane) - 1) * 8 + 1)
+        return (0 if p <= 1 else (9 if p == 2 else 16)) + max(1, r)
     def resolve_battle(self, *, stage_id: str, plane: int, node_type: str, difficulty: str, field_units: Sequence[SimUnit], modifiers: SimActiveModifiers, rng: random.Random, extra_enemy_mult: float =
-        1.0, bag_item_count: int = 0) -> CombatReport:
+        1.0, bag_item_count: int = 0, round_index: Optional[int] = None) -> CombatReport:
         team_eval = self.evaluate_team(field_units, modifiers, stage_id=stage_id, plane=plane)
         team_dps = float(team_eval["team_dps"]); team_ehp = float(team_eval["team_ehp"]); team_power = float(team_eval["team_power"]); active_bonds = team_eval["active_bonds"]
         enemy_hp, enemy_dps, enemy_power = self.get_enemy_profile(stage_id=stage_id, plane=plane, node_type=node_type, difficulty=difficulty, modifiers=modifiers, extra_enemy_mult=extra_enemy_mult)
@@ -748,12 +755,13 @@ class DualAxisCombatModel:
         won = rng.random() < win_prob
         if won: hp_loss = 0
         else:
-            hp_rules = (getattr(self.bundle, "combat_benchmark", {}) or {}).get("hp_loss_rules") or {}
-            base_map = hp_rules.get("base_loss_by_plane") or hp_rules.get("base_by_plane") or {"1": 6, "2": 10, "3": 15}; base_loss = float(base_map.get(f"plane{plane}", base_map.get(str(plane), 8)))
-            if node_type == "boss": base_loss *= float(hp_rules.get("boss_extra_mult", 1.5) or 1.5)
-            deficit = max(0.0, min(2.0, clear_time_ratio - 0.85)); diff_map = (getattr(self.bundle, "combat_benchmark", {}) or {}).get("difficulty_map") or {}
-            d_hp_mult = float((diff_map.get(difficulty) or {}).get("hp_loss_mult", 1.0))
-            hp_loss = int(round(base_loss * (1.0 + 0.65 * deficit) * d_hp_mult * float(modifiers.hp_loss_mult))); hp_loss = max(1, min(35, hp_loss))
+            # 用户实机确认公式：失败扣血 = 10 + 当前节点数 * 未消灭比例（再乘词缀 hp_loss_mult）
+            node_num = self._resolve_node_number(stage_id, plane, round_index)
+            if t_clear == float("inf") or clear_time_ratio >= 1e6: remaining_ratio = 1.0
+            else: remaining_ratio = max(0.05, min(1.0, 1.0 - 1.0 / max(1.0, clear_time_ratio)))
+            breakdown["node_num"] = float(node_num); breakdown["remaining_enemy_ratio"] = round(remaining_ratio, 4)
+            hp_loss = int(round((10.0 + float(node_num) * remaining_ratio) * float(modifiers.hp_loss_mult)))
+            hp_loss = max(10, min(50, hp_loss))
         return CombatReport(won=won, hp_loss=hp_loss, win_prob=round(win_prob, 4), team_dps=round(team_dps, 1), team_ehp=round(team_ehp, 1), team_power=round(team_power, 1), enemy_power=
             round(enemy_power, 1), clear_time_ratio=round(clear_time_ratio, 3), active_bonds=active_bonds, breakdown=breakdown)
 

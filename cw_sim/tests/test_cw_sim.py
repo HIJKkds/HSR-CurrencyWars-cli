@@ -141,5 +141,61 @@ class CwSimRegressionTests(unittest.TestCase):
         self.assertEqual(report["pop_cap"]["mean"], 6.0)
 
 
+
+    def test_a8_has_4_affixes_and_stage_flow_matches_schedule(self):
+        import json
+        from cw_sim.data_loader import load_sim_data
+
+        bundle = load_sim_data()
+        self.assertEqual(bundle.a8_affix_count, 4)
+        self.assertEqual(bundle.affix_count_for_difficulty("A8_20"), 4)
+        sched = json.loads((ROOT / "autochess" / "data" / "stage_schedule.json").read_text(encoding="utf-8"))
+        by_id = {st["stage_id"]: st for st in bundle.stage_flow}
+        env_stages = [st["stage_id"] for st in bundle.stage_flow if "env_select" in (st.get("triggers_modal") or [])]
+        self.assertEqual(env_stages, ["1-1"])
+        for sid in sched["supply_stages"]:
+            self.assertEqual(by_id[sid]["node_type"], "supply")
+            self.assertIn("supply", by_id[sid]["triggers_modal"])
+        for sid in sched["encounter_stages"]:
+            self.assertEqual(by_id[sid]["node_type"], "encounter")
+            self.assertIn("encounter", by_id[sid]["triggers_modal"])
+
+    def test_defeat_hp_loss_follows_10_plus_node_times_remaining_ratio(self):
+        import random
+        from cw_sim.combat_model import DualAxisCombatModel
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.schemas import SimActiveModifiers
+
+        bundle = load_sim_data()
+        cm = DualAxisCombatModel(bundle)
+        # Empty board => t_clear = inf => remaining_ratio = 1.0 => loss = 10 + node_num
+        rep1 = cm.resolve_battle(stage_id="1-1", plane=1, node_type="combat", difficulty="A8_20", field_units=[], modifiers=SimActiveModifiers(), rng=random.Random(1), round_index=0)
+        self.assertFalse(rep1.won)
+        self.assertEqual(rep1.hp_loss, 11)
+        rep23 = cm.resolve_battle(stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20", field_units=[], modifiers=SimActiveModifiers(), rng=random.Random(1), round_index=22)
+        self.assertFalse(rep23.won)
+        self.assertEqual(rep23.hp_loss, 33)
+
+    def test_random_dice_equipment_requires_empty_slots_and_blocks_more_items(self):
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.environment import SimConfig, StandaloneCurrencyWarEnv
+
+        bundle = load_sim_data()
+        env = StandaloneCurrencyWarEnv(SimConfig(difficulty="standard", seed=1), bundle=bundle)
+        spec = next(iter(bundle.characters.values()))
+        u = env._make_unit(spec, zone="front", slot_idx=0)
+        env.field_units.append(u)
+        env.bag_items = ["折叠小刀", "随便骰子", "反曲弓"]
+        # Equipping 随便骰子 on 0-item unit succeeds, then further equips fail
+        self.assertTrue(env.equip_bag_item(1, u.uid))
+        self.assertFalse(env.equip_bag_item(0, u.uid))
+        # Equipping 随便骰子 on non-empty unit fails
+        u2 = env._make_unit(spec, zone="bench", slot_idx=0)
+        u2.equipped_items = ["折叠小刀"]
+        env.bench_units.append(u2)
+        env.bag_items = ["随便骰子"]
+        self.assertFalse(env.equip_bag_item(0, u2.uid))
+
+
 if __name__ == "__main__":
     unittest.main()

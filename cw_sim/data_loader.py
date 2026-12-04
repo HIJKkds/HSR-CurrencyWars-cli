@@ -265,8 +265,8 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
                   "is_boss": round_no == count, "boss_stage": f"{plane}-{count}", })
     raw_cb = _read_json(root / "combat_benchmark.json", {}); combat_benchmark: Dict[str, Any] = dict(raw_cb) if isinstance(raw_cb, dict) else {}
     tiers_map: Dict[str, Dict[str, Any]] = { "standard": {"enemy_hp_mult": 1.0, "enemy_atk_mult": 1.0, "enemy_speed_pct": 0.0, "hp_loss_mult": 0.90, "affix_count": 0},
-      "A8_18": {"enemy_hp_mult": 1.68, "enemy_atk_mult": 1.46, "enemy_speed_pct": 35.0, "hp_loss_mult": 1.05, "affix_count": 8},
-      "A8_20": {"enemy_hp_mult": 1.75, "enemy_atk_mult": 1.50, "enemy_speed_pct": 40.0, "hp_loss_mult": 1.10, "affix_count": 8}, }
+      "A8_18": {"enemy_hp_mult": 1.68, "enemy_atk_mult": 1.46, "enemy_speed_pct": 35.0, "hp_loss_mult": 1.05, "affix_count": 4},
+      "A8_20": {"enemy_hp_mult": 1.75, "enemy_atk_mult": 1.50, "enemy_speed_pct": 40.0, "hp_loss_mult": 1.10, "affix_count": 4}, }
     if isinstance(combat_benchmark.get("difficulty_tiers"), list):
         for entry in combat_benchmark["difficulty_tiers"]:
             if not (isinstance(entry, dict) and entry.get("id")): continue
@@ -290,7 +290,7 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
         tiers_map[tid] = merged
     a8_affix_count = _as_int(mechanics.get("affix_count_a8"))
     if a8_affix_count is None: a8_affix_count = _as_int((tiers_map.get("A8") or {}).get("affix_count"))
-    a8_affix_count = max(0, int(a8_affix_count)) if a8_affix_count is not None else 8
+    a8_affix_count = max(0, int(a8_affix_count)) if a8_affix_count is not None else 4
     for tid in ("A8", "A8_18", "A8_20"):
         base_tier = tiers_map.get(tid)
         if base_tier is None:

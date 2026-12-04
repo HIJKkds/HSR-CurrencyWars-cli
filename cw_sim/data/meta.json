@@ -3,126 +3,126 @@
   "season": "season_2",
   "files": {
     "characters.json": {
-      "bytes": 67386,
-      "generated_sha256": "f1ddbbdeb2de81c32623c170cb5b932b4698cb0511afb81041c59dc663b30c28",
+      "bytes": 64083,
+      "generated_sha256": "c7cb6a61f31719b2fb0b30c26751b3d007e86b7395bf2a7eb29577d6db66df29",
       "sources": [
         {
           "path": "bwiki_characters_s2.json",
-          "sha256": "65171befb37decd2ac493dc8cb86b757205e21eae8fc2589f6e3c2ed4fa99274"
+          "sha256": "9928a893a90a7ae2b668c9d5d08ad3bc53a84583976f3c9d83ea6535dbd58f64"
         },
         {
           "path": "role_classifications.json",
-          "sha256": "ed15b5422bec9f5dd81995403168ebcb991a40fd8134e01a120afa3c695436f0"
+          "sha256": "6608edd3adf19384f30c34f3289c811615dcb4ea97b4949b67605f6c9edb9a73"
         },
         {
           "path": "character_equipment.json",
-          "sha256": "81c9e0b8694e12ff937edcb7e202fbf6d70c45ecfca521d97811db09d461a75a"
+          "sha256": "1a28f4b42783920b0e0e84b716aacf400a2becf446d3167c4c6edc66f01753a4"
         }
       ]
     },
     "bonds.json": {
-      "bytes": 91271,
-      "generated_sha256": "5b53bedf4cb6a236bb3dce52385b9809a5419431cf52cdb5852d32628dc8354f",
+      "bytes": 88184,
+      "generated_sha256": "6d5092ed5042fae173661c577c26606bce41da3de8ec43f9aa873bf6fd721e5a",
       "sources": [
         {
           "path": "bonds.json",
-          "sha256": "d2608452e739b0ab97c53e8a12f4a07258cf519b9abee3e160860c82549d0748"
+          "sha256": "a4c0357af44aa6d14e0046040bb783315204a20c9113526a5466839063b7e047"
         },
         {
           "path": "bond_tiers.json",
-          "sha256": "72dd9d70d15d63f97c086dda5a2659dabc4d5b42dd0b071aaed7f952a119ccde"
+          "sha256": "88e18987f347f48960ad3d081825a9c5d9f611f2d196ecb9df2ee12573e137de"
         },
         {
           "path": "bond_classifications.json",
-          "sha256": "8b8bc1b403038c526cd97a4838df6203a07473dc0ffef62762abe34e8847318e"
+          "sha256": "1249a28ee6309b06e0972ab290ed6c4077bc47f8a53c8b09bdb84084f6b7ae2c"
         },
         {
           "path": "bwiki_characters_s2.json",
-          "sha256": "65171befb37decd2ac493dc8cb86b757205e21eae8fc2589f6e3c2ed4fa99274"
+          "sha256": "9928a893a90a7ae2b668c9d5d08ad3bc53a84583976f3c9d83ea6535dbd58f64"
         }
       ]
     },
     "equipment.json": {
-      "bytes": 81021,
-      "generated_sha256": "51a11590a44361932766f15ed074249fb59a27ce54e36c9f4fe31a6533f6a0d3",
+      "bytes": 78506,
+      "generated_sha256": "b064164142465e32353fc14df0cf0b2149dab3e760c9d8ac97f619ab8a450d41",
       "sources": [
         {
           "path": "equipment_synthesis_tree.json",
-          "sha256": "67508dca883701aab7ef95993e1798c59bb1667837c6de3d7af942d006f7b481"
+          "sha256": "4bfb63bce4f1fbe8676b354eae6e123fe21c3d8f2c3a8ec7d405c211ac688530"
         },
         {
           "path": "equipment.json",
-          "sha256": "dab2094b42e7b15d884d642b9914f529b568a2bc972df89ef316cfe81d69478f"
+          "sha256": "aecaf9a4b14a64f95f7be7dd70cf7db0d54ba69620fc3d6fad5d8e60bf7dfcc4"
         }
       ]
     },
     "economy_tables.json": {
-      "bytes": 3561,
-      "generated_sha256": "663c79d1ca0c02a33688a4593e8372a1646fa13751a8ca6b8c73c7ea525e27c7",
+      "bytes": 3428,
+      "generated_sha256": "242f0df00dfb7734f8e925051dbc17c2248d5a97e772405c45223fc138596371",
       "sources": [
         {
           "path": "sim/economy_tables.json",
-          "sha256": "17489aec5537218423f6721816e57d12cfa81502876ffb50dfe6c380af022e0a"
+          "sha256": "1a9438784cfb9126d8486abc138d3587c3c892564ac772d91420fe081303050a"
         }
       ]
     },
     "shop_odds.json": {
-      "bytes": 3027,
-      "generated_sha256": "eefc8ef087ff964294a0ba7db7ccd7488df0753eeb1e80cf4f1d42d2e2eae55b",
+      "bytes": 2897,
+      "generated_sha256": "e006b80ad65d6c441751beb66c744d5be6932dd3d7c3eed8ca143b843991cb04",
       "sources": [
         {
           "path": "sim/shop_odds.json",
-          "sha256": "3531fb54ca7eb432f5f800120fd9ff085c5f0abf79a81aa4ca66b86f19044649"
+          "sha256": "cbf3489717cf80a0ac971a791d4f63883cd91b20fd9383aa5c3666790fd38bff"
         }
       ]
     },
     "stage_flow.json": {
-      "bytes": 12815,
-      "generated_sha256": "825f10ca9e4abdb0a28e8dd387aacec1cf06cbf1dafb24307954b01e2c5827c1",
+      "bytes": 12222,
+      "generated_sha256": "0ed9d9f4dba32bbea599e1205fb9e2082926bc6423548f81f80a88684dd93a13",
       "sources": [
         {
           "path": "sim/stage_flow.json",
-          "sha256": "9f269f155f351e8f7f3a51ad9331f9b94e86a16df8e27f53e89e882b77bbf6ed"
+          "sha256": "5033fd1253fa0a45d6284a63a8fdd2e44503e3c67fb9dff1088a83450b540880"
         }
       ]
     },
     "combat_benchmark.json": {
-      "bytes": 47534,
-      "generated_sha256": "e885f697fbcb7a691e24e0ed1c411e15ccaf5954d92aa2b0e05e663be9d91f60",
+      "bytes": 46070,
+      "generated_sha256": "aa88fcdff5ed8aba2ebf00310d2b65a576d96fb9f9b930744f11b8018942def9",
       "sources": [
         {
           "path": "sim/combat_benchmark.json",
-          "sha256": "bdecb090882194c0913f504e7d949382275e5ac11a8ca2c4e7f5a62e0169f106"
+          "sha256": "390c8d52a9babc7c60b969dc09c362574e30254d34afc742e7d5974ac9aa3fe3"
         }
       ]
     },
     "affixes.json": {
-      "bytes": 28775,
-      "generated_sha256": "49b6b8f4b3afc37fdd0d111eb1de6d6e1aa8f73a84a8d528e3fb0e4442373613",
+      "bytes": 27944,
+      "generated_sha256": "2a9f932c0db26937b5618cf8f3726c207c8dad1f8552aac5937894dd664d2db8",
       "sources": [
         {
           "path": "sim/combat_benchmark.json",
-          "sha256": "bdecb090882194c0913f504e7d949382275e5ac11a8ca2c4e7f5a62e0169f106"
+          "sha256": "390c8d52a9babc7c60b969dc09c362574e30254d34afc742e7d5974ac9aa3fe3"
         },
         {
           "path": "bwiki_affixes.json",
-          "sha256": "c7237cb537136611ffd4d4488fec441386cf8f1294efae6dafa33ad1f95aeff0"
+          "sha256": "08f1531c004f176b336f27568e0f1aa59d76263f80737c6bd47a42f636dcac55"
         }
       ]
     },
     "bosses.json": {
-      "bytes": 19317,
-      "generated_sha256": "41753b30f0e58fae834a33982e344380427adc99095fbde8fa89f611248847ef",
+      "bytes": 18530,
+      "generated_sha256": "c23f0ce620080bf5938c77c0f92fcfd7a27a5839aaa9dfe5f4edd7cd18229e09",
       "sources": [
         {
           "path": "bwiki_bosses.json",
-          "sha256": "2180b468cf26205b5f4ef326a1f01d99e2264f1021f2105ee2bd28869b88b264"
+          "sha256": "6a341d855aacb71316c860d2cff43b71a5234ecbe3a6944a06fc92185d6c20d2"
         }
       ]
     },
     "modals.json": {
-      "bytes": 153447,
-      "generated_sha256": "b2ff223c22c6ed13b08c2b933d2ea0f29f64aafa3a08fd527a516acd15279293",
+      "bytes": 148713,
+      "generated_sha256": "60d7785582b2850ecb22b4f5800039cf3167fac67fd29375c8ac7120994fbcae",
       "sources": [
         {
           "path": "investment_environment_weights.json",
@@ -130,15 +130,15 @@
         },
         {
           "path": "investment_strategy_weights.json",
-          "sha256": "262b52865d32fec99ddd82311077806d76d48fea890b06dbc2a0b571a24d701d"
+          "sha256": "f718dbcaf889cf58f23a0773cb78aa138d18fa973a0cd74a3161fc58fd29b4d8"
         },
         {
           "path": "protagonist_halo_weights.json",
-          "sha256": "6f2852655a18148afc7026de313e777255edc404fc1d90392a9e51f957aa9adf"
+          "sha256": "219ffbee9b0bc1700f070208604a53d3615b2a3caea511fa6a058b0fd8f10743"
         },
         {
           "path": "protagonist_halo_rules.yaml",
-          "sha256": "0ff906cb20d84993df06634664bba94bd926daf98e960a7834a904c4a953e0e1"
+          "sha256": "2e0d9f843eb408ccd743cc2efde626a04feeed326780826e637bf0c47a7cefb6"
         },
         {
           "path": "tea_break_weights.json",
@@ -151,40 +151,40 @@
       ]
     },
     "community_samples.json": {
-      "bytes": 5404,
-      "generated_sha256": "64fb97ba6983d511941bfe098f0e39d04097c4953088dda9368768910246b190",
+      "bytes": 5147,
+      "generated_sha256": "61cef9a625ad01df4107119d513805bf60ef081052bb5bcfda55237f31af0f06",
       "sources": []
     }
   },
   "issues": [
     "shop_odds_population_estimated_overridden"
   ],
-  "generated_at": "2026-12-04 23:23:20",
+  "generated_at": "2026-12-04 17:26:42",
   "source_root": "autochess/data",
   "independent": true,
   "exporter": "cw_sim.sync_data",
   "source_sha256": {
-    "sim/combat_benchmark.json": "bdecb090882194c0913f504e7d949382275e5ac11a8ca2c4e7f5a62e0169f106",
-    "bwiki_affixes.json": "c7237cb537136611ffd4d4488fec441386cf8f1294efae6dafa33ad1f95aeff0",
-    "bonds.json": "d2608452e739b0ab97c53e8a12f4a07258cf519b9abee3e160860c82549d0748",
-    "bond_tiers.json": "72dd9d70d15d63f97c086dda5a2659dabc4d5b42dd0b071aaed7f952a119ccde",
-    "bond_classifications.json": "8b8bc1b403038c526cd97a4838df6203a07473dc0ffef62762abe34e8847318e",
-    "bwiki_characters_s2.json": "65171befb37decd2ac493dc8cb86b757205e21eae8fc2589f6e3c2ed4fa99274",
-    "bwiki_bosses.json": "2180b468cf26205b5f4ef326a1f01d99e2264f1021f2105ee2bd28869b88b264",
-    "role_classifications.json": "ed15b5422bec9f5dd81995403168ebcb991a40fd8134e01a120afa3c695436f0",
-    "character_equipment.json": "81c9e0b8694e12ff937edcb7e202fbf6d70c45ecfca521d97811db09d461a75a",
+    "sim/combat_benchmark.json": "390c8d52a9babc7c60b969dc09c362574e30254d34afc742e7d5974ac9aa3fe3",
+    "bwiki_affixes.json": "08f1531c004f176b336f27568e0f1aa59d76263f80737c6bd47a42f636dcac55",
+    "bonds.json": "a4c0357af44aa6d14e0046040bb783315204a20c9113526a5466839063b7e047",
+    "bond_tiers.json": "88e18987f347f48960ad3d081825a9c5d9f611f2d196ecb9df2ee12573e137de",
+    "bond_classifications.json": "1249a28ee6309b06e0972ab290ed6c4077bc47f8a53c8b09bdb84084f6b7ae2c",
+    "bwiki_characters_s2.json": "9928a893a90a7ae2b668c9d5d08ad3bc53a84583976f3c9d83ea6535dbd58f64",
+    "bwiki_bosses.json": "6a341d855aacb71316c860d2cff43b71a5234ecbe3a6944a06fc92185d6c20d2",
+    "role_classifications.json": "6608edd3adf19384f30c34f3289c811615dcb4ea97b4949b67605f6c9edb9a73",
+    "character_equipment.json": "1a28f4b42783920b0e0e84b716aacf400a2becf446d3167c4c6edc66f01753a4",
     "community_lineup_samples/20261201_a8_sss/samples.json": "143a6be6950941685091d79a7ab494551e4d099fc898198d5abef74dd6deadc1",
-    "sim/economy_tables.json": "17489aec5537218423f6721816e57d12cfa81502876ffb50dfe6c380af022e0a",
-    "equipment_synthesis_tree.json": "67508dca883701aab7ef95993e1798c59bb1667837c6de3d7af942d006f7b481",
-    "equipment.json": "dab2094b42e7b15d884d642b9914f529b568a2bc972df89ef316cfe81d69478f",
+    "sim/economy_tables.json": "1a9438784cfb9126d8486abc138d3587c3c892564ac772d91420fe081303050a",
+    "equipment_synthesis_tree.json": "4bfb63bce4f1fbe8676b354eae6e123fe21c3d8f2c3a8ec7d405c211ac688530",
+    "equipment.json": "aecaf9a4b14a64f95f7be7dd70cf7db0d54ba69620fc3d6fad5d8e60bf7dfcc4",
     "investment_environment_weights.json": "4ea2012ec84ee0f4ed34a11a12dea8f1f3b068e0d45f114cc2d79ee34fed51cf",
-    "investment_strategy_weights.json": "262b52865d32fec99ddd82311077806d76d48fea890b06dbc2a0b571a24d701d",
-    "protagonist_halo_weights.json": "6f2852655a18148afc7026de313e777255edc404fc1d90392a9e51f957aa9adf",
-    "protagonist_halo_rules.yaml": "0ff906cb20d84993df06634664bba94bd926daf98e960a7834a904c4a953e0e1",
+    "investment_strategy_weights.json": "f718dbcaf889cf58f23a0773cb78aa138d18fa973a0cd74a3161fc58fd29b4d8",
+    "protagonist_halo_weights.json": "219ffbee9b0bc1700f070208604a53d3615b2a3caea511fa6a058b0fd8f10743",
+    "protagonist_halo_rules.yaml": "2e0d9f843eb408ccd743cc2efde626a04feeed326780826e637bf0c47a7cefb6",
     "tea_break_weights.json": "67e0377ab6e442aad3f7f3b99c3302b6c72fef6b248f05895ebe76e88d483a35",
     "chimera_garden_weights.json": "0beb82ffe53a140f71695fd7cc56fb4bceb5594d80257e070863443883d84e69",
-    "sim/shop_odds.json": "3531fb54ca7eb432f5f800120fd9ff085c5f0abf79a81aa4ca66b86f19044649",
-    "sim/stage_flow.json": "9f269f155f351e8f7f3a51ad9331f9b94e86a16df8e27f53e89e882b77bbf6ed"
+    "sim/shop_odds.json": "cbf3489717cf80a0ac971a791d4f63883cd91b20fd9383aa5c3666790fd38bff",
+    "sim/stage_flow.json": "5033fd1253fa0a45d6284a63a8fdd2e44503e3c67fb9dff1088a83450b540880"
   },
   "manual_overrides": [
     {
@@ -288,8 +288,8 @@
       "id": "difficulty.a8_affix_count",
       "target": "mechanics",
       "key": "affix_count_a8",
-      "value": 8,
-      "reason": "A8 完整 8 词条，禁止 data_loader 静默丢词条",
+      "value": 4,
+      "reason": "用户实机确认 A8_20 实际为 4 个词条",
       "applied": true
     },
     {

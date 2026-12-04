@@ -36,8 +36,7 @@
           "node_type": "combat",
           "node_kind": "normal",
           "triggers_modal": [
-            "env_select",
-            "chimera_garden"
+            "env_select"
           ],
           "expected_drops": {
             "equip_piece": [
@@ -78,8 +77,8 @@
         },
         {
           "stage_id": "1-3",
-          "node_type": "supply",
-          "node_kind": "reward",
+          "node_type": "combat",
+          "node_kind": "normal",
           "triggers_modal": [
             "strategy_select"
           ],
@@ -122,9 +121,11 @@
         },
         {
           "stage_id": "1-5",
-          "node_type": "encounter",
-          "node_kind": "encounter",
-          "triggers_modal": [],
+          "node_type": "supply",
+          "node_kind": "reward",
+          "triggers_modal": [
+            "supply"
+          ],
           "expected_drops": {
             "equip_piece": [
               0,
@@ -145,7 +146,9 @@
           "stage_id": "1-6",
           "node_type": "combat",
           "node_kind": "normal",
-          "triggers_modal": [],
+          "triggers_modal": [
+            "tea_break"
+          ],
           "expected_drops": {
             "equip_piece": [
               0,
@@ -164,10 +167,10 @@
         },
         {
           "stage_id": "1-7",
-          "node_type": "supply",
-          "node_kind": "reward",
+          "node_type": "encounter",
+          "node_kind": "encounter",
           "triggers_modal": [
-            "tea_break"
+            "encounter"
           ],
           "expected_drops": {
             "equip_piece": [
@@ -211,7 +214,8 @@
           "node_type": "boss",
           "node_kind": "boss",
           "triggers_modal": [
-            "boss_preview"
+            "boss_preview",
+            "protagonist_halo"
           ],
           "expected_drops": {
             "equip_piece": [
@@ -244,10 +248,7 @@
           "stage_id": "2-1",
           "node_type": "combat",
           "node_kind": "normal",
-          "triggers_modal": [
-            "env_select",
-            "protagonist_halo"
-          ],
+          "triggers_modal": [],
           "expected_drops": {
             "equip_piece": [
               0,
@@ -290,7 +291,8 @@
           "node_type": "supply",
           "node_kind": "reward",
           "triggers_modal": [
-            "strategy_select"
+            "strategy_select",
+            "supply"
           ],
           "expected_drops": {
             "equip_piece": [
@@ -310,8 +312,8 @@
         },
         {
           "stage_id": "2-4",
-          "node_type": "encounter",
-          "node_kind": "encounter",
+          "node_type": "combat",
+          "node_kind": "normal",
           "triggers_modal": [],
           "expected_drops": {
             "equip_piece": [
@@ -331,9 +333,11 @@
         },
         {
           "stage_id": "2-5",
-          "node_type": "combat",
-          "node_kind": "elite",
-          "triggers_modal": [],
+          "node_type": "encounter",
+          "node_kind": "encounter",
+          "triggers_modal": [
+            "encounter"
+          ],
           "expected_drops": {
             "equip_piece": [
               0,
@@ -352,8 +356,8 @@
         },
         {
           "stage_id": "2-6",
-          "node_type": "supply",
-          "node_kind": "reward",
+          "node_type": "combat",
+          "node_kind": "normal",
           "triggers_modal": [
             "tea_break"
           ],
@@ -378,7 +382,8 @@
           "node_type": "boss",
           "node_kind": "boss",
           "triggers_modal": [
-            "boss_preview"
+            "boss_preview",
+            "protagonist_halo"
           ],
           "expected_drops": {
             "equip_piece": [
@@ -411,9 +416,7 @@
           "stage_id": "3-1",
           "node_type": "combat",
           "node_kind": "normal",
-          "triggers_modal": [
-            "env_select"
-          ],
+          "triggers_modal": [],
           "expected_drops": {
             "equip_piece": [
               0,
@@ -453,9 +456,11 @@
         },
         {
           "stage_id": "3-3",
-          "node_type": "encounter",
-          "node_kind": "encounter",
-          "triggers_modal": [],
+          "node_type": "supply",
+          "node_kind": "reward",
+          "triggers_modal": [
+            "supply"
+          ],
           "expected_drops": {
             "equip_piece": [
               0,
@@ -474,8 +479,8 @@
         },
         {
           "stage_id": "3-4",
-          "node_type": "supply",
-          "node_kind": "reward",
+          "node_type": "combat",
+          "node_kind": "normal",
           "triggers_modal": [
             "strategy_select"
           ],
@@ -497,9 +502,11 @@
         },
         {
           "stage_id": "3-5",
-          "node_type": "combat",
-          "node_kind": "elite",
-          "triggers_modal": [],
+          "node_type": "encounter",
+          "node_kind": "encounter",
+          "triggers_modal": [
+            "encounter"
+          ],
           "expected_drops": {
             "equip_piece": [
               0,
@@ -518,11 +525,10 @@
         },
         {
           "stage_id": "3-6",
-          "node_type": "supply",
-          "node_kind": "reward",
+          "node_type": "combat",
+          "node_kind": "normal",
           "triggers_modal": [
-            "tea_break",
-            "protagonist_halo"
+            "tea_break"
           ],
           "expected_drops": {
             "equip_piece": [

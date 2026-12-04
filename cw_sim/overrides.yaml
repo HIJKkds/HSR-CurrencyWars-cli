@@ -76,8 +76,8 @@ entries:
   - id: difficulty.a8_affix_count
     target: mechanics
     key: affix_count_a8
-    value: 8
-    reason: A8 完整 8 词条，禁止 data_loader 静默丢词条
+    value: 4
+    reason: 用户实机确认 A8_20 实际为 4 个词条
 
   # ---- 核心机制规则（实机确认） ----
   - id: mechanics.zero_equip_slot_roles

@@ -357,6 +357,10 @@ class StandaloneCurrencyWarEnv:
         if unit is None: unit = next((u for u in self.bench_units if u.uid == target_uid), None)
         if unit is None or self.equip_slots_for(unit) <= 0: return False
         item_name = self.bag_items[bag_idx]; basic_set = set(self.bundle.basic_items)
+        dice_items = {"随便骰子", "随便骰子·特权"}
+        # 随便骰子硬约束（对齐 autochess equipment_engine）：只能给 0 件装备的角色穿，且穿戴后占满全部装备栏
+        if item_name in dice_items and len(unit.equipped_items) > 0: return False
+        if any(it in dice_items for it in unit.equipped_items): return False
         can_synth = item_name in basic_set and any( existing in basic_set and tuple(sorted((item_name, existing))) in self.bundle.synthesis_recipes for existing in unit.equipped_items)
         if not can_synth and len(unit.equipped_items) >= self.equip_slots_for(unit): return False
         if not self._consume_action_budget(): return False
@@ -421,7 +425,7 @@ class StandaloneCurrencyWarEnv:
         actions_taken.extend(agent.act_prep(self, stage_id=stage_id, plane=plane, node_type=node_type)); combat_rep: Optional[CombatReport] = None
         if node_type != "supply":
             self._last_node_was_combat = True
-            combat_rep = self.combat_model.resolve_battle(stage_id=stage_id, plane=plane, node_type=node_type, difficulty=self.config.difficulty, field_units=self.field_units, modifiers=self.modifiers, rng=self.rng, extra_enemy_mult=extra_enemy_mult, bag_item_count=len(self.bag_items))
+            combat_rep = self.combat_model.resolve_battle(stage_id=stage_id, plane=plane, node_type=node_type, difficulty=self.config.difficulty, field_units=self.field_units, modifiers=self.modifiers, rng=self.rng, extra_enemy_mult=extra_enemy_mult, bag_item_count=len(self.bag_items), round_index=self.round_index)
             if combat_rep.won:
                 self.wins += 1; self.win_streak += 1
                 if node_type == "boss" and plane in (1, 2): self.add_random_basic_item()
