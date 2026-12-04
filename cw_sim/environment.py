@@ -282,7 +282,7 @@ class StandaloneCurrencyWarEnv:
         for orb in orbs:
             if miss_p > 0.0 and self.rng.random() < miss_p:
                 self.penalty_stats["minerals_missed"] += 1
-                if orb.kind == "hero" and str(orb.value) in self.bundle.characters: self.pool.return_sold_unit(str(orb.value), 1)
+                if orb.kind == "hero" and orb.drawn_from_pool and str(orb.value) in self.bundle.characters: self.pool.return_sold_unit(str(orb.value), 1)
                 continue
             if orb.kind == "gold": amt = int(orb.value); self.gold += amt; self.total_gold_earned += amt; opened.append(f"gold:+{amt}")
             elif orb.kind in ("basic_item", "advanced_item"):
@@ -290,7 +290,10 @@ class StandaloneCurrencyWarEnv:
             elif orb.kind == "wrench": self.wrench_count += 1; opened.append("wrench:+1")
             elif orb.kind == "hero":
                 spec = self.bundle.characters.get(str(orb.value))
-                if spec is not None: self.total_crystal_drops += 1; self.add_hero_to_roster(spec); opened.append(f"hero:{spec.name}")
+                if spec is not None:
+                    self.total_crystal_drops += 1
+                    if not orb.drawn_from_pool: self.generated_hero_copies += 1
+                    self.add_hero_to_roster(spec); opened.append(f"hero:{spec.name}")
         return opened
 
     def refresh_shop(self, *, free: bool = False) -> bool:
@@ -355,7 +358,7 @@ class StandaloneCurrencyWarEnv:
         if unit is None or self.equip_slots_for(unit) <= 0: return False
         item_name = self.bag_items[bag_idx]; basic_set = set(self.bundle.basic_items)
         can_synth = item_name in basic_set and any( existing in basic_set and tuple(sorted((item_name, existing))) in self.bundle.synthesis_recipes for existing in unit.equipped_items)
-        if not can_synth and len(unit.equipped_items) >= unit.equip_slots: return False
+        if not can_synth and len(unit.equipped_items) >= self.equip_slots_for(unit): return False
         if not self._consume_action_budget(): return False
         if float(self.realism_cfg.drag_fail_prob) > 0.0 and self.rng.random() < float(self.realism_cfg.drag_fail_prob): self.penalty_stats["drag_failures"] += 1; return False
         misplace_p = float(self.realism_cfg.equip_misplace_prob)
@@ -371,7 +374,7 @@ class StandaloneCurrencyWarEnv:
                         if fail_chance > 0 and not self.craft_fail_used and self.rng.random() < fail_chance: self.craft_fail_used = True; unit.equipped_items[idx] = "垃圾袋"
                         else: unit.equipped_items[idx] = adv
                         return True
-        if len(unit.equipped_items) >= unit.equip_slots: return False
+        if len(unit.equipped_items) >= self.equip_slots_for(unit): return False
         self.bag_items.pop(bag_idx); unit.equipped_items.append(item_name); bond = self.bundle.emblems.get(item_name)
         if bond and bond not in unit.emblem_bonds: unit.emblem_bonds.append(bond)
         return True
@@ -429,7 +432,12 @@ class StandaloneCurrencyWarEnv:
                         if h_name == "替罪羊" and h_role: scapegoat_idx, scapegoat_role = h_idx, h_role; break
                 if scapegoat_idx is not None:
                     self._scapegoat_used = True; victim = next((u for u in self.field_units if u.role_name == scapegoat_role), None)
-                    if victim is not None: self.field_units.remove(victim); self.gold += max(1, int(victim.cost))
+                    if victim is not None:
+                        self.field_units.remove(victim)
+                        self.pool.return_sold_unit(victim.role_name, copies=victim.copies_consumed)
+                        self._overflow_items(list(victim.equipped_items))
+                        victim.equipped_items.clear(); victim.emblem_bonds.clear()
+                        refund = max(1, int(victim.cost)); self.gold += refund; self.total_gold_earned += refund
                     self.modifiers.selected_halos.pop(scapegoat_idx); self.wins += 1; self.win_streak += 1; combat_rep.won = True; combat_rep.hp_loss = 0
                 else:
                     self.losses += 1; self.win_streak = 0; next_hp = self.hp - combat_rep.hp_loss

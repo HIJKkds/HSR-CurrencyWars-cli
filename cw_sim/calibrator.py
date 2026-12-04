@@ -197,15 +197,17 @@ def _sim_obs(rows):
         traces = list(getattr(s, 'traces', None) or ())
         for tr in traces:
             plane = int(getattr(tr, 'plane', 0) or 0)
-            yield {'plane': plane, 'hp': ok(_as_float(getattr(tr, 'hp_after', None)), 0, 100), 'gold': ok(_as_float(getattr(tr, 'gold_end', None)), 0, 200), 'pop': ok(_as_float(getattr(tr, 'level',
-                     None)), 0, 12), 'cap': None, 'bonds': getattr(tr, 'active_bonds', None) if isinstance(getattr(tr, 'active_bonds', None), dict) else None}
+            field_units = getattr(tr, 'field_units', None)
+            deployed = float(len(field_units)) if isinstance(field_units, (list, tuple)) else _as_float(getattr(tr, 'level', None))
+            yield {'plane': plane, 'hp': ok(_as_float(getattr(tr, 'hp_after', None)), 0, 100), 'gold': ok(_as_float(getattr(tr, 'gold_end', None)), 0, 200), 'pop': ok(deployed, 0, 12),
+                     'cap': ok(_as_float(getattr(tr, 'level', None)), 0, 12), 'bonds': getattr(tr, 'active_bonds', None) if isinstance(getattr(tr, 'active_bonds', None), dict) else None}
             battle = getattr(tr, 'combat', None)
             if battle is not None:
                 before, after = (_as_float(getattr(tr, 'hp_before', None)), _as_float(getattr(tr, 'hp_after', None)))
                 yield {'delta': None if before is None or after is None else after - before, 'outcome': 'win' if bool(getattr(battle, 'won', False)) else 'lose'}
         yield {'rounds': float(len(traces))}; yield {'grade': getattr(s, 'rank_grade', None), 'final_hp': ok(_as_float(getattr(s, 'final_hp', None)), 0, 100)}
 def summarize_sim_traces(summaries: Sequence[Any]) -> Dict[str, Any]:
-    rows = list(summaries or ()); d, prep, combat = _collect(_sim_obs(rows)); d['pop_cap'] = d['pop']; return _stats_report(d, matches=len(rows), prep=prep, combat=combat)
+    rows = list(summaries or ()); d, prep, combat = _collect(_sim_obs(rows)); return _stats_report(d, matches=len(rows), prep=prep, combat=combat)
 def _run_reference_sim(bundle: SimDataBundle, *, episodes: int, difficulty: str, base_seed: int) -> Optional[List[Any]]:
     try:
         from cw_sim.self_play import run_batch

@@ -92,6 +92,7 @@ def character_archetype(spec: Any) -> str: raw = _field(spec, "damage_profile", 
 _SPEC_REGISTRY: Dict[int, Any] = {}; _ROLE_TOKEN_CACHE: Dict[Tuple[int, Tuple[str, ...]], frozenset] = {}; _ROLE_FLAGS_CACHE: Dict[Tuple[int, Tuple[str, ...], Tuple[str, ...]], Dict[str, Any]] = {}
 def _spec_id(spec: Any) -> int:
     if spec is None: return 0
+    if len(_SPEC_REGISTRY) > 4096: clear_role_caches()
     sid = id(spec); _SPEC_REGISTRY.setdefault(sid, spec); return sid
 def character_role_tokens(spec: Any, role_types: Any = None) -> frozenset:
     key_rt: Tuple[str, ...] = ("\x00",) if role_types is None else _hashable_text_tuple(role_types); cache_key = (_spec_id(spec), key_rt); hit = _ROLE_TOKEN_CACHE.get(cache_key)
@@ -377,6 +378,22 @@ class DualAxisCombatModel:
         return score, ehp_ref * profile["ehp_factor"]
     def is_viable_late_carry(self, role_name: str, cost: int, role_types: Sequence[str], bonds: Sequence[str] = ()) -> bool:
         return is_viable_late_carry(role_name, cost, role_types, bonds, bundle=self.bundle)
+    def _select_primary_carry(self, carry_units: Sequence[SimUnit], *, halo_targets: set, unit_flags: Dict[int, Dict[str, Any]], plane: int) -> Optional[SimUnit]:
+        if not carry_units: return None
+        chars = getattr(self.bundle, "characters", None) or {}
+        def _count_fit_offensive(u: SimUnit) -> int:
+            spec_u = chars.get(str(u.role_name)); rec_u = set(_field(spec_u, "recommended_items", ()) or ()); cnt = 0
+            for it in (getattr(u, "equipped_items", ()) or ()):
+                if not it or it in self.basic_set or it in self.emblem_set or "星徽" in it: continue
+                base_it = it[:-3] if it.endswith("·特权") else it; in_rec = (it in rec_u) or (base_it in rec_u)
+                row_bad = (u.zone == "front" and base_it in BACK_ROW_ONLY_ITEMS) or (u.zone == "back" and base_it in FRONT_ROW_ONLY_ITEMS)
+                if not in_rec and (is_defensive_or_support_item(it, u.role_name, u.effective_bonds) or row_bad): continue
+                cnt += 1
+            return cnt
+        def _carry_rank_key(u: SimUnit) -> Tuple[int, int, int, int, int, int, int]:
+            flags_u = unit_flags.get(u.uid, {}); viable_late = 1 if (plane >= 2 and self.is_viable_late_carry(u.role_name, u.cost, u.role_types or (), u.effective_bonds)) else 0
+            return (1 if u.role_name in halo_targets else 0, 1 if flags_u.get("is_pure_carry") else 0, _count_fit_offensive(u), int(getattr(u, "star", 1) or 1), int(getattr(u, "cost", 1) or 1), len(getattr(u, "equipped_items", ()) or ()), viable_late)
+        return max(carry_units, key=_carry_rank_key)
     def evaluate_team(self, field_units: Sequence[SimUnit], modifiers: SimActiveModifiers, *, stage_id: str = "3-7", plane: int = 3) -> Dict[str, Any]:
         active_bonds = self.compute_active_bonds(field_units)
         if not field_units: return {"team_dps": 0.0, "team_ehp": 0.0, "team_power": 0.0, "active_bonds": active_bonds, "breakdown": {"empty_board": 1.0}}
@@ -385,20 +402,7 @@ class DualAxisCombatModel:
             spec_u = (getattr(self.bundle, "characters", None) or {}).get(str(u.role_name)); flags_u = character_role_flags(spec_u, u.role_types or (), u.effective_bonds); unit_flags[u.uid] = flags_u
             if flags_u["is_carry"]: carry_units.append(u)
         primary_carry: Any = None
-        if carry_units:
-            def _count_fit_offensive(u: SimUnit) -> int:
-                spec_u = (getattr(self.bundle, "characters", None) or {}).get(str(u.role_name)); rec_u = set(_field(spec_u, "recommended_items", ()) or ()); cnt = 0
-                for it in u.equipped_items:
-                    if not it or it in self.basic_set or it in self.emblem_set or "星徽" in it: continue
-                    base_it = it[:-3] if it.endswith("·特权") else it; in_rec = (it in rec_u) or (base_it in rec_u)
-                    row_bad = (u.zone == "front" and base_it in BACK_ROW_ONLY_ITEMS) or (u.zone == "back" and base_it in FRONT_ROW_ONLY_ITEMS)
-                    if not in_rec and (is_defensive_or_support_item(it, u.role_name) or row_bad): continue
-                    cnt += 1
-                return cnt
-            def _carry_rank_key(u: SimUnit) -> Tuple[int, int, int, int, int, int, int]:
-                flags_u = unit_flags.get(u.uid, {}); viable_late = 1 if (plane >= 2 and self.is_viable_late_carry(u.role_name, u.cost, u.role_types or (), u.effective_bonds)) else 0
-                return (1 if u.role_name in halo_targets else 0, 1 if flags_u.get("is_pure_carry") else 0, _count_fit_offensive(u), u.star, u.cost, len(u.equipped_items), viable_late)
-            primary_carry = max(carry_units, key=_carry_rank_key)
+        primary_carry = self._select_primary_carry(carry_units, halo_targets=halo_targets, unit_flags=unit_flags, plane=plane)
         primary_combat_bonds = set(primary_carry.effective_bonds) - _NON_COMBAT_SHARED_BONDS if primary_carry is not None else set()
         primary_mech_bonds = set(primary_carry.effective_bonds) & self.mechanism_bonds if primary_carry is not None else set()
         primary_carry_name = primary_carry.role_name if primary_carry is not None else ""; dominant_combat_bond = ""
@@ -648,24 +652,25 @@ class DualAxisCombatModel:
         if disabled_left > 0 and node_type == "boss":
             boss_amp = min(0.55, 0.22 * disabled_left); enemy_hp_m *= 1.0 + boss_amp; enemy_dps_m *= 1.0 + boss_amp * 0.90; notes.append(f"吸星魔王(吞{disabled_left})")
         if not effective_affixes: return (round(dps_m, 4), round(ehp_m, 4), round(enemy_hp_m, 4), round(enemy_dps_m, 4), round(cd_delta, 4), notes)
-        chars = getattr(self.bundle, "characters", None) or {}; field_names = {str(u.role_name) for u in field_units}; primary_carry: Optional[SimUnit] = None
-        pc_key = (-1, -1, -1, -1); n_units = len(field_units); n_one_star = 0; n_three_star = 0; has_sustain = False; total_empty_slots = 0
+        chars = getattr(self.bundle, "characters", None) or {}; field_names = {str(u.role_name) for u in field_units}
+        halo_holders = {str(h_role).strip() for _h_name, h_role in (getattr(modifiers, "selected_halos", None) or ()) if str(h_role or "").strip()}
+        n_units = len(field_units); n_one_star = 0; n_three_star = 0; has_sustain = False; total_empty_slots = 0
+        carry_units: List[SimUnit] = []; unit_flags: Dict[int, Dict[str, Any]] = {}
         for u in field_units:
             st = int(getattr(u, "star", 1) or 1)
             if st <= 1: n_one_star += 1
             elif st >= 3: n_three_star += 1
             slots = int(getattr(u, "equip_slots", 3) or 0); eq_cnt = len(getattr(u, "equipped_items", ()) or ())
             if slots > 0: total_empty_slots += max(0, slots - eq_cnt)
-            flags = character_role_flags(chars.get(str(u.role_name)), u.role_types or (), u.effective_bonds)
+            flags = character_role_flags(chars.get(str(u.role_name)), u.role_types or (), u.effective_bonds); unit_flags[u.uid] = flags
             if flags["is_sustain"]: has_sustain = True
-            if flags["is_carry"]:
-                k = (st, eq_cnt, int(getattr(u, "cost", 1) or 1), 1 if flags["is_pure_carry"] else 0)
-                if k > pc_key: pc_key = k; primary_carry = u
+            if flags["is_carry"]: carry_units.append(u)
+        primary_carry = self._select_primary_carry(carry_units, halo_targets=halo_holders, unit_flags=unit_flags, plane=plane)
         pc_row = ""
         if primary_carry is not None:
             pc_row = str(getattr(primary_carry, "zone", "") or getattr(primary_carry, "preferred_row", "") or "").strip()
             if pc_row not in ("front", "back"): pc_row = str(getattr(primary_carry, "preferred_row", "front") or "front").strip()
-        halo_holders = {str(h_role).strip() for _h_name, h_role in (getattr(modifiers, "selected_halos", None) or ()) if str(h_role or "").strip()}; sustain_pressure_hits = 0
+        sustain_pressure_hits = 0
         for af in effective_affixes:
             rule = AFFIX_NEGATIVE_RULES.get(af)
             if not rule: continue

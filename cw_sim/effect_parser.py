@@ -136,8 +136,8 @@ def parse_modal_effect(title: str, description: str, kind: str = "strategy") -> 
     if kind != "halo":
         scan = txt
         for phrase in _EHP_PHRASES: scan = scan.replace(phrase, " ")
-        if any(k in scan for k in _DPS_WORDS): eff["team_dps_mult"] = 1.04
-        if any(k in txt for k in _EHP_WORDS) or any(p in txt for p in _EHP_PHRASES): eff["team_ehp_mult"] = 1.04
+        if any(k in scan for k in _DPS_WORDS): eff["team_dps_mult"] = round(float(eff.get("team_dps_mult", 1.0)) * 1.04, 4)
+        if any(k in txt for k in _EHP_WORDS) or any(p in txt for p in _EHP_PHRASES): eff["team_ehp_mult"] = round(float(eff.get("team_ehp_mult", 1.0)) * 1.04, 4)
     if not eff:
         eff["generic_buff"] = 1.02; eff["approx"] = True
     return eff
@@ -170,7 +170,7 @@ def parse_affix_effect(affix_entry: Dict[str, Any]) -> Dict[str, Any]:
             if atk_pct > 0 or dmg_pct > 0: eff["enemy_atk_mult"] = round(1.0 + ((atk_pct + dmg_pct) / 100.0) * 0.38, 3)
             if spd_pct > 0: eff["enemy_speed_pct"] = round(float(eff.get("enemy_speed_pct", 0.0)) + spd_pct, 3)
     if not eff:
-        eff["generic_buff"] = 1.02; eff["approx"] = True
+        eff["enemy_hp_mult"] = 1.03; eff["approx"] = True
     return eff
 
 _ADVENTURE_PRESETS: Dict[str, Dict[str, Any]] = {"绯绯狐": {"round_gold_bonus": 1, "team_dps_mult": 1.04}, "泡泡狼": {"free_refreshes": 2, "team_dps_mult": 1.03, "team_ehp_mult": 1.02},

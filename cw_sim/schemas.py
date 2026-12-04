@@ -87,7 +87,7 @@ class CharacterSpec:
     def cost_tier(self) -> Tuple[int, ...]: return aha_cost_tier(self)
 
 @dataclass
-class SimMineralOrb: kind: str; value: Any; source: str = "stage_drop"
+class SimMineralOrb: kind: str; value: Any; source: str = "stage_drop"; drawn_from_pool: bool = True
 
 @dataclass
 class SimUnit:

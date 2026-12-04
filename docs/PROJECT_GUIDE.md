@@ -93,7 +93,7 @@
 | Rust 数据面单元测试 + 0px 几何对拍 + ONNX 实模型对拍 | `cd cw-core && cargo test` |
 | Rust Windows 目标交叉检查（Linux 环境下） | `cd cw-core && cargo check --all-targets --target x86_64-pc-windows-gnu` |
 | Python 核心契约与单元测试（不依赖游戏窗口与权重） | `cd autochess && ..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/unit tests/contract` |
-| 仿真器机制边界与自博弈测试 | `python -m unittest cw_sim.tests.test_mechanics_audit cw_sim.tests.test_cw_sim -v` |
+| 仿真器机制边界与自博弈测试 | `python -m unittest cw_sim.tests.test_cw_sim -v` |
 | 校验赛季资产与合成闭合度 | `cd autochess && ..\YOLO\.venv\Scripts\python.exe main.py --validate-season` |
 
 **Git 追踪原则**：源码、配置、文档、测试、图库资产与生产推理模型（`best.{onnx,pt}`、`arcface_slot_classifier.onnx`、`lineup_ranker.onnx` 等）纳入 Git；虚拟环境（`.venv/`）、训练原图、运行截图/日志、构建产物（`target/`、`node_modules/`）与个人笔记均已忽略。

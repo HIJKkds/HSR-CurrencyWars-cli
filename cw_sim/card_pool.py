@@ -167,18 +167,26 @@ class SharedCardPool:
             result.append(SimShopSlot(slot_idx=idx, role_name=picked.name, cost=picked.cost, bonds=picked.bonds, purchased=False, drawn_from_pool=True))
         return result
 
-    def draw_crystal_hero(self, level: int, rng: random.Random, *, preferred_cost: Optional[int] = None,
-                          three_star_roles: Optional[Set[str]] = None, respect_pool: Optional[bool] = None) -> Optional[CharacterSpec]:
+    def draw_crystal_hero_tracked(self, level: int, rng: random.Random, *, preferred_cost: Optional[int] = None,
+                                  three_star_roles: Optional[Set[str]] = None, respect_pool: Optional[bool] = None) -> Tuple[Optional[CharacterSpec], bool]:
         cost = (preferred_cost if preferred_cost in self.chars_by_cost and self.chars_by_cost[preferred_cost] else self._pick_cost(level, rng))
         candidates = list(self.chars_by_cost.get(cost, ())) or sorted(self.bundle.characters.values(), key=lambda s: s.name)
-        if not candidates: return None
+        if not candidates: return None, False
         blocked = set(three_star_roles or ()); non_max = [s for s in candidates if s.name not in blocked]; pool = non_max if non_max else candidates
         independent = self.crystal_drop_independent_of_shop if respect_pool is None else not respect_pool
         if independent:
             weights = [max(1, self.copies_left(s.name)) for s in pool]; picked = rng.choices(pool, weights=weights, k=1)[0]
-            if self._take_from_group(picked.name, 1) <= 0: self.crystal_drops_beyond_pool += 1
-            return picked
+            if self._take_from_group(picked.name, 1) <= 0:
+                self.crystal_drops_beyond_pool += 1
+                return picked, False
+            return picked, True
         avail = [s for s in pool if self.copies_left(s.name) > 0]
-        if not avail: return None
+        if not avail: return None, False
         picked = rng.choices(avail, weights=[max(1, self.copies_left(s.name)) for s in avail], k=1)[0]
-        self._take_from_group(picked.name, 1); return picked
+        taken = self._take_from_group(picked.name, 1) > 0
+        return picked, taken
+
+    def draw_crystal_hero(self, level: int, rng: random.Random, *, preferred_cost: Optional[int] = None,
+                          three_star_roles: Optional[Set[str]] = None, respect_pool: Optional[bool] = None) -> Optional[CharacterSpec]:
+        spec, _ = self.draw_crystal_hero_tracked(level, rng, preferred_cost=preferred_cost, three_star_roles=three_star_roles, respect_pool=respect_pool)
+        return spec

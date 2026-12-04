@@ -88,7 +88,7 @@ python -m cw_sim.cli evolve --generations 4 --pop 6 --episodes 30
 cargo test
 
 # 仿真器机制审核与自博弈测试（在仓库根目录）
-python -m unittest cw_sim.tests.test_mechanics_audit cw_sim.tests.test_cw_sim -v
+python -m unittest cw_sim.tests.test_cw_sim -v
 ```
 
 ---

@@ -36,12 +36,16 @@ def aggregate_summaries(summaries: Sequence[SimMatchSummary]) -> Dict[str, Any]:
         if any(v > 0 for v in avg_penalties.values()): out["avg_penalties"] = avg_penalties
     return out
 
-_WORKER_BUNDLE: Optional[SimDataBundle] = None; _WORKER_COMBAT_MODEL: Optional[DualAxisCombatModel] = None
+_WORKER_CACHE: Dict[str, Tuple[SimDataBundle, DualAxisCombatModel]] = {}
 
 def _run_batch_chunk_worker(payload: Dict[str, Any]) -> List[SimMatchSummary]:
-    global _WORKER_BUNDLE, _WORKER_COMBAT_MODEL
-    if _WORKER_BUNDLE is None: _WORKER_BUNDLE = load_sim_data(); _WORKER_COMBAT_MODEL = DualAxisCombatModel(_WORKER_BUNDLE)
-    data = _WORKER_BUNDLE; cm = _WORKER_COMBAT_MODEL; agent = (RandomBaselineAgent() if payload["use_random_baseline"]
+    data_dir = payload.get("data_dir") or ""
+    cached = _WORKER_CACHE.get(data_dir)
+    if cached is None:
+        b = load_sim_data(Path(data_dir)) if data_dir else load_sim_data()
+        cached = (b, DualAxisCombatModel(b))
+        _WORKER_CACHE[data_dir] = cached
+    data, cm = cached; agent = (RandomBaselineAgent() if payload["use_random_baseline"]
              else HeuristicSelfPlayAgent(dna=payload["dna"], learned_model=payload["learned_model"])); out: List[SimMatchSummary] = []
     for seed in payload["seeds"]:
         cfg = SimConfig(difficulty=payload["difficulty"], adventure=payload["adventure"],
@@ -69,6 +73,7 @@ def run_batch(
             "realism_overrides": dict(realism_overrides or {}),
             "dna": dict(dna) if dna else None, "learned_model": learned_model,
             "use_random_baseline": use_random_baseline,
+            "data_dir": str(bundle.data_dir) if bundle is not None else None,
         } for ch in chunks if ch]; summaries_all: List[SimMatchSummary] = []
         if executor is not None:
             for part in executor.map(_run_batch_chunk_worker, payloads): summaries_all.extend(part)

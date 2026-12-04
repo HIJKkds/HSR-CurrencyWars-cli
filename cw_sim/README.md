@@ -138,8 +138,7 @@ python -m cw_sim.cli export --episodes 50 --min-hp 60 --out cw_sim/outputs/traje
 ## 5. 测试
 
 ```bash
-python -m unittest cw_sim.tests.test_mechanics_audit -v   # 机制边界审核（经济/卡池/晶矿/节点/解析）
-python -m unittest cw_sim.tests.test_cw_sim -v            # 框架 / 校准 / 自博弈
+python -m unittest cw_sim.tests.test_cw_sim -v            # 框架 / 机制守恒 / 校准 / 回归测试
 ```
 
 ---

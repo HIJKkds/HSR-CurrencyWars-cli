@@ -50,8 +50,8 @@ def generate_stage_mineral_orbs(env: Any, stage_spec: Dict[str, Any], *, plane: 
         if node_type in ("boss", "encounter") and env.bundle.advanced_items and rng.random() < 0.22: orbs.append(SimMineralOrb(kind="advanced_item", value=rng.choice(sorted(env.bundle.advanced_items)), source="boss_or_encounter"))
         elif env.bundle.basic_items: orbs.append(SimMineralOrb(kind="basic_item", value=rng.choice(env.bundle.basic_items), source="stage_drop"))
     for _ in range(_sample_range(drops.get("crystal", drops.get("crystal_heroes", 0)), rng)):
-        spec = env.pool.draw_crystal_hero(env.level, rng, three_star_roles=env.get_three_star_roles())
-        if spec is not None: orbs.append(SimMineralOrb(kind="hero", value=spec.name, source="crystal_drop"))
+        spec, from_pool = env.pool.draw_crystal_hero_tracked(env.level, rng, three_star_roles=env.get_three_star_roles())
+        if spec is not None: orbs.append(SimMineralOrb(kind="hero", value=spec.name, source="crystal_drop", drawn_from_pool=from_pool))
     if plane >= 2 and node_type in ("boss", "encounter") and rng.random() < 0.25: orbs.append(SimMineralOrb(kind="wrench", value="拆装扳手", source="utility_drop"))
     return orbs
 
@@ -84,20 +84,23 @@ def _resolve_supply(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
     rng: random.Random = env.rng
     try: n_opts = max(1, int((getattr(env.bundle, "supply_cfg", {}) or {}).get("option_count", 4) or 4))
     except (TypeError, ValueError): n_opts = 4
-    opts: List[Dict[str, Any]] = []; drawn: Dict[str, int] = {}
+    opts: List[Dict[str, Any]] = []; drawn_from_pool: Dict[str, int] = {}
     for idx in range(n_opts):
-        hero = env.pool.draw_crystal_hero(env.level, rng, three_star_roles=env.get_three_star_roles())
-        if hero is not None: drawn[hero.name] = drawn.get(hero.name, 0) + 1
+        hero, from_pool = env.pool.draw_crystal_hero_tracked(env.level, rng, three_star_roles=env.get_three_star_roles())
+        if hero is not None and from_pool: drawn_from_pool[hero.name] = drawn_from_pool.get(hero.name, 0) + 1
         item = rng.choice(env.bundle.basic_items) if env.bundle.basic_items else "折叠小刀"
         if idx == n_opts - 1 and env.bundle.emblems and rng.random() < 0.30: item = rng.choice(sorted(env.bundle.emblems.keys()))
-        title = f"{hero.name if hero else '随机英雄'}+{item}"; opts.append({"title": title, "name": title, "hero": hero.name if hero else None, "item": item, "weight": 50.0})
+        title = f"{hero.name if hero else '随机英雄'}+{item}"; opts.append({"title": title, "name": title, "hero": hero.name if hero else None, "drawn_from_pool": from_pool, "item": item, "weight": 50.0})
     chosen = _choose_modal_with_noise(env, agent, "supply", opts); granted = str(chosen.get("hero") or "") if chosen else ""
+    granted_from_pool = bool(chosen.get("drawn_from_pool", True)) if chosen else False
     if granted:
         spec = env.bundle.characters.get(granted)
-        if spec is None: granted = ""
-        else: env.add_hero_to_roster(spec)
-    for hero_name in sorted(drawn):
-        refund = drawn[hero_name] - (1 if hero_name == granted else 0)
+        if spec is None: granted = ""; granted_from_pool = False
+        else:
+            if not granted_from_pool: env.generated_hero_copies += 1
+            env.add_hero_to_roster(spec)
+    for hero_name in sorted(drawn_from_pool):
+        refund = drawn_from_pool[hero_name] - (1 if (hero_name == granted and granted_from_pool) else 0)
         if refund > 0: env.pool.return_sold_unit(hero_name, refund)
     if not chosen: return None
     if chosen.get("item"): env.add_item_to_bag(str(chosen["item"]))
