@@ -21,7 +21,7 @@ __all__ = ["DEFAULT_PIPE_NAME", "PROTOCOL_VERSION", "MAX_LINE_BYTES", "PROBE_TIM
            "next_request_id", "get_client", "probe"]
 DEFAULT_PIPE_NAME = r"\\.\pipe\StarRailAutoChessNativeDataPlane"
 PROTOCOL_VERSION = 1
-MAX_LINE_BYTES = 8 * 1024 * 1024
+MAX_LINE_BYTES = 32 * 1024 * 1024
 PROBE_TIMEOUT_S = 0.5
 REASON_PROTOCOL, REASON_UNAVAILABLE, REASON_TIMEOUT = "protocol", "unavailable", "timeout"
 REASON_FUSED, REASON_IO_ERROR, REASON_INVALID_PARAMS = "fused", "io_error", "invalid_params"

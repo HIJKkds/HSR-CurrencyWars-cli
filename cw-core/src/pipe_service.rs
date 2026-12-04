@@ -7,7 +7,7 @@ use serde_json::{json, Map, Value};
 pub const DEFAULT_PIPE_NAME: &str = r"\\.\pipe\StarRailAutoChessNativeDataPlane";
 pub const PROTOCOL_VERSION: u64 = 1;
 /// Max bytes of one framed line.
-pub const MAX_LINE_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_LINE_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NativeOp { Ping, Health, WindowInfo, CaptureFrame, MouseClick, MouseDrag, VisionInfer, EmergencyStop, ResetAbort }
@@ -117,14 +117,15 @@ fn parse_obj(line: &str) -> Result<Value, ProtocolError> {
 fn line_bytes(value: &Value) -> Vec<u8> { let mut bytes = serde_json::to_vec(value).unwrap_or_default(); bytes.push(b'\n'); bytes }
 /// Safety state: one-way `dry_run` tightening plus a FUSED latch.
 #[derive(Debug)]
-pub struct DataPlaneState { dry_run: AtomicBool, fused: AtomicBool, abort_epoch: AtomicU64, frame_seq: AtomicU64, started_ms: f64, max_instances: u32 }
+pub struct DataPlaneState { dry_run: AtomicBool, fused: Arc<AtomicBool>, abort_epoch: AtomicU64, frame_seq: AtomicU64, started_ms: f64, max_instances: u32 }
 impl Default for DataPlaneState { fn default() -> Self { Self::new(false) } }
 impl DataPlaneState {
     pub fn new(dry_run: bool) -> Self {
-        Self { dry_run: AtomicBool::new(dry_run), fused: AtomicBool::new(false), abort_epoch: AtomicU64::new(0), frame_seq: AtomicU64::new(0), started_ms: crate::capture::now_ms(), max_instances: 8 }
+        Self { dry_run: AtomicBool::new(dry_run), fused: Arc::new(AtomicBool::new(false)), abort_epoch: AtomicU64::new(0), frame_seq: AtomicU64::new(0), started_ms: crate::capture::now_ms(), max_instances: 8 }
     }
     pub fn dry_run(&self) -> bool { self.dry_run.load(Ordering::Acquire) }
     pub fn is_fused(&self) -> bool { self.fused.load(Ordering::Acquire) }
+    pub fn fused_flag(&self) -> Arc<AtomicBool> { Arc::clone(&self.fused) }
     pub fn abort_epoch(&self) -> u64 { self.abort_epoch.load(Ordering::Acquire) }
     pub fn frame_seq(&self) -> u64 { self.frame_seq.load(Ordering::Acquire) }
     pub fn max_instances(&self) -> u32 { self.max_instances }
@@ -337,6 +338,7 @@ mod winp {
         };
         let security = PipeSecurity::from_sddl(&user_scoped_sddl(&sid))?;
         let (wide_name, mut handled) = (to_wide(&config.pipe_name), 0u64);
+        let mut workers: Vec<std::thread::JoinHandle<()>> = Vec::new();
         loop {
             let mut mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT;
             if config.reject_remote_clients { mode |= PIPE_REJECT_REMOTE_CLIENTS; }
@@ -353,10 +355,25 @@ mod winp {
                     return Err(PipeError::Win32 { api: "ConnectNamedPipe", code });
                 }
             }
-            serve_client(handle, &state, ops.as_ref(), &config.pipe_name);
-            unsafe { let _ = DisconnectNamedPipe(handle); let _ = CloseHandle(handle); }
+            // Spawn a dedicated worker per connected client so emergency_stop is never blocked by long ops.
+            let raw_handle = handle.0 as usize;
+            let (st, op_ref, pname) = (Arc::clone(&state), Arc::clone(&ops), config.pipe_name.clone());
+            workers.retain(|w| !w.is_finished());
+            if let Ok(worker) = std::thread::Builder::new().name("cw-pipe-client".into()).spawn(move || {
+                let h = HANDLE(raw_handle as *mut c_void);
+                serve_client(h, &st, op_ref.as_ref(), &pname);
+                unsafe { let _ = DisconnectNamedPipe(h); let _ = CloseHandle(h); }
+            }) {
+                workers.push(worker);
+            } else {
+                serve_client(handle, &state, ops.as_ref(), &config.pipe_name);
+                unsafe { let _ = DisconnectNamedPipe(handle); let _ = CloseHandle(handle); }
+            }
             handled += 1;
-            if config.max_connections.is_some_and(|limit| handled >= limit) { return Ok(()); }
+            if config.max_connections.is_some_and(|limit| handled >= limit) {
+                for worker in workers { let _ = worker.join(); }
+                return Ok(());
+            }
         }
     }
     fn serve_client(handle: HANDLE, state: &DataPlaneState, ops: &dyn DataPlaneOps, pipe_name: &str) {

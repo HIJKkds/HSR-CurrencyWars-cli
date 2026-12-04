@@ -216,16 +216,18 @@ mod timer_impl {
     pub(super) fn release() {
         if ACTIVE_REFS.fetch_sub(1, Ordering::AcqRel) == 1 && RAISED.swap(false, Ordering::AcqRel) { unsafe { windows::Win32::Media::timeEndPeriod(1); } }
     }
+    pub(super) fn is_raised() -> bool { RAISED.load(Ordering::Acquire) }
 }
 #[cfg(not(windows))]
 mod timer_impl {
     pub(super) fn acquire() -> bool { false }
     pub(super) fn release() {}
+    pub(super) fn is_raised() -> bool { false }
 }
 impl TimerResolution {
     /// Raise to 1 ms (failure degrades silently).
     pub fn acquire() -> Self { let _ = timer_impl::acquire(); Self { _priv: () } }
-    pub fn is_raised() -> bool { cfg!(windows) }
+    pub fn is_raised() -> bool { timer_impl::is_raised() }
 }
 impl Drop for TimerResolution {
     fn drop(&mut self) { timer_impl::release(); }
@@ -329,7 +331,7 @@ impl InputDriver for DryRunInputDriver {
 }
 /// Windows `SendInput` driver.
 #[cfg(windows)]
-pub struct Win32InputDriver { cfg: ActionConfig, recorder: DryRunRecorder, windmouse: WindMouse, rng: StdRng, _timer: TimerResolution, injected_events: u64 }
+pub struct Win32InputDriver { cfg: ActionConfig, recorder: DryRunRecorder, windmouse: WindMouse, rng: StdRng, _timer: TimerResolution, injected_events: u64, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>> }
 #[cfg(windows)]
 impl fmt::Debug for Win32InputDriver {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -404,13 +406,20 @@ mod win_input {
 }
 #[cfg(windows)]
 impl Win32InputDriver {
-    /// Build for `cfg` (raises the timer resolution).
+    /// Build for `cfg` (raises the timer resolution, OS-entropy RNG by default).
     pub fn new(cfg: ActionConfig) -> Self {
-        Self { windmouse: WindMouse::new(cfg.windmouse), recorder: DryRunRecorder::new(256), rng: StdRng::seed_from_u64(0x5EED_1234_ABCD_0001), _timer: TimerResolution::acquire(), injected_events: 0, cfg }
+        Self { windmouse: WindMouse::new(cfg.windmouse), recorder: DryRunRecorder::new(256), rng: StdRng::from_os_rng(), _timer: TimerResolution::acquire(), injected_events: 0, abort_flag: None, cfg }
     }
+    pub fn with_seed(mut self, seed: u64) -> Self { self.rng = StdRng::seed_from_u64(seed); self }
+    pub fn with_abort_flag(mut self, flag: std::sync::Arc<std::sync::atomic::AtomicBool>) -> Self { self.abort_flag = Some(flag); self }
     pub fn injected_events(&self) -> u64 { self.injected_events }
-    /// Kill switch: Pause/Break, Shift+ESC, cursor at the extreme top-left.
+    /// Kill switch: external FUSED flag, Pause/Break, Shift+ESC, cursor at the extreme top-left.
     pub fn check_kill_switch(&self) -> Result<(), ActionError> {
+        if let Some(flag) = &self.abort_flag {
+            if flag.load(std::sync::atomic::Ordering::Acquire) {
+                return Err(ActionError::Aborted("收到数据面急停信号（FUSED）"));
+            }
+        }
         if !self.cfg.kill_switch || self.cfg.dry_run { return Ok(()); }
         if win_input::key_down(VK_PAUSE) { return Err(ActionError::Aborted("检测到 Pause/Break 应急键")); }
         if win_input::key_down(VK_SHIFT) && win_input::key_down(VK_ESCAPE) { return Err(ActionError::Aborted("检测到 Shift+ESC 应急键")); }
@@ -456,8 +465,9 @@ impl InputDriver for Win32InputDriver {
         self.check_kill_switch()?; ensure_foreground(&self.cfg, "move")?; let from = win_input::cursor_pos();
         let path = self.humanized_path(from, target); let step = if path.len() > 24 { Duration::from_millis(1) } else { Duration::from_micros(1_500) };
         if !self.cfg.dry_run {
-            for p in &path { self.check_kill_switch()?; self.move_raw(*p)?; precise_sleep(step); }
+            for p in &path { self.check_kill_switch()?; ensure_foreground(&self.cfg, "move")?; self.move_raw(*p)?; precise_sleep(step); }
             // Normalized rounding can leave 1 px of error: snap the final point.
+            self.check_kill_switch()?; ensure_foreground(&self.cfg, "move")?;
             self.move_raw(target)?; precise_sleep_secs(self.cfg.move_settle_s);
         }
         let duration_ms = path.len() as f64 * if self.cfg.dry_run { 3.0 } else { step.as_secs_f64() * 1000.0 };
@@ -473,6 +483,7 @@ impl InputDriver for Win32InputDriver {
                 let (ox, oy) = win_input::to_normalized(origin.x, origin.y, metrics); self.send_checked(&[win_input::move_event(ox, oy)])?;
             } else {
                 self.move_to(target)?;
+                self.check_kill_switch()?; ensure_foreground(&self.cfg, "click")?;
                 // The button-up event must be delivered whatever happens in between.
                 let down_result = self.send_checked(&[down]); precise_sleep_secs(delay_ms / 1000.0); let up_result = self.send_checked(&[up]); down_result?; up_result?;
             }
@@ -547,10 +558,12 @@ impl fmt::Debug for ActionActor {
 }
 impl ActionActor {
     /// Start the executor thread with `cfg`.
-    pub fn spawn(cfg: ActionConfig) -> Self {
+    pub fn spawn(cfg: ActionConfig) -> Self { Self::spawn_with_abort(cfg, None) }
+    /// Start the executor thread with an optional external abort/FUSED flag.
+    pub fn spawn_with_abort(cfg: ActionConfig, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<ActorMessage>(); let shutdown = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)); let flag = shutdown.clone();
         let handle = std::thread::Builder::new().name("cw-action-actor".to_string()).spawn(move || {
-            let mut driver = build_executor(&cfg);
+            let mut driver = build_executor_with_abort(&cfg, abort_flag);
             while let Ok(message) = rx.recv() {
                 match message {
                     ActorMessage::Run(command, reply) => { let _ = reply.send(run_command(driver.as_mut(), &command)); }
@@ -561,6 +574,7 @@ impl ActionActor {
             }
             flag.store(true, std::sync::atomic::Ordering::Release);
         }).ok();
+        if handle.is_none() { shutdown.store(true, std::sync::atomic::Ordering::Release); }
         Self { tx, handle, shutdown }
     }
     pub fn is_alive(&self) -> bool { !self.shutdown.load(std::sync::atomic::Ordering::Acquire) }
@@ -599,11 +613,17 @@ fn run_command(driver: &mut dyn InputDriver, command: &ActionCommand) -> Result<
     }
 }
 /// Build the driver for `cfg`: dry-run records only; non-Windows falls back to it.
-pub fn build_executor(cfg: &ActionConfig) -> Box<dyn InputDriver> {
+pub fn build_executor(cfg: &ActionConfig) -> Box<dyn InputDriver> { build_executor_with_abort(cfg, None) }
+pub fn build_executor_with_abort(cfg: &ActionConfig, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) -> Box<dyn InputDriver> {
     #[cfg(windows)]
     {
-        if !cfg.dry_run { return Box::new(Win32InputDriver::new(cfg.clone())); }
+        if !cfg.dry_run {
+            let mut driver = Win32InputDriver::new(cfg.clone());
+            if let Some(flag) = abort_flag { driver = driver.with_abort_flag(flag); }
+            return Box::new(driver);
+        }
     }
+    let _ = abort_flag;
     Box::new(DryRunInputDriver::new(cfg.clone()))
 }
 #[cfg(test)]

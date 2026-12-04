@@ -1,4 +1,6 @@
-# cw_core — 货币战争 Rust 核心引擎（Phase 1–3：平台 I/O、常驻守护进程与 ONNX 推理）
+# cw_core — 货币战争 Rust 核心引擎（平台 I/O、命名管道数据面与 ONNX 推理）
+
+> **当前形态说明**：本 crate 已在精简重构后收敛为纯原生数据面（`src/pipe_service.rs` + `src/bin/cw_native_svc.rs`，通过 Windows 命名管道 `\\.\pipe\StarRailAutoChessNativeDataPlane` 提供 NDJSON 接口）；下文原 Phase 2 的 `axum` HTTP 18766 守护进程章节仅作历史设计参考。
 
 `cw_core` 是《崩坏：星穹铁道》货币战争自动化项目的 Rust 侧核心引擎。
 Phase 1 交付「平台 I/O + 协议契约基座」：坐标几何、窗口探测、截屏与三缓冲、拟人输入注入、

@@ -40,7 +40,7 @@ pub fn ensure_ort_initialized(explicit: Option<&Path>) -> Result<(), String> {
     // ort 加载动态库失败会 panic，这里转成 Err 便于守护进程优雅降级。
     let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| builder.with_name("cw_core").commit().map(|_| ()))); let result = match caught {
         Ok(Ok(())) => Ok(()), Ok(Err(err)) => Err(err.to_string()), Err(_) => Err("加载 onnxruntime 动态库失败（未找到或架构不匹配）".to_string()),
-    }; state.attempts = state.attempts.saturating_add(1); state.ready = result.is_ok(); state.last_error = result.as_ref().err().cloned(); result
+    }; state.attempts = state.attempts.saturating_add(1); state.ready = result.is_ok(); state.last_error = result.as_ref().err().cloned(); if result.is_ok() { state.dylib = candidate.as_ref().map(|p| p.display().to_string()); } result
 }
 fn axis_samples(src: usize, dst: usize) -> (Vec<usize>, Vec<usize>, Vec<f32>) {
     let scale = src as f64 / dst as f64; let (mut lo, mut hi, mut weight) = (Vec::with_capacity(dst), Vec::with_capacity(dst), Vec::with_capacity(dst)); for index in 0..dst {
@@ -487,7 +487,8 @@ impl ArcFaceOnnxClassifier {
             let exps: Vec<f32> = masked.iter().map(|value| if value.is_finite() { (value - max).exp() } else { 0.0 }).collect(); let sum: f32 = exps.iter().sum();
             let probs: Vec<f32> = exps.iter().map(|value| if sum > 0.0 { value / sum } else { 0.0 }).collect(); let mut order: Vec<usize> = (0..classes).collect();
             order.sort_by(|a, b| probs[*b].total_cmp(&probs[*a])); order.truncate(top_k.max(1).min(classes));
-            let (cos_top1, cos_top2) = (order.first().map(|i| masked[*i] / scale).unwrap_or(0.0), order.get(1).map(|i| masked[*i] / scale).unwrap_or(-1.0));
+            let cos_top1 = order.first().map(|i| masked[*i] / scale).filter(|v| v.is_finite()).unwrap_or(0.0);
+            let cos_top2 = order.get(1).map(|i| masked[*i] / scale).filter(|v| v.is_finite()).unwrap_or(-1.0);
             let (cos_gap, prob_top1) = (cos_top1 - cos_top2, order.first().map(|i| probs[*i]).unwrap_or(0.0));
             let calibrated = self.calibration.map(|calibration| calibration.calibrated_prob(cos_top1, cos_gap, prob_top1));
             let decision = match (&self.calibration, calibrated) {
@@ -597,7 +598,16 @@ impl VisionPipeline {
     pub fn infer_snapshot(&self, frame: &FrameBuffer, request: &InferRequest) -> Result<SnapshotInference, VisionError> {
         let mut out = SnapshotInference::default(); let started = std::time::Instant::now();
         let detections = self.detector.detect(frame, request)?; out.latency_ms.push(("yolo", started.elapsed().as_secs_f64() * 1000.0));
-        let crops: Vec<FrameBuffer> = detections.iter().map(|det| crop_frame(frame, det.bbox)).filter(|crop| !crop.is_empty()).collect();
+        // Filter detections and crops together so indices stay 1:1 aligned across detections / logits / embeddings / gallery_hits.
+        let mut valid_detections = Vec::with_capacity(detections.len());
+        let mut crops = Vec::with_capacity(detections.len());
+        for det in detections {
+            let crop = crop_frame(frame, det.bbox);
+            if !crop.is_empty() {
+                valid_detections.push(det);
+                crops.push(crop);
+            }
+        }
         if let Some(arcface) = self.arcface.as_ref() { let started = std::time::Instant::now(); let refs: Vec<&FrameBuffer> = crops.iter().collect();
             let (logits, embeddings) = arcface.forward(&refs)?; let (num_classes, dim) = (arcface.meta().num_classes, arcface.meta().embedding_dim);
             if num_classes > 0 { out.slot_logits = logits.chunks(num_classes).map(|chunk| chunk.to_vec()).collect(); }
@@ -608,7 +618,7 @@ impl VisionPipeline {
                 out.latency_ms.push(("gallery", started.elapsed().as_secs_f64() * 1000.0));
             }
         }
-        out.detections = detections; Ok(out)
+        out.detections = valid_detections; Ok(out)
     }
 }
 pub struct ObserveWorker { pipeline: std::sync::Arc<VisionPipeline> }

@@ -332,9 +332,9 @@ impl<T> TripleBuffer<T> {
             let new = pack_state(back, front, false);
             if self.state.compare_exchange(s, new, Ordering::AcqRel, Ordering::Acquire).is_err() { self.consumer_retries.fetch_add(1, Ordering::Relaxed); continue; }
             self.front.store(ready, Ordering::Relaxed);
-            self.acquired.fetch_add(1, Ordering::Release);
+            let seq = self.acquired.fetch_add(1, Ordering::AcqRel) + 1;
             // SAFETY: `ready` is neither `back` nor the old `front`; this CAS owns it.
-            return Some((unsafe { &*self.slots[ready].get() }, self.acquired.load(Ordering::Acquire)));
+            return Some((unsafe { &*self.slots[ready].get() }, seq));
         }
     }
     /// Current `front` frame (last consumed).
@@ -416,11 +416,20 @@ mod win32 {
         ((rc.right - rc.left).max(0), (rc.bottom - rc.top).max(0))
     }
     pub(crate) fn dpi(hwnd: HWND) -> u32 { match unsafe { GetDpiForWindow(hwnd) } { 0 => 96, dpi => dpi } }
-    /// RAII: memory DC + bitmap, deselected and deleted in the right order.
-    struct Gdi { dc: HDC, bmp: HBITMAP, old: HGDIOBJ }
+    /// RAII: memory DC + bitmap, deselected once and deleted in the right order.
+    struct Gdi { dc: HDC, bmp: HBITMAP, old: HGDIOBJ, deselected: bool }
+    impl Gdi {
+        fn deselect(&mut self) {
+            if !self.deselected {
+                unsafe { let _ = SelectObject(self.dc, self.old); }
+                self.deselected = true;
+            }
+        }
+    }
     impl Drop for Gdi {
         fn drop(&mut self) {
-            unsafe { let _ = SelectObject(self.dc, self.old); let _ = DeleteObject(HGDIOBJ(self.bmp.0)); let _ = DeleteDC(self.dc); }
+            self.deselect();
+            unsafe { let _ = DeleteObject(HGDIOBJ(self.bmp.0)); let _ = DeleteDC(self.dc); }
         }
     }
     /// Copy the client area of `src` into `out` (reusing its allocation).
@@ -432,7 +441,7 @@ mod win32 {
             if bmp.is_invalid() { let _ = DeleteDC(dc); return Err(last_error("CreateCompatibleBitmap")); }
             let old = SelectObject(dc, HGDIOBJ(bmp.0));
             if old.is_invalid() { let _ = DeleteObject(HGDIOBJ(bmp.0)); let _ = DeleteDC(dc); return Err(last_error("SelectObject")); }
-            let gdi = Gdi { dc, bmp, old };
+            let mut gdi = Gdi { dc, bmp, old, deselected: false };
             if copy {
                 BitBlt(gdi.dc, 0, 0, width, height, Some(src), 0, 0, ROP_CODE(SRCCOPY.0 | CAPTUREBLT.0)).map_err(|_| last_error("BitBlt"))?;
             } else if PrintWindow(hwnd, gdi.dc, PRINT_WINDOW_FLAGS(PW_CLIENTONLY.0 | PW_RENDERFULLCONTENT)).0 == 0 {
@@ -440,7 +449,7 @@ mod win32 {
             }
             out.resize(width as u32, height as u32);
             // GetDIBits requires the bitmap to be selected out of the DC first.
-            let _ = SelectObject(gdi.dc, old);
+            gdi.deselect();
             let mut bmi = BITMAPINFO::default();
             bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
             bmi.bmiHeader.biWidth = width; bmi.bmiHeader.biHeight = -height;
@@ -505,7 +514,7 @@ impl FrameSource for Win32Capture {
         out.frame_id = self.frame_id; out.timestamp_ms = now_ms();
         Ok(FrameInfo { width: out.width, height: out.height, frame_id: out.frame_id, timestamp_ms: out.timestamp_ms, backend })
     }
-    fn backend(&self) -> CaptureBackend { self.config.backend }
+    fn backend(&self) -> CaptureBackend { self.effective }
     fn hwnd(&self) -> Option<isize> { Some(self.hwnd) }
 }
 /// Deterministic mock frame source (tests / offline replay).
