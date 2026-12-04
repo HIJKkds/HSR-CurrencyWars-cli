@@ -163,6 +163,7 @@ impl DataPlaneState {
 pub trait DataPlaneOps: Send + Sync {
     fn window_info(&self) -> Result<Value, String> { Err("window_info 未实现".into()) }
     fn capture_frame(&self) -> Result<Value, String> { Err("capture_frame 未实现".into()) }
+    fn capture_frame_with_params(&self, _params: &Value) -> Result<Value, String> { self.capture_frame() }
     fn mouse_click(&self, _params: &Value, _dry_run: bool) -> Result<Value, String> { Err("mouse_click 未实现".into()) }
     fn mouse_drag(&self, _params: &Value, _dry_run: bool) -> Result<Value, String> { Err("mouse_drag 未实现".into()) }
     fn vision_infer(&self, _params: &Value) -> Result<Value, String> { Err("vision_infer 未实现".into()) }
@@ -194,7 +195,7 @@ pub fn dispatch(request: &NativeRequest, state: &DataPlaneState, ops: &dyn DataP
             }
             let outcome = match op {
                 NativeOp::WindowInfo => ops.window_info(),
-                NativeOp::CaptureFrame => ops.capture_frame(),
+                NativeOp::CaptureFrame => ops.capture_frame_with_params(&request.params),
                 NativeOp::MouseClick => ops.mouse_click(&request.params, state.dry_run()),
                 NativeOp::MouseDrag => ops.mouse_drag(&request.params, state.dry_run()),
                 _ => ops.vision_infer(&request.params),

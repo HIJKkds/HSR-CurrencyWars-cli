@@ -7,7 +7,7 @@ State machine mirrors Rust: dry_run only tightens (False -> True); after emergen
 mutating op is refused locally with reason="fused" until reset_abort succeeds. The plane is an
 accelerator, never a correctness dependency: get_client()/probe() degrade to None and never raise."""
 from __future__ import annotations
-import base64, ctypes, errno, itertools, json, logging, sys, threading, time
+import base64, ctypes, errno, itertools, json, logging, mmap, struct, sys, threading, time
 from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional
 try:  # pragma: no cover - wintypes exists on Windows only
@@ -57,6 +57,52 @@ class NativeResponse:
     message: str = ""
     dry_run: bool = False
     fused: bool = False
+
+_SHM_MAGIC = 0x4357_5348_4D46_524D
+_SHM_HEADER_STRUCT = struct.Struct("<QQIIII")
+_SHM_HEADER_BYTES = _SHM_HEADER_STRUCT.size  # 32 bytes
+_SHM_CACHE_LOCK = threading.Lock()
+_SHM_CACHE: Dict[str, Any] = {"name": "", "size": 0, "mm": None}
+
+
+def _read_shm_frame_bytes(shm_name: str, shm_size: int, expected_seq: int, byte_len: int,
+                          *, raw_buffer: Optional[bytes] = None) -> bytes:
+    """Read a tear-free BGRA frame from Windows shared memory (or an injected buffer in tests)."""
+    if byte_len <= 0 or shm_size < _SHM_HEADER_BYTES + byte_len:
+        raise NativeDataPlaneError("共享内存帧尺寸非法")
+    if raw_buffer is not None:
+        view = memoryview(raw_buffer)
+        magic, seq1, _w, _h, _st, blen = _SHM_HEADER_STRUCT.unpack_from(view, 0)
+        if magic != _SHM_MAGIC or (seq1 & 1) != 0 or seq1 != expected_seq or blen != byte_len:
+            raise NativeDataPlaneError("共享内存帧头校验失败")
+        data = bytes(view[_SHM_HEADER_BYTES : _SHM_HEADER_BYTES + byte_len])
+        seq2 = struct.unpack_from("<Q", view, 8)[0]
+        if seq2 != seq1:
+            raise NativeDataPlaneError("共享内存帧写入撕裂")
+        return data
+    if sys.platform != "win32":
+        raise NativeDataPlaneError("当前平台不支持 Windows 共享内存帧读取")
+    with _SHM_CACHE_LOCK:
+        mm = _SHM_CACHE["mm"]
+        if mm is None or _SHM_CACHE["name"] != shm_name or _SHM_CACHE["size"] != shm_size:
+            if mm is not None:
+                try:
+                    mm.close()
+                except Exception:
+                    pass
+            mm = mmap.mmap(-1, shm_size, tagname=shm_name, access=mmap.ACCESS_READ)
+            _SHM_CACHE["name"] = shm_name
+            _SHM_CACHE["size"] = shm_size
+            _SHM_CACHE["mm"] = mm
+        magic, seq1, _w, _h, _st, blen = _SHM_HEADER_STRUCT.unpack_from(mm, 0)
+        if magic != _SHM_MAGIC or (seq1 & 1) != 0 or seq1 != expected_seq or blen != byte_len:
+            raise NativeDataPlaneError("共享内存帧头校验失败")
+        data = mm[_SHM_HEADER_BYTES : _SHM_HEADER_BYTES + byte_len]
+        seq2 = struct.unpack_from("<Q", mm, 8)[0]
+        if seq2 != seq1:
+            raise NativeDataPlaneError("共享内存帧写入撕裂")
+        return data
+
 @dataclass(frozen=True)
 class FrameImage:
     """One BGRA8 frame decoded from a capture_frame payload."""
@@ -67,22 +113,37 @@ class FrameImage:
     timestamp_ms: float
     bgra: bytes
     @classmethod
-    def from_result(cls, result: Mapping[str, Any]) -> "FrameImage":
+    def from_result(cls, result: Mapping[str, Any], *, _shm_test_buf: Optional[bytes] = None) -> "FrameImage":
         encoding = str(result.get("encoding") or "bgra8_base64")
-        if encoding != "bgra8_base64":
-            raise NativeDataPlaneError("未知的帧编码: %r" % (encoding,))
-        blob = result.get("bgra_b64")
-        if not isinstance(blob, str) or not blob: raise NativeDataPlaneError("帧载荷缺少 bgra_b64")
         try:
-            data = base64.b64decode(blob, validate=True)
             width, height = int(result.get("width") or 0), int(result.get("height") or 0)
             stride = int(result.get("stride") or (width * 4))
             frame_id = int(result.get("frame_id") or 0)
             timestamp_ms = float(result.get("timestamp_ms") or 0.0)
         except Exception as exc:
-            raise NativeDataPlaneError("帧载荷非法: %s" % (exc,)) from exc
-        if width <= 0 or height <= 0: raise NativeDataPlaneError("帧尺寸非法")
-        if stride < width * 4 or len(data) < height * stride: raise NativeDataPlaneError("帧缓冲区长度不匹配")
+            raise NativeDataPlaneError("帧元数据非法: %s" % (exc,)) from exc
+        if width <= 0 or height <= 0 or stride < width * 4:
+            raise NativeDataPlaneError("帧尺寸非法")
+        if encoding == "bgra8_shm":
+            shm_name = str(result.get("shm_name") or "").strip()
+            shm_size = int(result.get("shm_size") or 0)
+            shm_seq = int(result.get("shm_seq") or 0)
+            byte_len = int(result.get("byte_len") or (height * stride))
+            if not shm_name:
+                raise NativeDataPlaneError("共享内存帧缺少 shm_name")
+            data = _read_shm_frame_bytes(shm_name, shm_size, shm_seq, byte_len, raw_buffer=_shm_test_buf)
+        elif encoding == "bgra8_base64":
+            blob = result.get("bgra_b64")
+            if not isinstance(blob, str) or not blob:
+                raise NativeDataPlaneError("帧载荷缺少 bgra_b64")
+            try:
+                data = base64.b64decode(blob, validate=True)
+            except Exception as exc:
+                raise NativeDataPlaneError("帧载荷非法: %s" % (exc,)) from exc
+        else:
+            raise NativeDataPlaneError("未知的帧编码: %r" % (encoding,))
+        if len(data) < height * stride:
+            raise NativeDataPlaneError("帧缓冲区长度不匹配")
         return cls(width, height, stride, frame_id, timestamp_ms, data)
     def to_rgb(self) -> bytes:
         """Compact RGB bytes (alpha dropped, stride padding handled)."""
@@ -344,7 +405,16 @@ class NativeDataPlaneClient:
     def ping(self) -> Dict[str, Any]: return _as_dict(self.call("ping"))
     def health(self) -> Dict[str, Any]: return _as_dict(self.call("health"))
     def window_info(self) -> Dict[str, Any]: return _as_dict(self.call("window_info"))
-    def capture_frame(self) -> FrameImage: return FrameImage.from_result(_as_dict(self.call("capture_frame")))
+    def capture_frame(self, *, prefer_shm: Optional[bool] = None) -> FrameImage:
+        use_shm = (sys.platform == "win32") if prefer_shm is None else bool(prefer_shm)
+        if use_shm:
+            try:
+                return FrameImage.from_result(_as_dict(self.call("capture_frame", {"prefer_shm": True})))
+            except NativeDataPlaneError as exc:
+                if exc.reason == REASON_FUSED:
+                    raise
+                logger.debug("共享内存取帧失败，回退 Base64 管道: %s", exc)
+        return FrameImage.from_result(_as_dict(self.call("capture_frame")))
     def mouse_click(self, x: float, y: float, normalized: bool = False) -> Dict[str, Any]:
         return _as_dict(self.call("mouse_click", {"x": _finite_float(x, "x"),
                                                     "y": _finite_float(y, "y"),

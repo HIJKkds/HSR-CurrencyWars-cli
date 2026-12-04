@@ -39,10 +39,140 @@ fn base64_encode(bytes: &[u8]) -> String {
     // SAFETY: All bytes pushed come from ASCII table `T` or `b'='`.
     unsafe { String::from_utf8_unchecked(out) }
 }
+
+/// 32-byte little-endian header for `bgra8_shm` zero-copy frame transport:
+/// [0..8] magic ("CWSHMFRM"), [8..16] seqlock (even=stable, odd=writing),
+/// [16..20] width, [20..24] height, [24..28] stride, [28..32] byte_len.
+const SHM_MAGIC: u64 = 0x4357_5348_4D46_524D;
+const SHM_HEADER_BYTES: usize = 32;
+
+fn encode_shm_header(seq: u64, width: u32, height: u32, stride: u32, byte_len: u32) -> [u8; SHM_HEADER_BYTES] {
+    let mut hdr = [0u8; SHM_HEADER_BYTES];
+    hdr[0..8].copy_from_slice(&SHM_MAGIC.to_le_bytes());
+    hdr[8..16].copy_from_slice(&seq.to_le_bytes());
+    hdr[16..20].copy_from_slice(&width.to_le_bytes());
+    hdr[20..24].copy_from_slice(&height.to_le_bytes());
+    hdr[24..28].copy_from_slice(&stride.to_le_bytes());
+    hdr[28..32].copy_from_slice(&byte_len.to_le_bytes());
+    hdr
+}
+
+#[cfg(windows)]
+mod shm_win32 {
+    use super::{encode_shm_header, SHM_HEADER_BYTES};
+    use std::sync::atomic::{fence, Ordering};
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+    use windows::Win32::System::Memory::{
+        CreateFileMappingW, MapViewOfFile, UnmapViewOfFile, FILE_MAP_WRITE, MEMORY_MAPPED_VIEW_ADDRESS,
+        PAGE_READWRITE,
+    };
+
+    const MIN_SHM_BYTES: usize = 16 * 1024 * 1024; // 16 MiB (fits up to 1440p+ without realloc)
+
+    pub struct ShmFrameWriter {
+        handle: HANDLE,
+        view: MEMORY_MAPPED_VIEW_ADDRESS,
+        capacity: usize,
+        name: String,
+        generation: u32,
+        seq: u64,
+    }
+    // SAFETY: Exclusively owned behind NativeOps::capture_cache Mutex.
+    unsafe impl Send for ShmFrameWriter {}
+
+    impl ShmFrameWriter {
+        pub fn new() -> Self {
+            Self {
+                handle: HANDLE(std::ptr::null_mut()),
+                view: MEMORY_MAPPED_VIEW_ADDRESS { Value: std::ptr::null_mut() },
+                capacity: 0,
+                name: String::new(),
+                generation: 0,
+                seq: 0,
+            }
+        }
+
+        fn ensure_capacity(&mut self, needed: usize) -> Result<(), String> {
+            if !self.view.Value.is_null() && self.capacity >= needed {
+                return Ok(());
+            }
+            self.release();
+            let cap = needed.max(MIN_SHM_BYTES);
+            let name = format!("Local\\StarRailAutoChessFrameShm_{}_g{}", std::process::id(), self.generation);
+            self.generation = self.generation.wrapping_add(1);
+            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            let hi = ((cap as u64) >> 32) as u32;
+            let lo = (cap as u64 & 0xFFFF_FFFF) as u32;
+            unsafe {
+                let handle = CreateFileMappingW(
+                    INVALID_HANDLE_VALUE,
+                    None,
+                    PAGE_READWRITE,
+                    hi,
+                    lo,
+                    PCWSTR(wide.as_ptr()),
+                )
+                .map_err(|e| format!("CreateFileMappingW 失败: {e}"))?;
+                let view = MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, cap);
+                if view.Value.is_null() {
+                    let _ = CloseHandle(handle);
+                    return Err("MapViewOfFile 返回空指针".to_string());
+                }
+                self.handle = handle;
+                self.view = view;
+                self.capacity = cap;
+                self.name = name;
+            }
+            Ok(())
+        }
+
+        pub fn write_frame(&mut self, frame: &cw_core::capture::FrameBuffer) -> Result<(String, u64, usize, usize), String> {
+            let byte_len = frame.bgra.len();
+            let total = SHM_HEADER_BYTES.checked_add(byte_len).ok_or_else(|| "帧长度溢出".to_string())?;
+            self.ensure_capacity(total)?;
+            // Seqlock: odd seq while writing, even seq once pixels are completely written.
+            let odd_seq = self.seq.wrapping_add(1);
+            let even_seq = odd_seq.wrapping_add(1);
+            self.seq = even_seq;
+            let ptr = self.view.Value as *mut u8;
+            unsafe {
+                let hdr_odd = encode_shm_header(odd_seq, frame.width, frame.height, frame.stride as u32, byte_len as u32);
+                std::ptr::copy_nonoverlapping(hdr_odd.as_ptr(), ptr, SHM_HEADER_BYTES);
+                fence(Ordering::Release);
+                std::ptr::copy_nonoverlapping(frame.bgra.as_ptr(), ptr.add(SHM_HEADER_BYTES), byte_len);
+                fence(Ordering::Release);
+                std::ptr::copy_nonoverlapping(even_seq.to_le_bytes().as_ptr(), ptr.add(8), 8);
+            }
+            Ok((self.name.clone(), even_seq, self.capacity, byte_len))
+        }
+
+        fn release(&mut self) {
+            unsafe {
+                if !self.view.Value.is_null() {
+                    let _ = UnmapViewOfFile(self.view);
+                    self.view = MEMORY_MAPPED_VIEW_ADDRESS { Value: std::ptr::null_mut() };
+                }
+                if !self.handle.is_invalid() && !self.handle.0.is_null() {
+                    let _ = CloseHandle(self.handle);
+                    self.handle = HANDLE(std::ptr::null_mut());
+                }
+            }
+            self.capacity = 0;
+        }
+    }
+
+    impl Drop for ShmFrameWriter {
+        fn drop(&mut self) { self.release(); }
+    }
+}
+
 struct NativeOps {
     actor: std::sync::Mutex<ActionActor>,
     #[cfg(windows)]
     capture_cache: std::sync::Mutex<Option<(isize, cw_core::capture::Win32Capture, cw_core::capture::FrameBuffer)>>,
+    #[cfg(windows)]
+    shm_writer: std::sync::Mutex<shm_win32::ShmFrameWriter>,
     vision_cache: std::sync::Mutex<Option<(String, Arc<cw_core::vision::VisionPipeline>)>>,
 }
 impl NativeOps {
@@ -53,6 +183,8 @@ impl NativeOps {
             actor: std::sync::Mutex::new(ActionActor::spawn_with_abort(cfg, Some(abort_flag))),
             #[cfg(windows)]
             capture_cache: std::sync::Mutex::new(None),
+            #[cfg(windows)]
+            shm_writer: std::sync::Mutex::new(shm_win32::ShmFrameWriter::new()),
             vision_cache: std::sync::Mutex::new(None),
         }
     }
@@ -102,6 +234,11 @@ impl DataPlaneOps for NativeOps {
         serde_json::to_value(&probe_window()).map_err(|e| e.to_string())
     }
     fn capture_frame(&self) -> Result<Value, String> {
+        self.capture_frame_with_params(&Value::Null)
+    }
+    fn capture_frame_with_params(&self, params: &Value) -> Result<Value, String> {
+        let prefer_shm = params.get("prefer_shm").map(cw_core::pipe_service::py_truthy).unwrap_or(false);
+        let _ = prefer_shm;
         platform!({
             let hwnd = probe_window().hwnd.ok_or_else(|| "未找到游戏窗口".to_string())?;
             let mut guard = self.capture_cache.lock().map_err(|_| "采集缓存锁中毒".to_string())?;
@@ -114,6 +251,18 @@ impl DataPlaneOps for NativeOps {
             if let Err(e) = cw_core::capture::FrameSource::capture_into(source, frame) {
                 *guard = None;
                 return Err(e.to_string());
+            }
+            if prefer_shm {
+                if let Ok(mut shm) = self.shm_writer.lock() {
+                    if let Ok((shm_name, shm_seq, shm_size, byte_len)) = shm.write_frame(frame) {
+                        return Ok(json!({
+                            "width": frame.width, "height": frame.height, "stride": frame.stride,
+                            "frame_id": frame.frame_id, "timestamp_ms": frame.timestamp_ms,
+                            "encoding": "bgra8_shm", "shm_name": shm_name, "shm_seq": shm_seq,
+                            "shm_size": shm_size, "byte_len": byte_len
+                        }));
+                    }
+                }
             }
             Ok(json!({ "width": frame.width, "height": frame.height, "stride": frame.stride, "frame_id": frame.frame_id, "timestamp_ms": frame.timestamp_ms, "encoding": "bgra8_base64", "bgra_b64": base64_encode(&frame.bgra) }))
         })
@@ -196,6 +345,17 @@ fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shm_header_encoding_is_little_endian_32_bytes() {
+        let hdr = encode_shm_header(42, 1920, 1080, 7680, 8294400);
+        assert_eq!(hdr.len(), SHM_HEADER_BYTES);
+        assert_eq!(u64::from_le_bytes(hdr[0..8].try_into().unwrap()), SHM_MAGIC);
+        assert_eq!(u64::from_le_bytes(hdr[8..16].try_into().unwrap()), 42);
+        assert_eq!(u32::from_le_bytes(hdr[16..20].try_into().unwrap()), 1920);
+        assert_eq!(u32::from_le_bytes(hdr[20..24].try_into().unwrap()), 1080);
+        assert_eq!(u32::from_le_bytes(hdr[24..28].try_into().unwrap()), 7680);
+        assert_eq!(u32::from_le_bytes(hdr[28..32].try_into().unwrap()), 8294400);
+    }
     #[test]
     fn base64_matches_rfc4648() {
         assert_eq!(base64_encode(b""), "");
