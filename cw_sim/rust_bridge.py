@@ -125,6 +125,95 @@ _MODAL_KIND_ID = {
 _NODE_TYPE_ID = {"combat": 0, "supply": 1, "encounter": 2, "boss": 3}
 
 _COMPILED_CACHE: Dict[int, Tuple[Any, Dict[str, Any], Dict[str, int]]] = {}
+import atexit
+import threading
+
+class _PersistentRustWorker:
+    """Keeps a single `cw_sim_fast --serve` process alive per compiled bundle (zero subprocess/bundle-parse overhead)."""
+
+    def __init__(self, bin_path: Path, compiled_bundle: Dict[str, Any]) -> None:
+        self._bin_path = bin_path
+        self._bundle_line = (json.dumps(compiled_bundle, ensure_ascii=False) + "\n").encode("utf-8")
+        self._lock = threading.Lock()
+        self._proc: Optional[subprocess.Popen[bytes]] = None
+
+    def _ensure_started(self) -> subprocess.Popen[bytes]:
+        if self._proc is not None and self._proc.poll() is None:
+            return self._proc
+        self._close_unlocked()
+        proc = subprocess.Popen(
+            [str(self._bin_path), "--serve"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+        assert proc.stdin is not None
+        proc.stdin.write(self._bundle_line)
+        proc.stdin.flush()
+        self._proc = proc
+        return proc
+
+    def run_job(self, job: Dict[str, Any]) -> Dict[str, Any]:
+        payload = (json.dumps(job, ensure_ascii=False) + "\n").encode("utf-8")
+        with self._lock:
+            for attempt in range(2):
+                proc = self._ensure_started()
+                assert proc.stdin is not None and proc.stdout is not None
+                try:
+                    proc.stdin.write(payload)
+                    proc.stdin.flush()
+                    line = proc.stdout.readline()
+                    if line:
+                        return json.loads(line.decode("utf-8"))
+                except BrokenPipeError:
+                    pass
+                self._close_unlocked()
+                if attempt == 1:
+                    raise RuntimeError("cw_sim_fast --serve worker exited unexpectedly")
+            raise RuntimeError("cw_sim_fast --serve worker failed")
+
+    def _close_unlocked(self) -> None:
+        if self._proc is not None:
+            try:
+                if self._proc.stdin:
+                    self._proc.stdin.close()
+                self._proc.wait(timeout=1.0)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
+            self._proc = None
+
+    def close(self) -> None:
+        with self._lock:
+            self._close_unlocked()
+
+
+_WORKER_POOL: Dict[Tuple[str, int], Tuple[Any, _PersistentRustWorker]] = {}
+_WORKER_POOL_LOCK = threading.Lock()
+
+
+def _get_persistent_worker(bin_path: Path, bundle: Any, compiled: Dict[str, Any]) -> _PersistentRustWorker:
+    key = (str(bin_path), id(bundle))
+    with _WORKER_POOL_LOCK:
+        hit = _WORKER_POOL.get(key)
+        if hit is not None and hit[0] is bundle:
+            return hit[1]
+        worker = _PersistentRustWorker(bin_path, compiled)
+        _WORKER_POOL[key] = (bundle, worker)
+        return worker
+
+
+def _shutdown_workers() -> None:
+    with _WORKER_POOL_LOCK:
+        for _, w in _WORKER_POOL.values():
+            w.close()
+        _WORKER_POOL.clear()
+
+
+atexit.register(_shutdown_workers)
+
 
 
 def find_cw_sim_fast_binary() -> Optional[Path]:
@@ -863,8 +952,7 @@ def run_batch_rust(
         adv_eff = _encode_effect(parse_adventure_effect(adventure), bond_to_id, item_to_id)
 
     n_eps = max(1, int(episodes))
-    req = {
-        "bundle": compiled,
+    job = {
         "seeds": [int(base_seed) + i for i in range(n_eps)],
         "difficulty": str(difficulty),
         "dna": merged_dna,
@@ -892,14 +980,9 @@ def run_batch_rust(
     }
 
     t0 = time.perf_counter()
-    proc = subprocess.run(
-        [str(bin_path)],
-        input=json.dumps(req, ensure_ascii=False).encode("utf-8"),
-        capture_output=True,
-        check=True,
-    )
+    worker = _get_persistent_worker(bin_path, data, compiled)
+    resp = worker.run_job(job)
     wall = time.perf_counter() - t0
-    resp = json.loads(proc.stdout.decode("utf-8"))
     summaries: List[SimMatchSummary] = []
     for s in resp["summaries"]:
         summaries.append(

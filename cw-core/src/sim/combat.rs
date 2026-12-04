@@ -1259,15 +1259,21 @@ pub fn resolve_battle(
     let hp_loss = if won {
         0
     } else {
-        // User-confirmed real-game formula: 10 + node_num * remaining_enemy_ratio
+        // User-confirmed formula: 10 + node_num * remaining_enemy_ratio + extra 10 * plane on encounter/boss when battle_progress < 25%
         let node_num = (round_index + 1) as f64;
         let remaining_ratio = if is_inf || clear_time_ratio >= 1e6 {
             1.0
         } else {
             (1.0 - 1.0 / clear_time_ratio.max(1.0)).clamp(0.05, 1.0)
         };
-        let raw = ((10.0 + node_num * remaining_ratio) * modifiers.hp_loss_mult).round() as i32;
-        raw.clamp(10, 50)
+        let battle_progress = (1.0 - remaining_ratio).clamp(0.0, 1.0);
+        let low_progress_penalty = if (stage.node_type == 2 || stage.node_type == 3) && battle_progress < 0.25 {
+            10.0 * (plane.max(1) as f64)
+        } else {
+            0.0
+        };
+        let raw = ((10.0 + node_num * remaining_ratio + low_progress_penalty) * modifiers.hp_loss_mult).round() as i32;
+        raw.clamp(10, 100)
     };
 
     BattleOutcome { won, hp_loss }

@@ -12,8 +12,8 @@ use crate::sim::types::*;
 use std::collections::HashMap;
 use std::time::Instant;
 
-fn run_single_episode(req: &BatchRequest, diff: &DifficultyConfig, seed: u64) -> EpisodeSummary {
-    let mut env = SimEnv::new(&req.bundle, diff, req, seed);
+fn run_single_episode(bundle: &CompiledBundle, req: &BatchJob, diff: &DifficultyConfig, seed: u64) -> EpisodeSummary {
+    let mut env = SimEnv::new(bundle, diff, req, seed);
     if req.use_random_baseline {
         let mut ag = RandomAgent;
         ag.on_match_start();
@@ -31,34 +31,33 @@ fn run_single_episode(req: &BatchRequest, diff: &DifficultyConfig, seed: u64) ->
     }
 }
 
-pub fn run_batch(req: &BatchRequest) -> BatchResponse {
+pub fn run_batch_with_bundle(bundle: &CompiledBundle, job: &BatchJob) -> BatchResponse {
     let t0 = Instant::now();
-    let diff = req
-        .bundle
+    let diff = bundle
         .difficulties
-        .get(&req.difficulty)
-        .or_else(|| req.bundle.difficulties.get("A8_20"))
-        .or_else(|| req.bundle.difficulties.values().next())
+        .get(&job.difficulty)
+        .or_else(|| bundle.difficulties.get("A8_20"))
+        .or_else(|| bundle.difficulties.values().next())
         .expect("CompiledBundle must contain at least one difficulty");
 
-    let n = req.seeds.len();
+    let n = job.seeds.len();
     let avail = std::thread::available_parallelism().map(|p| p.get()).unwrap_or(1);
-    let workers = if req.workers == 0 {
+    let workers = if job.workers == 0 {
         avail.min(n.max(1))
     } else {
-        req.workers.min(n.max(1)).max(1)
+        job.workers.min(n.max(1)).max(1)
     };
 
     let mut summaries: Vec<EpisodeSummary> = if workers <= 1 || n < 4 {
-        req.seeds.iter().map(|&s| run_single_episode(req, diff, s)).collect()
+        job.seeds.iter().map(|&s| run_single_episode(bundle, job, diff, s)).collect()
     } else {
         let chunk_size = (n + workers - 1) / workers;
         let mut parts: Vec<Vec<EpisodeSummary>> = Vec::with_capacity(workers);
         std::thread::scope(|scope| {
             let mut handles = Vec::with_capacity(workers);
-            for chunk in req.seeds.chunks(chunk_size) {
+            for chunk in job.seeds.chunks(chunk_size) {
                 handles.push(scope.spawn(move || {
-                    chunk.iter().map(|&s| run_single_episode(req, diff, s)).collect::<Vec<_>>()
+                    chunk.iter().map(|&s| run_single_episode(bundle, job, diff, s)).collect::<Vec<_>>()
                 }));
             }
             for h in handles {
@@ -76,6 +75,26 @@ pub fn run_batch(req: &BatchRequest) -> BatchResponse {
     let elapsed = t0.elapsed().as_secs_f64();
     let metrics = aggregate(&summaries, elapsed, workers);
     BatchResponse { metrics, summaries }
+}
+
+pub fn run_batch(req: &BatchRequest) -> BatchResponse {
+    let job = BatchJob {
+        seeds: req.seeds.clone(),
+        difficulty: req.difficulty.clone(),
+        dna: req.dna.clone(),
+        realism: req.realism.clone(),
+        use_random_baseline: req.use_random_baseline,
+        initial_hp: req.initial_hp,
+        initial_gold: req.initial_gold,
+        bench_size: req.bench_size,
+        max_bag_items: req.max_bag_items,
+        max_shop_steps_per_round: req.max_shop_steps_per_round,
+        allow_duplicate_deploy: req.allow_duplicate_deploy,
+        fixed_affix_ids: req.fixed_affix_ids.clone(),
+        adventure_effect: req.adventure_effect.clone(),
+        workers: req.workers,
+    };
+    run_batch_with_bundle(&req.bundle, &job)
 }
 
 fn round_n(v: f64, digits: i32) -> f64 {

@@ -755,13 +755,16 @@ class DualAxisCombatModel:
         won = rng.random() < win_prob
         if won: hp_loss = 0
         else:
-            # 用户实机确认公式：失败扣血 = 10 + 当前节点数 * 未消灭比例（再乘词缀 hp_loss_mult）
+            # 用户实机确认公式：失败扣血 = 10 + 当前节点数 * 未消灭比例；遭遇/首领节点最终战斗进度 < 25% 额外扣 10 * 当前阶段数（位面 1/2/3）
             node_num = self._resolve_node_number(stage_id, plane, round_index)
             if t_clear == float("inf") or clear_time_ratio >= 1e6: remaining_ratio = 1.0
             else: remaining_ratio = max(0.05, min(1.0, 1.0 - 1.0 / max(1.0, clear_time_ratio)))
+            battle_progress = max(0.0, min(1.0, 1.0 - remaining_ratio))
+            low_progress_penalty = (10.0 * float(max(1, int(plane)))) if (node_type in ("encounter", "boss") and battle_progress < 0.25) else 0.0
             breakdown["node_num"] = float(node_num); breakdown["remaining_enemy_ratio"] = round(remaining_ratio, 4)
-            hp_loss = int(round((10.0 + float(node_num) * remaining_ratio) * float(modifiers.hp_loss_mult)))
-            hp_loss = max(10, min(50, hp_loss))
+            breakdown["battle_progress"] = round(battle_progress, 4); breakdown["low_progress_penalty"] = low_progress_penalty
+            hp_loss = int(round((10.0 + float(node_num) * remaining_ratio + low_progress_penalty) * float(modifiers.hp_loss_mult)))
+            hp_loss = max(10, min(100, hp_loss))
         return CombatReport(won=won, hp_loss=hp_loss, win_prob=round(win_prob, 4), team_dps=round(team_dps, 1), team_ehp=round(team_ehp, 1), team_power=round(team_power, 1), enemy_power=
             round(enemy_power, 1), clear_time_ratio=round(clear_time_ratio, 3), active_bonds=active_bonds, breakdown=breakdown)
 

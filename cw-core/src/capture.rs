@@ -58,7 +58,17 @@ impl FrameBuffer {
         let sum: u64 = self.bgra.chunks_exact(BYTES_PER_PIXEL).map(|px| u64::from(luma_bgra(px))).sum();
         sum as f32 / self.pixel_count().max(1) as f32
     }
-    #[inline] pub fn is_blank(&self, threshold: f32) -> bool { self.is_empty() || self.mean_brightness() < threshold }
+    #[inline]
+    pub fn is_blank(&self, threshold: f32) -> bool {
+        if self.is_empty() { return true; }
+        let pixels = self.pixel_count();
+        if pixels <= 16_384 { return self.mean_brightness() < threshold; }
+        // Fast 4x strided luma check on large frames (1080p -> 518k pixels instead of 2.07M).
+        let step = BYTES_PER_PIXEL * 4;
+        let (mut sum, mut n) = (0u64, 0u64);
+        for px in self.bgra.chunks_exact(step) { sum += u64::from(luma_bgra(px)); n += 1; }
+        (sum as f32 / n.max(1) as f32) < threshold
+    }
     /// Mean absolute difference of per-row luma means (the cheap `unchanged` gate).
     pub fn frame_diff_mean(&self, other: &FrameBuffer) -> f32 {
         let rows = self.height.min(other.height) as usize;
@@ -95,8 +105,21 @@ impl FrameBuffer {
         let (w, h) = (self.width as usize, self.height as usize);
         let (x0, x1) = (cx * w / cols, (((cx + 1) * w / cols).max(cx * w / cols + 1)).min(w));
         let (y0, y1) = (cy * h / rows, (((cy + 1) * h / rows).max(cy * h / rows + 1)).min(h));
+        let sy = if y1.saturating_sub(y0) >= 16 { 4 } else { 1 };
+        let sx = if x1.saturating_sub(x0) >= 16 { 4 } else { 1 };
         let (mut sum, mut n) = (0u64, 0u64);
-        for y in y0..y1 { let row = self.row(y as u32); for x in x0..x1 { let off = x * BYTES_PER_PIXEL; sum += u64::from(luma_bgra(&row[off..off + BYTES_PER_PIXEL])); n += 1; } }
+        let mut y = y0;
+        while y < y1 {
+            let row = self.row(y as u32);
+            let mut x = x0;
+            while x < x1 {
+                let off = x * BYTES_PER_PIXEL;
+                sum += u64::from(luma_bgra(&row[off..off + BYTES_PER_PIXEL]));
+                n += 1;
+                x += sx;
+            }
+            y += sy;
+        }
         if n == 0 { 0.0 } else { sum as f32 / n as f32 }
     }
     /// Frame-to-frame difference (`unchanged` gate for `cw_observe(lite=true)`).
@@ -389,7 +412,7 @@ impl Default for Win32CaptureConfig {
 }
 /// Real Win32 frame source (`PrintWindow` / `BitBlt`).
 #[cfg(windows)]
-pub struct Win32Capture { hwnd: isize, config: Win32CaptureConfig, client_w: i32, client_h: i32, frame_id: u64, effective: CaptureBackend }
+pub struct Win32Capture { hwnd: isize, config: Win32CaptureConfig, client_w: i32, client_h: i32, frame_id: u64, effective: CaptureBackend, gdi_cache: Option<win32::GdiSurface> }
 #[cfg(windows)]
 impl fmt::Debug for Win32Capture {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -416,40 +439,48 @@ mod win32 {
         ((rc.right - rc.left).max(0), (rc.bottom - rc.top).max(0))
     }
     pub(crate) fn dpi(hwnd: HWND) -> u32 { match unsafe { GetDpiForWindow(hwnd) } { 0 => 96, dpi => dpi } }
-    /// RAII: memory DC + bitmap, deselected once and deleted in the right order.
-    struct Gdi { dc: HDC, bmp: HBITMAP, old: HGDIOBJ, deselected: bool }
-    impl Gdi {
-        fn deselect(&mut self) {
-            if !self.deselected {
-                unsafe { let _ = SelectObject(self.dc, self.old); }
-                self.deselected = true;
+    /// Reusable memory DC + bitmap surface (avoids allocating/freeing an 8.3 MB GDI bitmap every frame).
+    pub(crate) struct GdiSurface { dc: HDC, bmp: HBITMAP, width: i32, height: i32 }
+    // SAFETY: GdiSurface is exclusively owned by Win32Capture (accessed via &mut self) and never shared concurrently.
+    unsafe impl Send for GdiSurface {}
+    impl GdiSurface {
+        fn new(src: HDC, width: i32, height: i32) -> Result<Self, CaptureError> {
+            unsafe {
+                let dc = CreateCompatibleDC(Some(src));
+                if dc.is_invalid() { return Err(last_error("CreateCompatibleDC")); }
+                let bmp = CreateCompatibleBitmap(src, width, height);
+                if bmp.is_invalid() { let _ = DeleteDC(dc); return Err(last_error("CreateCompatibleBitmap")); }
+                Ok(Self { dc, bmp, width, height })
             }
         }
     }
-    impl Drop for Gdi {
+    impl Drop for GdiSurface {
         fn drop(&mut self) {
-            self.deselect();
             unsafe { let _ = DeleteObject(HGDIOBJ(self.bmp.0)); let _ = DeleteDC(self.dc); }
         }
     }
-    /// Copy the client area of `src` into `out` (reusing its allocation).
-    pub(crate) fn read_pixels(hwnd: HWND, src: HDC, width: i32, height: i32, copy: bool, out: &mut FrameBuffer) -> Result<(), CaptureError> {
+    /// Copy the client area of `src` into `out` (reusing both the GDI surface and `out`'s buffer).
+    pub(crate) fn read_pixels(hwnd: HWND, src: HDC, width: i32, height: i32, copy: bool, cache: &mut Option<GdiSurface>, out: &mut FrameBuffer) -> Result<(), CaptureError> {
+        let need_new = cache.as_ref().map(|g| g.width != width || g.height != height).unwrap_or(true);
+        if need_new {
+            *cache = None;
+            *cache = Some(GdiSurface::new(src, width, height)?);
+        }
+        let gdi = cache.as_ref().expect("gdi surface populated");
         unsafe {
-            let dc = CreateCompatibleDC(Some(src));
-            if dc.is_invalid() { return Err(last_error("CreateCompatibleDC")); }
-            let bmp = CreateCompatibleBitmap(src, width, height);
-            if bmp.is_invalid() { let _ = DeleteDC(dc); return Err(last_error("CreateCompatibleBitmap")); }
-            let old = SelectObject(dc, HGDIOBJ(bmp.0));
-            if old.is_invalid() { let _ = DeleteObject(HGDIOBJ(bmp.0)); let _ = DeleteDC(dc); return Err(last_error("SelectObject")); }
-            let mut gdi = Gdi { dc, bmp, old, deselected: false };
-            if copy {
-                BitBlt(gdi.dc, 0, 0, width, height, Some(src), 0, 0, ROP_CODE(SRCCOPY.0 | CAPTUREBLT.0)).map_err(|_| last_error("BitBlt"))?;
+            let old = SelectObject(gdi.dc, HGDIOBJ(gdi.bmp.0));
+            if old.is_invalid() { *cache = None; return Err(last_error("SelectObject")); }
+            let capture_res = if copy {
+                BitBlt(gdi.dc, 0, 0, width, height, Some(src), 0, 0, ROP_CODE(SRCCOPY.0 | CAPTUREBLT.0)).map_err(|_| last_error("BitBlt"))
             } else if PrintWindow(hwnd, gdi.dc, PRINT_WINDOW_FLAGS(PW_CLIENTONLY.0 | PW_RENDERFULLCONTENT)).0 == 0 {
-                return Err(CaptureError::BackendUnavailable("PrintWindow 返回失败"));
-            }
+                Err(CaptureError::BackendUnavailable("PrintWindow 返回失败"))
+            } else {
+                Ok(())
+            };
+            // GetDIBits requires the bitmap to be selected out of the DC first (always deselect even on error).
+            let _ = SelectObject(gdi.dc, old);
+            capture_res?;
             out.resize(width as u32, height as u32);
-            // GetDIBits requires the bitmap to be selected out of the DC first.
-            gdi.deselect();
             let mut bmi = BITMAPINFO::default();
             bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
             bmi.bmiHeader.biWidth = width; bmi.bmiHeader.biHeight = -height;
@@ -469,7 +500,7 @@ impl Win32Capture {
     pub fn new(hwnd: isize, config: Win32CaptureConfig) -> Result<Self, CaptureError> {
         if !win32::is_window(hwnd) { return Err(CaptureError::InvalidWindow(hwnd)); }
         let (client_w, client_h) = win32::client_size(win32::to_hwnd(hwnd));
-        Ok(Self { hwnd, config, client_w, client_h, frame_id: 0, effective: config.backend })
+        Ok(Self { hwnd, config, client_w, client_h, frame_id: 0, effective: config.backend, gdi_cache: None })
     }
     pub fn with_defaults(hwnd: isize) -> Result<Self, CaptureError> { Self::new(hwnd, Win32CaptureConfig::default()) }
     pub fn dpi(&self) -> u32 { win32::dpi(win32::to_hwnd(self.hwnd)) }
@@ -486,7 +517,7 @@ impl Win32Capture {
         let hwnd = win32::to_hwnd(self.hwnd);
         let dc = win32::acquire_dc(hwnd);
         if dc.is_invalid() { return Err(CaptureError::Win32 { api: "GetDC", code: 0 }); }
-        let result = win32::read_pixels(hwnd, dc, self.client_w, self.client_h, copy, out);
+        let result = win32::read_pixels(hwnd, dc, self.client_w, self.client_h, copy, &mut self.gdi_cache, out);
         win32::release_dc(hwnd, dc);
         result
     }

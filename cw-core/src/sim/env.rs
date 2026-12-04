@@ -288,7 +288,7 @@ impl<'a> SimEnv<'a> {
     pub fn new(
         bundle: &'a CompiledBundle,
         difficulty: &'a DifficultyConfig,
-        req: &'a BatchRequest,
+        req: &'a BatchJob,
         seed: u64,
     ) -> Self {
         let mut env = Self {

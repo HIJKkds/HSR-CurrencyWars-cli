@@ -470,6 +470,36 @@ pub struct BatchRequest {
     pub workers: usize,
 }
 
+
+/// Lightweight per-batch job payload for `--serve` persistent worker mode (reuses pre-loaded `CompiledBundle`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct BatchJob {
+    pub seeds: Vec<u64>,
+    pub difficulty: String,
+    pub dna: PolicyDna,
+    pub realism: RealismCfg,
+    #[serde(default)]
+    pub use_random_baseline: bool,
+    #[serde(default)]
+    pub initial_hp: i32,
+    #[serde(default)]
+    pub initial_gold: i32,
+    #[serde(default)]
+    pub bench_size: usize,
+    #[serde(default)]
+    pub max_bag_items: usize,
+    #[serde(default)]
+    pub max_shop_steps_per_round: usize,
+    #[serde(default)]
+    pub allow_duplicate_deploy: bool,
+    #[serde(default)]
+    pub fixed_affix_ids: Vec<u16>,
+    #[serde(default)]
+    pub adventure_effect: Option<EffectDelta>,
+    #[serde(default)]
+    pub workers: usize,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct BoardUnitSummary {
     pub role_name: String,

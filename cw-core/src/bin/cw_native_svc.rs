@@ -12,20 +12,37 @@ macro_rules! platform { ($body:block) => { Err("当前平台不支持 Win32".to_
 /// Minimal base64 encoder (one pure function, no extra dependency).
 fn base64_encode(bytes: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (u32::from(*b) << (16 - 8 * i)));
-        for i in 0..4usize {
-            let idx = ((n >> (18 - 6 * i)) & 0x3f) as usize;
-            out.push(if i > chunk.len() { '=' } else { T[idx] as char });
-        }
+    let mut out = Vec::with_capacity(bytes.len().div_ceil(3) * 4);
+    let mut chunks = bytes.chunks_exact(3);
+    for c in &mut chunks {
+        let n = (u32::from(c[0]) << 16) | (u32::from(c[1]) << 8) | u32::from(c[2]);
+        out.extend_from_slice(&[
+            T[((n >> 18) & 0x3f) as usize],
+            T[((n >> 12) & 0x3f) as usize],
+            T[((n >> 6) & 0x3f) as usize],
+            T[(n & 0x3f) as usize],
+        ]);
     }
-    out
+    let rem = chunks.remainder();
+    if rem.len() == 1 {
+        let n = u32::from(rem[0]) << 16;
+        out.extend_from_slice(&[T[((n >> 18) & 0x3f) as usize], T[((n >> 12) & 0x3f) as usize], b'=', b'=']);
+    } else if rem.len() == 2 {
+        let n = (u32::from(rem[0]) << 16) | (u32::from(rem[1]) << 8);
+        out.extend_from_slice(&[
+            T[((n >> 18) & 0x3f) as usize],
+            T[((n >> 12) & 0x3f) as usize],
+            T[((n >> 6) & 0x3f) as usize],
+            b'=',
+        ]);
+    }
+    // SAFETY: All bytes pushed come from ASCII table `T` or `b'='`.
+    unsafe { String::from_utf8_unchecked(out) }
 }
 struct NativeOps {
     actor: std::sync::Mutex<ActionActor>,
     #[cfg(windows)]
-    capture_cache: std::sync::Mutex<Option<(isize, cw_core::capture::Win32Capture)>>,
+    capture_cache: std::sync::Mutex<Option<(isize, cw_core::capture::Win32Capture, cw_core::capture::FrameBuffer)>>,
     vision_cache: std::sync::Mutex<Option<(String, Arc<cw_core::vision::VisionPipeline>)>>,
 }
 impl NativeOps {
@@ -88,16 +105,16 @@ impl DataPlaneOps for NativeOps {
         platform!({
             let hwnd = probe_window().hwnd.ok_or_else(|| "未找到游戏窗口".to_string())?;
             let mut guard = self.capture_cache.lock().map_err(|_| "采集缓存锁中毒".to_string())?;
-            let need_new = guard.as_ref().map(|(cached_hwnd, _)| *cached_hwnd != hwnd).unwrap_or(true);
+            let need_new = guard.as_ref().map(|(cached_hwnd, _, _)| *cached_hwnd != hwnd).unwrap_or(true);
             if need_new {
                 let source = cw_core::capture::Win32Capture::with_defaults(hwnd).map_err(|e| e.to_string())?;
-                *guard = Some((hwnd, source));
+                *guard = Some((hwnd, source, cw_core::capture::FrameBuffer::new(0, 0)));
             }
-            let (_, source) = guard.as_mut().expect("capture cache populated");
-            let frame = match cw_core::capture::FrameSource::capture(source) {
-                Ok(f) => f,
-                Err(e) => { *guard = None; return Err(e.to_string()); }
-            };
+            let (_, source, frame) = guard.as_mut().expect("capture cache populated");
+            if let Err(e) = cw_core::capture::FrameSource::capture_into(source, frame) {
+                *guard = None;
+                return Err(e.to_string());
+            }
             Ok(json!({ "width": frame.width, "height": frame.height, "stride": frame.stride, "frame_id": frame.frame_id, "timestamp_ms": frame.timestamp_ms, "encoding": "bgra8_base64", "bgra_b64": base64_encode(&frame.bgra) }))
         })
     }

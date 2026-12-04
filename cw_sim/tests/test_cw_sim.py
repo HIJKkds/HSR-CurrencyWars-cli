@@ -174,7 +174,7 @@ class CwSimRegressionTests(unittest.TestCase):
         self.assertEqual(rep1.hp_loss, 11)
         rep23 = cm.resolve_battle(stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20", field_units=[], modifiers=SimActiveModifiers(), rng=random.Random(1), round_index=22)
         self.assertFalse(rep23.won)
-        self.assertEqual(rep23.hp_loss, 33)
+        self.assertEqual(rep23.hp_loss, 63)  # 10 + 23*1.0 + 10*3 (boss progress < 25%)
 
     def test_random_dice_equipment_requires_empty_slots_and_blocks_more_items(self):
         from cw_sim.data_loader import load_sim_data
@@ -209,6 +209,36 @@ class CwSimRegressionTests(unittest.TestCase):
         self.assertEqual(len(res["summaries"]), 100)
         self.assertTrue(all(d == 0 for d in res["raw_pool_deltas"]))
         self.assertGreater(res["metrics"]["episodes_per_sec"], 500.0)
+
+
+
+    def test_encounter_and_boss_low_progress_extra_hp_penalty(self):
+        import random
+        from cw_sim.combat_model import DualAxisCombatModel
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.schemas import SimActiveModifiers
+
+        bundle = load_sim_data()
+        cm = DualAxisCombatModel(bundle)
+        mods = SimActiveModifiers()
+        # Empty board -> t_clear=inf -> remaining_ratio=1.0 -> battle_progress=0.0 (< 0.25)
+        rep_combat = cm.resolve_battle(
+            stage_id="2-4", plane=2, node_type="combat", difficulty="A8_20",
+            field_units=[], modifiers=mods, rng=random.Random(1), round_index=12,
+        )
+        rep_enc = cm.resolve_battle(
+            stage_id="2-5", plane=2, node_type="encounter", difficulty="A8_20",
+            field_units=[], modifiers=mods, rng=random.Random(1), round_index=12,
+        )
+        rep_boss_p3 = cm.resolve_battle(
+            stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20",
+            field_units=[], modifiers=mods, rng=random.Random(1), round_index=22,
+        )
+        self.assertEqual(rep_combat.hp_loss, 10 + 13)
+        self.assertEqual(rep_enc.hp_loss, 10 + 13 + 10 * 2)
+        self.assertEqual(rep_boss_p3.hp_loss, 10 + 23 + 10 * 3)
+        self.assertEqual(rep_enc.breakdown["low_progress_penalty"], 20.0)
+        self.assertEqual(rep_boss_p3.breakdown["low_progress_penalty"], 30.0)
 
 
 if __name__ == "__main__":
