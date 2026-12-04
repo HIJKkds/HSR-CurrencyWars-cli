@@ -516,8 +516,9 @@ class CurrencyWarGameRunner:
                     rec = self.recognizer
                     if self._stop_event.is_set(): break
                     if rec:
-                        # 稳态战斗快路径：连续 ≥2 帧纯自动战斗（且非定期刷新拍）仅跑 YOLO 检测状态变化，
-                        # 跳过耗时的 ArcFace 与全屏 OCR；一旦自动战斗按钮消失或出现任何交互 UI，立刻对同一帧补跑全量识别，绝不漏切状态。
+                        # 稳态自动战斗快路径：仅当处于活跃战斗窗口且连续 ≥2 帧无任何交互 UI（含 btn_auto_battle 技能栏）时，
+                        # 仅跑 YOLO 探测状态变化，跳过耗时的 ArcFace 与全屏 OCR；
+                        # 一旦出现 btn_auto_battle（需按 V）或任何商店/弹窗/结算 UI，立刻对同一帧补跑全量识别，绝不漏切状态。
                         use_combat_fast_probe = (
                             self._steady_combat_streak >= 2
                             and (self._steady_combat_streak % 8) != 0
@@ -527,11 +528,8 @@ class CurrencyWarGameRunner:
                         if use_combat_fast_probe:
                             fast_rep = rec.recognize(frame, run_ocr = False, run_metric = False, skip_if_static = True, diff_thresh = 0.6) or {}
                             fast_dets = fast_rep.get("detections") or []
-                            still_pure_combat = (
-                                any(d.get("class_name") == "btn_auto_battle" for d in fast_dets)
-                                and not any(d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in fast_dets)
-                            )
-                            if still_pure_combat:
+                            still_auto_combat = not any(d.get("class_name") in _INTERACTIVE_UI_CLASSES for d in fast_dets)
+                            if still_auto_combat:
                                 report = fast_rep
                             else:
                                 self._steady_combat_streak = 0
@@ -548,7 +546,11 @@ class CurrencyWarGameRunner:
                     self._observe_progress_watchdog(ctx)
                     has_interactive_ui = any(d.get("class_name") in _INTERACTIVE_UI_CLASSES for d in dets)
                     if not has_interactive_ui:
-                        self._steady_combat_streak = 0
+                        from core.state_machine._runner.guards import combat_window_active
+                        if combat_window_active(self):
+                            self._steady_combat_streak += 1
+                        else:
+                            self._steady_combat_streak = 0
                         guard_res = self._combat_in_progress_guard(ctx)
                         self.state_machine.current_state = StateID.UNKNOWN
                         self._check_unknown_timeout_snapshot(frame, "unknown")
@@ -558,10 +560,7 @@ class CurrencyWarGameRunner:
                         self._stop_event.wait(0.22)
                         continue
                     if any(d.get("class_name") == "btn_auto_battle" for d in dets):
-                        if not any(d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in dets):
-                            self._steady_combat_streak += 1
-                        else:
-                            self._steady_combat_streak = 0
+                        self._steady_combat_streak = 0
                         guard_res = self._combat_in_progress_guard(ctx)
                         self._check_unknown_timeout_snapshot(frame, "combat")
                         if guard_res.message: self.log(f"[combat] {guard_res.action_type}: {guard_res.message}")

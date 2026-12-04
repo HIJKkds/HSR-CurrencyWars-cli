@@ -58,17 +58,51 @@ def combat_window_active(runner: Any, now: Optional[float] = None) -> bool:
     grace = float(getattr(runner, "combat_unknown_grace_s", COMBAT_UNKNOWN_GRACE_S) or COMBAT_UNKNOWN_GRACE_S)
     return grace > 0.0 and (ts_now - latest) <= grace
 class RunnerGuardMonitor:
+    _MULTI_TAP_SKILL_ROLES = frozenset({"火花"})
+    _AUTO_V_DWELL_DEFAULT_S = 1.2
+    _AUTO_V_DWELL_MULTI_TAP_S = 4.0
+    _AUTO_V_COOLDOWN_DEFAULT_S = 3.0
+    _AUTO_V_COOLDOWN_MULTI_TAP_S = 5.0
+
+    @staticmethod
+    def _has_multi_tap_skill_role(runner: Any) -> bool:
+        ledger = getattr(runner, "board_ledger", None)
+        if ledger is None:
+            return False
+        for slot in (getattr(ledger, "field_slots", None) or ()):
+            name = str(getattr(slot, "role_name", None) or getattr(slot, "name", None) or "").strip()
+            if name in RunnerGuardMonitor._MULTI_TAP_SKILL_ROLES:
+                return True
+        return False
+
     @staticmethod
     def combat_in_progress_guard(runner: Any, ctx: PerceptionContext) -> ActionResult:
         dets = getattr(ctx, "detections", []) or []
+        now = time.monotonic()
         if any(d.get("class_name") == "btn_auto_battle" for d in dets):
-            now = time.monotonic()
             runner._last_combat_activity_ts = now
+            seen_since = getattr(runner, "_auto_battle_ui_since_ts", None)
+            if seen_since is None:
+                runner._auto_battle_ui_since_ts = now
+                seen_since = now
+            has_multi_tap = RunnerGuardMonitor._has_multi_tap_skill_role(runner)
+            dwell_s = RunnerGuardMonitor._AUTO_V_DWELL_MULTI_TAP_S if has_multi_tap else RunnerGuardMonitor._AUTO_V_DWELL_DEFAULT_S
+            cooldown_s = RunnerGuardMonitor._AUTO_V_COOLDOWN_MULTI_TAP_S if has_multi_tap else RunnerGuardMonitor._AUTO_V_COOLDOWN_DEFAULT_S
+            elapsed_seen = now - float(seen_since)
+            if elapsed_seen < dwell_s:
+                return ActionResult(
+                    success = True,
+                    action_type = "combat_running",
+                    message = f"检测到技能栏闪现 ({elapsed_seen:.1f}s/{dwell_s:.1f}s)，防抖观察中（避免误关自动战斗）...",
+                )
             last_v = float(getattr(runner, "_last_auto_v_ts", 0.0) or 0.0)
-            if now - last_v >= 1.5:
+            if now - last_v >= cooldown_s:
                 runner._last_auto_v_ts = now
+                runner._auto_battle_ui_since_ts = None
                 if hasattr(runner.executor, "press_v"): runner.executor.press_v()
-                return ActionResult(success = True, action_type = "auto_battle_toggled_v", message = "检测到未开启自动战斗 (btn_auto_battle)，已模拟按键 V 开启")
+                return ActionResult(success = True, action_type = "auto_battle_toggled_v", message = f"技能栏持续滞留 {elapsed_seen:.1f}s，判定未开启自动战斗，已按 V 开启")
+        else:
+            runner._auto_battle_ui_since_ts = None
         return ActionResult(success = True, action_type = "combat_running", message = "自动战斗进行中...")
     @staticmethod
     def check_unknown_timeout_snapshot(runner: Any, frame: Any, current_state_val: str) -> None:
