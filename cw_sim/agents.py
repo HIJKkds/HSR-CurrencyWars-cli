@@ -125,17 +125,21 @@ def _role_flags(role_name: str, cost: int, role_types: Sequence[str], bonds: Seq
     return hit
 
 class _RoleIndex:
-    __slots__ = ("chars", "names", "cost", "bonds", "bonds_fs", "role_types", "flags", "by_cost", "by_role_type", "basic_items")
+    __slots__ = ("chars", "names", "cost", "bonds", "bonds_fs", "combat_bonds", "mech_bonds", "is_shield", "role_types", "flags", "by_cost", "by_role_type", "basic_items", "guide_prior")
 
     def __init__(self, bundle: Any) -> None:
         chars = getattr(bundle, "characters", {}) or {}; self.chars = chars; self.basic_items = frozenset(getattr(bundle, "basic_items", ()) or ()); self.names: Tuple[str, ...] = tuple(sorted(chars))
-        self.cost: Dict[str, int] = {}; self.bonds: Dict[str, Tuple[str, ...]] = {}; self.bonds_fs: Dict[str, frozenset] = {}; self.role_types: Dict[str, Tuple[str, ...]] = {}
+        self.guide_prior = getattr(bundle, "guide_prior", None) or {}
+        self.cost: Dict[str, int] = {}; self.bonds: Dict[str, Tuple[str, ...]] = {}; self.bonds_fs: Dict[str, frozenset] = {}
+        self.combat_bonds: Dict[str, frozenset] = {}; self.mech_bonds: Dict[str, frozenset] = {}; self.is_shield: Dict[str, bool] = {}
+        self.role_types: Dict[str, Tuple[str, ...]] = {}
         # (is_carry, is_support, is_sustain, is_pure_carry, is_viable_late_carry)
         self.flags: Dict[str, Tuple[bool, bool, bool, bool, bool]] = {}; by_cost: Dict[int, List[str]] = {}; by_rt: Dict[str, List[str]] = {}
         for name in self.names:
             sp = chars[name]; c = int(getattr(sp, "cost", 1) or 1); rts = tuple(getattr(sp, "role_types", ()) or ()); bnd = tuple(getattr(sp, "bonds", ()) or ()); bset = frozenset(bnd)
             pure, viable = _role_flags(name, c, rts, bnd); self.cost[name] = c; self.bonds[name] = bnd; self.bonds_fs[name] = bset; self.role_types[name] = rts
-            self.flags[name] = (("主c" in rts) or ("输出" in rts), "辅助" in rts, ("生存" in rts) or bool({"治疗", "守护"} & bset), pure, viable); by_cost.setdefault(c, []).append(name)
+            self.combat_bonds[name] = _combat_bonds(bnd); self.mech_bonds[name] = _mech_bonds(bnd); self.is_shield[name] = not _SHIELD_BONDS_FS.isdisjoint(bset)
+            self.flags[name] = (("主c" in rts) or ("输出" in rts), "辅助" in rts, ("生存" in rts) or not _SUSTAIN_BONDS_FS.isdisjoint(bset), pure, viable); by_cost.setdefault(c, []).append(name)
             for rt in rts: by_rt.setdefault(rt, []).append(name)
         self.by_cost: Dict[int, Tuple[str, ...]] = {k: tuple(v) for k, v in sorted(by_cost.items())}; self.by_role_type: Dict[str, Tuple[str, ...]] = {k: tuple(v) for k, v in sorted(by_rt.items())}
 
@@ -225,6 +229,10 @@ class HeuristicSelfPlayAgent:
         self.affix_role_bias: Dict[str, float] = _fm(lm.get("affix_role_bias")); self.main_bond: str = ""; self.locked_carry: str = ""
         self._excluded_equip_roles: Dict[str, Set[str]] = {}  # item_name -> 禁装来源职责
         self._score_cache = _ScoreLRUCache(SCORE_CACHE_MAXSIZE, track_global=True); self._index: Optional[_RoleIndex] = None; self._index_bundle: Any = None; self._index_bundle_id: int = 0
+        self._dna_ver: int = -1; self._dna_fast: Tuple[float, ...] = ()
+        self._cp_ver: int = -1; self._cp_sets: Dict[str, frozenset] = {}; self._cp_rev: Dict[str, Tuple[str, ...]] = {}
+        self._cs_ver: int = -1; self._cs_sets: Dict[str, frozenset] = {}; self._cs_rev: Dict[str, Tuple[str, ...]] = {}
+        self._affix_src_val: Tuple[str, ...] = (); self._affix_eff_val: Tuple[str, ...] = ()
         _SCORE_CACHE_TOTALS["agents"] += 1
 
     def _role_index(self, env: Any) -> _RoleIndex:
@@ -397,28 +405,63 @@ class HeuristicSelfPlayAgent:
             if "治疗" in u.effective_bonds or "守护" in u.effective_bonds: present.add("生存")
         return {"主c", "辅助", "生存"} - present
 
+    def _sync_fast_tables(self) -> Tuple[float, ...]:
+        dv = self.dna.version
+        if self._dna_ver != dv:
+            d = self.dna
+            self._dna_fast = (
+                d["main_bond_bonus"], d["secondary_bond_bonus"], float(d.get("env_bond_steer_weight", 22.0)),
+                float(d.get("affix_avoid_weight", 22.0)), float(d.get("affix_sustain_boost", 18.0)),
+                float(d.get("unrelated_carry_penalty", 58.0)), d["carry_role_bonus"], d["missing_role_bonus"],
+                float(d.get("triad_compat_bonus", 24.0)), max(0.15, min(1.2, float(d.get("partner_prior_weight", 0.65)))),
+                d["partner_binding_bonus"], float(d.get("extra_sustain_penalty", 18.0)),
+                d["high_cost_late_bonus"], d["pair_upgrade_bonus"],
+            )
+            self._dna_ver = dv
+        if self._cp_ver != self.carry_partners.version:
+            self._cp_sets = {k: frozenset(v) for k, v in self.carry_partners.items()}
+            rev: Dict[str, List[str]] = {}
+            for c, ps in self.carry_partners.items():
+                for p in ps: rev.setdefault(p, []).append(c)
+            self._cp_rev = {p: tuple(cs) for p, cs in rev.items()}
+            self._cp_ver = self.carry_partners.version
+        if self._cs_ver != self.conditional_supports.version:
+            self._cs_sets = {k: frozenset(v) for k, v in self.conditional_supports.items()}
+            rev_cs: Dict[str, List[str]] = {}
+            for s, ts in self.conditional_supports.items():
+                for t in ts: rev_cs.setdefault(t, []).append(s)
+            self._cs_rev = {t: tuple(ss) for t, ss in rev_cs.items()}
+            self._cs_ver = self.conditional_supports.version
+        return self._dna_fast
+
     def _build_env_state(self, env: Any, plane: int) -> _EnvState:
-        idx = self._role_index(env); field = list(env.field_units); bench = list(env.bench_units); units = field + bench; mods = env.modifiers
-        halo_targets = tuple(sorted({str(t) for _h, t in (getattr(mods, "selected_halos", ()) or ()) if t})); sel_env = str(getattr(mods, "selected_env", "") or "")
-        env_focus = tuple(sorted(str(b) for b in (getattr(mods, "env_focus_bonds", ()) or ()))); active_affixes = self._effective_active_affixes(env); level = int(getattr(env, "level", 0) or 0)
-        st = _EnvState(); st.plane = int(plane); st.level = level; st.field = field; st.units = units; st.n_field = len(field)
-        st.sel_env = sel_env; st.env_focus = env_focus; st.env_focus_fs = frozenset(env_focus); st.active_affixes = active_affixes; st.halo_targets = halo_targets
+        field = env.field_units; bench = env.bench_units; units = field + bench; mods = env.modifiers
+        raw_halos = mods.selected_halos
+        halo_targets = tuple({t for _h, t in raw_halos if t}) if raw_halos else ()
+        sel_env = mods.selected_env or ""
+        raw_focus = mods.env_focus_bonds
+        env_focus_fs = frozenset(raw_focus) if raw_focus else frozenset()
+        raw_af = mods.active_affixes
+        if not raw_af:
+            active_affixes: Tuple[str, ...] = ()
+        else:
+            t_af = tuple(raw_af)
+            if t_af == self._affix_src_val: active_affixes = self._affix_eff_val
+            else:
+                active_affixes = self._effective_active_affixes(env)
+                self._affix_src_val = t_af; self._affix_eff_val = active_affixes
+        level = env.level
+        st = _EnvState(); st.plane = int(plane); st.level = level; st.field = field; st.units = units; n_field = len(field); st.n_field = n_field
+        st.sel_env = sel_env; st.env_focus = tuple(raw_focus) if raw_focus else (); st.env_focus_fs = env_focus_fs; st.active_affixes = active_affixes; st.halo_targets = halo_targets
         by_id: Dict[int, SimUnit] = {}; bonds_by_id: Dict[int, Tuple[str, ...]] = {}; owned_names: Set[str] = set(); copies: Dict[str, int] = {}; three_star: Set[str] = set()
-        present: Set[str] = set(); sustains: List[SimUnit] = []; ally_units: List[SimUnit] = []; unit_sigs: List[Tuple[Any, ...]] = []; basic = idx.basic_items; n_field = len(field)
+        present: Set[str] = set(); sustains: List[SimUnit] = []; ally_units: List[SimUnit] = []
         active_counts: Dict[str, int] = {}; active_seen: Set[str] = set()
         for pos, u in enumerate(units):
-            eb = u.effective_bonds; rts = u.role_types
-            # 场上羁绊在同一趟里统计（field 段在前），省掉对 field_units 的二次遍历
-            if pos < n_field and u.role_name not in active_seen:
-                active_seen.add(u.role_name)
+            eb = u.effective_bonds if u.emblem_bonds else u.bonds; rts = u.role_types; name = u.role_name; star = u.star
+            if pos < n_field and name not in active_seen:
+                active_seen.add(name)
                 for b in eb: active_counts[b] = active_counts.get(b, 0) + 1
-            # 装备对打分的影响仅经由「非基础装数量」与「是否存在非基础装」
-            adv_eq = 0; has_nonbasic = False
-            for it in u.equipped_items:
-                if it not in basic:
-                    has_nonbasic = True
-                    if it: adv_eq += 1
-            uid = id(u); by_id[uid] = u; bonds_by_id[uid] = eb; unit_sigs.append((u.role_name, u.star, u.cost, eb, rts, adv_eq, has_nonbasic)); name = u.role_name; star = u.star; owned_names.add(name)
+            uid = id(u); by_id[uid] = u; bonds_by_id[uid] = eb; owned_names.add(name)
             copies[name] = copies.get(name, 0) + (9 if star >= 3 else (3 if star == 2 else 1))
             if star >= 3: three_star.add(name)
             for rt in rts: present.add(rt)
@@ -434,9 +477,7 @@ class HeuristicSelfPlayAgent:
                 else: has_shield = True
             st.owned_has_shield = has_shield; st.owned_has_healer = has_healer
         else: st.best_sus = None; st.owned_has_shield = False; st.owned_has_healer = False
-        # active_bonds / three_star 完全由单位签名决定，不再重复纳入状态哈希
-        st.sig = (st.plane, self.main_bond, level, sel_env, env_focus, active_affixes, halo_targets,
-                  tuple(unit_sigs)); st.sig_hash = hash(st.sig); st.role_scores = {}; st.unit_scores = {}; st.pc_memo = {}; return st
+        st.sig = None; st.sig_hash = 0; st.role_scores = {}; st.unit_scores = {}; st.pc_memo = {}; return st
 
     def _get_primary_carry_unit(self, env: Any, *, plane: int, _state: Optional[_EnvState] = None) -> Optional[SimUnit]:
         st = _state if (_state is not None and _state.plane == int(plane)) else self._build_env_state(env, plane); carries = [u for u in st.units if ("主c" in u.role_types or "输出" in u.role_types)]
@@ -473,17 +514,34 @@ class HeuristicSelfPlayAgent:
     def _is_ally_compatible_with_carry(self, role_name: str, spec: CharacterSpec, primary_carry: Optional[SimUnit], env: Any) -> bool:
         if primary_carry is None or role_name == primary_carry.role_name: return False
         pc_name = primary_carry.role_name
-        if role_name in self.carry_partners.get(pc_name, ()): return True
+        self._sync_fast_tables()
+        cp = self._cp_sets.get(pc_name)
+        if cp is not None and role_name in cp: return True
         spec_rule = SPECIALIST_SUPPORT_RULES.get(role_name)
         if spec_rule and pc_name in spec_rule["targets"]: return True
-        return not _combat_bonds(primary_carry.effective_bonds).isdisjoint(_combat_bonds(spec.bonds))
+        idx = self._role_index(env)
+        pc_cb = _combat_bonds(primary_carry.effective_bonds) if primary_carry.emblem_bonds else idx.combat_bonds.get(pc_name, _combat_bonds(primary_carry.bonds))
+        sp_cb = idx.combat_bonds.get(role_name)
+        if sp_cb is None: sp_cb = _combat_bonds(spec.bonds)
+        return not pc_cb.isdisjoint(sp_cb)
 
     def _is_unrelated_pure_carry(self, role_name: str, spec: CharacterSpec, primary_carry: Optional[SimUnit]) -> bool:
         if primary_carry is None or role_name == primary_carry.role_name: return False
-        if not _role_flags(role_name, spec.cost, spec.role_types, spec.bonds)[0]: return False
+        idx = self._index
+        if idx is not None and role_name in idx.flags:
+            if not idx.flags[role_name][3]: return False
+        elif not _role_flags(role_name, spec.cost, spec.role_types, spec.bonds)[0]: return False
         pc_name = primary_carry.role_name
-        if role_name in self.carry_partners.get(pc_name, ()) or pc_name in self.carry_partners.get(role_name, ()): return False
-        return _mech_bonds(primary_carry.effective_bonds).isdisjoint(_mech_bonds(spec.bonds))
+        self._sync_fast_tables()
+        cp1 = self._cp_sets.get(pc_name)
+        if cp1 is not None and role_name in cp1: return False
+        cp2 = self._cp_sets.get(role_name)
+        if cp2 is not None and pc_name in cp2: return False
+        pc_mb = _mech_bonds(primary_carry.effective_bonds) if primary_carry.emblem_bonds else (idx.mech_bonds.get(pc_name) if idx is not None else None)
+        if pc_mb is None: pc_mb = _mech_bonds(primary_carry.bonds)
+        sp_mb = idx.mech_bonds.get(role_name) if idx is not None else None
+        if sp_mb is None: sp_mb = _mech_bonds(spec.bonds)
+        return pc_mb.isdisjoint(sp_mb)
 
     def _score_role(self, role_name: str, env: Any, *, plane: int, _state: Optional[_EnvState] = None) -> float:
         idx = self._role_index(env); spec: Optional[CharacterSpec] = idx.chars.get(role_name)
@@ -498,14 +556,20 @@ class HeuristicSelfPlayAgent:
         local[local_key] = score; return score
 
     def _compute_role_score(self, role_name: str, spec: CharacterSpec, env: Any, plane: int, st: _EnvState, primary_carry: Optional[SimUnit], pc_key: Any) -> float:
-        idx = self._role_index(env); score = 80.0 + spec.cost * (4.0 if plane == 1 else (7.0 if plane == 2 else 10.0)); active_bonds = st.active_bonds; owned_names = st.owned_names
+        idx = self._role_index(env)
+        (main_bond_bonus, secondary_bond_bonus, env_steer, avoid_w, sustain_w, unrel_pen, carry_role_bonus,
+         missing_role_bonus, triad_bonus, prior_w, partner_binding_bonus, extra_sustain_pen,
+         high_cost_late_bonus, pair_upgrade_bonus) = self._sync_fast_tables()
+        score = 80.0 + spec.cost * (4.0 if plane == 1 else (7.0 if plane == 2 else 10.0)); active_bonds = st.active_bonds; owned_names = st.owned_names
         owned_copies = st.copies.get(role_name, 0); pc_name = primary_carry.role_name if primary_carry is not None else ""
-        is_carry, is_support, is_sustain, is_pure_carry, is_viable_carry = idx.flags[role_name]; pc_viable = (_role_flags(primary_carry.role_name, primary_carry.cost, primary_carry.role_types,
-                                 st.bonds_by_id.get(id(primary_carry)))[1] if primary_carry is not None else False)
+        is_carry, is_support, is_sustain, is_pure_carry, is_viable_carry = idx.flags[role_name]
+        if primary_carry is None: pc_viable = False
+        elif not primary_carry.emblem_bonds and pc_name in idx.flags: pc_viable = idx.flags[pc_name][4]
+        else: pc_viable = _role_flags(pc_name, primary_carry.cost, primary_carry.role_types, st.bonds_by_id.get(id(primary_carry)))[1]
         # 1. 主/副羁绊加权 + 投资环境定向羁绊引导
-        if self.main_bond and self.main_bond in spec.bonds: score += self.dna["main_bond_bonus"]
-        elif any(active_bonds.get(b, 0) >= 1 for b in spec.bonds): score += self.dna["secondary_bond_bonus"]
-        sel_env = st.sel_env; env_focus = st.env_focus_fs; env_steer = float(self.dna.get("env_bond_steer_weight", 22.0))
+        if self.main_bond and self.main_bond in spec.bonds: score += main_bond_bonus
+        elif any(active_bonds.get(b, 0) >= 1 for b in spec.bonds): score += secondary_bond_bonus
+        sel_env = st.sel_env; env_focus = st.env_focus_fs
         if env_focus and (env_focus & idx.bonds_fs[role_name]): score += env_steer * (0.95 if plane == 1 else 0.60)
         if sel_env and self.env_bond_bias:
             eb_hits = [self.env_bond_bias.get(f"{sel_env}|{b}", 0.0) for b in spec.bonds]
@@ -513,7 +577,7 @@ class HeuristicSelfPlayAgent:
         # 1B. 敌方词缀负面判定避坑（羁绊/角色/站位/生存权重）
         active_affixes = st.active_affixes
         if active_affixes:
-            avoid_w = float(self.dna.get("affix_avoid_weight", 22.0)); sustain_w = float(self.dna.get("affix_sustain_boost", 18.0)); affix_delta = 0.0; has_surv_pressure = False
+            affix_delta = 0.0; has_surv_pressure = False
             for af in active_affixes:
                 rule = AFFIX_NEGATIVE_RULES.get(af)
                 if rule:
@@ -567,21 +631,22 @@ class HeuristicSelfPlayAgent:
         if not missing.isdisjoint(spec.role_types): score += self.dna["missing_role_bonus"]
         elif "生存" in missing and not _SUSTAIN_BONDS_FS.isdisjoint(spec.bonds): score += self.dna["missing_role_bonus"]
         # 3. 辅助/生存 ↔ 核心主C 真实适配性加权
-        triad_bonus = float(self.dna.get("triad_compat_bonus", 24.0)); prior_w = max(0.15, min(1.2, float(self.dna.get("partner_prior_weight", 0.65)))); partner_matched = False
-        if pc_name and role_name in self.carry_partners.get(pc_name, ()): score += self.dna["partner_binding_bonus"] * prior_w; partner_matched = True
-        elif primary_carry is None:
-            for carry_name, partners in self.carry_partners.items():
-                if carry_name in owned_names and role_name in partners: score += self.dna["partner_binding_bonus"] * 0.65 * prior_w; partner_matched = True; break
+        partner_matched = False
+        if pc_name:
+            cp_set = self._cp_sets.get(pc_name)
+            if cp_set is not None and role_name in cp_set: score += partner_binding_bonus * prior_w; partner_matched = True
+        elif owned_names:
+            for carry_name in self._cp_rev.get(role_name, ()):
+                if carry_name in owned_names: score += partner_binding_bonus * 0.65 * prior_w; partner_matched = True; break
         if (is_support or is_sustain) and not partner_matched and self._is_ally_compatible_with_carry( role_name, spec, primary_carry, env): score += triad_bonus
-        if role_name in self.conditional_supports:
-            targets = self.conditional_supports[role_name]
-            # 专辅只看是否适配核心主C（未锁核时看场上任意适配主C）
+        cs_targets = self._cs_sets.get(role_name)
+        if cs_targets is not None:
             if pc_name:
-                if pc_name not in targets: score -= 36.0
-            elif not any(t in owned_names for t in targets): score -= 32.0
-        elif not partner_matched and is_carry and (primary_carry is None or role_name == pc_name): # 反向成体系引导：已持有专辅时，其适配主C 获得联动加权
-            for sup_name, targets in self.conditional_supports.items():
-                if sup_name in owned_names and role_name in targets: score += self.dna["partner_binding_bonus"] * 0.60 * prior_w; break
+                if pc_name not in cs_targets: score -= 36.0
+            elif cs_targets.isdisjoint(owned_names): score -= 32.0
+        elif not partner_matched and is_carry and (primary_carry is None or role_name == pc_name) and owned_names:
+            for sup_name in self._cs_rev.get(role_name, ()):
+                if sup_name in owned_names: score += partner_binding_bonus * 0.60 * prior_w; break
         # 生存位互补：高难鼓励「1 盾 + 1 奶」双生存，只抑制第 3+ 个或同质冗余奶
         if is_sustain and role_name not in owned_names:
             owned_sustains = st.sustains
@@ -597,8 +662,12 @@ class HeuristicSelfPlayAgent:
                                         or (cand_compat and not best_compat and spec.cost >= best_sus.cost))
                     if not is_clear_upgrade: pen_mult = 0.55 if len(owned_sustains) == 1 else 1.5; score -= float(self.dna.get("extra_sustain_penalty", 18.0)) * pen_mult
         # 4. 零硬编码结构先验：跨羁绊高熵通辅 / 跨体系专辅错配
-        guide_prior = getattr(env.bundle, "guide_prior", None) or {}; shares_pc_bond = bool(primary_carry is not None and not _combat_bonds(
-            primary_carry.effective_bonds).isdisjoint(_combat_bonds(spec.bonds))); ally_ctx_compat: Optional[Dict[str, Any]] = None
+        guide_prior = idx.guide_prior
+        if primary_carry is None: shares_pc_bond = False
+        else:
+            pc_cb = _combat_bonds(primary_carry.effective_bonds) if primary_carry.emblem_bonds else idx.combat_bonds.get(pc_name, _combat_bonds(primary_carry.bonds))
+            shares_pc_bond = not pc_cb.isdisjoint(idx.combat_bonds[role_name])
+        ally_ctx_compat: Optional[Dict[str, Any]] = None
         if (is_support or is_sustain) and not is_pure_carry and role_name != pc_name:
             ally_ctx_compat = evaluate_ally_context_compatibility( guide_prior, role_name, primary_carry=pc_name, main_bond=self.main_bond, shares_combat_bond=shares_pc_bond, is_sustain=is_sustain)
             if ally_ctx_compat["status"] == "universal": # 数据自动发现的跨体系通辅/通生存：中后期作为核心拼图加分
@@ -666,6 +735,7 @@ class HeuristicSelfPlayAgent:
         st.unit_scores[cache_key] = val; return val
 
     def _optimize_board(self, env: Any, plane: int) -> List[str]:
+        if not env.bench_units or getattr(env, "prep_budget_exhausted", False): return []
         acts: List[str] = []; attempts = 0; max_attempts = max(4, len(env.bench_units) + 2)
         while env.current_pop < env.max_pop and env.bench_units and attempts < max_attempts:
             if getattr(env, "prep_budget_exhausted", False): break
@@ -681,10 +751,10 @@ class HeuristicSelfPlayAgent:
             if not cands: break
             st = self._build_env_state(env, plane)
 
-            def _score_c(u: SimUnit) -> float: return self._score_unit(u, env, plane=plane, _state=st)
-
-            best_b = max(cands, key=_score_c); worst_f = min(env.field_units, key=_score_c)
-            if _score_c(best_b) >= _score_c(worst_f) + 15.0:
+            sc_b = [(self._score_unit(u, env, plane=plane, _state=st), u) for u in cands]
+            sc_f = [(self._score_unit(u, env, plane=plane, _state=st), u) for u in env.field_units]
+            best_b_sc, best_b = max(sc_b, key=lambda x: x[0]); worst_f_sc, worst_f = min(sc_f, key=lambda x: x[0])
+            if best_b_sc >= worst_f_sc + 15.0:
                 if env.replace_field_unit(best_b.uid, worst_f.uid): acts.append(f"replace:{worst_f.role_name}->{best_b.role_name}"); continue
             break
         return acts

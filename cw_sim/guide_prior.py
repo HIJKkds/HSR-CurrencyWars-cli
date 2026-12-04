@@ -141,10 +141,24 @@ def build_guide_structure_prior(guides_jsonl_path: Path, characters_json_path: P
         out_p = Path(out_path); out_p.parent.mkdir(parents=True, exist_ok=True); out_p.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return payload
 
+_ALLY_COMPAT_CACHE: Dict[Tuple[int, str, str, str, bool, bool], Tuple[Any, Dict[str, Any]]] = {}
+_NEUTRAL_ALLY_COMPAT: Dict[str, Any] = {"universality": 0.5, "is_universal": False, "bias_gate": 1.0, "compat_score": 0.0, "status": "neutral"}
+
 def evaluate_ally_context_compatibility(guide_prior: Optional[Mapping[str, Any]], ally_name: str, *, primary_carry: str = "", main_bond: str = "", shares_combat_bond: bool = False,
                                         is_sustain: bool = False) -> Dict[str, Any]:
     if not guide_prior or not ally_name:
-        return {"universality": 0.5, "is_universal": False, "bias_gate": 1.0, "compat_score": 0.0, "status": "neutral"}
+        return _NEUTRAL_ALLY_COMPAT
+    ck = (id(guide_prior), ally_name, primary_carry, main_bond, shares_combat_bond, is_sustain)
+    hit = _ALLY_COMPAT_CACHE.get(ck)
+    if hit is not None and hit[0] is guide_prior:
+        return hit[1]
+    res = _evaluate_ally_context_compatibility_impl(guide_prior, ally_name, primary_carry, main_bond, shares_combat_bond, is_sustain)
+    if len(_ALLY_COMPAT_CACHE) > 16384:
+        _ALLY_COMPAT_CACHE.clear()
+    _ALLY_COMPAT_CACHE[ck] = (guide_prior, res)
+    return res
+
+def _evaluate_ally_context_compatibility_impl(guide_prior: Mapping[str, Any], ally_name: str, primary_carry: str, main_bond: str, shares_combat_bond: bool, is_sustain: bool) -> Dict[str, Any]:
     u_map = guide_prior.get("universality") or {}; u_thresh = float(guide_prior.get("universal_threshold", DEFAULT_UNIVERSAL_THRESHOLD))
     u_val = float(u_map.get(ally_name, 0.55 if is_sustain else 0.50)); is_universal = u_val >= u_thresh; c_all = guide_prior.get("carry_ally_pmi") or {}
     b_all = guide_prior.get("bond_ally_pmi") or {}; c_pmi_map = c_all.get(primary_carry) or {}; c_prob_map = (guide_prior.get("carry_ally_prob") or {}).get(primary_carry) or {}

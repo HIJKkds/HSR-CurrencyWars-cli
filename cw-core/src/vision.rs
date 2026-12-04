@@ -63,13 +63,46 @@ fn resize_rgb_planar(frame: &FrameBuffer, dst_w: u32, dst_h: u32) -> Vec<f32> {
         }
         return out;
     }
-    let (x_lo, x_hi, x_w) = axis_samples(src_w, out_w); let (y_lo, y_hi, y_w) = axis_samples(src_h, out_h); let pixel = &frame.bgra; for dy in 0..out_h {
-        let (row0, row1, wy) = (y_lo[dy] * frame.stride, y_hi[dy] * frame.stride, y_w[dy]); for dx in 0..out_w {
-            let (x0, x1, wx) = (x_lo[dx], x_hi[dx], x_w[dx]); let (p00, p01, p10, p11) = (row0 + x0 * 4, row0 + x1 * 4, row1 + x0 * 4, row1 + x1 * 4);
-            for (channel, offset) in [(0usize, 2usize), (1, 1), (2, 0)] {
-                let top = f32::from(pixel[p00 + offset]) * (1.0 - wx) + f32::from(pixel[p01 + offset]) * wx;
-                let bottom = f32::from(pixel[p10 + offset]) * (1.0 - wx) + f32::from(pixel[p11 + offset]) * wx;
-                out[channel * plane + dy * out_w + dx] = top * (1.0 - wy) + bottom * wy;
+    // Separable 2-pass bilinear resize with cached horizontal rows.
+    let (x_lo, x_hi, x_w) = axis_samples(src_w, out_w); let (y_lo, y_hi, y_w) = axis_samples(src_h, out_h);
+    let pixel = &frame.bgra;
+    let x0_off: Vec<usize> = x_lo.iter().map(|&x| x * 4).collect();
+    let x1_off: Vec<usize> = x_hi.iter().map(|&x| x * 4).collect();
+    let mut row_cache: [(usize, Vec<f32>); 2] = [(usize::MAX, vec![0f32; out_w * 3]), (usize::MAX, vec![0f32; out_w * 3])];
+    let fill_row = |sy: usize, dst: &mut [f32]| {
+        let base = sy * frame.stride;
+        for dx in 0..out_w {
+            let (p0, p1, wx) = (base + x0_off[dx], base + x1_off[dx], x_w[dx]);
+            let inv_wx = 1.0 - wx;
+            let o = dx * 3;
+            dst[o]     = f32::from(pixel[p0 + 2]) * inv_wx + f32::from(pixel[p1 + 2]) * wx;
+            dst[o + 1] = f32::from(pixel[p0 + 1]) * inv_wx + f32::from(pixel[p1 + 1]) * wx;
+            dst[o + 2] = f32::from(pixel[p0])     * inv_wx + f32::from(pixel[p1])     * wx;
+        }
+    };
+    let (r_plane, gb_planes) = out.split_at_mut(plane);
+    let (g_plane, b_plane) = gb_planes.split_at_mut(plane);
+    for dy in 0..out_h {
+        let (sy0, sy1, wy) = (y_lo[dy], y_hi[dy], y_w[dy]);
+        let inv_wy = 1.0 - wy;
+        if row_cache[0].0 != sy0 {
+            if row_cache[1].0 == sy0 { row_cache.swap(0, 1); } else { fill_row(sy0, &mut row_cache[0].1); row_cache[0].0 = sy0; }
+        }
+        let dst_row = dy * out_w;
+        if sy0 == sy1 {
+            let r0 = &row_cache[0].1;
+            for dx in 0..out_w {
+                let o = dx * 3;
+                r_plane[dst_row + dx] = r0[o]; g_plane[dst_row + dx] = r0[o + 1]; b_plane[dst_row + dx] = r0[o + 2];
+            }
+        } else {
+            if row_cache[1].0 != sy1 { fill_row(sy1, &mut row_cache[1].1); row_cache[1].0 = sy1; }
+            let (r0, r1) = (&row_cache[0].1, &row_cache[1].1);
+            for dx in 0..out_w {
+                let o = dx * 3;
+                r_plane[dst_row + dx] = r0[o] * inv_wy + r1[o] * wy;
+                g_plane[dst_row + dx] = r0[o + 1] * inv_wy + r1[o + 1] * wy;
+                b_plane[dst_row + dx] = r0[o + 2] * inv_wy + r1[o + 2] * wy;
             }
         }
     }

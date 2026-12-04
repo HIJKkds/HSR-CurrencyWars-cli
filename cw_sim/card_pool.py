@@ -151,13 +151,19 @@ class SharedCardPool:
     def roll_shop(self, level: int, rng: random.Random, *, current_shop: Sequence[SimShopSlot] = (),
                   three_star_roles: Optional[Set[str]] = None, slot_count: Optional[int] = None) -> List[SimShopSlot]:
         self.return_unpurchased_shop(current_shop); blocked = set(three_star_roles or ()); result: List[SimShopSlot] = []
+        rem = self.remaining; singles = self._single_members; copies_left = self.copies_left; chars_by_cost = self.chars_by_cost
         for idx in range(int(slot_count or self.shop_slots)):
             picked: Optional[CharacterSpec] = None; tried_costs: Set[int] = set()
             for _ in range(5):
                 cost = self._pick_cost(level, rng, exclude_costs=tried_costs); tried_costs.add(cost)
-                candidates = [s for s in self.chars_by_cost.get(cost, ()) if s.name not in blocked and self.copies_left(s.name) > 0]
+                candidates = []; weights = []
+                for s in chars_by_cost.get(cost, ()):
+                    nm = s.name
+                    if nm in blocked: continue
+                    cnt = rem.get(nm, 0) if nm in singles else copies_left(nm)
+                    if cnt > 0:
+                        candidates.append(s); weights.append(cnt)
                 if candidates:
-                    weights = [max(1, self.copies_left(s.name)) for s in candidates]
                     picked = rng.choices(candidates, weights=weights, k=1)[0]; break
             if picked is None:
                 any_cands = [s for s in sorted(self.bundle.characters.values(), key=lambda s: s.name) if s.name not in blocked and self.copies_left(s.name) > 0]
