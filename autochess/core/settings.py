@@ -219,7 +219,7 @@ _SPECS: Dict[str, tuple] = {
         ("modal_card_to_confirm_delay_s", 0.12), ("click_min_delay_ms", 55), ("click_max_delay_ms", 95),
         ("click_delay_sigma", 10.0), ("fast_restore_delay_s", 0.012), ("drag_duration_s", 0.22),
         ("drag_steps", 12), ("drag_clip_margin", 40), ("key_press_hold_s", 0.04),
-        ("visual_transition_timeout_s", 0.26), ("visual_transition_poll_interval_s", 0.04), ("runner_loop_tick_target_s", 0.18),
+        ("visual_transition_timeout_s", 0.26), ("visual_transition_poll_interval_s", 0.04), ("runner_loop_tick_target_s", 0.18), ("combat_poll_sleep_s", 0.22),
     ),
     "StrategySettings": (
         ("role_synergy_score", 25.0), ("main_bond_synergy_score", 30.0), ("sec_bond_synergy_score", 15.0),

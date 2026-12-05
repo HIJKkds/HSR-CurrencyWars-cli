@@ -60,9 +60,9 @@ def combat_window_active(runner: Any, now: Optional[float] = None) -> bool:
 class RunnerGuardMonitor:
     _MULTI_TAP_SKILL_ROLES = frozenset({"火花"})
     _AUTO_V_DWELL_DEFAULT_S = 1.2
-    _AUTO_V_DWELL_MULTI_TAP_S = 4.0
+    _AUTO_V_DWELL_MULTI_TAP_S = 9.0
     _AUTO_V_COOLDOWN_DEFAULT_S = 3.0
-    _AUTO_V_COOLDOWN_MULTI_TAP_S = 5.0
+    _AUTO_V_COOLDOWN_MULTI_TAP_S = 6.0
 
     @staticmethod
     def _has_multi_tap_skill_role(runner: Any) -> bool:

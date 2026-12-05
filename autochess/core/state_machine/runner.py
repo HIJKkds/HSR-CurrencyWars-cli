@@ -479,6 +479,11 @@ class CurrencyWarGameRunner:
         from core.infra.elevation import ensure_system_context
         ensure_system_context()
         self.log("主控调度循环已进入就绪工作流")
+        try:
+            from core.infra.timing_calibrator import calibrate_and_apply_timing
+            calibrate_and_apply_timing(self.recognizer, logger_cb = self.log)
+        except Exception as exc:
+            logger.debug("截屏间隔自动校准跳过: %s", exc)
         tick_count = 0
         try:
             while not self._stop_event.is_set():
@@ -557,7 +562,7 @@ class CurrencyWarGameRunner:
                         unstuck_res = self._maybe_run_unstuck(ctx, "unknown")
                         last_desc = unstuck_res.message if unstuck_res is not None and getattr(unstuck_res, "message", "") else guard_res.message
                         self._emit_tick_status(tick_count, "unknown", last_desc, ctx, self._resolve_current_hp(ctx, self.board_ledger), 0.0)
-                        self._stop_event.wait(0.22)
+                        self._stop_event.wait(float(getattr(GLOBAL_SETTINGS.timing, "combat_poll_sleep_s", 0.22) or 0.22))
                         continue
                     if any(d.get("class_name") == "btn_auto_battle" for d in dets):
                         self._steady_combat_streak = 0
@@ -565,7 +570,7 @@ class CurrencyWarGameRunner:
                         self._check_unknown_timeout_snapshot(frame, "combat")
                         if guard_res.message: self.log(f"[combat] {guard_res.action_type}: {guard_res.message}")
                         self._emit_tick_status(tick_count, "combat", guard_res.message, ctx, self._resolve_current_hp(ctx, self.board_ledger), 1.0)
-                        self._stop_event.wait(0.22)
+                        self._stop_event.wait(float(getattr(GLOBAL_SETTINGS.timing, "combat_poll_sleep_s", 0.22) or 0.22))
                         continue
                     self._sync_coach_guidance_if_changed()
                     self._steady_combat_streak = 0
