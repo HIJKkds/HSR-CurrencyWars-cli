@@ -606,7 +606,8 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
         from core.state_machine._scorer.types import FeatureWeightConfig, ScorerResult
 
         def _make_ec(dets, *, extra=None, ocr_results=None):
-            ctx = PerceptionContext(detections=dets, ocr_results=list(ocr_results or []), extra_info=dict(extra or {}))
+            ctx = PerceptionContext(detections=dets, extra_info=dict(extra or {}))
+            if ocr_results: ctx.ocr_results = list(ocr_results)
             counts = {}
             for d in dets:
                 cn = d.get("class_name", "")
