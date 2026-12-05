@@ -519,6 +519,7 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
             runner._thread = None
             runner._kill_switch_thread = None
             runner.dry_run = True
+            runner.auto_restore_session = False
             runner.executor = None
             runner.capture_device = types.SimpleNamespace(start=lambda: True, stop=lambda: None)
             runner._owns_recognizer = False
