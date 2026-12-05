@@ -154,9 +154,11 @@ _TI = Tuple[Tuple[int, float], ...]
 _FS = FrozenSet[str]
 _DK = Dict[str, Tuple[str, ...]]
 _DI = Dict[int, float]
+CZBS_TOOL_TOKENS: _FS = frozenset({"czbs", "jmczbs", "拆装扳手", "精密拆装扳手", "阿哈·拆装扳手"})
+YJL_TOOL_TOKENS: _FS = frozenset({"yjl", "冶金炉", "重铸器", "重组器", "阿哈·冶金炉"})
 _TOOL, _CONSUM, _SPECIAL, _BASIC = (
-    frozenset({"yjl", "czbs", "jmczbs", "tqfyk", "qxtqk", "冶金炉", "拆装扳手", "精密拆装扳手", "特权赋予卡", "千星特权卡",
-               "阿哈·拆装扳手", "阿哈·冶金炉", "阿哈·特权赋予卡", "重铸器", "重组器", "ljd", "jljd", "hjljd", "cf",
+    frozenset({"tqfyk", "qxtqk", "特权赋予卡", "千星特权卡",
+               "阿哈·特权赋予卡", "ljd", "jljd", "hjljd", "cf",
                "垃圾袋", "金垃圾袋", "黄金垃圾袋", "专家邀请函", "财富"}),
     frozenset({"sxstyy", "ygtyy", "wmtyy", "hylp", "zjgh", "qmltyy", "qqls", "实习生投影仪", "员工投影仪", "完美投影仪",
                "开拓·实习生投影仪", "开拓·员工投影仪", "开拓·完美投影仪", "好运令牌", "幻月·主角光环", "奇美拉投影仪", "奇巧零食"}),

@@ -15,7 +15,10 @@
  * Protocol: JSON-RPC 2.0 over stdio (newline-delimited UTF-8 JSON on stdout;
  * diagnostic logs strictly on stderr).
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import {
   AGENT_INSTRUCTIONS,
   TOOLS,
@@ -224,8 +227,20 @@ function startStdioServer() {
   });
 }
 
+export function isDirectMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    const selfPath = fs.realpathSync(fileURLToPath(import.meta.url));
+    const entryPath = fs.realpathSync(path.resolve(process.argv[1]));
+    return process.platform === 'win32'
+      ? selfPath.toLowerCase() === entryPath.toLowerCase()
+      : selfPath === entryPath;
+  } catch {
+    return path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
+  }
+}
+
 // Only start stdio loop when executed directly as main script (not when imported in tests)
-const isDirectMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/'));
-if (isDirectMain) {
+if (isDirectMainModule()) {
   startStdioServer();
 }

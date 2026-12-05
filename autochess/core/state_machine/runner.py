@@ -210,14 +210,17 @@ class CurrencyWarGameRunner:
         if thread_to_join is not None and thread_to_join is not threading.current_thread():
             if thread_to_join.is_alive(): thread_to_join.join(timeout = 2.0)
             with self._lifecycle_lock:
-                # 仅在确认退出后摘链；线程仍存活时保留引用，阻断 start() 重入
-                if not thread_to_join.is_alive(): self._thread = None
-                else: thread_still_alive = True
+                # 仅在确认退出后摘链；线程仍存活时保留引用并原子置位延迟清理标志，阻断 start() 重入与退出竞态
+                if not thread_to_join.is_alive():
+                    self._thread = None
+                    self._pending_cleanup_on_exit = False
+                else:
+                    thread_still_alive = True
+                    self._pending_cleanup_on_exit = True
             if thread_still_alive:
                 self.log("工作线程 2s 内未退出，将在当前迭代结束后自行退出（不会重复启动）。")
         self._reap_kill_switch_sentinel()
         if thread_still_alive:
-            self._pending_cleanup_on_exit = True
             self.log("Runner stop deferred resource cleanup until worker thread exits.")
             return
         self._cleanup_resources()
@@ -727,11 +730,14 @@ class CurrencyWarGameRunner:
             except Exception: pass
             RunnerTelemetryHook.complete_match_on_exit(self)
             self._reap_kill_switch_sentinel()
-            if getattr(self, "_pending_cleanup_on_exit", False):
-                self._pending_cleanup_on_exit = False
-                self._cleanup_resources()
+            need_deferred_cleanup = False
             with self._lifecycle_lock:
+                if getattr(self, "_pending_cleanup_on_exit", False):
+                    self._pending_cleanup_on_exit = False
+                    need_deferred_cleanup = True
                 if self._thread is threading.current_thread():
                     self._thread = None
+            if need_deferred_cleanup:
+                self._cleanup_resources()
         self.log("🏁【货币战争全自动对局】主控调度循环已安全退出并处于空闲状态。")
 __all__ = ["CurrencyWarGameRunner"]

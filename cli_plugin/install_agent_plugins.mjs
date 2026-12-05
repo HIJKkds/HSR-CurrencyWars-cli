@@ -185,7 +185,9 @@ function main() {
     const fn = HANDLERS[target];
     results[target] = fn ? fn({ dryRun }) : { ok: false, error: `Unknown target: ${target}` };
   }
-  console.log(JSON.stringify({ ok: true, dryRun, mcpServer: MCP_SERVER_PATH, results }, null, 2));
+  const ok = targets.length > 0 && Object.values(results).every((r) => Boolean(r) && r.ok !== false);
+  console.log(JSON.stringify({ ok, dryRun, mcpServer: MCP_SERVER_PATH, results }, null, 2));
+  if (!ok) process.exitCode = 1;
 }
 
 main();

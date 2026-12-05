@@ -415,8 +415,9 @@ class SettingsAdapter:
                 equipment = getattr(self.settings, "equipment", None)
                 if equipment and hasattr(equipment, "ignored_tool_items"):
                     current_ignored = set(equipment.ignored_tool_items)
-                    tokens = {"czbs", "jmczbs", "拆装扳手", "精密拆装扳手"} if param == "czbs" else (
-                        {"yjl", "冶金炉", "重铸器", "重组器"} if param == "yjl" else set())
+                    from core.settings import CZBS_TOOL_TOKENS, YJL_TOOL_TOKENS
+                    tokens = set(CZBS_TOOL_TOKENS) if param == "czbs" else (
+                        set(YJL_TOOL_TOKENS) if param == "yjl" else set())
                     if tokens:
                         if value:
                             current_ignored.difference_update(tokens)

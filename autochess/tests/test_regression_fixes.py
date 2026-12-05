@@ -916,6 +916,24 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         self.assertEqual(ledger.bench_slots[0].role_name, "佩拉")
         self.assertEqual(ledger.bench_slots[0].equipped_items, ["反重力皮靴"])
 
+    def test_p2_1_czbs_yjl_default_not_ignored_and_aha_variants_synced(self):
+        from core.settings import CZBS_TOOL_TOKENS, GLOBAL_SETTINGS, YJL_TOOL_TOKENS
+        from core.settings_adapter import SettingsAdapter
+        # Cold-start defaults: czbs=True, yjl=True => not in ignored_tool_items
+        for tok in CZBS_TOOL_TOKENS | YJL_TOOL_TOKENS:
+            self.assertNotIn(tok, GLOBAL_SETTINGS.equipment.ignored_tool_items)
+        adapter = SettingsAdapter(GLOBAL_SETTINGS)
+        try:
+            adapter.update_setting("season", "czbs", False)
+            self.assertIn("阿哈·拆装扳手", GLOBAL_SETTINGS.equipment.ignored_tool_items)
+            adapter.update_setting("season", "yjl", False)
+            self.assertIn("阿哈·冶金炉", GLOBAL_SETTINGS.equipment.ignored_tool_items)
+        finally:
+            adapter.update_setting("season", "czbs", True)
+            adapter.update_setting("season", "yjl", True)
+        self.assertNotIn("阿哈·拆装扳手", GLOBAL_SETTINGS.equipment.ignored_tool_items)
+        self.assertNotIn("阿哈·冶金炉", GLOBAL_SETTINGS.equipment.ignored_tool_items)
+
     def test_p1_26_bid_scheduler_allows_tiebreak_and_preemption(self):
         from core.decision.mechanics.bid_scheduler import ActionBid, BidScheduler
         sched = BidScheduler()
