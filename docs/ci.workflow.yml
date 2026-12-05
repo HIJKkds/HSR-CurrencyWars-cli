@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  python-and-contract:
+    name: Python, AST Guard & Simulation Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install lightweight test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pyyaml opencv-python-headless pydantic fastapi
+      - name: Compile all Python sources
+        run: |
+          python - << 'EOF'
+          import py_compile, subprocess
+          files = [f for f in subprocess.check_output(["git", "ls-files", "*.py"], text=True).splitlines() if f]
+          for f in files:
+              py_compile.compile(f, doraise=True)
+          print(f"py_compile passed ({len(files)} files)")
+          EOF
+      - name: Run AST CJK guard
+        run: python scripts/ast_guard.py
+      - name: Run regression tests
+        env:
+          PYTHONPATH: autochess:YOLO:.
+        run: python -m unittest autochess.tests.test_regression_fixes -v
+      - name: Run headless simulator tests
+        run: python -m unittest cw_sim.tests.test_cw_sim -v
+
+  dsh-plugin:
+    name: DSH Plugin & Contract Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Syntax check DSH plugin scripts
+        run: |
+          node --check cli_plugin/dsh/index.js
+          node --check cli_plugin/dsh/install_dsh_plugin.mjs
+      - name: Verify stale CW_BRIDGE_PORT isolation
+        env:
+          CW_BRIDGE_PORT: "18766"
+        run: |
+          node --input-type=module -e "
+          import { resolvePaths } from './cli_plugin/dsh/index.js';
+          const p = resolvePaths({});
+          if (p.legacyMode !== false || p.port !== 18765 || p.explicitEndpoint !== false) {
+            throw new Error('Stale CW_BRIDGE_PORT leaked: ' + JSON.stringify(p));
+          }
+          console.log('resolvePaths isolation OK');
+          "
+
+  rust-cw-core:
+    name: Rust cw-core Unit & Contract Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cw-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cw-core
+      - name: Run cw-core library tests
+        run: cargo test --lib
+      - name: Run native pipe contract tests
+        run: cargo test --test native_pipe_contract

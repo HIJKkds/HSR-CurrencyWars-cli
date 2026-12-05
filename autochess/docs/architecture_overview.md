@@ -243,7 +243,7 @@ flowchart TD
 
 ### 6.2 运行方式
 ```powershell
-cd A:\StarRailAutoChess\autochess
+cd <repo_root>\autochess
 ..\YOLO\.venv\Scripts\python.exe -m pytest tests/unit tests/contract -q
 ```
 

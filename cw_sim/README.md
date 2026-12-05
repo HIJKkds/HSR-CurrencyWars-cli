@@ -93,7 +93,7 @@ python cw_sim/sync_data.py --check
 
 ## 4. 命令行（`python -m cw_sim.cli <command>`）
 
-所有命令输出 JSON；在仓库根目录 `A:\StarRailAutoChess` 下执行。
+所有命令输出 JSON；在仓库根目录 `<repo_root>` 下执行。
 
 ### 4.1 `calibrate` —— 用社区 A8 SSS 样本校准战斗公式
 

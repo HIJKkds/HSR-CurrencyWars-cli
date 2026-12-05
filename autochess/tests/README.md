@@ -18,25 +18,25 @@ tests/
 
 ## 运行方式
 
-统一使用项目固定解释器 `A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe`（已内置 `pytest`），在**仓库根目录**执行：
+统一使用项目固定解释器 `YOLO\.venv\Scripts\python.exe`（已内置 `pytest`），在**仓库根目录**执行：
 
 ```powershell
 # 主套件（unit + contract）
-A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe -m pytest autochess/tests/unit autochess/tests/contract -q
+YOLO\.venv\Scripts\python.exe -m pytest autochess/tests/unit autochess/tests/contract -q
 
 # 全部默认套件
-A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe -m pytest autochess/tests -q
+YOLO\.venv\Scripts\python.exe -m pytest autochess/tests -q
 
 # 单个文件 / 单个用例
-A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe -m pytest autochess/tests/unit/test_policy_shop.py -v
-A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe -m pytest "autochess/tests/unit/test_policy_shop.py::TestPolicyShop::test_cost_to_base_score_gradient_restored" -v
+YOLO\.venv\Scripts\python.exe -m pytest autochess/tests/unit/test_policy_shop.py -v
+YOLO\.venv\Scripts\python.exe -m pytest "autochess/tests/unit/test_policy_shop.py::TestPolicyShop::test_cost_to_base_score_gradient_restored" -v
 ```
 
 真实模型冒烟（需要 `YOLO/` 权重，耗时数秒）：
 
 ```powershell
 $env:RUN_SLOW_TESTS = "1"
-A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe -m pytest autochess/tests/slow -v
+YOLO\.venv\Scripts\python.exe -m pytest autochess/tests/slow -v
 ```
 
 用例标记见 [`pytest.ini`](../pytest.ini)（`unit` / `contract` / `integration` / `perf` / `slow`），`-m "not slow"` 可跳过需要真实资产的用例。

@@ -1,6 +1,6 @@
 # StarRailAutoChess 统一 Git 仓库与工作区使用指南
 
-> **适用版本**：Monorepo (`A:\StarRailAutoChess`)  
+> **适用版本**：Monorepo (`<repo_root>`)  
 > **远端仓库**：`origin` → `https://github.com/HIJKkds/HSR-CurrencyWars-cli.git`（Private 私有仓库，`main` 分支）  
 > **更新日期**：2026-11-29  
 > **仓库布局**：统一单仓管理 `autochess/`（原 `working/`，决策中枢、Agent 接口层与桌面端）与 `YOLO/`（视觉感知底座）
@@ -13,10 +13,10 @@
 - IDE 仅打开子目录时常无法识别盘符根 `.git`，且在存放大量其他软件与文档的盘符根目录放置 `.git` 存在误操作风险；
 - 早期提交混入了训练集备份图片与历史归档权重，导致 `.git` 膨胀至 **368 MB**。
 
-现在项目已整合为独立、干净的统一单仓 **`A:\StarRailAutoChess`**：
+现在项目已整合为独立、干净的统一单仓 **`<repo_root>`**：
 
 ```text
-A:\StarRailAutoChess\
+<repo_root>\
 ├── .git\                         # 独立单仓 Git 元数据（约 160 MB，无历史垃圾）
 ├── .gitignore                    # 根级过滤规则（缓存、IDE 配置、临时日志等）
 ├── README.md                     # 仓库总览入口
@@ -76,7 +76,7 @@ A:\StarRailAutoChess\
 
 ### 路径编写规范
 - 项目核心代码、测试与工具脚本均已改造为**动态相对路径**（基于 `Path(__file__).resolve()` 及 `core.infra.config.SystemConfig` 自动发现同级 `../YOLO` 目录）。
-- **新增脚本与测试时，请勿硬编码 `A:\working`、`A:\StarRailAutoChess\autochess` 或 `A:\YOLO`**，统一使用：
+- **新增脚本与测试时，请勿硬编码 `A:\working`、`<repo_root>\autochess` 或 `A:\YOLO`**，统一使用：
   - Python 业务代码：`from core.infra.config import get_project_root, get_yolo_home`
   - 独立脚本/测试：`Path(__file__).resolve().parents[N]`
   - 批处理脚本：`%~dp0` 相对路径
@@ -85,14 +85,14 @@ A:\StarRailAutoChess\
 
 ```powershell
 # 1. 验证虚拟环境与 GPU/核心库
-A:\StarRailAutoChess\YOLO\.venv\Scripts\python.exe -c "import torch, onnxruntime, cv2, faiss, PyQt6, rapidocr_onnxruntime, fastapi, ultralytics; print('OK', torch.__version__, 'CUDA=', torch.cuda.is_available())"
+<repo_root>\YOLO\.venv\Scripts\python.exe -c "import torch, onnxruntime, cv2, faiss, PyQt6, rapidocr_onnxruntime, fastapi, ultralytics; print('OK', torch.__version__, 'CUDA=', torch.cuda.is_available())"
 
 # 2. 运行单元与桌面端集成测试
-cd A:\StarRailAutoChess\autochess
+cd <repo_root>\autochess
 ..\YOLO\.venv\Scripts\pytest.exe tests/unit tests/integration/test_desktop_api.py -q
 
 # 3. 启动桌面端（自动调用 ..\YOLO\.venv）
-A:\StarRailAutoChess\autochess\start_desktop.bat
+<repo_root>\autochess\start_desktop.bat
 ```
 
 ---
@@ -101,7 +101,7 @@ A:\StarRailAutoChess\autochess\start_desktop.bat
 
 ### 日常提交建议
 ```powershell
-cd A:\StarRailAutoChess
+cd <repo_root>
 
 # 查看变更与差异
 git status -sb
@@ -117,7 +117,7 @@ git log --oneline --decorate -n 10
 
 ### 后续如需推送到 GitHub / Gitee
 ```powershell
-cd A:\StarRailAutoChess
+cd <repo_root>
 git remote add origin <你的仓库URL>
 git push -u origin main
 ```

@@ -1,0 +1,23 @@
+name: 功能建议
+description: 提出新功能、策略优化、界面体验改进或新赛季适配建议
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你希望解决什么场景或痛点？
+      placeholder: "例如：备战期面对多个掉落晶矿时，希望支持一条指令批量拾取..."
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的实现方式或交互效果
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 补充上下文（可选）
+      description: 相关对局机制说明、截图或参考资料

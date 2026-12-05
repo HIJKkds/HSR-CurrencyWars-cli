@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # cw_sim/cli.py - command line entry point of the standalone simulation framework.
-# Usage (from A:\StarRailAutoChess): python -m cw_sim.cli {calibrate,sweep,bench,ab,evolve,export,pairs,iterate} ...
+# Usage (from repo root): python -m cw_sim.cli {calibrate,sweep,bench,ab,evolve,export,pairs,iterate} ...
 from __future__ import annotations
 
 import argparse; import json; from pathlib import Path; from typing import Optional, Sequence

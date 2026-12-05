@@ -1,0 +1,43 @@
+name: Bug 反馈
+description: 报告程序崩溃、识别异常、决策失误或桌面端/插件问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先在终端运行 `python scripts/preflight_check.py` 确认环境正常，并**注意对截图中的 UID 等个人隐私打码**。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 问题模块
+      options:
+        - 桌面端 / Tauri 悬浮窗
+        - 内置全自动对局引擎
+        - 视觉识别（YOLO / ArcFace / OCR）
+        - 外部 AI Agent 插件（DSH / CLI / Antigravity）
+        - Rust 原生数据面（cw-core）
+        - 独立无头仿真器（cw_sim）
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      description: 操作系统版本、显卡型号（CUDA / DirectML / CPU）、游戏分辨率与窗口模式
+      placeholder: "Windows 11 23H2 / RTX 4060 (CUDA) / 1920x1080 窗口化"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述与复现步骤
+      description: 请描述当时的对局阶段、期望行为与实际现象
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或诊断输出
+      description: 可粘贴 `logs/api_server.log` 末尾关键片段或 `preflight_check.py` 输出（请勿粘贴 `cw_api_server.json` 中的 token）
+      render: text

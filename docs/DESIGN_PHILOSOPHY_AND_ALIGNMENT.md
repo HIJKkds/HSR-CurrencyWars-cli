@@ -1,6 +1,6 @@
 # StarRailAutoChess 项目设计思想与核心对齐要求 (Design Philosophy & Alignment Spec)
 
-> **适用仓库**：`A:\StarRailAutoChess`（`autochess/` + `YOLO/` 统一 Monorepo，GitHub 私有仓库 `HIJKkds/HSR-CurrencyWars-cli`）  
+> **适用仓库**：`<repo_root>`（`autochess/` + `YOLO/` 统一 Monorepo，GitHub 仓库 `HIJKkds/HSR-CurrencyWars-cli`）  
 > **适用赛季**：《崩坏：星穹铁道》「货币战争：入画奇航」S2（V4.7）  
 > **更新日期**：2026-11-29  
 > **文档定位**：本文件是项目当前的**最高架构设计原则与玩法/工程对齐规范（Alignment SSOT）**。无论是人类开发者维护代码，还是外部 AI Agent（Antigravity / DeepSeek Harness 等）通过插件接管对局，都应严格遵循以下约束。
