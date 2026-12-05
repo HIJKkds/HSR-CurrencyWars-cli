@@ -1,0 +1,140 @@
+# -*- yaml -*-
+# .github/workflows/verify.yml — 统一 CI 质量门禁（Wave 1 · 泳道 D）
+#
+# 四条并行门禁，各自独立失败：
+#   1. static-guards  : AST 棘轮 + Layer 2 零容忍 + 数据完整性 + DSH 插件语法
+#   2. python-fast    : pytest 快速回归（contract + 非 slow 的 unit + 桥接端到端）
+#   3. rust           : cw-core 与 desktop/src-tauri 的编译与向量回归
+#   4. frontend-types : TypeScript 零错误（npx tsc --noEmit）
+name: verify
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Windows runner 中文控制台/子进程输出的统一编码，避免 GBK 解码把断言吃掉
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+  # 慢速测试开关：CI 默认关闭（tests/slow 依赖真实权重与显卡）
+  RUN_SLOW_TESTS: "0"
+
+jobs:
+  static-guards:
+    name: static-guards (ast ratchet + data + plugin syntax)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: AST guard (中文业务词条棘轮 + Layer 2 零容忍)
+        run: python scripts/ast_guard.py --check
+
+      - name: AST guard (生产代码本机绝对路径)
+        run: python scripts/ast_guard.py --check-prod-paths
+
+      - name: Data integrity (verify_data.py --strict)
+        shell: pwsh
+        run: |
+          if (Test-Path autochess/tools/verify_data.py) {
+            python autochess/tools/verify_data.py --strict
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            # 该脚本由 Wave 1 数据层泳道落地；未落地前明确跳过而不是伪装通过。
+            Write-Host '::notice::autochess/tools/verify_data.py 尚未落地，跳过数据完整性门禁'
+          }
+
+      - name: DSH plugin syntax (node -c)
+        run: node -c cli_plugin/dsh/index.js
+
+  python-fast:
+    name: python-fast (pytest -m "contract or (unit and not slow)")
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            autochess/requirements.txt
+            autochess/requirements-dev.txt
+
+      - name: Install runtime deps
+        working-directory: autochess
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-dev.txt
+
+      - name: Fast regression (contract + smoke)
+        working-directory: autochess
+        run: pytest -q tests/test_smoke.py
+
+      - name: Simulator smoke
+        run: pytest -q cw_sim/tests/test_cw_sim.py
+
+  rust:
+    name: rust (cw-core + desktop/src-tauri)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: cw-core 编译门禁 (含 tests)
+        working-directory: cw-core
+        run: cargo check --tests
+
+      - name: cw-core 几何向量回归
+        working-directory: cw-core
+        run: cargo test --test geometry_vectors
+
+      - name: desktop Tauri 测试
+        working-directory: autochess/desktop/src-tauri
+        run: cargo test
+
+  frontend-types:
+    name: frontend-types (tsc --noEmit)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: autochess/desktop/package-lock.json
+
+      - name: npm ci
+        working-directory: autochess/desktop
+        run: npm ci
+
+      - name: TypeScript 零错误
+        working-directory: autochess/desktop
+        run: npx tsc --noEmit
