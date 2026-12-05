@@ -168,15 +168,19 @@ impl DataPlaneState {
         if was_fused { self.abort_epoch.fetch_add(1, Ordering::AcqRel); }
         was_fused
     }
-    /// Clear the latch and re-arm conservatively; `(was_fused, was_dry_run, dry_run)`.
+    /// Clear the latch and optionally relax `dry_run`; `(was_fused, was_dry_run, dry_run)`.
     ///
-    /// Clearing FUSED and widening `dry_run` are two different safety decisions: without
-    /// `relax_dry_run` the plane stays in (or returns to) rehearsal mode — the monotonic default.
+    /// Clearing FUSED and widening `dry_run` are two different safety decisions: when
+    /// `relax_dry_run == false`, `dry_run` keeps its current value; only when
+    /// `relax_dry_run == true` (gated by `confirm == true` in [`Self::reset_abort_confirmed`])
+    /// is `dry_run` cleared to `false`.
     pub fn reset_abort(&self, relax_dry_run: bool) -> (bool, bool, bool) {
         let (was_fused, was_dry) = (self.fused.swap(false, Ordering::AcqRel), self.dry_run());
-        self.dry_run.store(!relax_dry_run, Ordering::Release);
+        if relax_dry_run {
+            self.dry_run.store(false, Ordering::Release);
+            self.relax_count.fetch_add(1, Ordering::AcqRel);
+        }
         self.abort_epoch.fetch_add(1, Ordering::AcqRel);
-        if relax_dry_run { self.relax_count.fetch_add(1, Ordering::AcqRel); }
         (was_fused, was_dry, self.dry_run())
     }
     /// [`Self::reset_abort`] with the relaxation gate: widening `dry_run` requires

@@ -277,14 +277,32 @@ class BoardLedger:
             if src is None:
                 if src_field is not None and dst is not None and src_field is not dst: self.record_field_swap(actual_from, actual_to, role_name=actual_role); return True
                 return False
-            eff_role = actual_role or src.role_name; prev_dst_role = getattr(dst, "role_name", "") if dst is not None else ""
+            if dst is None:
+                return False
+            eff_role = actual_role or src.role_name; prev_dst_role = getattr(dst, "role_name", "")
             if eff_role and actual_from != (0, 0) and actual_to != (0, 0): self._last_deploy_attempt = (eff_role, tuple(actual_from), tuple(actual_to), prev_dst_role, bool(is_replacement))
             src_star, src_tier = _star_of(src), int(getattr(src, "special_tier", 1) or 1); src_items = list(getattr(src, "equipped_items", []) or [])
-            src_id = getattr(src, "instance_id", "") or _new_instance_id(eff_role); src_spec = bool(getattr(src, "is_special_entity", False)) or _is_aha_role(eff_role); _vacate(src)
-            if dst is not None:
-                dst.role_name, dst.is_occupied = eff_role, True; dst.star = int(StarLevel.NON_STAR) if src_spec else src_star; dst.equipped_items, dst.is_placeholder = src_items, False
-                dst.instance_id, dst.is_special_entity, dst.special_tier = src_id, src_spec, src_tier
-                if not is_replacement: self.current_pop = count_effective_population(self.field_slots, unit_pop_costs=self.rule_unit_pop_costs)
+            src_id = getattr(src, "instance_id", "") or _new_instance_id(eff_role); src_spec = bool(getattr(src, "is_special_entity", False)) or _is_aha_role(eff_role)
+            dst_swap_state = None
+            if is_replacement and getattr(dst, "is_occupied", False):
+                dst_role = getattr(dst, "role_name", "") or ""
+                dst_star = _star_of(dst)
+                dst_items = list(getattr(dst, "equipped_items", []) or [])
+                dst_id = getattr(dst, "instance_id", "") or _new_instance_id(dst_role)
+                dst_spec = bool(getattr(dst, "is_special_entity", False)) or _is_aha_role(dst_role)
+                dst_tier = int(getattr(dst, "special_tier", 1) or 1)
+                dst_swap_state = (dst_role, dst_star, dst_items, dst_id, dst_spec, dst_tier)
+            _vacate(src)
+            dst.role_name, dst.is_occupied = eff_role, True; dst.star = int(StarLevel.NON_STAR) if src_spec else src_star; dst.equipped_items, dst.is_placeholder = src_items, False
+            dst.instance_id, dst.is_special_entity, dst.special_tier = src_id, src_spec, src_tier
+            if dst_swap_state is not None:
+                dst_role, dst_star, dst_items, dst_id, dst_spec, dst_tier = dst_swap_state
+                src.role_name, src.is_occupied = dst_role, True
+                src.star = int(StarLevel.NON_STAR) if dst_spec else dst_star
+                src.equipped_items = dst_items
+                if hasattr(src, "is_placeholder"): src.is_placeholder = False
+                src.instance_id, src.is_special_entity, src.special_tier = dst_id, dst_spec, dst_tier
+            self.current_pop = count_effective_population(self.field_slots, unit_pop_costs=self.rule_unit_pop_costs)
             self._refresh_aha_state(); self._notify_board_changed(); return True
     def record_field_swap(self, from_pos: Optional[Tuple[int, int]] = None, to_pos: Optional[Tuple[int, int]] = None, role_name: str = "", *, pos_a: Optional[Tuple[int, int]] = None,
                           pos_b: Optional[Tuple[int, int]] = None) -> None:
@@ -370,9 +388,30 @@ class BoardLedger:
                 free_bench.optimistic_buy_until = deadline
             elif merge_state is not None:
                 target_slot, consumed = merge_state; target_slot.star = min(3, max(2, int(getattr(target_slot, "star", 1) or 1) + 1))
-                for c_slot in consumed: _vacate(c_slot); c_slot.optimistic_buy_until = 0.0
+                consumed_field = False
+                for c_slot in consumed:
+                    self._reclaim_slot_items(c_slot, target_slot)
+                    if c_slot in self.field_slots:
+                        consumed_field = True
+                    _vacate(c_slot); c_slot.optimistic_buy_until = 0.0
+                if consumed_field:
+                    self.current_pop = count_effective_population(self.field_slots, unit_pop_costs=self.rule_unit_pop_costs)
                 if hasattr(target_slot, "optimistic_buy_until"): target_slot.optimistic_buy_until = deadline
             self._optimistic_buy_until = deadline; self._refresh_aha_state(); self._notify_board_changed(); return True
+    def _reclaim_slot_items(self, source_slot: Any, target_slot: Optional[Any]) -> None:
+        items = list(getattr(source_slot, "equipped_items", []) or [])
+        for it_name in items:
+            if not it_name:
+                continue
+            if target_slot is not None:
+                t_items = getattr(target_slot, "equipped_items", None)
+                if t_items is None:
+                    target_slot.equipped_items = []
+                    t_items = target_slot.equipped_items
+                if isinstance(t_items, list) and len(t_items) < 3:
+                    t_items.append(it_name)
+                    continue
+            self.unassigned_items.append(ItemSlotState(slot_id=len(self.unassigned_items), item_name=it_name))
     def record_star_upgrade(self, slot_id: int = 0, role_name: str = "", new_star: Optional[int] = None, consumed_pos: Optional[Sequence[Tuple[int, int]]] = None, *args: Any, **kwargs: Any) -> None:
         """记录角色升星并同步清理被合成消耗的同源槽位"""
         with self._lock:
@@ -383,11 +422,20 @@ class BoardLedger:
             if target is not None: cur_star = int(getattr(target, "star", 1) or 1); target.star = max(1, min(3, int(new_star))) if new_star is not None else min(3, cur_star + 1)
             if consumed_pos:
                 tol = float(GLOBAL_SETTINGS.placement.cluster_tolerance)
+                consumed_field = False
                 for pt in consumed_pos:
                     f_hit = _match_slot_by_pos(self.field_slots, tuple(pt), tol)
-                    if f_hit is not None and f_hit is not target and f_hit.is_occupied: _vacate(f_hit, star=False, tier=False); self.current_pop = max(0, self.current_pop - 1); continue
+                    if f_hit is not None and f_hit is not target and f_hit.is_occupied:
+                        self._reclaim_slot_items(f_hit, target)
+                        _vacate(f_hit, star=False, tier=False)
+                        consumed_field = True
+                        continue
                     b_hit = _match_slot_by_pos(self.bench_slots, tuple(pt), tol)
-                    if b_hit is not None and b_hit is not target and b_hit.is_occupied: _vacate(b_hit, star=False, tier=False)
+                    if b_hit is not None and b_hit is not target and b_hit.is_occupied:
+                        self._reclaim_slot_items(b_hit, target)
+                        _vacate(b_hit, star=False, tier=False)
+                if consumed_field:
+                    self.current_pop = count_effective_population(self.field_slots, unit_pop_costs=self.rule_unit_pop_costs)
             self._refresh_aha_state()
     def add_unassigned_item(self, item: ItemSlotState) -> None:
         with self._lock:

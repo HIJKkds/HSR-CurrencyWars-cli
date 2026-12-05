@@ -538,8 +538,11 @@ class LiveGameRecognizer:
 
         pool = getattr(self, "_parallel_stage_pool", None)
         if pool is None:
-            pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="RecStage")
-            self._parallel_stage_pool = pool
+            with self._get_cache_lock():
+                pool = getattr(self, "_parallel_stage_pool", None)
+                if pool is None:
+                    pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="RecStage")
+                    self._parallel_stage_pool = pool
         base_snapshot = _snapshot_detections(detections)
         metric_work = _snapshot_detections(base_snapshot)
         ocr_work = _snapshot_detections(base_snapshot)
@@ -707,10 +710,11 @@ class LiveGameRecognizer:
         extra_info["timing_ms"] = dict(timing_ms)
         result = {"detections": detections, "ocr_results": ocr_results, "resolution": (w, h),
                   "extra_info": extra_info, "timing_ms": timing_ms}
-        with lock:
-            # 缓存只读快照：两层浅克隆（不 deepcopy 大数组），与返回对象彻底解耦
-            self._last_recognition_result = _clone_recognition_result(result)
-            self._last_recognition_flags = cur_flags
+        if not extra_info.get("degraded"):
+            with lock:
+                # 缓存只读快照：两层浅克隆（不 deepcopy 大数组），与返回对象彻底解耦
+                self._last_recognition_result = _clone_recognition_result(result)
+                self._last_recognition_flags = cur_flags
         return result
 
     def recognize_rois_ocr(self, frame: np.ndarray,

@@ -117,9 +117,6 @@ class ActionBidScheduler:
                 best_bid.priority_tiebreaker,
             ):
                 best_bid = bid
-                # Tiers are sorted ascending: an exact registered-tier hit cannot be beaten.
-                if abs(best_bid.tier - tier) < 1e-9:
-                    return best_bid
         return best_bid
 
     def evaluate_to_dict(
@@ -198,13 +195,15 @@ class ActionCooldownTracker:
         except (TypeError, ValueError, IndexError):
             key20 = (0, 0)
         now = time.monotonic()
+        cnt = self.click_key_counts.get(key20, 0)
+        if max_clicks >= 0 and cnt >= max_clicks:
+            return key, key20, True
         if whitelist:
             last = self.clicked_cells.get(key, 0.0)
             return key, key20, bool(last > 0.0 and (now - last) < cooldown_s)
         if key in self.unknown_clicked_cells:
             return key, key20, True
-        cnt = self.click_key_counts.get(key20, 0)
-        if cnt <= 0 or cnt > max_clicks:
+        if cnt <= 0:
             last = self.clicked_cells.get(key, 0.0)
             return key, key20, bool(last > 0.0 and (now - last) < cooldown_s)
         return key, key20, bool((now - self.click_key_ts.get(key20, 0.0)) < cooldown_s)

@@ -130,6 +130,12 @@ class _BitBltSurface:
         self.hdc_mem = self.hbmp = self.old_obj = None
         self.bits_ptr = ctypes.c_void_p()
 
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
+
 
 _WIN32_SPECS = (
     ("IsWindow", [wintypes.HWND], wintypes.BOOL),
@@ -397,8 +403,9 @@ class StarRailCapture:
         need_convert = (not has_frame) or (now - self._last_consumed_ts < 0.50)
         if not need_convert:
             # 长时间无消费者：仅暂存原始帧，跳过整帧 cvtColor
+            raw_copy = bgra_buf.copy()
             with self._frame_lock:
-                self._deferred_raw_frame = bgra_buf
+                self._deferred_raw_frame = raw_copy
             self._frame_event.set()
             self._update_fps(now)
             return
@@ -670,6 +677,9 @@ class StarRailCapture:
         except Exception as e:
             logger.error(f"BitBlt 单帧捕获异常: {e}")
             return None
+        finally:
+            if not self.is_running:
+                self._close_bitblt_surface()
 
     def capture_single_frame(self, timeout: float = 2.5) -> Optional[np.ndarray]:
         """按需单次捕获：优先原生数据面，其次复用常驻会话，最后退一次性瞬时会话。"""

@@ -278,7 +278,8 @@ class SlotOcrPipeline:
 
     @staticmethod
     def compute_ocr_cache_key(
-        frame: np.ndarray, eff_box: Sequence[float], mode: str, det_skip: bool, clean_conf: bool
+        frame: np.ndarray, eff_box: Sequence[float], mode: str, det_skip: bool, clean_conf: bool,
+        allow_single_alpha: Optional[bool] = None,
     ) -> Optional[Tuple[List[int], Tuple[Any, ...]]]:
         h, w = frame.shape[:2]
         x1 = max(0, min(w - 1, int(round(float(eff_box[0])))))
@@ -290,7 +291,12 @@ class SlotOcrPipeline:
             return None
         # 全通道降采样哈希，避免红/蓝边框变化漏敏感
         digest = hashlib.blake2b(memoryview(np.ascontiguousarray(roi[::2, ::2])), digest_size=8).digest()
-        return [x1, y1, x2, y2], (mode, det_skip, clean_conf, digest)
+        key: Tuple[Any, ...] = (
+            (mode, det_skip, clean_conf, bool(allow_single_alpha), digest)
+            if allow_single_alpha is not None
+            else (mode, det_skip, clean_conf, digest)
+        )
+        return [x1, y1, x2, y2], key
 
     @staticmethod
     def _ensure_ocr_memo_locked(owner: Any) -> "OrderedDict[Tuple[Any, ...], Any]":
@@ -360,8 +366,10 @@ class SlotOcrPipeline:
                 )
                 if not is_batch_target:
                     continue
+                allow_single_alpha = cname_d in ("num_gold", "num_hp")
                 computed = cls.compute_ocr_cache_key(
-                    frame, _select_hud_single_line_box(cname_d, det["box"]), "text", det_skip, clean_conf
+                    frame, _select_hud_single_line_box(cname_d, det["box"]), "text", det_skip, clean_conf,
+                    allow_single_alpha=allow_single_alpha,
                 )
                 if computed is None:
                     text_roi_pairs[idx_d] = ("", 0.0)

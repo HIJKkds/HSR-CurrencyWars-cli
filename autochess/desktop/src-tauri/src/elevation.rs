@@ -246,6 +246,16 @@ pub(crate) fn task_xml_matches_exe(xml: &str, exe_path: &Path) -> bool {
 pub fn is_task_configured_for_current_exe() -> bool {
     canonical_current_exe().and_then(|exe| read_task_xml().map(|xml| task_xml_matches_exe(&xml, &exe))).unwrap_or(false)
 }
+pub(crate) fn is_registered_task_trusted_at(location: ElevationLocation) -> bool {
+    let exe_verified = canonical_current_exe()
+        .map(|exe| is_safe_task_exe_path(&exe) && has_matching_stamp(&exe))
+        .unwrap_or(false);
+    can_register_scheduled_task(location) && exe_verified && is_task_configured_for_current_exe()
+}
+pub fn is_registered_task_trusted() -> bool {
+    let (location, _) = current_exe_location();
+    is_registered_task_trusted_at(location)
+}
 fn is_auto_elevate_active_in_this_build() -> bool {
     if cfg!(debug_assertions) { std::env::var("CW_ENABLE_AUTO_ELEVATE_DEV").as_deref() == Ok("1") } else { true }
 }
@@ -407,8 +417,7 @@ pub fn handle_startup_elevation(api_port: u16) -> StartupElevationOutcome {
         return StartupElevationOutcome::Continue;
     }
     // 5. 免 UAC 快路径：仅在路径安全、任务指向当前 exe 且二进制指纹未变化时静默触发计划任务（若 exe 被替换则回落至显式 UAC）
-    let exe_verified = canonical_current_exe().map(|exe| is_safe_task_exe_path(&exe) && has_matching_stamp(&exe)).unwrap_or(false);
-    if can_register_scheduled_task(location) && exe_verified && is_task_configured_for_current_exe() && run_registered_elevated_task() {
+    if is_registered_task_trusted_at(location) && run_registered_elevated_task() {
         return StartupElevationOutcome::ExitParent;
     }
     // 6. 首次授权或任务失效：标准 UAC 授权并携带 --elevated-from-uac（管理员实例启动后自动注册计划任务）

@@ -8,6 +8,7 @@ import random
 import re
 from contextlib import nullcontext
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from core.decision._duck import _get, _int
@@ -352,53 +353,55 @@ class SynergyAndRoleRules:
     @classmethod
     def _load_data_weights_locked(cls, engine: Any, settings: Any = None) -> None:
         cfg = settings or GLOBAL_SETTINGS
-        _clear_data_dicts(engine)
+        staging = SimpleNamespace(**{attr: {} for attr in _DATA_DICT_ATTRS})
         loaded = cls.load_same_hero_equiv_groups()
-        if loaded: engine._same_hero_equiv_groups = loaded
         repo = fetch_data_repository(getattr(engine, "data_path", None)); raw_alias = _safe(repo.get_json, "character_alias.json", default=None)
         if isinstance(raw_alias, dict):
             for k, v in raw_alias.items():
-                try: engine._alias_map[str(k).strip().lower()] = str(v).strip()
+                try: staging._alias_map[str(k).strip().lower()] = str(v).strip()
                 except Exception as exc: logger.debug("跳过非法 alias 记录 %r: %s", k, exc)
         char_data = _safe(repo.get_json, "characters.json", default=None)
         if char_data and isinstance(char_data, (dict, list)):
             chars = char_data.get("characters", char_data.values()) if isinstance(char_data, dict) else char_data
             for c in chars:
-                try: cls._ingest_character(engine, c, cfg)
+                try: cls._ingest_character(staging, c, cfg)
                 except Exception as exc: logger.warning("跳过非法角色记录（建议检查 characters.json）: %r | %s", c if isinstance(c, str) else type(c).__name__, exc)
         token_hits: Dict[str, Set[str]] = {}
-        for canonical in engine._char_base_scores:
+        for canonical in staging._char_base_scores:
             tokens = [t for t in _NAME_SEPARATORS_RE.split(str(canonical)) if t]; canon_key = normalize_name_key(canonical)
             if len(tokens) < 2: continue
             for token in tokens:
                 token_key = normalize_name_key(token)
                 if len(token_key) >= 2 and token_key != canon_key: token_hits.setdefault(token_key, set()).add(str(canonical))
-        engine._name_token_index = {k: sorted(v, key=lambda n: (len(n), n))[0] for k, v in token_hits.items()}; bonds_data = _safe(repo.get_json, "bonds.json", default=None)
+        staging._name_token_index = {k: sorted(v, key=lambda n: (len(n), n))[0] for k, v in token_hits.items()}; bonds_data = _safe(repo.get_json, "bonds.json", default=None)
         bond_members_acc: Dict[str, Set[str]] = {}
         for b in (bonds_data if isinstance(bonds_data, list) else ()) or ():
             try:
                 if not isinstance(b, dict): continue
                 bname = str(b.get("name", "")).strip()
                 if not bname: continue
-                try: engine._bond_base_weights[bname] = float(b.get("base_weight", 1.0))
+                try: staging._bond_base_weights[bname] = float(b.get("base_weight", 1.0))
                 except (TypeError, ValueError) as exc: logger.debug("羁绊 %s 的 base_weight 非法，回退 1.0: %s", bname, exc)
                 mset = bond_members_acc.setdefault(bname, set())
                 for mem in (b.get("characters") or ()):
                     mn = (mem.get("name", "") if isinstance(mem, dict) else str(mem)).strip()
                     if mn: mset.add(mn)
             except Exception as exc: logger.warning("跳过非法羁绊记录: %s", exc)
-        for cname, blist in engine._char_bonds.items():
+        for cname, blist in staging._char_bonds.items():
             for bn in blist:
                 if bn: bond_members_acc.setdefault(bn, set()).add(cname)
-        engine._bond_members = {k: frozenset(v) for k, v in bond_members_acc.items()}; role_cls_map = _load_class_map(repo, "role_classifications.json", "roles", ("主c", "辅助", "生存"))
-        for cname, tags in (getattr(engine, "_char_tags", {}) or {}).items():
+        staging._bond_members = {k: frozenset(v) for k, v in bond_members_acc.items()}; role_cls_map = _load_class_map(repo, "role_classifications.json", "roles", ("主c", "辅助", "生存"))
+        for cname, tags in (getattr(staging, "_char_tags", {}) or {}).items():
             if cname in role_cls_map: continue
             inferred: List[str] = []
             if "输出" in tags: inferred.append("主c")
             if "辅助" in tags: inferred.append("辅助")
             if "治疗" in tags or "护盾" in tags: inferred.append("生存")
             role_cls_map[cname] = tuple(inferred)
-        engine._char_role_types = role_cls_map; engine._bond_types = _load_class_map(repo, "bond_classifications.json", "bonds", ("主攻", "辅助", "陷阱"))
+        staging._char_role_types = role_cls_map; staging._bond_types = _load_class_map(repo, "bond_classifications.json", "bonds", ("主攻", "辅助", "陷阱"))
+        if loaded: engine._same_hero_equiv_groups = loaded
+        for attr in _DATA_DICT_ATTRS:
+            setattr(engine, attr, getattr(staging, attr))
 
     @staticmethod
     def _ingest_character(engine: Any, record: Any, cfg: Any) -> None:
@@ -435,7 +438,7 @@ class SynergyAndRoleRules:
         if cached is not None: return cached
         result = SynergyAndRoleRules.resolve_role_name_uncached(engine, clean)
         with _engine_cache_lock(engine):
-            if len(engine._resolve_cache) >= 4096: engine._resolve_cache.clear()
+            if len(engine._resolve_cache) >= 4096: engine._resolve_cache = {}
             engine._resolve_cache[clean] = result
         return result
 

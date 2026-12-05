@@ -611,8 +611,10 @@ class DualAxisCombatModel:
         d_cfg = diff_map.get(difficulty) or diff_map.get("A8_20") or {"enemy_hp_mult": 1.0, "enemy_atk_mult": 1.0, "enemy_speed_pct": 0.0}
         hp_diff = float(d_cfg.get("enemy_hp_mult", 1.0)) ** 0.55; atk_diff = float(d_cfg.get("enemy_atk_mult", 1.0)) ** 0.50
         spd_mult = 1.0 + (float(d_cfg.get("enemy_speed_pct", 0.0)) + float(modifiers.enemy_speed_pct)) / 250.0; plane_mult = float(modifiers.plane_enemy_mults.get(plane, 1.0))
-        boss_mult = float(modifiers.boss_enemy_mult) if node_type == "boss" else float(getattr(modifiers, "non_boss_enemy_mult", 1.0) or 1.0)
-        raw_soft_ehp = max(1.0, float(getattr(modifiers, "enemy_ehp_soft_mult", 1.0) or 1.0)); plane_soft_scale = 0.45 if plane <= 1 else (0.80 if plane == 2 else 1.0)
+        _raw_non_boss = getattr(modifiers, "non_boss_enemy_mult", None)
+        boss_mult = float(modifiers.boss_enemy_mult) if node_type == "boss" else (1.0 if _raw_non_boss is None else float(_raw_non_boss))
+        _raw_soft_ehp = getattr(modifiers, "enemy_ehp_soft_mult", None)
+        raw_soft_ehp = max(1.0, 1.0 if _raw_soft_ehp is None else float(_raw_soft_ehp)); plane_soft_scale = 0.45 if plane <= 1 else (0.80 if plane == 2 else 1.0)
         soft_ehp_mult = 1.0 + (raw_soft_ehp - 1.0) * plane_soft_scale
         enemy_hp = base_hp * hp_diff * float(modifiers.enemy_hp_mult) * soft_ehp_mult * plane_mult * boss_mult * extra_enemy_mult * self.enemy_global_scale
         enemy_dps = base_dps * atk_diff * spd_mult * float(modifiers.enemy_atk_mult) * plane_mult * boss_mult * extra_enemy_mult * self.enemy_global_scale

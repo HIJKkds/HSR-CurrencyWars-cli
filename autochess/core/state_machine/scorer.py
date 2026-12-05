@@ -38,7 +38,7 @@ class MultiModalScorer:
                             from core.state_machine.nodes import _extract_slot_ocr_if_needed
                             _extract_slot_ocr_if_needed(shop_dets, ctx, force_full_det = force_ocr)
                         except Exception: pass
-                        if hasattr(ctx, "extra_info") and isinstance(ctx.extra_info, dict): ctx.extra_info["_shop_ocr_extracted"] = True
+                        if hasattr(ctx, "extra_info") and isinstance(ctx.extra_info, dict): ctx.extra_info["_shop_ocr_extracted"] = True; ctx.extra_info.pop("_cached_all_texts", None); ctx.extra_info.pop("_cached_has_any_ocr", None)
         has_btn_battle = counts.get("btn_battle", 0) > 0; return any(cls._is_valid_shop_card(d, ctx, has_btn_battle) for d in shop_dets)
     @classmethod
     def evaluate_state(cls, state_id: StateID, ctx: PerceptionContext, weights: Optional[FeatureWeightConfig] = None,) -> ScorerResult:

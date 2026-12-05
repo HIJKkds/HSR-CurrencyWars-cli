@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { ApiError, apiClient, createEmptyAgentFeed, normalizeAgentFeed } from "../services/apiClient";
 import {
-  exitApp, focusMainWindow, getHotkeyStatuses as getHotkeyStatusesNative, isTauriEnv, listenBackendState, listenHudVisibility,
+  exitApp, focusMainWindow, getBackendState, getHotkeyStatuses as getHotkeyStatusesNative, isTauriEnv, listenBackendState, listenHudVisibility,
   setHudVisible, toggleHudWindow, updateHotkeys as updateHotkeysNative,
 } from "../services/tauriBridge";
 import { EventStreamClient } from "../services/wsClient";
@@ -35,6 +35,7 @@ let hydrateInFlight: Promise<boolean> | null = null;
 let fallbackPollTimer: number | null = null;
 let hudListenerAttached = false;
 let backendListenerAttached = false;
+let lastSyncedHotkeysJson: string | null = null;
 let toastTimer: number | null = null;
 /** 冷启动只应用一次 auto_show_hud：WS 重连触发 hydrateAll 时不得覆盖用户手动 F9 隐藏 */
 let autoShowHudApplied = false;
@@ -100,6 +101,13 @@ export const useAppStore = create<AppState>((set, get) => {
           gameStatus, engineStatus, matchState, seasonCatalog: catalog, preferences: prefs, tools, logs: logsResp.logs,
           extensions: extResp.extensions, ...(agentFeed ? { agentFeed } : {}),
         });
+        const nextHotkeysJson = JSON.stringify(prefs.hotkeys ?? {});
+        if (isTauriEnv() && prefs.hotkeys && nextHotkeysJson !== lastSyncedHotkeysJson) {
+          lastSyncedHotkeysJson = nextHotkeysJson;
+          void updateHotkeysNative(prefs.hotkeys)
+            .then((statuses) => { if (statuses.length > 0) set({ hotkeyStatuses: statuses }); })
+            .catch(() => {});
+        }
         applyAutoShowHudOnce(prefs.auto_show_hud);
         authErrorNotified = false;
         return true;
@@ -186,18 +194,23 @@ export const useAppStore = create<AppState>((set, get) => {
     bootstrap: async () => {
       applyThemeAttr(get().preferences.theme);
       if (!hudListenerAttached) { hudListenerAttached = true; void listenHudVisibility((visible) => set({ hudVisible: visible })).catch(() => {}); }
+      const applyBackendState = (next: BackendState): void => {
+        set({ backendState: next });
+        if (next.state === "ready") {
+          void apiClient.syncAuthToken().then(() => {
+            wsClient?.setUrl(apiClient.wsUrl());
+            wsClient?.reconnectNow();
+            void hydrateAll();
+          }).catch(() => {});
+        }
+      };
       if (!backendListenerAttached) {
         backendListenerAttached = true;
-        void listenBackendState((next) => {
-          set({ backendState: next });
-          if (next.state === "ready") {
-            void apiClient.syncAuthToken().then(() => {
-              wsClient?.setUrl(apiClient.wsUrl());
-              wsClient?.reconnectNow();
-              void hydrateAll();
-            }).catch(() => {});
-          }
-        }).catch(() => {});
+        await listenBackendState(applyBackendState).catch(() => {});
+        const initialBackend = await getBackendState().catch(() => null);
+        if (initialBackend && get().backendState.state === "idle") {
+          applyBackendState(initialBackend);
+        }
       }
       await apiClient.syncAuthToken().catch(() => null);
       if (!wsClient) {
@@ -230,7 +243,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
     toggleRun: async () => {
       const { gameStatus, engineStatus, preferences, agentFeed, dryRunMode, pendingAction } = get();
-      if (pendingAction) return;
+      if (pendingAction || engineStatus.state === "starting" || engineStatus.state === "stopping") return;
       if (!gameStatus.detected) return toast("请先启动《崩坏：星穹铁道》");
       if ((agentFeed.takeover === true || !engineStatus.can_start) && engineStatus.state === "idle") {
         return toast(engineStatus.block_reason || "Agent 正在接管操控，内置自动对局已隔离（请先释放接管）");
@@ -302,6 +315,14 @@ export const useAppStore = create<AppState>((set, get) => {
         const statuses = await updateHotkeysNative(nextHotkeys);
         const finalStatuses = statuses.length > 0 ? statuses : await getHotkeyStatusesNative().catch(() => [] as HotkeyStatus[]);
         set({ hotkeyStatuses: finalStatuses });
+        lastSyncedHotkeysJson = JSON.stringify(nextHotkeys);
+        try {
+          const savedPrefs = await apiClient.updatePreferences({ hotkeys: nextHotkeys });
+          lastSyncedHotkeysJson = JSON.stringify(savedPrefs.hotkeys ?? nextHotkeys);
+          set({ preferences: savedPrefs });
+        } catch (persistErr) {
+          if (isServerRejection(persistErr)) toastError(persistErr, "快捷键已注册但保存偏好失败");
+        }
         const conflicts = finalStatuses.filter((h) => !h.registered);
         if (conflicts.length > 0) toast(`快捷键注册冲突：${conflicts.map((h) => h.accelerator || h.action).join("、")}`);
         else toast("已更新全局快捷键");

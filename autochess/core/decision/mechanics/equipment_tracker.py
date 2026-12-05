@@ -248,8 +248,11 @@ class EquipmentTracker:
                 if tgrid != (0, 0): self.hero_equipped_items[tgrid] = list(resolved)
                 if char_name:
                     bucket = synced.setdefault(char_name, [])
+                    max_items = max(1, int(GLOBAL_SETTINGS.equipment.max_non_basic_per_hero))
                     for eq in resolved:
-                        if eq not in bucket: bucket.append(eq)
+                        if len(bucket) >= max_items:
+                            break
+                        bucket.append(eq)
             for role_name, items in synced.items():
                 if role_name in unsynced: continue
                 confirmed = self.equip_consensus.observe_role(role_name, items)

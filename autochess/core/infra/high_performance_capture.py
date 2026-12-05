@@ -98,19 +98,20 @@ class LockFreeTripleBuffer:
         with self._pin_cond:
             if not self._await_pin_released_locked(cur_tid, deadline):
                 return None, 0.0
+            if self._new_frame_event.is_set():
+                self._new_frame_event.clear()
+                self._consumer_idx, self._ready_idx = self._ready_idx, self._consumer_idx
+                self._consumer_pinned = bool(pin)
+                self._pin_owner_tid = cur_tid if pin else None
+                return self._buffers[self._consumer_idx], self._timestamps[self._consumer_idx]
 
-        if not self._new_frame_event.is_set():
-            if not self._new_frame_event.wait(timeout=max(0.0, deadline - time.perf_counter())):
-                with self._pin_cond:
-                    # 超时返回前重检钉住：绝不在他人钉住期间接管/交换消费者槽
-                    if not self._await_pin_released_locked(cur_tid, deadline):
-                        return None, 0.0
-                    return self._pinned_read_locked(cur_tid, pin)
+        self._new_frame_event.wait(timeout=max(0.0, deadline - time.perf_counter()))
 
         with self._pin_cond:
-            # 唤醒后重检 _consumer_pinned：等待期间其他消费线程可能已钉住当前消费者槽
             if not self._await_pin_released_locked(cur_tid, deadline):
                 return None, 0.0
+            if not self._new_frame_event.is_set():
+                return self._pinned_read_locked(cur_tid, pin)
             self._new_frame_event.clear()
             self._consumer_idx, self._ready_idx = self._ready_idx, self._consumer_idx
             self._consumer_pinned = bool(pin)
@@ -119,7 +120,15 @@ class LockFreeTripleBuffer:
 
     def release_consumer_pin(self) -> None:
         """释放消费者钉住状态并唤醒等待方"""
+        cur_tid = threading.get_ident()
         with self._pin_cond:
+            if self._consumer_pinned and self._pin_owner_tid is not None and self._pin_owner_tid != cur_tid:
+                logger.warning(
+                    "Ignoring release_consumer_pin from non-owner thread %s (owner=%s)",
+                    cur_tid,
+                    self._pin_owner_tid,
+                )
+                return
             self._consumer_pinned = False
             self._pin_owner_tid = None
             self._pin_cond.notify_all()

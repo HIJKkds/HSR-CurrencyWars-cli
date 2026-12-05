@@ -36,7 +36,7 @@ class StandaloneCurrencyWarEnv:
         for af in active_affixes:
             eff = self.bundle.affix_effects.get(af)
             if eff: self.apply_effect_delta(eff)
-        soft_ehp = float(getattr(self.realism_cfg, "enemy_ehp_soft_mult", 1.0) or 1.0); auto_eff = float(self.realism_cfg.auto_battle_efficiency)
+        _raw_soft_ehp = getattr(self.realism_cfg, "enemy_ehp_soft_mult", None); soft_ehp = 1.0 if _raw_soft_ehp is None else float(_raw_soft_ehp); auto_eff = float(self.realism_cfg.auto_battle_efficiency)
         if soft_ehp <= 1.0 and 0.0 < auto_eff < 1.0: soft_ehp = round(1.0 / max(0.45, auto_eff), 4)
         self.modifiers.enemy_ehp_soft_mult = max(1.0, soft_ehp)
 
@@ -72,7 +72,7 @@ class StandaloneCurrencyWarEnv:
         for _ in range(int(eff.get("hero_copies", 0) or 0)): self.grant_halo_target_copy()
         valid_bonds = set(getattr(self.bundle, "bond_types", {}).keys()) | { b for sp in self.bundle.characters.values() for b in sp.bonds}; bfocus = [b for b in (eff.get("bond_focus") or ()) if b in valid_bonds]
         if bfocus:
-            bmult = float(eff.get("bond_power_bonus", 1.05) or 1.05)
+            _raw_bmult = eff.get("bond_power_bonus"); bmult = 1.05 if _raw_bmult is None else float(_raw_bmult)
             for b in bfocus:
                 if b not in m.env_focus_bonds and self.round_index <= 1: m.env_focus_bonds.append(b)
                 m.bond_power_mults[b] = round(m.bond_power_mults.get(b, 1.0) * bmult, 4)

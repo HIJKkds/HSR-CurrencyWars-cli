@@ -128,7 +128,7 @@ class TraitRegistry:
         try:
             rules = fetch_data_repository().get_season_rules()
             if isinstance(rules, dict) and id(rules) != self._source_rules_id:
-                self.reload(rules)
+                self.reload(None)
         except Exception:
             pass
 

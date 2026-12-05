@@ -120,7 +120,7 @@ class EquipmentReforgeEngine:
         carry_equipped = list(main_carry.get("equipped_items", [])) if main_carry else []; missing_items = [item for item in desired_completed_items if item not in carry_equipped]
         carry_equip_locked = bool(main_carry_name and main_carry_name in self.locked_equip_roles); max_items_per_hero = self._max_items_per_hero()
         def _carry_idx() -> int: return next((i for i, u in enumerate(field_units) if u is main_carry), 0)
-        if (allow_czbs and wrench_slot is not None and not carry_equip_locked and len(carry_equipped) < max_items_per_hero and missing_items):
+        if (allow_czbs and wrench_slot is not None and main_carry is not None and not carry_equip_locked and len(carry_equipped) < max_items_per_hero and missing_items):
             if free_bag_slots < 2: logger.warning(f"【拆装扳手守卫】背包剩余空槽 ({free_bag_slots}) < 2，拒绝执行拆解以防溢出掉地！")
             else:
                 for u_idx, u in enumerate(field_units):

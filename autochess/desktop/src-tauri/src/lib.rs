@@ -107,8 +107,7 @@ fn perform_clean_exit(app: &AppHandle, abort_engine: bool) {
 }
 #[tauri::command]
 fn exit_app(app: AppHandle) { perform_clean_exit(&app, false); }
-#[tauri::command]
-fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+fn relaunch_as_admin_sync(app: &AppHandle) -> Result<(), String> {
     let _ = elevation::set_auto_elevate_disabled(false);
     // 若当前进程已是管理员但后端权限异常，直接就地重启托管后端即可，无需重复弹 UAC
     if elevation::is_process_elevated() {
@@ -123,7 +122,7 @@ fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
     if let Some(flag) = &gate { if flag.0.swap(true, Ordering::SeqCst) { return Ok(()); } }
     if let Some(sup) = app.try_state::<BackendSupervisor>() { sup.shutdown(false); }
     if let Some(guard) = app.try_state::<SingleInstanceGuard>() { guard.release(); }
-    let launched = if elevation::is_task_configured_for_current_exe() && elevation::run_registered_elevated_task() {
+    let launched = if elevation::is_registered_task_trusted() && elevation::run_registered_elevated_task() {
         Ok(())
     } else {
         single_instance::relaunch_current_exe_as_admin()
@@ -143,6 +142,12 @@ fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
         }
     }
 }
+#[tauri::command]
+async fn relaunch_as_admin(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || relaunch_as_admin_sync(&app))
+        .await
+        .map_err(|e| format!("提权重启调度异常: {e}"))?
+}
 async fn current_elevation_status() -> elevation::AutoElevateStatus {
     tauri::async_runtime::spawn_blocking(elevation::get_status).await.unwrap_or_else(|_| elevation::AutoElevateStatus::fallback(elevation::is_process_elevated()))
 }
@@ -151,21 +156,33 @@ async fn get_auto_elevate_status() -> elevation::AutoElevateStatus { current_ele
 #[tauri::command]
 async fn set_auto_elevate_enabled(app: AppHandle, enabled: bool) -> Result<elevation::AutoElevateStatus, String> {
     if enabled {
-        elevation::set_auto_elevate_disabled(false)?;
+        tauri::async_runtime::spawn_blocking(|| elevation::set_auto_elevate_disabled(false))
+            .await
+            .map_err(|e| format!("写入提权标记异常: {e}"))??;
         if elevation::is_process_elevated() {
-            tauri::async_runtime::spawn_blocking(elevation::register_auto_elevate_task_sync).await.map_err(|e| format!("注册任务调度异常: {e}"))??;
+            tauri::async_runtime::spawn_blocking(elevation::register_auto_elevate_task_sync)
+                .await
+                .map_err(|e| format!("注册任务调度异常: {e}"))??;
         } else {
-            relaunch_as_admin(app)?;
+            tauri::async_runtime::spawn_blocking(move || relaunch_as_admin_sync(&app))
+                .await
+                .map_err(|e| format!("提权重启调度异常: {e}"))??;
         }
         return Ok(current_elevation_status().await);
     }
     if elevation::is_process_elevated() {
-        tauri::async_runtime::spawn_blocking(elevation::unregister_auto_elevate_task_sync).await.map_err(|e| format!("卸载任务调度异常: {e}"))??;
+        tauri::async_runtime::spawn_blocking(elevation::unregister_auto_elevate_task_sync)
+            .await
+            .map_err(|e| format!("卸载任务调度异常: {e}"))??;
     } else {
-        elevation::set_auto_elevate_disabled(true)?;
-        if elevation::get_status().task_registered {
+        tauri::async_runtime::spawn_blocking(|| elevation::set_auto_elevate_disabled(true))
+            .await
+            .map_err(|e| format!("写入提权标记异常: {e}"))??;
+        if current_elevation_status().await.task_registered {
             // 普通权限撤销：UAC 拉起一次性静默卸载子进程，父进程保持存活
-            tauri::async_runtime::spawn_blocking(|| elevation::uninstall_auto_elevate_task_once(15_000)).await.map_err(|e| format!("卸载任务调度异常: {e}"))??;
+            tauri::async_runtime::spawn_blocking(|| elevation::uninstall_auto_elevate_task_once(15_000))
+                .await
+                .map_err(|e| format!("卸载任务调度异常: {e}"))??;
         }
     }
     Ok(current_elevation_status().await)
@@ -212,6 +229,12 @@ fn toggle_hud_window(app: AppHandle) -> Result<bool, String> {
 }
 #[tauri::command]
 fn check_backend_health(app: AppHandle) -> bool { backend::is_api_healthy(app.try_state::<BackendSupervisor>().map(|s| s.port()).unwrap_or(18765)) }
+#[tauri::command]
+fn get_backend_state(app: AppHandle) -> BackendStatePayload {
+    app.try_state::<BackendSupervisor>()
+        .map(|s| s.current_state())
+        .unwrap_or_else(BackendStatePayload::starting)
+}
 #[tauri::command]
 fn get_api_token(app: AppHandle) -> Option<String> {
     let port = app.try_state::<BackendSupervisor>().map(|s| s.port()).unwrap_or(18765);
@@ -281,7 +304,7 @@ pub fn run() {
         .manage(HotkeyRegistryState(Mutex::new(Vec::new())))
         .invoke_handler(tauri::generate_handler![
             exit_app, relaunch_as_admin, get_auto_elevate_status, set_auto_elevate_enabled, set_hud_visible,
-            toggle_hud_window, check_backend_health, get_api_token, proxy_api_request, get_hotkey_statuses, update_hotkeys, open_external_url
+            toggle_hud_window, check_backend_health, get_backend_state, get_api_token, proxy_api_request, get_hotkey_statuses, update_hotkeys, open_external_url
         ])
         .on_window_event(|window, event| {
             // 关闭主窗口时连同隐藏悬浮窗与后端进程树一并彻底退出

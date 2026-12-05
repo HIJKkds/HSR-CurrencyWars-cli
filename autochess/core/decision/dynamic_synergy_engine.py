@@ -362,9 +362,7 @@ class DynamicSynergyEngine:
             new_states: Dict[str, ActiveSynergyState] = {}
             for b_name, static_def in static_bonds.items():
                 char_set = distinct_map.get(b_name)
-                wildcard = wildcards.get(b_name, 0)
-                if wildcard == 0:
-                    wildcard = trait_wildcards.get(b_name, 0)
+                wildcard = int(wildcards.get(b_name, 0) or 0) + int(trait_wildcards.get(b_name, 0) or 0)
                 extra_cnt = rule_extra_counts.get(b_name, 0)
                 if not char_set and wildcard == 0 and extra_cnt == 0:
                     zero_st = zero_cache.get(b_name)

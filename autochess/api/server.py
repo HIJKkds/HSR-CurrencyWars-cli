@@ -124,6 +124,10 @@ def create_app(
             yield
         finally:
             game_detector.stop_watching()
+            try:
+                studio.shutdown_studio()
+            except Exception:
+                pass
             # 统一后端退出顺序：先摘 Agent Bridge（只摘链不释放共享识别器/采集器），再关闭引擎
             try:
                 agent_service.close()

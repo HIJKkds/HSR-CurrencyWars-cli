@@ -111,7 +111,7 @@ export function HudOverlayPage() {
   const activePlane = getActivePlaneIdx(matchState);
   const partner = matchState.partner || matchState.partner_name || "伙伴待识别";
   const topBonds = matchState.active_bonds.slice(0, 3);
-  const shopTips = Object.values(matchState.shop_highlights || {}).filter(Boolean).slice(0, 3);
+  const shopTips = Object.entries(matchState.shop_highlights || {}).filter(([, tier]) => tier === "high" || tier === "medium").map(([hero]) => hero).slice(0, 3);
   // Agent 接管时：位面/羁绊行只在真有数据时显示，避免待机期整屏"待识别 / 暂无羁绊"
   const hasPlaneData = Boolean(matchState.partner || matchState.partner_name || (matchState.match_bosses ?? []).some(Boolean));
   const showPlaneRow = !agentActive || hasPlaneData;

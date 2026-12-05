@@ -477,7 +477,7 @@ class NativeDataPlaneClient:
             self._guard_fused(name)
             merged: Dict[str, Any] = dict(params or {})
             if self.dry_run and name not in _DRY_RUN_EXEMPT_OPS:
-                merged.setdefault("dry_run", True)
+                merged["dry_run"] = True
             request_id = next_request_id()
             response = decode_response(self._exchange(encode_request(name, merged, request_id=request_id)))
             if response.id and response.id != request_id:
@@ -529,9 +529,9 @@ class NativeDataPlaneClient:
         result = _as_dict(self.call("emergency_stop"))
         self._fused = True
         return result
-    def reset_abort(self, relax: bool = False) -> Dict[str, Any]:
+    def reset_abort(self, relax: bool = False, confirm: bool = False) -> Dict[str, Any]:
         # 锁内的 call() 已按服务端响应统一刷新 _fused / _dry_run_latch；此处绝不二次覆写
-        return _as_dict(self.call("reset_abort", {"relax_dry_run": bool(relax)}))
+        return _as_dict(self.call("reset_abort", {"relax_dry_run": bool(relax), "confirm": bool(confirm)}))
 def get_client(pipe_name: str = DEFAULT_PIPE_NAME,
                timeout_s: float = 2.5) -> Optional[NativeDataPlaneClient]:
     """Returns a live client, or None when the plane is absent (never raises)."""

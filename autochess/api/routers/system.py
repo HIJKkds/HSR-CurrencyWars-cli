@@ -73,9 +73,26 @@ def focus_main_window(request: Request):
 def shutdown_service(request: Request):
     """安全停止对局引擎并在响应返回后退出后端服务进程。"""
     ctx = request.app.state.ctx
-    for stop in (ctx.game_detector.stop_watching, ctx.engine_service.shutdown):
+    stops = [ctx.game_detector.stop_watching]
+    try:
+        from api.routers import studio as studio_router
+        stops.append(studio_router.shutdown_studio)
+    except Exception:
+        pass
+    agent_svc = getattr(ctx, "agent_service", None)
+    if agent_svc is not None and hasattr(agent_svc, "close"):
+        stops.append(agent_svc.close)
+    stops.append(ctx.engine_service.shutdown)
+    for stop in stops:
         try: stop()
         except Exception: pass
+    try:
+        from core.agent_bridge.protocol import get_unified_api_state_path
+        state_path = get_unified_api_state_path()
+        if state_path.exists():
+            state_path.unlink()
+    except Exception:
+        pass
     if "PYTEST_CURRENT_TEST" not in os.environ:
         def _delayed_exit() -> None:
             time.sleep(0.15)

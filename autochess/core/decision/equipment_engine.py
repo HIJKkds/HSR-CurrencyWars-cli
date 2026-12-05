@@ -419,7 +419,10 @@ class EquipmentManager:
                     if (it_name, grid) in self._tried_equip_pairs: continue
                     hero_name = target_slot.role_name
                     if not self.can_use_consumable_on_role(it_name, hero_name, policy_engine=pe, slot=target_slot): continue
-                    role_cost = snapshot.role_cost(hero_name); hero_score = _hero_score_of(hero_name)
+                    role_cost = snapshot.role_costs.get(hero_name)
+                    if role_cost is None:
+                        role_cost = int(self._get_role_cost(hero_name, policy=pe) or 1)
+                    hero_score = _hero_score_of(hero_name)
                     pair_bonus = 3000.0 if (c_action == "copy_unit" and role_copy_counts.get(_std_role(hero_name), 1) % 3 == 2) else 0.0; field_bonus = 500.0 if is_field else 0.0
                     carry_bonus = 4000.0 if (pe is not None and hasattr(pe, "is_main_bond_carry") and pe.is_main_bond_carry(hero_name)) else 0.0
                     score = 45000.0 + role_cost * 2000.0 + carry_bonus + pair_bonus + field_bonus + hero_score

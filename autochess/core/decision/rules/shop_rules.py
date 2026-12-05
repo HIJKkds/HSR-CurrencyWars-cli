@@ -242,7 +242,7 @@ class ShopRules:
         if stage_arg is None and ctx_obj is not None:
             stage_extra = getattr(ctx_obj, "extra_info", None)
             if isinstance(stage_extra, dict): stage_arg = stage_extra.get("stage_code") or stage_extra.get("stage")
-        stage_str = resolve_live_stage(ctx_obj, stage_kw) or None; rm = engine.runtime_modifiers
+        stage_str = resolve_live_stage(ctx_obj, stage_kw) or None; stage_arg = stage_arg or stage_str; rm = engine.runtime_modifiers
         eff_tempo = engine.tempo_mode if engine.tempo_mode != "auto" else str( getattr(rm, "tempo_mode", "auto") if rm is not None else "auto")
         eval_stage = resolve_eval_stage(max_p, cur_round, stage=stage_str); full_eval_stage = resolve_eval_stage(max_p, cur_round, stage=str(stage_arg or "").strip() or None)
         raw_hp = kwargs.get("player_hp"); ctx_extra = getattr(ctx_obj, "extra_info", None) if raw_hp is None and ctx_obj is not None else None
@@ -428,11 +428,17 @@ class ShopRules:
             sname_it = it.get("std_name") or it.get("role_name") or ""
             if it.get("is_bench_stalled_max") or (it.get("on_field_now") and bench_counts.get(sname_it, 0) >= 3 and not it.get("can_upgrade")): return False
             remaining_gold -= cost_val
-            if not immediate_merge: remaining_bench_slots -= 1
-            if sname_it:
-                bench_counts[sname_it] = bench_counts.get(sname_it, 0) + 1
-                if sname_it not in all_owned_std_names:
-                    all_owned_std_names.add(sname_it); new_deployable_bought += 1
+            if immediate_merge:
+                min_bench_consumed = 1 if it.get("on_field_now") else 2
+                if sname_it and bench_counts.get(sname_it, 0) >= min_bench_consumed:
+                    remaining_bench_slots += 1
+                    bench_counts[sname_it] = max(0, bench_counts.get(sname_it, 0) - 1)
+            else:
+                remaining_bench_slots -= 1
+                if sname_it:
+                    bench_counts[sname_it] = bench_counts.get(sname_it, 0) + 1
+            if sname_it and sname_it not in all_owned_std_names:
+                all_owned_std_names.add(sname_it); new_deployable_bought += 1
             actions.append(_buy_action(it, reason, **({"immediate_merge": True} if immediate_merge else {}))); buy_indices.append(it["index"]); return True
 
         # 3.1 score-threshold buy
@@ -455,7 +461,7 @@ class ShopRules:
                 reason = f"命中主攻羁绊【{engine.main_bond}】且评分达标【{eval_score:.1f} > {buy_threshold:.0f}】"
             elif item.get("matched_support_bonds"):
                 reason = f"命中搭配辅助羁绊【{item['matched_support_bonds'][0]}】且评分达标【{eval_score:.1f} > {buy_threshold:.0f}】"
-            _make_buy(item, reason)
+            _make_buy(item, reason, immediate_merge=(item.get("owned_one_star_count", 0) >= 2))
 
         # 3.2 on-field same-name star-up & bench-pair instant 3-in-1 2★ merge
         for item in scored_cards:

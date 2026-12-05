@@ -16,7 +16,7 @@ from core.infra.high_performance_capture import GeometryCache
 from core.settings import GLOBAL_SETTINGS
 
 logger = logging.getLogger("Geometry")
-user32 = ctypes.windll.user32
+user32 = ctypes.windll.user32 if hasattr(ctypes, "windll") else None
 
 
 class WINDOWPLACEMENT(ctypes.Structure):
@@ -28,6 +28,23 @@ class WINDOWPLACEMENT(ctypes.Structure):
         ("ptMaxPosition", wintypes.POINT),
         ("rcNormalPosition", wintypes.RECT),
     ]
+
+
+if user32 is not None:
+    user32.IsWindow.argtypes = [wintypes.HWND]
+    user32.IsWindow.restype = wintypes.BOOL
+    user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.GetWindowRect.restype = wintypes.BOOL
+    user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.GetClientRect.restype = wintypes.BOOL
+    user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+    user32.ClientToScreen.restype = wintypes.BOOL
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.IsIconic.restype = wintypes.BOOL
+    user32.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(WINDOWPLACEMENT)]
+    user32.GetWindowPlacement.restype = wintypes.BOOL
+    user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    user32.GetSystemMetrics.restype = ctypes.c_int
 
 
 class WindowGeometry:
@@ -72,7 +89,7 @@ class CoordinateTransformer:
     def _compute_geometry(hwnd: int) -> Optional[WindowGeometry]:
         """查询 Win32 窗口矩形、客户区与虚拟桌面尺寸（最小化时改用 WINDOWPLACEMENT 还原位置）"""
         ensure_system_context()
-        if not hwnd or not user32.IsWindow(hwnd):
+        if user32 is None or not hwnd or not user32.IsWindow(hwnd):
             return None
         rc_win = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(rc_win))
@@ -110,7 +127,7 @@ class CoordinateTransformer:
     def get_geometry(cls, hwnd: int, use_cache: bool = True) -> Optional[WindowGeometry]:
         """获取指定窗口几何结构（默认复用 TTL 缓存，窗口失效时立即淘汰）"""
         ensure_system_context()
-        if not hwnd or not user32.IsWindow(hwnd):
+        if user32 is None or not hwnd or not user32.IsWindow(hwnd):
             cls._geom_cache.invalidate(hwnd)
             return None
         if not use_cache:
@@ -207,6 +224,14 @@ class CoordinateTransformer:
                 geom = cls.get_geometry(kwargs["hwnd"])
         if not geom:
             return int(round(cap_x)), int(round(cap_y))
+        if cap_w > 0 and cap_h > 0:
+            is_window_framed = abs(cap_h - geom.win_height) < abs(cap_h - geom.cli_height)
+        else:
+            is_window_framed = geom.win_height > geom.cli_height + 10
+        if not is_window_framed:
+            scale_x = (geom.cli_width / float(cap_w)) if cap_w > 0 else 1.0
+            scale_y = (geom.cli_height / float(cap_h)) if cap_h > 0 else 1.0
+            return int(round(cap_x * scale_x)), int(round(cap_y * scale_y))
         rel_x = max(0, cap_x - geom.border_left)
         rel_y = max(0, cap_y - geom.title_bar_height)
         border_r = getattr(geom, "border_right", 0)

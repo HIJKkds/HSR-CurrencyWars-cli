@@ -79,6 +79,10 @@ export async function listenHudVisibility(onChange: (visible: boolean) => void):
   const { listen } = await import("@tauri-apps/api/event");
   return listen<boolean>("hud://visibility", (ev) => onChange(Boolean(ev.payload)));
 }
+export async function getBackendState(): Promise<BackendState | null> {
+  if (!isTauriEnv()) return null;
+  try { return normalizeBackendState(await inv<unknown>("get_backend_state")); } catch { return null; }
+}
 export async function listenBackendState(onChange: (state: BackendState) => void): Promise<() => void> {
   if (!isTauriEnv()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");

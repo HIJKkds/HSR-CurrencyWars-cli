@@ -57,9 +57,10 @@ class SeasonAssetManager:
             except Exception: continue
     def load(self) -> None:
         """加载赛季 JSON/YAML 数据并构建双向快速索引与多源合成配方表（原子加载）"""
-        try: self._invalidate_managed_files(); self._load_staged()
-        except Exception as exc: logger.error(f"SeasonAssetManager 加载流程异常，已保留旧数据: {exc}", exc_info=True)
-        self._clear_resolve_caches()
+        with _MANAGER_LOCK:
+            try: self._invalidate_managed_files(); self._load_staged()
+            except Exception as exc: logger.error(f"SeasonAssetManager 加载流程异常，已保留旧数据: {exc}", exc_info=True)
+            finally: self._clear_resolve_caches()
     @staticmethod
     def _seg(failed: set[str], name: str, fn: Any, rollback: Any = None) -> None:
         try: fn()
@@ -106,27 +107,36 @@ class SeasonAssetManager:
                 if isinstance(raw_rules, dict): rules = SeasonRulesConfig(**raw_rules)
         self._seg(failed, "rules", _load_rules); lexicon_manifest = SeasonManifest(season_id=staging.season_id, season_name=staging.season_name); lexicon_manifest.characters = base.characters if "characters" in failed else chars; lexicon_manifest.bonds = base.bonds if "bonds" in failed else bonds
         lexicon_manifest.equipment = base.equipment if "equipment" in failed else equips; lexicon_manifest.strategy_cards = base.strategy_cards if "strategies" in failed else cards; self._seg(failed, "lexicon", lambda: build_ocr_lexicon(lexicon_manifest, lexicon), lexicon.clear)
-        if manifest_ok: base.season_id = staging.season_id; base.season_name = staging.season_name; base.version = staging.version; base.data_ssot = staging.data_ssot; base.base_resolution = staging.base_resolution; base.hyperparams = staging.hyperparams
-        if "characters" not in failed: base.characters.clear(); base.characters.update(chars)
-        if "bonds" not in failed: base.bonds.clear(); base.bonds.update(bonds)
-        if "equipment" not in failed: base.equipment.clear(); base.equipment.update(equips)
-        if "strategies" not in failed: base.strategy_cards.clear(); base.strategy_cards.update(cards)
-        if "rules" not in failed: base.rules = rules
-        if "aliases" not in failed and "characters" not in failed: self._alias_to_char_name.clear(); self._alias_to_char_name.update(alias_c)
-        if "equipment" not in failed: self._alias_to_equip_name.clear(); self._alias_to_equip_name.update(alias_e); self._recipe_lookup.clear(); self._recipe_lookup.update(recipes)
-        if "lexicon" not in failed: self._ocr_lexicon.clear(); self._ocr_lexicon.update(lexicon)
-        self._sorted_char_keys = sorted([k for k in base.characters if len(k) >= 2], key=len, reverse=True); self._sorted_equip_keys = sorted([k for k in base.equipment if len(k) >= 2], key=len, reverse=True)
+        new_manifest = SeasonManifest(
+            season_id=staging.season_id if manifest_ok else base.season_id,
+            season_name=staging.season_name if manifest_ok else base.season_name,
+            version=staging.version if manifest_ok else base.version,
+            data_ssot=staging.data_ssot if manifest_ok else base.data_ssot,
+            base_resolution=staging.base_resolution if manifest_ok else base.base_resolution,
+            hyperparams=staging.hyperparams if manifest_ok else base.hyperparams,
+            characters=dict(base.characters) if "characters" in failed else dict(chars),
+            bonds=dict(base.bonds) if "bonds" in failed else dict(bonds),
+            equipment=dict(base.equipment) if "equipment" in failed else dict(equips),
+            strategy_cards=dict(base.strategy_cards) if "strategies" in failed else dict(cards),
+            rules=base.rules if "rules" in failed else rules,
+        )
+        sorted_chars = sorted([k for k in new_manifest.characters if len(k) >= 2], key=len, reverse=True)
+        sorted_equips = sorted([k for k in new_manifest.equipment if len(k) >= 2], key=len, reverse=True)
+        if "aliases" not in failed and "characters" not in failed: self._alias_to_char_name = dict(alias_c)
+        if "equipment" not in failed: self._alias_to_equip_name = dict(alias_e); self._recipe_lookup = dict(recipes)
+        if "lexicon" not in failed: self._ocr_lexicon = dict(lexicon)
+        self._sorted_char_keys = sorted_chars; self._sorted_equip_keys = sorted_equips
+        self.manifest = new_manifest; self._clear_resolve_caches()
         for matcher in (self._env_matcher, self._strat_matcher):
             if matcher is not None:
                 try: matcher.reload()
                 except Exception as exc: logger.error(f"重新加载共享匹配器失败: {exc}")
-        logger.info(f"SeasonAssetManager 加载完成: 赛季={base.season_id}, 角色数={len(base.characters)}, " f"装备数={len(base.equipment)}, 合成配方数={len(self._recipe_lookup)}, 羁绊数={len(base.bonds)}")
+        logger.info(f"SeasonAssetManager 加载完成: 赛季={new_manifest.season_id}, 角色数={len(new_manifest.characters)}, " f"装备数={len(new_manifest.equipment)}, 合成配方数={len(self._recipe_lookup)}, 羁绊数={len(new_manifest.bonds)}")
     def _cached_resolve(self, cache_attr: str, raw: str, canonical_map: Dict[str, Any], alias_map: Dict[str, str], sorted_keys: Optional[List[str]] = None) -> str:
         return cached_resolve(self, cache_attr, raw, canonical_map, alias_map, sorted_keys=sorted_keys, max_size=self._RESOLVE_CACHE_MAX)
     def _clear_resolve_caches(self) -> None:
         for attr in ("_resolve_cache_char", "_resolve_cache_equip"):
-            cache = getattr(self, attr, None)
-            if cache is not None: cache.clear()
+            setattr(self, attr, {})
     def resolve_character_name(self, role_name: str = "", *, raw_label_or_text: Optional[str] = None) -> str:
         """将拼音缩写/英文名/OCR 近似词解析为标准角色中文名"""
         target = raw_label_or_text if raw_label_or_text is not None else role_name

@@ -607,6 +607,9 @@ class ActionExecutor:
                 self.guard_kill_switch()
                 # 原生数据面加速：仅 PHYSICAL 模式且非 dry_run 才委托；FUSED 立即熔断，其余失败即时回退纯 Python
                 if self._dispatch_native("mouse_click", lambda: native_click(int(x), int(y))):
+                    if park_cursor or kwargs.get("park_cursor", False):
+                        self._sleep(0.06); self.park_cursor_safely(hwnd=h)
+                    self.guard_kill_switch()
                     return record
             if chosen_mode == ClickMode.BACKGROUND_MSG:
                 target_h = hwnd or h
@@ -630,6 +633,7 @@ class ActionExecutor:
                 finally:
                     user32.PostMessageW(target_h, 0x0202, 0, lparam)
             elif chosen_mode == ClickMode.FAST_RESTORE:
+                self.guard_kill_switch()
                 old_pt = wintypes.POINT(); user32.GetCursorPos(ctypes.byref(old_pt))
                 screen_metrics = self._get_screen_metrics()
                 nx, ny = self._to_normalized_coords(int(x), int(y), metrics=screen_metrics)
@@ -722,7 +726,8 @@ class ActionExecutor:
             else:
                 screen_x, screen_y = int(cap_x), int(cap_y)
                 screen_box = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
-            return self.click(screen_x, screen_y, mode=mode, hwnd=h, clip_box=screen_box, **kwargs)
+            kwargs.pop("is_capture_coords", None)
+            return self.click(screen_x, screen_y, mode=mode, hwnd=h, clip_box=screen_box, is_capture_coords=False, **kwargs)
 
     # ------------------------------------------------------------- 悬停 / 滚轮
     def move_to(self, x: int, y: int, *, hold_s: float = 0.0, hwnd: Optional[int] = None,

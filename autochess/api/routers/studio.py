@@ -31,13 +31,28 @@ def _resp(payload: Any, status_code: int = 200) -> JSONResponse: return JSONResp
     status_code=status_code, content=jsonable_encoder(payload))
 def _bad(error: str, status_code: int = 400) -> JSONResponse:
     return _resp({"success": False, "error": error}, status_code)
+class _PayloadTooLargeError(Exception):
+    pass
 def _content_length(request: Request) -> Optional[int]:
     raw = request.headers.get("content-length")
     if raw is None: return None
     try: return int(raw)
     except (TypeError, ValueError): return 0
+async def _read_body_limited(request: Request, max_bytes: int = MAX_PAYLOAD_SIZE) -> bytes:
+    declared = _content_length(request)
+    if declared is not None and declared > max_bytes:
+        raise _PayloadTooLargeError("Payload too large: exceeds 10MB limit")
+    chunks, total = [], 0
+    async for chunk in request.stream():
+        if not chunk: continue
+        total += len(chunk)
+        if total > max_bytes:
+            raise _PayloadTooLargeError("Payload too large: exceeds 10MB limit")
+        chunks.append(chunk)
+    return b"".join(chunks)
 async def _read_json(request: Request) -> Any:
-    try: raw = await request.body()
+    try: raw = await _read_body_limited(request, MAX_PAYLOAD_SIZE)
+    except _PayloadTooLargeError: raise
     except Exception: return None
     try: return json.loads(raw.decode("utf-8")) if raw else None
     except Exception: return None
@@ -96,9 +111,17 @@ def _sync_in_memory_caches() -> None:
     except Exception as exc: logger.warning("SeasonAssetManager 内存同步异常: %s", exc)
 def is_safe_origin(origin_or_referer: str) -> bool:
     if not origin_or_referer: return True
+    try:
+        from core.infra.local_auth import is_allowed_origin
+        parsed = urllib.parse.urlparse(origin_or_referer)
+        origin_only = f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else origin_or_referer
+        if is_allowed_origin(origin_only):
+            return True
+    except Exception:
+        pass
     try: host = urllib.parse.urlparse(origin_or_referer).hostname or ""
     except Exception: return False
-    if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0"): return True
+    if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0", "tauri.localhost"): return True
     return host.startswith("192.168.") or host.startswith("10.") or any(
         host.startswith(f"172.{i}.") for i in range(16, 32))
 def check_csrf(req):
@@ -115,17 +138,30 @@ def _route(path: str, name: str, fn, method: str = "GET", *, csrf: bool = False,
     async def _ep(request: Request):
         if csrf and (err := check_csrf(request)): return err
         try: return await (fn(request) if takes_request else fn())
+        except _PayloadTooLargeError as pte:
+            return _bad(str(pte), 413)
         except ValueError as ve:
             return _bad(str(ve)) if bad400 else _resp({"success": False, "error": str(ve)}, 500)
         except Exception as e: return _resp({"success": False, "error": str(e)}, 500)
     _ep.__name__ = name
     router.add_api_route(path, _ep, methods=[method], name=name)
+_perception_lock = threading.RLock()
 class SharedPerceptionBridge:
-    def __init__(self) -> None: self._engine_service: Any = None
+    def __init__(self) -> None:
+        self._engine_service: Any = None
     def bind_engine_service(self, engine_service: Any) -> None: self._engine_service = engine_service
     def _shared_capture(self) -> Any:
         from core.infra.capture import get_shared_capture
         return get_shared_capture()
+    def _is_engine_using_capture(self) -> bool:
+        es = self._engine_service
+        if es is None: return False
+        return (getattr(es, "_engine_state", "idle") in ("running", "starting", "paused", "stopping")
+                or getattr(es, "_runner", None) is not None
+                or getattr(es, "_stopping_runner", None) is not None)
+    def _rec_lock(self) -> Any:
+        lock = getattr(self._engine_service, "_recognizer_lock", None) if self._engine_service is not None else None
+        return lock if lock is not None else _perception_lock
     def start(self) -> bool:
         try:
             cap = self._shared_capture()
@@ -134,6 +170,9 @@ class SharedPerceptionBridge:
         except Exception as exc: logger.warning("共享捕获启动失败: %s", exc)
         return False
     def stop(self) -> None:
+        if self._is_engine_using_capture():
+            logger.info("对局引擎正在使用共享捕获器，Studio 跳过停止全局捕获")
+            return
         try: self._shared_capture().stop()
         except Exception as exc: logger.warning("共享捕获停止失败: %s", exc)
     def _recognizer(self) -> Any:
@@ -144,7 +183,8 @@ class SharedPerceptionBridge:
         frame = cap.capture_single_frame() if hasattr(cap, "capture_single_frame") else None
         if frame is None: frame = cap.get_latest_frame(timeout=1.0)
         if frame is None: return [None] * 5
-        report = self._recognizer().process_and_identify(frame)
+        with self._rec_lock():
+            report = self._recognizer().process_and_identify(frame)
         dets = sorted([d for d in (list(report.get("detections") or []) if isinstance(report, dict) else [])
                        if isinstance(d, dict) and str(d.get("class_name") or "") == "slot_shop"],
                       key=lambda d: float((d.get("box") or [0, 0, 0, 0])[0]))
@@ -153,20 +193,35 @@ class SharedPerceptionBridge:
             if (name := str(det.get("ocr_text") or "").strip()): slots[idx] = name
         return slots
     def learn_shop_slot(self, name: str, slot_idx: int) -> bool:
-        try: recognizer = self._recognizer()
-        except Exception as exc:
-            logger.warning("学习槽位失败（识别器不可用）: %s", exc)
+        with self._rec_lock():
+            try: recognizer = self._recognizer()
+            except Exception as exc:
+                logger.warning("学习槽位失败（识别器不可用）: %s", exc)
+                return False
+            learn = getattr(recognizer, "learn_shop_slot", None)
+            if not callable(learn):
+                logger.warning("学习槽位失败：识别器未提供 learn_shop_slot 导师接口")
+                return False
+            try: return bool(learn(name, slot_idx))
+            except Exception as exc: logger.warning("学习槽位异常: %s", exc)
             return False
-        learn = getattr(recognizer, "learn_shop_slot", None)
-        if not callable(learn):
-            logger.warning("学习槽位失败：识别器未提供 learn_shop_slot 导师接口")
-            return False
-        try: return bool(learn(name, slot_idx))
-        except Exception as exc: logger.warning("学习槽位异常: %s", exc)
-        return False
 perception_inst = SharedPerceptionBridge()
 def bind_runtime(engine_service: Any) -> None:
     perception_inst.bind_engine_service(engine_service)
+def shutdown_studio() -> None:
+    """应用退出时安全停止 Studio 后台同步线程并清理本地只读策略缓存。"""
+    global is_capture_active, sync_thread, _lineup_policy_engine
+    with sync_lock:
+        is_capture_active = False
+        if sync_stop: sync_stop.set()
+        th = sync_thread
+        sync_thread = None
+    if th and th.is_alive():
+        th.join(timeout=2.0)
+    try: perception_inst.stop()
+    except Exception: pass
+    with _lineup_model_lock:
+        _lineup_policy_engine = None
 def bg_perception_sync(stop_ev: threading.Event) -> None:
     global shop_characters
     logger.info("Background perception capture thread started.")
@@ -614,9 +669,11 @@ _route("/api/perception/learn", "learn_slot", learn_slot, "POST")
 async def toggle_capture(request: Request):
     """开启/关闭共享底座捕获与后台识别同步线程"""
     global is_capture_active, sync_thread, sync_stop
-    data = {}
-    if _content_length(request) not in (None, 0):  # 允许无请求体；一旦携带则必须是合法 JSON 对象
-        data = await _read_json(request)
+    raw = await _read_body_limited(request, MAX_PAYLOAD_SIZE)
+    data: Any = {}
+    if raw and raw.strip():  # 允许无请求体；一旦携带（含 chunked）则必须是合法 JSON 对象
+        try: data = json.loads(raw.decode("utf-8"))
+        except Exception: return _bad("Invalid JSON")
         if not isinstance(data, dict): return _bad("Invalid JSON schema: Root must be an object")
     enable = data.get("enable", not is_capture_active)
     if not isinstance(enable, bool): return _bad("Invalid schema: 'enable' must be a boolean")
@@ -667,6 +724,9 @@ _lineup_model_lock = threading.Lock()
 _lineup_policy_engine = None
 def _get_lineup_policy_engine():
     global _lineup_policy_engine
+    es = getattr(perception_inst, "_engine_service", None)
+    if es is not None and hasattr(es, "get_readonly_policy_engine"):
+        return es.get_readonly_policy_engine()
     if _lineup_policy_engine is None:
         with _lineup_model_lock:
             if _lineup_policy_engine is None:

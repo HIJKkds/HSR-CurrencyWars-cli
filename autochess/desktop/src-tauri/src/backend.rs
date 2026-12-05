@@ -114,10 +114,14 @@ pub fn read_unified_api_token_for_port(port: u16) -> Option<String> {
 struct SupervisorInner {
     port: u16, child: Mutex<Option<Child>>, shutting_down: AtomicBool,
     watchdog_generation: AtomicU64, healing_paused: AtomicBool,
-    log_path: Mutex<Option<String>>, api_token: Mutex<String>, sink: Option<BackendStateSink>,
+    log_path: Mutex<Option<String>>, api_token: Mutex<String>,
+    last_state: Mutex<BackendStatePayload>, sink: Option<BackendStateSink>,
 }
 impl SupervisorInner {
-    fn emit(&self, payload: BackendStatePayload) { if let Some(sink) = &self.sink { (**sink)(payload); } }
+    fn emit(&self, payload: BackendStatePayload) {
+        if let Ok(mut guard) = self.last_state.lock() { *guard = payload.clone(); }
+        if let Some(sink) = &self.sink { (**sink)(payload); }
+    }
     fn online(&self) -> bool { !self.shutting_down.load(Ordering::SeqCst) }
     fn set_log_path(&self, path: Option<String>) { if let Ok(mut guard) = self.log_path.lock() { *guard = path; } }
     fn log_path(&self) -> Option<String> { self.log_path.lock().ok().and_then(|g| g.clone()) }
@@ -132,11 +136,15 @@ impl BackendSupervisor {
         Self { inner: Arc::new(SupervisorInner {
             port, child: Mutex::new(None), shutting_down: AtomicBool::new(false), watchdog_generation: AtomicU64::new(0),
             healing_paused: AtomicBool::new(false), log_path: Mutex::new(None),
-            api_token: Mutex::new(generate_session_token()), sink,
+            api_token: Mutex::new(generate_session_token()),
+            last_state: Mutex::new(BackendStatePayload::starting()), sink,
         }) }
     }
     pub fn port(&self) -> u16 { self.inner.port }
     pub fn api_token(&self) -> String { self.inner.api_token() }
+    pub fn current_state(&self) -> BackendStatePayload {
+        self.inner.last_state.lock().map(|g| g.clone()).unwrap_or_else(|_| BackendStatePayload::starting())
+    }
     /// 立即返回，把拉起/健康等待丢到后台线程，绝不阻塞首帧
     pub fn spawn_bootstrap(&self) { let inner = self.inner.clone(); thread::spawn(move || bootstrap_sequence(inner)); }
     /// 通知后端停止并清理托管子进程树
@@ -280,15 +288,28 @@ fn bootstrap_sequence(inner: Arc<SupervisorInner>) {
         }
         if is_api_healthy(inner.port) {
             if let Some(existing_tok) = read_unified_api_token_for_port(inner.port) { inner.set_api_token(existing_tok); }
-            // 复用已有实例前同样做鉴权自检：端口活着 ≠ 我们拿得到它的数据
-            if probe_api_auth(inner.port, &inner.api_token()) == AuthProbe::Unauthorized {
-                inner.emit(BackendStatePayload::failed(
-                    "检测到已在运行的本机后端，但会话令牌失配（X-CW-Token 被拒绝）：请彻底退出旧后端进程，或删除 logs/cw_api_server.json 后重启桌面端。",
-                    inner.log_path()));
-                spawn_watchdog(inner);
-                return;
+            // 复用已有实例前同样做鉴权自检：端口活着 ≠ 我们拿得到它的数据，仅 Authorized 放行
+            match probe_api_auth(inner.port, &inner.api_token()) {
+                AuthProbe::Authorized => {
+                    inner.emit(BackendStatePayload::ready());
+                    spawn_watchdog(inner);
+                    return;
+                }
+                AuthProbe::Unauthorized => {
+                    inner.emit(BackendStatePayload::failed(
+                        "检测到已在运行的本机后端，但会话令牌失配（X-CW-Token 被拒绝）：请彻底退出旧后端进程，或删除 logs/cw_api_server.json 后重启桌面端。",
+                        inner.log_path()));
+                    spawn_watchdog(inner);
+                    return;
+                }
+                AuthProbe::NotReady => {
+                    inner.emit(BackendStatePayload::failed(
+                        "检测到已在运行的本机后端，但服务尚未就绪（/api/v1/engine/status 未响应 200），看门狗将继续自愈",
+                        inner.log_path()));
+                    spawn_watchdog(inner);
+                    return;
+                }
             }
-            inner.emit(BackendStatePayload::ready()); spawn_watchdog(inner); return;
         }
     }
     match launch_and_wait(&inner, Duration::from_millis(INITIAL_READY_TIMEOUT_MS)) {
@@ -308,7 +329,10 @@ fn spawn_watchdog(inner: Arc<SupervisorInner>) {
             thread::sleep(Duration::from_secs(WATCHDOG_TICK_SECS));
             if is_stale(&inner, generation) || inner.healing_paused.load(Ordering::SeqCst) { return; }
             let _ = reap_child(&inner);
-            if is_api_healthy(inner.port) { consecutive_failures = 0; continue; }
+            if is_api_healthy(inner.port) && probe_api_auth(inner.port, &inner.api_token()) == AuthProbe::Authorized {
+                consecutive_failures = 0;
+                continue;
+            }
             consecutive_failures += 1;
             if should_pause_self_heal(consecutive_failures) {
                 inner.healing_paused.store(true, Ordering::SeqCst);
@@ -327,7 +351,14 @@ fn spawn_watchdog(inner: Arc<SupervisorInner>) {
             // 清理仍存活但不健康的旧 child 以释放端口
             if let Some(mut old) = take_child(&inner) { kill_process_tree(old.id()); let _ = old.kill(); let _ = old.wait(); }
             inner.emit(BackendStatePayload::starting());
-            let _ = launch_and_wait(&inner, Duration::from_secs(5));
+            match launch_and_wait(&inner, Duration::from_secs(5)) {
+                LaunchOutcome::Ready => inner.emit(BackendStatePayload::ready()),
+                LaunchOutcome::NotReady => inner.emit(BackendStatePayload::failed(
+                    "后端自愈拉起但健康检查超时（5s 内未就绪），看门狗将继续重试",
+                    inner.log_path(),
+                )),
+                LaunchOutcome::Failed => {}
+            }
         }
     });
 }

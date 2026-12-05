@@ -29,15 +29,23 @@ pub fn poll_interval(game_found: bool) -> Duration { Duration::from_millis(if ga
 #[link(name = "user32")]
 extern "system" { fn SetWindowDisplayAffinity(hwnd: *mut std::ffi::c_void, affinity: u32) -> i32; }
 /// 尽力让 HUD 对截屏不可见；失败只记日志，绝不移动窗口
-pub fn apply_exclude_from_capture<R: tauri::Runtime>(hud_window: &tauri::WebviewWindow<R>) {
+pub fn apply_exclude_from_capture<R: tauri::Runtime>(hud_window: &tauri::WebviewWindow<R>) -> bool {
     let raw = match hud_window.hwnd() {
         Ok(hwnd) => hwnd.0 as *mut std::ffi::c_void,
-        Err(err) => return eprintln!("[CurrencyWarDesktop] 读取 HUD 窗口句柄失败，跳过 WDA_EXCLUDEFROMCAPTURE: {err}"),
+        Err(err) => {
+            eprintln!("[CurrencyWarDesktop] 读取 HUD 窗口句柄失败，跳过 WDA_EXCLUDEFROMCAPTURE: {err}");
+            return false;
+        }
     };
-    if raw.is_null() { return eprintln!("[CurrencyWarDesktop] HUD 窗口句柄为空，跳过 WDA_EXCLUDEFROMCAPTURE"); }
+    if raw.is_null() {
+        eprintln!("[CurrencyWarDesktop] HUD 窗口句柄为空，跳过 WDA_EXCLUDEFROMCAPTURE");
+        return false;
+    }
     if unsafe { SetWindowDisplayAffinity(raw, WDA_EXCLUDEFROMCAPTURE) } == 0 {
         eprintln!("[CurrencyWarDesktop] WDA_EXCLUDEFROMCAPTURE 失败（HUD 保持原位）: {}", std::io::Error::last_os_error());
+        return false;
     }
+    true
 }
 /// 窗口消失后连续命中多少次才确认游戏已关闭（约 2s）
 const GAME_CLOSED_TICKS: u32 = 2;
@@ -91,7 +99,7 @@ pub fn spawn_game_window_tracker(app_handle: AppHandle, hud_enabled: Arc<AtomicB
                                 let _ = hud.set_ignore_cursor_events(true);
                                 let _ = hud.show();
                                 last_visible = true;
-                                if !exclusion_applied { apply_exclude_from_capture(&hud); exclusion_applied = true; }
+                                if !exclusion_applied { exclusion_applied = apply_exclude_from_capture(&hud); }
                                 let _ = app_handle.emit("hud://visibility", true);
                             }
                         } else if last_visible {

@@ -152,8 +152,11 @@ def read_clean_strategic_logs(*, log_path: Optional[Path] = None, since_offset: 
     except OSError:
         return base
     since = int(since_offset or 0)
+    window_bytes = max(1, int(max_bytes or 256 * 1024))
+    tail_start = max(0, file_size - window_bytes)
     rotated = since > file_size  # 日志被轮转/截断：记录偏移已超过当前文件大小
-    start_pos = since if (0 < since <= file_size) else max(0, file_size - int(max_bytes))
+    start_pos = max(since, tail_start) if (0 < since <= file_size) else tail_start
+    window_clamped = (0 < since <= file_size) and (start_pos > since)
     dropped_first = starts_mid_line = False
     with path.open("rb") as f:
         if start_pos > 0:
@@ -168,7 +171,7 @@ def read_clean_strategic_logs(*, log_path: Optional[Path] = None, since_offset: 
         dropped_first = True
     cleaned = clean_strategic_log_lines(raw_lines, limit=limit)
     cleaned.update({"ok": True, "log_path": str(path), "next_offset": end_pos, "next_byte_offset": end_pos,
-                    "truncated": bool(rotated or start_pos < since), "rotated": bool(rotated),
+                    "truncated": bool(rotated or start_pos < since or window_clamped), "rotated": bool(rotated),
                     "dropped_first_line": bool(dropped_first), "window_start_offset": int(start_pos), "file_size": int(file_size)})
     return cleaned
 

@@ -189,7 +189,7 @@ class BossPreviewStateNode(BaseStateNode):
         super().__init__(* args, ** kwargs); self.policy_engine = policy_engine
         self.board_ledger = board_ledger; self.equipment_mgr = equipment_mgr
         self.refresh_tracker = refresh_tracker; self.supply_node = supply_node
-        self.state_machine = state_machine; self._entry_reset_done: bool = False
+        self.state_machine = state_machine; self._entry_reset_done: bool = False; self._last_reset_match_id: Optional[str] = None
     def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
         dets = getattr(ctx, "detections", []) or []; extra = getattr(ctx, "extra_info", None) or {}
         cap_w, cap_h = get_ctx_resolution(ctx); eff_w = float(cap_w or 1920)
@@ -202,11 +202,14 @@ class BossPreviewStateNode(BaseStateNode):
             if btxt and any(kw and kw in btxt for kw in start_kws): matched_start_btn = btn; break
             if btxt and matched_advance_btn is None and any(kw and kw in btxt for kw in _DEFAULT_ADVANCE_KEYWORDS): matched_advance_btn = btn
         from core.state_machine.match_state import GLOBAL_MATCH_STATE
+        cur_match_id = getattr(GLOBAL_MATCH_STATE, "match_id", None)
+        if getattr(GLOBAL_MATCH_STATE, "is_match_ended", False) or (self._last_reset_match_id is not None and cur_match_id != self._last_reset_match_id):
+            self._entry_reset_done = False
         should_reset = bool(getattr(GLOBAL_MATCH_STATE, "is_match_ended", False) or matched_start_btn is not None or extra.get("is_lobby_screen") or extra.get("is_match_start_screen"))
         if should_reset:
             if not self._entry_reset_done:
-                reset_match_pipeline("boss_preview_start" if matched_start_btn is not None else "boss_preview_new_match", board_ledger = self.board_ledger, policy_engine = self.policy_engine, equipment_mgr = self.equipment_mgr, supply_node = self.supply_node, refresh_tracker = self.refresh_tracker, state_machine = self.state_machine,); self._entry_reset_done = True
-        else: self._entry_reset_done = False
+                reset_match_pipeline("boss_preview_start" if matched_start_btn is not None else "boss_preview_new_match", board_ledger = self.board_ledger, policy_engine = self.policy_engine, equipment_mgr = self.equipment_mgr, supply_node = self.supply_node, refresh_tracker = self.refresh_tracker, state_machine = self.state_machine,); self._entry_reset_done = True; self._last_reset_match_id = getattr(GLOBAL_MATCH_STATE, "match_id", None)
+        else: self._entry_reset_done = False; self._last_reset_match_id = None
         raw_boss_cards = [d for d in dets if is_boss_preview_card(d, eff_w, eff_h)]; boss_cards = _dedup_boss_cards(raw_boss_cards)[: 3]
         if boss_cards:
             try: _extract_slot_ocr_if_needed(boss_cards, ctx, force_full_det = True)

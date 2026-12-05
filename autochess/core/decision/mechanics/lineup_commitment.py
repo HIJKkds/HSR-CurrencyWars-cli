@@ -398,6 +398,8 @@ class LineupCommitmentManager:
             )
             state = self.state
             state.switch_count = 0
+            if self._high_signal_seen:
+                state.opening_signal_consumed = True
             return state
 
         locked = self._find(ranked, state.locked_guide_id)
@@ -561,6 +563,11 @@ class LineupCommitmentManager:
             state.pivot_streak = PIVOT_CONSECUTIVE_ROUNDS
             return "opening_high_signal"
         lead = float(challenger.score) - float(state.lock_score)
+        if lead < PIVOT_SCORE_MARGIN:
+            state.pivot_candidate_id = ""
+            state.pivot_streak = 0
+            state.pivot_last_key = ""
+            return ""
         # 同回合/同阶段去重：同一观测键下的重复评估不得重复累计领先次数，
         # 避免商店/装备/站位等多个只读查询在同一帧把 pivot_streak 刷满而误换阵。
         same_observation = bool(

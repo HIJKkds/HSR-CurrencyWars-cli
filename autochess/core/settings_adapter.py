@@ -329,7 +329,12 @@ class SettingsAdapter:
         self._unregister("_policy_engines", engine)
 
     def register_runner(self, runner: Any) -> None:
-        self._register("_runners", runner)
+        with self._lock:
+            if runner is not None and runner not in self._runners:
+                self._runners.append(runner)
+            pe = getattr(runner, "policy_engine", None) if runner is not None else None
+            if pe is not None and pe not in self._policy_engines:
+                self._policy_engines.append(pe)
 
     def unregister_runner(self, runner: Any) -> None:
         self._unregister("_runners", runner)
@@ -393,6 +398,78 @@ class SettingsAdapter:
                 return False, str(exc)
 
     # ---------------- 写入 + 广播 ----------------
+    def _sync_internal_and_snapshot_locked(
+        self, category: str, param: str, value: Any
+    ) -> Tuple[List[Any], List[Callable[[str, str, Any], None]], bool]:
+        """Sync internal state and snapshot external targets while holding self._lock."""
+        for runner in list(self._runners):
+            try:
+                pe = getattr(runner, "policy_engine", None)
+                if pe is not None and pe not in self._policy_engines:
+                    self._policy_engines.append(pe)
+            except Exception:
+                continue
+
+        if category == "season":
+            try:
+                equipment = getattr(self.settings, "equipment", None)
+                if equipment and hasattr(equipment, "ignored_tool_items"):
+                    current_ignored = set(equipment.ignored_tool_items)
+                    tokens = {"czbs", "jmczbs", "拆装扳手", "精密拆装扳手"} if param == "czbs" else (
+                        {"yjl", "冶金炉", "重铸器", "重组器"} if param == "yjl" else set())
+                    if tokens:
+                        if value:
+                            current_ignored.difference_update(tokens)
+                        else:
+                            current_ignored.update(tokens)
+                        setattr(self.settings, "equipment", replace(equipment, ignored_tool_items=frozenset(current_ignored)))
+            except Exception as exc:
+                logger.debug("Failed to sync ignored_tool_items [%s.%s]: %s", category, param, exc)
+
+        return list(self._policy_engines), list(self._listeners), (category == "capture" and param == "capture_backend")
+
+    def _dispatch_external_update(
+        self,
+        category: str,
+        param: str,
+        value: Any,
+        policy_engines: List[Any],
+        listeners: List[Callable[[str, str, Any], None]],
+        restart_capture: bool,
+    ) -> None:
+        """Dispatch updates to policy engines, capture backend, and listeners without holding self._lock."""
+        if category == "bench":
+            for pe in policy_engines:
+                try:
+                    if param == "max_support_units" and hasattr(pe, "max_support_units"):
+                        pe.max_support_units = int(value)
+                    elif param == "low_score_sell_threshold" and hasattr(pe, "LOW_SCORE_SELL_THRESHOLD"):
+                        pe.LOW_SCORE_SELL_THRESHOLD = float(value)
+                    elif param == "high_cost_support_roles":
+                        roles = tuple(str(x).strip() for x in (value or ()) if str(x).strip())
+                        if hasattr(pe, "set_high_cost_support_roles"):
+                            pe.set_high_cost_support_roles(roles)
+                        elif hasattr(pe, "high_cost_support_roles"):
+                            pe.high_cost_support_roles = set(roles)
+                except Exception as exc:
+                    logger.debug("Failed to propagate setting to policy engine [%s.%s]: %s", category, param, exc)
+
+        if restart_capture:
+            try:
+                import core.infra.capture as cap_mod
+
+                shared_cap = getattr(cap_mod, "_SHARED_CAPTURE_INSTANCE", None)
+                if shared_cap is not None:
+                    shared_cap.set_capture_backend(None, restart_if_running=True)
+            except Exception as exc:
+                logger.debug("Failed to restart capture backend: %s", exc)
+
+        for listener in listeners:
+            try:
+                listener(category, param, value)
+            except Exception as exc:
+                logger.warning("Settings listener execution failed [%s.%s]: %s", category, param, exc)
+
     def update_setting(self, category: str, param: str, value: Any) -> bool:
         """原子替换某分类下的单个参数并广播（失败仅记录日志并返回 False）。"""
         with self._lock:
@@ -411,70 +488,23 @@ class SettingsAdapter:
             except Exception as e:
                 logger.error("更新参数失败 [%s.%s=%s]: %s", cat_key, param, value, e)
                 return False
-            self._notify_update(cat_key, param, converted_value)
-            return True
+            policy_engines, listeners, restart_capture = self._sync_internal_and_snapshot_locked(
+                cat_key, param, converted_value
+            )
+        self._dispatch_external_update(cat_key, param, converted_value, policy_engines, listeners, restart_capture)
+        return True
 
     def _notify_update(self, category: str, param: str, value: Any) -> None:
-        """同步运行时子系统 + 广播监听器（调用方需已持有 self._lock）。"""
-        self._propagate_update(category, param, value)
-        for listener in list(self._listeners):
-            try:
-                listener(category, param, value)
-            except Exception as exc:
-                logger.warning("配置变更监听器执行失败 [%s.%s]: %s", category, param, exc)
+        """Sync runtime subsystems and broadcast to listeners without holding self._lock."""
+        with self._lock:
+            policy_engines, listeners, restart_capture = self._sync_internal_and_snapshot_locked(category, param, value)
+        self._dispatch_external_update(category, param, value, policy_engines, listeners, restart_capture)
 
     def _propagate_update(self, category: str, param: str, value: Any) -> None:
-        """把配置变更同步到已注册的策略引擎 / 运行时子系统。"""
-        for pe in list(self._policy_engines):
-            try:
-                if category != "bench":
-                    continue
-                if param == "max_support_units" and hasattr(pe, "max_support_units"):
-                    pe.max_support_units = int(value)
-                elif param == "low_score_sell_threshold" and hasattr(pe, "LOW_SCORE_SELL_THRESHOLD"):
-                    pe.LOW_SCORE_SELL_THRESHOLD = float(value)
-                elif param == "high_cost_support_roles":
-                    roles = tuple(str(x).strip() for x in (value or ()) if str(x).strip())
-                    if hasattr(pe, "set_high_cost_support_roles"):
-                        pe.set_high_cost_support_roles(roles)
-                    elif hasattr(pe, "high_cost_support_roles"):
-                        pe.high_cost_support_roles = set(roles)
-            except Exception as exc:
-                logger.debug("配置下发策略引擎失败 [%s.%s]: %s", category, param, exc)
-
-        if category == "season":
-            try:
-                equipment = getattr(self.settings, "equipment", None)
-                if equipment and hasattr(equipment, "ignored_tool_items"):
-                    current_ignored = set(equipment.ignored_tool_items)
-                    tokens = {"czbs", "jmczbs", "拆装扳手", "精密拆装扳手"} if param == "czbs" else (
-                        {"yjl", "冶金炉", "重铸器", "重组器"} if param == "yjl" else set())
-                    if tokens:
-                        if value:
-                            current_ignored.difference_update(tokens)
-                        else:
-                            current_ignored.update(tokens)
-                        setattr(self.settings, "equipment", replace(equipment, ignored_tool_items=frozenset(current_ignored)))
-            except Exception as exc:
-                logger.debug("配置下发装备忽略表失败 [%s.%s]: %s", category, param, exc)
-
-        if category == "capture" and param == "capture_backend":
-            try:
-                import core.infra.capture as cap_mod
-
-                shared_cap = getattr(cap_mod, "_SHARED_CAPTURE_INSTANCE", None)
-                if shared_cap is not None:
-                    shared_cap.set_capture_backend(None, restart_if_running=True)
-            except Exception as exc:
-                logger.debug("配置下发采集后端失败: %s", exc)
-
-        for runner in list(self._runners):
-            try:
-                pe = getattr(runner, "policy_engine", None)
-                if pe is not None and pe not in self._policy_engines:
-                    self.register_policy_engine(pe)
-            except Exception:
-                continue
+        """Propagate setting change to registered policy engines and runtime subsystems."""
+        with self._lock:
+            policy_engines, _, restart_capture = self._sync_internal_and_snapshot_locked(category, param, value)
+        self._dispatch_external_update(category, param, value, policy_engines, [], restart_capture)
 
     # ---------------- 导出 / 重置 ----------------
     def get_all_settings(self) -> Dict[str, Dict[str, Any]]:
@@ -495,6 +525,7 @@ class SettingsAdapter:
 
     def reset_defaults(self, category: Optional[str] = None) -> None:
         """重置为默认值，并对每一项补齐 _propagate_update 与监听器广播。"""
+        pending: List[Tuple[str, str, Any, List[Any], List[Callable[[str, str, Any], None]], bool]] = []
         with self._lock:
             targets = [self._resolve_category(category)] if category else list(self.DEFAULT_FACTORIES.keys())
             for cat_key in targets:
@@ -504,10 +535,14 @@ class SettingsAdapter:
                 fresh = factory()
                 setattr(self.settings, cat_key, fresh)
                 for f in fields(fresh):
-                    try:
-                        self._notify_update(cat_key, f.name, getattr(fresh, f.name))
-                    except Exception as exc:
-                        logger.debug("重置默认值后广播失败 [%s.%s]: %s", cat_key, f.name, exc)
+                    val = getattr(fresh, f.name)
+                    pe_list, listeners, restart_cap = self._sync_internal_and_snapshot_locked(cat_key, f.name, val)
+                    pending.append((cat_key, f.name, val, pe_list, listeners, restart_cap))
+        for cat_key, param, val, pe_list, listeners, restart_cap in pending:
+            try:
+                self._dispatch_external_update(cat_key, param, val, pe_list, listeners, restart_cap)
+            except Exception as exc:
+                logger.debug("Failed to broadcast after reset_defaults [%s.%s]: %s", cat_key, param, exc)
 
 
 __all__ = ["SettingsAdapter", "_cast_value_to_type", "_validate_numeric_value"]

@@ -15,7 +15,7 @@ from core.state_machine.match_state import GLOBAL_MATCH_STATE
 from core.state_machine.session_store import MatchSessionStore
 from core.telemetry.combat_analytics import CombatTelemetryCollector
 logger = logging.getLogger("CurrencyWarRunner")
-_INTERACTIVE_UI_CLASSES = frozenset({"btn_battle", "slot_shop", "slot_bench", "btn_refresh", "slot_front", "slot_item", "drop_mineral", "slot_special_shop", "btn_auto_battle",})
+_INTERACTIVE_UI_CLASSES = frozenset({"btn_battle", "slot_shop", "slot_bench", "btn_refresh", "slot_front", "slot_item", "drop_mineral", "slot_special_shop", "btn_auto_battle", "slot_partner", "btn_confirm", "btn_buy_exp",})
 _NON_AUTO_INTERACTIVE_CLASSES = _INTERACTIVE_UI_CLASSES - {"btn_auto_battle"}
 _IDLE_ACTION_TYPES = frozenset({"idle", "none", "combat_running", "combat_idle", "combat_in_progress", "auto_battle_toggled_v", "strategy_confirm_cooldown", "env_confirm_cooldown",})
 _MISSING = object()
@@ -55,6 +55,7 @@ class CurrencyWarGameRunner:
         self._thread, self._kill_switch_thread = None, None
         self._lifecycle_lock = threading.RLock()
         self._stop_event = threading.Event()
+        self._pending_cleanup_on_exit = False
         self._last_state_name = ""
         self._last_combat_activity_ts: float = 0.0
         self._steady_combat_streak: int = 0
@@ -114,11 +115,15 @@ class CurrencyWarGameRunner:
                 self._reset_runtime_for_new_match()
                 self._last_match_id = str(getattr(GLOBAL_MATCH_STATE, "match_id", "") or "")
             self._stop_event.clear()
+            self._pending_cleanup_on_exit = False
             self._running, self._paused = True, False
             self._pause_event.set()
             if getattr(getattr(self, "session_store", None), "_closed", False):
                 from core.state_machine._session.store import MatchSessionStore
-                self.session_store = MatchSessionStore(session_dir = getattr(self.session_store, "session_dir", None))
+                old_store = self.session_store
+                new_store = MatchSessionStore(session_dir = getattr(old_store, "session_dir", None))
+                self.session_store = new_store
+                self._sync_session_store_refs(new_store, old_store = old_store)
             try:
                 self._thread = threading.Thread(target = self._run_loop, daemon = True, name = "CurrencyWarRunnerThread")
                 try:
@@ -201,28 +206,56 @@ class CurrencyWarGameRunner:
             self._pause_event.set()
             # 锁内只记录待停线程，绝不提前摘引用：join 未确认退出前 start() 必须被 _thread.is_alive() 拒绝
             thread_to_join = getattr(self, "_thread", None)
+        thread_still_alive = False
         if thread_to_join is not None and thread_to_join is not threading.current_thread():
             if thread_to_join.is_alive(): thread_to_join.join(timeout = 2.0)
             with self._lifecycle_lock:
                 # 仅在确认退出后摘链；线程仍存活时保留引用，阻断 start() 重入
                 if not thread_to_join.is_alive(): self._thread = None
-            if thread_to_join.is_alive():
+                else: thread_still_alive = True
+            if thread_still_alive:
                 self.log("工作线程 2s 内未退出，将在当前迭代结束后自行退出（不会重复启动）。")
-        try: self.capture_device.stop()
-        except Exception: pass
+        self._reap_kill_switch_sentinel()
+        if thread_still_alive:
+            self._pending_cleanup_on_exit = True
+            self.log("Runner stop deferred resource cleanup until worker thread exits.")
+            return
+        self._cleanup_resources()
+        self.log("⏹【货币战争全自动对局】主控已安全停止。")
+    def _sync_session_store_refs(self, new_store: Any, old_store: Optional[Any] = None) -> None:
+        sm = getattr(self, "state_machine", None)
+        if sm is not None:
+            if hasattr(sm, "session_store"):
+                sm.session_store = new_store
+            for node in (getattr(sm, "nodes", None) or {}).values():
+                if hasattr(node, "session_store"):
+                    node.session_store = new_store
+        bl = getattr(self, "_board_ledger", None) or (getattr(sm, "board_ledger", None) if sm is not None else None)
+        if bl is not None and old_store is not None:
+            for listener in list(getattr(bl, "_listeners", ()) or ()):
+                for cell in (getattr(listener, "__closure__", None) or ()):
+                    try:
+                        if cell.cell_contents is old_store:
+                            cell.cell_contents = new_store
+                    except ValueError:
+                        pass
+    def _cleanup_resources(self) -> None:
+        try:
+            if self.capture_device is not None:
+                self.capture_device.stop()
+        except Exception:
+            pass
         if self._owns_recognizer and self._recognizer is not None:
             try:
                 if hasattr(self._recognizer, "release"): self._recognizer.release()
             except Exception: pass
             self._recognizer, self._owns_recognizer = None, False
-        self._reap_kill_switch_sentinel()
         store = getattr(self, "session_store", None)
         if store is not None and hasattr(store, "close"):
             try:
                 store.close()
             except Exception:
                 pass
-        self.log("⏹【货币战争全自动对局】主控已安全停止。")
     def pause(self) -> None:
         with self._lifecycle_lock:
             self._paused = True
@@ -559,6 +592,7 @@ class CurrencyWarGameRunner:
                         self._latch_executor_fuse(str(exc))
                         self.log(f"🛑【暂停态硬中断】暂停期间收到物理急停，已熔断并停机: {exc}")
                         self._running = False
+                        self._stop_event.set()
                         break
                     continue
                 tick_count += 1
@@ -681,6 +715,7 @@ class CurrencyWarGameRunner:
                     self._latch_executor_fuse(str(e))
                     self.log(f"🛑【硬中断停机】自动化流程已强制终止: {e}")
                     self._running = False
+                    self._stop_event.set()
                     break
                 except Exception as e:
                     logger.error("[全自动对局异常栈]: %s", e)
@@ -692,5 +727,11 @@ class CurrencyWarGameRunner:
             except Exception: pass
             RunnerTelemetryHook.complete_match_on_exit(self)
             self._reap_kill_switch_sentinel()
+            if getattr(self, "_pending_cleanup_on_exit", False):
+                self._pending_cleanup_on_exit = False
+                self._cleanup_resources()
+            with self._lifecycle_lock:
+                if self._thread is threading.current_thread():
+                    self._thread = None
         self.log("🏁【货币战争全自动对局】主控调度循环已安全退出并处于空闲状态。")
 __all__ = ["CurrencyWarGameRunner"]

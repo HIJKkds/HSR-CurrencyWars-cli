@@ -28,7 +28,7 @@ class PerceptionContext:
                     for st in ocr_val.get("tokens") or []:
                         st_text = st.get("text", "").strip()
                         if not st_text: continue
-                        st_box = st.get("box", [0, 0, 0, 0]); ocr_tokens.append({"text": st_text, "box": [d_box[0] + st_box[0], d_box[1] + st_box[1], d_box[0] + st_box[2], d_box[1] + st_box[3]], "center": st.get("center", (0, 0)),})
+                        st_box = st.get("box", [0, 0, 0, 0]); full_box = [d_box[0] + st_box[0], d_box[1] + st_box[1], d_box[0] + st_box[2], d_box[1] + st_box[3]]; ocr_tokens.append({"text": st_text, "box": full_box, "center": ((full_box[0] + full_box[2]) / 2.0, (full_box[1] + full_box[3]) / 2.0),})
                 elif isinstance(ocr_val, str) and ocr_val.strip(): ocr_tokens.append({"text": ocr_val.strip(), "box": d_box, "center": d.get("center", (0, 0))})
         all_text = report.get("all_ocr_text", "")
         if not all_text: all_text = " ".join(str(r.get("text", "")).strip() for r in ocr_tokens if r.get("text"))

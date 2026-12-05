@@ -118,6 +118,14 @@ fn reset_abort_separates_latch_clear_from_dry_run_relaxation() {
     assert!(!state.dry_run(), "明确确认后才允许回到实时输入");
     assert_eq!((relaxed.result["audited"].clone(), relaxed.result["confirmed"].clone()), (json!(true), json!(true)));
     assert_eq!(state.relax_count(), 1);
+    // 实时态下再次触发急停，仅清 FUSED（不传 relax_dry_run）应保持 dry_run 原值（false），不再强置 true。
+    assert!(roundtrip(&NativeRequest::new(NativeOp::EmergencyStop), &state, &ops).ok);
+    assert!(state.is_fused() && !state.dry_run());
+    let keep_live = roundtrip(&NativeRequest::new(NativeOp::ResetAbort), &state, &ops);
+    assert!(keep_live.ok && !state.is_fused() && !state.dry_run());
+    assert_eq!(keep_live.result["was_dry_run"], json!(false));
+    assert_eq!(keep_live.result["dry_run"], json!(false));
+    assert_eq!(state.relax_count(), 1, "未放宽 dry_run 时不得增加 relax_count");
     assert_eq!(ops.total(), 0, "安全操作不得触达任何原生执行体");
 }
 #[test]

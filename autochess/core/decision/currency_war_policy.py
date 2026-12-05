@@ -57,6 +57,7 @@ class CurrencyWarPolicyEngine:
         self._sell_local = threading.local()
         # 策略引擎缓存（解析缓存/主羁绊缓存等）的写保护锁
         self._cache_lock = threading.RLock()
+        self._probe_lock = threading.RLock()
         self._sell_eval_depth = 0
         self.LOW_SCORE_SELL_THRESHOLD: float = float(GLOBAL_SETTINGS.bench.low_score_sell_threshold)
         self.equip_transfer_ledger: EquipTransferLedger = EquipTransferLedger(role_resolver=self.resolve_role_name)
@@ -173,6 +174,8 @@ class CurrencyWarPolicyEngine:
         self.lineup_commitment.reset()
         self.active_match_rules = None
         self.special_overrides = None
+        self.runtime_modifiers = None
+        self.tempo_mode = "auto"
         self.coach_preferred_roles.clear()
         self.coach_forbidden_roles.clear()
         self.coach_priority_items = []
@@ -219,8 +222,9 @@ class CurrencyWarPolicyEngine:
 
     def reset_action_probe_records(self) -> None:
         """Start a fresh evaluation pass: clear the read-only probe journal."""
-        self._probe_drag_records.clear()
-        self._probe_click_records.clear()
+        with self._probe_lock:
+            self._probe_drag_records.clear()
+            self._probe_click_records.clear()
 
     @staticmethod
     def _max_clicks(whitelist: bool) -> Any:
@@ -238,12 +242,13 @@ class CurrencyWarPolicyEngine:
         max_clicks = self._max_clicks(whitelist)
         allowed = self._cooldown_tracker.click_allowed(center, whitelist=whitelist, cooldown_s=cooldown_s, probe=probe, max_clicks=max_clicks)
         if probe and allowed:
-            self._probe_click_records.append({
-                "center": (int(center[0]), int(center[1])),
-                "whitelist": bool(whitelist),
-                "cooldown_s": float(cooldown_s),
-                "max_clicks": int(max_clicks),
-            })
+            with self._probe_lock:
+                self._probe_click_records.append({
+                    "center": (int(center[0]), int(center[1])),
+                    "whitelist": bool(whitelist),
+                    "cooldown_s": float(cooldown_s),
+                    "max_clicks": int(max_clicks),
+                })
         return allowed
 
     def commit_click(self, center: Tuple[int, int], *, whitelist: bool = True, cooldown_s: float = 1.0) -> bool:
@@ -266,21 +271,31 @@ class CurrencyWarPolicyEngine:
         if from_pos is not None and to_pos is not None:
             target_from, target_to = self._coord(from_pos), self._coord(to_pos)
             if target_from is None or target_to is None: return False
-            for rec in reversed(self._probe_drag_records):
-                if rec["from_pos"] == target_from and rec["to_pos"] == target_to:
-                    return self._cooldown_tracker.commit_drag(
-                        str(rec["action_tag"]), str(rec["role_name"]), rec["from_pos"], rec["to_pos"],
-                        max_attempts=int(rec["max_attempts"]), cooldown_s=float(rec["cooldown_s"]))
+            matched_drag = None
+            with self._probe_lock:
+                for rec in reversed(self._probe_drag_records):
+                    if rec["from_pos"] == target_from and rec["to_pos"] == target_to:
+                        matched_drag = dict(rec)
+                        break
+            if matched_drag is not None:
+                return self._cooldown_tracker.commit_drag(
+                    str(matched_drag["action_tag"]), str(matched_drag["role_name"]), matched_drag["from_pos"], matched_drag["to_pos"],
+                    max_attempts=int(matched_drag["max_attempts"]), cooldown_s=float(matched_drag["cooldown_s"]))
             return False
         center = body.get("center") or from_pos
         if center is not None:
             target_center = self._coord(center)
             if target_center is None: return False
-            for rec in reversed(self._probe_click_records):
-                if rec["center"] == target_center:
-                    return self._cooldown_tracker.commit_click(
-                        rec["center"], whitelist=bool(rec["whitelist"]),
-                        cooldown_s=float(rec["cooldown_s"]), max_clicks=int(rec["max_clicks"]))
+            matched_click = None
+            with self._probe_lock:
+                for rec in reversed(self._probe_click_records):
+                    if rec["center"] == target_center:
+                        matched_click = dict(rec)
+                        break
+            if matched_click is not None:
+                return self._cooldown_tracker.commit_click(
+                    matched_click["center"], whitelist=bool(matched_click["whitelist"]),
+                    cooldown_s=float(matched_click["cooldown_s"]), max_clicks=int(matched_click["max_clicks"]))
         return False
 
     def _commit_reforge_reservations(self, body: Dict[str, Any]) -> None:
@@ -306,25 +321,27 @@ class CurrencyWarPolicyEngine:
         allowed = self._cooldown_tracker.drag_allowed(
             action_tag, std_r, from_pos, to_pos, max_attempts=max_attempts, cooldown_s=cooldown_s, probe=probe)
         if probe and allowed:
-            self._probe_drag_records.append({
-                "action_tag": str(action_tag or ""),
-                "role_name": std_r,
-                "from_pos": (int(from_pos[0]), int(from_pos[1])),
-                "to_pos": (int(to_pos[0]), int(to_pos[1])),
-                "max_attempts": int(max_attempts),
-                "cooldown_s": float(cooldown_s),
-            })
+            with self._probe_lock:
+                self._probe_drag_records.append({
+                    "action_tag": str(action_tag or ""),
+                    "role_name": std_r,
+                    "from_pos": (int(from_pos[0]), int(from_pos[1])),
+                    "to_pos": (int(to_pos[0]), int(to_pos[1])),
+                    "max_attempts": int(max_attempts),
+                    "cooldown_s": float(cooldown_s),
+                })
         return allowed
 
     def commit_drag(self, action_tag: str, *, from_pos: Optional[Tuple[int, int]] = None, to_pos: Optional[Tuple[int, int]] = None,
                     role_name: Optional[str] = None, max_attempts: int = 2, cooldown_s: float = 8.0) -> bool:
         """Charge one drag attempt for the selected bid（优先复用本轮已被探测的账本键）。"""
         record: Optional[Dict[str, Any]] = None
-        for rec in reversed(self._probe_drag_records):
-            if str(rec.get("action_tag") or "") != str(action_tag or ""): continue
-            if role_name and str(rec.get("role_name") or "") != (self.resolve_role_name(role_name) or str(role_name or "")): continue
-            record = rec
-            break
+        with self._probe_lock:
+            for rec in reversed(self._probe_drag_records):
+                if str(rec.get("action_tag") or "") != str(action_tag or ""): continue
+                if role_name and str(rec.get("role_name") or "") != (self.resolve_role_name(role_name) or str(role_name or "")): continue
+                record = dict(rec)
+                break
         if record is not None:
             return self._cooldown_tracker.commit_drag(
                 str(record["action_tag"]), str(record["role_name"]), record["from_pos"], record["to_pos"],
@@ -571,6 +588,7 @@ class CurrencyWarPolicyEngine:
             return
         ov_patch = getattr(active_rules, "override_patch", None)
         if ov_patch is not None: self.apply_special_overrides(ov_patch)
+        else: self.special_overrides = None
         self._apply_reforge_rules(
             locked_equip_roles=getattr(active_rules, "locked_equip_roles", ()),
             undroppable_items=getattr(active_rules, "undroppable_items", ()),

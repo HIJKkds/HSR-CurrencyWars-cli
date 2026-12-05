@@ -41,6 +41,14 @@ describe("HudOverlayPage：渲染场景", () => {
     expect(screen.getByText("4/6")).toBeTruthy(); expect(screen.getByText("暂无羁绊")).toBeTruthy();
     expect(screen.getByText(/伙伴待识别|砂金/)).toBeTruthy();
   });
+  it("商店高亮按契约渲染 high/medium 英雄名，不渲染档位名", () => {
+    seedStore({
+      matchState: makeMatch({ shop_highlights: { 流萤: "high", 阮梅: "medium", 卡芙卡: "low", 银狼: "" } }),
+    });
+    render(<HudOverlayPage />);
+    expect(screen.getByText("流萤 · 阮梅")).toBeTruthy();
+    expect(screen.queryByText(/high|medium/)).toBeNull();
+  });
   it("有 Agent 思考与输出流：接管胶囊 + 计划 + 思考 + 最新 3 条（底部最新）", () => {
     seedStore({ agentFeed: makeFeed(), engineStatus: makeEngine("idle") });
     render(<HudOverlayPage />);

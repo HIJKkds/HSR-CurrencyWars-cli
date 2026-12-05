@@ -110,12 +110,13 @@ def _resolve_encounter(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
     tiers = (getattr(env.bundle, "encounter_cfg", {}) or {}).get("difficulty_tiers") or [ {"id": "normal", "name": "普通", "enemy_mult": 1.0, "drop_mult": 1.0, "gold_bonus": 0}, {"id": "danger", "name": "高危", "enemy_mult": 1.45, "drop_mult": 1.75, "gold_bonus": 2}]
     opts: List[Dict[str, Any]] = []
     for tier in tiers:
-        risk = "high" if str(tier.get("id")) in ("danger", "high", "elite") else "low"; drop_mult = float(tier.get("drop_mult", 1.0) or 1.0); name = str(tier.get("name") or tier.get("id") or "遭遇")
-        opts.append({"title": name, "name": name, "risk": risk, "drop_mult": drop_mult, "enemy_mult": float(tier.get("enemy_mult", 1.0) or 1.0), "gold": int(tier.get("gold_bonus", 0) or 0), "items": max(0, int(round(drop_mult))), "weight": 60.0 if risk == "low" else 75.0})
+        risk = "high" if str(tier.get("id")) in ("danger", "high", "elite") else "low"; _raw_drop = tier.get("drop_mult"); drop_mult = 1.0 if _raw_drop is None else float(_raw_drop); _raw_enemy = tier.get("enemy_mult"); enemy_mult = 1.0 if _raw_enemy is None else float(_raw_enemy); name = str(tier.get("name") or tier.get("id") or "遭遇")
+        opts.append({"title": name, "name": name, "risk": risk, "drop_mult": drop_mult, "enemy_mult": enemy_mult, "gold": int(tier.get("gold_bonus", 0) or 0), "items": max(0, int(round(drop_mult))), "weight": 60.0 if risk == "low" else 75.0})
     chosen = _choose_modal_with_noise(env, agent, "encounter", opts) or opts[0]; gold = max(0, int(chosen.get("gold", 0) or 0))
     if gold: env.gold += gold; env.total_gold_earned += gold
     for _ in range(max(0, int(chosen.get("items", 1) or 0))): env.add_random_basic_item()
-    return f"encounter:{_card_title(chosen)}", float(chosen.get("enemy_mult", 1.0) or 1.0)
+    _chosen_enemy = chosen.get("enemy_mult")
+    return f"encounter:{_card_title(chosen)}", (1.0 if _chosen_enemy is None else float(_chosen_enemy))
 
 def _resolve_tea_break(env: Any, agent: Any, plane: int) -> Optional[Tuple[str, float]]:
     opts: List[Dict[str, Any]] = []

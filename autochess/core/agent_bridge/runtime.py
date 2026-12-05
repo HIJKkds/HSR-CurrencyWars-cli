@@ -89,6 +89,48 @@ def _coerce_seconds(value: Any, default: float, lo: float, hi: float) -> Optiona
     return max(float(lo), min(float(hi), num))
 
 
+def _coerce_int(value: Any, default: int, lo: Optional[int] = None, hi: Optional[int] = None) -> Optional[int]:
+    if value is None:
+        return int(default)
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return int(default)
+        value = text
+    try:
+        if isinstance(value, float) and not value.is_integer():
+            return None
+        num = int(value)
+    except (TypeError, ValueError):
+        return None
+    if lo is not None:
+        num = max(int(lo), num)
+    if hi is not None:
+        num = min(int(hi), num)
+    return num
+
+
+def _resolve_safe_bridge_path(raw_path: Any) -> Tuple[Optional[Path], Optional[str]]:
+    raw = str(raw_path or "").strip()
+    if not raw:
+        return None, None
+    from core.infra.config import get_project_root
+    proj_root = Path(get_project_root()).resolve()
+    tmp_root = Path(tempfile.gettempdir()).resolve()
+    cand = Path(raw).expanduser()
+    if not cand.is_absolute():
+        cand = proj_root / cand
+    try:
+        resolved = cand.resolve()
+    except (OSError, RuntimeError):
+        return None, "path_outside_project"
+    if resolved.is_relative_to(proj_root) or resolved.is_relative_to(tmp_root):
+        return resolved, None
+    return None, "path_outside_project"
+
+
 def _norm_kw(text: Any) -> str:
     """关键词归一化（去空白/标点/分隔符并小写），供 SSOT 只读模糊过滤。"""
     return _KW_SPLIT_RE.sub("", str(text or "")).strip().lower()
@@ -476,11 +518,17 @@ class CurrencyWarsBridge:
                         except Exception:
                             pass
             if capture_fps is not None:
-                self.capture_fps = max(0.2, min(30.0, float(capture_fps)))
+                fps_val = _coerce_seconds(capture_fps, 2.0, 0.2, 30.0)
+                if fps_val is None:
+                    return {"ok": False, "reason": "invalid_params", "error": f"Invalid capture_fps: {capture_fps!r}"}
+                self.capture_fps = fps_val
                 if self._capturer is not None and hasattr(self._capturer, "set_max_fps_override"):
                     self._capturer.set_max_fps_override(self.capture_fps)
             if capture_min_interval_s is not None:
-                self.capture_min_interval_s = max(0.0, min(5.0, float(capture_min_interval_s)))
+                interval_val = _coerce_seconds(capture_min_interval_s, 0.35, 0.0, 5.0)
+                if interval_val is None:
+                    return {"ok": False, "reason": "invalid_params", "error": f"Invalid capture_min_interval_s: {capture_min_interval_s!r}"}
+                self.capture_min_interval_s = interval_val
             return self.status()
 
     def status(self, *, lite: bool = False) -> Dict[str, Any]:
@@ -613,7 +661,10 @@ class CurrencyWarsBridge:
             t0 = time.perf_counter()
             source, frame = "live", frame_override
             if frame is None and image_path:
-                img_p = Path(image_path).expanduser().resolve()
+                img_p, path_err = _resolve_safe_bridge_path(image_path)
+                if path_err or img_p is None:
+                    return {"ok": False, "reason": "path_outside_project",
+                            "error": f"image_path outside allowed project or temp directory: {image_path}"}
                 frame = _imread_unicode(img_p)
                 if frame is None:
                     return {"ok": False, "error": f"无法读取图片文件: {img_p}"}
@@ -1340,10 +1391,9 @@ class CurrencyWarsBridge:
         act = str(action or "").strip().lower().replace("-", "_")
         p = dict(params or {})
         eff_dry = self._with_dry_run(dry_run)
-        self.mark_busy(act, dry_run=eff_dry)
-        try:
-            with self._lock:
-                prev_dry = self._executor.dry_run
+        with self._lock:
+            self.mark_busy(act, dry_run=eff_dry)
+            try:
                 self._executor.dry_run = eff_dry
                 exec_start_ts = time.time()
                 hist_obj = getattr(self._executor, "action_history", None)
@@ -1355,19 +1405,23 @@ class CurrencyWarsBridge:
                 except Exception as exc:
                     resp = self._r(act, False, f"动作执行异常: {exc}", eff_dry, reason="exception")
                 finally:
-                    self._executor.dry_run = prev_dry
+                    self._executor.dry_run = bool(self.dry_run)
                 self._attach_input_diagnostics(resp, eff_dry, exec_start_ts, hist_obj, hist_tail_before)
                 if observe_after and resp.ok and act not in ("reset_match", "wait_until"):
                     if eff_dry:
                         resp.detail.setdefault("observe_after_skipped", "dry_run")
                     else:
-                        time.sleep(max(0.05, min(2.0, float(observe_delay_s))))
+                        delay_val = _coerce_seconds(observe_delay_s, 0.25, 0.0, 2.0)
+                        if delay_val is None:
+                            delay_val = 0.25
+                        if delay_val > 0.0:
+                            time.sleep(delay_val)
                         resp.observation = self.observe(with_hints=bool(observe_with_hints), compact=bool(observe_compact), fields=observe_fields)
                 # 回执中的 dry_run 必须是真实生效值（单调只降不升后的结果）
                 resp.dry_run = bool(eff_dry)
                 return resp.to_dict()
-        finally:
-            self.mark_idle()
+            finally:
+                self.mark_idle()
 
     def _attach_input_diagnostics(self, resp: ActionResponse, eff_dry: bool, exec_start_ts: float, hist_obj: Any, hist_tail_before: Any) -> None:
         """把底层 ActionExecutor 的精确拦截原因（UIPI / SendInput 拦截 / 光标未移动）透传到回执。"""
@@ -1484,7 +1538,11 @@ class CurrencyWarsBridge:
         return self._r("reset_abort", True, "已解除物理急停熔断锁存态（fused=False），键鼠输入恢复", d, detail=detail)
 
     def _act_wait(self, p: Dict[str, Any], d: bool) -> ActionResponse:
-        secs = max(0.05, min(60.0, float(p.get("seconds", p.get("sec", 0.3)))))
+        raw_secs = p.get("seconds", p.get("sec", 0.3))
+        secs = _coerce_seconds(raw_secs, 0.3, 0.05, 60.0)
+        if secs is None:
+            return self._r("wait", False, f"Invalid wait seconds: {raw_secs!r}", d,
+                           reason="invalid_params", detail={"invalid_param": "seconds", "raw": repr(raw_secs)})
         if bool(getattr(self._executor, "is_fused", False)):
             return self._r("wait", False, "检测到物理急停熔断锁存，拒绝等待（请先显式 reset_abort）", d,
                            reason="emergency_abort", detail={"seconds": round(secs, 2), "waited_s": 0.0})
@@ -2243,12 +2301,17 @@ class CurrencyWarsBridge:
             prm = sub.get("params") if isinstance(sub.get("params"), dict) else { k: v for k, v in sub.items() if k not in ("action", "action_type", "dry_run")}
             handles = {str(val).strip().lower() for val in prm.values()
                        if isinstance(val, str) and val.strip().lower().startswith(("bag:", "mineral:"))}
-            if act_name == "equip":
-                handles.add(f"bag:{int(prm.get('bag', 0) or 0)}")
-            elif act_name == "pickup_mineral":
-                handles.add(f"mineral:{int(prm.get('index', 0) or 0)}")
-            elif act_name == "click_item" and "bag" in prm and "bench" not in prm:
-                handles.add(f"bag:{int(prm.get('bag', 0) or 0)}")
+            has_bag = any(h.startswith("bag:") for h in handles)
+            has_mineral = any(h.startswith("mineral:") for h in handles)
+            if act_name == "equip" and not has_bag:
+                bag_idx = _coerce_int(prm.get("bag", 0), 0)
+                handles.add(f"bag:{0 if bag_idx is None else bag_idx}")
+            elif act_name == "pickup_mineral" and not has_mineral:
+                min_idx = _coerce_int(prm.get("index", 0), 0)
+                handles.add(f"mineral:{0 if min_idx is None else min_idx}")
+            elif act_name == "click_item" and "bag" in prm and "bench" not in prm and not has_bag:
+                bag_idx = _coerce_int(prm.get("bag", 0), 0)
+                handles.add(f"bag:{0 if bag_idx is None else bag_idx}")
             for h in handles:
                 counts[h.split(":", 1)[0]] = counts.get(h.split(":", 1)[0], 0) + 1
         return {k: v for k, v in counts.items() if v > 1}
@@ -2936,16 +2999,30 @@ class CurrencyWarsBridge:
             # 单一真源：直接复用 coach_monitor.poll_coach_dashboard，确保 /coach、CLI 与
             # 插件 cw_coach(poll) 三处返回同一结构（reading_policy / milestone_overview）。
             log_path = str(p.get("log_path") or "").strip()
-            return poll_coach_dashboard( match_id=str(p.get("match_id") or "").strip(),
-                since_seq=int(p.get("since_seq", 0) or 0), since_offset=int(p.get("since_offset", 0) or 0),
-                limit=max(1, min(200, int(p.get("limit", p.get("log_limit", 60)) or 60))), log_path=Path(log_path) if log_path else None)
+            safe_log_path = None
+            if log_path:
+                safe_log_path, path_err = _resolve_safe_bridge_path(log_path)
+                if path_err or safe_log_path is None:
+                    return {"ok": False, "reason": "path_outside_project",
+                            "error": f"log_path outside allowed project or temp directory: {log_path}"}
+            since_seq_v = _coerce_int(p.get("since_seq", 0), 0, lo=0)
+            since_off_v = _coerce_int(p.get("since_offset", 0), 0, lo=0)
+            raw_limit = p.get("limit", p.get("log_limit", 60))
+            limit_v = _coerce_int(raw_limit, 60, lo=1, hi=200)
+            if since_seq_v is None or since_off_v is None or limit_v is None:
+                return {"ok": False, "reason": "invalid_params", "error": "Invalid numeric parameter for coach poll"}
+            return poll_coach_dashboard(match_id=str(p.get("match_id") or "").strip(),
+                since_seq=since_seq_v, since_offset=since_off_v, limit=limit_v, log_path=safe_log_path)
 
         if cmd == "capture_milestone":
             tag = str(p.get("tag") or "manual_vlm").strip() or "manual_vlm"
             image_path = str(p.get("image_path") or "").strip()
             source, frame = "live", None
             if image_path:
-                img_p = Path(image_path)
+                img_p, path_err = _resolve_safe_bridge_path(image_path)
+                if path_err or img_p is None:
+                    return {"ok": False, "reason": "path_outside_project",
+                            "error": f"image_path outside allowed project or temp directory: {image_path}"}
                 if not img_p.is_file():
                     return {"ok": False, "error": f"图片不存在: {image_path}"}
                 frame = cv2.imdecode(np.fromfile(str(img_p), dtype=np.uint8), cv2.IMREAD_COLOR)
@@ -2955,8 +3032,13 @@ class CurrencyWarsBridge:
             if frame is None:
                 return {"ok": False, "error": f"未能捕获画面 ({source})", "source": source}
             hp = p.get("hp")
+            hp_val = None
+            if hp is not None:
+                hp_val = _coerce_int(hp, 0)
+                if hp_val is None:
+                    return {"ok": False, "reason": "invalid_params", "error": f"Invalid hp parameter: {hp!r}"}
             entry = get_milestone_recorder().capture_explicit( frame, tag=tag, match_id=str(p.get("match_id") or "").strip(),
-                state_id=str(p.get("state_id") or "manual").strip(), stage=str(p.get("stage") or "").strip(), hp=int(hp) if hp is not None else None,
+                state_id=str(p.get("state_id") or "manual").strip(), stage=str(p.get("stage") or "").strip(), hp=hp_val,
                 reason=str(p.get("reason") or f"LLM 主动按需抓拍 ({tag})").strip(), allow_duplicate=True)
             if not entry:
                 return {"ok": False, "error": "里程碑 JPEG 编码失败", "source": source}
@@ -2981,7 +3063,10 @@ class CurrencyWarsBridge:
             return record_coach_match(p)
 
         if cmd == "lessons":
-            return self._query_agent_lessons(name=str(p.get("query") or "").strip(), limit=int(p.get("limit", 15) or 15),
+            lim_v = _coerce_int(p.get("limit", 15), 15, lo=1, hi=200)
+            if lim_v is None:
+                return {"ok": False, "reason": "invalid_params", "error": f"Invalid limit parameter: {p.get('limit')!r}"}
+            return self._query_agent_lessons(name=str(p.get("query") or "").strip(), limit=lim_v,
                                              max_chars=p.get("max_chars"))
         if cmd == "record_lesson":
             return self._coach_record_lesson(p)

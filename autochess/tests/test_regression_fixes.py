@@ -605,9 +605,9 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
         from core.state_machine._scorer.state_rules import StateEvalContext, evaluate_state_from_table
         from core.state_machine._scorer.types import FeatureWeightConfig, ScorerResult
 
-        def _make_ec(dets, *, extra=None, ocr_results=None):
+        def _make_ec(dets, *, extra=None, ocr_tokens=None):
             ctx = PerceptionContext(detections=dets, extra_info=dict(extra or {}))
-            if ocr_results: ctx.ocr_results = list(ocr_results)
+            if ocr_tokens: ctx.ocr_tokens = list(ocr_tokens)
             counts = {}
             for d in dets:
                 cn = d.get("class_name", "")
@@ -638,7 +638,7 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
 
         # 4. Strategy select with 0 refreshes left + "投资策略" OCR beats ENV_SELECT
         strat_dets = [{"class_name": "slot_shop", "box": [200 + i * 350, 250, 480 + i * 350, 700]} for i in range(3)]
-        ec_strat = _make_ec(strat_dets, ocr_results=[{"text": "选择投资策略"}])
+        ec_strat = _make_ec(strat_dets, ocr_tokens=[{"text": "选择投资策略"}])
         self.assertEqual(evaluate_state_from_table(StateID.ENV_SELECT, ec_strat), 0.0)
         self.assertGreater(evaluate_state_from_table(StateID.STRATEGY_SELECT, ec_strat), 0.95)
 
@@ -777,8 +777,18 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
             bridge.close()
 
     def test_agent_observe_blocked_when_native_engine_running(self):
+        import importlib.util
         from types import SimpleNamespace
-        from api.routers.agent import AgentBridgeService
+        try:
+            from api.routers.agent import AgentBridgeService
+        except ImportError:
+            spec = importlib.util.spec_from_file_location(
+                "agent_router_direct",
+                Path(__file__).resolve().parents[1] / "api" / "routers" / "agent.py",
+            )
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            AgentBridgeService = mod.AgentBridgeService
 
         fake_es = SimpleNamespace(_engine_state="running")
         svc = AgentBridgeService(engine_service=fake_es, persist_feed=False)
@@ -834,6 +844,78 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
             self.assertIn("summary", entry)
         prior_entry = next(e for e in contract["query_kinds"]["kinds"] if e["kind"] == "prior")
         self.assertIn("offset", prior_entry["params"])
+
+
+
+
+class TestAudit6903230SweepFixes(unittest.TestCase):
+    """Targeted regression tests for the 6903230 full-repo bug sweep."""
+
+    def test_p0_6_triple_buffer_pin_owner_and_double_consumer(self):
+        import numpy as np
+        import threading
+        from core.infra.high_performance_capture import LockFreeTripleBuffer
+
+        tb = LockFreeTripleBuffer((4, 4, 3))
+        frame1 = np.full((4, 4, 3), 7, dtype=np.uint8)
+        buf = tb.get_producer_buffer()
+        buf[:] = frame1
+        tb.publish_producer_buffer(1.0)
+        f, ts = tb.acquire_latest_consumer_frame(timeout=0.05, pin=True)
+        self.assertIsNotNone(f)
+        self.assertEqual(int(f[0, 0, 0]), 7)
+        # Non-owner thread must NOT release pin
+        def _evil_release():
+            tb.release_consumer_pin()
+        t = threading.Thread(target=_evil_release)
+        t.start(); t.join()
+        self.assertTrue(tb._consumer_pinned)
+        tb.release_consumer_pin()
+        self.assertFalse(tb._consumer_pinned)
+
+    def test_p0_8_interactive_ui_classes_include_tea_break_and_confirm(self):
+        from core.state_machine.runner import _INTERACTIVE_UI_CLASSES
+        for cls_name in ("slot_partner", "btn_confirm", "btn_buy_exp"):
+            self.assertIn(cls_name, _INTERACTIVE_UI_CLASSES)
+
+    def test_p0_11_wrench_skips_when_main_carry_not_on_board(self):
+        from core.decision.equipment_reforge_engine import EquipmentReforgeEngine, ReforgeActionType
+        eng = EquipmentReforgeEngine()
+        dec = eng.plan_reforge_and_detachment(
+            field_units=[{"role_name": "佩拉", "slot_id": 0, "equipped_items": ["反重力皮靴"]}],
+            bag_items=[{"item_name": "拆装扳手", "slot_id": 0}],
+            main_carry_name="阿格莱雅",
+            desired_completed_items=["反重力皮靴"],
+            round_num=3,
+        )
+        self.assertEqual(dec.action_type, ReforgeActionType.NONE)
+
+    def test_p0_12_and_p0_13_board_ledger_swap_and_item_reclaim(self):
+        from core.decision.board_ledger import BoardLedger, BenchSlotState, FieldSlotState
+        ledger = BoardLedger()
+        ledger.bench_slots.append(BenchSlotState(slot_id=10, center=(100, 900), is_occupied=True, role_name="星期日", star=1, equipped_items=["永动机"]))
+        ledger.field_slots.append(FieldSlotState(slot_id=1, center=(500, 500), is_occupied=True, role_name="佩拉", star=2, equipped_items=["反重力皮靴"]))
+        # Miss target must NOT vacate bench
+        ok_miss = ledger.record_deploy(from_pos=(100, 900), to_pos=(9999, 9999), role_name="星期日", is_replacement=True)
+        self.assertFalse(ok_miss)
+        self.assertTrue(ledger.bench_slots[0].is_occupied)
+        # Hit replacement must swap bench <-> field including items
+        ok_swap = ledger.record_deploy(from_pos=(100, 900), to_pos=(500, 500), role_name="星期日", is_replacement=True)
+        self.assertTrue(ok_swap)
+        self.assertEqual(ledger.field_slots[0].role_name, "星期日")
+        self.assertEqual(ledger.field_slots[0].equipped_items, ["永动机"])
+        self.assertEqual(ledger.bench_slots[0].role_name, "佩拉")
+        self.assertEqual(ledger.bench_slots[0].equipped_items, ["反重力皮靴"])
+
+    def test_p1_26_bid_scheduler_allows_tiebreak_and_preemption(self):
+        from core.decision.mechanics.bid_scheduler import ActionBid, BidScheduler
+        sched = BidScheduler()
+        sched.register_tier("t10_a", 10, lambda _ctx: ActionBid(action_type="a", tier=10, priority_tiebreaker=5))
+        sched.register_tier("t10_b", 10, lambda _ctx: ActionBid(action_type="b", tier=10, priority_tiebreaker=1))
+        sched.register_tier("t20_preempt", 20, lambda _ctx: ActionBid(action_type="c", tier=5, priority_tiebreaker=0))
+        best = sched.evaluate({})
+        self.assertIsNotNone(best)
+        self.assertEqual(best.action_type, "c")
 
 
 if __name__ == "__main__":

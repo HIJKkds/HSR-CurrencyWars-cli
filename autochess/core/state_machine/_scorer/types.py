@@ -75,8 +75,11 @@ def _compute_weighted_score(ctx: PerceptionContext, extra: Dict[str, Any], weigh
 def _get_cached_all_texts(ctx: PerceptionContext, extra: Dict[str, Any]) -> str:
     cached = extra.get("_cached_all_texts")
     if cached is not None: return cached
-    all_texts = " ".join(_extract_card_text(d, ctx) for d in ctx.detections); ocr_results = getattr(ctx, "ocr_results", None)
-    if isinstance(ocr_results, list) and ocr_results: all_texts += " " + " ".join(str(r.get("text", "")) for r in ocr_results if isinstance(r, dict))
+    all_texts = " ".join(_extract_card_text(d, ctx) for d in ctx.detections); ocr_tokens = getattr(ctx, "ocr_tokens", None)
+    if isinstance(ocr_tokens, list) and ocr_tokens: all_texts += " " + " ".join(str(r.get("text", "")) for r in ocr_tokens if isinstance(r, dict))
+    else:
+        all_ocr_text = getattr(ctx, "all_ocr_text", "")
+        if all_ocr_text: all_texts += " " + str(all_ocr_text)
     extra["_cached_all_texts"] = all_texts; return all_texts
 def is_boss_preview_card(det: Dict[str, Any], screen_w: float = 1920.0, screen_h: float = 1080.0,) -> bool:
     if not isinstance(det, dict): return False

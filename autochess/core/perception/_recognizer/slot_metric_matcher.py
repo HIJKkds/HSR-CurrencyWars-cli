@@ -983,11 +983,11 @@ class SlotMetricMatcher:
                             )
                     except Exception as exc:
                         logger.warning("ArcFace 批量推理异常，自动回退 DeepMetricEngine: %s", exc)
-                        new_metric_results = []
+                        new_metric_results = [None] * len(crops_to_query)
                         prefetched_var_results = None
                     # 对 ArcFace 报低置信/OOD 的极少数非闭集槽位（如闭集外稀有装备），自动用
                     # DeepMetricEngine 二次复核
-                    if new_metric_results and has_metric_engine:
+                    if any(x is not None for x in new_metric_results) and has_metric_engine:
                         fb_idxs: List[int] = []
                         for qi, q_res in enumerate(new_metric_results):
                             sc_q = slot_classes_to_query[qi] if qi < len(slot_classes_to_query) else ""
@@ -1036,7 +1036,7 @@ class SlotMetricMatcher:
                                         new_metric_results[qi] = fb_res
                                 elif fb_sim >= 0.72 and fb_sim > cur_sim + 0.08:
                                     new_metric_results[qi] = fb_res
-                if not new_metric_results and has_metric_engine:
+                if (not new_metric_results or all(x is None for x in new_metric_results)) and has_metric_engine:
                     # 原有自适应两段式特征检索回退通道
                     new_metric_results = _query_batch(
                         owner, crops_to_query, cats_to_query, top_k=3, min_similarity=0.35,
@@ -1086,11 +1086,11 @@ class SlotMetricMatcher:
                     slot_to_qi = {slot_i: qi for qi, slot_i in enumerate(query_slot_map)}
                     for var_slot, var_res in zip(extra_var_slots, var_results or []):
                         qi = slot_to_qi.get(var_slot)
-                        if qi is None or not var_res:
+                        if qi is None or not var_res or not (0 <= qi < len(new_metric_results)):
                             continue
                         if str(var_res[0].get("name") or "").lower() == "empty":
                             continue
-                        cur = new_metric_results[qi] if qi < len(new_metric_results) else []
+                        cur = new_metric_results[qi] or []
                         if (not cur) or str(cur[0].get("name") or "").lower() == "empty" or (
                             float(var_res[0].get("similarity", 0.0)) > float(cur[0].get("similarity", 0.0))
                         ):
@@ -1099,6 +1099,8 @@ class SlotMetricMatcher:
                     memo = cls._ensure_metric_memo_locked(owner)
                     gmemo = cls._ensure_grid_memo_locked(owner)
                     for q_idx, q_res in enumerate(new_metric_results):
+                        if q_res is None:
+                            continue
                         orig_slot_i = query_slot_map[q_idx]
                         memo_key = slot_memo_keys[orig_slot_i]
                         memo[memo_key] = q_res

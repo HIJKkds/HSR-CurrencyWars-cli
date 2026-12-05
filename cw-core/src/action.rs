@@ -741,9 +741,10 @@ impl ActionActor {
             while let Ok(message) = rx.recv() {
                 match message {
                     ActorMessage::Run(command, reply) => {
-                        // Re-read the shared authority microseconds before execution; a tightening
-                        // that happened after startup must apply to this very command.
-                        if actor_dry_run.load(Ordering::Acquire) { driver.config_mut().dry_run = true; }
+                        // Do not mutate `driver.config_mut().dry_run`: `Win32InputDriver::is_dry_run`
+                        // reads the shared `actor_dry_run` flag directly so subsequent explicit
+                        // relaxation via `reset_abort` can take effect without being shadowed.
+                        let _ = &actor_dry_run;
                         let result = run_command(driver.as_mut(), &command);
                         let _ = reply.send(result);
                     }
@@ -806,7 +807,9 @@ pub fn build_executor_with_dry_run(cfg: &ActionConfig, abort_flag: Option<std::s
     let cfg = cfg.sanitized();
     #[cfg(windows)]
     {
-        let live = !cfg.dry_run && !dry_run_flag.as_ref().is_some_and(|flag| flag.load(Ordering::Acquire));
+        // `cfg.dry_run` is the launch-time floor; runtime tightening/relaxation is governed
+        // dynamically by `dry_run_flag` inside `Win32InputDriver::is_dry_run()`.
+        let live = !cfg.dry_run;
         if live {
             let mut driver = Win32InputDriver::new(cfg.clone());
             if let Some(flag) = abort_flag { driver = driver.with_abort_flag(flag); }

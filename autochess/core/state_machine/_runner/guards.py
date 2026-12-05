@@ -144,7 +144,10 @@ class RunnerGuardMonitor:
         start_t = time.time()
         prev_thumb = None
         changed_once = False
+        executor = getattr(runner, "executor", None)
         while time.time() - start_t < eff_timeout:
+            if getattr(executor, "is_fused", False):
+                return False
             ActionExecutor.check_kill_switch()
             time.sleep(GLOBAL_SETTINGS.timing.visual_transition_poll_interval_s)
             if runner._stop_event.is_set() or runner._paused: return True

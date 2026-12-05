@@ -23,5 +23,5 @@ def cached_resolve(host: Any, cache_attr: str, raw: str, canonical_map: Dict[str
     key = raw or ""
     if key in cache: return cache[key]
     result = resolve_canonical_name(raw, canonical_map, alias_map, sorted_keys=sorted_keys)
-    if len(cache) >= max_size: cache.clear()
+    if len(cache) >= max_size: cache = {}; setattr(host, cache_attr, cache)
     cache[key] = result; return result

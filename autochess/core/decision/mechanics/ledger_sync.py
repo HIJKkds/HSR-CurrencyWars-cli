@@ -49,10 +49,33 @@ def _canonical_role_name(ledger: Any, name: Any) -> str:
         pass
     return raw
 
-def _attach_item_to_owner(owner: Any, item_det: Any, max_items: int) -> None:
-    """把归属于某角色槽位的 slot_item 记入该角色 equipped_items（去重 + 槽位上限）。"""; name, _center = extract_name_and_center(item_det); items = getattr(owner, "equipped_items", None)
-    if not name or items is None or name in items: return
+def _item_det_coord_key(item_det: Any, center: Tuple[int, int]) -> Tuple[int, ...]:
+    box = item_det.get("box") if isinstance(item_det, dict) else getattr(item_det, "box", None)
+    if isinstance(box, (list, tuple)) and len(box) >= 4:
+        try:
+            return (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
+        except (TypeError, ValueError):
+            pass
+    try:
+        return (int(center[0]), int(center[1]))
+    except (TypeError, ValueError, IndexError):
+        return (0, 0)
+
+def _attach_item_to_owner(owner: Any, item_det: Any, max_items: int, seen_coords: Optional[Set[Tuple[int, ...]]] = None) -> None:
+    """Attach slot_item to owner.equipped_items, deduplicated by detection box coordinates and capped by max_items."""
+    name, center = extract_name_and_center(item_det); items = getattr(owner, "equipped_items", None)
+    if not name or items is None: return
     if len(items) >= max(1, int(max_items)): return
+    if seen_coords is None:
+        seen_coords = getattr(owner, "_attached_item_coords", None)
+        if seen_coords is None:
+            seen_coords = set()
+            try: setattr(owner, "_attached_item_coords", seen_coords)
+            except Exception: pass
+    coord_key = _item_det_coord_key(item_det, center)
+    if coord_key not in ((0, 0), (0, 0, 0, 0)):
+        if coord_key in seen_coords: return
+        seen_coords.add(coord_key)
     try:
         items.append(name)
     except Exception:
@@ -227,10 +250,11 @@ class LedgerPerceptionSyncer:
 
         right_zone_x = int(screen_w * GLOBAL_SETTINGS.equipment.right_zone_x_ratio); max_items_per_hero = int(GLOBAL_SETTINGS.equipment.max_non_basic_per_hero)
         owner_slots = list(ledger.bench_slots) + list(ledger.field_slots); item_dets = []
+        attached_coords: Dict[int, Set[Tuple[int, ...]]] = {}
         for d in ctx.detections:
             if not isinstance(d, dict) or d.get("class_name") != "slot_item": continue
             owner = resolve_item_owner_slot(d, owner_slots, screen_w=screen_w, screen_h=screen_h)
-            if owner is not None: _attach_item_to_owner(owner, d, max_items_per_hero)
+            if owner is not None: _attach_item_to_owner(owner, d, max_items_per_hero, seen_coords=attached_coords.setdefault(id(owner), set()))
             elif d.get("center", (0, 0))[0] >= right_zone_x: item_dets.append(d)
         item_dets.sort(key=lambda d: (d.get("center", (0, 0))[1], d.get("center", (0, 0))[0])); ledger.item_slots.clear(); ledger.unassigned_items.clear()
         for idx, idet in enumerate(item_dets):

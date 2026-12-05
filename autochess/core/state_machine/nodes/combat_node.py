@@ -38,6 +38,14 @@ def reset_match_pipeline(reason: str = "lobby_start", *, board_ledger: Optional[
         if protagonist_node is not None and hasattr(protagonist_node, "reset_runtime_state"):
             try: protagonist_node.reset_runtime_state()
             except Exception: pass
+        lobby_node = nodes_map.get(StateID.LOBBY)
+        if lobby_node is not None and hasattr(lobby_node, "_lobby_reset_done"):
+            lobby_node._lobby_reset_done = False
+            if hasattr(lobby_node, "_last_reset_match_id"): lobby_node._last_reset_match_id = None
+        boss_node = nodes_map.get(StateID.BOSS_PREVIEW)
+        if boss_node is not None and hasattr(boss_node, "_entry_reset_done"):
+            boss_node._entry_reset_done = False
+            if hasattr(boss_node, "_last_reset_match_id"): boss_node._last_reset_match_id = None
         if hasattr(state_machine, "reset_history"):
             try: state_machine.reset_history()
             except Exception: pass
@@ -204,7 +212,7 @@ class LobbyStateNode(BaseStateNode):
         self.board_ledger = board_ledger or BoardLedger(); self.equipment_mgr = equipment_mgr or EquipmentManager(policy_engine = self.policy_engine)
         self.refresh_tracker = refresh_tracker; self.supply_node = supply_node
         self.state_machine = state_machine; self.session_store = session_store
-        self._lobby_reset_done: bool = False
+        self._lobby_reset_done: bool = False; self._last_reset_match_id: Optional[str] = None
     def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
         dets = getattr(ctx, "detections", []) or []; extra = getattr(ctx, "extra_info", None) or {}
         repo = get_data_repository(); lobby_kw = repo.get_ui_keywords("lobby")
@@ -220,11 +228,23 @@ class LobbyStateNode(BaseStateNode):
                 except Exception: btn_txt = ""
             if btn_txt and any(ex in btn_txt for ex in exclude_kws if ex): continue
             if btn_txt and any(k in btn_txt for k in start_kws if k): matched_btn = btn; break
+        try:
+            from core.state_machine.match_state import GLOBAL_MATCH_STATE
+            cur_match_id = getattr(GLOBAL_MATCH_STATE, "match_id", None)
+            if getattr(GLOBAL_MATCH_STATE, "is_match_ended", False) or (self._last_reset_match_id is not None and cur_match_id != self._last_reset_match_id):
+                self._lobby_reset_done = False
+        except Exception: pass
         is_lobby_start = bool(matched_btn is not None or extra.get("is_lobby_screen") or extra.get("is_match_start_screen"))
         if is_lobby_start:
-            if not self._lobby_reset_done: reset_match_pipeline("lobby_start", board_ledger = self.board_ledger, policy_engine = self.policy_engine, equipment_mgr = self.equipment_mgr, supply_node = self.supply_node, refresh_tracker = self.refresh_tracker, session_store = self.session_store, state_machine = self.state_machine,); self._lobby_reset_done = True
+            if not self._lobby_reset_done:
+                reset_match_pipeline("lobby_start", board_ledger = self.board_ledger, policy_engine = self.policy_engine, equipment_mgr = self.equipment_mgr, supply_node = self.supply_node, refresh_tracker = self.refresh_tracker, session_store = self.session_store, state_machine = self.state_machine,)
+                self._lobby_reset_done = True
+                try:
+                    from core.state_machine.match_state import GLOBAL_MATCH_STATE
+                    self._last_reset_match_id = getattr(GLOBAL_MATCH_STATE, "match_id", None)
+                except Exception: self._last_reset_match_id = None
             target_btn = matched_btn or (battle_btns[0] if battle_btns else None)
             if target_btn is not None and not click_target(executor, target_btn, ctx = ctx): return ActionResult(success = False, action_type = "lobby_click_failed", message = "大厅开始按钮坐标无效或点击失败",)
             return ActionResult(success = True, action_type = "lobby_ready", message = "大厅就绪：已全链路清表开启新对局并点击开始入口",)
-        self._lobby_reset_done = False; return ActionResult(success = True, action_type = "lobby_idle", message = "非大厅开局界面，等待状态切换")
+        self._lobby_reset_done = False; self._last_reset_match_id = None; return ActionResult(success = True, action_type = "lobby_idle", message = "非大厅开局界面，等待状态切换")
 __all__ = ["reset_match_pipeline", "CombatStateNode", "LobbyStateNode",]

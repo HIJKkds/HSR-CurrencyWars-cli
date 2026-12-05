@@ -86,7 +86,7 @@ class EngineService:
         self.captures_dir = self.project_root / "captures"
         self.event_bus, self.game_detector, self.season_service = event_bus, game_detector, season_service
         self.settings_adapter = settings_adapter or SettingsAdapter(GLOBAL_SETTINGS)
-        self._lock, self._policy_cache_lock = threading.RLock(), threading.RLock()
+        self._lock, self._policy_cache_lock, self._recognizer_lock = threading.RLock(), threading.RLock(), threading.RLock()
         # 只读阵容模型引擎缓存：引擎停止时前端每 5s 轮询复用同一实例，绝不重复 new ONNX 会话
         self._runner = self._recognizer = self._readonly_policy_engine = None
         # 已 stop 但线程尚未退出的 Runner：保留引用以便重试 join，并在退出前阻断 start() 重入
@@ -163,7 +163,14 @@ class EngineService:
         try: return bool(fn(*args))
         except Exception: return False
 
-    def _agent_takeover_active(self) -> bool: return self._call_hook(self._is_agent_takeover_active)
+    def _agent_takeover_active(self) -> bool:
+        if self._call_hook(self._is_agent_takeover_active):
+            return True
+        agent_svc = getattr(self, "_agent_service", None) or getattr(getattr(self, "ctx", None), "agent_service", None)
+        if agent_svc is not None and callable(getattr(agent_svc, "is_takeover_active", None)):
+            try: return bool(agent_svc.is_takeover_active())
+            except Exception: return False
+        return False
 
     def _agent_uses_recognizer(self, recognizer: Any) -> bool:
         hook = getattr(self, "_is_agent_using_recognizer", None)
@@ -263,6 +270,8 @@ class EngineService:
         self._discard_cached_recognizer()
         with self._lock:
             self._reap_stopping_runner_locked()
+            if self._stopping_runner is not None:
+                return self.get_engine_status()  # 旧线程仍存活：硬拦截重入
             if self._engine_state in ("running", "starting", "stopping"):
                 return self.get_engine_status()  # 并发重复启动/停止：绝不重入
             resuming = self._engine_state == "paused" and self._runner is not None
@@ -428,9 +437,22 @@ class EngineService:
         if runner is not None: self._release_runner(runner, abort_inputs=True, quiet=True)
         if pending is not None and pending is not runner: self._join_runner(pending, timeout=2.0)
         self._release_if_unshared(recognizer)
+        alive_runner = (
+            runner if self._runner_thread_alive(runner)
+            else (pending if pending is not runner and self._runner_thread_alive(pending) else None)
+        )
+        if alive_runner is not None:
+            with self._lock:
+                if self._stopping_runner is None:
+                    self._stopping_runner = alive_runner
         return self._publish_status(self.get_engine_status())
     def capture_once(self) -> Dict[str, Any]:
-        """对当前游戏窗口执行一次截图与识别测试（需游戏已启动）"""
+        """对当前游戏窗口执行一次截图与识别测试（需游戏已启动且引擎空闲无 Agent 接管）"""
+        self._require_no_agent_takeover()
+        with self._lock:
+            self._reap_stopping_runner_locked()
+            if self._engine_state != "idle" or self._runner is not None or self._stopping_runner is not None:
+                raise RuntimeError(f"对局引擎当前非空闲态 ({self._engine_state})，请先停止对局后再执行单步截图识别")
         self._require_game_running()
         try:
             import cv2
@@ -449,7 +471,8 @@ class EngineService:
         if frame is None:
             self.add_log("未能捕获游戏画面，请确认游戏未最小化", "warning")
             raise RuntimeError("未能捕获游戏画面，请确认游戏未最小化")
-        report = self._run_recognizer(self._get_recognizer(), frame)
+        with self._recognizer_lock:
+            report = self._run_recognizer(self._get_recognizer(), frame)
         self._ingest(frame, cv2, report)
         self.add_log("单步截图识别完成", "success")
         # 递归净化：report 内含 annotated_frame / raw_frame (np.ndarray)，直接返回会触发 ASGI 序列化失败
@@ -459,11 +482,16 @@ class EngineService:
         """公开的共享识别器访问器（数据工作台复用同一实例，零重复 ONNX / 捕获）。"""
         return self._get_recognizer()
     def _get_recognizer(self) -> Any:
-        with self._lock:
-            if self._recognizer is None:
-                from core.perception.recognizer import LiveGameRecognizer
-                self._recognizer = LiveGameRecognizer()
-            return self._recognizer
+        with self._recognizer_lock:
+            with self._lock:
+                if self._recognizer is not None:
+                    return self._recognizer
+            from core.perception.recognizer import LiveGameRecognizer
+            rec = LiveGameRecognizer()
+            with self._lock:
+                if self._recognizer is None:
+                    self._recognizer = rec
+                return self._recognizer
     def shutdown(self) -> None:
         """释放托管的对局引擎、只读策略引擎缓存与视觉识别器资源。"""
         if self._engine_state in ("running", "paused", "starting", "stopping") or self._runner is not None:
@@ -510,9 +538,10 @@ class EngineService:
         frame = cv2.imdecode(np.frombuffer(raw_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
         if frame is None:
             raise ValueError("图片解码失败")
-        try: recognizer = self._get_recognizer()
-        except Exception as e: raise RuntimeError(f"识别模块暂不可用: {e}") from e
-        report = self._run_recognizer(recognizer, frame)
+        with self._recognizer_lock:
+            try: recognizer = self._get_recognizer()
+            except Exception as e: raise RuntimeError(f"识别模块暂不可用: {e}") from e
+            report = self._run_recognizer(recognizer, frame)
         self._ingest(frame, cv2, report)
         self.add_log(f"本地图片识别完成: {filename}", "success")
         return {"ok": True, "file": filename}

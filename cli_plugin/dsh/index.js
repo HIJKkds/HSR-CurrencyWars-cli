@@ -133,8 +133,9 @@ async function fetchJson(url, { method = 'GET', body, timeoutMs = 30_000, signal
   try {
     const res = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: ac.signal });
     const text = await res.text();
+    const trimmed = text.trim();
     let parsed = null;
-    if (text) { try { parsed = JSON.parse(text); } catch { parsed = null; } }
+    if (trimmed.length > 0) { try { parsed = JSON.parse(trimmed); } catch { parsed = null; } }
     const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
     if (!res.ok) {
       const out = isObject ? { ...parsed } : {};
@@ -144,6 +145,7 @@ async function fetchJson(url, { method = 'GET', body, timeoutMs = 30_000, signal
       if (!out.error) out.error = `HTTP ${res.status}: ${text.slice(0, 300)}`;
       return out;
     }
+    if (trimmed.length === 0) return { ok: true, http_status: res.status };
     if (parsed === null) return { ok: false, http_status: res.status, reason: 'invalid_json', error: `Invalid JSON from ${url}: ${text.slice(0, 300)}` };
     return parsed;
   } finally { clearTimeout(timer); if (signal) signal.removeEventListener('abort', onAbort); }

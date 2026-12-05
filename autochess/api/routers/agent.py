@@ -1,6 +1,6 @@
 """api/routers/agent.py - Agent Bridge 统一后端（/api/v1/agent/*）"""
 from __future__ import annotations
-import logging, threading, time
+import logging, math, tempfile, threading, time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Body, HTTPException, Request
@@ -15,6 +15,58 @@ AGENT_FEED_TOPIC = "agent.feed"
 #: Tauri 悬浮窗承接思考与输出的标准回执文案（overlay open/close 共用）
 TAURI_HUD_MESSAGE = "Agent 思考与输出已直接推送到桌面端右上角 Tauri 悬浮窗（按 F9 显隐）"
 _HUD = {"mode": "tauri_hud", "running": True, "message": TAURI_HUD_MESSAGE}
+
+def _parse_int(value: Any, *, default: int, name: str, lo: Optional[int] = None, hi: Optional[int] = None) -> int:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    if isinstance(value, bool):
+        raise HTTPException(status_code=400, detail={"ok": False, "code": "invalid_params", "reason": "invalid_params",
+                                                    "param": name, "message": f"非法整数参数 {name}: {value!r}"})
+    try:
+        if isinstance(value, float) and not value.is_integer():
+            raise ValueError("non-integer float")
+        num = int(value)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail={"ok": False, "code": "invalid_params", "reason": "invalid_params",
+                                                    "param": name, "message": f"非法整数参数 {name}: {value!r}"})
+    if lo is not None: num = max(lo, num)
+    if hi is not None: num = min(hi, num)
+    return num
+
+def _parse_float(value: Any, *, default: float, name: str, lo: Optional[float] = None, hi: Optional[float] = None) -> float:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default
+    if isinstance(value, bool):
+        raise HTTPException(status_code=400, detail={"ok": False, "code": "invalid_params", "reason": "invalid_params",
+                                                    "param": name, "message": f"非法数值参数 {name}: {value!r}"})
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail={"ok": False, "code": "invalid_params", "reason": "invalid_params",
+                                                    "param": name, "message": f"非法数值参数 {name}: {value!r}"})
+    if not math.isfinite(num):
+        raise HTTPException(status_code=400, detail={"ok": False, "code": "invalid_params", "reason": "invalid_params",
+                                                    "param": name, "message": f"非法数值参数 {name}: {value!r}"})
+    if lo is not None: num = max(lo, num)
+    if hi is not None: num = min(hi, num)
+    return num
+
+def _validate_project_or_temp_path(raw_path: Any, project_root: Path) -> Optional[str]:
+    raw = str(raw_path or "").strip()
+    if not raw:
+        return None
+    proj_root = project_root.resolve()
+    tmp_root = Path(tempfile.gettempdir()).resolve()
+    cand = Path(raw).expanduser()
+    if not cand.is_absolute():
+        cand = proj_root / cand
+    try:
+        resolved = cand.resolve()
+    except (OSError, RuntimeError):
+        return "path_outside_project"
+    if resolved.is_relative_to(proj_root) or resolved.is_relative_to(tmp_root):
+        return None
+    return "path_outside_project"
 
 _OBSERVE_KEYS = ("image_path", "run_ocr", "with_hints", "compact", "lite", "fields", "diagnostics", "save_annotated")
 # 仅等待/解除熔断的动作不触发物理键鼠接管，避免 Coach 监考或纯只读等待意外中断自动对局
@@ -70,24 +122,42 @@ class AgentBridgeService:
             except Exception as exc: logger.warning("广播 engine.status 失败（已忽略）: %s", exc)
     def claim_takeover(self, *, reason: str = "agent_act") -> Dict[str, Any]:
         """进入外部 Agent 实机接管态，并自动安全停止任何运行中的内置自动对局（绝不关闭 18765）。"""
+        reason_str = str(reason or "agent_act")
+        stopped_engine = False
+        es = self.engine_service
+        if es is not None:
+            need_stop = (
+                getattr(es, "_engine_state", "idle") in ("running", "starting", "paused", "stopping")
+                or getattr(es, "_stopping_runner", None) is not None
+            )
+            if need_stop:
+                try:
+                    logger.info("检测到外部 Agent 接管操控 (%s)，自动停止内置自动对局以彻底隔离键鼠与推理模型",
+                                reason_str)
+                    es.stop()
+                except Exception as exc:
+                    logger.warning("Agent 接管时停止内置自动对局异常: %s", exc)
+                cur_state = getattr(es, "_engine_state", "idle")
+                cur_stopping = getattr(es, "_stopping_runner", None)
+                if cur_state != "idle" or cur_stopping is not None:
+                    self._publish_engine_status()
+                    return {
+                        "ok": False,
+                        "agent_takeover": False,
+                        "reason": "engine_stop_timeout",
+                        "engine_state": cur_state,
+                        "error": f"内置自动对局尚未完全退出 (state={cur_state})，暂不能安全接管",
+                        "message": f"内置自动对局尚未完全退出 (state={cur_state})，请稍后重试",
+                    }
+                stopped_engine = True
+                if hasattr(es, "add_log"):
+                    try: es.add_log("外部 Agent 已接管操控，内置自动对局已自动停止并隔离", "info")
+                    except Exception: pass
         with self._lock:
             already = bool(self._takeover_active)
             self._takeover_active = True
             if not already: self._takeover_since = round(time.time(), 3)
-            self._takeover_reason = str(reason or "agent_act")
-        stopped_engine = False
-        es = self.engine_service
-        if es is not None:
-            try:
-                if getattr(es, "_engine_state", "idle") in ("running", "starting", "paused"):
-                    logger.info("检测到外部 Agent 接管操控 (%s)，自动停止内置自动对局以彻底隔离键鼠与推理模型",
-                                self._takeover_reason)
-                    es.stop()
-                    stopped_engine = True
-                    if hasattr(es, "add_log"):
-                        es.add_log("外部 Agent 已接管操控，内置自动对局已自动停止并隔离", "info")
-            except Exception as exc:
-                logger.warning("Agent 接管时停止内置自动对局异常（已忽略）: %s", exc)
+            self._takeover_reason = reason_str
         self._publish_engine_status()
         if not already or stopped_engine: self.publish_feed()
         return {
@@ -181,8 +251,9 @@ class AgentBridgeService:
                              kind=kind, ok=ok, dry_run=dry_run)
         if not res.get("skipped"): self.publish_feed()
         return res
-    def get_feed_snapshot(self, since: int = 0) -> Dict[str, Any]:
-        snap = self.feed.snapshot(since=int(since or 0))
+    def get_feed_snapshot(self, since: Any = 0) -> Dict[str, Any]:
+        since_val = _parse_int(since, default=0, name="since", lo=0)
+        snap = self.feed.snapshot(since=since_val)
         snap["takeover"] = self.is_takeover_active()
         return snap
     def update_hud(self, obs: Dict[str, Any], *, dry_run: Optional[bool] = None) -> None:
@@ -197,11 +268,20 @@ class AgentBridgeService:
         es = self.engine_service
         if es is None:
             return False
-        return getattr(es, "_engine_state", "idle") in ("running", "starting")
+        return (
+            getattr(es, "_engine_state", "idle") in ("running", "starting", "paused", "stopping")
+            or getattr(es, "_stopping_runner", None) is not None
+        )
 
     def observe(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         kwargs: Dict[str, Any] = {k: payload[k] for k in _OBSERVE_KEYS if k in payload and payload[k] is not None}
         if "image_path" not in kwargs and payload.get("image"): kwargs["image_path"] = payload["image"]
+        if kwargs.get("image_path") and _validate_project_or_temp_path(kwargs["image_path"], self.project_root):
+            return {
+                "ok": False,
+                "reason": "path_outside_project",
+                "error": f"image_path 越界（仅允许项目目录或系统临时目录）: {kwargs['image_path']}",
+            }
         if (not kwargs.get("image_path")) and self._is_native_engine_running() and (not self.is_takeover_active()):
             return {
                 "ok": False,
@@ -229,16 +309,19 @@ class AgentBridgeService:
         eff_dry_req = bool(payload.get("dry_run", False)) or bool(getattr(bridge, "dry_run", False))
         # Play 模式实机控制动作自动声明 Agent 接管：立刻停掉并锁定内置自动对局，杜绝推理模型抢鼠标
         if (not eff_dry_req) and (action_norm not in _NON_TAKEOVER_ACTIONS):
-            self.claim_takeover(reason=f"act:{action_norm}")
+            tk = self.claim_takeover(reason=f"act:{action_norm}")
+            if not tk.get("ok"):
+                return tk
         params = payload.get("params") if isinstance(payload.get("params"), dict) else {
             k: v for k, v in payload.items() if k not in _ACT_ENVELOPE_KEYS}
         thinking, next_plan = self._first(payload, "thinking", "thought"), self._first(payload, "next_plan", "plan")
         output = self._first(payload, "output")
         if thinking or next_plan or output:  # 先推思路，保证悬浮窗在动作执行前就能看到意图
             self.push_feed(thinking=thinking, next_plan=next_plan, output=output, action=action, kind="thought")
+        observe_delay_s = _parse_float(payload.get("observe_delay_s"), default=0.25, name="observe_delay_s", lo=0.0, hi=10.0)
         res = bridge.execute(
             action, params, dry_run=payload.get("dry_run"), observe_after=bool(payload.get("observe_after", False)),
-            observe_delay_s=float(payload.get("observe_delay_s", 0.25) or 0.25),
+            observe_delay_s=observe_delay_s,
             observe_with_hints=bool(payload.get("observe_with_hints", False)),
             observe_compact=bool(payload.get("observe_compact", True)), observe_fields=payload.get("observe_fields"))
         self._adopt_bridge_recognizer()
@@ -253,15 +336,43 @@ class AgentBridgeService:
             self.publish_feed()
         return res
     def query(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        limit_val = _parse_int(payload.get("limit"), default=10, name="limit", lo=1, hi=200)
+        offset_val = _parse_int(payload.get("offset"), default=0, name="offset", lo=0)
+        raw_mc = payload.get("max_chars")
+        max_chars_val = None if raw_mc is None else _parse_int(raw_mc, default=0, name="max_chars", lo=1)
         return self.ensure_bridge().query(str(payload.get("kind") or "summary"), name=str(payload.get("name") or ""),
-                                          bond=str(payload.get("bond") or ""), limit=int(payload.get("limit") or 10),
-                                          offset=max(0, int(payload.get("offset") or 0)),
-                                          max_chars=payload.get("max_chars"))
+                                          bond=str(payload.get("bond") or ""), limit=limit_val,
+                                          offset=offset_val, max_chars=max_chars_val)
     def coach(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         command = str(payload.get("command") or "poll").strip()
         params = payload.get("params") if isinstance(payload.get("params"), dict) else {
             k: v for k, v in payload.items() if k != "command"}
         cmd_norm = command.lower().replace("-", "_")
+        if params.get("image_path") and _validate_project_or_temp_path(params["image_path"], self.project_root):
+            return {
+                "ok": False,
+                "reason": "path_outside_project",
+                "error": f"image_path 越界（仅允许项目目录或系统临时目录）: {params['image_path']}",
+            }
+        if params.get("log_path") and _validate_project_or_temp_path(params["log_path"], self.project_root):
+            return {
+                "ok": False,
+                "reason": "path_outside_project",
+                "error": f"log_path 越界（仅允许项目目录或系统临时目录）: {params['log_path']}",
+            }
+        if cmd_norm == "poll":
+            if "since_seq" in params:
+                params["since_seq"] = _parse_int(params.get("since_seq"), default=0, name="since_seq", lo=0)
+            if "since_offset" in params:
+                params["since_offset"] = _parse_int(params.get("since_offset"), default=0, name="since_offset", lo=0)
+            if "limit" in params:
+                params["limit"] = _parse_int(params.get("limit"), default=60, name="limit", lo=1, hi=200)
+            elif "log_limit" in params:
+                params["log_limit"] = _parse_int(params.get("log_limit"), default=60, name="log_limit", lo=1, hi=200)
+        elif cmd_norm == "capture_milestone" and params.get("hp") is not None:
+            params["hp"] = _parse_int(params.get("hp"), default=0, name="hp")
+        elif cmd_norm == "lessons" and "limit" in params:
+            params["limit"] = _parse_int(params.get("limit"), default=15, name="limit", lo=1, hi=200)
         if cmd_norm == "capture_milestone" and (not params.get("image_path")) and self._is_native_engine_running() and (not self.is_takeover_active()):
             return {
                 "ok": False,
@@ -280,10 +391,15 @@ class AgentBridgeService:
                                output=f"[Coach] {plan_txt}", action="coach_guide")
         return res
     def configure(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        raw_fps = payload.get("capture_fps")
+        raw_interval = payload.get("capture_min_interval_s")
+        fps_val = None if raw_fps is None else _parse_float(raw_fps, default=2.0, name="capture_fps", lo=0.2, hi=30.0)
+        interval_val = None if raw_interval is None else _parse_float(
+            raw_interval, default=0.35, name="capture_min_interval_s", lo=0.0, hi=5.0)
         return self.ensure_bridge().configure(
             dry_run=payload.get("dry_run"), require_foreground=payload.get("require_foreground"),
             click_mode=payload.get("click_mode"), capture_mode=payload.get("capture_mode"),
-            capture_fps=payload.get("capture_fps"), capture_min_interval_s=payload.get("capture_min_interval_s"))
+            capture_fps=fps_val, capture_min_interval_s=interval_val)
     def health(self, lite: bool = False) -> Dict[str, Any]:
         bridge = self._bridge
         payload: Dict[str, Any] = {
@@ -332,8 +448,8 @@ def _svc(request: Request) -> AgentBridgeService:
     return get_agent_service(request)
 
 @router.get("/health")
-def agent_health(request: Request, lite: int = 0):
-    return _svc(request).health(lite=bool(int(lite or 0)))
+def agent_health(request: Request, lite: str = "0"):
+    return _svc(request).health(lite=bool(_parse_int(lite, default=0, name="lite")))
 
 @router.get("/status")
 def agent_status(request: Request):
@@ -371,8 +487,8 @@ def agent_overlay_push(request: Request, payload: Dict[str, Any] = Body(default_
     return res
 
 @router.get("/overlay/feed")
-def agent_overlay_feed(request: Request, since: int = 0):
-    return _svc(request).get_feed_snapshot(since=int(since or 0))
+def agent_overlay_feed(request: Request, since: str = "0"):
+    return _svc(request).get_feed_snapshot(since=since)
 
 @router.post("/overlay/clear")
 def agent_overlay_clear(request: Request, _payload: Dict[str, Any] = Body(default_factory=dict)):

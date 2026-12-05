@@ -235,7 +235,7 @@ def _split_population_digits(digits: str, *, explicit_separator: bool = False) -
         if digits.endswith("10"):
             head = digits[:-2]
             if head and head.isdigit():
-                got = _accept_pop(int(head), 10, allow_overcap=explicit_separator)
+                got = _accept_pop(int(head), 10, allow_overcap=True)
                 if got is not None:
                     return got
         # 斜杠误识为 "1" 的粘连形态："12110" -> "12" + "1" + "10"，"10110" -> "10" + "1" + "10"
@@ -249,15 +249,27 @@ def _split_population_digits(digits: str, *, explicit_separator: bool = False) -
     return None
 
 
+_RE_POP_TRUE_SLASH_RAW = re.compile(r"([0-9OoIl|!SsB]{1,2})\s*[/\\／]\s*([0-9OoIl|!SsB]{1,2})")
+_RE_POP_CONFUSED_SLASH_RAW = re.compile(r"([0-9OoSsB]{1,2})\s*[|Il!]\s*([0-9OoSsB]{1,2})")
+
+
 def _parse_population(raw: str, normalized: str) -> NumericReading:
+    # 1. Split explicit slash (/ \ ／ or confused | I l !) before token confusion cleaning
+    m_raw = _RE_POP_TRUE_SLASH_RAW.search(normalized) or _RE_POP_CONFUSED_SLASH_RAW.search(normalized)
+    if m_raw:
+        cur_s = _clean_numeric_tokens(m_raw.group(1))
+        max_s = _clean_numeric_tokens(m_raw.group(2))
+        if cur_s.isdigit() and max_s.isdigit():
+            cur, mx = int(cur_s), int(max_s)
+            if POP_RANGE[0] <= cur <= POP_RANGE[1] and POP_MAX_RANGE[0] <= mx <= POP_MAX_RANGE[1]:
+                return NumericReading(value=cur, confidence=0.95, reason="ok", raw_text=raw, pair=(cur, mx))
+            return _fail(raw, "out_of_range")
     signature = _clean_numeric_tokens(normalized)
-    # 1. 显式斜杠（含 / \ ／ 及被误识为 | I l ! 的分隔符）
     m = _RE_POP_SLASH.search(signature)
     if m:
         cur_s, max_s = m.group(1), m.group(2)
         if cur_s.isdigit() and max_s.isdigit():
             cur, mx = int(cur_s), int(max_s)
-            # 显式斜杠分裂点唯一：允许 12/10 这类超编读数如实上报，绝不静默丢弃
             if POP_RANGE[0] <= cur <= POP_RANGE[1] and POP_MAX_RANGE[0] <= mx <= POP_MAX_RANGE[1]:
                 return NumericReading(value=cur, confidence=0.95, reason="ok", raw_text=raw, pair=(cur, mx))
             return _fail(raw, "out_of_range")
@@ -267,7 +279,7 @@ def _parse_population(raw: str, normalized: str) -> NumericReading:
         return _fail(raw, "malformed")
     if len(digits_groups) >= 2:
         cur, mx = int(digits_groups[0]), int(digits_groups[1])
-        if POP_RANGE[0] <= cur <= POP_RANGE[1] and POP_MAX_RANGE[0] <= mx <= POP_MAX_RANGE[1] and cur <= mx:
+        if POP_RANGE[0] <= cur <= POP_RANGE[1] and POP_MAX_RANGE[0] <= mx <= POP_MAX_RANGE[1]:
             return NumericReading(value=cur, confidence=0.9, reason="ok", raw_text=raw, pair=(cur, mx))
         return _fail(raw, "out_of_range")
     pair = _split_population_digits(digits_groups[0])
