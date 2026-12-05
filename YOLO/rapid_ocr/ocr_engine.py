@@ -194,6 +194,7 @@ class RapidOCREngine:
         if image is None or image.size == 0: return [], 0.0
         image = self._normalize_bgr(image); upscaled = image.shape[0] < 36 or image.shape[1] < 36
         if upscaled: image = cv2.resize(image, (0, 0), fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
+        if self.ocr is None: self.ocr = self._build_rapid_ocr()
         t0 = time.perf_counter(); results, _ = self.ocr(image); cost_ms = (time.perf_counter() - t0) * 1000.0; detections = []
         for box, text, score in (results or []):
             score = float(score)
@@ -271,6 +272,7 @@ class RapidOCREngine:
                     and callable(getattr(ocr_obj, 'text_rec', None)))
 
     def _infer_prepared_roi(self, roi: np.ndarray, skip_det: bool) -> Tuple[str, float]:
+        if self.ocr is None: self.ocr = self._build_rapid_ocr()
         if skip_det:
             try: results, _ = self.ocr(roi, use_det=False, use_cls=False)
             except Exception: results, _ = self.ocr(roi)

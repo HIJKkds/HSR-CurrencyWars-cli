@@ -409,5 +409,129 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
 
         self.assertFalse(alive_inside_gc.get("alive"), "EngineService.shutdown() still held local `rec` when gc.collect() ran")
 
+    # ------------------------------------------------------------------
+    # 二次启停回归 1: ocr_guards 不保留已 release 的僵尸实例 + RapidOCREngine 懒恢复
+    # ------------------------------------------------------------------
+    def test_ocr_guards_and_rapid_ocr_survive_release_restart(self):
+        import numpy as np
+        from rapid_ocr.ocr_engine import RapidOCREngine
+        from core.perception import ocr_engine as ocr_facade
+        from core.state_machine.subtasks import ocr_guards
+
+        # RapidOCREngine._infer_prepared_roi must lazily rebuild self.ocr if None
+        eng = RapidOCREngine.__new__(RapidOCREngine)
+        eng.ocr = None
+        eng.text_score_thresh = 0.5
+        rebuilt = []
+        def _fake_build():
+            rebuilt.append(True)
+            return lambda _roi, **_kw: ([[[[0, 0], [10, 0], [10, 10], [0, 10]], "确认", 0.99]], 1.0)
+        eng._build_rapid_ocr = _fake_build
+        text, score = eng._infer_prepared_roi(np.zeros((16, 16, 3), dtype=np.uint8), skip_det=True)
+        self.assertTrue(rebuilt, "RapidOCREngine must lazily rebuild self.ocr when None")
+        self.assertEqual(text, "确认")
+        self.assertGreater(score, 0.9)
+
+        # ocr_guards._get_subtask_ocr_engine must not return a released stale instance with ocr=None
+        orig_shared = ocr_facade._GLOBAL_OCR_ENGINE
+        orig_get = ocr_facade.get_shared_ocr_engine
+        try:
+            first = types.SimpleNamespace(ocr=object())
+            second = types.SimpleNamespace(ocr=object())
+            state = {"cur": first}
+            ocr_facade.get_shared_ocr_engine = lambda: state["cur"]  # type: ignore[assignment]
+            got1 = ocr_guards._get_subtask_ocr_engine()
+            self.assertIs(got1, first)
+            # Simulate release_shared_ocr_engine() -> first.ocr = None, then restart -> second
+            first.ocr = None
+            state["cur"] = second
+            got2 = ocr_guards._get_subtask_ocr_engine()
+            self.assertIs(got2, second, "ocr_guards returned stale released instance with ocr=None")
+        finally:
+            ocr_facade._GLOBAL_OCR_ENGINE = orig_shared
+            ocr_facade.get_shared_ocr_engine = orig_get  # type: ignore[assignment]
+
+    # ------------------------------------------------------------------
+    # 二次启停回归 2: capture.start() 清 _session_reused_for_single + 三缓冲限帧/降频判空
+    # ------------------------------------------------------------------
+    def test_capture_start_clears_single_reuse_and_triple_buffer_throttle_works(self):
+        import numpy as np
+        from core.infra import capture as cap_mod
+
+        cap = cap_mod.StarRailCapture.__new__(cap_mod.StarRailCapture)
+        cap._state_lock = threading.Lock()
+        cap._frame_lock = threading.Lock()
+        cap._frame_event = threading.Event()
+        cap.is_running = True
+        cap._session_reused_for_single = True
+        cap._latest_frame = None
+        cap._deferred_raw_frame = None
+        cap._deferred_converted_frame = None
+        cap._triple_buffer = None
+        cap._last_frame_ts = 0.0
+        cap._last_consumed_ts = time.time()
+        cap._last_publish_mono = 0.0
+        cap._max_fps_override = 1.0  # 1 FPS throttle
+        cap._fps_start_time = time.time()
+        cap._fps_count = 0
+        cap.current_fps = 0.0
+        cap.is_black_frame = lambda _f: False
+
+        # start() while already running must clear _session_reused_for_single
+        self.assertTrue(cap.start())
+        self.assertFalse(cap._session_reused_for_single, "start() must clear _session_reused_for_single when already running")
+
+        # Publish first frame into triple buffer -> _latest_frame stays None, _has_published_frame() is True
+        bgra = np.zeros((4, 6, 4), dtype=np.uint8)
+        bgra[:, :, 0] = 11
+        cap._publish_bgra_frame(bgra)
+        self.assertTrue(cap._has_published_frame())
+
+        # Second frame immediately after must be throttled by _max_fps_override (1.0 FPS) even when _latest_frame is None
+        bgra2 = np.zeros((4, 6, 4), dtype=np.uint8)
+        bgra2[:, :, 0] = 99
+        cap._publish_bgra_frame(bgra2)
+        out, _ts = cap._triple_buffer.acquire_latest_consumer_frame(timeout=0.05, pin=False)
+        self.assertEqual(int(out[0, 0, 0]), 11, "_max_fps_override failed to throttle under triple_buffer")
+
+    # ------------------------------------------------------------------
+    # 小隐患 1 & 2: ort_providers 导入 Dict + runner stop 后再次 start 重建 session_store
+    # ------------------------------------------------------------------
+    def test_ort_providers_has_dict_import_and_runner_reopens_closed_store(self):
+        import tempfile
+        from core.infra import ort_providers
+        from core.state_machine._session.store import MatchSessionStore
+        from core.state_machine.runner import CurrencyWarGameRunner
+
+        self.assertTrue(hasattr(ort_providers, "Dict"), "ort_providers must import Dict from typing")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MatchSessionStore(session_dir=Path(tmp))
+            store.close()
+            self.assertTrue(store._closed)
+
+            runner = CurrencyWarGameRunner.__new__(CurrencyWarGameRunner)
+            runner._lifecycle_lock = threading.Lock()
+            runner._running = False
+            runner._paused = False
+            runner._stop_event = threading.Event()
+            runner._pause_event = threading.Event()
+            runner._thread = None
+            runner._kill_switch_thread = None
+            runner.dry_run = True
+            runner.executor = None
+            runner.capture_device = types.SimpleNamespace(start=lambda: True, stop=lambda: None)
+            runner._owns_recognizer = False
+            runner._recognizer = None
+            runner.session_store = store
+            runner.log = lambda *_a, **_k: None
+            runner._run_loop = lambda: None
+
+            runner.start()
+            try:
+                self.assertFalse(runner.session_store._closed, "runner.start() must reopen/rebuild closed session_store")
+            finally:
+                runner.stop()
+
 if __name__ == "__main__":
     unittest.main()

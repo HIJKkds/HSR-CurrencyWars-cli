@@ -113,6 +113,9 @@ class CurrencyWarGameRunner:
             self._stop_event.clear()
             self._running, self._paused = True, False
             self._pause_event.set()
+            if getattr(getattr(self, "session_store", None), "_closed", False):
+                from core.state_machine._session.store import MatchSessionStore
+                self.session_store = MatchSessionStore(session_dir = getattr(self.session_store, "session_dir", None))
             self._thread = threading.Thread(target = self._run_loop, daemon = True, name = "CurrencyWarRunnerThread")
             try:
                 if not self.capture_device.start(): logger.warning("常驻捕获启动失败，回退单帧捕获。")

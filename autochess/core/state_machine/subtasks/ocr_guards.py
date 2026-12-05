@@ -22,16 +22,21 @@ def _memo_put(key: Optional[Tuple[Any, ...]], text: str) -> None:
 def _get_subtask_ocr_engine() -> Any:
     global _subtask_ocr_engine_instance
     with _subtask_ocr_lock:
-        if _subtask_ocr_engine_instance is None:
+        try:
+            from core.perception.ocr_engine import get_shared_ocr_engine
+            shared = get_shared_ocr_engine()
+            if shared is not None and getattr(shared, "ocr", None) is not None:
+                _subtask_ocr_engine_instance = shared
+                return shared
+        except Exception:
+            pass
+        if _subtask_ocr_engine_instance is None or getattr(_subtask_ocr_engine_instance, "ocr", None) is None:
             try:
-                try:
-                    from core.perception.ocr_engine import get_shared_ocr_engine
-                    _subtask_ocr_engine_instance = get_shared_ocr_engine()
-                except ImportError: _subtask_ocr_engine_instance = None
-                if _subtask_ocr_engine_instance is None:
-                    from core.perception.ocr_engine import RapidOCREngine
-                    if RapidOCREngine is not None: _subtask_ocr_engine_instance = RapidOCREngine()
-            except Exception as exc: logger.debug(f"Subtask 局部 OCR 引擎加载失败: {exc}"); _subtask_ocr_engine_instance = None
+                from core.perception.ocr_engine import RapidOCREngine
+                _subtask_ocr_engine_instance = RapidOCREngine() if RapidOCREngine is not None else None
+            except Exception as exc:
+                logger.debug(f"Subtask 局部 OCR 引擎加载失败: {exc}")
+                _subtask_ocr_engine_instance = None
         return _subtask_ocr_engine_instance
 def _crop_digest(frame: Any, box: Sequence[float]) -> Optional[Tuple[int, int, int, int, bytes]]:
     if frame is None or not hasattr(frame, "shape") or getattr(frame, "size", 0) == 0: return None

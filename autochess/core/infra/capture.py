@@ -267,6 +267,7 @@ class StarRailCapture:
         """启动后台高帧率内存捕捉线程（按配置选择 WGC 或 Win32 BitBlt）。"""
         with self._state_lock:
             if self.is_running:
+                self._session_reused_for_single = False
                 logger.warning("捕获器已处于运行状态。")
                 return True
             if self._capture_thread is not None:
@@ -302,6 +303,10 @@ class StarRailCapture:
                 return False
             logger.info(f"已启动独立窗口内存捕获 [方式: {backend.upper()}]，目标窗口: [{self.matched_title}] (HWND: {self.hwnd})")
             return True
+
+    def _has_published_frame(self, cap_cfg=None) -> bool:
+        cfg = cap_cfg if cap_cfg is not None else GLOBAL_SETTINGS.capture
+        return (self._triple_buffer is not None) if cfg.triple_buffer_enabled else (self._latest_frame is not None)
 
     def _ensure_latest_frame_buffer(self, height: int, width: int) -> np.ndarray:
         """在 _frame_lock 保护下取得自持有的 (h, w, 3) uint8 最新帧缓冲（按需重建）。"""
@@ -373,7 +378,7 @@ class StarRailCapture:
         now_mono = time.monotonic()
         if (
             self._max_fps_override is not None
-            and self._latest_frame is not None
+            and self._has_published_frame()
             and (now_mono - self._last_publish_mono) < (1.0 / self._max_fps_override)
         ):
             return
@@ -388,7 +393,7 @@ class StarRailCapture:
                 self._session_reused_for_single = False
                 threading.Thread(target=self.stop, name="CaptureIdleStop", daemon=True).start()
                 return
-        has_frame = (self._triple_buffer is not None) if cap_cfg.triple_buffer_enabled else (self._latest_frame is not None)
+        has_frame = self._has_published_frame(cap_cfg)
         need_convert = (not has_frame) or (now - self._last_consumed_ts < 0.50)
         if not need_convert:
             # 长时间无消费者：仅暂存原始帧，跳过整帧 cvtColor
@@ -455,6 +460,7 @@ class StarRailCapture:
         """清空帧缓冲并唤醒等待方（停止/窗口失效时使用）。"""
         with self._frame_lock:
             self._latest_frame = None
+            self._triple_buffer = None
             self._deferred_raw_frame = None
             self._last_frame_ts = 0.0
         self._frame_event.set()
@@ -466,7 +472,7 @@ class StarRailCapture:
         if self._max_fps_override is not None:
             target_fps = min(target_fps, self._max_fps_override)
         frame_interval = 1.0 / target_fps
-        if self._latest_frame is not None and (time.time() - self._last_consumed_ts >= 0.50):
+        if self._has_published_frame(cap_cfg) and (time.time() - self._last_consumed_ts >= 0.50):
             frame_interval = max(frame_interval, 0.05)
         sleep_sec = frame_interval - (time.perf_counter() - t_start)
         if sleep_sec > 0:
@@ -547,9 +553,9 @@ class StarRailCapture:
 
     def get_latest_frame(self, timeout: float = 2.0) -> Optional[np.ndarray]:
         """安全获取最新捕获画面（BGR numpy 数组，永远是独立副本）。"""
-        if not self.is_running and self._latest_frame is None and self._deferred_raw_frame is None:
+        if not self.is_running and (not self._has_published_frame()) and self._deferred_raw_frame is None:
             return None
-        if self._latest_frame is None and self._deferred_raw_frame is None:
+        if (not self._has_published_frame()) and self._deferred_raw_frame is None:
             if not self._frame_event.wait(timeout=timeout):
                 logger.warning(f"获取首帧超时 ({timeout}s)。")
                 return None
