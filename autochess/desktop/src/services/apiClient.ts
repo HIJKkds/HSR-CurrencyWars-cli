@@ -178,7 +178,6 @@ export class ApiClient {
   stopEngine(): Promise<EngineStatus> { return this.post("/api/v1/engine/stop"); }
   abortEngine(): Promise<EngineStatus> { return this.post("/api/v1/engine/abort"); }
   captureOnce(): Promise<{ ok: boolean }> { return this.post("/api/v1/engine/capture", undefined, 30000); }
-  stepOnce(): Promise<{ ok: boolean }> { return this.post("/api/v1/engine/step", undefined, 30000); }
   saveSnapshot(): Promise<{ path: string; filename: string }> { return this.post("/api/v1/engine/save-snapshot"); }
   async testUploadedImage(file: File): Promise<{ ok: boolean; file: string }> {
     if (!this.authToken && isTauriEnv()) await this.syncAuthToken();

@@ -44,6 +44,9 @@ export function SettingsPage() {
   const hotkeyStatuses = useAppStore((s) => s.hotkeyStatuses);
   const refreshHotkeyStatuses = useAppStore((s) => s.refreshHotkeyStatuses);
   const updateHotkeys = useAppStore((s) => s.updateHotkeys);
+  const dryRunMode = useAppStore((s) => s.dryRunMode);
+  const setDryRunMode = useAppStore((s) => s.setDryRunMode);
+  const [recordingAction, setRecordingAction] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const [elevating, setElevating] = useState(false);
   const [autoElevate, setAutoElevate] = useState<AutoElevateStatus | null>(null);
@@ -60,6 +63,25 @@ export function SettingsPage() {
   }, [gameStatus.is_admin]);
   useEffect(() => () => { if (resetTimerRef.current !== null) window.clearTimeout(resetTimerRef.current); }, []);
   useEffect(() => { void refreshHotkeyStatuses(); }, [refreshHotkeyStatuses]);
+  useEffect(() => {
+    if (!recordingAction) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === "Escape" && !e.shiftKey && !e.ctrlKey && !e.altKey) { setRecordingAction(null); return; }
+      if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+      const mods: string[] = [];
+      if (e.ctrlKey) mods.push("Ctrl");
+      if (e.altKey) mods.push("Alt");
+      if (e.shiftKey) mods.push("Shift");
+      const keyName = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      const accel = [...mods, keyName].join("+");
+      const action = recordingAction;
+      setRecordingAction(null);
+      void updateHotkeys({ [action]: accel });
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [recordingAction, updateHotkeys]);
   const handleRelaunchAdmin = async () => {
     setElevating(true);
     try { await relaunchAsAdmin(); } catch (e) { showToast(formatError(e, "未能以管理员身份重启")); } finally { setElevating(false); }
@@ -139,7 +161,14 @@ export function SettingsPage() {
         {HOTKEY_ROWS.map((hotkey) => (
           <Row key={hotkey.action} title={hotkey.title} tone={hotkey.danger ? "danger" : undefined}>
             <HotkeyBadge status={hotkeyStatuses.find((item) => normalizeHotkeyAction(item.action) === hotkey.action)} />
-            <Kbd>{preferences.hotkeys[hotkey.action] || hotkey.fallback}</Kbd>
+            <button
+              type="button"
+              onClick={() => setRecordingAction((cur) => (cur === hotkey.action ? null : hotkey.action))}
+              title="点击后按下新快捷键组合（Esc 取消）"
+              className="rounded transition-opacity hover:opacity-80"
+            >
+              <Kbd>{recordingAction === hotkey.action ? "请按键…" : (preferences.hotkeys[hotkey.action] || hotkey.fallback)}</Kbd>
+            </button>
           </Row>
         ))}
         <Row title="重新注册全局快捷键" desc={hotkeyHint}>
@@ -154,12 +183,20 @@ export function SettingsPage() {
         <Row title="后续启动自动管理员授权（免 UAC）" desc={autoElevate?.elevation_reason || "通过计划任务在启动时自动提权"}>
           {autoElevate?.elevation_mode !== undefined && <span className="text-[11px] text-fg-3 shrink-0">{ELEVATION_MODE_LABEL[autoElevate.elevation_mode]}</span>}
           {autoElevate ? (
-            <Switch checked={autoElevate.auto_elevate_enabled} disabled={togglingAutoElevate} onChange={(next) => void handleToggleAutoElevate(next)} label="自动管理员授权" />
+            <Switch
+              checked={autoElevate.auto_elevate_enabled}
+              disabled={togglingAutoElevate || autoElevate.elevation_mode === "explicit_uac" || autoElevate.elevation_mode === "unsupported"}
+              onChange={(next) => void handleToggleAutoElevate(next)}
+              label="自动管理员授权"
+            />
           ) : <span className="text-[11px] text-fg-3">仅桌面端可配置</span>}
         </Row>
         <Row title="非游戏窗口置顶时暂停操作" desc="前台安全守护，强制开启且不可关闭"><ReadonlyFlag text="已强制开启" /></Row>
         <Row title="游戏关闭时自动停止并退出程序">
           <Switch checked={preferences.exit_with_game} onChange={(next) => void updatePreferences({ exit_with_game: next })} label="游戏关闭时退出程序" />
+        </Row>
+        <Row title="演练模式（不控制键鼠）" desc="开启后仅执行视觉识别与决策建议，不向游戏发送真实键鼠输入">
+          <Switch checked={dryRunMode} disabled={engineStatus.state === "running" || engineStatus.state === "paused"} onChange={(next) => setDryRunMode(next)} label="演练模式" />
         </Row>
         <Row title="关闭主窗口行为"><ReadonlyFlag text="完全退出" /></Row>
       </Panel>

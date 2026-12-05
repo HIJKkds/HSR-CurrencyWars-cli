@@ -64,28 +64,37 @@ export function ReportPage() {
   const showToast = useAppStore((s) => s.showToast);
   const [lineupCode, setLineupCode] = useState("");
   const [decodePreview, setDecodePreview] = useState("");
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const handleGenerateCode = async () => {
+    if (busyAction) return;
+    setBusyAction("encode");
     try {
       const res = await apiClient.encodeLineup();
       setLineupCode(res.code);
       try { await navigator.clipboard?.writeText(res.code); showToast("已生成并复制当前阵容码"); } catch { showToast("已生成当前阵容码"); }
     } catch (e) { showToast(formatError(e, "生成阵容码失败")); }
+    finally { setBusyAction(null); }
   };
   const handleDecodeCode = async () => {
-    if (!lineupCode.trim()) return;
+    if (busyAction || !lineupCode.trim()) return;
+    setBusyAction("decode");
     try {
       const res = await apiClient.decodeLineup(lineupCode);
       setDecodePreview(formatDecodedLineup(res.data));
       showToast("阵容码校验通过");
     } catch (e) { setDecodePreview(""); showToast(formatError(e, "阵容码无效")); }
+    finally { setBusyAction(null); }
   };
   const handleExportReport = async (fmt: "html" | "json") => {
+    if (busyAction) return;
+    setBusyAction(`export_${fmt}`);
     try {
       const res = await apiClient.exportReport(fmt);
       if (res.ok === true && res.exists === true) return showToast(`战报已导出: ${fmt === "html" ? res.html_path : res.json_path}`);
       const reason = (res.reason || "").trim() || (!res.exists ? "后端未生成战报文件，请先完整打完一局后再导出" : "后端未确认导出成功");
       showToast(`导出失败：${reason}`);
     } catch (e) { showToast(formatError(e, "导出失败")); }
+    finally { setBusyAction(null); }
   };
   const handleOpenReportsDir = async () => {
     try { await apiClient.openDirectory("reports"); } catch (e) { showToast(formatError(e, "打开目录失败")); }
@@ -107,8 +116,8 @@ export function ReportPage() {
             <div className="text-[11px] text-fg-3">S2 阵容码</div>
             <div className="flex flex-wrap items-center gap-1.5">
               <input value={lineupCode} onChange={(e) => setLineupCode(e.target.value)} placeholder="粘贴或生成 S2 阵容码…" aria-label="S2 阵容码" className="field font-mono-code flex-1 min-w-[140px]" />
-              <Button variant="primary" size="sm" onClick={() => void handleGenerateCode()}>生成并复制</Button>
-              <Button variant="secondary" size="sm" onClick={() => void handleDecodeCode()}>解析</Button>
+              <Button variant="primary" size="sm" disabled={busyAction !== null} onClick={() => void handleGenerateCode()}>{busyAction === "encode" ? "生成中…" : "生成并复制"}</Button>
+              <Button variant="secondary" size="sm" disabled={busyAction !== null} onClick={() => void handleDecodeCode()}>{busyAction === "decode" ? "解析中…" : "解析"}</Button>
             </div>
             {decodePreview && <div className="card-inset px-2.5 py-2 text-[11px] font-mono-code text-fg-2 break-all">{decodePreview}</div>}
           </div>
@@ -121,7 +130,7 @@ export function ReportPage() {
           actions={
             <>
               {(["html", "json"] as const).map((fmt) => (
-                <Button key={fmt} variant="ghost" size="sm" onClick={() => void handleExportReport(fmt)} title={`导出 ${fmt.toUpperCase()} 战报`}>{fmt.toUpperCase()}</Button>
+                <Button key={fmt} variant="ghost" size="sm" disabled={busyAction !== null} onClick={() => void handleExportReport(fmt)} title={`导出 ${fmt.toUpperCase()} 战报`}>{busyAction === `export_${fmt}` ? "导出中…" : fmt.toUpperCase()}</Button>
               ))}
               <Button variant="ghost" size="sm" icon={<FolderOpen className="w-3 h-3" />} onClick={() => void handleOpenReportsDir()} title="打开战报目录">目录</Button>
             </>
