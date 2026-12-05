@@ -1378,16 +1378,19 @@ impl<'a> SimEnv<'a> {
                         }
                     }
                 }
-                if let Some((hi, target_role)) = sg_pos {
+                // Parity with Python `cw_sim/environment.py`: scapegoat only triggers when its
+                // bound role is actually deployed on the field (never grant free win for an absent unit).
+                let victim_hit = sg_pos.and_then(|(hi, target_role)| {
+                    self.field.iter().position(|u| u.role_id == target_role).map(|vpos| (hi, vpos))
+                });
+                if let Some((hi, vpos)) = victim_hit {
                     self.scapegoat_used = true;
-                    if let Some(vpos) = self.field.iter().position(|u| u.role_id == target_role) {
-                        let victim = self.field.remove(vpos);
-                        self.pool.return_copies(self.bundle, victim.role_id, victim.copies_consumed());
-                        self.overflow_items(victim.items_slice());
-                        let refund = (victim.cost as i32).max(1);
-                        self.gold += refund;
-                        self.total_gold_earned += refund;
-                    }
+                    let victim = self.field.remove(vpos);
+                    self.pool.return_copies(self.bundle, victim.role_id, victim.copies_consumed());
+                    self.overflow_items(victim.items_slice());
+                    let refund = (victim.cost as i32).max(1);
+                    self.gold += refund;
+                    self.total_gold_earned += refund;
                     self.modifiers.selected_halos.remove(hi);
                     self.wins += 1;
                     self.win_streak += 1;

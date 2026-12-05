@@ -216,8 +216,11 @@ pub fn encode_response_bounded(response: &NativeResponse, state: &DataPlaneState
     if bytes.len() <= MAX_LINE_BYTES {
         return bytes;
     }
+    let mut req_ctx = NativeRequest::default();
+    req_ctx.id = response.id;
+    req_ctx.op = response.op.clone();
     let too_large = NativeResponse::failure(
-        &NativeRequest::default(),
+        &req_ctx,
         state,
         "frame_too_large",
         format!("响应帧 {} 字节超过上限 {} 字节", bytes.len(), MAX_LINE_BYTES),
@@ -502,8 +505,9 @@ mod tests {
         assert_eq!(bounded.last(), Some(&b'\n'));
         assert!(!NativeResponse::parse_line(std::str::from_utf8(&bounded).unwrap()).unwrap().ok);
 
+        let req = NativeRequest::new(NativeOp::CaptureFrame).with_id(99);
         let huge = NativeResponse::success(
-            &NativeRequest::default(),
+            &req,
             &state,
             json!({ "pad": "x".repeat(MAX_LINE_BYTES + 64) }),
         );
@@ -513,6 +517,8 @@ mod tests {
         let parsed = NativeResponse::parse_line(std::str::from_utf8(&bounded).unwrap()).expect("替换帧必须可解析");
         assert!(!parsed.ok);
         assert_eq!(parsed.reason, "frame_too_large");
+        assert_eq!(parsed.id, 99);
+        assert_eq!(parsed.op, "capture_frame");
     }
 }
 

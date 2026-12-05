@@ -8,6 +8,7 @@ mutating op is refused locally with reason="fused" until reset_abort succeeds. T
 accelerator, never a correctness dependency: get_client()/probe() degrade to None and never raise."""
 from __future__ import annotations
 import base64, ctypes, errno, itertools, json, logging, mmap, struct, sys, threading, time
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Dict, Mapping, Optional
 try:  # pragma: no cover - wintypes exists on Windows only
@@ -62,6 +63,8 @@ _SHM_MAGIC = 0x4357_5348_4D46_524D
 _SHM_HEADER_STRUCT = struct.Struct("<QQIIII")
 _SHM_HEADER_BYTES = _SHM_HEADER_STRUCT.size  # 32 bytes
 _SHM_CACHE_LOCK = threading.Lock()
+_SHM_CACHE_MAX_SLOTS = 8       # 覆盖服务端 4 槽环形共享内存（含短暂代际切换）
+_SHM_SLOTS: "OrderedDict[tuple, Any]" = OrderedDict()
 _SHM_CACHE: Dict[str, Any] = {"name": "", "size": 0, "mm": None}
 _SHM_TEAR_RETRIES = 2          # seqlock 撕裂时的本地重读次数（不含首次读取）
 _SHM_TEAR_RETRY_SLEEP_S = 0.004
@@ -72,11 +75,20 @@ class _ShmTornFrame(Exception):
 
 
 def _invalidate_shm_cache(label: str = "") -> None:
-    """关闭并清空共享内存映射缓存：映射损坏/几何不一致/IO 异常后必须彻底失效再重建。"""
+    """关闭并清空全部共享内存映射缓存：映射损坏/几何不一致/IO 异常后必须彻底失效再重建。"""
     with _SHM_CACHE_LOCK:
-        mm = _SHM_CACHE.get("mm")
+        to_close = []
+        seen_ids = set()
+        for mm in _SHM_SLOTS.values():
+            if mm is not None and id(mm) not in seen_ids:
+                seen_ids.add(id(mm))
+                to_close.append(mm)
+        _SHM_SLOTS.clear()
+        mm_cur = _SHM_CACHE.get("mm")
+        if mm_cur is not None and id(mm_cur) not in seen_ids:
+            to_close.append(mm_cur)
         _SHM_CACHE["mm"], _SHM_CACHE["name"], _SHM_CACHE["size"] = None, "", 0
-    if mm is not None:
+    for mm in to_close:
         try:
             mm.close()
         except Exception as exc:
@@ -84,19 +96,23 @@ def _invalidate_shm_cache(label: str = "") -> None:
 
 
 def _open_shm_cached(shm_name: str, shm_size: int) -> Any:
-    """返回（必要时重建）共享内存映射；必须在 _SHM_CACHE_LOCK 内调用。"""
-    mm = _SHM_CACHE.get("mm")
-    if mm is not None and _SHM_CACHE.get("name") == shm_name and _SHM_CACHE.get("size") == shm_size:
+    """按 (shm_name, shm_size) LRU 复用多槽共享内存映射（适配服务端 4 槽环形写）；必须在 _SHM_CACHE_LOCK 内调用。"""
+    key = (shm_name, int(shm_size))
+    mm = _SHM_SLOTS.get(key)
+    if mm is not None:
+        _SHM_SLOTS.move_to_end(key)
+        _SHM_CACHE["mm"], _SHM_CACHE["name"], _SHM_CACHE["size"] = mm, shm_name, int(shm_size)
         return mm
-    stale = mm
-    _SHM_CACHE["mm"], _SHM_CACHE["name"], _SHM_CACHE["size"] = None, "", 0
-    if stale is not None:
-        try:
-            stale.close()
-        except Exception as exc:
-            logger.debug("重建共享内存映射前关闭旧映射失败: %s", exc)
     mm = mmap.mmap(-1, int(shm_size), tagname=shm_name, access=mmap.ACCESS_READ)
+    _SHM_SLOTS[key] = mm
     _SHM_CACHE["mm"], _SHM_CACHE["name"], _SHM_CACHE["size"] = mm, shm_name, int(shm_size)
+    while len(_SHM_SLOTS) > _SHM_CACHE_MAX_SLOTS:
+        _old_key, stale = _SHM_SLOTS.popitem(last=False)
+        if stale is not None and stale is not mm:
+            try:
+                stale.close()
+            except Exception as exc:
+                logger.debug("淘汰旧共享内存槽位映射失败: %s", exc)
     return mm
 
 

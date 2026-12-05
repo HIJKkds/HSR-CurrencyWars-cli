@@ -59,7 +59,7 @@ cw-core/
 - **权限与并发**：SDDL 仅授权 `SYSTEM` + 当前用户 SID，拒绝远程客户端；首次创建使用 `FILE_FLAG_FIRST_PIPE_INSTANCE` 防抢注；每连接独立工作线程处理，避免长耗时操作阻塞 `emergency_stop`；支持 `ERROR_PIPE_BUSY` 退避重试与完整写回刷新。
 - **9 个原生操作**：`ping`、`health`、`window_info`、`capture_frame`、`mouse_click`、`mouse_drag`、`vision_infer`、`emergency_stop`、`reset_abort`。
 - **零拷贝帧通道（`bgra8_shm`）**：`capture_frame` 返回 `encoding: "bgra8_shm"` 时，帧直接写入命名共享内存
-  `Local\StarRailAutoChessFrameShm_{pid}_g{generation}`（容量 ≥ 16 MiB，1440p 无需重分配），省掉大帧的 Base64 编解码；
+  `Local\cw_native_shm_{pid}_s{slot}_g{generation}`（4 槽轮转环形映射）（容量 ≥ 16 MiB，1440p 无需重分配），省掉大帧的 Base64 编解码；
   头部为 32 字节小端结构 `[magic "CWSHMFRM"][seqlock][width][height][stride][byte_len]`，Python 侧读取前后各校验一次
   seqlock，不一致即拒绝（撕裂帧检测），`bgra8_base64` 仍作为兼容回退。
 - **状态机规则**：
