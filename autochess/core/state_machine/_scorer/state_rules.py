@@ -185,7 +185,7 @@ def _eval_lobby(ec: StateEvalContext) -> ScorerResult:
     return ec.zero_res
 def _detect_env_vs_strategy_title(ec: StateEvalContext) -> str:
     all_texts = _get_cached_all_texts(ec.ctx, ec.extra)
-    merged = "".join("".join(str(t).split()) for t in all_texts if t) if all_texts else ""
+    merged = "".join(str(all_texts or "").split())
     env_kws = _ui_kw("three_card_and_modal", "env_title_keywords")
     strat_kws = _ui_kw("three_card_and_modal", "strategy_title_keywords")
     has_env = bool(merged) and any(k in merged for k in env_kws if k)

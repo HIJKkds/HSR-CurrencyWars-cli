@@ -605,8 +605,8 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
         from core.state_machine._scorer.state_rules import StateEvalContext, evaluate_state_from_table
         from core.state_machine._scorer.types import FeatureWeightConfig, ScorerResult
 
-        def _make_ec(dets, *, extra=None):
-            ctx = PerceptionContext(detections=dets, extra_info=dict(extra or {}))
+        def _make_ec(dets, *, extra=None, ocr_results=None):
+            ctx = PerceptionContext(detections=dets, ocr_results=list(ocr_results or []), extra_info=dict(extra or {}))
             counts = {}
             for d in dets:
                 cn = d.get("class_name", "")
@@ -637,7 +637,7 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
 
         # 4. Strategy select with 0 refreshes left + "投资策略" OCR beats ENV_SELECT
         strat_dets = [{"class_name": "slot_shop", "box": [200 + i * 350, 250, 480 + i * 350, 700]} for i in range(3)]
-        ec_strat = _make_ec(strat_dets, extra={"all_ocr_texts": ["选择投资策略"]})
+        ec_strat = _make_ec(strat_dets, ocr_results=[{"text": "选择投资策略"}])
         self.assertEqual(evaluate_state_from_table(StateID.ENV_SELECT, ec_strat), 0.0)
         self.assertGreater(evaluate_state_from_table(StateID.STRATEGY_SELECT, ec_strat), 0.95)
 
