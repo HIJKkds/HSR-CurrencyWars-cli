@@ -238,7 +238,7 @@ class CurrencyWarGameRunner:
                 from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
                 SlotMetricMatcher.reset_temporal_tracker(rec)
             except Exception as exc:
-                logger.debug("新局重置槽位时序追踪器失败: %s", exc)
+                logger.debug("reset_temporal_tracker failed on new match: %s", exc)
     def _restore_session_if_available(self) -> bool:
         store = self.session_store
         if store is None or not hasattr(store, "load_recoverable_session"): return False
