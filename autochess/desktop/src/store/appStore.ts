@@ -174,6 +174,7 @@ export const useAppStore = create<AppState>((set, get) => {
       await apiClient.syncAuthToken().catch(() => null);
       if (!wsClient) {
         wsClient = new EventStreamClient(apiClient.wsUrl());
+        apiClient.onTokenChange(() => { wsClient?.setUrl(apiClient.wsUrl()); });
         wsClient.onConnectionChange((connected) => {
           // WS 断开时不立即判死，转入 HTTP/IPC 轮询兜底
           if (!connected) { ensureFallbackPoll(); return; }
@@ -191,6 +192,7 @@ export const useAppStore = create<AppState>((set, get) => {
     },
     recheckGame: async () => {
       try {
+        await apiClient.syncAuthToken().catch(() => null);
         if (!wsClient?.isConnected()) wsClient?.reconnectNow();
         const [status, eng] = await Promise.all([apiClient.recheckGameStatus(), apiClient.getEngineStatus()]);
         applySnapshot({ gameStatus: status, engineStatus: eng });
@@ -274,17 +276,22 @@ export const useAppStore = create<AppState>((set, get) => {
     toggleWishlistHero: async (heroName) => {
       const cat = get().seasonCatalog;
       if (!cat) return;
-      const nextList = cat.wishlist.includes(heroName) ? cat.wishlist.filter((h) => h !== heroName) : [...cat.wishlist, heroName];
+      const prevList = cat.wishlist;
+      const nextList = prevList.includes(heroName) ? prevList.filter((h) => h !== heroName) : [...prevList, heroName];
       set({ seasonCatalog: { ...cat, wishlist: nextList } });
       try {
         const res = await apiClient.updateWishlist(nextList);
         set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, wishlist: res.heroes } } : {}));
-      } catch (e) { toastError(e, "保存留牌失败"); }
+      } catch (e) {
+        set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, wishlist: prevList } } : {}));
+        toastError(e, "保存留牌失败，已还原");
+      }
     },
     updateWeight: async (kind, title, value) => {
       const cat = get().seasonCatalog;
       if (!cat) return;
       const key = kind === "environment" ? "environments" : "strategies";
+      const prevWeight = cat[key].find((item) => item.title === title)?.weight;
       set({ seasonCatalog: { ...cat, [key]: cat[key].map((item) => (item.title === title ? { ...item, weight: value } : item)) } });
       // 220ms 滑块防抖写盘，杜绝高频拖拽造成并发请求乱序覆盖
       const timerKey = `${kind}:${title}`, prevTimer = pendingWeightTimers.get(timerKey);
@@ -293,8 +300,21 @@ export const useAppStore = create<AppState>((set, get) => {
         pendingWeightTimers.delete(timerKey);
         void apiClient
           .updateWeights(kind, { [title]: value })
-          .then((res) => { set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, [key]: res.items } } : {})); })
-          .catch((e) => { toastError(e, "保存权重失败"); });
+          .then((res) => {
+            const updated = res.items.find((item) => item.title === title);
+            if (!updated) return;
+            set((s) => (s.seasonCatalog ? {
+              seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? updated : item)) },
+            } : {}));
+          })
+          .catch((e) => {
+            if (prevWeight !== undefined) {
+              set((s) => (s.seasonCatalog ? {
+                seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? { ...item, weight: prevWeight } : item)) },
+              } : {}));
+            }
+            toastError(e, "保存权重失败，已还原");
+          });
       }, 220));
     },
   };

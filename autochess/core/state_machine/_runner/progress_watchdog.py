@@ -31,7 +31,7 @@ CONFIRM_CLASSES = ('btn_battle', 'btn_confirm')
 BATTLE_HUD_CLASSES = ('btn_auto_battle', 'battle_progress', 'combat_progress', 'total_damage', 'damage_panel')
 DEFAULT_PINGPONG_ACTIONS = ('unit_row_adjust', 'unit_row_swap', 'unit_replacement')
 UNSTUCK_KEYWORD_KEYS = ('safe_advance_keywords', 'forbidden_click_keywords', 'active_battle_keywords')
-_RESOURCE_HUD_CLASSES = ('num_gold', 'num_population', 'btn_buy_exp', 'slot_special_shop')
+_RESOURCE_HUD_CLASSES = ('num_gold', 'num_pop', 'btn_buy_exp', 'slot_special_shop')
 _RESOURCE_PROGRESS_ACTIONS = frozenset({'buy_exp', 'refresh_shop', 'shop_refreshed', 'buy', 'shop_buy', 'special_train_shop_bought', 'deploy_drag', 'unit_deployment', 'role_replacement_sell', 'bench_cleanup_sell'})
 ACTION_ALIAS_GROUPS: Tuple[Tuple[str, ...], ...] = (
     ('unit_deployment', 'deploy_drag', 'deploy_failed', 'front_row_fallback'),
@@ -202,6 +202,8 @@ def compute_frame_signature(frame: Any, detections: Optional[Sequence[Mapping[st
     blob = _norm_text(' '.join(texts))
     kws = tuple(_norm_text(k) for k in (active_battle_keywords or ()) if _norm_text(k))
     has_progress = (bool(blob) and any(k in blob for k in kws)) or any(cn in BATTLE_HUD_CLASSES for cn in counts if cn != 'btn_auto_battle')
+    if has_auto and (counts.get('slot_shop', 0) >= 2 or counts.get('btn_refresh', 0) >= 1):
+        has_auto = False
     return FrameSignature(thumb=_extract_thumbnail(frame), counts=tuple(sorted(counts.items())), has_auto_battle=has_auto, has_battle_progress=bool(has_progress), ocr_text=blob, resource_sig=tuple(sorted(set(res_pairs))))
 def compute_frame_mad(previous: Optional[FrameSignature], current: Optional[FrameSignature]) -> float:
     if previous is None or current is None or previous.thumb is None or current.thumb is None: return 0.0

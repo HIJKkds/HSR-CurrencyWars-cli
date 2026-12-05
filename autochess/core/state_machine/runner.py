@@ -232,6 +232,13 @@ class CurrencyWarGameRunner:
         # （表现为刚进战斗就误判"已连续滞留"或长时间不按 V），必须与新局一起归零。
         self._auto_battle_ui_since_ts = None
         self._last_auto_v_ts = 0.0
+        rec = getattr(self, "_recognizer", None)
+        if rec is not None:
+            try:
+                from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
+                SlotMetricMatcher.reset_temporal_tracker(rec)
+            except Exception as exc:
+                logger.debug("新局重置槽位时序追踪器失败: %s", exc)
     def _restore_session_if_available(self) -> bool:
         store = self.session_store
         if store is None or not hasattr(store, "load_recoverable_session"): return False
@@ -488,6 +495,11 @@ class CurrencyWarGameRunner:
                 tracker = getattr(equipment_mgr, "_tracker", None)
                 if tracker is not None and hasattr(tracker, "equip_consensus"): tracker.equip_consensus.invalidate_all()
             YoloRuntime.invalidate_static_frame_cache(rec)
+            try:
+                from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
+                SlotMetricMatcher.reset_temporal_tracker(rec)
+            except Exception:
+                pass
             GLOBAL_MATCH_STATE._last_action_dirty_mask = int(dirty)
         except Exception as exc: logger.warning("输入动作后标脏/失效装备一致性缓存失败 (action=%s): %s", act_type, exc)
     def _run_loop(self) -> None:
@@ -579,7 +591,7 @@ class CurrencyWarGameRunner:
                         self._emit_tick_status(tick_count, "unknown", last_desc, ctx, self._resolve_current_hp(ctx, self.board_ledger), 0.0)
                         self._stop_event.wait(float(getattr(GLOBAL_SETTINGS.timing, "combat_poll_sleep_s", 0.22) or 0.22))
                         continue
-                    if any(d.get("class_name") == "btn_auto_battle" for d in dets):
+                    if any(d.get("class_name") == "btn_auto_battle" for d in dets) and not any(d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in dets):
                         self._steady_combat_streak = 0
                         guard_res = self._combat_in_progress_guard(ctx)
                         self._check_unknown_timeout_snapshot(frame, "combat")

@@ -92,14 +92,7 @@ class CombatStateNode(BaseStateNode):
         self._last_modal_click_ts: float = 0.0; self._last_auto_v_ts: float = 0.0
     def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
         _reset_three_card_refresh_state(self); dets = getattr(ctx, "detections", []) or []
-        if any(d.get("class_name") == "btn_auto_battle" for d in dets):
-            import time as _t
-            now = _t.monotonic()
-            if now - self._last_auto_v_ts >= 1.5:
-                self._last_auto_v_ts = now
-                if hasattr(executor, "press_v"): executor.press_v()
-                return ActionResult(success = True, action_type = "auto_battle_toggled_v", message = "检测到未开启自动战斗 (btn_auto_battle)，已模拟按键 V 开启",)
-            return ActionResult(success = True, action_type = "combat_in_progress", message = "已触发按键 V 开启自动战斗，等待战斗状态更新",)
+        # 自动战斗按 V 已统一收拢到 RunnerGuardMonitor.combat_in_progress_guard（带火花 9.0s 多段战技防抖），此处不再重复无防抖抢跑
         if self.board_ledger:
             self.board_ledger.sync_from_perception(ctx)
             if self.equipment_mgr and hasattr(self.equipment_mgr, "reconcile_visual_slots"): all_visual_slots = list(getattr(self.board_ledger, "field_slots", ()) or ()) + list(getattr(self.board_ledger, "bench_slots", ()) or ()); self.equipment_mgr.reconcile_visual_slots(all_visual_slots, policy = self.policy_engine)

@@ -61,12 +61,26 @@ export class ApiClient {
   baseUrl: string;
   private preferNativeIpc = false;
   private authToken: string | null = null;
+  private tokenListeners = new Set<(token: string | null) => void>();
   constructor(baseUrl: string = DEFAULT_API_BASE) { this.baseUrl = baseUrl.replace(/\/$/, ""); }
-  setAuthToken(token: string | null): void { this.authToken = token && token.trim() ? token.trim() : null; }
+  onTokenChange(fn: (token: string | null) => void): () => void {
+    this.tokenListeners.add(fn);
+    return () => { this.tokenListeners.delete(fn); };
+  }
+  private notifyTokenChange(): void { this.tokenListeners.forEach((fn) => fn(this.authToken)); }
+  setAuthToken(token: string | null): void {
+    const next = token && token.trim() ? token.trim() : null;
+    if (next === this.authToken) return;
+    this.authToken = next;
+    this.notifyTokenChange();
+  }
   async syncAuthToken(): Promise<string | null> {
     if (!isTauriEnv()) return this.authToken;
     const tok = await getApiToken();
-    if (tok) this.authToken = tok;
+    if (tok && tok !== this.authToken) {
+      this.authToken = tok;
+      this.notifyTokenChange();
+    }
     return this.authToken;
   }
   private appendTokenQuery(url: string): string {
@@ -97,7 +111,7 @@ export class ApiClient {
     const buildHeaders = (): Record<string, string> => {
       const h: Record<string, string> = {};
       if (this.authToken) h["X-CW-Token"] = this.authToken;
-      if (bodyStr !== undefined) h["Content-Type"] = "application/json";
+      if (bodyStr !== undefined || method === "POST" || method === "PUT" || method === "PATCH") h["Content-Type"] = "application/json";
       if (init?.headers && typeof init.headers === "object" && !Array.isArray(init.headers)) Object.assign(h, init.headers as Record<string, string>);
       return h;
     };
@@ -168,7 +182,7 @@ export class ApiClient {
     if (!this.authToken && isTauriEnv()) await this.syncAuthToken();
     const payload = await file.arrayBuffer();
     const sendUpload = () => fetch(`${this.baseUrl}/api/v1/engine/test-image-upload?filename=${encodeURIComponent(file.name)}`, {
-      method: "POST", headers: this.authToken ? { "X-CW-Token": this.authToken } : {}, body: payload,
+      method: "POST", headers: { "Content-Type": "application/octet-stream", ...(this.authToken ? { "X-CW-Token": this.authToken } : {}) }, body: payload,
     });
     let resp = await sendUpload();
     if (resp.status === 401 && isTauriEnv()) {

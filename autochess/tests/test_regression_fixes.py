@@ -534,5 +534,53 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
             finally:
                 runner.stop()
 
+    # ------------------------------------------------------------------
+    # 无争议缺陷回归: 自定义令牌头空 Content-Type POST 放行 + progress_watchdog num_pop/商店误检防护 + 动作重置槽位时序锁
+    # ------------------------------------------------------------------
+    def test_custom_auth_header_empty_post_allowed_and_watchdog_num_pop_fix(self):
+        import ast
+        from typing import Any, Optional, Tuple
+        from core.infra.local_auth import is_allowed_host, is_allowed_origin, is_csrf_simple_post, verify_bearer_token
+        from core.state_machine._runner import progress_watchdog as pw
+
+        # 1. server.py _security_violation: POST with X-CW-Token & empty Content-Type from allowed Origin must pass (no 403)
+        srv_src = (AUTOCHESS_ROOT / "api" / "server.py").read_text(encoding="utf-8")
+        ns = {
+            "Any": Any, "Optional": Optional, "Tuple": Tuple,
+            "is_allowed_host": is_allowed_host, "is_allowed_origin": is_allowed_origin,
+            "is_csrf_simple_post": is_csrf_simple_post, "verify_bearer_token": verify_bearer_token,
+            "ERR_FORBIDDEN_HOST": "forbidden_host", "ERR_FORBIDDEN_ORIGIN": "forbidden_origin",
+            "ERR_UNAUTHORIZED": "unauthorized", "STUDIO_COOKIE_NAME": "cw_session_token",
+        }
+        tree = ast.parse(srv_src)
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name == "_security_violation":
+                exec(compile(ast.Module(body=[node], type_ignores=[]), "server.py", "exec"), ns)
+        sv = ns["_security_violation"]
+        tok = "b" * 64
+        # Bodyless POST with X-CW-Token from Tauri origin -> allowed
+        self.assertIsNone(
+            sv({"host": "127.0.0.1:18765", "origin": "http://tauri.localhost", "x-cw-token": tok}, {}, tok, check_csrf=True, method="POST")
+        )
+        # Bodyless POST WITHOUT custom auth header from browser origin -> still blocked (403 CSRF)
+        self.assertEqual(
+            sv({"host": "127.0.0.1:18765", "origin": "http://tauri.localhost"}, {}, tok, check_csrf=True, method="POST", cookies={"cw_session_token": tok})[0],
+            403,
+        )
+
+        # 2. progress_watchdog uses num_pop (not num_population) and ignores btn_auto_battle on shop screen
+        self.assertIn("num_pop", pw._RESOURCE_HUD_CLASSES)
+        self.assertNotIn("num_population", pw._RESOURCE_HUD_CLASSES)
+        sig_shop = pw.compute_frame_signature(
+            None,
+            detections=[
+                {"class_name": "btn_auto_battle"},
+                {"class_name": "slot_shop"},
+                {"class_name": "slot_shop"},
+                {"class_name": "btn_refresh"},
+            ],
+        )
+        self.assertFalse(sig_shop.has_auto_battle, "false-positive btn_auto_battle on shop screen must not mark has_auto_battle")
+
 if __name__ == "__main__":
     unittest.main()

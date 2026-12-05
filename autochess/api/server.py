@@ -58,7 +58,8 @@ def _security_violation(headers: Any, params: Any, token: Optional[str], *, chec
     host, origin = headers.get("host"), headers.get("origin")
     if not is_allowed_host(host): return 403, ERR_FORBIDDEN_HOST, f"Host 不在本地回环白名单: {host!r}"
     if not is_allowed_origin(origin): return 403, ERR_FORBIDDEN_ORIGIN, f"Origin 不在允许列表: {origin!r}"
-    if check_csrf and is_csrf_simple_post(method, headers.get("content-type"), origin):
+    has_custom_auth_header = bool((headers.get("x-cw-token") or "").strip() or (headers.get("authorization") or "").strip())
+    if check_csrf and (not has_custom_auth_header) and is_csrf_simple_post(method, headers.get("content-type"), origin):
         return 403, ERR_FORBIDDEN_ORIGIN, "拒绝跨源简单请求（text/plain POST）"
     if check_bearer and token:
         cookie_tok = cookies.get(STUDIO_COOKIE_NAME) if cookies is not None else None

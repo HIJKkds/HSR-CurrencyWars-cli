@@ -89,6 +89,7 @@ export function GameGateBanner() {
                 <RowIcon className="w-3.5 h-3.5 shrink-0" style={{ color: rowColor }} />
                 <span className="text-[12px] font-semibold shrink-0" style={{ color: rowColor }}>{item.title}</span>
                 <span className="text-[11px] text-fg-2 truncate min-w-0 flex-1" title={item.desc}>{item.desc}</span>
+                {item.action !== undefined && <div className="shrink-0">{item.action}</div>}
               </div>
             );
           })}
