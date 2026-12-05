@@ -1733,7 +1733,11 @@
       "retryable": true,
       "summary": "retract target bench slot is already occupied; overwrite retreat is refused."
     },
-    "match_quota_reached": "Quantitative match target reached; starting a new match from the lobby is blocked."
+    "match_quota_reached": {
+      "http": 409,
+      "retryable": false,
+      "summary": "Quantitative match target reached; starting a new match from the lobby is blocked."
+    }
   },
   "receipt": {
     "required": [
@@ -1793,7 +1797,8 @@
       "hud.is_modal",
       "hud.shop_open",
       "hud.modal_title",
-      "hud.ocr"
+      "hud.ocr",
+      "hud.match_quota"
     ],
     "structured_blocks": {
       "modal.boss_preview": {

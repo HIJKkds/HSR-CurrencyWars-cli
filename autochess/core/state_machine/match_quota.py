@@ -150,6 +150,19 @@ class MatchQuotaTracker:
                 self.stop_reason = ""
             return self.snapshot()
 
+    def note_state(self, state_id: Any) -> Dict[str, Any]:
+        """Record a resolved state_id without fabricating a non-lobby frame.
+
+        Only in-match states consume the initial lobby exemption and clear lobby edge/debounce state.
+        """
+        norm_state = _normalize_state_id(state_id)
+        with self._lock:
+            if norm_state in _IN_MATCH_STATE_IDS:
+                self._first_lobby_exempt_available = False
+                self._in_lobby_edge = False
+                self._non_lobby_streak = 0
+            return self.snapshot()
+
     def observe(
         self,
         ctx: Any,

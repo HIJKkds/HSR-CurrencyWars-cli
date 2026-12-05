@@ -130,6 +130,36 @@ class TestMatchQuotaTracker(unittest.TestCase):
             self.assertEqual(snap["matches_started"], expected)
             self.assertFalse(snap["quota_reached"])
 
+    def test_lobby_single_frame_flicker_with_note_state_does_not_false_trigger(self):
+        # Reproduce P2: while waiting in lobby, a single-frame OCR/YOLO miss + note_state(LOBBY/UNKNOWN)
+        # must preserve leave_frames=2 debounce and NOT trigger a false rising edge or premature pause.
+        q = MatchQuotaTracker(target_matches=1, leave_frames=2)
+        empty_ctx = PerceptionContext(detections=[], all_ocr_text="")
+
+        # Tick 1: lobby visible (first lobby exempted) + post-step note_state(LOBBY)
+        snap1 = q.observe(_ctx_lobby("开始货币战争"), state_id=StateID.LOBBY.value)
+        q.note_state(StateID.LOBBY.value)
+        self.assertEqual(snap1["matches_started"], 1)
+        self.assertFalse(snap1["quota_reached"])
+
+        # Tick 2: single-frame OCR/YOLO flicker (button missed) + post-step note_state(UNKNOWN)
+        snap2 = q.observe(empty_ctx, state_id=StateID.UNKNOWN.value)
+        q.note_state(StateID.UNKNOWN.value)
+        self.assertFalse(snap2["quota_reached"])
+
+        # Tick 3: lobby button reappears -> must still be debounced (no false pause, no double count)
+        snap3 = q.observe(_ctx_lobby("开始货币战争"), state_id=StateID.LOBBY.value)
+        q.note_state(StateID.LOBBY.value)
+        self.assertEqual(snap3["matches_started"], 1)
+        self.assertFalse(snap3["quota_reached"])
+
+        # Tick 4: actually enter in-match -> note_state consumes lobby edge immediately
+        q.note_state(StateID.SHOP_DECISION.value)
+        # Tick 5: return to lobby after match #1 -> now triggers quota_reached
+        snap5 = q.observe(_ctx_lobby("开始货币战争"), state_id=StateID.LOBBY.value)
+        self.assertTrue(snap5["quota_reached"])
+        self.assertEqual(snap5["matches_started"], 1)
+
     def test_reset_starts_fresh_batch(self):
         q = MatchQuotaTracker(target_matches=1)
         q.observe(_ctx_in_match(), state_id=StateID.SHOP_DECISION.value)

@@ -697,7 +697,7 @@ class CurrencyWarGameRunner:
                         self._emit_tick_status(tick_count, "lobby", msg, ctx, self._resolve_current_hp(ctx, self.board_ledger), 1.0)
                         continue
                     step_report = self.state_machine.step(ctx, executor = self.executor)
-                    self.match_quota.observe(ctx, state_id=getattr(self.state_machine, "current_state", None), lobby_btn_override=False)
+                    self.match_quota.note_state(getattr(self.state_machine, "current_state", None))
                     self._sync_match_lifecycle_and_partner(ctx, skip_perception_update = True)
                     current_state_val = self.state_machine.current_state.value if getattr(self.state_machine, "current_state", None) else ""
                     self._check_unknown_timeout_snapshot(frame, current_state_val or "unknown")

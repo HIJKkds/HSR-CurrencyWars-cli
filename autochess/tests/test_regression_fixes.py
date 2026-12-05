@@ -855,6 +855,10 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
         self.assertTrue((repo_root / "AGENTS.md").is_file())
         self.assertIn("target_matches", index_js)
         self.assertIn("match_quota_reached", contract.get("error_codes", {}))
+        for code, meta in contract["error_codes"].items():
+            self.assertIsInstance(meta, dict, f"error_codes.{code} must be an object")
+            for req_key in ("http", "retryable", "summary"):
+                self.assertIn(req_key, meta, f"error_codes.{code} missing {req_key}")
 
 class TestAudit6903230SweepFixes(unittest.TestCase):
     """Targeted regression tests for the 6903230 full-repo bug sweep."""
