@@ -12,6 +12,7 @@ from core.state_machine.arbiter import StarStateMachine, build_currency_war_stat
 from core.state_machine.base import ActionResult, StateID
 from core.state_machine.context import PerceptionContext
 from core.state_machine.match_state import GLOBAL_MATCH_STATE
+from core.state_machine.match_quota import MatchQuotaTracker
 from core.state_machine.session_store import MatchSessionStore
 from core.telemetry.combat_analytics import CombatTelemetryCollector
 logger = logging.getLogger("CurrencyWarRunner")
@@ -56,6 +57,8 @@ class CurrencyWarGameRunner:
         self._lifecycle_lock = threading.RLock()
         self._stop_event = threading.Event()
         self._pending_cleanup_on_exit = False
+        self.match_quota = MatchQuotaTracker(target_matches=int(kwargs.get("target_matches", 0) or 0))
+        self.on_quota_paused = kwargs.get("on_quota_paused")
         self._last_state_name = ""
         self._last_combat_activity_ts: float = 0.0
         self._steady_combat_streak: int = 0
@@ -117,6 +120,8 @@ class CurrencyWarGameRunner:
             self._stop_event.clear()
             self._pending_cleanup_on_exit = False
             self._running, self._paused = True, False
+            if getattr(self, "match_quota", None) is not None:
+                self.match_quota.reset()
             self._pause_event.set()
             if getattr(getattr(self, "session_store", None), "_closed", False):
                 from core.state_machine._session.store import MatchSessionStore
@@ -265,9 +270,15 @@ class CurrencyWarGameRunner:
             self._pause_event.clear()
         self.log("⏸【货币战争全自动对局】已暂停！")
     def resume(self) -> None:
+        reset_quota = False
         with self._lifecycle_lock:
+            if getattr(self, "match_quota", None) is not None and self.match_quota.quota_reached:
+                self.match_quota.reset()
+                reset_quota = True
             self._paused = False
             self._pause_event.set()
+        if reset_quota:
+            self.log(f"Match quota reset for a new batch (target_matches={self.match_quota.target_matches}).")
         self.log("▶️【货币战争全自动对局】已恢复运行！")
     def toggle_pause(self) -> bool:
         with self._lifecycle_lock:
@@ -674,7 +685,19 @@ class CurrencyWarGameRunner:
                         continue
                     self._sync_coach_guidance_if_changed()
                     self._steady_combat_streak = 0
+                    quota_snap = self.match_quota.observe(ctx, state_id=getattr(self.state_machine, "current_state", None))
+                    if quota_snap.get("quota_reached") and quota_snap.get("lobby_start_visible"):
+                        msg = f"Target match quota reached ({quota_snap['matches_started']}/{quota_snap['target_matches']}); auto-pausing before starting next match."
+                        self.log(msg)
+                        self.pause()
+                        cb = getattr(self, "on_quota_paused", None)
+                        if callable(cb):
+                            try: cb(quota_snap)
+                            except Exception: pass
+                        self._emit_tick_status(tick_count, "lobby", msg, ctx, self._resolve_current_hp(ctx, self.board_ledger), 1.0)
+                        continue
                     step_report = self.state_machine.step(ctx, executor = self.executor)
+                    self.match_quota.observe(ctx, state_id=getattr(self.state_machine, "current_state", None), lobby_btn_override=False)
                     self._sync_match_lifecycle_and_partner(ctx, skip_perception_update = True)
                     current_state_val = self.state_machine.current_state.value if getattr(self.state_machine, "current_state", None) else ""
                     self._check_unknown_timeout_snapshot(frame, current_state_val or "unknown")

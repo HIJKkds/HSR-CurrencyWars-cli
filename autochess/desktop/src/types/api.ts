@@ -6,7 +6,7 @@ export interface GameProcessStatus {
 }
 /** 引擎运行态：starting/stopping 为启停过渡态，UI 必须禁用相关按钮并渲染过渡文案（与后端 EngineStatus Literal 对齐） */
 export type EngineState = "idle" | "starting" | "running" | "stopping" | "paused" | "aborted" | "error";
-export interface EngineStatus { state: EngineState; text: string; dry_run: boolean; can_start: boolean; block_reason: string | null }
+export interface EngineStatus { state: EngineState; text: string; dry_run: boolean; can_start: boolean; block_reason: string | null; target_matches?: number; matches_started?: number; quota_reached?: boolean }
 export interface RosterUnit { id: string; name: string; cost: number; costs: number[]; star: number; star_label: string; zone: "board" | "bench"; position: string; items: string[] }
 export interface ActiveBondItem { id: string; name: string; count: number; active_tier: number; next_tier: number; thresholds: number[]; is_single: boolean }
 export interface MatchState {

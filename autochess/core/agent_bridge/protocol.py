@@ -182,7 +182,7 @@ class ObservationSnapshot:
         return out
 
 LITE_OBSERVE_FIELDS: Tuple[str, ...] = ( "state.id", "state.score", "hud.stage", "hud.gold", "hud.hp", "hud.current_pop",
-    "hud.max_pop", "hud.in_action", "hud.is_modal", "hud.shop_open", "hud.modal_title", "hud.ocr", )
+    "hud.max_pop", "hud.in_action", "hud.is_modal", "hud.shop_open", "hud.modal_title", "hud.ocr", "hud.match_quota", )
 
 _MISSING = object()
 

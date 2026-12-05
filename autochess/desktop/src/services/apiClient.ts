@@ -183,7 +183,7 @@ export class ApiClient {
   }
   releaseAgentTakeover(reason = "desktop_ui"): Promise<{ ok: boolean; agent_takeover: boolean; message?: string }> { return this.post("/api/v1/agent/release", { reason }); }
   getLogs(limit = 100): Promise<{ logs: LogEntry[] }> { return this.request(`/api/v1/engine/logs?limit=${limit}`); }
-  startEngine(dryRun = false): Promise<EngineStatus> { return this.post("/api/v1/engine/start", { dry_run: dryRun }); }
+  startEngine(dryRun = false, targetMatches = 0): Promise<EngineStatus> { return this.post("/api/v1/engine/start", { dry_run: dryRun, target_matches: Math.max(0, Math.min(999, Math.trunc(targetMatches || 0))) }); }
   pauseEngine(): Promise<EngineStatus> { return this.post("/api/v1/engine/pause"); }
   resumeEngine(): Promise<EngineStatus> { return this.post("/api/v1/engine/resume"); }
   stopEngine(): Promise<EngineStatus> { return this.post("/api/v1/engine/stop"); }

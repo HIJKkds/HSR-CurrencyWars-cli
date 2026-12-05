@@ -289,7 +289,8 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_opts(p_cfg, [("--dry-run", {"choices": ["true", "false"], "default": None}), ("--require-foreground", {"choices": ["true", "false"], "default": None}),
                       ("--click-mode", {"choices": ["physical", "fast_restore", "background_msg"], "default": None}),
                       ("--capture-mode", {"choices": ["on_demand", "stream"], "default": None}), ("--capture-fps", {"type": float, "default": None}),
-                      ("--capture-interval", {"type": float, "default": None})])
+                      ("--capture-interval", {"type": float, "default": None}),
+                      ("--target-matches", {"type": int, "default": None})])
 
     p_obs = sub.add_parser("observe", parents=[g], help="捕获画面（或读取离线图片）并返回结构化视觉感知 JSON")
     _add_opts(p_obs, [ ("--image", {"default": None}), ("--no-ocr", {"action": "store_true"}),
@@ -532,6 +533,8 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
             payload["capture_fps"] = float(args.capture_fps)
         if args.capture_interval is not None:
             payload["capture_min_interval_s"] = float(args.capture_interval)
+        if getattr(args, "target_matches", None) is not None:
+            payload["target_matches"] = int(args.target_matches)
         res = client.post("/config", payload)
         _emit_json(res, pretty=pretty)
         return 0 if res.get("ok") else 1

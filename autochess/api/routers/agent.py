@@ -393,13 +393,16 @@ class AgentBridgeService:
     def configure(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         raw_fps = payload.get("capture_fps")
         raw_interval = payload.get("capture_min_interval_s")
+        raw_target_matches = payload.get("target_matches")
         fps_val = None if raw_fps is None else _parse_float(raw_fps, default=2.0, name="capture_fps", lo=0.2, hi=30.0)
         interval_val = None if raw_interval is None else _parse_float(
             raw_interval, default=0.35, name="capture_min_interval_s", lo=0.0, hi=5.0)
+        target_matches_val = None if raw_target_matches is None else _parse_int(
+            raw_target_matches, default=0, name="target_matches", lo=0, hi=999)
         return self.ensure_bridge().configure(
             dry_run=payload.get("dry_run"), require_foreground=payload.get("require_foreground"),
             click_mode=payload.get("click_mode"), capture_mode=payload.get("capture_mode"),
-            capture_fps=fps_val, capture_min_interval_s=interval_val)
+            capture_fps=fps_val, capture_min_interval_s=interval_val, target_matches=target_matches_val)
     def health(self, lite: bool = False) -> Dict[str, Any]:
         bridge = self._bridge
         payload: Dict[str, Any] = {

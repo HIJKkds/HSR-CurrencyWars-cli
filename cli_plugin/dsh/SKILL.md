@@ -49,6 +49,7 @@ description: >-
 5. **常规回合严禁抓图/读图**：不要传 `save_annotated`，不要调用看图工具；仅在极端异常无法解释时才临时 `save_annotated="temp"` 排障。
 6. **匹配低速 `on_demand` 截屏语义**：`observe` 之间内核不自动后台采帧（空闲 0% 截屏占用）。
 7. **前台守护显式恢复**：若任何动作返回 `ok: false, reason: "window_not_foreground"`，立刻调 `cw_act(action="focus")` 切回游戏前台再重试。
+8. **定量对局与会话结束评判**：若用户指定打 `n` 局，开局先调用 `cw_config(target_matches=n)`（`0` 为无限局；启动即计入第 1 局，首次大厅开始按钮不重复计数）。**Agent 结束运行的评判标准**：① 用户主动终止；② 检测到第 `n+1` 次大厅开始按钮时，`hud.match_quota.quota_reached === true`（`cw_act(action="battle")` 也会拦截并返回 `reason="match_quota_reached"`，`wait_until` 会立即结束）。达标后立即停止新开局，向用户汇报并调用 `cw_daemon(command="release")` 交还控制权。
 
 ---
 

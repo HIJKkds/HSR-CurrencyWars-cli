@@ -91,7 +91,7 @@ class EngineService:
         self._runner = self._recognizer = self._readonly_policy_engine = None
         # 已 stop 但线程尚未退出的 Runner：保留引用以便重试 join，并在退出前阻断 start() 重入
         self._stopping_runner: Optional[Any] = None
-        self._engine_state, self._engine_text, self._dry_run = "idle", "待机", False
+        self._engine_state, self._engine_text, self._dry_run, self._target_matches = "idle", "待机", False, 0
         self._is_agent_takeover_active = self._is_agent_using_recognizer = None
         self._auto_paused_by_minimize = False
         self._match_state = MatchState()
@@ -200,8 +200,13 @@ class EngineService:
             else:
                 can_start = bool(game.detected)
                 block_reason = None if can_start else game.message
+            mq = getattr(self._runner, "match_quota", None)
+            q_snap = mq.snapshot() if mq is not None else {"target_matches": self._target_matches, "matches_started": 0, "quota_reached": False}
             return EngineStatus(state=self._engine_state, text=self._engine_text, dry_run=self._dry_run,
-                                can_start=can_start, block_reason=block_reason)  # type: ignore[arg-type]
+                                can_start=can_start, block_reason=block_reason,
+                                target_matches=int(q_snap.get("target_matches", self._target_matches) or 0),
+                                matches_started=int(q_snap.get("matches_started", 0) or 0),
+                                quota_reached=bool(q_snap.get("quota_reached", False)))  # type: ignore[arg-type]
 
     def get_match_state(self) -> MatchState:
         """返回对局状态快照的深拷贝（绝不泄漏内部可变引用）。"""
@@ -262,7 +267,17 @@ class EngineService:
         self._release_if_unshared(recognizer)
 
 
-    def start(self, dry_run: bool = False) -> EngineStatus:
+    def _on_runner_quota_paused(self, quota_snap: Dict[str, Any]) -> None:
+        started = int(quota_snap.get("matches_started", 0) or 0)
+        target = int(quota_snap.get("target_matches", 0) or 0)
+        with self._lock:
+            if self._engine_state == "running":
+                self._engine_state = "paused"
+                self._engine_text = f"已达目标局数 ({started}/{target})"
+        self.add_log(f"已达到定量目标局数 ({started}/{target})，自动暂停运行（点击继续将开启新一轮计数）", "success")
+        self._notify_status()
+
+    def start(self, dry_run: bool = False, target_matches: int = 0) -> EngineStatus:
         """启动自动对局（idle -> starting -> running / error）；重活在锁外执行以免阻塞轮询。"""
         self._require_no_agent_takeover()
         self._require_game_running()
@@ -275,8 +290,10 @@ class EngineService:
             if self._engine_state in ("running", "starting", "stopping"):
                 return self.get_engine_status()  # 并发重复启动/停止：绝不重入
             resuming = self._engine_state == "paused" and self._runner is not None
+            target_n = max(0, min(999, int(target_matches or 0)))
             if not resuming:
                 self._dry_run = bool(dry_run)
+                self._target_matches = target_n
                 self._engine_state, self._engine_text = "starting", "正在启动…"
         if resuming: return self.resume()
         self._notify_status()
@@ -294,7 +311,8 @@ class EngineService:
             runner = CurrencyWarGameRunner(
                 dry_run=bool(dry_run), on_log=self._on_runner_log, on_preview=self._on_runner_preview,
                 on_status_change=self._on_runner_status_change, on_state_change=self._on_runner_state_change,
-                has_preview_subscribers=self.event_bus.has_subscribers)
+                has_preview_subscribers=self.event_bus.has_subscribers,
+                target_matches=self._target_matches, on_quota_paused=self._on_runner_quota_paused)
             runner.start()
         except Exception as e:
             # 异常回滚：构造成功或半启动的 Runner 必须当场回收，绝不泄漏线程/捕获句柄

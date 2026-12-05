@@ -90,7 +90,7 @@ def _agent_busy(detail_code: str, exc: Exception) -> HTTPException:
 
 @router.post("/start")
 def start_engine(request: Request, body: EngineStartRequest = EngineStartRequest()):
-    try: return request.app.state.ctx.engine_service.start(dry_run=body.dry_run).model_dump()
+    try: return request.app.state.ctx.engine_service.start(dry_run=body.dry_run, target_matches=body.target_matches).model_dump()
     except AgentTakeoverActiveError as e: raise _agent_busy("AGENT_TAKEOVER_ACTIVE", e)
     except GameNotRunningError as e: raise _agent_busy("GAME_NOT_RUNNING", e)
     except Exception as e:

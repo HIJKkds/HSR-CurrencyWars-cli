@@ -23,10 +23,10 @@ function resolveStatus(apiConnected: boolean, detected: boolean, agentTakeover: 
   return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已连接游戏", pulse: false };
 }
 export function TitleBar() {
-  const { apiConnected, gameStatus, engineStatus, agentFeed, seasonCatalog, hudVisible, dryRunMode, pendingAction, setDryRunMode, toggleRun, captureOnce, toggleHud, emergencyAbort, setCmdPaletteOpen } = useAppStore(
+  const { apiConnected, gameStatus, engineStatus, agentFeed, seasonCatalog, hudVisible, dryRunMode, targetMatches, pendingAction, setDryRunMode, setTargetMatches, toggleRun, captureOnce, toggleHud, emergencyAbort, setCmdPaletteOpen } = useAppStore(
     useShallow((s) => ({
       apiConnected: s.apiConnected, gameStatus: s.gameStatus, engineStatus: s.engineStatus, agentFeed: s.agentFeed, seasonCatalog: s.seasonCatalog, hudVisible: s.hudVisible,
-      dryRunMode: s.dryRunMode, pendingAction: s.pendingAction, setDryRunMode: s.setDryRunMode,
+      dryRunMode: s.dryRunMode, targetMatches: s.targetMatches, pendingAction: s.pendingAction, setDryRunMode: s.setDryRunMode, setTargetMatches: s.setTargetMatches,
       toggleRun: s.toggleRun, captureOnce: s.captureOnce, toggleHud: s.toggleHud, emergencyAbort: s.emergencyAbort, setCmdPaletteOpen: s.setCmdPaletteOpen,
     })),
   );
@@ -67,6 +67,29 @@ export function TitleBar() {
         <Kbd>Ctrl K</Kbd>
       </button>
       <div className="flex items-center gap-1 ml-auto shrink-0">
+        <label
+          title={isRunning || isPaused ? `当前定量进度：${engineStatus.matches_started ?? 0}/${engineStatus.target_matches || "∞"} 局` : "定量对局数（0 表示无限局，达到设定局数后自动暂停）"}
+          className="hidden sm:inline-flex items-center gap-1 h-7 px-1.5 rounded-md text-[11px] text-fg-2 shrink-0"
+          style={{ background: "var(--inset)", border: "1px solid var(--border)" }}
+        >
+          <span className="text-fg-3">局数</span>
+          {isRunning || isPaused ? (
+            <span className="font-mono text-[11px] px-0.5">
+              {(engineStatus.target_matches ?? 0) > 0 ? `${engineStatus.matches_started ?? 1}/${engineStatus.target_matches}` : "∞"}
+            </span>
+          ) : (
+            <input
+              type="number"
+              min={0}
+              max={999}
+              value={targetMatches}
+              disabled={isTransitioning}
+              onChange={(e) => setTargetMatches(Number(e.target.value))}
+              aria-label="定量对局数"
+              className="w-9 bg-transparent text-center font-mono text-[11px] text-fg outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            />
+          )}
+        </label>
         <button
           type="button"
           disabled={isRunning || isPaused || isTransitioning}

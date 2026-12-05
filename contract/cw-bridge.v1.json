@@ -1732,7 +1732,8 @@
       "http": 409,
       "retryable": true,
       "summary": "retract target bench slot is already occupied; overwrite retreat is refused."
-    }
+    },
+    "match_quota_reached": "Quantitative match target reached; starting a new match from the lobby is blocked."
   },
   "receipt": {
     "required": [

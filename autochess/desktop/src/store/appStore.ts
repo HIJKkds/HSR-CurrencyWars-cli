@@ -46,15 +46,19 @@ let exitWithGameRequested = false;
 const pendingWeightTimers = new Map<string, number>();
 const committedWeights = new Map<string, number>();
 const DRY_RUN_STORAGE_KEY = "cw_dry_run_mode";
+const TARGET_MATCHES_STORAGE_KEY = "cw_target_matches";
 const readInitialDryRun = (): boolean => { try { const v = window.localStorage.getItem(DRY_RUN_STORAGE_KEY); return v === null ? true : v !== "false"; } catch { return true; } };
+const readInitialTargetMatches = (): number => { try { const n = Number(window.localStorage.getItem(TARGET_MATCHES_STORAGE_KEY) || "0"); return Number.isFinite(n) && n >= 0 ? Math.min(999, Math.trunc(n)) : 0; } catch { return 0; } };
 export interface AppState {
   apiConnected: boolean; activeTab: string; logDrawerOpen: boolean; cmdPaletteOpen: boolean; hudVisible: boolean; toast: string | null;
   gameStatus: GameProcessStatus; engineStatus: EngineStatus; matchState: MatchState; seasonCatalog: SeasonCatalog | null; preferences: UserPreferences;
   tools: ToolSwitches; logs: LogEntry[]; extensions: ExtensionModuleInfo[]; backendState: BackendState; hotkeyStatuses: HotkeyStatus[];
   agentFeed: AgentFeedState;
   dryRunMode: boolean;
+  targetMatches: number;
   pendingAction: string | null;
   setDryRunMode: (enabled: boolean) => void;
+  setTargetMatches: (count: number) => void;
   bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
   showToast: (msg: string) => void; recheckGame: () => Promise<void>; toggleRun: () => Promise<void>; stopRun: () => Promise<void>; emergencyAbort: () => Promise<void>;
   captureOnce: () => Promise<void>; toggleHud: () => Promise<void>; releaseAgentTakeover: () => Promise<void>; setTheme: (theme: ThemeMode) => Promise<void>;
@@ -183,8 +187,13 @@ export const useAppStore = create<AppState>((set, get) => {
     apiConnected: false, activeTab: "home", logDrawerOpen: false, cmdPaletteOpen: false, hudVisible: false, toast: null,
     gameStatus: INITIAL_GAME, engineStatus: INITIAL_ENGINE, matchState: INITIAL_MATCH, seasonCatalog: null,
     preferences: INITIAL_PREFS, tools: INITIAL_TOOLS, logs: [], extensions: [], backendState: INITIAL_BACKEND_STATE,
-    hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED, dryRunMode: readInitialDryRun(), pendingAction: null,
+    hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED, dryRunMode: readInitialDryRun(), targetMatches: readInitialTargetMatches(), pendingAction: null,
     setDryRunMode: (enabled) => { try { window.localStorage.setItem(DRY_RUN_STORAGE_KEY, String(Boolean(enabled))); } catch {} set({ dryRunMode: Boolean(enabled) }); },
+    setTargetMatches: (count) => {
+      const clamped = Number.isFinite(count) ? Math.max(0, Math.min(999, Math.trunc(count))) : 0;
+      try { window.localStorage.setItem(TARGET_MATCHES_STORAGE_KEY, String(clamped)); } catch {}
+      set({ targetMatches: clamped });
+    },
     showToast: (msg) => {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       set({ toast: msg });
@@ -242,7 +251,7 @@ export const useAppStore = create<AppState>((set, get) => {
       } catch (e) { set({ apiConnected: false }); releaseFallback(); toastError(e, "检测失败，正在重连本地服务..."); }
     },
     toggleRun: async () => {
-      const { gameStatus, engineStatus, preferences, agentFeed, dryRunMode, pendingAction } = get();
+      const { gameStatus, engineStatus, preferences, agentFeed, dryRunMode, targetMatches, pendingAction } = get();
       if (pendingAction || engineStatus.state === "starting" || engineStatus.state === "stopping") return;
       if (!gameStatus.detected) return toast("请先启动《崩坏：星穹铁道》");
       if ((agentFeed.takeover === true || !engineStatus.can_start) && engineStatus.state === "idle") {
@@ -252,7 +261,7 @@ export const useAppStore = create<AppState>((set, get) => {
       try {
         if (engineStatus.state === "running") set({ engineStatus: await apiClient.pauseEngine() });
         else if (engineStatus.state === "paused") set({ engineStatus: await apiClient.resumeEngine() });
-        else { set({ engineStatus: await apiClient.startEngine(dryRunMode) }); if (preferences.auto_show_hud) applyHudResult(await setHudVisible(true)); }
+        else { set({ engineStatus: await apiClient.startEngine(dryRunMode, targetMatches) }); if (preferences.auto_show_hud) applyHudResult(await setHudVisible(true)); }
       } catch (e) { toastError(e, "操作失败"); }
       finally { set({ pendingAction: null }); }
     },

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import difflib
 import logging
+import math
 import re
 import shutil
 import tempfile
@@ -40,6 +41,7 @@ from core.season.repository import get_data_repository
 from core.settings import GLOBAL_SETTINGS, extract_slot_role_name
 from core.state_machine._scorer.types import is_boss_preview_card
 from core.state_machine.base import StateID
+from core.state_machine.match_quota import MatchQuotaTracker, find_lobby_start_button
 from core.state_machine.context import PerceptionContext
 from core.state_machine.match_state import GLOBAL_MATCH_STATE
 from core.state_machine.nodes.modals.base import find_modal_confirm_button, resolve_card_option_text
@@ -352,7 +354,7 @@ class CurrencyWarsBridge:
     def __init__(self, *, dry_run: bool = False, click_mode: ClickMode = ClickMode.PHYSICAL, require_foreground: bool = True, device: Optional[str] = None,
                  recognizer: Optional[Any] = None, executor: Optional[ActionExecutor] = None,
                  capturer: Optional[Any] = None, lazy_vision: bool = True, capture_mode: str = "on_demand",
-                 capture_fps: float = 2.0, capture_min_interval_s: float = 0.35) -> None:
+                 capture_fps: float = 2.0, capture_min_interval_s: float = 0.35, target_matches: int = 0) -> None:
         self._lock = threading.RLock()
         # 无锁控制面健康快照：整字典原子替换（引用赋值天然原子），/health 不再与 YOLO/OCR 争抢 _lock
         self._control_state: Dict[str, Any] = { "busy": False, "current_action": None, "busy_since": None, "dry_run": bool(dry_run),
@@ -370,6 +372,7 @@ class CurrencyWarsBridge:
         self._executor: ActionExecutor = executor or ActionExecutor(
             dry_run=self.dry_run, default_mode=self.click_mode, require_foreground=self.require_foreground)
         self.ledger = BoardLedger()
+        self.match_quota = MatchQuotaTracker(target_matches=target_matches)
         self._equip_catalog: Optional[EquipmentCatalog] = None
         self._equip_manager: Optional[Any] = None
         self._policy_engine_hint: Optional[Any] = None
@@ -472,7 +475,7 @@ class CurrencyWarsBridge:
 
     def configure(self, *, dry_run: Optional[bool] = None, require_foreground: Optional[bool] = None,
                   click_mode: Optional[str] = None, capture_mode: Optional[str] = None, capture_fps: Optional[float] = None,
-                  capture_min_interval_s: Optional[float] = None) -> Dict[str, Any]:
+                  capture_min_interval_s: Optional[float] = None, target_matches: Optional[int] = None) -> Dict[str, Any]:
         """动态修改运行中后端的安全/操控配置（D6 单调 dry_run：只允许收紧，严禁放宽）。"""
         with self._lock:
             if dry_run is not None:
@@ -529,6 +532,13 @@ class CurrencyWarsBridge:
                 if interval_val is None:
                     return {"ok": False, "reason": "invalid_params", "error": f"Invalid capture_min_interval_s: {capture_min_interval_s!r}"}
                 self.capture_min_interval_s = interval_val
+            if target_matches is not None:
+                if isinstance(target_matches, bool) or not isinstance(target_matches, (int, float)) or not math.isfinite(float(target_matches)):
+                    return {"ok": False, "reason": "invalid_params", "error": f"Invalid target_matches: {target_matches!r}"}
+                tm_int = int(target_matches)
+                if tm_int < 0 or tm_int > 999:
+                    return {"ok": False, "reason": "invalid_params", "error": f"target_matches must be in [0, 999], got {tm_int}"}
+                self.match_quota.set_target(tm_int)
             return self.status()
 
     def status(self, *, lite: bool = False) -> Dict[str, Any]:
@@ -554,7 +564,7 @@ class CurrencyWarsBridge:
             self._publish_control_state(admin=admin, dry_run=self.dry_run, window={"found": bool(hwnd), "foreground": bool(is_fg)})
             fused = bool(getattr(self._executor, "is_fused", False))
             if lite:
-                return {"ok": True, "admin": admin, "dry_run": self.dry_run, "fused": fused, "window": {"found": bool(hwnd), "foreground": is_fg}}
+                return {"ok": True, "admin": admin, "dry_run": self.dry_run, "fused": fused, "window": {"found": bool(hwnd), "foreground": is_fg}, "match_quota": self.match_quota.snapshot()}
             rec = self._recognizer
             uipi = check_uipi_compatibility(hwnd=hwnd)
             last_diag = getattr(self._executor, "last_input_diag", None)
@@ -573,7 +583,8 @@ class CurrencyWarsBridge:
                 "ort_providers": _collect_ort_providers(rec), "frame_seq": self._frame_seq,
                 "last_observe_age_s": round(time.time() - self._last_observe_ts, 2) if self._last_observe_ts > 0 else None,
                 "last_state": (self._last_snapshot or {}).get("state", {}).get("id") if self._last_snapshot else None,
-                "ledger_round": int(getattr(self.ledger, "round_num", 1) or 1), }
+                "ledger_round": int(getattr(self.ledger, "round_num", 1) or 1),
+                "match_quota": self.match_quota.snapshot(), }
 
     def close(self) -> None:
         with self._lock:
@@ -1018,6 +1029,7 @@ class CurrencyWarsBridge:
         if top_state_id == StateID.BOSS_PREVIEW.value or any(is_boss_preview_card(d, sw, sh) for d in dets):
             modal["boss_preview"] = self._extract_boss_preview_block(ctx)
 
+        hud["match_quota"] = self.match_quota.observe(ctx, state_id=top_state_id)
         hints = (self._build_read_only_hints(front_list, back_list, bench_list, shop_list, hud, ctx=ctx,
                                              ledger=self.ledger, bag_list=bag_list) if with_hints else None)
         self._handle_targets = handles
@@ -1619,6 +1631,13 @@ class CurrencyWarsBridge:
                 return self._r(act, False, f"wait_until 观测失败: {raw_snap.get('error', '')}", d, reason="observe_failed",
                                detail={"until": until, "polls": polls, "elapsed_s": round(time.monotonic() - t_start, 2)},
                                observation=raw_snap)
+            mq_snap = (raw_snap.get("hud") or {}).get("match_quota") or {}
+            if bool(mq_snap.get("quota_reached", False)):
+                elapsed = round(time.monotonic() - t_start, 2)
+                return self._r(act, True, f"Match quota reached ({mq_snap.get('matches_started')}/{mq_snap.get('target_matches')}); wait_until stopped", d,
+                               reason="match_quota_reached",
+                               detail={"until": until, "polls": polls, "elapsed_s": elapsed, "matched": True, "quota_reached": True, "match_quota": mq_snap},
+                               observation=raw_snap)
             if _is_matched(raw_snap):
                 if want_hints and self._last_ctx is not None:
                     final_obs = self.observe(compact=want_compact, with_hints=True, lite=want_lite, fields=want_fields)
@@ -1768,6 +1787,9 @@ class CurrencyWarsBridge:
     def _act_battle(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "battle"
         hud = (self._last_snapshot or {}).get("hud") or {}
+        if self.match_quota.quota_reached and find_lobby_start_button(self._last_ctx) is not None:
+            return self._r(act, False, "Match quota reached; blocked starting a new match", d,
+                           skipped=True, reason="match_quota_reached", detail={"match_quota": self.match_quota.snapshot()})
         # --force 仅在演练模式生效：实机模式始终强制执行 in_action 守卫，
         # 移除用 force=True 绕过「行动中禁出战」红线的后门。
         if self._recompute_in_action() and (not bool(p.get("force", False)) or not d):

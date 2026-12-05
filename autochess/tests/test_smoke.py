@@ -29,6 +29,7 @@ REPO_ROOT = AUTOCHESS_ROOT.parent
     "core.decision.match_rule_bus",
     "core.decision.equipment_engine",
     "core.state_machine.runner",
+    "core.state_machine.match_quota",
     "core.state_machine.match_state",
     "core.state_machine.scorer",
     "core.state_machine.nodes.modal_guard",
@@ -80,6 +81,7 @@ def test_protected_data_assets_intact():
 
 @pytest.mark.integration
 def test_fastapi_routes_and_workbenches():
+    pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
     from api.server import create_app
 
@@ -93,6 +95,7 @@ def test_fastapi_routes_and_workbenches():
 
 @pytest.mark.integration
 def test_fastapi_authenticated_studio_cookie_and_origin_guard():
+    pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
     from api.server import STUDIO_COOKIE_NAME, create_app
 

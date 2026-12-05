@@ -853,16 +853,14 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
         self.assertTrue((repo_root / "cli_plugin" / "mcp" / "server.mjs").is_file())
         self.assertTrue((repo_root / "cli_plugin" / "install_agent_plugins.mjs").is_file())
         self.assertTrue((repo_root / "AGENTS.md").is_file())
-
-
-
+        self.assertIn("target_matches", index_js)
+        self.assertIn("match_quota_reached", contract.get("error_codes", {}))
 
 class TestAudit6903230SweepFixes(unittest.TestCase):
     """Targeted regression tests for the 6903230 full-repo bug sweep."""
 
     def test_p0_6_triple_buffer_pin_owner_and_double_consumer(self):
         import numpy as np
-        import threading
         from core.infra.high_performance_capture import LockFreeTripleBuffer
 
         tb = LockFreeTripleBuffer((4, 4, 3))
@@ -943,6 +941,37 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         best = sched.evaluate({})
         self.assertIsNotNone(best)
         self.assertEqual(best.action_type, "c")
+
+
+    def test_mcp_server_and_installer_edge_cases(self):
+        import shutil
+        import subprocess
+        import tempfile
+
+        if not shutil.which("node"):
+            self.skipTest("node not available")
+        # 1) install_agent_plugins.mjs must return exitCode != 0 and ok: false on invalid target
+        res = subprocess.run(
+            ["node", str(REPO_ROOT / "cli_plugin" / "install_agent_plugins.mjs"), "--targets", "unknown_platform_xyz"],
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertNotEqual(res.returncode, 0)
+        import json
+        payload = json.loads(res.stdout)
+        self.assertFalse(payload.get("ok", True))
+
+        # 2) MCP server launched via path containing spaces + CJK must NOT silently exit with rc=0
+        with tempfile.TemporaryDirectory(prefix="cw test 中文 ") as tmp:
+            link_path = Path(tmp) / "repo link"
+            link_path.symlink_to(REPO_ROOT, target_is_directory=True)
+            srv = link_path / "cli_plugin" / "mcp" / "server.mjs"
+            req = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1.0"}}}) + "\n"
+            res2 = subprocess.run(["node", str(srv)], input=req, capture_output=True, text=True, timeout=15)
+            self.assertEqual(res2.returncode, 0)
+            self.assertTrue(res2.stdout.strip(), "MCP server must reply on stdio even when path has spaces/CJK/symlinks")
+            reply = json.loads(res2.stdout.strip().splitlines()[0])
+            self.assertEqual(reply.get("id"), 1)
+            self.assertIn("result", reply)
 
 
 if __name__ == "__main__":

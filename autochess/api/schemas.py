@@ -18,6 +18,7 @@ class GameProcessStatus(BaseModel):  # 游戏进程与窗口检测状态
 class EngineStatus(BaseModel):  # 对局自动化引擎运行态
     state: Literal["idle", "starting", "running", "stopping", "paused", "aborted", "error"] = "idle"
     text: str = "待机"; dry_run: bool = False; can_start: bool = False; block_reason: Optional[str] = None
+    target_matches: int = 0; matches_started: int = 0; quota_reached: bool = False
 
 
 class RosterUnit(BaseModel):  # 场上或备战席角色
@@ -136,6 +137,7 @@ class UserPreferencesPatch(BaseModel):  # 偏好增量更新补丁（全部字�
 
 class EngineStartRequest(BaseModel):
     dry_run: bool = False
+    target_matches: int = Field(default=0, ge=0, le=999)
 
 
 class LocalImageTestRequest(BaseModel):
