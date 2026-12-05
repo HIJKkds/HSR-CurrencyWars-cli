@@ -97,7 +97,7 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 // 守护进程状态文件（含 Bearer 令牌）必须按**运行期真实工作目录**读取，而不是加载时推断的 DEFAULT_WORKING_DIR，
 // 否则 config.appDir / CW_APP_DIR 指向另一份 autochess 时会拿到旧目录令牌，结果恒为 401。
 let activeWorkingDir = DEFAULT_WORKING_DIR;
-function setActiveWorkingDir(workingDir) {
+export function setActiveWorkingDir(workingDir) {
   const next = String(workingDir || '').trim();
   if (next) activeWorkingDir = next;
   return activeWorkingDir;
@@ -532,7 +532,15 @@ const PARAMS = {
     height: N("Legacy PyQt overlay height (ignored by the Tauri HUD)."), opacity: N("Legacy PyQt overlay opacity (ignored by the Tauri HUD)."),
   },
 };
-const TOOLS = Object.keys(TOOL_META).map((n) => ({ name: n, description: DESC[n], parameters: PARAMS[n], meta: TOOL_META[n], run: RUN[n] }));
+export const AGENT_INSTRUCTIONS = [
+  "Currency Wars: use ONLY the 8 native `cw_*` tools (`cw_status`, `cw_daemon`, `cw_observe`, `cw_act`, `cw_config`, `cw_query`, `cw_overlay`, `cw_coach`) via the desktop unified backend (127.0.0.1:18765 `/api/v1/agent`); never shell out to `cw.cmd` or spawn standalone daemons.",
+  "Text-first & low-token loop: decide from structured JSON/OCR (`cw_observe` defaults to `compact=true`, `with_hints=false`; enable `with_hints=true` only if you explicitly want optional advisory hints in prep phase). During combat or screen fluctuation (`hud.auto_combat`, `hud.in_action`, `hud.auto_battle_visible`, `hud.screen_fluctuating`, `state.id==\"combat\"`), NEVER read images or pass `save_annotated` — call `cw_act(action=\"wait_until\", params={\"until\":\"combat_end\"})` or `until=\"ready\"`.",
+  "On-demand SSOT lookup (18 `cw_query` kinds with `limit`/`offset` pagination): never call parameterless `cw_query(kind=\"kb\")` at startup; call `cw_query(kind=\"kb\", name=\"index\")` first and fetch only the needed chapter (`name=<section>`). Match-start minimal read: `cw_query(kind=\"lessons\", max_chars=1500)` + scenario-specific kind (`boss`/`affix`/`strategy`/`environment`/`halo`/`partner`/`dossier`/`prior`).",
+  "Play vs Coach isolation: live `cw_act` automatically claims Agent takeover and stops the native auto-battle engine; call `cw_daemon(command=\"release\")` when handing control back. While native auto-battle is running, monitor non-intrusively via `cw_coach(command=\"poll\")` + `cw_coach(command=\"guide\")` instead of live `cw_observe`.",
+  "Overlay narration: push concise reasoning directly via `cw_act(..., thought=..., next_plan=...)` or `cw_overlay(command=\"say\", ...)` — the plugin never passively scrapes chat turns.",
+  "Safety: `dry_run` is monotonically tightening; `reset_abort` requires `confirm: true`; respect `随便骰子` 0-item rule and protected-unit sell guard.",
+].join(' ');
+export const TOOLS = Object.keys(TOOL_META).map((n) => ({ name: n, description: DESC[n], parameters: PARAMS[n], meta: TOOL_META[n], run: RUN[n] }));
 export function apply(ctx, config = {}) {
   const paths = resolvePaths(config);
   // 守护进程状态文件/令牌必须按本次配置解析出的 workingDir 读取（消除硬编码 DEFAULT_WORKING_DIR）
@@ -542,14 +550,7 @@ export function apply(ctx, config = {}) {
     ctx.systemPrompt.section({
       name: 'tool:currency-wars',
       order: 155,
-      text: [
-        "Currency Wars: use ONLY the 8 native `cw_*` tools (`cw_status`, `cw_daemon`, `cw_observe`, `cw_act`, `cw_config`, `cw_query`, `cw_overlay`, `cw_coach`) via the desktop unified backend (127.0.0.1:18765 `/api/v1/agent`); never shell out to `cw.cmd` or spawn standalone daemons.",
-        "Text-first & low-token loop: decide from structured JSON/OCR (`cw_observe` defaults to `compact=true`, `with_hints=false`; enable `with_hints=true` only if you explicitly want optional advisory hints in prep phase). During combat or screen fluctuation (`hud.auto_combat`, `hud.in_action`, `hud.auto_battle_visible`, `hud.screen_fluctuating`, `state.id==\"combat\"`), NEVER read images or pass `save_annotated` — call `cw_act(action=\"wait_until\", params={\"until\":\"combat_end\"})` or `until=\"ready\"`.",
-        "On-demand SSOT lookup (18 `cw_query` kinds with `limit`/`offset` pagination): never call parameterless `cw_query(kind=\"kb\")` at startup; call `cw_query(kind=\"kb\", name=\"index\")` first and fetch only the needed chapter (`name=<section>`). Match-start minimal read: `cw_query(kind=\"lessons\", max_chars=1500)` + scenario-specific kind (`boss`/`affix`/`strategy`/`environment`/`halo`/`partner`/`dossier`/`prior`).",
-        "Play vs Coach isolation: live `cw_act` automatically claims Agent takeover and stops the native auto-battle engine; call `cw_daemon(command=\"release\")` when handing control back. While native auto-battle is running, monitor non-intrusively via `cw_coach(command=\"poll\")` + `cw_coach(command=\"guide\")` instead of live `cw_observe`.",
-        "Overlay narration: push concise reasoning directly via `cw_act(..., thought=..., next_plan=...)` or `cw_overlay(command=\"say\", ...)` — the plugin never passively scrapes chat turns.",
-        "Safety: `dry_run` is monotonically tightening; `reset_abort` requires `confirm: true`; respect `随便骰子` 0-item rule and protected-unit sell guard.",
-      ].join(' '),
+      text: AGENT_INSTRUCTIONS,
     });
   }
   for (const spec of TOOLS) {

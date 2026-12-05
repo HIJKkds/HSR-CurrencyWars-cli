@@ -845,6 +845,15 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
         prior_entry = next(e for e in contract["query_kinds"]["kinds"] if e["kind"] == "prior")
         self.assertIn("offset", prior_entry["params"])
 
+        # Project-level MCP & AGENTS.md files exist and point to cli_plugin/mcp/server.mjs
+        mcp_cfg = json.loads((repo_root / ".mcp.json").read_text(encoding="utf-8"))
+        cw_mcp = mcp_cfg["mcpServers"]["currency-wars"]
+        self.assertEqual(cw_mcp["command"], "node")
+        self.assertIn("cli_plugin/mcp/server.mjs", cw_mcp["args"])
+        self.assertTrue((repo_root / "cli_plugin" / "mcp" / "server.mjs").is_file())
+        self.assertTrue((repo_root / "cli_plugin" / "install_agent_plugins.mjs").is_file())
+        self.assertTrue((repo_root / "AGENTS.md").is_file())
+
 
 
 

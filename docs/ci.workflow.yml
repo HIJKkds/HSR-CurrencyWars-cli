@@ -52,6 +52,8 @@ jobs:
         run: |
           node --check cli_plugin/dsh/index.js
           node --check cli_plugin/dsh/install_dsh_plugin.mjs
+          node --check cli_plugin/mcp/server.mjs
+          node --check cli_plugin/install_agent_plugins.mjs
       - name: Verify stale CW_BRIDGE_PORT isolation
         env:
           CW_BRIDGE_PORT: "18766"

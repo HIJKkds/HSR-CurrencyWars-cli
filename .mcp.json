@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "currency-wars": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "cli_plugin/mcp/server.mjs"
+      ]
+    }
+  }
+}

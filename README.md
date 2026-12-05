@@ -72,7 +72,7 @@ python scripts\preflight_check.py
 2. **首次无痛试用**：默认可先开启顶部**「演练模式（不控制键鼠）」**观察识别与决策效果，或在未启动游戏时点击**「上传本地截图测试识别」**体验全流程；
 3. **全局快捷键**：`F7` 启动/暂停、`F9` 切换 HUD 显隐、`Shift + Esc`（或光标移至屏幕极左上角）立即触发硬件急停熔断。
 
-### 2. 外部 AI Agent 插件模式（CLI / DeepSeek Harness / Antigravity）
+### 2. 外部 AI Agent 插件模式（MCP 通用协议：Claude Code / Codex / Antigravity / DSH / Cursor）
 
 保持桌面端开启，即可零冷启动调用结构化观测、语义动作与 18 类 SSOT 知识查询：
 
@@ -90,10 +90,15 @@ $CW = "cli_plugin\cw.cmd"
 & $CW daemon release                                 # 交还控制权给桌面端内置自动引擎
 ```
 
-一键安装/同步 DSH 与 Antigravity 插件：
+一键安装/同步至 **Claude Code / OpenAI Codex CLI / Google Antigravity / DeepSeek Harness (DSH)**（基于标准 MCP stdio 协议 `cli_plugin/mcp/server.mjs` + 仓库内置 `.mcp.json` / `AGENTS.md`）：
 
 ```powershell
-node cli_plugin\dsh\install_dsh_plugin.mjs
+# 一键全平台安装（支持 --targets dsh,antigravity,claude,codex 与 --dry-run）
+node cli_plugin\install_agent_plugins.mjs
+
+# 或直接使用各平台官方 CLI 注册 MCP：
+claude mcp add --transport stdio currency-wars -- node cli_plugin/mcp/server.mjs
+codex mcp add currency-wars -- node cli_plugin/mcp/server.mjs
 ```
 
 ### 3. 独立无头仿真器（无需游戏窗口，纯 Python 标准库）

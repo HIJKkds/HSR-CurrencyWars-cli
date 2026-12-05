@@ -100,9 +100,24 @@ $CW = "<repo_root>\cli_plugin\cw.cmd"
 - **`batch` 移位句柄护栏**：同一批次内多个 `bag:*` / `mineral:*` 会被 `shifting_handle_in_batch` 拒绝，需拆分或显式 `allow_shifting_handles=true`；
 - **`reset_abort` 必须 `confirm: true`**，熔断锁存期间所有动作与等待都会被 `emergency_abort` 拦截。
 
-## 安装 / 同步到 DSH + Antigravity
+## 主流 Agent 平台官方协议接入（MCP + Agent Skills）
+
+`cli_plugin/mcp/server.mjs` 是零第三方依赖的标准 **MCP（Model Context Protocol）stdio JSON-RPC 2.0** 服务端，直接复用 `cli_plugin/dsh/index.js` 中的全部 8 个 `cw_*` 工具实现（单一真源，零重复代码）。
+
+| 平台 | 官方协议 / 配置位置 | 一键接入命令 |
+| :--- | :--- | :--- |
+| **一键全平台安装** | 自动同步 DSH + Antigravity + Claude Code + Codex | `node cli_plugin/install_agent_plugins.mjs` |
+| **Claude Code** | 项目级 `.mcp.json`（已内置开箱即用）或 `~/.claude.json` + `~/.claude/skills/currency-wars-cli/SKILL.md` | `claude mcp add --transport stdio currency-wars -- node cli_plugin/mcp/server.mjs` |
+| **OpenAI Codex CLI** | `~/.codex/config.toml` (`[mcp_servers.currency-wars]`) + `AGENTS.md` + `~/.agents/skills/currency-wars-cli/SKILL.md` | `codex mcp add currency-wars -- node cli_plugin/mcp/server.mjs` |
+| **Google Antigravity** | `~/.gemini/config/mcp_config.json` (`mcpServers.currency-wars`) + `~/.agents/skills/currency-wars-cli/SKILL.md` | `node cli_plugin/install_agent_plugins.mjs --targets antigravity` |
+| **DeepSeek Harness (DSH)** | 原生 Cordis 插件 (`dsh-currency-wars`) + `~/.agents/skills/currency-wars-cli/SKILL.md` | `node cli_plugin/dsh/install_dsh_plugin.mjs` |
+| **Cursor / Windsurf** | 标准 MCP stdio（直接复用仓库根目录 `.mcp.json`） | 在 MCP 设置中指向 `node cli_plugin/mcp/server.mjs` |
+
+> 支持 `--dry-run` 预览安装变更，以及 `--targets dsh,antigravity,claude,codex` 按需指定目标平台；所有已有配置文件在修改前自动生成带时间戳的 `.bak-*` 备份。
+
+### 仅安装 / 同步 DSH（兼容入口）
 ```powershell
-node <repo_root>\cli_plugin\dsh\install_dsh_plugin.mjs
+node cli_plugin\dsh\install_dsh_plugin.mjs
 ```
 
 > 该脚本是幂等的：把 `dsh-currency-wars` 装进所有现存 DSH profile 的 `node_modules`、在 `cordis.patch.yml` 注册插件、同步 `~/.agents/skills/currency-wars-cli/SKILL.md`，并在检测到 `~/.gemini/config/plugins/currency-wars-cli` 时把 `cli_plugin/antigravity/` 的 `SKILL.md` 与 `cw.cmd` / `cw.ps1` 一并同步过去（缺失该目录则跳过，不影响退出码）。
