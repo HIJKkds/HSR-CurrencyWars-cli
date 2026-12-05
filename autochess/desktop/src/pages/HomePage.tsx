@@ -5,17 +5,17 @@ import { PlaneTrack } from "./home/PlaneTrack";
 import { PreviewPanel } from "./home/PreviewPanel";
 import { RosterGrid } from "./home/RosterGrid";
 import { StatusStrip } from "./home/StatusStrip";
-import { useLineupModel } from "./home/useLineupModel";
+import { useLineupModelState } from "./home/useLineupModel";
 export function HomePage() {
-  const lineupModel = useLineupModel();
+  const { model: lineupModel, error: lineupError, refresh: refreshLineup } = useLineupModelState();
   return (
-    <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-      <div className="order-1 xl:col-span-12"><StatusStrip /></div>
-      <div className="order-2 xl:col-span-7"><DecisionPanel lineupModel={lineupModel} /></div>
-      <div className="order-3 xl:col-span-5"><LineupCard lineupModel={lineupModel} /></div>
-      <div className="order-4 xl:order-5 xl:col-span-5 flex flex-col gap-3"><PlaneTrack /><BondList /></div>
-      <div className="order-5 xl:order-4 xl:col-span-7"><PreviewPanel /></div>
-      <div className="order-6 xl:col-span-12"><RosterGrid /></div>
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+      <div className="order-1 lg:col-span-12"><StatusStrip /></div>
+      <div className="order-2 lg:col-span-7"><DecisionPanel lineupModel={lineupModel} lineupError={lineupError} onRetry={refreshLineup} /></div>
+      <div className="order-3 lg:col-span-5"><LineupCard lineupModel={lineupModel} lineupError={lineupError} onRetry={refreshLineup} /></div>
+      <div className="order-4 lg:order-5 lg:col-span-5 flex flex-col gap-3"><PlaneTrack /><BondList /></div>
+      <div className="order-5 lg:order-4 lg:col-span-7"><PreviewPanel /></div>
+      <div className="order-6 lg:col-span-12"><RosterGrid /></div>
     </div>
   );
 }

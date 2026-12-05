@@ -1,5 +1,5 @@
 import type { ActiveBondItem, LineupModelStatus, MatchState } from "../types/api";
-import { bondPct, bondReached, clampPct, getActivePlaneIdx, supportBonds } from "./match.ts";
+import { bondPct, bondReached, clampPct, getActivePlaneIdx, isOfflineTestMode, supportBonds } from "./match.ts";
 interface NodeTestApi { test: (name: string, fn: () => void | Promise<void>) => void }
 interface NodeAssertApi { default: { deepEqual(a: unknown, b: unknown, m?: string): void; equal(a: unknown, b: unknown, m?: string): void; ok(v: unknown, m?: string): void; throws(fn: () => unknown, m?: string): void } }
 const testModuleId: string = "node:test", assertModuleId: string = "node:assert/strict";
@@ -46,19 +46,23 @@ test("clampPct: 区间内原样返回（含小数），越界钳制，NaN/±Infi
   assert.equal(clampPct(-0.1), 0); assert.equal(clampPct(-9999), 0); assert.equal(clampPct(100.1), 100); assert.equal(clampPct(1e9), 100);
   assert.equal(clampPct(Number.NaN), 0); assert.equal(clampPct(Number.POSITIVE_INFINITY), 0); assert.equal(clampPct(Number.NEGATIVE_INFINITY), 0);
 });
-test("bondPct: 按 count/next_tier 四舍五入为整数百分比，0 档与越档封顶 100%", () => {
+test("bondPct: 按 count/next_tier 四舍五入为整数百分比，count<=0 恒为 0%，有数量且无下一档封顶 100%", () => {
   assert.equal(bondPct(makeBond({ count: 2, next_tier: 4 })), 50); assert.equal(bondPct(makeBond({ count: 1, next_tier: 3 })), 33);
   assert.equal(bondPct(makeBond({ count: 2, next_tier: 3 })), 67); assert.equal(bondPct(makeBond({ count: 7, next_tier: 8 })), 88);
   assert.equal(bondPct(makeBond({ count: 0, next_tier: 5 })), 0); assert.equal(bondPct(makeBond({ count: 4, next_tier: 4 })), 100);
   assert.equal(bondPct(makeBond({ count: 9, next_tier: 4 })), 100);
-  assert.equal(bondPct(makeBond({ count: 0, next_tier: 0 })), 100); assert.equal(bondPct(makeBond({ count: 0, next_tier: -2 })), 100);
-  assert.equal(bondPct(makeBond({ count: 0, next_tier: undefined })), 100);
+  assert.equal(bondPct(makeBond({ count: 0, next_tier: 0 })), 0); assert.equal(bondPct(makeBond({ count: -1, next_tier: -2 })), 0);
+  assert.equal(bondPct(makeBond({ count: 0, next_tier: undefined })), 0);
+  assert.equal(bondPct(makeBond({ count: 6, next_tier: 0 })), 100); assert.equal(bondPct(makeBond({ count: 6, next_tier: -1 })), 100);
 });
-test("bondReached: 达标/未达标/无下一档三种判定，并与 bondPct 在阈值边界一致", () => {
+test("bondReached: 优先判定 active_tier>0，count<=0 恒为 false，有数量且无下一档为满级 true", () => {
+  assert.equal(bondReached(makeBond({ count: 2, next_tier: 4, active_tier: 1 })), true);
+  assert.equal(bondReached(makeBond({ count: 0, next_tier: 0, active_tier: 1 })), true);
   assert.equal(bondReached(makeBond({ count: 3, next_tier: 3 })), true); assert.equal(bondReached(makeBond({ count: 5, next_tier: 3 })), true);
   assert.equal(bondReached(makeBond({ count: 2, next_tier: 3 })), false); assert.equal(bondReached(makeBond({ count: 0, next_tier: 1 })), false);
-  assert.equal(bondReached(makeBond({ count: 0, next_tier: 0 })), true); assert.equal(bondReached(makeBond({ count: 0, next_tier: -1 })), true);
-  assert.equal(bondReached(makeBond({ next_tier: undefined })), true);
+  assert.equal(bondReached(makeBond({ count: 0, next_tier: 0 })), false); assert.equal(bondReached(makeBond({ count: 0, next_tier: -1 })), false);
+  assert.equal(bondReached(makeBond({ count: 0, next_tier: undefined })), false);
+  assert.equal(bondReached(makeBond({ count: 6, next_tier: 0 })), true);
   const atTier = makeBond({ count: 6, next_tier: 6 }); assert.equal(bondPct(atTier), 100); assert.equal(bondReached(atTier), true);
   const belowTier = makeBond({ count: 5, next_tier: 6 }); assert.ok(bondPct(belowTier) < 100); assert.equal(bondReached(belowTier), false);
 });
@@ -68,4 +72,13 @@ test("supportBonds: null/undefined 空数组，数组优先并保序，数组为
   assert.deepEqual(supportBonds(makeLineup({ support_bonds: [], support_bond: "存护" })), ["存护"]);
   assert.deepEqual(supportBonds(makeLineup({ support_bonds: [], support_bond: "" })), []);
   assert.deepEqual(supportBonds(makeLineup({ support_bonds: [""], support_bond: "存护" })), [""]);
+});
+test("isOfflineTestMode: 游戏已连接时为 false，未连接但有对局数据时为 true", () => {
+  assert.equal(isOfflineTestMode(true, makeMatch({ stage: "2-1" })), false);
+  assert.equal(isOfflineTestMode(false, makeMatch({})), false);
+  assert.equal(isOfflineTestMode(false, makeMatch({ stage: "1-2" })), true);
+  assert.equal(isOfflineTestMode(false, makeMatch({ action_hint: "买卡" })), true);
+  assert.equal(isOfflineTestMode(false, makeMatch({ updated_at: 123 })), true);
+  assert.equal(isOfflineTestMode(false, makeMatch({ shop_slots: ["流萤"] })), true);
+  assert.equal(isOfflineTestMode(false, makeMatch({ active_bonds: [makeBond({ id: "a" })] })), true);
 });

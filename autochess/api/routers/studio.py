@@ -95,6 +95,16 @@ def _atomic_save(filename: str, payload: Any, *, protected: bool = False, sync: 
     with file_write_lock: written = _save_config_json(filename, payload, allow_protected_classification=protected)
     if sync: _sync_in_memory_caches()
     return written
+def _publish_studio_updated(request: Request, module: str, **extra: Any) -> None:
+    try:
+        app = getattr(request, "app", None)
+        state = getattr(app, "state", None)
+        ctx = getattr(state, "ctx", None)
+        event_bus = getattr(ctx, "event_bus", None)
+        if event_bus is not None and hasattr(event_bus, "publish"):
+            event_bus.publish("studio.updated", {"source": "studio", "module": module, **extra})
+    except Exception as exc:
+        logger.warning("发布 studio.updated 事件失败: %s", exc)
 def _sync_in_memory_caches() -> None:
     try:
         from core.season.repository import get_data_repository
@@ -350,6 +360,7 @@ async def save_special_rule_notes(request: Request):
                        "title": title, "natural_rule": nl, "status": st, "priority": prio, "updated_at": str(cr.get("updated_at") or now)})
         pending += 1 if (nl and st == "pending") else 0
     _atomic_save("user_special_rule_notes.json", {"schema_version": "1.0", "updated_at": now, "items": items, "custom_rules": custom}, protected=True, sync=False)
+    _publish_studio_updated(request, "special_rule_notes", count=len(items) + len(custom))
     return {"success": True, "saved_count": len(items) + len(custom), "pending_count": pending, "items": items, "custom_rules": custom}
 _route("/api/special-rule-notes", "save_special_rule_notes", save_special_rule_notes, "POST", csrf=True)
 async def export_special_rule_notes_md():
@@ -414,6 +425,7 @@ async def _save_classifications(request: Request, filename: str, field: str, val
     cleaned, err = _clean_class_map(raw, valid, label)
     if err: return err
     _atomic_save(filename, {"schema_version": "1.0", "valid_types": list(valid), field: cleaned}, protected=True)
+    _publish_studio_updated(request, field, count=len(cleaned))
     return {"success": True, "count": len(cleaned), field: cleaned}
 async def get_role_classifications():
     active_chars = [c for c in _read_entity_list("characters.json", "characters")
@@ -477,6 +489,7 @@ async def studio_save_config(module: str, request: Request):
         with file_write_lock: res = studio_io.save_module_config(module, payload,
                                                                 project_root=_project_root_override_value)
         if _project_root_override_value is None: _sync_in_memory_caches()
+        _publish_studio_updated(request, module, count=res.get("count"))
         return {"success": True, "module": module, **res}
     except ValueError as ve: return _bad(str(ve))
     except Exception as e: return _resp({"success": False, "error": str(e)}, 500)
@@ -502,6 +515,7 @@ async def _save_investment_weights(request: Request, filename: str, key: str, ti
     if item_count == 0 and not data.get("allow_empty", False):
         return _bad("Refusing to overwrite database with empty data. Pass 'allow_empty': true if intentional.")
     _atomic_save(filename, data)
+    _publish_studio_updated(request, key, count=item_count)
     return {"success": True, "path": os.path.join(project_root, "data", filename), "count": item_count}
 async def save_strategy_weights(request: Request):
     return await _save_investment_weights(request, "investment_strategy_weights.json", "strategies", True)
@@ -560,6 +574,7 @@ async def save_weights(request: Request):
                 merged[key] = writer.merge_entity_numeric_weights(fname, rows, key_fields=("id", "name"),
                                                                   weight_fields=fields, mirror_dirs=target_dirs[1:]).updated
     _sync_in_memory_caches()
+    _publish_studio_updated(request, "weights", merged=merged)
     return {"success": True, "mode": "merge_in_place",
             "message": "Weights merged into authoritative SSOT (no entries removed)", "merged": merged}
 _route("/api/save_weights", "save_weights", save_weights, "POST", csrf=True, bad400=True)
@@ -578,6 +593,7 @@ async def save_character_equipment(request: Request):
         for d_path in _get_target_data_dirs():
             get_config_write_service(d_path).write_json("character_equipment.json", data)
     _sync_in_memory_caches()
+    _publish_studio_updated(request, "character_equipment", count=len(data))
     return {"success": True, "message": "Character equipment saved successfully", "count": len(data)}
 _route("/api/save_character_equipment", "save_character_equipment", save_character_equipment, "POST", csrf=True)
 async def save_equipment_weights(request: Request):
@@ -600,6 +616,7 @@ async def save_equipment_weights(request: Request):
             cur_w.update(numeric_weights)
             get_config_write_service(d_path).write_json("equipment_weights.json", cur_w)
     _sync_in_memory_caches()
+    _publish_studio_updated(request, "equipment_weights", count=len(weights_dict))
     return {"success": True, "message": "Equipment weights saved successfully", "count": len(weights_dict)}
 _route("/api/save_equipment_weights", "save_equipment_weights", save_equipment_weights, "POST", csrf=True)
 async def get_status():

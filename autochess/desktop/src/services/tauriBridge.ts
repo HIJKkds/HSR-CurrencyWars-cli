@@ -113,7 +113,8 @@ export async function listenNativeHotkeys(handlers: {
   if (!isTauriEnv()) {
     const byKey: Record<string, () => void> = { F7: handlers.onToggleRun, F8: handlers.onCapture, F9: handlers.onToggleHud };
     const onKeyDown = (e: KeyboardEvent) => {
-      const action = e.shiftKey && e.key === "Escape" ? handlers.onEmergencyAbort : byKey[e.key];
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const action = e.shiftKey && e.key === "Escape" ? handlers.onEmergencyAbort : !e.shiftKey ? byKey[e.key] : undefined;
       if (!action) return;
       e.preventDefault(); action();
     };

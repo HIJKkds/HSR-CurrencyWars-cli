@@ -28,6 +28,32 @@ const HOTKEY_ROWS: HotkeyRowDef[] = [
 ];
 const ELEVATION_MODE_LABEL: Record<ElevationMode, string> = { scheduled_task: "计划任务提权", explicit_uac: "单次 UAC", already_elevated: "已提权运行", unsupported: "不支持自动提权" };
 const normalizeHotkeyAction = (action: string): string => action.toLowerCase().replace(/[-:\s]/g, "_");
+const CODE_KEY_MAP: Record<string, string> = {
+  Space: "Space", Escape: "Escape", Enter: "Enter", NumpadEnter: "Enter", Tab: "Tab", Backspace: "Backspace",
+  Delete: "Delete", Insert: "Insert", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown",
+  Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";",
+  Quote: "'", Comma: ",", Period: ".", Slash: "/", Backquote: "`",
+};
+function mapCodeToKeyName(e: KeyboardEvent): string {
+  const code = e.code || "";
+  if (/^Key([A-Z])$/.test(code)) return code.slice(3);
+  if (/^Digit([0-9])$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+  if (/^Numpad([0-9])$/.test(code)) return code;
+  if (code.startsWith("Arrow")) return code;
+  if (CODE_KEY_MAP[code]) return CODE_KEY_MAP[code];
+  return e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+}
+function canToggleAutoElevate(st: AutoElevateStatus): boolean {
+  if (st.elevation_mode === "explicit_uac" || st.elevation_mode === "unsupported") return false;
+  if (st.elevation_mode === "already_elevated") {
+    if (st.auto_elevate_enabled || st.task_registered) return true;
+    const reason = st.elevation_reason || "";
+    if (reason.includes("不注册") || reason.includes("禁止") || reason.includes("用户可写") || reason.includes("无法")) return false;
+    return reason.includes("支持");
+  }
+  return true;
+}
 interface SwitchRowDef { key: string; title: string; desc: string; label: string; checked: boolean; patch: (next: boolean) => Partial<UserPreferences> }
 const THEME_OPTIONS = [["dark", "深色"], ["light", "浅色"]] as const;
 export function SettingsPage() {
@@ -46,6 +72,9 @@ export function SettingsPage() {
   const updateHotkeys = useAppStore((s) => s.updateHotkeys);
   const dryRunMode = useAppStore((s) => s.dryRunMode);
   const setDryRunMode = useAppStore((s) => s.setDryRunMode);
+  const targetMatches = useAppStore((s) => s.targetMatches);
+  const setTargetMatches = useAppStore((s) => s.setTargetMatches);
+  const [targetDraft, setTargetDraft] = useState(() => (targetMatches > 0 ? String(targetMatches) : ""));
   const [recordingAction, setRecordingAction] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const [elevating, setElevating] = useState(false);
@@ -53,6 +82,9 @@ export function SettingsPage() {
   const [togglingAutoElevate, setTogglingAutoElevate] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const resetTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    setTargetDraft(targetMatches > 0 ? String(targetMatches) : "");
+  }, [targetMatches]);
   useEffect(() => {
     if (!isTauriEnv()) return;
     let cancelled = false;
@@ -67,21 +99,60 @@ export function SettingsPage() {
     if (!recordingAction) return;
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault(); e.stopPropagation();
-      if (e.key === "Escape" && !e.shiftKey && !e.ctrlKey && !e.altKey) { setRecordingAction(null); return; }
-      if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+      if (e.key === "Escape" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { setRecordingAction(null); return; }
+      if (["Control", "Shift", "Alt", "Meta", "OS"].includes(e.key)) return;
       const mods: string[] = [];
       if (e.ctrlKey) mods.push("Ctrl");
       if (e.altKey) mods.push("Alt");
       if (e.shiftKey) mods.push("Shift");
-      const keyName = e.key === " " ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      if (e.metaKey) mods.push("Super");
+      const keyName = mapCodeToKeyName(e);
+      const isFunctionKey = /^F([1-9]|1[0-2])$/.test(keyName);
+      if (mods.length === 0 && !isFunctionKey) {
+        showToast("除 F1–F12 外，快捷键必须包含修饰键（Ctrl / Alt / Shift / Win）");
+        return;
+      }
       const accel = [...mods, keyName].join("+");
       const action = recordingAction;
+      const normalizedNew = accel.toLowerCase();
+      const conflictRow = HOTKEY_ROWS.find((row) => {
+        if (row.action === action) return false;
+        const existing = (preferences.hotkeys[row.action] || row.fallback).trim().toLowerCase();
+        return existing === normalizedNew;
+      });
+      if (conflictRow) {
+        showToast(`快捷键 ${accel} 已被「${conflictRow.title}」占用`);
+        return;
+      }
       setRecordingAction(null);
       void updateHotkeys({ [action]: accel });
     };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest("[data-hotkey-recorder]")) return;
+      setRecordingAction(null);
+    };
+    const onBlur = () => setRecordingAction(null);
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [recordingAction, updateHotkeys]);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [recordingAction, preferences.hotkeys, showToast, updateHotkeys]);
+  const commitTargetMatches = () => {
+    const raw = targetDraft.trim();
+    if (!raw) {
+      setTargetMatches(0);
+      setTargetDraft("");
+      return;
+    }
+    const parsed = Number(raw);
+    const clamped = Number.isFinite(parsed) ? Math.max(0, Math.min(999, Math.trunc(parsed))) : 0;
+    setTargetMatches(clamped);
+    setTargetDraft(clamped > 0 ? String(clamped) : "");
+  };
   const handleRelaunchAdmin = async () => {
     setElevating(true);
     try { await relaunchAsAdmin(); } catch (e) { showToast(formatError(e, "未能以管理员身份重启")); } finally { setElevating(false); }
@@ -89,8 +160,13 @@ export function SettingsPage() {
   const handleToggleAutoElevate = async (nextEnabled: boolean) => {
     setTogglingAutoElevate(true);
     try {
-      setAutoElevate(await setAutoElevateEnabled(nextEnabled));
-      showToast(nextEnabled ? "已启用后续启动免 UAC 自动管理员授权" : "已撤销后续启动免 UAC 自动管理员授权");
+      const nextStatus = await setAutoElevateEnabled(nextEnabled);
+      setAutoElevate(nextStatus);
+      if (nextStatus.auto_elevate_enabled === nextEnabled) {
+        showToast(nextEnabled ? "已启用后续启动免 UAC 自动管理员授权" : "已撤销后续启动免 UAC 自动管理员授权");
+      } else {
+        showToast(nextStatus.elevation_reason || (nextEnabled ? "未满足免 UAC 条件，未能启用" : "撤销免 UAC 未生效"));
+      }
     } catch (e) { showToast(formatError(e, nextEnabled ? "启用自动管理员授权失败" : "撤销自动管理员授权失败")); }
     finally { setTogglingAutoElevate(false); }
   };
@@ -100,7 +176,7 @@ export function SettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = "currency_war_profile.json"; a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
       showToast("已导出用户配置文件");
     } catch (e) { showToast(formatError(e, "导出失败")); }
   };
@@ -115,7 +191,7 @@ export function SettingsPage() {
   const handleResetDefaults = async () => {
     if (!confirmingReset) {
       setConfirmingReset(true);
-      resetTimerRef.current = window.setTimeout(() => { resetTimerRef.current = null; setConfirmingReset(false); }, 3000);
+      resetTimerRef.current = window.setTimeout(() => { resetTimerRef.current = null; setConfirmingReset(false); }, 6000);
       return;
     }
     setConfirmingReset(false);
@@ -124,6 +200,7 @@ export function SettingsPage() {
       const res = await apiClient.resetUserDefaults();
       document.documentElement.setAttribute("data-theme", res.preferences.theme);
       useAppStore.setState({ preferences: res.preferences, tools: res.tools });
+      if (isTauriEnv()) await updateHotkeys(res.preferences.hotkeys);
       showToast("已恢复默认设置");
     } catch (e) { showToast(formatError(e, "恢复默认失败")); }
   };
@@ -153,6 +230,22 @@ export function SettingsPage() {
           <Segmented<ThemeMode> value={preferences.theme} onChange={(next) => void setTheme(next)} ariaLabel="界面色系" options={THEME_OPTIONS} />
         </Row>
       </Panel>
+      <Panel title="对局控制">
+        <Row title="定量局数上限" desc="达到设定局数后自动暂停；留空或填 0 表示无限局（0–999）">
+          <input
+            type="text"
+            inputMode="numeric"
+            value={targetDraft}
+            placeholder="∞"
+            aria-label="定量局数上限"
+            onChange={(e) => setTargetDraft(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+            onBlur={commitTargetMatches}
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+            className="field font-mono-code num w-20 text-center"
+          />
+          <span className="text-[11px] text-fg-3">局</span>
+        </Row>
+      </Panel>
       <Panel title="悬浮窗">
         {hudSwitches.map((item) => (
           <Row key={item.key} title={item.title} desc={item.desc}>
@@ -166,6 +259,7 @@ export function SettingsPage() {
             <HotkeyBadge status={hotkeyStatuses.find((item) => normalizeHotkeyAction(item.action) === hotkey.action)} />
             <button
               type="button"
+              data-hotkey-recorder={hotkey.action}
               onClick={() => setRecordingAction((cur) => (cur === hotkey.action ? null : hotkey.action))}
               title="点击后按下新快捷键组合（Esc 取消）"
               className="rounded transition-opacity hover:opacity-80"
@@ -188,7 +282,7 @@ export function SettingsPage() {
           {autoElevate ? (
             <Switch
               checked={autoElevate.auto_elevate_enabled}
-              disabled={togglingAutoElevate || autoElevate.elevation_mode === "explicit_uac" || autoElevate.elevation_mode === "unsupported"}
+              disabled={togglingAutoElevate || !canToggleAutoElevate(autoElevate)}
               onChange={(next) => void handleToggleAutoElevate(next)}
               label="自动管理员授权"
             />

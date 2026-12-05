@@ -324,6 +324,7 @@ input[type="text"],select,textarea{background:var(--bg);color:var(--text);border
         ss.addEventListener("change", () => { cr.status = ss.value; cr.updated_at = new Date().toISOString(); updateStats(); renderCards(); markDirty(true); });
         sp.addEventListener("change", () => { cr.priority = sp.value; cr.updated_at = new Date().toISOString(); markDirty(true); });
         del.addEventListener("click", () => {
+          if ($("#chk-autosave").checked && !confirm(`确定删除自由规则「${cr.title || "未命名规则"}」吗？开启自动保存后将立即同步写入本地文件。`)) return;
           STATE.customRules = STATE.customRules.filter((x) => x.id !== cid);
           updateStats(); renderCards(); markDirty(true);
         });
@@ -399,7 +400,7 @@ input[type="text"],select,textarea{background:var(--bg);color:var(--text);border
       showToast("已添加自由规则");
     });
     $("#btn-save").addEventListener("click", () => saveAll(false));
-    $("#btn-reload").addEventListener("click", () => loadData());
+    $("#btn-reload").addEventListener("click", () => { if (!STATE.dirty || confirm("当前有未保存的修改，重新加载将丢失这些修改，确定继续吗？")) loadData(); });
     $("#btn-export-md").addEventListener("click", async () => {
       if (STATE.dirty) await saveAll(true);
       $("#export-modal").classList.add("open");
@@ -417,6 +418,9 @@ input[type="text"],select,textarea{background:var(--bg);color:var(--text);border
         await navigator.clipboard.writeText($("#export-md-pre").textContent);
         showToast("已复制到剪贴板，可以直接发给我！");
       } catch { showToast("复制失败，请手动全选复制", true); }
+    });
+    window.addEventListener("beforeunload", (e) => {
+      if (STATE.dirty) { e.preventDefault(); e.returnValue = ""; }
     });
     window.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveAll(false); }

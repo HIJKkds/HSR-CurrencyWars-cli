@@ -9,7 +9,7 @@
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
 header{background:rgba(19,23,34,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;padding:14px 24px}
 .header-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}.title-box h1{font-size:20px;font-weight:700;color:#fff;display:flex;align-items:center;gap:10px}
-.badge-status{font-size:11px;padding:3px 8px;border-radius:12px;background:rgba(34,197,94,.15);color:var(--success);border:1px solid rgba(34,197,94,.3)}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.badge-status{font-size:11px;padding:3px 8px;border-radius:12px;background:rgba(34,197,94,.15);color:var(--success);border:1px solid rgba(34,197,94,.3)}.dirty-pill{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(245,158,11,.16);color:var(--warning);border:1px solid rgba(245,158,11,.4);display:none}.dirty-pill.show{display:inline-flex}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 button{padding:7px 14px;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;transition:all .2s ease;display:inline-flex;align-items:center;gap:6px;border:1px solid transparent}
 .btn-primary{background:var(--primary);color:#0b0d13}.btn-primary:hover{background:#7dd3fc;transform:translateY(-1px)}
 .btn-secondary{background:var(--card-base);color:var(--text);border-color:var(--border)}.btn-secondary:hover{background:#202738;border-color:var(--primary)}
@@ -41,6 +41,7 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
     <div class="header-top">
       <div class="title-box"><h1>🌌 货币战争 决策权重可视化调优工作台 <span class="badge-status" id="backendStatus">就绪</span></h1></div>
       <div class="actions">
+        <span class="dirty-pill" id="dirty-pill">有未保存修改</span>
         <button class="btn-warning" onclick="resetAllCharacterScores()">⚡ 一键按费用重置角色基础分</button>
         <button class="btn-warning" onclick="resetAllBondWeights()">⚡ 一键重置羁绊权重</button>
         <button class="btn-secondary" onclick="exportJSON()">⬇️ 导出 JSON</button>
@@ -95,8 +96,10 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
   <div class="toast" id="toast"></div>
   <script>
     const COST_DEFAULT_SCORES = { 1: 100, 2: 100, 3: 100, 4: 100, 5: 100 };
-    const state = { characters: [], bonds: [], candidateMainBonds: [] };
+    const state = { characters: [], bonds: [], candidateMainBonds: [], isDirty: false };
     const $ = (id) => document.getElementById(id);
+    const strictNum = (v, d) => (v === null || v === undefined || String(v).trim() === "" || Number.isNaN(Number(v)) ? d : Number(v));
+    function setDirty(v) { state.isDirty = !!v; const pill = $("dirty-pill"); if (pill) pill.classList.toggle("show", state.isDirty); }
     function showToast(msg, isErr = false) {
       const t = $("toast");
       t.innerText = msg;
@@ -118,6 +121,7 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
           state.bonds = data.bonds || [];
           state.candidateMainBonds = Array.isArray(data.candidate_main_bonds) ? data.candidate_main_bonds : [];
           $("backendStatus").innerText = "已连接后端数据";
+          setDirty(false);
           renderAll();
           return;
         }
@@ -163,7 +167,7 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
           card.className = "char-card";
           const multiBonds = (c.multi_bonds || []).map((b) => (typeof b === "object" ? b.name : b));
           const singleBond = c.single_bond ? (typeof c.single_bond === "object" ? c.single_bond.name : c.single_bond) : "";
-          const score = c.base_score !== undefined ? c.base_score : COST_DEFAULT_SCORES[c.cost] || 60;
+          const score = strictNum(c.base_score, COST_DEFAULT_SCORES[c.cost] || 60);
           let tagsHtml = `<span class="tag tag-pos">${c.position || "前后排"}</span>`;
           multiBonds.forEach((b) => {
             const isCand = state.candidateMainBonds.includes(b);
@@ -172,16 +176,26 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
           if (singleBond) tagsHtml += `<span class="tag" style="border-color:var(--accent);">${singleBond}</span>`;
           card.innerHTML = `<div class="char-card-top"><span class="char-name">${c.name}</span><span class="cost-badge cost-${c.cost}">${c.cost} 费</span></div>`
             + `<div class="tag-row">${tagsHtml}</div>`
-            + `<div class="score-control"><label>基础分:</label><input type="range" min="30" max="150" step="5" value="${score}" oninput="updateCharScore('${c.name}', this.value)">`
-            + `<input type="number" min="0" max="300" value="${score}" onchange="updateCharScore('${c.name}', this.value)"></div>`;
+            + `<div class="score-control"><label>基础分:</label><input type="range" min="30" max="150" step="5" value="${score}" oninput="updateCharScore('${c.name}', this.value, this)">`
+            + `<input type="number" min="0" max="300" value="${score}" onchange="updateCharScore('${c.name}', this.value, this)"></div>`;
           grid.appendChild(card);
         });
       }
     }
-    function updateCharScore(name, val) {
+    function updateCharScore(name, val, el) {
       const target = state.characters.find((c) => c.name === name);
-      if (target) target.base_score = parseFloat(val) || 0;
-      renderCharacters();
+      const numVal = strictNum(val, 0);
+      if (target) target.base_score = numVal;
+      setDirty(true);
+      if (el) {
+        const ctrl = el.closest(".score-control");
+        if (ctrl) {
+          const rangeEl = ctrl.querySelector('input[type="range"]');
+          const numEl = ctrl.querySelector('input[type="number"]');
+          if (rangeEl && el !== rangeEl) rangeEl.value = numVal;
+          if (numEl && el !== numEl) numEl.value = numVal;
+        }
+      }
     }
     function renderBonds() {
       const tbody = $("bondsTableBody");
@@ -192,34 +206,48 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
         if (filter && !b.name.toLowerCase().includes(filter)) return;
         count++;
         const isCand = state.candidateMainBonds.includes(b.name);
-        const weight = b.base_weight !== undefined ? b.base_weight : 1.0;
+        const weight = strictNum(b.base_weight, 1.0);
         const tr = document.createElement("tr");
         tr.innerHTML = `<td style="color:var(--text-muted);font-family:monospace;">${b.id || "-"}</td><td style="font-weight:600;color:#fff;">${b.name}</td>`
           + `<td><span class="tag">${b.type || (b.category === "INDEPENDENT" ? "单人专属" : "多人羁绊")}</span></td>`
           + `<td>${isCand ? `<span class="badge-candidate">★ 候选主羁绊</span>` : `<span style="color:var(--text-muted)">-</span>`}</td>`
-          + `<td><div style="display:flex;align-items:center;gap:8px;"><input type="range" min="0" max="3" step="0.1" value="${weight}" oninput="updateBondWeight('${b.name}', this.value)" style="width:120px;">`
-          + `<input type="number" min="0" max="10" step="0.1" value="${weight}" onchange="updateBondWeight('${b.name}', this.value)" style="width:60px;background:var(--card-base);border:1px solid var(--border);color:#fff;padding:3px 6px;border-radius:4px;"></div></td>`
-          + `<td style="font-weight:600;color:var(--primary);">${(weight * 5.0).toFixed(2)}</td>`;
+          + `<td><div class="bond-weight-ctrl" style="display:flex;align-items:center;gap:8px;"><input type="range" min="0" max="3" step="0.1" value="${weight}" oninput="updateBondWeight('${b.name}', this.value, this)" style="width:120px;">`
+          + `<input type="number" min="0" max="10" step="0.1" value="${weight}" onchange="updateBondWeight('${b.name}', this.value, this)" style="width:60px;background:var(--card-base);border:1px solid var(--border);color:#fff;padding:3px 6px;border-radius:4px;"></div></td>`
+          + `<td class="bond-est-weight" style="font-weight:600;color:var(--primary);">${(weight * 5.0).toFixed(2)}</td>`;
         tbody.appendChild(tr);
       });
       $("bondCountLabel").innerText = `显示 ${count} / ${state.bonds.length} 个羁绊 (含 ${state.candidateMainBonds.length} 个候选主羁绊)`;
     }
-    function updateBondWeight(name, val) {
+    function updateBondWeight(name, val, el) {
       const b = state.bonds.find((x) => x.name === name);
-      if (b) b.base_weight = parseFloat(val) || 0.0;
-      renderBonds();
+      const numVal = strictNum(val, 0.0);
+      if (b) b.base_weight = numVal;
+      setDirty(true);
+      if (el) {
+        const tr = el.closest("tr");
+        if (tr) {
+          const rangeEl = tr.querySelector('input[type="range"]');
+          const numEl = tr.querySelector('input[type="number"]');
+          const estEl = tr.querySelector(".bond-est-weight");
+          if (rangeEl && el !== rangeEl) rangeEl.value = numVal;
+          if (numEl && el !== numEl) numEl.value = numVal;
+          if (estEl) estEl.textContent = (numVal * 5.0).toFixed(2);
+        }
+      }
     }
     function filterCharacters() { renderCharacters(); }
     function filterBonds() { renderBonds(); }
     function resetAllCharacterScores() {
       if (!confirm(`确定将全部 ${state.characters.length} 个角色基础分重置为默认标准分 (100) 吗？`)) return;
       state.characters.forEach((c) => { c.base_score = COST_DEFAULT_SCORES[c.cost] || 100; });
+      setDirty(true);
       renderCharacters();
       showToast("已一键重置所有角色基础评分！");
     }
     function resetAllBondWeights() {
       if (!confirm(`确定将全部 ${state.bonds.length} 个羁绊基础权重重置为 1.0 吗？`)) return;
       state.bonds.forEach((b) => { b.base_weight = 1.0; });
+      setDirty(true);
       renderBonds();
       showToast("已一键重置所有羁绊基础权重！");
     }
@@ -227,7 +255,7 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
       try {
         const res = await fetch("/api/save_weights", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ characters: state.characters, bonds: state.bonds }) });
         const ret = await res.json();
-        if (ret.success) showToast("🎉 权重配置已成功原子落盘更新至 data/ 目录！");
+        if (ret.success) { setDirty(false); showToast("🎉 权重配置已成功原子落盘更新至 data/ 目录！"); }
         else showToast("保存失败: " + (ret.error || "未知错误"), true);
       } catch (e) { showToast("无法连接后端 API，请检查服务状态或使用“导出 JSON”", true); }
     }
@@ -249,18 +277,31 @@ main{flex:1;padding:24px;max-width:1600px;margin:0 auto;width:100%}
         try {
           const parsed = JSON.parse(e.target.result);
           if (Array.isArray(parsed)) {
-            if (parsed[0] && parsed[0].cost !== undefined) { state.characters = parsed; showToast("导入角色列表成功！"); }
-            else { state.bonds = parsed; showToast("导入羁绊列表成功！"); }
-          } else if (parsed.characters || parsed.bonds) {
-            if (parsed.characters) state.characters = parsed.characters;
-            if (parsed.bonds) state.bonds = parsed.bonds;
+            if (parsed.length === 0) { showToast("导入失败：JSON 数组为空", true); return; }
+            if (parsed[0] && parsed[0].cost !== undefined) { state.characters = parsed; setDirty(true); showToast("导入角色列表成功！"); }
+            else if (parsed[0] && (parsed[0].base_weight !== undefined || parsed[0].breakpoints !== undefined)) { state.bonds = parsed; setDirty(true); showToast("导入羁绊列表成功！"); }
+            else { showToast("导入失败：无法识别的数组结构，请确认是角色或羁绊权重 JSON", true); return; }
+          } else if (parsed && typeof parsed === "object" && (Array.isArray(parsed.characters) || Array.isArray(parsed.bonds))) {
+            if (Array.isArray(parsed.characters)) state.characters = parsed.characters;
+            if (Array.isArray(parsed.bonds)) state.bonds = parsed.bonds;
+            setDirty(true);
             showToast("综合配置导入成功！");
+          } else {
+            showToast("导入失败：JSON 格式不匹配（需包含 characters 或 bonds 数组）", true);
+            return;
           }
           renderAll();
         } catch (err) { showToast("JSON 解析失败: " + err.message, true); }
       };
       reader.readAsText(file);
+      event.target.value = "";
     }
+    window.addEventListener("beforeunload", (e) => {
+      if (state.isDirty) { e.preventDefault(); e.returnValue = ""; }
+    });
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveToBackend(); }
+    });
     window.addEventListener("DOMContentLoaded", loadData);
   </script>
 </body>

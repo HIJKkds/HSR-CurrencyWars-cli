@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { ApiError, apiClient, createEmptyAgentFeed, normalizeAgentFeed } from "../services/apiClient";
 import {
   exitApp, focusMainWindow, getBackendState, getHotkeyStatuses as getHotkeyStatusesNative, isTauriEnv, listenBackendState, listenHudVisibility,
-  setHudVisible, toggleHudWindow, updateHotkeys as updateHotkeysNative,
+  setHudVisible, updateHotkeys as updateHotkeysNative,
 } from "../services/tauriBridge";
 import { EventStreamClient } from "../services/wsClient";
 import type {
@@ -33,18 +33,26 @@ const INITIAL_AGENT_FEED: AgentFeedState = createEmptyAgentFeed();
 let wsClient: EventStreamClient | null = null;
 let hydrateInFlight: Promise<boolean> | null = null;
 let fallbackPollTimer: number | null = null;
+let fallbackPollInFlight = false;
 let hudListenerAttached = false;
 let backendListenerAttached = false;
 let lastSyncedHotkeysJson: string | null = null;
 let toastTimer: number | null = null;
 /** 冷启动只应用一次 auto_show_hud：WS 重连触发 hydrateAll 时不得覆盖用户手动 F9 隐藏 */
 let autoShowHudApplied = false;
+/** 用户通过 F9 或命令面板显式隐藏悬浮窗的标记，防止 Agent 接管推流反复强弹 */
+let hudUserHidden = false;
+let lastAgentTakeover = false;
+let lastQuotaReached = false;
 /** 鉴权失败（401/unauthorized）只提示一次，避免轮询兜底反复弹同一个错误 */
 let authErrorNotified = false;
 /** 「游戏关闭后退出程序」的退出请求幂等标记，防止 game.closed 重复投递导致重复退出流程 */
 let exitWithGameRequested = false;
+let wishlistSeq = 0;
+let wishlistBaseline: string[] | null = null;
 const pendingWeightTimers = new Map<string, number>();
 const committedWeights = new Map<string, number>();
+const weightRequestSeq = new Map<string, number>();
 const DRY_RUN_STORAGE_KEY = "cw_dry_run_mode";
 const TARGET_MATCHES_STORAGE_KEY = "cw_target_matches";
 const readInitialDryRun = (): boolean => { try { const v = window.localStorage.getItem(DRY_RUN_STORAGE_KEY); return v === null ? true : v !== "false"; } catch { return true; } };
@@ -60,7 +68,8 @@ export interface AppState {
   setDryRunMode: (enabled: boolean) => void;
   setTargetMatches: (count: number) => void;
   bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
-  showToast: (msg: string) => void; recheckGame: () => Promise<void>; toggleRun: () => Promise<void>; stopRun: () => Promise<void>; emergencyAbort: () => Promise<void>;
+  showToast: (msg: string) => void; clearToast: () => void; clearLogs: () => void;
+  recheckGame: () => Promise<void>; toggleRun: () => Promise<void>; stopRun: () => Promise<void>; emergencyAbort: () => Promise<void>;
   captureOnce: () => Promise<void>; toggleHud: () => Promise<void>; releaseAgentTakeover: () => Promise<void>; setTheme: (theme: ThemeMode) => Promise<void>;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>; updateTools: (patch: Partial<ToolSwitches>) => Promise<void>;
   refreshHotkeyStatuses: () => Promise<void>; updateHotkeys: (patch: Record<string, string>) => Promise<void>;
@@ -68,7 +77,6 @@ export interface AppState {
   updateWeight: (kind: "environment" | "strategy", title: string, value: number) => Promise<void>;
 }
 const applyThemeAttr = (theme: ThemeMode): void => { document.documentElement.setAttribute("data-theme", theme); };
-const isServerRejection = (err: unknown): boolean => err instanceof ApiError && err.status >= 400;
 export const useAppStore = create<AppState>((set, get) => {
   const toast = (msg: string): void => get().showToast(msg);
   const toastError = (e: unknown, fallback: string): void => get().showToast(formatError(e, fallback));
@@ -78,6 +86,16 @@ export const useAppStore = create<AppState>((set, get) => {
   const applyAutoShowHudOnce = (visible: boolean): void => { if (autoShowHudApplied) return; autoShowHudApplied = true; requestHud(visible); };
   const stopFallbackPoll = (): void => { if (fallbackPollTimer === null) return; window.clearInterval(fallbackPollTimer); fallbackPollTimer = null; };
   const applySnapshot = (data: Partial<AppState>): void => set({ apiConnected: true, ...data });
+  const checkQuotaReached = (nextEngine: EngineStatus): void => {
+    if (nextEngine.quota_reached) {
+      if (!lastQuotaReached) {
+        lastQuotaReached = true;
+        toast(`已达到设定局数 (${nextEngine.matches_started ?? 0}/${nextEngine.target_matches ?? 0})，已自动暂停`);
+      }
+    } else {
+      lastQuotaReached = false;
+    }
+  };
   /** 鉴权类失败必须作为可见错误提示透出（401/unauthorized 绝不静默降级成"等待连接"） */
   const reportAuthFailure = (e: unknown): void => {
     if (!(e instanceof ApiError) || !e.unauthorized || authErrorNotified) return;
@@ -90,35 +108,57 @@ export const useAppStore = create<AppState>((set, get) => {
     exitWithGameRequested = true;
     void exitApp().catch(() => { exitWithGameRequested = false; get().showToast("游戏已关闭，但自动退出失败，请手动关闭桌面端"); });
   };
-  /** 全量水合：任一旧后端缺端点都不致命（getAgentFeed 自身降级，这里再兜一层 catch） */
+  /** 全量水合：次要端点失败不将主应用判为离线，仅核心端点全部失败才判离线 */
   const hydrateAll = async (): Promise<boolean> => {
     if (hydrateInFlight) return hydrateInFlight;
     hydrateInFlight = (async () => {
       try {
-        const [gameStatus, engineStatus, matchState, catalog, prefs, tools, logsResp, extResp, agentFeed] = await Promise.all([
-          apiClient.getGameStatus(true), apiClient.getEngineStatus(), apiClient.getMatchState(), apiClient.getSeasonCatalog(),
-          apiClient.getPreferences(), apiClient.getToolSwitches(), apiClient.getLogs(80), apiClient.getExtensions(),
-          apiClient.getAgentFeed().catch(() => null),
+        const [gameRes, engRes, matchRes, catRes, prefsRes, toolsRes, logsRes, extRes, feedRes] = await Promise.allSettled([
+          apiClient.getGameStatus(true),
+          apiClient.getEngineStatus(),
+          apiClient.getMatchState(),
+          apiClient.getSeasonCatalog(),
+          apiClient.getPreferences(),
+          apiClient.getToolSwitches(),
+          apiClient.getLogs(80),
+          apiClient.getExtensions(),
+          apiClient.getAgentFeed(),
         ]);
-        applyThemeAttr(prefs.theme);
-        applySnapshot({
-          gameStatus, engineStatus, matchState, seasonCatalog: catalog, preferences: prefs, tools, logs: logsResp.logs,
-          extensions: extResp.extensions, ...(agentFeed ? { agentFeed } : {}),
-        });
-        const nextHotkeysJson = JSON.stringify(prefs.hotkeys ?? {});
-        if (isTauriEnv() && prefs.hotkeys && nextHotkeysJson !== lastSyncedHotkeysJson) {
-          lastSyncedHotkeysJson = nextHotkeysJson;
-          void updateHotkeysNative(prefs.hotkeys)
-            .then((statuses) => { if (statuses.length > 0) set({ hotkeyStatuses: statuses }); })
-            .catch(() => {});
+        const coreFailed = gameRes.status === "rejected" && engRes.status === "rejected" && matchRes.status === "rejected";
+        if (coreFailed) {
+          if (!wsClient?.isConnected()) set({ apiConnected: false });
+          reportAuthFailure(engRes.reason);
+          reportAuthFailure(gameRes.reason);
+          return false;
         }
-        applyAutoShowHudOnce(prefs.auto_show_hud);
+        const patch: Partial<AppState> = {};
+        if (gameRes.status === "fulfilled") patch.gameStatus = gameRes.value;
+        if (engRes.status === "fulfilled") {
+          patch.engineStatus = engRes.value;
+          checkQuotaReached(engRes.value);
+        }
+        if (matchRes.status === "fulfilled") patch.matchState = matchRes.value;
+        if (catRes.status === "fulfilled") patch.seasonCatalog = catRes.value;
+        if (prefsRes.status === "fulfilled") {
+          const prefs = prefsRes.value;
+          applyThemeAttr(prefs.theme);
+          patch.preferences = prefs;
+          const nextHotkeysJson = JSON.stringify(prefs.hotkeys ?? {});
+          if (isTauriEnv() && prefs.hotkeys && nextHotkeysJson !== lastSyncedHotkeysJson) {
+            lastSyncedHotkeysJson = nextHotkeysJson;
+            void updateHotkeysNative(prefs.hotkeys)
+              .then((statuses) => { if (statuses.length > 0) set({ hotkeyStatuses: statuses }); })
+              .catch(() => {});
+          }
+          applyAutoShowHudOnce(prefs.auto_show_hud);
+        }
+        if (toolsRes.status === "fulfilled") patch.tools = toolsRes.value;
+        if (logsRes.status === "fulfilled") patch.logs = logsRes.value.logs;
+        if (extRes.status === "fulfilled") patch.extensions = extRes.value.extensions;
+        if (feedRes.status === "fulfilled") patch.agentFeed = feedRes.value;
+        applySnapshot(patch);
         authErrorNotified = false;
         return true;
-      } catch (e) {
-        if (!wsClient?.isConnected()) set({ apiConnected: false });
-        reportAuthFailure(e);
-        return false;
       } finally { hydrateInFlight = null; }
     })();
     return hydrateInFlight;
@@ -128,16 +168,52 @@ export const useAppStore = create<AppState>((set, get) => {
     if (fallbackPollTimer !== null) return;
     fallbackPollTimer = window.setInterval(() => {
       if (wsClient?.isConnected()) { stopFallbackPoll(); return; }
+      if (fallbackPollInFlight) return;
       if (!get().seasonCatalog) { void hydrateAll(); return; }
-      void Promise.all([apiClient.getGameStatus(false), apiClient.getEngineStatus(), apiClient.getMatchState(), apiClient.getAgentFeed().catch(() => null)])
-        .then(([gameStatus, engineStatus, matchState, agentFeed]) => applySnapshot({ gameStatus, engineStatus, matchState, ...(agentFeed ? { agentFeed } : {}) }))
-        .catch((e) => { if (!wsClient?.isConnected()) set({ apiConnected: false }); reportAuthFailure(e); });
+      fallbackPollInFlight = true;
+      void Promise.allSettled([
+        apiClient.getGameStatus(false),
+        apiClient.getEngineStatus(),
+        apiClient.getMatchState(),
+        apiClient.getAgentFeed(),
+        apiClient.getLogs(80),
+      ])
+        .then(([gameRes, engRes, matchRes, feedRes, logsRes]) => {
+          const coreFailed = gameRes.status === "rejected" && engRes.status === "rejected" && matchRes.status === "rejected";
+          if (coreFailed) {
+            if (!wsClient?.isConnected()) set({ apiConnected: false });
+            reportAuthFailure(engRes.reason);
+            return;
+          }
+          const patch: Partial<AppState> = {};
+          if (gameRes.status === "fulfilled") patch.gameStatus = gameRes.value;
+          if (engRes.status === "fulfilled") {
+            patch.engineStatus = engRes.value;
+            checkQuotaReached(engRes.value);
+          }
+          if (matchRes.status === "fulfilled") patch.matchState = matchRes.value;
+          if (feedRes.status === "fulfilled") patch.agentFeed = feedRes.value;
+          if (logsRes.status === "fulfilled") patch.logs = logsRes.value.logs;
+          applySnapshot(patch);
+          if (engRes.status === "fulfilled" && engRes.value.state === "running") {
+            usePreviewStore.getState().bump();
+          }
+        })
+        .finally(() => { fallbackPollInFlight = false; });
     }, 1500);
   };
   const engineOp = async (fn: () => Promise<EngineStatus>, okMsg: string, errMsg: string): Promise<void> => {
     try { set({ engineStatus: await fn() }); toast(okMsg); } catch (e) { toastError(e, errMsg); }
   };
   const releaseFallback = (): void => { wsClient?.reconnectNow(); ensureFallbackPoll(); };
+  const refreshCatalogAndTools = (): void => {
+    void Promise.allSettled([apiClient.getSeasonCatalog(), apiClient.getToolSwitches()]).then(([catRes, toolsRes]) => {
+      const patch: Partial<AppState> = {};
+      if (catRes.status === "fulfilled") patch.seasonCatalog = catRes.value;
+      if (toolsRes.status === "fulfilled") patch.tools = toolsRes.value;
+      if (Object.keys(patch).length > 0) set(patch);
+    });
+  };
   const onBootstrap = (raw: unknown): void => {
     const data = raw as {
       game_status: GameProcessStatus; engine_status: EngineStatus; match_state: MatchState; preferences: UserPreferences; tools: ToolSwitches; logs: LogEntry[];
@@ -145,6 +221,7 @@ export const useAppStore = create<AppState>((set, get) => {
       agent_feed?: unknown;
     };
     applyThemeAttr(data.preferences.theme);
+    checkQuotaReached(data.engine_status);
     applySnapshot({
       gameStatus: data.game_status, engineStatus: data.engine_status, matchState: data.match_state, preferences: data.preferences,
       tools: data.tools, logs: data.logs || [], ...(data.agent_feed ? { agentFeed: normalizeAgentFeed(data.agent_feed) } : {}),
@@ -158,19 +235,30 @@ export const useAppStore = create<AppState>((set, get) => {
   };
   const onAgentFeed = (raw: unknown): void => {
     const nextFeed = normalizeAgentFeed(raw);
+    const takeoverNow = nextFeed.takeover === true;
+    if (takeoverNow && !lastAgentTakeover) {
+      hudUserHidden = false;
+    }
+    lastAgentTakeover = takeoverNow;
     applySnapshot({ agentFeed: nextFeed });
     const st = get();
-    const active = nextFeed.takeover === true || nextFeed.entries.length > 0 ||
+    const active = takeoverNow || nextFeed.entries.length > 0 ||
       Boolean(nextFeed.latest_thinking || nextFeed.latest_next_plan || nextFeed.latest_output);
-    if (active && st.preferences.auto_show_hud && st.gameStatus.detected && !st.hudVisible) {
+    if (active && st.preferences.auto_show_hud && st.gameStatus.detected && !st.hudVisible && !hudUserHidden) {
       void setHudVisible(true).then((res) => { if (res.visible) set({ hudVisible: true }); }).catch(() => {});
     }
   };
   const SIMPLE_TOPICS: Record<string, (data: unknown) => void> = {
     "game.status": (data) => applySnapshot({ gameStatus: data as GameProcessStatus }),
-    "engine.status": (data) => applySnapshot({ engineStatus: data as EngineStatus }),
+    "engine.status": (data) => {
+      const next = data as EngineStatus;
+      checkQuotaReached(next);
+      applySnapshot({ engineStatus: next });
+    },
     "engine.state": (data) => applySnapshot({ matchState: data as MatchState }),
     "tools.updated": (data) => set({ tools: data as ToolSwitches }),
+    "studio.updated": () => refreshCatalogAndTools(),
+    "season.updated": () => refreshCatalogAndTools(),
     "engine.log": (data) => { const entry = data as LogEntry; set((s) => ({ logs: [entry, ...s.logs].slice(0, 300) })); },
     "engine.frame": (data) => usePreviewStore.getState().bump((data as { ts?: number })?.ts || Date.now()),
     "preferences.updated": (data) => { const prefs = data as UserPreferences; applyThemeAttr(prefs.theme); set({ preferences: prefs }); },
@@ -199,6 +287,11 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ toast: msg });
       toastTimer = window.setTimeout(() => { toastTimer = null; if (get().toast === msg) set({ toast: null }); }, 3200);
     },
+    clearToast: () => {
+      if (toastTimer !== null) { window.clearTimeout(toastTimer); toastTimer = null; }
+      set({ toast: null });
+    },
+    clearLogs: () => set({ logs: [] }),
     setActiveTab: (tab) => set({ activeTab: tab }), setLogDrawerOpen: (open) => set({ logDrawerOpen: open }), setCmdPaletteOpen: (open) => set({ cmdPaletteOpen: open }),
     bootstrap: async () => {
       applyThemeAttr(get().preferences.theme);
@@ -251,31 +344,59 @@ export const useAppStore = create<AppState>((set, get) => {
       } catch (e) { set({ apiConnected: false }); releaseFallback(); toastError(e, "检测失败，正在重连本地服务..."); }
     },
     toggleRun: async () => {
-      const { gameStatus, engineStatus, preferences, agentFeed, dryRunMode, targetMatches, pendingAction } = get();
+      const { apiConnected, gameStatus, engineStatus, preferences, agentFeed, dryRunMode, targetMatches, pendingAction } = get();
       if (pendingAction || engineStatus.state === "starting" || engineStatus.state === "stopping") return;
+      if (!apiConnected) return toast("正在连接本地后端服务，请稍候");
       if (!gameStatus.detected) return toast("请先启动《崩坏：星穹铁道》");
       if ((agentFeed.takeover === true || !engineStatus.can_start) && engineStatus.state === "idle") {
         return toast(engineStatus.block_reason || "Agent 正在接管操控，内置自动对局已隔离（请先释放接管）");
+      }
+      if (engineStatus.state === "idle" && !dryRunMode && !gameStatus.is_admin) {
+        return toast("当前未以管理员身份运行，实机模式无法模拟键鼠（请以管理员重启或切换为演练模式）");
       }
       set({ pendingAction: "toggleRun" });
       try {
         if (engineStatus.state === "running") set({ engineStatus: await apiClient.pauseEngine() });
         else if (engineStatus.state === "paused") set({ engineStatus: await apiClient.resumeEngine() });
-        else { set({ engineStatus: await apiClient.startEngine(dryRunMode, targetMatches) }); if (preferences.auto_show_hud) applyHudResult(await setHudVisible(true)); }
+        else {
+          set({ engineStatus: await apiClient.startEngine(dryRunMode, targetMatches) });
+          if (preferences.auto_show_hud && !hudUserHidden) applyHudResult(await setHudVisible(true));
+        }
       } catch (e) { toastError(e, "操作失败"); }
       finally { set({ pendingAction: null }); }
     },
     stopRun: () => engineOp(() => apiClient.stopEngine(), "已停止自动对局", "停止失败"), emergencyAbort: () => engineOp(() => apiClient.abortEngine(), "已执行紧急停止", "紧急停止失败"),
     captureOnce: async () => {
       if (get().pendingAction) return;
+      if (!get().apiConnected) return toast("正在连接本地后端服务，请稍候");
       if (!get().gameStatus.detected) return toast("请先启动《崩坏：星穹铁道》");
       set({ pendingAction: "captureOnce" });
       try { await apiClient.captureOnce(); usePreviewStore.getState().bump(); toast("截图识别完成"); } catch (e) { toastError(e, "截图识别失败"); }
       finally { set({ pendingAction: null }); }
     },
     toggleHud: async () => {
-      const next = await toggleHudWindow();
-      set({ hudVisible: next }); toast(next ? "已开启游戏右上角悬浮窗" : "已隐藏游戏悬浮窗");
+      const wantVisible = !get().hudVisible;
+      try {
+        const res = await setHudVisible(wantVisible);
+        applyHudResult(res);
+        if (wantVisible) {
+          if (res.visible) {
+            hudUserHidden = false;
+            toast("已开启游戏右上角悬浮窗");
+          } else if (!res.reason) {
+            toast("未能开启游戏悬浮窗");
+          }
+        } else {
+          if (!res.visible) {
+            hudUserHidden = true;
+            if (!res.reason) toast("已隐藏游戏悬浮窗");
+          } else {
+            toast(res.reason || "未能隐藏游戏悬浮窗");
+          }
+        }
+      } catch (e) {
+        toastError(e, "切换悬浮窗失败");
+      }
     },
     releaseAgentTakeover: async () => {
       try {
@@ -289,13 +410,16 @@ export const useAppStore = create<AppState>((set, get) => {
       const prevPrefs = get().preferences, prevHudVisible = get().hudVisible;
       const hudTouched = typeof patch.auto_show_hud === "boolean";
       if (patch.theme) applyThemeAttr(patch.theme);
-      if (hudTouched) { const nextVisible = patch.auto_show_hud as boolean; set({ hudVisible: nextVisible }); requestHud(nextVisible); }
+      if (hudTouched) {
+        const nextVisible = patch.auto_show_hud as boolean;
+        if (nextVisible) hudUserHidden = false;
+        set({ hudVisible: nextVisible });
+        requestHud(nextVisible);
+      }
       set((s) => ({ preferences: { ...s.preferences, ...patch } }));
       try {
         set({ preferences: await apiClient.updatePreferences(patch) });
       } catch (e) {
-        // 4xx/5xx：服务端明确拒绝，回滚乐观更新并提示真实错误；网络中断则保留本地选择等 WS 重连覆盖
-        if (!isServerRejection(e)) return;
         applyThemeAttr(prevPrefs.theme);
         const rollback: Partial<AppState> = { preferences: prevPrefs };
         if (hudTouched) {
@@ -310,7 +434,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const prevTools = get().tools;
       set((s) => ({ tools: { ...s.tools, ...patch } }));
       try { set({ tools: await apiClient.updateToolSwitches(patch) }); }
-      catch (e) { if (!isServerRejection(e)) return; set({ tools: prevTools }); toastError(e, "道具开关保存失败，已还原"); }
+      catch (e) { set({ tools: prevTools }); toastError(e, "道具开关保存失败，已还原"); }
     },
     refreshHotkeyStatuses: async () => {
       if (!isTauriEnv()) return;
@@ -325,29 +449,44 @@ export const useAppStore = create<AppState>((set, get) => {
         const finalStatuses = statuses.length > 0 ? statuses : await getHotkeyStatusesNative().catch(() => [] as HotkeyStatus[]);
         set({ hotkeyStatuses: finalStatuses });
         lastSyncedHotkeysJson = JSON.stringify(nextHotkeys);
+        let persistError: unknown = null;
         try {
           const savedPrefs = await apiClient.updatePreferences({ hotkeys: nextHotkeys });
           lastSyncedHotkeysJson = JSON.stringify(savedPrefs.hotkeys ?? nextHotkeys);
           set({ preferences: savedPrefs });
-        } catch (persistErr) {
-          if (isServerRejection(persistErr)) toastError(persistErr, "快捷键已注册但保存偏好失败");
+        } catch (err) {
+          persistError = err;
         }
         const conflicts = finalStatuses.filter((h) => !h.registered);
-        if (conflicts.length > 0) toast(`快捷键注册冲突：${conflicts.map((h) => h.accelerator || h.action).join("、")}`);
-        else toast("已更新全局快捷键");
+        if (conflicts.length > 0 && persistError) {
+          toast(`快捷键注册冲突且保存偏好失败：${conflicts.map((h) => h.accelerator || h.action).join("、")}`);
+        } else if (conflicts.length > 0) {
+          toast(`快捷键注册冲突：${conflicts.map((h) => h.accelerator || h.action).join("、")}`);
+        } else if (persistError) {
+          toastError(persistError, "快捷键已注册但保存偏好失败");
+        } else {
+          toast("已更新全局快捷键");
+        }
       } catch (e) { set((s) => ({ preferences: { ...s.preferences, hotkeys: prevHotkeys } })); toastError(e, "更新快捷键失败"); }
     },
     toggleWishlistHero: async (heroName) => {
       const cat = get().seasonCatalog;
       if (!cat) return;
+      if (wishlistBaseline === null) wishlistBaseline = cat.wishlist;
       const prevList = cat.wishlist;
       const nextList = prevList.includes(heroName) ? prevList.filter((h) => h !== heroName) : [...prevList, heroName];
+      const reqId = ++wishlistSeq;
       set({ seasonCatalog: { ...cat, wishlist: nextList } });
       try {
         const res = await apiClient.updateWishlist(nextList);
+        if (reqId !== wishlistSeq) return;
+        wishlistBaseline = null;
         set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, wishlist: res.heroes } } : {}));
       } catch (e) {
-        set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, wishlist: prevList } } : {}));
+        if (reqId !== wishlistSeq) return;
+        const rollbackList = wishlistBaseline ?? prevList;
+        wishlistBaseline = null;
+        set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, wishlist: rollbackList } } : {}));
         toastError(e, "保存留牌失败，已还原");
       }
     },
@@ -360,15 +499,20 @@ export const useAppStore = create<AppState>((set, get) => {
         const curWeight = cat[key].find((item) => item.title === title)?.weight;
         if (curWeight !== undefined) committedWeights.set(timerKey, curWeight);
       }
-      set({ seasonCatalog: { ...cat, [key]: cat[key].map((item) => (item.title === title ? { ...item, weight: value } : item)) } });
-      // 220ms 滑块防抖写盘，杜绝高频拖拽造成并发请求乱序覆盖
+      set((s) => (s.seasonCatalog ? {
+        seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? { ...item, weight: value } : item)) },
+      } : {}));
+      // 220ms 滑块防抖写盘，配合按 key 递增序号杜绝并发请求乱序覆盖
       const prevTimer = pendingWeightTimers.get(timerKey);
       if (prevTimer !== undefined) window.clearTimeout(prevTimer);
       pendingWeightTimers.set(timerKey, window.setTimeout(() => {
         pendingWeightTimers.delete(timerKey);
+        const seq = (weightRequestSeq.get(timerKey) ?? 0) + 1;
+        weightRequestSeq.set(timerKey, seq);
         void apiClient
           .updateWeights(kind, { [title]: value })
           .then((res) => {
+            if (weightRequestSeq.get(timerKey) !== seq) return;
             committedWeights.delete(timerKey);
             const updated = res.items.find((item) => item.title === title);
             if (!updated) return;
@@ -377,6 +521,7 @@ export const useAppStore = create<AppState>((set, get) => {
             } : {}));
           })
           .catch((e) => {
+            if (weightRequestSeq.get(timerKey) !== seq) return;
             const committed = committedWeights.get(timerKey);
             committedWeights.delete(timerKey);
             if (committed !== undefined) {

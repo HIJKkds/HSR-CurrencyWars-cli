@@ -7,18 +7,19 @@ import { formatError } from "../utils/format";
 import { Button } from "./ui";
 type Tone = "danger" | "warn";
 interface Notice { key: string; tone: Tone; icon: LucideIcon; title: string; desc: string; action?: ReactNode }
-const BANNER_ROW = "relative flex items-center gap-2 h-9 pl-3.5 pr-2 overflow-hidden";
+const BANNER_ROW = "relative flex items-center gap-2 min-h-9 py-1.5 pl-3.5 pr-2";
 const STRIPE = "absolute left-0 top-0 bottom-0 w-[3px]";
 const toneColor = (tone: Tone): string => (tone === "danger" ? "var(--danger)" : "var(--warn)");
 const actionBtn = (text: string, onClick: () => void, disabled: boolean, variant: "primary" | "secondary") => (
   <Button size="sm" variant={variant} onClick={onClick} disabled={disabled}>{text}</Button>
 );
-/** 单条最高优先级状态通知（未连接后端 > 未检测到游戏 > 需要管理员 > 前台守护暂停），其余折叠为 +N。文案中不写死端口号。 */
+/** 单条最高优先级状态通知（后端失败/未连接 > 需要管理员 > 未检测到游戏 > Agent 接管 > 前台守护暂停），其余折叠为 +N。 */
 export function GameGateBanner() {
-  const { gameStatus, engineStatus, agentFeed, apiConnected, recheckGame, releaseAgentTakeover, showToast } = useAppStore(
+  const { backendState, gameStatus, engineStatus, agentFeed, apiConnected, recheckGame, releaseAgentTakeover, setActiveTab, showToast } = useAppStore(
     useShallow((s) => ({
-      gameStatus: s.gameStatus, engineStatus: s.engineStatus, agentFeed: s.agentFeed, apiConnected: s.apiConnected,
-      recheckGame: s.recheckGame, releaseAgentTakeover: s.releaseAgentTakeover, showToast: s.showToast,
+      backendState: s.backendState, gameStatus: s.gameStatus, engineStatus: s.engineStatus, agentFeed: s.agentFeed,
+      apiConnected: s.apiConnected, recheckGame: s.recheckGame, releaseAgentTakeover: s.releaseAgentTakeover,
+      setActiveTab: s.setActiveTab, showToast: s.showToast,
     })),
   );
   const [checking, setChecking] = useState(false);
@@ -31,6 +32,15 @@ export function GameGateBanner() {
     try { await relaunchAsAdmin(); } catch (e) { showToast(formatError(e, "未能以管理员身份重启")); } finally { setElevating(false); }
   };
   const handleReleaseTakeover = async () => { setReleasing(true); try { await releaseAgentTakeover(); } finally { setReleasing(false); } };
+  const handleCopyLogPath = async (logPath: string) => {
+    try {
+      await navigator.clipboard.writeText(logPath);
+      showToast("已复制后端日志路径");
+    } catch {
+      showToast(logPath);
+    }
+  };
+  const backendFailed = backendState.state === "failed";
   const needsAdmin = apiConnected && !gameStatus.is_admin;
   const agentTakeover = apiConnected && agentFeed.takeover === true;
   const pausedByFocus = gameStatus.detected && engineStatus.state === "running" && !gameStatus.is_foreground;
@@ -40,14 +50,32 @@ export function GameGateBanner() {
     </Button>
   );
   const candidates: Array<Notice | null> = [
-    !apiConnected ? { key: "backend", tone: "danger", icon: AlertCircle, title: "正在连接本地服务…", desc: "本地后端服务尚未就绪，连接成功后自动解锁控制；也可手动重试。", action: recheckButton("重新连接") } : null,
+    backendFailed ? {
+      key: "backend_failed",
+      tone: "danger",
+      icon: AlertCircle,
+      title: "本地服务启动失败",
+      desc: backendState.reason || "本地后端进程未能启动，请前往设置页查看诊断信息或日志。",
+      action: (
+        <div className="flex items-center gap-1.5">
+          {backendState.log_path && (
+            <Button size="sm" variant="secondary" onClick={() => void handleCopyLogPath(backendState.log_path!)}>复制日志路径</Button>
+          )}
+          <Button size="sm" variant="primary" onClick={() => setActiveTab("settings")}>前往设置</Button>
+        </div>
+      ),
+    } : null,
+    !backendFailed && !apiConnected ? {
+      key: "backend", tone: "danger", icon: AlertCircle, title: "正在连接本地服务…",
+      desc: "本地后端服务尚未就绪，连接成功后自动解锁控制；也可手动重试。", action: recheckButton("重新连接"),
+    } : null,
+    needsAdmin ? {
+      key: "admin", tone: "danger", icon: ShieldAlert, title: "需要管理员权限", desc: "游戏以高权限运行时，模拟鼠标/键盘会被系统拦截（实机模式已锁定）。",
+      action: actionBtn(elevating ? "拉起授权…" : "以管理员重启", () => void handleRelaunchAdmin(), elevating, "primary"),
+    } : null,
     apiConnected && !gameStatus.detected ? {
       key: "game", tone: "warn", icon: AlertCircle, title: gameStatus.window_minimized ? "游戏窗口已最小化" : "未检测到《崩坏：星穹铁道》",
       desc: gameStatus.message, action: recheckButton("重新检测"),
-    } : null,
-    needsAdmin ? {
-      key: "admin", tone: "danger", icon: ShieldAlert, title: "需要管理员权限", desc: "游戏以高权限运行时，模拟鼠标/键盘会被系统拦截。",
-      action: actionBtn(elevating ? "拉起授权…" : "以管理员重启", () => void handleRelaunchAdmin(), elevating, "primary"),
     } : null,
     agentTakeover ? {
       key: "agent_takeover", tone: "warn", icon: ShieldAlert, title: "Agent 接管中（已隔离内置自动对局）",
@@ -70,7 +98,7 @@ export function GameGateBanner() {
         <span className={STRIPE} style={{ background: color }} />
         <Icon className="w-3.5 h-3.5 shrink-0" style={{ color }} />
         <span className="text-[12px] font-semibold shrink-0" style={{ color }}>{top.title}</span>
-        <span className="text-[11px] text-fg-2 truncate min-w-0 flex-1" title={top.desc}>{top.desc}</span>
+        <span className="text-[11px] text-fg-2 break-words min-w-0 flex-1 leading-snug">{top.desc}</span>
         {extra > 0 && (
           <button onClick={() => setExpanded((prev) => !prev)} className="text-[11px] text-fg-3 shrink-0 transition-colors hover:text-fg" aria-expanded={expanded} aria-label={expandLabel} title={expandLabel}>
             {expanded ? "收起" : `+${extra}`}
@@ -88,7 +116,7 @@ export function GameGateBanner() {
                 <span className={STRIPE} style={{ background: rowColor }} />
                 <RowIcon className="w-3.5 h-3.5 shrink-0" style={{ color: rowColor }} />
                 <span className="text-[12px] font-semibold shrink-0" style={{ color: rowColor }}>{item.title}</span>
-                <span className="text-[11px] text-fg-2 truncate min-w-0 flex-1" title={item.desc}>{item.desc}</span>
+                <span className="text-[11px] text-fg-2 break-words min-w-0 flex-1 leading-snug">{item.desc}</span>
                 {item.action !== undefined && <div className="shrink-0">{item.action}</div>}
               </div>
             );

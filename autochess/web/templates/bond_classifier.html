@@ -55,7 +55,7 @@ input[type="text"]:focus{border-color:var(--primary)}
 <header><div class="header-top">
 <div class="title-group"><h1>羁绊定位分类工作台</h1><p>不互斥多选：每局从【主攻】选 1 个作为主要羁绊，再从有角色交叉的【辅助】选 1 个搭配（排除【陷阱】）；双羁绊角色获适度加权，其余角色按权重分判定。</p></div>
 <div class="nav-links">
-<a class="nav-link" href="/">首页</a>
+<a class="nav-link" href="/studio">首页</a>
 <a class="nav-link" href="/role-classifier">角色职责分类</a>
 <a class="nav-link active" href="/bond-classifier">羁绊定位分类</a>
 <a class="nav-link" href="/special-rules">特殊规则描述</a>
@@ -199,7 +199,10 @@ chipHandler("type-filters", b => { filterType = b.dataset.type; });
 
 $("search-input").addEventListener("input", renderGrid);
 $("btn-save").addEventListener("click", saveData);
-$("btn-reload").addEventListener("click", loadData);
+$("btn-reload").addEventListener("click", () => { if (!isDirty || confirm("当前有未保存的修改，重新加载将丢失这些修改，确定继续吗？")) loadData(); });
+window.addEventListener("beforeunload", e => {
+  if (isDirty) { e.preventDefault(); e.returnValue = ""; }
+});
 window.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveData(); }
 });

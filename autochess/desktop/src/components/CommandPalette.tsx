@@ -17,8 +17,8 @@ const groupOfCommand = (cmdId: string): GroupKey => {
   if (cmdId.startsWith("theme") || cmdId === "toggle-log") return "look";
   return "op";
 };
-const isRealKey = (hint: string): boolean => /^F\d+$/.test(hint);
-interface PaletteRow { key: string; group: GroupKey; title: string; hint: string; run: () => void }
+const isRealKey = (hint: string): boolean => /^(?:(?:Ctrl|Alt|Shift|Meta)\+)*(?:F\d+|[A-Z0-9]|Escape|Esc|Space)$/i.test(hint.trim());
+interface PaletteRow { key: string; group: GroupKey; title: string; hint: string; run: () => void | Promise<void> }
 function Highlight({ text, query }: { text: string; query: string }) {
   const idx = query ? text.toLowerCase().indexOf(query) : -1;
   if (idx < 0) return <>{text}</>;
@@ -26,10 +26,11 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 const ROW_BASE = "w-full h-8 px-2 rounded-md flex items-center justify-between gap-3 text-left text-[12px] transition-colors";
 export function CommandPalette() {
-  const { cmdPaletteOpen, setCmdPaletteOpen, characters, wishlist, toggleWishlistHero, showToast } = useAppStore(
+  const { cmdPaletteOpen, setCmdPaletteOpen, characters, wishlist, hotkeys, targetMatches, setTargetMatches, toggleWishlistHero, showToast } = useAppStore(
     useShallow((s) => ({
       cmdPaletteOpen: s.cmdPaletteOpen, setCmdPaletteOpen: s.setCmdPaletteOpen,
       characters: s.seasonCatalog?.characters ?? NO_CHARACTERS, wishlist: s.seasonCatalog?.wishlist ?? NO_WISHLIST,
+      hotkeys: s.preferences.hotkeys, targetMatches: s.targetMatches, setTargetMatches: s.setTargetMatches,
       toggleWishlistHero: s.toggleWishlistHero, showToast: s.showToast,
     })),
   );
@@ -45,9 +46,42 @@ export function CommandPalette() {
     return () => window.clearTimeout(timer);
   }, [cmdPaletteOpen]);
   const q = query.trim().toLowerCase();
+  const dynamicHotkeyHint = (cmdId: string, fallback: string): string => {
+    if (cmdId === "toggle-run") return hotkeys.toggle_run || fallback;
+    if (cmdId === "capture-once") return hotkeys.capture || fallback;
+    if (cmdId === "toggle-hud") return hotkeys.toggle_hud || fallback;
+    return fallback;
+  };
   const commandRows: PaletteRow[] = getRegisteredCommands()
+    .map((cmd) => ({ ...cmd, hint: dynamicHotkeyHint(cmd.id, cmd.hint) }))
     .filter((c) => !q || c.title.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q))
     .map((cmd) => ({ key: `cmd:${cmd.id}`, group: groupOfCommand(cmd.id), title: cmd.title, hint: cmd.hint, run: () => { void cmd.action(); } }));
+  const numericQuery = /^\d{1,3}$/.test(q) ? Math.min(999, Number(q)) : null;
+  const targetMatchRows: PaletteRow[] = [];
+  if (numericQuery !== null) {
+    targetMatchRows.push({
+      key: `cmd:set-target-matches-${numericQuery}`,
+      group: "op",
+      title: numericQuery === 0 ? "设置定量对局：无限 (∞)" : `设置定量对局：${numericQuery} 局`,
+      hint: "局数",
+      run: () => {
+        setTargetMatches(numericQuery);
+        showToast(numericQuery === 0 ? "已将定量对局设为无限 (∞)" : `已设置定量对局：${numericQuery} 局`);
+      },
+    });
+  }
+  if (!q || "清除定量局数重置无限".includes(q) || "局数".includes(q) || "target".includes(q)) {
+    targetMatchRows.push({
+      key: "cmd:clear-target-matches",
+      group: "op",
+      title: targetMatches > 0 ? `清除定量局数限制（当前 ${targetMatches} 局 → ∞）` : "定量对局：当前已为无限 (∞)",
+      hint: "局数",
+      run: () => {
+        setTargetMatches(0);
+        showToast("已将定量对局设为无限 (∞)");
+      },
+    });
+  }
   const heroRows: PaletteRow[] = q ? characters
     .filter((hero) => hero.name.toLowerCase().includes(q) || hero.multi_bonds.some((bond) => bond.toLowerCase().includes(q)) || (hero.single_bond || "").toLowerCase().includes(q))
     .slice(0, MAX_HERO_ROWS)
@@ -56,10 +90,16 @@ export function CommandPalette() {
       const costLabel = hero.costs.length > 1 ? `${hero.costs.join("/")}费` : `${hero.cost}费`;
       return {
         key: `hero:${hero.id || hero.name}`, group: "hero" as GroupKey, title: `${hero.name} · ${costLabel}`, hint: locked ? "已留牌" : "留牌",
-        run: () => { void toggleWishlistHero(hero.name); showToast(locked ? `${hero.name} 已移出留牌` : `${hero.name} 已加入留牌`); },
+        run: async () => {
+          await toggleWishlistHero(hero.name);
+          const nowLocked = useAppStore.getState().seasonCatalog?.wishlist.includes(hero.name) ?? false;
+          if (nowLocked !== locked) {
+            showToast(nowLocked ? `${hero.name} 已加入留牌` : `${hero.name} 已移出留牌`);
+          }
+        },
       };
     }) : [];
-  const allRows: PaletteRow[] = [...commandRows, ...heroRows];
+  const allRows: PaletteRow[] = [...commandRows, ...targetMatchRows, ...heroRows];
   const rows = GROUPS.flatMap((group) => allRows.filter((row) => row.group === group.key));
   const safeIdx = rows.length > 0 ? Math.min(selectedIdx, rows.length - 1) : 0;
   useEffect(() => {
@@ -67,7 +107,7 @@ export function CommandPalette() {
     itemRefs.current[safeIdx]?.scrollIntoView({ block: "nearest" });
   }, [cmdPaletteOpen, safeIdx]);
   if (!cmdPaletteOpen) return null;
-  const finalize = (row: PaletteRow) => { setCmdPaletteOpen(false); row.run(); };
+  const finalize = (row: PaletteRow) => { setCmdPaletteOpen(false); void row.run(); };
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4" style={{ background: "rgba(0, 0, 0, 0.45)" }} onClick={(e) => { if (e.target === e.currentTarget) setCmdPaletteOpen(false); }}>
       <div className="anim-pop w-full max-w-lg rounded-lg overflow-hidden" style={{ background: "var(--raised)", boxShadow: "var(--shadow-pop)" }} role="dialog" aria-modal="true" aria-label="命令面板">
@@ -78,12 +118,13 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
               if (e.key === "ArrowDown" && rows.length > 0) { e.preventDefault(); setSelectedIdx((prev) => (prev + 1) % rows.length); }
               else if (e.key === "ArrowUp" && rows.length > 0) { e.preventDefault(); setSelectedIdx((prev) => (prev - 1 + rows.length) % rows.length); }
               else if (e.key === "Enter" && rows[safeIdx]) { e.preventDefault(); finalize(rows[safeIdx]); }
               else if (e.key === "Escape") { e.preventDefault(); setCmdPaletteOpen(false); }
             }}
-            placeholder="输入命令（↑↓ 选择，Enter 执行，Esc 关闭）"
+            placeholder="输入命令、角色或定量局数（↑↓ 选择，Enter 执行，Esc 关闭）"
             role="combobox"
             aria-expanded
             aria-controls="cmdk-listbox"

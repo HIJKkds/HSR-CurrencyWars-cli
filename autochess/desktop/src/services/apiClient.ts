@@ -190,24 +190,37 @@ export class ApiClient {
   abortEngine(): Promise<EngineStatus> { return this.post("/api/v1/engine/abort"); }
   captureOnce(): Promise<{ ok: boolean }> { return this.post("/api/v1/engine/capture", undefined, 30000); }
   saveSnapshot(): Promise<{ path: string; filename: string }> { return this.post("/api/v1/engine/save-snapshot"); }
-  async testUploadedImage(file: File): Promise<{ ok: boolean; file: string }> {
+  async testUploadedImage(file: File, timeoutMs = 30000): Promise<{ ok: boolean; file: string }> {
     if (!this.authToken && isTauriEnv()) await this.syncAuthToken();
     const payload = await file.arrayBuffer();
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
     const sendUpload = () => fetch(`${this.baseUrl}/api/v1/engine/test-image-upload?filename=${encodeURIComponent(file.name)}`, {
-      method: "POST", headers: { "Content-Type": "application/octet-stream", ...(this.authToken ? { "X-CW-Token": this.authToken } : {}) }, body: payload,
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", ...(this.authToken ? { "X-CW-Token": this.authToken } : {}) },
+      body: payload,
+      signal: ctrl.signal,
     });
-    let resp = await sendUpload();
-    if (resp.status === 401 && isTauriEnv()) {
-      const prev = this.authToken;
-      await this.syncAuthToken();
-      if (this.authToken && this.authToken !== prev) resp = await sendUpload();
+    try {
+      let resp = await sendUpload();
+      if (resp.status === 401 && isTauriEnv()) {
+        const prev = this.authToken;
+        await this.syncAuthToken();
+        if (this.authToken && this.authToken !== prev) resp = await sendUpload();
+      }
+      if (!resp.ok) {
+        // 鉴权失败必须原样透出（否则用户只看到"本地图片识别失败"，无法定位是令牌失配）
+        const err = parseErrorPayload(resp.status, await resp.text().catch(() => ""));
+        throw err.unauthorized ? err : new ApiError(resp.status, err.code, err.message || "本地图片识别失败");
+      }
+      return (await resp.json()) as { ok: boolean; file: string };
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      if (e instanceof DOMException && e.name === "AbortError") throw new ApiError(0, "REQUEST_TIMEOUT", "本地图片识别请求超时");
+      throw new ApiError(0, "NETWORK_ERROR", NETWORK_ERROR);
+    } finally {
+      window.clearTimeout(timer);
     }
-    if (!resp.ok) {
-      // 鉴权失败必须原样透出（否则用户只看到"本地图片识别失败"，无法定位是令牌失配）
-      const err = parseErrorPayload(resp.status, await resp.text().catch(() => ""));
-      throw err.unauthorized ? err : new ApiError(resp.status, err.code, err.message || "本地图片识别失败");
-    }
-    return (await resp.json()) as { ok: boolean; file: string };
   }
   getSeasonCatalog(): Promise<SeasonCatalog> { return this.request("/api/v1/season/catalog"); }
   updateWishlist(heroes: string[]): Promise<{ heroes: string[] }> { return this.send("PUT", "/api/v1/season/wishlist", { heroes }); }

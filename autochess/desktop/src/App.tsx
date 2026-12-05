@@ -36,7 +36,7 @@ export function App() {
     document.body.classList.add("window-main");
     void useAppStore.getState().bootstrap();
     const onKeyDown = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
+      const mod = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
       if (mod && /^[1-9]$/.test(e.key)) {
         const target = getRegisteredPages()[Number(e.key) - 1];
         if (target) { e.preventDefault(); useAppStore.getState().setActiveTab(target.id); }
@@ -46,7 +46,9 @@ export function App() {
         e.preventDefault();
         const s = useAppStore.getState();
         s.setCmdPaletteOpen(!s.cmdPaletteOpen);
-      } else if (e.key === "Escape") useAppStore.getState().setCmdPaletteOpen(false);
+      } else if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        useAppStore.getState().setCmdPaletteOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     let disposed = false;

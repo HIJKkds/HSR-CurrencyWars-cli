@@ -57,7 +57,7 @@ input[type="text"]:focus,select:focus{border-color:var(--primary)}
 <div class="header-top">
 <div class="title-group"><h1>角色职责分类工作台</h1><p>不互斥多选：为每名角色标注【主c】【辅助】【生存】；局内自动保证阵容同时涵盖三种职责。</p></div>
 <div class="nav-links">
-<a class="nav-link" href="/">首页</a>
+<a class="nav-link" href="/studio">首页</a>
 <a class="nav-link active" href="/role-classifier">角色职责分类</a>
 <a class="nav-link" href="/bond-classifier">羁绊定位分类</a>
 <a class="nav-link" href="/special-rules">特殊规则描述</a>
@@ -188,7 +188,10 @@ chipHandler("type-filters", b => { filterType = b.dataset.type; });
 $("search-input").addEventListener("input", renderGrid);
 $("bond-filter").addEventListener("change", renderGrid);
 $("btn-save").addEventListener("click", saveData);
-$("btn-reload").addEventListener("click", loadData);
+$("btn-reload").addEventListener("click", () => { if (!isDirty || confirm("当前有未保存的修改，重新加载将丢失这些修改，确定继续吗？")) loadData(); });
+window.addEventListener("beforeunload", e => {
+  if (isDirty) { e.preventDefault(); e.returnValue = ""; }
+});
 window.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveData(); }
 });

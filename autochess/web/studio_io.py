@@ -69,6 +69,8 @@ def _lst(value: Any) -> List[Any]: return value if isinstance(value, list) else 
 def _strs(value: Any) -> List[str]: return [str(x).strip() for x in _lst(value) if str(x).strip()]
 def _txt(value: Any) -> str: return str(value or "").strip()
 def _num(value: Any, default: float) -> float:
+    if value is None or isinstance(value, bool) or str(value).strip() == "":
+        return default
     try: return float(value)
     except (TypeError, ValueError): return default
 def _req_map(payload: Dict[str, Any], key: str, message: str) -> Dict[str, Any]:
@@ -119,7 +121,7 @@ def get_bootstrap_data(project_root: Optional[Path] = None) -> Dict[str, Any]:
     bonds = [{"name": str(b.get("name", "")), "type": str(b.get("type", "")), "base_weight": float(b.get("base_weight", 0.0) or 0.0)} for b in raw_bonds if isinstance(b, dict) and b.get("name")]
     raw_eq = _read_json(resolve_read_file("equipment.json", project_root), [])
     raw_eq = raw_eq.get("equipment", []) if isinstance(raw_eq, dict) else _lst(raw_eq)
-    equipment = [{"name": str(e.get("name", "")), "category": str(e.get("category") or e.get("type") or ""), "description": str(e.get("description") or ""), "source": str(e.get("source") or ""), "weight": float(e.get("weight", 1.0) or 1.0)} for e in raw_eq if isinstance(e, dict) and e.get("name")]
+    equipment = [{"name": str(e.get("name", "")), "category": str(e.get("category") or e.get("type") or ""), "description": str(e.get("description") or ""), "source": str(e.get("source") or ""), "weight": _num(e.get("weight"), 1.0)} for e in raw_eq if isinstance(e, dict) and e.get("name")]
     env_titles = _titles_of(_read_json(resolve_read_file("sr_wiki_investment_environments.json", project_root), []), "environments")
     strat_titles = _titles_of(_read_json(resolve_read_file("sr_wiki_investment_strategies.json", project_root), []), "strategies")
     cfgs = {m: load_module_config(m, project_root) for m in SUPPORTED_MODULES}
@@ -146,7 +148,7 @@ def load_module_config(module: str, project_root: Optional[Path] = None) -> Dict
         return {"schema_version": str(hl.get("schema_version", "1.0")), "type": "protagonist_halos", "default_satisfactory_weight": _num(hl.get("default_satisfactory_weight", 80.0), 80.0), "total_count": len(by_title), "by_title": by_title}
     if module == "tea_break":
         tb = _obj(read("tea_break_weights.json", {}))
-        return {"schema_version": str(tb.get("schema_version", "1.0")), "confirm_x_ratio": _num(tb.get("confirm_x_ratio") or 0.85, 0.85), "zero_btn_fallback_frames": int(_num(tb.get("zero_btn_fallback_frames") or 3, 3)), "return_base_weight": _num(tb.get("return_base_weight", 10.0), 10.0), "default_option_weight": _num(tb.get("default_option_weight", 50.0), 50.0), "return_keywords": _lst(tb.get("return_keywords")) or list(DEFAULT_RETURN_KEYWORDS), "confirm_keywords": _lst(tb.get("confirm_keywords")) or list(DEFAULT_CONFIRM_KEYWORDS), "advance_keywords": _lst(tb.get("advance_keywords")) or list(DEFAULT_ADVANCE_KEYWORDS), "by_option": _obj(tb.get("by_option"))}
+        return {"schema_version": str(tb.get("schema_version", "1.0")), "confirm_x_ratio": _num(tb.get("confirm_x_ratio"), 0.85), "zero_btn_fallback_frames": int(_num(tb.get("zero_btn_fallback_frames"), 3)), "return_base_weight": _num(tb.get("return_base_weight", 10.0), 10.0), "default_option_weight": _num(tb.get("default_option_weight", 50.0), 50.0), "return_keywords": _lst(tb.get("return_keywords")) or list(DEFAULT_RETURN_KEYWORDS), "confirm_keywords": _lst(tb.get("confirm_keywords")) or list(DEFAULT_CONFIRM_KEYWORDS), "advance_keywords": _lst(tb.get("advance_keywords")) or list(DEFAULT_ADVANCE_KEYWORDS), "by_option": _obj(tb.get("by_option"))}
     if module == "special_multi":
         sm = _obj(read("special_multi_select_weights.json", {}))
         ts = _obj(sm.get("train_shop")); dh = _obj(sm.get("danheng_bond_select"))
@@ -251,7 +253,7 @@ def save_module_config(module: str, payload: Dict[str, Any], project_root: Optio
         raw_opts = _req_map(payload, "by_option", "by_option 必须为对象")
         ratio = _num(payload.get("confirm_x_ratio", 0.85), 0.85)
         if not (0.5 <= ratio <= 0.98): raise ValueError("confirm_x_ratio 必须在 0.50~0.98 之间")
-        zero_fb = int(_num(payload.get("zero_btn_fallback_frames") or 3, 3))
+        zero_fb = int(_num(payload.get("zero_btn_fallback_frames"), 3))
         if not (1 <= zero_fb <= 20): raise ValueError("zero_btn_fallback_frames 必须在 1~20 之间")
         clean_opts = _clean_entries(raw_opts, lambda it: {"weight": round(_num(it.get("weight", 60.0), 60.0), 2), "aliases": _strs(it.get("aliases")), "partner": _txt(it.get("partner")), "stage_weights": {_txt(k): round(_num(v, 0.0), 2) for k, v in _obj(it.get("stage_weights")).items() if _txt(k) and v is not None and str(v).strip() != ""}, "state_rules": _clean_state_rules(it.get("state_rules")), "description": _txt(it.get("description")), "notes": _txt(it.get("notes"))})
         existing = _read_doc("tea_break_weights.json")
@@ -262,8 +264,8 @@ def save_module_config(module: str, payload: Dict[str, Any], project_root: Optio
         for key in ("train_shop", "equipment_overrides", "ignored_panels"):
             if not isinstance(payload.get(key) or {}, dict): raise ValueError("train_shop / equipment_overrides / ignored_panels 必须为对象")
         ts = _obj(payload.get("train_shop")); eo = _obj(payload.get("equipment_overrides")); ig = _obj(payload.get("ignored_panels"))
-        clean_ts = _clean_entries(ts.get("by_title"), lambda it: {"price": int(_num(it.get("price") or 0, 0)), "weight": _num(it.get("weight", 50.0), 50.0) or 50.0, "aliases": _strs(it.get("aliases")), "description": _txt(it.get("description")), "notes": _txt(it.get("notes"))})
-        clean_eq = _clean_entries(eo.get("by_title"), lambda it: {"weight": _num(it.get("weight", 80.0), 80.0) or 80.0, "notes": _txt(it.get("notes"))})
+        clean_ts = _clean_entries(ts.get("by_title"), lambda it: {"price": int(_num(it.get("price") or 0, 0)), "weight": _num(it.get("weight"), 50.0), "aliases": _strs(it.get("aliases")), "description": _txt(it.get("description")), "notes": _txt(it.get("notes"))})
+        clean_eq = _clean_entries(eo.get("by_title"), lambda it: {"weight": _num(it.get("weight"), 80.0), "notes": _txt(it.get("notes"))})
         existing = _read_doc("special_multi_select_weights.json")
         existing.update({"schema_version": "1.0", "train_shop": {"trigger_keywords": _strs(ts.get("trigger_keywords")), "by_title": clean_ts}, "equipment_overrides": {"by_title": clean_eq}, "ignored_panels": {"keywords": _strs(ig.get("keywords"))}})
         dh = payload.get("danheng_bond_select")

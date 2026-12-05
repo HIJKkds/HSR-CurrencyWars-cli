@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { FolderOpen } from "lucide-react";
+import { Copy, FolderOpen } from "lucide-react";
 import { Button, Panel, Switch } from "../components/ui";
 import { apiClient } from "../services/apiClient";
 import { useAppStore } from "../store/appStore";
@@ -11,6 +11,30 @@ const Row = ({ title, desc, children }: { title: ReactNode; desc?: ReactNode; ch
     {children !== undefined && <div className="flex items-center gap-2 shrink-0">{children}</div>}
   </div>
 );
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // 剪贴板 API 不可用或被拒时尝试降级 execCommand
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
 function GoldChart({ history }: { history: Array<{ stage: string; gold: number }> }) {
   const n = history.length;
   if (n === 0) return (
@@ -31,21 +55,28 @@ function GoldChart({ history }: { history: Array<{ stage: string; gold: number }
   if (labelIdx[labelIdx.length - 1] !== n - 1) { if (n - 1 - labelIdx[labelIdx.length - 1] < labelStep) labelIdx.pop(); labelIdx.push(n - 1); }
   return (
     <div className="relative h-[200px]">
-      <div className="absolute" style={{ left: 30, right: 6, top: 8, bottom: 20 }}>
+      <div className="absolute" style={{ left: 30, right: 6, top: 22, bottom: 20 }}>
         {["top-0", "top-1/2", "bottom-0"].map((pos) => (<div key={pos} className={`absolute inset-x-0 ${pos} h-px`} style={{ background: "var(--border)" }} />))}
         <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {n >= 2 && <polygon points={`0,100 ${linePoints} 100,100`} fill="var(--accent-soft)" stroke="none" />}
           {n >= 2 && <polyline points={linePoints} fill="none" stroke="var(--accent)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
         </svg>
         <span className="absolute rounded-full" style={{ left: `${last.x}%`, top: `${last.y}%`, width: 6, height: 6, transform: "translate(-50%, -50%)", background: "var(--accent)", boxShadow: "0 0 0 2px var(--card)" }} />
-        <span className="absolute text-[11px] font-mono-code num text-accent whitespace-nowrap" style={{ right: 0, top: `${last.y}%`, transform: "translate(0, -150%)" }}>{history[n - 1].gold}</span>
+        <span
+          className="absolute text-[11px] font-mono-code num text-accent whitespace-nowrap"
+          style={n === 1
+            ? { left: "50%", top: `${last.y}%`, transform: "translate(-50%, -140%)" }
+            : { right: 0, top: `${last.y}%`, transform: "translate(0, -140%)" }}
+        >
+          {history[n - 1].gold}
+        </span>
       </div>
-      <div className="absolute w-[26px] flex flex-col justify-between text-right text-[11px] font-mono-code num text-fg-3" style={{ left: 0, top: 8, bottom: 20 }}>
+      <div className="absolute w-[26px] flex flex-col justify-between text-right text-[11px] font-mono-code num text-fg-3" style={{ left: 0, top: 22, bottom: 20 }}>
         <span className="leading-none">{yMax}</span><span className="leading-none">{yMid}</span><span className="leading-none">0</span>
       </div>
       <div className="absolute" style={{ left: 30, right: 6, bottom: 0, height: 16 }}>
         {labelIdx.map((idx) => {
-          const align = idx === 0 && idx !== n - 1 ? 0 : idx === n - 1 ? -100 : -50;
+          const align = n === 1 ? -50 : idx === 0 ? 0 : idx === n - 1 ? -100 : -50;
           return (
             <span key={`${history[idx].stage}-${idx}`} className="absolute bottom-0 text-[11px] font-mono-code num text-fg-3 whitespace-nowrap"
               style={{ left: `${xPct(idx)}%`, transform: `translateX(${align}%)` }} title={history[idx].stage}>
@@ -65,21 +96,29 @@ export function ReportPage() {
   const [lineupCode, setLineupCode] = useState("");
   const [decodePreview, setDecodePreview] = useState("");
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [lastExport, setLastExport] = useState<{ format: "html" | "json"; path: string } | null>(null);
   const handleGenerateCode = async () => {
     if (busyAction) return;
     setBusyAction("encode");
     try {
       const res = await apiClient.encodeLineup();
       setLineupCode(res.code);
-      try { await navigator.clipboard?.writeText(res.code); showToast("已生成并复制当前阵容码"); } catch { showToast("已生成当前阵容码"); }
+      setDecodePreview("");
+      const copied = await copyTextToClipboard(res.code);
+      showToast(copied ? "已生成并复制当前阵容码" : "已生成当前阵容码（请手动复制）");
     } catch (e) { showToast(formatError(e, "生成阵容码失败")); }
     finally { setBusyAction(null); }
   };
   const handleDecodeCode = async () => {
-    if (busyAction || !lineupCode.trim()) return;
+    if (busyAction) return;
+    const trimmed = lineupCode.trim();
+    if (!trimmed) {
+      showToast("请先输入 S2 阵容码");
+      return;
+    }
     setBusyAction("decode");
     try {
-      const res = await apiClient.decodeLineup(lineupCode);
+      const res = await apiClient.decodeLineup(trimmed);
       setDecodePreview(formatDecodedLineup(res.data));
       showToast("阵容码校验通过");
     } catch (e) { setDecodePreview(""); showToast(formatError(e, "阵容码无效")); }
@@ -90,11 +129,20 @@ export function ReportPage() {
     setBusyAction(`export_${fmt}`);
     try {
       const res = await apiClient.exportReport(fmt);
-      if (res.ok === true && res.exists === true) return showToast(`战报已导出: ${fmt === "html" ? res.html_path : res.json_path}`);
+      if (res.ok === true && res.exists === true) {
+        const exportedPath = fmt === "html" ? res.html_path : res.json_path;
+        setLastExport({ format: fmt, path: exportedPath });
+        showToast(`战报已导出: ${exportedPath}`);
+        return;
+      }
       const reason = (res.reason || "").trim() || (!res.exists ? "后端未生成战报文件，请先完整打完一局后再导出" : "后端未确认导出成功");
       showToast(`导出失败：${reason}`);
     } catch (e) { showToast(formatError(e, "导出失败")); }
     finally { setBusyAction(null); }
+  };
+  const handleCopyExportPath = async (path: string) => {
+    const copied = await copyTextToClipboard(path);
+    showToast(copied ? "已复制战报文件路径" : "复制失败，请手动选中路径复制");
   };
   const handleOpenReportsDir = async () => {
     try { await apiClient.openDirectory("reports"); } catch (e) { showToast(formatError(e, "打开目录失败")); }
@@ -137,6 +185,15 @@ export function ReportPage() {
           }
         >
           <GoldChart history={goldHistory} />
+          {lastExport && (
+            <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] text-fg-3">最近导出 ({lastExport.format.toUpperCase()})</div>
+                <div className="text-[11px] font-mono-code text-fg-2 truncate select-all" title={lastExport.path}>{lastExport.path}</div>
+              </div>
+              <Button variant="ghost" size="sm" icon={<Copy className="w-3 h-3" />} onClick={() => void handleCopyExportPath(lastExport.path)}>复制路径</Button>
+            </div>
+          )}
         </Panel>
       </div>
     </div>

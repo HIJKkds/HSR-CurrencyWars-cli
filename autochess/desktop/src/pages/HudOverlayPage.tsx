@@ -1,24 +1,38 @@
 import { Fragment, useEffect, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../store/appStore";
-import type { AgentFeedEntry, AgentFeedState, MatchState } from "../types/api";
+import type { AgentFeedEntry, AgentFeedState, EngineStatus, MatchState } from "../types/api";
 import { bondReached, getActivePlaneIdx } from "../utils/match";
 const HUD_ICE = "#9dd7ef";
 const FEED_ENTRY_LIMIT = 3;
 const PLANE_LABELS = ["一位面", "二位面", "三位面"];
 const METRIC_VALUE = "font-mono-code num text-[18px] font-semibold leading-none";
 const isFiniteNumber = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+const compactBossName = (boss: string | null | undefined): string => {
+  const s = (boss ?? "").trim();
+  if (!s) return "待识别";
+  return s.length > 4 ? `${s.slice(0, 4)}…` : s;
+};
 export function hasAgentFeedContent(feed: AgentFeedState | null | undefined): boolean {
   if (!feed) return false;
-  return Boolean(feed.latest_thinking?.trim() || feed.latest_next_plan?.trim() || feed.latest_output?.trim() || (feed.entries?.length ?? 0) > 0);
+  const hud = feed.hud ?? {};
+  return Boolean(
+    feed.latest_thinking?.trim() ||
+      feed.latest_next_plan?.trim() ||
+      feed.latest_output?.trim() ||
+      (feed.entries?.length ?? 0) > 0 ||
+      hud.stage?.trim() ||
+      isFiniteNumber(hud.gold) ||
+      isFiniteNumber(hud.hp),
+  );
 }
 export const isAgentControlling = (feed: AgentFeedState | null | undefined, engineState: string | undefined): boolean =>
-  engineState === "idle" && Boolean(feed?.takeover) && hasAgentFeedContent(feed);
+  engineState === "idle" && feed?.takeover === true && hasAgentFeedContent(feed);
 export interface HudMetrics {
   stage: string; gold: number; hp: number; popCurrent: number; popCap: number;
   fromAgentFeed: boolean;
 }
-/** HUD 指标回退：Agent 接管时优先采用 agentFeed.hud 的实时值，缺失/null 时回落到内置引擎 matchState，绝不把已有数据抹成 0 */
+/** HUD 指标回退：Agent 接管时优先采用 agentFeed.hud 的实时值，缺失/null 时回落到内置引擎 matchState；人口与上限成对回退 */
 export function resolveHudMetrics(
   match: Pick<MatchState, "stage" | "gold" | "hp" | "board_count" | "board_cap">,
   feed: AgentFeedState | null | undefined,
@@ -27,12 +41,16 @@ export function resolveHudMetrics(
   const hud = feed?.hud ?? {};
   const gold = agentActive && isFiniteNumber(hud.gold) ? hud.gold : null;
   const hpValue = agentActive && isFiniteNumber(hud.hp) ? hud.hp : null;
-  const pop = agentActive && isFiniteNumber(hud.current_pop) ? hud.current_pop : null;
-  const cap = agentActive && isFiniteNumber(hud.max_pop) ? hud.max_pop : null;
+  const hasAgentPop = agentActive && isFiniteNumber(hud.current_pop) && isFiniteNumber(hud.max_pop);
+  const popCurrent = hasAgentPop ? (hud.current_pop as number) : match.board_count;
+  const popCap = hasAgentPop ? (hud.max_pop as number) : match.board_cap;
   return {
-    stage: (agentActive ? (hud.stage ?? "").trim() : "") || match.stage || "待机", gold: gold ?? match.gold, hp: hpValue ?? match.hp,
-    popCurrent: pop ?? match.board_count, popCap: cap ?? match.board_cap,
-    fromAgentFeed: agentActive && (gold !== null || hpValue !== null || pop !== null || cap !== null),
+    stage: (agentActive ? (hud.stage ?? "").trim() : "") || match.stage || "待机",
+    gold: gold ?? match.gold,
+    hp: hpValue ?? match.hp,
+    popCurrent,
+    popCap,
+    fromAgentFeed: agentActive && (gold !== null || hpValue !== null || hasAgentPop),
   };
 }
 export function pickRecentEntries(entries: AgentFeedEntry[] | null | undefined, limit: number = FEED_ENTRY_LIMIT): AgentFeedEntry[] {
@@ -54,20 +72,38 @@ const entryBadge = (entry: AgentFeedEntry): { glyph: string; color: string } => 
   if (entry.kind === "thought") return { glyph: "💭", color: HUD_ICE };
   return entry.kind === "action" ? { glyph: "•", color: "var(--hud-accent)" } : { glyph: "·", color: "var(--hud-text-3)" };
 };
-function hudStatus(agentActive: boolean, agentDryRun: boolean, detected: boolean, running: boolean, paused: boolean, foreground: boolean, starting = false, stopping = false) {
+function hudStatus(
+  apiConnected: boolean,
+  agentActive: boolean,
+  agentDryRun: boolean,
+  detected: boolean,
+  engineStatus: EngineStatus,
+  foreground: boolean,
+) {
+  if (!apiConnected) return { color: "var(--hud-danger)", label: "服务已断开", pulse: false, badge: "" };
   if (agentActive) return { color: agentDryRun ? "var(--hud-warn)" : "var(--hud-ok)", label: "Agent 接管中", pulse: !agentDryRun, badge: agentDryRun ? "[演练]" : "" };
-  if (!detected) return { color: "var(--hud-warn)", label: "等待游戏", pulse: false, badge: "" };
-  if (starting) return { color: "var(--hud-accent)", label: "引擎启动中", pulse: true, badge: "" };
-  if (stopping) return { color: "var(--hud-warn)", label: "引擎停止中", pulse: true, badge: "" };
-  if (running && !foreground) return { color: "var(--hud-warn)", label: "未置顶暂停", pulse: false, badge: "" };
-  if (running) return { color: "var(--hud-ok)", label: "自动运行中", pulse: true, badge: "" };
-  if (paused) return { color: "var(--hud-accent)", label: "已暂停", pulse: false, badge: "" };
-  return { color: "var(--hud-text-3)", label: "待机就绪", pulse: false, badge: "" };
+  const engineBadge = engineStatus.dry_run ? "[演练]" : "";
+  if (!detected) return { color: "var(--hud-warn)", label: "等待游戏", pulse: false, badge: engineBadge };
+  const st = engineStatus.state;
+  const rawText = (engineStatus.text ?? "").trim();
+  if (st === "aborted") return { color: "var(--hud-danger)", label: rawText && rawText !== "aborted" ? rawText : "已急停", pulse: false, badge: engineBadge };
+  if (st === "error") return { color: "var(--hud-danger)", label: rawText && rawText !== "error" ? rawText : "运行异常", pulse: false, badge: engineBadge };
+  if (st === "starting") return { color: "var(--hud-accent)", label: "引擎启动中", pulse: true, badge: engineBadge };
+  if (st === "stopping") return { color: "var(--hud-warn)", label: "引擎停止中", pulse: true, badge: engineBadge };
+  if (st === "running" && !foreground) return { color: "var(--hud-warn)", label: "未置顶暂停", pulse: false, badge: engineBadge };
+  if (st === "running") return { color: "var(--hud-ok)", label: "自动运行中", pulse: true, badge: engineBadge };
+  if (st === "paused") {
+    const pausedLabel = engineStatus.quota_reached
+      ? (rawText && rawText !== "paused" && rawText !== "已暂停" ? rawText : "已达目标局数")
+      : (rawText && rawText !== "paused" ? rawText : "已暂停");
+    return { color: "var(--hud-accent)", label: pausedLabel, pulse: false, badge: engineBadge };
+  }
+  return { color: "var(--hud-text-3)", label: "待机就绪", pulse: false, badge: engineBadge };
 }
 const Metric = ({ label, left, footer, children }: { label: string; left?: boolean; footer?: ReactNode; children: ReactNode }) => (
   <div className={`min-w-0 ${left ? "px-2" : "pr-2"}`} style={left ? { borderLeft: "1px solid var(--hud-line)" } : undefined}>
     <div className="text-[10px]" style={{ color: "var(--hud-text-3)" }}>{label}</div>
-    <div className="flex items-baseline gap-1">{children}</div>{footer}
+    <div className="flex items-baseline gap-1 min-w-0">{children}</div>{footer}
   </div>
 );
 const FeedRow = ({ ts, glyph, glyphColor, text, textColor, tail, testId }: { ts: string; glyph?: string; glyphColor?: string; text: string; textColor: string; tail?: ReactNode; testId?: string }) => (
@@ -78,15 +114,11 @@ const FeedRow = ({ ts, glyph, glyphColor, text, textColor, tail, testId }: { ts:
   </div>
 );
 export function HudOverlayPage() {
-  const { bootstrap, matchState, engineStatus, gameStatus, shopHighlight, agentFeed } = useAppStore(useShallow((s) => ({
-    bootstrap: s.bootstrap, matchState: s.matchState, engineStatus: s.engineStatus, gameStatus: s.gameStatus, agentFeed: s.agentFeed, shopHighlight: s.preferences.hud_shop_highlight,
+  const { bootstrap, apiConnected, matchState, engineStatus, gameStatus, shopHighlight, agentFeed } = useAppStore(useShallow((s) => ({
+    bootstrap: s.bootstrap, apiConnected: s.apiConnected, matchState: s.matchState, engineStatus: s.engineStatus, gameStatus: s.gameStatus, agentFeed: s.agentFeed, shopHighlight: s.preferences.hud_shop_highlight,
   })));
   useEffect(() => { document.body.classList.add("window-hud"); void bootstrap(); return () => document.body.classList.remove("window-hud"); }, [bootstrap]);
   const isRunning = engineStatus.state === "running";
-  const isPaused = engineStatus.state === "paused";
-  // 启停过渡态：HUD 必须显示“启动中/停止中”，不能误显示成“待机就绪”
-  const isStarting = engineStatus.state === "starting";
-  const isStopping = engineStatus.state === "stopping";
   const isForeground = gameStatus.is_foreground;
   const agentActive = isAgentControlling(agentFeed, engineStatus.state);
   const agentDryRun = agentActive && Boolean((agentFeed?.hud ?? {}).dry_run);
@@ -101,24 +133,31 @@ export function HudOverlayPage() {
   const thinkingText = (agentFeed?.latest_thinking ?? "").trim() || (newestEntry?.thinking ?? "").trim();
   const latestOutput = (agentFeed?.latest_output ?? "").trim();
   const showLatestOutputRow = Boolean(latestOutput) && latestOutput !== (newestEntry ? entryDisplayText(newestEntry) : "") && latestOutput !== (agentFeed?.latest_next_plan ?? "").trim();
-  const status = hudStatus(agentActive, agentDryRun, gameStatus.detected, isRunning, isPaused, isForeground, isStarting, isStopping);
+  const status = hudStatus(apiConnected, agentActive, agentDryRun, gameStatus.detected, engineStatus, isForeground);
+  const targetMatches = engineStatus.target_matches ?? 0;
+  const matchesStarted = engineStatus.matches_started ?? 0;
+  const matchProgress = !agentActive && targetMatches > 0 ? `第 ${matchesStarted}/${targetMatches} 局` : "";
   const adminAlert = gameStatus.detected && !gameStatus.is_admin;
   const focusAlert = isRunning && !isForeground;
   const decisionBar = adminAlert ? "var(--hud-danger)" : focusAlert ? "var(--hud-warn)" : "var(--hud-accent)";
   const decisionText = adminAlert ? "需管理员权限 · 请在主窗口处理"
     : focusAlert ? "游戏窗口未置顶 · 已暂停，切回游戏自动恢复" : matchState.action_hint || "已挂接至游戏右上角，按 F7 开始 / 暂停对局";
   const showDecisionRow = !agentActive || adminAlert;
-  const activePlane = getActivePlaneIdx(matchState);
+  const activePlane = metrics.fromAgentFeed
+    ? getActivePlaneIdx({ ...matchState, stage: metrics.stage, current_boss: "" })
+    : getActivePlaneIdx({ ...matchState, stage: metrics.stage });
   const partner = matchState.partner || matchState.partner_name || "伙伴待识别";
   const topBonds = matchState.active_bonds.slice(0, 3);
   const shopTips = Object.entries(matchState.shop_highlights || {}).filter(([, tier]) => tier === "high" || tier === "medium").map(([hero]) => hero).slice(0, 3);
-  // Agent 接管时：位面/羁绊行只在真有数据时显示，避免待机期整屏"待识别 / 暂无羁绊"
-  const hasPlaneData = Boolean(matchState.partner || matchState.partner_name || (matchState.match_bosses ?? []).some(Boolean));
+  // Agent 接管时：若指标来自 agentFeed，隔离陈旧的 matchState 衍生字段；否则仅在真有数据时显示
+  const hasPlaneData = !metrics.fromAgentFeed && Boolean(matchState.partner || matchState.partner_name || (matchState.match_bosses ?? []).some(Boolean));
   const showPlaneRow = !agentActive || hasPlaneData;
-  const showBondRow = !agentActive || topBonds.length > 0;
-  const showBenchChip = !agentActive || matchState.bench_count > 0;
-  const showInterest = !agentActive || matchState.interest > 0;
-  const showStreak = !agentActive || matchState.streak > 0;
+  const showBondRow = !agentActive || (!metrics.fromAgentFeed && topBonds.length > 0);
+  const showRound = !metrics.fromAgentFeed && matchState.round > 0;
+  const showBenchChip = !metrics.fromAgentFeed && (!agentActive || matchState.bench_count > 0);
+  const showInterest = !metrics.fromAgentFeed && matchState.interest > 0;
+  const showStreak = !metrics.fromAgentFeed && matchState.streak !== 0;
+  const streakText = matchState.streak > 0 ? `${matchState.streak}连` : `${Math.abs(matchState.streak)}连败`;
   return (
     <div className="w-screen h-screen p-1.5 pointer-events-none select-none overflow-hidden">
       <div
@@ -130,13 +169,14 @@ export function HudOverlayPage() {
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${status.pulse ? "dot-pulse" : ""}`} style={{ background: status.color }} />
             <span className="text-[11px] truncate" style={{ color: "var(--hud-text-2)" }}>{status.label}</span>
             {status.badge && <span className="text-[10px] font-mono-code shrink-0" style={{ color: "var(--hud-warn)" }}>{status.badge}</span>}
+            {matchProgress && <span className="text-[10px] font-mono-code num shrink-0" style={{ color: "var(--hud-text-2)" }}>{matchProgress}</span>}
             {agentActive && modalTitle && (
-              <span className="text-[10px] truncate max-w-[110px] shrink" style={{ color: "var(--hud-accent)" }} title={modalTitle}>{modalTitle}</span>
+              <span className="text-[10px] truncate max-w-[110px] shrink" style={{ color: "var(--hud-accent)" }}>{modalTitle}</span>
             )}
           </div>
           <div className="flex items-baseline gap-1.5 shrink-0 font-mono-code num">
             <span className="text-[13px] font-semibold" style={{ color: "var(--hud-accent)" }}>{metrics.stage}</span>
-            {matchState.round > 0 && <span className="text-[11px]" style={{ color: "var(--hud-text-3)" }}>R{matchState.round}</span>}
+            {showRound && <span className="text-[11px]" style={{ color: "var(--hud-text-3)" }}>R{matchState.round}</span>}
           </div>
         </div>
         {showDecisionRow && (
@@ -156,15 +196,15 @@ export function HudOverlayPage() {
             </div>
           }>
             <span className={METRIC_VALUE} style={{ color: hpColor, transition: "color var(--dur-2) var(--ease-out)" }}>{metrics.hp}</span>
-            {showStreak && <span className="text-[10px] num" style={{ color: "var(--hud-text-3)" }}>{matchState.streak}连</span>}
+            {showStreak && <span className="text-[10px] num whitespace-nowrap" style={{ color: matchState.streak < 0 ? "var(--hud-danger)" : "var(--hud-text-3)" }}>{streakText}</span>}
           </Metric>
           <Metric label="人口 / 备战" left>
-            <span className={METRIC_VALUE} style={{ color: "var(--hud-text)" }}>{metrics.popCurrent}/{metrics.popCap > 0 ? metrics.popCap : "-"}</span>
-            {showBenchChip && <span className="text-[10px] num" style={{ color: "var(--hud-text-3)" }}>备战 {matchState.bench_count}/{matchState.bench_cap}</span>}
+            <span className={`${METRIC_VALUE} whitespace-nowrap`} style={{ color: "var(--hud-text)" }}>{metrics.popCurrent}/{metrics.popCap > 0 ? metrics.popCap : "-"}</span>
+            {showBenchChip && <span className="text-[10px] num whitespace-nowrap" style={{ color: "var(--hud-text-3)" }}>备战 {matchState.bench_count}/{matchState.bench_cap}</span>}
           </Metric>
         </div>
         {agentActive && (
-          <div className="min-h-0 flex flex-col gap-1.5 overflow-hidden shrink" data-testid="hud-agent-feed">
+          <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden" data-testid="hud-agent-feed">
             {planText && (
               <div className="flex items-stretch gap-2 min-w-0 shrink-0" data-testid="hud-agent-plan">
                 <span className="w-[2px] rounded-full shrink-0 self-stretch" style={{ background: "var(--hud-accent)" }} />
@@ -176,14 +216,14 @@ export function HudOverlayPage() {
             {thinkingText && (
               <div className="min-w-0 shrink-0" data-testid="hud-agent-thinking">
                 <div className="text-[10px] font-semibold leading-none" style={{ color: HUD_ICE }}>💭 思考</div>
-                <p className="mt-0.5 text-[11px] leading-snug line-clamp-3" style={{ color: "var(--hud-text-2)" }}>{thinkingText}</p></div>
+                <p className="mt-0.5 text-[11px] leading-snug line-clamp-2" style={{ color: "var(--hud-text-2)" }}>{thinkingText}</p></div>
             )}
-            <div className="min-h-0 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-[64px] flex flex-col overflow-hidden">
               <div className="flex items-center justify-between shrink-0">
                 <span className="text-[10px] font-semibold leading-none" style={{ color: HUD_ICE }}>💬 输出 / 动作流</span>
                 {agentFeed?.seq > 0 && <span className="text-[10px] font-mono-code num" style={{ color: "var(--hud-text-3)" }}>#{agentFeed.seq}</span>}
               </div>
-              <div className="mt-1 min-h-0 flex flex-col justify-end gap-0.5 overflow-hidden" data-testid="hud-agent-entries">
+              <div className="mt-1 min-h-[64px] flex-1 flex flex-col justify-end gap-0.5 overflow-hidden" data-testid="hud-agent-entries">
                 {recentEntries.length === 0 && latestOutput ? (
                   <FeedRow ts={formatClock(agentFeed?.updated_at)} text={latestOutput} textColor="var(--hud-text-2)" />
                 ) : recentEntries.map((entry, idx) => {
@@ -204,16 +244,16 @@ export function HudOverlayPage() {
           </div>
         )}
         {showPlaneRow && (
-          <div className="min-h-[18px] flex items-center gap-3 text-[11px] min-w-0 shrink-0">
-            <span className="shrink-0 truncate max-w-[92px]" style={{ color: "var(--hud-text-3)" }}>{partner}</span>
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="min-h-[18px] flex items-center gap-2 text-[11px] min-w-0 shrink-0">
+            <span className="shrink-0 truncate max-w-[76px]" style={{ color: "var(--hud-text-3)" }}>{partner}</span>
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
               {PLANE_LABELS.map((label, idx) => {
                 const boss = matchState.match_bosses?.[idx] ?? null;
                 const isCurrent = activePlane === idx;
                 return (
-                  <span key={label} className="truncate min-w-0" title={`${label} · ${boss || "待识别"}`}
+                  <span key={label} className="truncate min-w-0"
                     style={{ color: isCurrent ? "var(--hud-text)" : "var(--hud-text-3)", boxShadow: isCurrent ? "inset 0 -1px 0 var(--hud-accent)" : undefined }}>
-                    {label}·{boss || "待识别"}
+                    {label}·{compactBossName(boss)}
                   </span>
                 );
               })}
@@ -236,11 +276,15 @@ export function HudOverlayPage() {
             <span className="truncate min-w-0" style={{ color: "var(--hud-text-2)" }}>{shopTips.join(" · ")}</span>
           </div>
         )}
-        {!isRunning && (
-          <div className="mt-auto pt-1 flex items-center justify-between text-[10px] font-mono-code shrink-0" style={{ borderTop: "1px solid var(--hud-line)", color: "var(--hud-text-3)" }}>
-            <span>F7 启停 · F9 显隐</span><span>Shift+Esc 紧急停止</span>
-          </div>
-        )}
+        <div className="mt-auto pt-1 flex items-center justify-between text-[10px] font-mono-code shrink-0" style={{ borderTop: "1px solid var(--hud-line)", color: "var(--hud-text-3)" }}>
+          {agentActive ? (
+            <><span>F9 显隐 · Agent 接管中</span><span>Shift+Esc 紧急停止</span></>
+          ) : isRunning ? (
+            <><span>Shift+Esc 急停 · F7 暂停</span><span>F9 显隐</span></>
+          ) : (
+            <><span>F7 启停 · F9 显隐</span><span>Shift+Esc 紧急停止</span></>
+          )}
+        </div>
       </div>
     </div>
   );

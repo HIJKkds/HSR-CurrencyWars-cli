@@ -3,13 +3,13 @@
   // [标题, 说明, 是否可保存]
   const TAB_META = {
     aliases: ["模板库别名映射", "为角色和装备配置英文或拼音文件名别名，用于匹配模板库图片；保存时自动同步到 data/ 与图库目录。", true],
-    partners: ["奇遇伙伴与高费留牌", "维护奇遇伙伴变体识别关键词、决策倾向以及赛季默认高费辅助留牌名单。", true],
+    partners: ["奇遇伙伴与高费留牌", "维护奇遇伙伴变体识别关键词、决策倾向，以及写入 season_rules.yaml 的赛季默认高费辅助留牌名单（桌面端个人偏好会覆盖此默认名单）。", true],
     stages: ["阶段节点调度", "标记补给、首领与遭遇节点所在的回合号，帮助状态机在补给与装备箱界面准确分流。", true],
     halos: ["主角光环权重", "配置各主角光环的梯度、基础权重与适配角色/羁绊，决定是否直接选取或刷新。", true],
     tea_break: ["幕间茶歇选项权重", "配置幕间茶歇（幕后茶歇）增益选项的关键词、分位面权重及血量/金币/羁绊动态调权规则，返回默认基准分低于普通增益。", true],
     special_multi: ["特殊多选与织梦权重", "配置列车商店商品定价与优先级、装备选择覆写、安全退出面板关键词以及织梦单角色权重。", true],
     overrides: ["特殊伙伴 / 环境替代规则", "针对特殊机制伙伴或投资环境覆盖经济留钱、刷店抑制、强保/禁买角色等行为，保存前自动经引擎校验。", true],
-    weights_hub: ["角色 / 装备 / 投资权重工作台", "以下 4 项已有独立的实时调优工作台，数据与本中心共用同一本地数据库，点击即可打开。", false],
+    weights_hub: ["角色 / 装备 / 投资权重工作台", "以下 2 项已有独立的实时调优工作台（另 2 项投资权重已迁至桌面端「策略」页），数据与本中心共用同一本地数据库，点击即可打开。", false],
   };
   const State = {
     tab: "aliases", bootstrap: null, configs: {}, dirtyTabs: new Set(),
@@ -19,7 +19,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const splitList = (v) => String(v).split(/[,，]/).map((s) => s.trim()).filter(Boolean);
-  const num = (v, d) => (String(v ?? "").trim() === "" || Number.isNaN(Number(v)) ? d : Number(v));
+  const num = (v, d) => (v === null || v === undefined || String(v).trim() === "" || Number.isNaN(Number(v)) ? d : Number(v));
   function toast(msg, type = "success") {
     const el = document.createElement("div");
     el.className = `toast toast-${type}`;
@@ -65,7 +65,12 @@
   }
   function markDirty(tab = State.tab) { State.dirtyTabs.add(tab); updateDirtyIndicator(); }
   function clearDirty(tab = State.tab) { State.dirtyTabs.delete(tab); updateDirtyIndicator(); }
-  function updateDirtyIndicator() { $("dirty-pill").classList.toggle("hidden", !State.dirtyTabs.has(State.tab)); }
+  function updateDirtyIndicator() {
+    $("dirty-pill").classList.toggle("hidden", !State.dirtyTabs.has(State.tab));
+    document.querySelectorAll(".nav-item[data-tab]").forEach((btn) => {
+      btn.classList.toggle("is-dirty", State.dirtyTabs.has(btn.dataset.tab));
+    });
+  }
   async function apiGet(url) {
     const res = await fetch(url, { cache: "no-store" });
     const data = await res.json();
@@ -187,7 +192,7 @@
     });
     const charCovered = (b.characters || []).filter((c) => (rev[c.name] || []).length > 0).length;
     const eqCovered = (b.equipment || []).filter((e) => (rev[e.name] || []).length > 0).length;
-    const seg = (t, label, n) => `<button class="seg-btn ${State.aliasFilterType === t ? "active" : ""}" data-atype="${t}">${label} (${n})</button>`;
+    const seg = (t, label, n) => `<button class="seg-btn ${State.aliasFilterType === t ? "active" : ""}" data-atype="${t}">${label}${n !== "" && n !== null && n !== undefined ? ` (${n})` : ""}</button>`;
     $("content-area").innerHTML = `
       <div class="card"><div class="card-header"><div><div class="card-title">模板文件名映射总览</div>
             <div class="card-sub">落盘格式严格为 <code>{"英文/拼音文件名": "标准中文名"}</code>，保存时自动同步到 <code>data/character_alias.json</code> 与图库目录。
@@ -224,16 +229,16 @@
     const hcsr = cfg.high_cost_support_roles || [];
     $("content-area").innerHTML = `
       <div class="card"><div class="card-header"><div><div class="card-title">奇遇伙伴变体表</div><div class="card-sub">用于开局或奇遇伙伴栏 OCR 识别具体变体，并触发对应的行为覆盖规则。</div></div><button class="btn btn-sm btn-primary" id="btn-add-partner">+ 新增伙伴变体</button></div>
-        <div class="table-wrap"><table class="data-table"><thead><tr><th style="width:130px;">变体编号</th><th style="width:120px;">伙伴名称</th><th style="width:120px;">展示标签</th><th>效果识别关键词（逗号分隔）</th><th style="width:110px;">策略倾向</th><th style="width:70px;">操作</th></tr></thead><tbody>${Object.keys(byVid).length === 0
+        <div class="table-wrap"><table class="data-table"><thead><tr><th style="width:130px;">变体编号</th><th style="width:120px;">伙伴名称 <span style="color:var(--danger);">*</span></th><th style="width:120px;">展示标签</th><th>效果识别关键词（逗号分隔）</th><th style="width:110px;">策略倾向</th><th style="width:70px;">操作</th></tr></thead><tbody>${Object.keys(byVid).length === 0
             ? `<tr><td colspan="6" style="text-align:center;color:var(--text-dim);padding:24px;">暂无奇遇伙伴变体，点击右上角新增</td></tr>`
             : Object.entries(byVid).map(([vid, item]) => `
               <tr><td><code>${esc(vid)}</code></td>
-                <td><input type="text" data-pv-vid="${esc(vid)}" data-pv-field="partner_name" value="${esc(item.partner_name)}" style="width:100%;"></td><td><input type="text" data-pv-vid="${esc(vid)}" data-pv-field="display_label" value="${esc(item.display_label)}" style="width:100%;"></td>
+                <td><input type="text" class="${!String(item.partner_name || "").trim() ? "input-required-empty" : ""}" placeholder="必填：伙伴名称" data-pv-vid="${esc(vid)}" data-pv-field="partner_name" value="${esc(item.partner_name)}" style="width:100%;"></td><td><input type="text" data-pv-vid="${esc(vid)}" data-pv-field="display_label" value="${esc(item.display_label)}" style="width:100%;"></td>
                 <td><input type="text" data-pv-vid="${esc(vid)}" data-pv-field="effect_keywords" value="${esc((item.effect_keywords || []).join(", "))}" style="width:100%;" placeholder="如：绯绯狐, 利息上限, 60"></td>
                 <td><select data-pv-vid="${esc(vid)}" data-pv-field="decision_profile" style="width:100%;">${["economy", "reroll", "combat", "equipment", "balanced"].map((opt) => `<option value="${opt}" ${item.decision_profile === opt ? "selected" : ""}>${opt}</option>`).join("")}</select></td>
                 <td><button class="btn btn-sm btn-danger" data-del-pv="${esc(vid)}">删除</button></td></tr>`).join("")}
           </tbody></table></div></div><div class="card">
-        <div class="card-header"><div><div class="card-title">默认高费辅助留牌名单</div><div class="card-sub">同步写入赛季核心规则，保留文件中的其他羁绊特殊联动配置不受影响。</div></div></div>
+        <div class="card-header"><div><div class="card-title">赛季默认高费辅助留牌名单（season_rules.yaml）</div><div class="card-sub">同步写入 <code>data/season_rules.yaml</code> 作为赛季默认规则（保留其他羁绊特殊联动配置）；若桌面端「策略」页已设置个人留牌偏好，个人偏好将覆盖此处默认名单。</div></div></div>
         <div class="chips" style="margin-bottom:12px;">${hcsr.length === 0 ? `<span style="color:var(--text-dim);font-size:12px;">暂未配置</span>` : hcsr.map((r, i) => `<span class="chip">${esc(r)}<button class="chip-x" data-del-hcsr="${i}">×</button></span>`).join("")}</div>
         <div style="display:flex;gap:8px;"><input type="text" id="inp-add-hcsr" list="dl-characters" placeholder="选择或输入角色名..." style="width:220px;"><button class="btn btn-sm" id="btn-add-hcsr">添加留牌角色</button></div></div>`;
     $("btn-add-partner").onclick = () => {
@@ -246,11 +251,14 @@
       renderPartnersTab();
     };
     document.querySelectorAll("[data-pv-vid]").forEach((el) => {
-      el.onchange = () => {
+      const syncPv = () => {
         const vid = el.dataset.pvVid, field = el.dataset.pvField;
         byVid[vid][field] = field === "effect_keywords" ? splitList(el.value) : el.value.trim();
+        if (field === "partner_name") el.classList.toggle("input-required-empty", !el.value.trim());
         markDirty("partners");
       };
+      el.onchange = syncPv;
+      if (el.dataset.pvField === "partner_name") el.oninput = syncPv;
     });
     document.querySelectorAll("[data-del-pv]").forEach((btn) => { btn.onclick = () => { delete byVid[btn.dataset.delPv]; markDirty("partners"); renderPartnersTab(); }; });
     document.querySelectorAll("[data-del-hcsr]").forEach((btn) => { btn.onclick = () => { hcsr.splice(Number(btn.dataset.delHcsr), 1); markDirty("partners"); renderPartnersTab(); }; });
@@ -319,7 +327,7 @@
                 <td><input type="text" list="dl-bonds" data-halo="${esc(title)}" data-hfield="suitable_bonds" value="${esc((item.suitable_bonds || []).join(", "))}" style="width:100%;"></td><td><button class="btn btn-sm btn-danger" data-del-halo="${esc(title)}">删除</button></td></tr>`).join("")}</tbody>
         </table></div></div>`;
     bindSearch("inp-halo-search", () => haloSearchQuery, (v) => { haloSearchQuery = v; }, renderHalosTab);
-    $("inp-halo-sat").onchange = (e) => { cfg.default_satisfactory_weight = Number(e.target.value || 80); markDirty("halos"); };
+    $("inp-halo-sat").onchange = (e) => { cfg.default_satisfactory_weight = num(e.target.value, 80); markDirty("halos"); };
     $("btn-add-halo").onclick = () => {
       const title = prompt("输入主角光环完整名称：");
       if (!title || !title.trim()) return;
@@ -331,7 +339,7 @@
     document.querySelectorAll("[data-halo]").forEach((el) => {
       el.onchange = () => {
         const k = el.dataset.halo, f = el.dataset.hfield;
-        if (f === "weight") byTitle[k][f] = Number(el.value || 0);
+        if (f === "weight") byTitle[k][f] = num(el.value, 0);
         else if (f === "suitable_roles" || f === "suitable_bonds") byTitle[k][f] = splitList(el.value);
         else byTitle[k][f] = el.value;
         markDirty("halos");
@@ -359,7 +367,7 @@
         <div class="card-header"><div><div class="card-title">幕间茶歇增益选项规则库</div><div class="card-sub">实机遇到新选项时可直接新增：支持别名匹配、按位面（1-/2-/3-）打分，以及低血/高金/低金/羁绊动态加减分。</div></div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><input type="text" id="inp-tb-search" placeholder="搜索选项名、伙伴或描述..." value="${esc(teaBreakSearch)}" style="width:210px;"><button class="btn btn-sm btn-primary" id="btn-add-tb">+ 新增茶歇选项</button></div></div>
         <div class="table-wrap"><table class="data-table">
-          <thead><tr><th style="width:140px;">选项关键字/标题</th><th style="width:90px;">限定伙伴</th><th style="width:78px;">基础分</th><th style="width:185px;">位面权重 (1- / 2- / 3-)</th><th style="min-width:210px;">对局状态动态调权 (低血 / 高金 / 羁绊)</th><th style="min-width:170px;">别名 & 效果备注</th><th style="width:64px;">操作</th></tr></thead>
+          <thead><tr><th style="width:140px;">选项关键字/标题</th><th style="width:90px;">限定伙伴</th><th style="width:78px;">基础分</th><th style="width:185px;">位面权重 (1- / 2- / 3-)</th><th style="min-width:230px;">对局状态动态调权 (低血 / 高金 / 低金 / 羁绊)</th><th style="min-width:170px;">别名 & 效果备注</th><th style="width:64px;">操作</th></tr></thead>
           <tbody>${entries.length === 0
             ? `<tr><td colspan="7" style="text-align:center;color:var(--text-dim);padding:24px;">暂无匹配的幕间茶歇选项</td></tr>`
             : entries.map(([title, item]) => {
@@ -369,13 +377,13 @@
                 const srIn = (f, val, w) => `<input type="number" ${tb} data-tbf="${f}" value="${esc(val)}" style="width:${w}px;padding:3px 5px;">`;
                 return `<tr><td><b>${esc(title)}</b>${title.startsWith("TODO_") ? `<div style="font-size:11px;color:var(--warning);margin-top:2px;">占位示例（运行时跳过）</div>` : ""}</td><td><input type="text" ${tb} data-tbf="partner" placeholder="不限" value="${esc(item.partner || "")}" style="width:100%;"></td>
                   <td><input type="number" step="1" ${tb} data-tbf="weight" value="${esc(item.weight ?? 60)}" style="width:72px;"></td><td><div style="display:flex;gap:4px;">${swIn("1-", "一位面")}${swIn("2-", "二位面")}${swIn("3-", "三位面")}</div></td><td><div style="display:flex;flex-direction:column;gap:4px;">
-                    <div style="display:flex;gap:4px;align-items:center;font-size:11px;"><span>血≤</span>${srIn("low_hp_threshold", sr.low_hp_threshold ?? 50, 48)}<span>加</span>${srIn("low_hp_bonus", sr.low_hp_bonus ?? 0, 52)}<span>金≥</span>${srIn("high_gold_threshold", sr.high_gold_threshold ?? 40, 48)}<span>加</span>${srIn("high_gold_bonus", sr.high_gold_bonus ?? 0, 52)}</div>
-                    <div style="display:flex;gap:4px;align-items:center;font-size:11px;"><input type="text" list="dl-bonds" placeholder="偏好羁绊（逗号分隔）" ${tb} data-tbf="preferred_bonds" value="${esc((sr.preferred_bonds || []).join(", "))}" style="flex:1;padding:3px 6px;"><span>加</span>${srIn("preferred_bond_bonus", sr.preferred_bond_bonus ?? 15, 52)}</div>
+                    <div style="display:flex;gap:4px;align-items:center;font-size:11px;flex-wrap:wrap;"><span>血≤</span>${srIn("low_hp_threshold", sr.low_hp_threshold ?? 50, 48)}<span>加</span>${srIn("low_hp_bonus", sr.low_hp_bonus ?? 0, 52)}<span>金≥</span>${srIn("high_gold_threshold", sr.high_gold_threshold ?? 40, 48)}<span>加</span>${srIn("high_gold_bonus", sr.high_gold_bonus ?? 0, 52)}</div>
+                    <div style="display:flex;gap:4px;align-items:center;font-size:11px;flex-wrap:wrap;"><span>金≤</span>${srIn("low_gold_threshold", sr.low_gold_threshold ?? 15, 48)}<span>加</span>${srIn("low_gold_bonus", sr.low_gold_bonus ?? 0, 52)}<input type="text" list="dl-bonds" placeholder="偏好羁绊（逗号分隔）" ${tb} data-tbf="preferred_bonds" value="${esc((sr.preferred_bonds || []).join(", "))}" style="flex:1;min-width:110px;padding:3px 6px;"><span>加</span>${srIn("preferred_bond_bonus", sr.preferred_bond_bonus ?? 15, 52)}</div>
                   </div></td><td><div style="display:flex;flex-direction:column;gap:4px;"><input type="text" placeholder="OCR别名（逗号分隔）" ${tb} data-tbf="aliases" value="${esc((item.aliases || []).join(", "))}" style="width:100%;padding:4px 6px;font-size:12px;">
                     <input type="text" placeholder="效果描述 / 备注" ${tb} data-tbf="description" value="${esc(item.description || item.notes || "")}" style="width:100%;padding:4px 6px;font-size:12px;"></div></td><td><button class="btn btn-sm btn-danger" data-del-tb="${esc(title)}">删除</button></td></tr>`;
               }).join("")}
           </tbody></table></div></div>`;
-    const bindNum = (id, field, dflt) => { $(id).onchange = (e) => { cfg[field] = Number(e.target.value || dflt); markDirty("tea_break"); }; };
+    const bindNum = (id, field, dflt) => { $(id).onchange = (e) => { cfg[field] = num(e.target.value, dflt); markDirty("tea_break"); }; };
     bindNum("tb-ret-w", "return_base_weight", 10);
     bindNum("tb-def-w", "default_option_weight", 50);
     bindNum("tb-x-ratio", "confirm_x_ratio", 0.85);
@@ -397,14 +405,15 @@
         if (!it) return;
         it.stage_weights = it.stage_weights || {};
         it.state_rules = it.state_rules || {};
-        if (f === "weight") it.weight = Number(el.value || 0);
-        else if (f === "partner" || f === "description") it[f] = el.value.trim();
+        if (f === "weight") it.weight = num(el.value, 0);
+        else if (f === "partner") it.partner = el.value.trim();
+        else if (f === "description") { it.description = el.value.trim(); it.notes = ""; }
         else if (f === "aliases") it.aliases = splitList(el.value);
         else if (f.startsWith("sw_")) {
           const pk = `${f.slice(-1)}-`;
           if (String(el.value).trim() === "") delete it.stage_weights[pk]; else it.stage_weights[pk] = Number(el.value);
         } else if (f === "preferred_bonds") it.state_rules.preferred_bonds = splitList(el.value);
-        else it.state_rules[f] = Number(el.value || 0);
+        else it.state_rules[f] = num(el.value, 0);
         markDirty("tea_break");
       };
     });
@@ -431,20 +440,24 @@
     $("btn-add-ts").onclick = () => {
       const t = prompt("输入列车商店商品名称：");
       if (!t || !t.trim()) return;
-      tsItems[t.trim()] = { price: 0, weight: 80, aliases: [], description: "", notes: "" };
+      const key = t.trim();
+      if (tsItems[key]) { toast("该商品已存在", "warn"); return; }
+      tsItems[key] = { price: 0, weight: 80, aliases: [], description: "", notes: "" };
       markDirty("special_multi"); preserveScroll(renderSpecialMultiTab);
     };
-    document.querySelectorAll("[data-ts]").forEach((el) => { el.onchange = () => { tsItems[el.dataset.ts][el.dataset.tsf] = Number(el.value || 0); markDirty("special_multi"); }; });
+    document.querySelectorAll("[data-ts]").forEach((el) => { el.onchange = () => { tsItems[el.dataset.ts][el.dataset.tsf] = num(el.value, 0); markDirty("special_multi"); }; });
     document.querySelectorAll("[data-del-ts]").forEach((btn) => { btn.onclick = () => { delete tsItems[btn.dataset.delTs]; markDirty("special_multi"); renderSpecialMultiTab(); }; });
     $("inp-ignored-kw").onchange = (e) => { sm.ignored_panels.keywords = splitList(e.target.value); markDirty("special_multi"); };
     $("btn-add-dw").onclick = () => {
       const rn = prompt("输入织梦角色标准名：");
       if (!rn || !rn.trim()) return;
-      dwRoles[rn.trim()] = { weight: 85, notes: "" };
+      const key = rn.trim();
+      if (dwRoles[key]) { toast("该角色已存在", "warn"); return; }
+      dwRoles[key] = { weight: 85, notes: "" };
       markDirty("special_multi"); renderSpecialMultiTab();
     };
     document.querySelectorAll("[data-dw]").forEach((el) => {
-      el.onchange = () => { const rn = el.dataset.dw, f = el.dataset.dwf; dwRoles[rn][f] = f === "weight" ? Number(el.value || 0) : el.value; markDirty("special_multi"); };
+      el.onchange = () => { const rn = el.dataset.dw, f = el.dataset.dwf; dwRoles[rn][f] = f === "weight" ? num(el.value, 0) : el.value; markDirty("special_multi"); };
     });
     document.querySelectorAll("[data-del-dw]").forEach((btn) => { btn.onclick = () => { delete dwRoles[btn.dataset.delDw]; markDirty("special_multi"); renderSpecialMultiTab(); }; });
   }
@@ -453,6 +466,7 @@
     const rules = State.configs.overrides.rules || [];
     if (State.selectedRuleIdx >= rules.length) State.selectedRuleIdx = Math.max(0, rules.length - 1);
     const cur = rules[State.selectedRuleIdx];
+    if (cur) { cur.when = cur.when || {}; cur.overrides = cur.overrides || {}; }
     const listHtml = rules.length === 0
       ? `<div style="color:var(--text-dim);font-size:13px;padding:12px;">暂无规则，点击上方新增。</div>`
       : rules.map((r, i) => `<div class="rule-list-item ${i === State.selectedRuleIdx ? "active" : ""}" data-ridx="${i}">
@@ -478,7 +492,15 @@
     $("content-area").innerHTML = `
       <div class="rule-layout"><div class="card"><div class="card-header"><div class="card-title">规则列表 (${rules.length})</div><button class="btn btn-sm btn-primary" id="btn-add-rule">+ 新增</button></div>${listHtml}</div><div>${detailHtml}</div></div>`;
     $("btn-add-rule").onclick = () => {
-      rules.push({ rule_id: `rule_${rules.length + 1}`, enabled: true, priority: 10 + rules.length * 10, when: { partner_names: [], environments: [], stages: [] }, overrides: { preferred_roles: [], forbidden_roles: [] } });
+      let maxId = 0;
+      rules.forEach((r) => {
+        const m = /^rule_(\d+)$/i.exec(String((r && r.rule_id) || "").trim());
+        if (m) maxId = Math.max(maxId, Number(m[1]));
+      });
+      let nextNum = maxId + 1;
+      let newId = `rule_${nextNum}`;
+      while (rules.some((r) => r && r.rule_id === newId)) { nextNum += 1; newId = `rule_${nextNum}`; }
+      rules.push({ rule_id: newId, enabled: true, priority: 10 + rules.length * 10, when: { partner_names: [], environments: [], stages: [] }, overrides: { preferred_roles: [], forbidden_roles: [] } });
       State.selectedRuleIdx = rules.length - 1;
       markDirty("overrides"); renderOverridesTab();
     };
@@ -487,7 +509,7 @@
       const optNum = (v) => (String(v).trim() === "" ? null : Number(v));
       $("ov-enabled").onchange = (e) => { cur.enabled = e.target.checked; markDirty("overrides"); renderOverridesTab(); };
       $("ov-rule-id").onchange = (e) => { cur.rule_id = e.target.value.trim() || cur.rule_id; markDirty("overrides"); renderOverridesTab(); };
-      $("ov-priority").onchange = (e) => { cur.priority = Number(e.target.value || 10); markDirty("overrides"); renderOverridesTab(); };
+      $("ov-priority").onchange = (e) => { cur.priority = num(e.target.value, 10); markDirty("overrides"); renderOverridesTab(); };
       $("ov-stages").onchange = (e) => { cur.when.stages = splitList(e.target.value); markDirty("overrides"); };
       $("ov-partners").onchange = (e) => { cur.when.partner_names = splitList(e.target.value); markDirty("overrides"); };
       $("ov-envs").onchange = (e) => { cur.when.environments = splitList(e.target.value); markDirty("overrides"); };
@@ -528,14 +550,36 @@
     document.querySelectorAll(".nav-item").forEach((btn) => { btn.onclick = () => switchTab(btn.dataset.tab); });
     $("btn-save").onclick = saveCurrentTab;
     $("btn-reload").onclick = async () => {
+      if (State.dirtyTabs.size > 0) {
+        if (!confirm("当前有未保存的修改，刷新数据库将丢失这些修改，确定继续吗？")) return;
+      }
       try {
+        State.dirtyTabs.clear();
+        State.configs = {};
+        updateDirtyIndicator();
         await loadBootstrap();
         await ensureConfigLoaded(State.tab, true);
-        clearDirty(State.tab);
         renderCurrentTab();
         toast("已重新读取本地数据库最新内容", "success");
       } catch (err) { toast(err.message, "error"); }
     };
+    const exportZipBtn = $("btn-export-zip");
+    if (exportZipBtn) {
+      exportZipBtn.addEventListener("click", (e) => {
+        if (State.dirtyTabs.size > 0 && !confirm("当前有未保存的修改，导出的 ZIP 仅包含已保存到本地磁盘的配置。确定继续导出吗？")) {
+          e.preventDefault();
+        }
+      });
+    }
+    window.addEventListener("beforeunload", (e) => {
+      if (State.dirtyTabs.size > 0) { e.preventDefault(); e.returnValue = ""; }
+    });
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveCurrentTab();
+      }
+    });
     $("btn-toggle-theme").onclick = () => {
       const next = document.body.dataset.theme === "slate" ? "paper" : "slate";
       document.body.dataset.theme = next;

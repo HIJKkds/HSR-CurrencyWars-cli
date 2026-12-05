@@ -9,14 +9,14 @@ export function PlaneTrack() {
   const partner = matchState.partner || matchState.partner_name || "伙伴待识别";
   const affixes = (matchState.enemy_affixes ?? []).filter((affix): affix is string => Boolean(affix && affix.trim()));
   return (
-    <Panel title="奇遇伙伴与位面" meta={matchState.current_boss || undefined}>
+    <Panel title="奇遇伙伴与位面" meta={matchState.current_boss ? <span title={matchState.current_boss}>{matchState.current_boss}</span> : undefined}>
       <div className="flex items-center gap-2 text-[11px] min-w-0">
-        <span className="text-fg-3 shrink-0">奇遇伙伴</span><span className="text-fg font-medium truncate">{partner}</span>
+        <span className="text-fg-3 shrink-0">奇遇伙伴</span><span className="text-fg font-medium truncate" title={partner}>{partner}</span>
       </div>
       {affixes.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] min-w-0">
           <span className="text-fg-3 shrink-0">敌方词缀</span>
-          {affixes.map((affix) => <span key={affix} className="chip">{affix}</span>)}
+          {affixes.map((affix, idx) => <span key={`${affix}-${idx}`} className="chip" title={affix}>{affix}</span>)}
         </div>
       )}
       <div className="mt-2.5 grid grid-cols-3 gap-2">

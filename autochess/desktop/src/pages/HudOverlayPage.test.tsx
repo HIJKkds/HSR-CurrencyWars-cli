@@ -26,7 +26,7 @@ const makeFeed = (patch: Partial<AgentFeedState> = {}): AgentFeedState => ({
   ], ...patch,
 });
 const seedStore = (patch: Partial<AppState> = {}): void => {
-  useAppStore.setState({ bootstrap: vi.fn(async () => {}), gameStatus: makeGame(), engineStatus: makeEngine("idle"), matchState: makeMatch(), agentFeed: createEmptyAgentFeed(), ...patch });
+  useAppStore.setState({ apiConnected: true, bootstrap: vi.fn(async () => {}), gameStatus: makeGame(), engineStatus: makeEngine("idle"), matchState: makeMatch(), agentFeed: createEmptyAgentFeed(), ...patch });
 };
 beforeEach(() => { seedStore(); });
 afterEach(() => { cleanup(); });
@@ -41,6 +41,40 @@ describe("HudOverlayPage：渲染场景", () => {
     expect(screen.getByText("4/6")).toBeTruthy(); expect(screen.getByText("暂无羁绊")).toBeTruthy();
     expect(screen.getByText(/伙伴待识别|砂金/)).toBeTruthy();
   });
+  it("服务断开时展示“服务已断开”状态提示", () => {
+    seedStore({ apiConnected: false });
+    render(<HudOverlayPage />);
+    expect(screen.getByText("服务已断开")).toBeTruthy();
+  });
+  it("引擎运行态展示 [演练]、定量局数进度、急停/异常态、达标暂停与底部急停提示", () => {
+    seedStore({ engineStatus: makeEngine("running", { dry_run: true, target_matches: 5, matches_started: 2 }) });
+    render(<HudOverlayPage />);
+    expect(screen.getByText("自动运行中")).toBeTruthy();
+    expect(screen.getByText("[演练]")).toBeTruthy();
+    expect(screen.getByText("第 2/5 局")).toBeTruthy();
+    expect(screen.getByText("Shift+Esc 急停 · F7 暂停")).toBeTruthy();
+    cleanup();
+    seedStore({ engineStatus: makeEngine("aborted", { text: "已触发紧急停止" }) });
+    render(<HudOverlayPage />);
+    expect(screen.getByText("已触发紧急停止")).toBeTruthy();
+    cleanup();
+    seedStore({ engineStatus: makeEngine("error", { text: "OCR 初始化失败" }) });
+    render(<HudOverlayPage />);
+    expect(screen.getByText("OCR 初始化失败")).toBeTruthy();
+    cleanup();
+    seedStore({ engineStatus: makeEngine("paused", { quota_reached: true, text: "已达设定 3 局上限" }) });
+    render(<HudOverlayPage />);
+    expect(screen.getByText("已达设定 3 局上限")).toBeTruthy();
+  });
+  it("连胜为 0 时隐藏，负连败格式化为“N连败”", () => {
+    seedStore({ matchState: makeMatch({ streak: 0 }) });
+    render(<HudOverlayPage />);
+    expect(screen.queryByText(/0连/)).toBeNull();
+    cleanup();
+    seedStore({ matchState: makeMatch({ streak: -3 }) });
+    render(<HudOverlayPage />);
+    expect(screen.getByText("3连败")).toBeTruthy();
+  });
   it("商店高亮按契约渲染 high/medium 英雄名，不渲染档位名", () => {
     seedStore({
       matchState: makeMatch({ shop_highlights: { 流萤: "high", 阮梅: "medium", 卡芙卡: "low", 银狼: "" } }),
@@ -54,6 +88,7 @@ describe("HudOverlayPage：渲染场景", () => {
     render(<HudOverlayPage />);
     const panel = screen.getByTestId("hud-agent-feed");
     expect(panel).toBeTruthy(); expect(screen.getByText("Agent 接管中")).toBeTruthy(); expect(screen.queryByText("[演练]")).toBeNull();
+    expect(screen.getByText("F9 显隐 · Agent 接管中")).toBeTruthy();
     expect(screen.getByText("🎯 下一步计划")).toBeTruthy(); expect(screen.getByText("优先补二星输出，锁定 4 费核心")).toBeTruthy();
     expect(screen.getByText("💭 思考")).toBeTruthy(); expect(screen.getByText("敌方二星前排偏多，先保血量再存利息")).toBeTruthy();
     expect(screen.getByText("💬 输出 / 动作流")).toBeTruthy();
@@ -78,16 +113,19 @@ describe("HudOverlayPage：渲染场景", () => {
     expect(screen.queryByText("Agent 接管中")).toBeNull(); expect(screen.queryByTestId("hud-agent-feed")).toBeNull();
     expect(screen.getByText("自动运行中")).toBeTruthy();
   });
-  it("指标回退：内置引擎待机（全 0）时改用 agentFeed.hud，缺失字段回落 matchState", () => {
+  it("指标回退：内置引擎待机（全 0）时改用 agentFeed.hud，缺失字段回落 matchState 且隔离陈旧派生字段", () => {
     seedStore({
-      matchState: makeMatch({ stage: "", gold: 0, hp: 0, board_count: 0, board_cap: 0, interest: 0, bench_count: 0 }),
+      matchState: makeMatch({ stage: "", round: 9, gold: 0, hp: 0, board_count: 0, board_cap: 0, interest: 5, streak: 3, bench_count: 4 }),
       agentFeed: makeFeed(), engineStatus: makeEngine("idle"),
     });
     render(<HudOverlayPage />);
     expect(screen.getByText("3-2")).toBeTruthy(); expect(screen.getByText("37")).toBeTruthy();
     expect(screen.getByText("68")).toBeTruthy(); expect(screen.getByText("5/6")).toBeTruthy();
     expect(screen.queryByText("0/0")).toBeNull();
-    expect(screen.queryByText(/备战 0\//)).toBeNull();
+    expect(screen.queryByText("R9")).toBeNull();
+    expect(screen.queryByText("+5")).toBeNull();
+    expect(screen.queryByText("3连")).toBeNull();
+    expect(screen.queryByText(/备战 4\//)).toBeNull();
     cleanup();
     seedStore({ matchState: makeMatch({ gold: 21, hp: 77, board_count: 3, board_cap: 5 }), agentFeed: makeFeed({ hud: { stage: "3-2" } }), engineStatus: makeEngine("idle") });
     render(<HudOverlayPage />);
@@ -95,12 +133,14 @@ describe("HudOverlayPage：渲染场景", () => {
   });
 });
 describe("纯函数单测（边界）", () => {
-  it("resolveHudMetrics：非接管用内置数据，hud 为 null 安全回落，全字段时 fromAgentFeed 为 true", () => {
+  it("resolveHudMetrics：非接管用内置数据，hud 为 null 安全回落，人口与上限成对回退", () => {
     const plain = resolveHudMetrics(makeMatch({ gold: 5, hp: 10, board_count: 1, board_cap: 3, stage: "1-1" }), makeFeed(), false);
     expect(plain).toMatchObject({ gold: 5, hp: 10, popCurrent: 1, popCap: 3, stage: "1-1", fromAgentFeed: false });
     const nullHud = resolveHudMetrics(makeMatch({ gold: 5, hp: 10, board_count: 1, board_cap: 3 }), makeFeed({ hud: { gold: null, hp: null, current_pop: null, max_pop: null, stage: "  " } }), true);
     expect(nullHud).toMatchObject({ gold: 5, hp: 10, popCurrent: 1, popCap: 3, stage: "2-3" });
     expect(nullHud.fromAgentFeed).toBe(false);
+    const partialPop = resolveHudMetrics(makeMatch({ board_count: 2, board_cap: 4 }), makeFeed({ hud: { current_pop: 7, max_pop: null } }), true);
+    expect(partialPop).toMatchObject({ popCurrent: 2, popCap: 4, fromAgentFeed: false });
     expect(resolveHudMetrics(makeMatch(), makeFeed(), true)).toMatchObject({ gold: 37, hp: 68, popCurrent: 5, popCap: 6, stage: "3-2", fromAgentFeed: true });
   });
   it("isAgentControlling 只在引擎 idle、takeover=true 且有内容时为真", () => {
