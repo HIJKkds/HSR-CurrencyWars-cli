@@ -62,16 +62,21 @@ pub fn generate_session_token() -> String {
     for b in bytes { out.push_str(&format!("{b:02x}")); }
     out
 }
-/// 读取统一后端状态文件（logs/cw_api_server.json）或环境变量中的会话令牌
-pub fn read_unified_api_token() -> Option<String> {
-    if let Ok(tok) = std::env::var("CW_API_TOKEN") {
-        let t = tok.trim();
-        if !t.is_empty() { return Some(t.to_string()); }
+/// 读取统一后端会话令牌（与 Python daemon.py / Node index.js 对齐：优先按端口匹配 logs/cw_api_server.json，再回退 CW_API_TOKEN）
+pub fn read_unified_api_token_for_port(port: u16) -> Option<String> {
+    if let Some(root) = resolve_working_root() {
+        if let Ok(content) = fs::read_to_string(root.join("logs").join("cw_api_server.json")) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                let port_matches = val.get("port").and_then(|v| v.as_u64()).map(|p| p == u64::from(port)).unwrap_or(false);
+                if port_matches {
+                    if let Some(tok) = val.get("token").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+                        return Some(tok.to_string());
+                    }
+                }
+            }
+        }
     }
-    let root = resolve_working_root()?;
-    let content = fs::read_to_string(root.join("logs").join("cw_api_server.json")).ok()?;
-    let val: serde_json::Value = serde_json::from_str(&content).ok()?;
-    val.get("token").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+    std::env::var("CW_API_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
 }
 struct SupervisorInner {
     port: u16, child: Mutex<Option<Child>>, shutting_down: AtomicBool,
@@ -196,7 +201,7 @@ fn bootstrap_sequence(inner: Arc<SupervisorInner>) {
             wait_until_down(inner.port, Duration::from_millis(1800));
         }
         if is_api_healthy(inner.port) {
-            if let Some(existing_tok) = read_unified_api_token() { inner.set_api_token(existing_tok); }
+            if let Some(existing_tok) = read_unified_api_token_for_port(inner.port) { inner.set_api_token(existing_tok); }
             inner.emit(BackendStatePayload::ready()); spawn_watchdog(inner); return;
         }
     }
@@ -262,7 +267,7 @@ pub fn post_local_api(port: u16, path: &str) { let _ = raw_http_request(port, "P
 pub fn post_local_api_with_token(port: u16, path: &str, token: Option<&str>) { let _ = raw_http_request_with_token(port, "POST", path, None, 400, token); }
 /// 原生 TcpStream 直接请求 127.0.0.1 后端（自动附带会话令牌，绕过系统代理、CORS 与 WebView2 PNA）
 pub fn raw_http_request(port: u16, method: &str, path: &str, body: Option<&str>, timeout_ms: u64) -> Result<RawHttpResponse, String> {
-    let tok = read_unified_api_token();
+    let tok = read_unified_api_token_for_port(port);
     raw_http_request_with_token(port, method, path, body, timeout_ms, tok.as_deref())
 }
 pub fn raw_http_request_with_token(port: u16, method: &str, path: &str, body: Option<&str>, timeout_ms: u64, token: Option<&str>) -> Result<RawHttpResponse, String> {

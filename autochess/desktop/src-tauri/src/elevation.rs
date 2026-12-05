@@ -1,4 +1,4 @@
-//! elevation.rs - Windows 提权边界：支持系统安装目录与受指纹校验的便携目录免 UAC 计划任务
+//! elevation.rs - Windows 提权边界：仅受保护系统安装目录允许免 UAC 计划任务，便携目录统一走标准 UAC
 use serde::Serialize;
 use std::ffi::c_void;
 use std::fs;
@@ -62,20 +62,21 @@ pub fn classify_exe_location_with(exe: &Path, roots: &[PathBuf]) -> (ElevationLo
         return (ElevationLocation::Unknown, "无法读取系统受保护安装目录环境变量（ProgramFiles / SystemRoot），已保守拒绝注册免 UAC 计划任务".to_string());
     }
     let dir = exe.parent().map(|p| p.display().to_string()).unwrap_or_else(|| exe.display().to_string());
-    (ElevationLocation::UserWritable, format!("可执行文件位于用户可写目录 {dir}（绿色/便携发行），启用 exe 路径+指纹校验与当前用户 SID 绑定"))
+    (ElevationLocation::UserWritable, format!("可执行文件位于用户可写目录 {dir}（绿色/便携发行），禁止注册免 UAC 常驻提权任务（统一走标准 UAC）"))
 }
 pub fn classify_exe_location(exe: &Path) -> (ElevationLocation, String) { classify_exe_location_with(exe, &protected_install_roots()) }
 /// 提权模式决策（纯函数）：返回 (elevation_mode, reason)
 pub fn elevation_mode_for(is_admin: bool, location: ElevationLocation) -> (&'static str, String) {
     let (mode, reason) = match (is_admin, location) {
-        (true, _) => ("already_elevated", "当前进程已拥有管理员权限；支持通过计划任务实现后续启动免 UAC 自动提权"),
-        (false, ElevationLocation::Unknown) => ("explicit_uac", "当前为普通权限；点击提权将通过 Windows UAC 获取管理员权限"),
-        (false, _) => ("scheduled_task", "首次 UAC 授权后将绑定当前 exe 路径注册高权限计划任务，后续启动自动免弹窗提权"),
+        (true, ElevationLocation::ProtectedInstall) => ("already_elevated", "当前进程已拥有管理员权限；位于受保护系统目录，支持通过计划任务实现后续启动免 UAC 自动提权"),
+        (true, _) => ("already_elevated", "当前进程已拥有管理员权限；位于用户可写目录，不注册免 UAC 计划任务，后续启动将走标准 UAC"),
+        (false, ElevationLocation::ProtectedInstall) => ("scheduled_task", "首次 UAC 授权后将绑定受保护安装目录注册高权限计划任务，后续启动自动免弹窗提权"),
+        (false, _) => ("explicit_uac", "当前为普通权限（用户可写/未知目录）；点击提权将通过标准 Windows UAC 获取管理员权限，不注册免 UAC 计划任务"),
     };
     (mode, reason.to_string())
 }
-/// 只要能解析当前 exe 规范路径即允许绑定当前路径注册免 UAC 计划任务（支持绿色/便携目录与系统安装目录）
-pub fn can_register_scheduled_task(location: ElevationLocation) -> bool { !matches!(location, ElevationLocation::Unknown) }
+/// 仅受保护系统安装目录允许注册免 UAC 计划任务；用户可写便携目录统一走显式 UAC 以杜绝本地提权链
+pub fn can_register_scheduled_task(location: ElevationLocation) -> bool { matches!(location, ElevationLocation::ProtectedInstall) }
 pub const TASK_NAME: &str = "CurrencyWarDesktop_AutoElevate";
 pub const TASK_FULL_NAME: &str = r"\CurrencyWarDesktop_AutoElevate";
 pub const ARG_FROM_TASK: &str = "--from-task";
@@ -432,9 +433,11 @@ mod tests {
         let roots = vec![PathBuf::from(r"C:\Program Files"), PathBuf::from(r"C:\Windows")];
         assert_eq!(classify_exe_location_with(Path::new(r"C:\Program Files\a.exe"), &roots).0, ElevationLocation::ProtectedInstall);
         assert_eq!(classify_exe_location_with(Path::new(r"C:\Program FilesEvil\a.exe"), &roots).0, ElevationLocation::UserWritable);
-        assert!(can_register_scheduled_task(ElevationLocation::UserWritable));
+        assert!(can_register_scheduled_task(ElevationLocation::ProtectedInstall));
+        assert!(!can_register_scheduled_task(ElevationLocation::UserWritable));
         assert!(!can_register_scheduled_task(ElevationLocation::Unknown));
-        assert_eq!(elevation_mode_for(false, ElevationLocation::UserWritable).0, "scheduled_task");
+        assert_eq!(elevation_mode_for(false, ElevationLocation::ProtectedInstall).0, "scheduled_task");
+        assert_eq!(elevation_mode_for(false, ElevationLocation::UserWritable).0, "explicit_uac");
     }
     #[test]
     fn task_xml_and_registration_script_are_strict() {

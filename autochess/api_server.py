@@ -35,8 +35,35 @@ def _is_healthy_instance_running(host: str, port: int) -> bool:
     except Exception: return False
 
 
+def _harden_state_file_acl(path: Path) -> None:
+    """收紧 cw_api_server.json 权限为仅 SYSTEM / Administrators / 当前所有者可读写。
+    安全边界说明：该令牌用于防御跨源网页、局域网/代理劫持与其他 Windows 账户访问；
+    同一 Windows 用户的 CLI / DSH 插件按设计可读取此文件完成本地发现。"""
+    if sys.platform != "win32":
+        os.chmod(path, 0o600)
+        return
+    from ctypes import wintypes
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.LPVOID), ctypes.POINTER(wintypes.ULONG),
+    ]
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+    advapi32.SetFileSecurityW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.LPVOID]
+    advapi32.SetFileSecurityW.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+    kernel32.LocalFree.restype = wintypes.HLOCAL
+    sd = wintypes.LPVOID()
+    # D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;OW) — 阻断继承，仅允许 SYSTEM / Builtin Admin / Owner
+    if advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;OW)", 1, ctypes.byref(sd), None):
+        try:
+            advapi32.SetFileSecurityW(str(path), 0x00000004, sd)  # DACL_SECURITY_INFORMATION
+        finally:
+            kernel32.LocalFree(sd)
+
+
 def _write_unified_state_file(host: str, port: int, token: str) -> None:
-    """原子写入统一后端状态发现文件（logs/cw_api_server.json）。"""
+    """原子写入统一后端状态发现文件（logs/cw_api_server.json）并收紧文件 ACL。"""
     from core.agent_bridge.protocol import get_unified_api_state_path
     from core.infra.atomic_io import atomic_write_json
     payload = {"host": str(host), "port": int(port), "pid": int(os.getpid()),
@@ -45,8 +72,7 @@ def _write_unified_state_file(host: str, port: int, token: str) -> None:
     state_path = get_unified_api_state_path()
     try:
         atomic_write_json(state_path, payload)
-        if sys.platform != "win32":
-            os.chmod(state_path, 0o600)
+        _harden_state_file_acl(state_path)
     except Exception: pass
 
 

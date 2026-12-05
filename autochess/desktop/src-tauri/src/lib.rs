@@ -214,10 +214,11 @@ fn toggle_hud_window(app: AppHandle) -> Result<bool, String> {
 fn check_backend_health(app: AppHandle) -> bool { backend::is_api_healthy(app.try_state::<BackendSupervisor>().map(|s| s.port()).unwrap_or(18765)) }
 #[tauri::command]
 fn get_api_token(app: AppHandle) -> Option<String> {
+    let port = app.try_state::<BackendSupervisor>().map(|s| s.port()).unwrap_or(18765);
     app.try_state::<BackendSupervisor>()
         .map(|s| s.api_token())
         .filter(|t| !t.is_empty())
-        .or_else(backend::read_unified_api_token)
+        .or_else(|| backend::read_unified_api_token_for_port(port))
 }
 #[tauri::command]
 async fn proxy_api_request(app: AppHandle, method: String, path: String, body: Option<String>, timeout_ms: Option<u64>) -> Result<backend::RawHttpResponse, String> {

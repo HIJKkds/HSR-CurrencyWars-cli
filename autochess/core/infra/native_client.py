@@ -307,7 +307,7 @@ _K32_PROTOTYPES = (
     ("CreateFileW", "HANDLE", ["LPCWSTR", "DWORD", "DWORD", "LPVOID", "DWORD", "DWORD", "HANDLE"]),
     ("WaitNamedPipeW", "BOOL", ["LPCWSTR", "DWORD"]),
     ("SetNamedPipeHandleState", "BOOL", ["HANDLE", "PDWORD", "PDWORD", "PDWORD"]),
-    ("WriteFile", "BOOL", ["HANDLE", "PCCHAR", "DWORD", "PDWORD", "LPVOID"]),
+    ("WriteFile", "BOOL", ["HANDLE", "LPVOID", "DWORD", "PDWORD", "LPVOID"]),
     ("ReadFile", "BOOL", ["HANDLE", "PCCHAR", "DWORD", "PDWORD", "LPVOID"]),
     ("PeekNamedPipe", "BOOL", ["HANDLE", "PCCHAR", "DWORD", "PDWORD", "PDWORD", "PDWORD"]),
     ("CloseHandle", "BOOL", ["HANDLE"]),
