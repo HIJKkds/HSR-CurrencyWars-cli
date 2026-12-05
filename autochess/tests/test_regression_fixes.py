@@ -681,9 +681,7 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
         bundle = load_sim_data()
         env = SimEnvironment(bundle, SimConfig(difficulty="standard", seed=123))
         agent = HeuristicSelfPlayAgent()
-        while not env.done:
-            env.step_round(agent)
-        summary = env.build_summary()
+        summary = env.run_episode(agent)
 
         prev = {
             "role_bias": {"白厄": 5.0},
