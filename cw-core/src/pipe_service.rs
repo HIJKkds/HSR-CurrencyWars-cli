@@ -200,7 +200,13 @@ pub fn dispatch(request: &NativeRequest, state: &DataPlaneState, ops: &dyn DataP
                 NativeOp::MouseDrag => ops.mouse_drag(&request.params, state.dry_run()),
                 _ => ops.vision_infer(&request.params),
             };
-            let mut value = match outcome { Ok(v) => v, Err(m) => return NativeResponse::failure(request, state, "op_failed", m) };
+            let mut value = match outcome {
+                Ok(v) => v,
+                Err(m) => {
+                    let reason = if state.is_fused() { "fused" } else { "op_failed" };
+                    return NativeResponse::failure(request, state, reason, m);
+                }
+            };
             if state.dry_run() { if let Some(map) = value.as_object_mut() { map.insert("dry_run".into(), Value::Bool(true)); } }
             value
         }
@@ -316,6 +322,8 @@ pub fn serve(config: PipeServiceConfig, state: Arc<DataPlaneState>, ops: Arc<dyn
     { let _ = (config, state, ops); Err(PipeError::Unsupported("named_pipe")) }
 }
 #[cfg(windows)]
+pub use winp::PipeSecurity as UserScopedSecurity;
+#[cfg(windows)]
 mod winp {
     use super::*;
     use std::ffi::c_void;
@@ -328,13 +336,22 @@ mod winp {
     use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     fn to_wide(value: &str) -> Vec<u16> { value.encode_utf16().chain(std::iter::once(0)).collect() }
     fn last_error_code() -> i32 { unsafe { windows::Win32::Foundation::GetLastError().0 as i32 } }
-    /// Owns the SD memory handed to CreateNamedPipeW.
-    struct PipeSecurity { descriptor: PSECURITY_DESCRIPTOR, attributes: SECURITY_ATTRIBUTES }
+    /// Owns the SD memory handed to Win32 kernel objects (named pipe / SHM file mapping).
+    pub struct PipeSecurity { descriptor: PSECURITY_DESCRIPTOR, pub(crate) attributes: SECURITY_ATTRIBUTES }
     impl Drop for PipeSecurity {
         fn drop(&mut self) { if !self.descriptor.0.is_null() { unsafe { let _ = LocalFree(Some(HLOCAL(self.descriptor.0 as *mut c_void))); } } }
     }
     impl PipeSecurity {
-        fn from_sddl(sddl: &str) -> Result<Self, PipeError> {
+        pub fn current_user() -> Result<Self, PipeError> {
+            let sid = match current_user_sid() {
+                Some(sid) if is_valid_sid(&sid) => sid,
+                Some(sid) => return Err(PipeError::Security(format!("非法用户 SID: {sid}"))),
+                None => return Err(PipeError::Security("无法解析当前用户 SID".to_string())),
+            };
+            Self::from_sddl(&user_scoped_sddl(&sid))
+        }
+        pub fn attributes(&self) -> &SECURITY_ATTRIBUTES { &self.attributes }
+        pub(crate) fn from_sddl(sddl: &str) -> Result<Self, PipeError> {
             let wide = to_wide(sddl);
             let mut descriptor = PSECURITY_DESCRIPTOR::default();
             unsafe { ConvertStringSecurityDescriptorToSecurityDescriptorW(PCWSTR(wide.as_ptr()), 1, &mut descriptor, None) }

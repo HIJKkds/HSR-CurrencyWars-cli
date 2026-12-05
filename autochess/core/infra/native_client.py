@@ -352,9 +352,16 @@ class _Win32PipeTransport:
         try:
             mode = _wt.DWORD(_PIPE_READMODE_BYTE | _PIPE_WAIT)
             kernel32.SetNamedPipeHandleState(handle, ctypes.byref(mode), None, None)
-            written, buffer = _wt.DWORD(0), ctypes.create_string_buffer(payload, len(payload))
-            if not kernel32.WriteFile(handle, buffer, len(payload), ctypes.byref(written), None):
-                raise _win32_failure("WriteFile", ctypes.get_last_error())
+            total, offset = len(payload), 0
+            buffer = ctypes.create_string_buffer(payload, total)
+            base_addr = ctypes.addressof(buffer)
+            while offset < total:
+                written = _wt.DWORD(0)
+                if not kernel32.WriteFile(handle, ctypes.c_void_p(base_addr + offset), total - offset, ctypes.byref(written), None):
+                    raise _win32_failure("WriteFile", ctypes.get_last_error())
+                if written.value == 0:
+                    raise NativeDataPlaneError("Win32 WriteFile 写入 0 字节，管道已断开", reason=REASON_IO_ERROR)
+                offset += int(written.value)
             return self._read_line(kernel32, handle)
         finally:
             kernel32.CloseHandle(handle)

@@ -430,10 +430,16 @@ impl Win32InputDriver {
             }
         }
         if !self.cfg.kill_switch || self.cfg.dry_run { return Ok(()); }
-        if win_input::key_down(VK_PAUSE) { return Err(ActionError::Aborted("检测到 Pause/Break 应急键")); }
-        if win_input::key_down(VK_SHIFT) && win_input::key_down(VK_ESCAPE) { return Err(ActionError::Aborted("检测到 Shift+ESC 应急键")); }
+        let latch = |reason: &'static str| -> Result<(), ActionError> {
+            if let Some(flag) = &self.abort_flag {
+                flag.store(true, std::sync::atomic::Ordering::Release);
+            }
+            Err(ActionError::Aborted(reason))
+        };
+        if win_input::key_down(VK_PAUSE) { return latch("检测到 Pause/Break 应急键"); }
+        if win_input::key_down(VK_SHIFT) && win_input::key_down(VK_ESCAPE) { return latch("检测到 Shift+ESC 应急键"); }
         let (vx, vy, _vw, _vh) = win_input::screen_metrics(); let cursor = win_input::cursor_pos();
-        if cursor.x <= vx + 2 && cursor.y <= vy + 2 { return Err(ActionError::Aborted("光标处于屏幕极左上角（Fail-Safe）")); }
+        if cursor.x <= vx + 2 && cursor.y <= vy + 2 { return latch("光标处于屏幕极左上角（Fail-Safe）"); }
         Ok(())
     }
     fn send_checked(&mut self, inputs: &[windows::Win32::UI::Input::KeyboardAndMouse::INPUT]) -> Result<(), ActionError> {
@@ -565,7 +571,24 @@ impl InputDriver for Win32InputDriver {
         self.check_kill_switch()?; ensure_foreground(&self.cfg, "key")?; let (down, up) = win_input::key_events(vk);
         let record = ActionRecord::Key { vk, scan: win_input::scan_code(vk), hold_ms: self.cfg.key_hold_s * 1000.0 };
         if !self.cfg.dry_run {
-            let down_result = self.send_checked(&[down]); precise_sleep_secs(self.cfg.key_hold_s); let up_result = self.send_checked(&[up]); down_result?; up_result?;
+            let down_result = self.send_checked(&[down]);
+            precise_sleep_secs(self.cfg.key_hold_s);
+            let mut up_result = self.send_checked(&[up]);
+            if up_result.is_err() {
+                for attempt in 1..3 {
+                    precise_sleep(Duration::from_millis(10));
+                    up_result = self.send_checked(&[up]);
+                    if up_result.is_ok() {
+                        tracing::warn!(target: "cw_core::action", vk, attempt, "键盘抬起重试成功");
+                        break;
+                    }
+                }
+                if let Err(ref error) = up_result {
+                    tracing::error!(target: "cw_core::action", vk, %error, "键盘抬起多次重试均失败，按键可能卡死");
+                }
+            }
+            down_result?;
+            up_result?;
         }
         self.recorder.push(record); self.check_kill_switch()?;
         Ok(())

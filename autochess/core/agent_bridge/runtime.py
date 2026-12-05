@@ -243,21 +243,33 @@ def cleanup_cli_temp_captures() -> None:
         shutil.rmtree(d, ignore_errors=True)
 
 
+_ALLOWED_ANNOTATED_EXTS = frozenset({".jpg", ".jpeg", ".png"})
+
+
 def resolve_cli_annotated_output_path(save_annotated: Any) -> Optional[Path]:
-    """把 save_annotated 参数解析为安全的临时落盘路径（仓库内路径强制改写到 TEMP，零堆积）。"""
+    """把 save_annotated 参数严格限制在临时标注目录内，防止任意路径文件覆写。"""
     if not save_annotated:
         return None
-    temp_dir = get_cli_temp_captures_dir()
-    if save_annotated is True or str(save_annotated).strip().lower() in ("true", "1", "temp", "auto"):
+    temp_dir = get_cli_temp_captures_dir().resolve()
+    raw_text = str(save_annotated).strip()
+    if save_annotated is True or raw_text.lower() in ("true", "1", "temp", "auto"):
         return temp_dir / "live_annotated.jpg"
-    raw_p = Path(str(save_annotated)).expanduser().resolve()
+    # 仅保留安全文件名，丢弃任何目录组件与路径穿越片段
+    normalized = raw_text.replace("\\", "/")
+    base_name = Path(normalized).name
+    if not base_name or base_name in (".", "..") or ".." in base_name:
+        base_name = "live_annotated.jpg"
+    stem = "".join(ch if (ch.isalnum() or ch in ("-", "_", ".")) else "_" for ch in Path(base_name).stem).strip("._")
+    ext = Path(base_name).suffix.lower()
+    if ext not in _ALLOWED_ANNOTATED_EXTS:
+        ext = ".jpg"
+    safe_name = f"{stem or 'live_annotated'}{ext}"
+    candidate = (temp_dir / safe_name).resolve()
     try:
-        from core.infra.config import get_project_root
-
-        raw_p.relative_to(Path(get_project_root()).resolve())
-        return temp_dir / (raw_p.name or "live_annotated.jpg")
-    except Exception:
-        return raw_p
+        candidate.relative_to(temp_dir)
+    except ValueError:
+        return temp_dir / "live_annotated.jpg"
+    return candidate
 
 
 def _imwrite_unicode(path: Path, frame: np.ndarray) -> bool:
@@ -410,7 +422,13 @@ class CurrencyWarsBridge:
                 self._executor.dry_run = self.dry_run
                 self._publish_control_state(dry_run=self.dry_run)
             if require_foreground is not None:
-                self.require_foreground = bool(require_foreground)
+                want_fg = bool(require_foreground)
+                if (not want_fg) and bool(self.require_foreground) and (not bool(self.dry_run)):
+                    logger.warning("拒绝非 dry_run 模式下放宽 require_foreground：禁止 True -> False")
+                    return {"ok": False, "reason": "monotonic_foreground_violation", "require_foreground": True,
+                            "error": ("实机操控模式下禁止通过 configure 关闭前台窗口守护（require_foreground=True -> False）；"
+                                      "请先切换为 dry_run=True 或保持前台安全闭环")}
+                self.require_foreground = want_fg
                 self._executor.require_foreground = self.require_foreground
             if click_mode is not None:
                 mode_norm = str(click_mode).strip().lower()

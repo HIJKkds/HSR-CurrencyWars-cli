@@ -65,6 +65,13 @@ export async function setHudVisible(visible: boolean): Promise<HudVisibilityResu
   return result;
 }
 export async function toggleHudWindow(): Promise<boolean> { if (!isTauriEnv()) return false; return inv<boolean>("toggle_hud_window"); }
+export async function getApiToken(): Promise<string | null> {
+  if (!isTauriEnv()) return null;
+  try {
+    const tok = await inv<string | null>("get_api_token");
+    return typeof tok === "string" && tok.trim() ? tok.trim() : null;
+  } catch { return null; }
+}
 export const proxyApiRequest = (method: string, path: string, body?: string, timeoutMs = 8000): Promise<NativeHttpResponse> =>
   inv<NativeHttpResponse>("proxy_api_request", { method, path, body: body ?? null, timeoutMs });
 export async function listenHudVisibility(onChange: (visible: boolean) => void): Promise<() => void> {

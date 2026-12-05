@@ -67,7 +67,7 @@ mod shm_win32 {
     use super::{encode_shm_header, shm_slot_name, SHM_HEADER_BYTES};
     use std::sync::atomic::{fence, Ordering};
     use windows::core::PCWSTR;
-    use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, INVALID_HANDLE_VALUE};
     use windows::Win32::System::Memory::{
         CreateFileMappingW, MapViewOfFile, UnmapViewOfFile, FILE_MAP_WRITE, MEMORY_MAPPED_VIEW_ADDRESS,
         PAGE_READWRITE,
@@ -135,34 +135,44 @@ mod shm_win32 {
                 return Ok(());
             }
             let capacity = needed.max(MIN_SHM_BYTES);
+            let security = cw_core::pipe_service::UserScopedSecurity::current_user()
+                .map_err(|e| format!("构造 SHM 安全描述符失败: {e}"))?;
             let target = &mut self.slots[slot];
             target.release();
-            target.generation = target.generation.wrapping_add(1);
-            let name = shm_slot_name(std::process::id(), slot, target.generation);
-            target.name = name.clone();
-            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
             let hi = ((capacity as u64) >> 32) as u32;
             let lo = (capacity as u64 & 0xFFFF_FFFF) as u32;
-            unsafe {
-                let handle = CreateFileMappingW(
-                    INVALID_HANDLE_VALUE,
-                    None,
-                    PAGE_READWRITE,
-                    hi,
-                    lo,
-                    PCWSTR(wide.as_ptr()),
-                )
-                .map_err(|e| format!("CreateFileMappingW 失败: {e}"))?;
-                let view = MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, capacity);
-                if view.Value.is_null() {
-                    let _ = CloseHandle(handle);
-                    return Err("MapViewOfFile 返回空指针".to_string());
+            for _attempt in 0..8 {
+                target.generation = target.generation.wrapping_add(1);
+                let name = shm_slot_name(std::process::id(), slot, target.generation);
+                let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+                unsafe {
+                    let handle = CreateFileMappingW(
+                        INVALID_HANDLE_VALUE,
+                        Some(security.attributes()),
+                        PAGE_READWRITE,
+                        hi,
+                        lo,
+                        PCWSTR(wide.as_ptr()),
+                    )
+                    .map_err(|e| format!("CreateFileMappingW 失败: {e}"))?;
+                    // Reject pre-existing mappings to prevent object squatting across processes.
+                    if GetLastError() == ERROR_ALREADY_EXISTS {
+                        let _ = CloseHandle(handle);
+                        continue;
+                    }
+                    let view = MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, capacity);
+                    if view.Value.is_null() {
+                        let _ = CloseHandle(handle);
+                        return Err("MapViewOfFile 返回空指针".to_string());
+                    }
+                    target.name = name;
+                    target.handle = handle;
+                    target.view = view;
+                    target.capacity = capacity;
                 }
-                target.handle = handle;
-                target.view = view;
-                target.capacity = capacity;
+                return Ok(());
             }
-            Ok(())
+            Err("CreateFileMappingW 连续检测到同名对象预占，已拒绝复用".to_string())
         }
 
         pub fn write_frame(&mut self, frame: &cw_core::capture::FrameBuffer) -> Result<(String, u64, usize, usize), String> {
@@ -273,8 +283,8 @@ fn parse_drag_points(params: &Value) -> Result<(cw_core::geometry::Point, cw_cor
         return Err("mouse_drag 缺少合法的起点/终点坐标（支持 x1_x/x1_y/x2_x/x2_y 或 x1/y1/x2/y2）".to_string());
     }
     Ok((
-        cw_core::geometry::Point::new(cw_core::geometry::round_even(x1), cw_core::geometry::round_even(y1)),
-        cw_core::geometry::Point::new(cw_core::geometry::round_even(x2), cw_core::geometry::round_even(y2)),
+        cw_core::geometry::Point::new(clamp_abs_coord(x1), clamp_abs_coord(y1)),
+        cw_core::geometry::Point::new(clamp_abs_coord(x2), clamp_abs_coord(y2)),
     ))
 }
 impl DataPlaneOps for NativeOps {

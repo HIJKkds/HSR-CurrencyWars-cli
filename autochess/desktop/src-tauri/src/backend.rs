@@ -35,16 +35,56 @@ impl BackendStatePayload {
 }
 /// 状态回调：由 lib.rs 注入 Tauri emit
 pub type BackendStateSink = Arc<dyn Fn(BackendStatePayload) + Send + Sync>;
+#[cfg(windows)]
+#[link(name = "bcrypt")]
+extern "system" {
+    fn BCryptGenRandom(h_algorithm: *mut std::ffi::c_void, pb_buffer: *mut u8, cb_buffer: u32, dw_flags: u32) -> i32;
+}
+/// 生成 32 字节（256-bit）密码学随机会话令牌（64 位小写十六进制）
+pub fn generate_session_token() -> String {
+    let mut bytes = [0u8; 32];
+    #[cfg(windows)]
+    let ok = unsafe { BCryptGenRandom(std::ptr::null_mut(), bytes.as_mut_ptr(), bytes.len() as u32, 0x0000_0002) } == 0;
+    #[cfg(not(windows))]
+    let ok = false;
+    if !ok {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        for (i, chunk) in bytes.chunks_mut(8).enumerate() {
+            let mut h = DefaultHasher::new();
+            std::time::SystemTime::now().hash(&mut h);
+            std::process::id().hash(&mut h);
+            i.hash(&mut h);
+            chunk.copy_from_slice(&h.finish().to_le_bytes());
+        }
+    }
+    let mut out = String::with_capacity(64);
+    for b in bytes { out.push_str(&format!("{b:02x}")); }
+    out
+}
+/// 读取统一后端状态文件（logs/cw_api_server.json）或环境变量中的会话令牌
+pub fn read_unified_api_token() -> Option<String> {
+    if let Ok(tok) = std::env::var("CW_API_TOKEN") {
+        let t = tok.trim();
+        if !t.is_empty() { return Some(t.to_string()); }
+    }
+    let root = resolve_working_root()?;
+    let content = fs::read_to_string(root.join("logs").join("cw_api_server.json")).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&content).ok()?;
+    val.get("token").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+}
 struct SupervisorInner {
     port: u16, child: Mutex<Option<Child>>, shutting_down: AtomicBool,
     watchdog_generation: AtomicU64, healing_paused: AtomicBool,
-    log_path: Mutex<Option<String>>, sink: Option<BackendStateSink>,
+    log_path: Mutex<Option<String>>, api_token: Mutex<String>, sink: Option<BackendStateSink>,
 }
 impl SupervisorInner {
     fn emit(&self, payload: BackendStatePayload) { if let Some(sink) = &self.sink { (**sink)(payload); } }
     fn online(&self) -> bool { !self.shutting_down.load(Ordering::SeqCst) }
     fn set_log_path(&self, path: Option<String>) { if let Ok(mut guard) = self.log_path.lock() { *guard = path; } }
     fn log_path(&self) -> Option<String> { self.log_path.lock().ok().and_then(|g| g.clone()) }
+    fn api_token(&self) -> String { self.api_token.lock().ok().map(|g| g.clone()).unwrap_or_default() }
+    fn set_api_token(&self, tok: String) { if let Ok(mut guard) = self.api_token.lock() { *guard = tok; } }
 }
 /// 本地 Python 后端监督器；构造不阻塞，spawn_bootstrap 在后台线程拉起
 #[derive(Clone)]
@@ -53,10 +93,12 @@ impl BackendSupervisor {
     pub fn new(port: u16, sink: Option<BackendStateSink>) -> Self {
         Self { inner: Arc::new(SupervisorInner {
             port, child: Mutex::new(None), shutting_down: AtomicBool::new(false), watchdog_generation: AtomicU64::new(0),
-            healing_paused: AtomicBool::new(false), log_path: Mutex::new(None), sink,
+            healing_paused: AtomicBool::new(false), log_path: Mutex::new(None),
+            api_token: Mutex::new(generate_session_token()), sink,
         }) }
     }
     pub fn port(&self) -> u16 { self.inner.port }
+    pub fn api_token(&self) -> String { self.inner.api_token() }
     /// 立即返回，把拉起/健康等待丢到后台线程，绝不阻塞首帧
     pub fn spawn_bootstrap(&self) { let inner = self.inner.clone(); thread::spawn(move || bootstrap_sequence(inner)); }
     /// 通知后端停止并清理托管子进程树
@@ -64,8 +106,9 @@ impl BackendSupervisor {
         let inner = self.inner.as_ref();
         inner.shutting_down.store(true, Ordering::SeqCst);
         inner.watchdog_generation.fetch_add(1, Ordering::SeqCst);
-        post_local_api(inner.port, if abort_engine { "/api/v1/engine/abort" } else { "/api/v1/engine/stop" });
-        post_local_api(inner.port, "/api/v1/system/shutdown");
+        let tok = inner.api_token();
+        post_local_api_with_token(inner.port, if abort_engine { "/api/v1/engine/abort" } else { "/api/v1/engine/stop" }, Some(&tok));
+        post_local_api_with_token(inner.port, "/api/v1/system/shutdown", Some(&tok));
         let Some(mut child) = take_child(inner) else {
             wait_until_down(inner.port, Duration::from_millis(1200));
             return;
@@ -115,7 +158,8 @@ fn wait_until_ready(inner: &SupervisorInner, timeout: Duration) -> bool {
 enum LaunchOutcome { Ready, NotReady, Failed }
 /// 拉起后端并等待就绪；失败时已上报 failed
 fn launch_and_wait(inner: &SupervisorInner, timeout: Duration) -> LaunchOutcome {
-    match spawn_python_backend(inner.port) {
+    let token = inner.api_token();
+    match spawn_python_backend(inner.port, &token) {
         Ok(spawned) => {
             inner.set_log_path(Some(spawned.log_path.clone()));
             store_child(inner, spawned.child);
@@ -151,7 +195,10 @@ fn bootstrap_sequence(inner: Arc<SupervisorInner>) {
             post_local_api(inner.port, "/api/v1/system/shutdown");
             wait_until_down(inner.port, Duration::from_millis(1800));
         }
-        if is_api_healthy(inner.port) { inner.emit(BackendStatePayload::ready()); spawn_watchdog(inner); return; }
+        if is_api_healthy(inner.port) {
+            if let Some(existing_tok) = read_unified_api_token() { inner.set_api_token(existing_tok); }
+            inner.emit(BackendStatePayload::ready()); spawn_watchdog(inner); return;
+        }
     }
     match launch_and_wait(&inner, Duration::from_millis(INITIAL_READY_TIMEOUT_MS)) {
         LaunchOutcome::Ready => inner.emit(BackendStatePayload::ready()),
@@ -212,8 +259,13 @@ pub fn is_api_healthy(port: u16) -> bool {
     }
 }
 pub fn post_local_api(port: u16, path: &str) { let _ = raw_http_request(port, "POST", path, None, 400); }
-/// 原生 TcpStream 直接请求 127.0.0.1 后端（绕过系统代理、CORS 与 WebView2 PNA）
+pub fn post_local_api_with_token(port: u16, path: &str, token: Option<&str>) { let _ = raw_http_request_with_token(port, "POST", path, None, 400, token); }
+/// 原生 TcpStream 直接请求 127.0.0.1 后端（自动附带会话令牌，绕过系统代理、CORS 与 WebView2 PNA）
 pub fn raw_http_request(port: u16, method: &str, path: &str, body: Option<&str>, timeout_ms: u64) -> Result<RawHttpResponse, String> {
+    let tok = read_unified_api_token();
+    raw_http_request_with_token(port, method, path, body, timeout_ms, tok.as_deref())
+}
+pub fn raw_http_request_with_token(port: u16, method: &str, path: &str, body: Option<&str>, timeout_ms: u64, token: Option<&str>) -> Result<RawHttpResponse, String> {
     let addr: SocketAddr = format!("127.0.0.1:{port}").parse().map_err(|e: std::net::AddrParseError| e.to_string())?;
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms.min(1500))).map_err(|e| format!("连接本地后端失败: {e}"))?;
     let rw_timeout = Some(Duration::from_millis(timeout_ms.max(500)));
@@ -223,7 +275,9 @@ pub fn raw_http_request(port: u16, method: &str, path: &str, body: Option<&str>,
     let content_headers = if !bytes.is_empty() || matches!(method, "POST" | "PUT" | "PATCH") {
         format!("Content-Type: application/json\r\nContent-Length: {}\r\n", bytes.len())
     } else { String::new() };
-    let req_head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json\r\n{content_headers}Connection: close\r\n\r\n");
+    let auth_header = token.map(str::trim).filter(|t| !t.is_empty())
+        .map(|t| format!("X-CW-Token: {t}\r\n")).unwrap_or_default();
+    let req_head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAccept: application/json\r\n{auth_header}{content_headers}Connection: close\r\n\r\n");
     stream.write_all(req_head.as_bytes()).map_err(|e| e.to_string())?;
     if !bytes.is_empty() { stream.write_all(bytes).map_err(|e| e.to_string())?; }
     let _ = stream.flush();
@@ -341,7 +395,7 @@ fn env_explicit_python() -> Option<PathBuf> {
 struct SpawnedBackend { child: Child, log_path: String }
 struct BackendStartError { reason: String, log_path: Option<String> }
 fn append_stdio(path: &Path) -> Stdio { OpenOptions::new().create(true).append(true).open(path).map(Stdio::from).unwrap_or_else(|_| Stdio::null()) }
-fn spawn_python_backend(port: u16) -> Result<SpawnedBackend, BackendStartError> {
+fn spawn_python_backend(port: u16, api_token: &str) -> Result<SpawnedBackend, BackendStartError> {
     let root = resolve_working_root().ok_or_else(|| {
         let exe_desc = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "<unknown>".to_string());
         let cwd_desc = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_else(|_| "<unknown>".to_string());
@@ -361,6 +415,7 @@ fn spawn_python_backend(port: u16) -> Result<SpawnedBackend, BackendStartError> 
     cmd.current_dir(&root)
         .env("PYTHONIOENCODING", "utf-8").env("PYTHONUNBUFFERED", "1")
         .env("NO_PROXY", "127.0.0.1,localhost").env("no_proxy", "127.0.0.1,localhost")
+        .env("CW_API_TOKEN", api_token)
         .arg(root.join("api_server.py"))
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
         .stdout(append_stdio(&log_path)).stderr(append_stdio(&log_path));

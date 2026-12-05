@@ -213,10 +213,18 @@ fn toggle_hud_window(app: AppHandle) -> Result<bool, String> {
 #[tauri::command]
 fn check_backend_health(app: AppHandle) -> bool { backend::is_api_healthy(app.try_state::<BackendSupervisor>().map(|s| s.port()).unwrap_or(18765)) }
 #[tauri::command]
+fn get_api_token(app: AppHandle) -> Option<String> {
+    app.try_state::<BackendSupervisor>()
+        .map(|s| s.api_token())
+        .filter(|t| !t.is_empty())
+        .or_else(backend::read_unified_api_token)
+}
+#[tauri::command]
 async fn proxy_api_request(app: AppHandle, method: String, path: String, body: Option<String>, timeout_ms: Option<u64>) -> Result<backend::RawHttpResponse, String> {
     let port = app.try_state::<BackendSupervisor>().map(|s| s.port()).unwrap_or(18765);
+    let token = get_api_token(app);
     let timeout = timeout_ms.unwrap_or(8000);
-    tauri::async_runtime::spawn_blocking(move || backend::raw_http_request(port, &method, &path, body.as_deref(), timeout)).await.map_err(|e| format!("本地请求调度失败: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || backend::raw_http_request_with_token(port, &method, &path, body.as_deref(), timeout, token.as_deref())).await.map_err(|e| format!("本地请求调度失败: {e}"))?
 }
 /// 只允许 http(s) 链接，杜绝通过外部打开命令执行任意本地程序
 pub(crate) fn ensure_safe_external_url(url: &str) -> Result<String, String> {
@@ -271,7 +279,7 @@ pub fn run() {
         .manage(HotkeyRegistryState(Mutex::new(Vec::new())))
         .invoke_handler(tauri::generate_handler![
             exit_app, relaunch_as_admin, get_auto_elevate_status, set_auto_elevate_enabled, set_hud_visible,
-            toggle_hud_window, check_backend_health, proxy_api_request, get_hotkey_statuses, update_hotkeys, open_external_url
+            toggle_hud_window, check_backend_health, get_api_token, proxy_api_request, get_hotkey_statuses, update_hotkeys, open_external_url
         ])
         .on_window_event(|window, event| {
             // 关闭主窗口时连同隐藏悬浮窗与后端进程树一并彻底退出

@@ -1,4 +1,4 @@
-//! elevation.rs - Windows 提权边界：仅受保护安装目录允许免 UAC 计划任务
+//! elevation.rs - Windows 提权边界：支持系统安装目录与受指纹校验的便携目录免 UAC 计划任务
 use serde::Serialize;
 use std::ffi::c_void;
 use std::fs;
@@ -62,7 +62,7 @@ pub fn classify_exe_location_with(exe: &Path, roots: &[PathBuf]) -> (ElevationLo
         return (ElevationLocation::Unknown, "无法读取系统受保护安装目录环境变量（ProgramFiles / SystemRoot），已保守拒绝注册免 UAC 计划任务".to_string());
     }
     let dir = exe.parent().map(|p| p.display().to_string()).unwrap_or_else(|| exe.display().to_string());
-    (ElevationLocation::UserWritable, format!("可执行文件位于用户可写目录 {dir}（绿色/便携发行），禁止注册免 UAC 常驻提权任务"))
+    (ElevationLocation::UserWritable, format!("可执行文件位于用户可写目录 {dir}（绿色/便携发行），启用 exe 路径+指纹校验与当前用户 SID 绑定"))
 }
 pub fn classify_exe_location(exe: &Path) -> (ElevationLocation, String) { classify_exe_location_with(exe, &protected_install_roots()) }
 /// 提权模式决策（纯函数）：返回 (elevation_mode, reason)
@@ -87,7 +87,7 @@ const SEE_MASK_NOCLOSEPROCESS: u32 = 0x0000_0040;
 const SEE_MASK_FLAG_NO_UI: u32 = 0x0000_1000;
 const TOKEN_QUERY: u32 = 0x0008;
 const TOKEN_ELEVATION_CLASS: u32 = 20;
-const STAMP_VERSION: &str = "v1";
+const STAMP_VERSION: &str = "v2";
 type Handle = *mut c_void;
 type Dword = u32;
 #[link(name = "kernel32")]
@@ -161,7 +161,38 @@ pub fn set_auto_elevate_disabled(disabled: bool) -> Result<(), String> {
     }
     Ok(())
 }
-fn expected_stamp(exe: &Path) -> String { format!("{STAMP_VERSION}|{}", normalize_path_str(&exe.to_string_lossy())) }
+/// 拒绝 UNC 网络共享路径、系统临时目录及非 .exe 路径注册免 UAC 计划任务
+pub(crate) fn is_safe_task_exe_path(exe: &Path) -> bool {
+    let norm = normalize_for_compare(exe);
+    if norm.is_empty() || norm.starts_with(r"\\") || !norm.ends_with(".exe") {
+        return false;
+    }
+    for key in ["TEMP", "TMP"] {
+        if let Some(dir) = env_dir(key) {
+            let dir_norm = normalize_for_compare(&dir);
+            if !dir_norm.is_empty() && (norm == dir_norm || norm.starts_with(&format!("{dir_norm}\\"))) {
+                return false;
+            }
+        }
+    }
+    true
+}
+fn exe_fingerprint(exe: &Path) -> (u64, u64) {
+    match fs::metadata(exe) {
+        Ok(meta) => {
+            let len = meta.len();
+            let mtime = meta.modified().ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs()).unwrap_or(0);
+            (len, mtime)
+        }
+        Err(_) => (0, 0),
+    }
+}
+fn expected_stamp(exe: &Path) -> String {
+    let (len, mtime) = exe_fingerprint(exe);
+    format!("{STAMP_VERSION}|{}|{len}|{mtime}", normalize_path_str(&exe.to_string_lossy()))
+}
 fn has_matching_stamp(exe: &Path) -> bool {
     stamp_path().and_then(|p| fs::read_to_string(p).ok()).map(|content| content.trim() == expected_stamp(exe)).unwrap_or(false)
 }
@@ -251,6 +282,10 @@ if ($dacl -notlike "*$ace*" -and $dacl -notlike "*(A;;GRGX;;;$sid)*") { $registe
 pub fn register_auto_elevate_task_sync() -> Result<(), String> {
     if !is_process_elevated() { return Err("需要管理员权限才能注册自动授权计划任务".to_string()); }
     let exe = canonical_current_exe().ok_or_else(|| "无法获取当前可执行文件路径".to_string())?;
+    let (location, _) = classify_exe_location(&exe);
+    if !can_register_scheduled_task(location) || !is_safe_task_exe_path(&exe) {
+        return Err(format!("拒绝为不安全路径注册免 UAC 计划任务（禁止 UNC/临时目录/非 exe）: {}", exe.display()));
+    }
     let exe_str = exe.to_string_lossy().to_string();
     let work_dir = exe.parent().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
     let _ = set_auto_elevate_disabled(false);
@@ -370,8 +405,9 @@ pub fn handle_startup_elevation(api_port: u16) -> StartupElevationOutcome {
     {
         return StartupElevationOutcome::Continue;
     }
-    // 5. 免 UAC 快路径：已注册且指向当前 exe 时静默触发计划任务
-    if can_register_scheduled_task(location) && is_task_configured_for_current_exe() && run_registered_elevated_task() {
+    // 5. 免 UAC 快路径：仅在路径安全、任务指向当前 exe 且二进制指纹未变化时静默触发计划任务（若 exe 被替换则回落至显式 UAC）
+    let exe_verified = canonical_current_exe().map(|exe| is_safe_task_exe_path(&exe) && has_matching_stamp(&exe)).unwrap_or(false);
+    if can_register_scheduled_task(location) && exe_verified && is_task_configured_for_current_exe() && run_registered_elevated_task() {
         return StartupElevationOutcome::ExitParent;
     }
     // 6. 首次授权或任务失效：标准 UAC 授权并携带 --elevated-from-uac（管理员实例启动后自动注册计划任务）
@@ -408,5 +444,8 @@ mod tests {
         assert!(!task_xml_matches_exe(&xml.replace("<Enabled>true</Enabled>", "<Enabled>false</Enabled>"), Path::new(r"A:\StarRailAutoChess\app.exe")));
         assert!(REGISTER_TASK_PS.contains("SetSecurityDescriptor($dacl + $ace, 0)"));
         assert!(REGISTER_TASK_PS.contains("(A;;FRFX;;;$sid)"));
+        assert!(!is_safe_task_exe_path(Path::new(r"\\fileserver\share\app.exe")));
+        assert!(!is_safe_task_exe_path(Path::new(r"C:\Tools\app.bat")));
+        assert!(is_safe_task_exe_path(Path::new(r"D:\Games\CurrencyWar\currency-war-desktop.exe")));
     }
 }

@@ -174,8 +174,9 @@ def bg_perception_sync(stop_ev: threading.Event) -> None:
         with sync_lock:
             if not is_capture_active: break
         try:
+            recognized = list(perception_inst.recognize_shop() or [])[:5]
             with sync_lock:
-                for idx, name in enumerate(list(perception_inst.recognize_shop() or [])[:5]):
+                for idx, name in enumerate(recognized):
                     if name is not None: shop_characters[idx] = name
         except Exception as e: logger.exception("Perception sync error: %s", e)
         stop_ev.wait(1.0)  # 可被立即唤醒，替代 time.sleep(1.0)

@@ -46,7 +46,7 @@ _ALLOWED_ORIGIN_RE = re.compile(
 )
 
 #: 浏览器可在「无预检」情况下直接发出的简单 Content-Type（`no-cors` 表单攻击向量）。
-_SIMPLE_CONTENT_TYPES = frozenset({"", "text/plain"})
+_SIMPLE_CONTENT_TYPES = frozenset({"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data"})
 
 
 def generate_session_token() -> str:

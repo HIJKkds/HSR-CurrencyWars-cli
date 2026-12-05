@@ -158,7 +158,16 @@ export const useAppStore = create<AppState>((set, get) => {
     bootstrap: async () => {
       applyThemeAttr(get().preferences.theme);
       if (!hudListenerAttached) { hudListenerAttached = true; void listenHudVisibility((visible) => set({ hudVisible: visible })).catch(() => {}); }
-      if (!backendListenerAttached) { backendListenerAttached = true; void listenBackendState((next) => set({ backendState: next })).catch(() => {}); }
+      if (!backendListenerAttached) {
+        backendListenerAttached = true;
+        void listenBackendState((next) => {
+          set({ backendState: next });
+          if (next.state === "ready") {
+            void apiClient.syncAuthToken().then(() => { wsClient?.setUrl(apiClient.wsUrl()); }).catch(() => {});
+          }
+        }).catch(() => {});
+      }
+      await apiClient.syncAuthToken().catch(() => null);
       if (!wsClient) {
         wsClient = new EventStreamClient(apiClient.wsUrl());
         wsClient.onConnectionChange((connected) => {

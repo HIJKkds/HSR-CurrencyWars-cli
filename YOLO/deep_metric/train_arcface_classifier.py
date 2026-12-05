@@ -306,7 +306,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     cand_class_idx = out_dir / "class_index.json"; device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     if args.export_only:
-        ckpt_path = Path(args.export_only); ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False); ckpt_args = ckpt.get("args") or {}
+        ckpt_path = Path(args.export_only); ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=True); ckpt_args = ckpt.get("args") or {}
         if "sub_centers" in ckpt_args: args.sub_centers = int(ckpt_args["sub_centers"])
         else:  # 从权重形状自动推断 v1 / v2
             w_head = (ckpt.get("state_dict") or {}).get("head.weight"); args.sub_centers = int(w_head.shape[1]) if (w_head is not None and w_head.ndim == 3) else 1
@@ -395,7 +395,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if not (run_dir / "best.pt").exists():
         torch.save({"state_dict": net.state_dict(), "args": vars(args), "step": step}, run_dir / "best.pt")
-    ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=False); net.load_state_dict(ckpt["state_dict"])
+    ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=True); net.load_state_dict(ckpt["state_dict"])
     net.to(device).eval(); final_stress = evaluate(net, vx_stress, vy_stress, device)
     final_hold = evaluate(net, vx_hold, vy_hold, device); log(f"最终: stress Top-1={final_stress['top1']*100:.2f}% | 真实留出 Top-1={final_hold['top1']*100:.2f}% (best step={best_step})")
     empty_meta = train_and_export_empty_head(tax, args, out_dir, device) if args.train_empty_head else None

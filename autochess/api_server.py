@@ -42,7 +42,11 @@ def _write_unified_state_file(host: str, port: int, token: str) -> None:
     payload = {"host": str(host), "port": int(port), "pid": int(os.getpid()),
                "started_at": round(time.time(), 3), "unified_backend": True, "impl": "fastapi"}
     if token: payload["token"] = str(token)
-    try: atomic_write_json(get_unified_api_state_path(), payload)
+    state_path = get_unified_api_state_path()
+    try:
+        atomic_write_json(state_path, payload)
+        if sys.platform != "win32":
+            os.chmod(state_path, 0o600)
     except Exception: pass
 
 
@@ -56,15 +60,30 @@ def _clear_unified_state_file(expected_pid: int = 0) -> None:
     except Exception: pass
 
 
-def _acquire_single_instance_mutex(port: int):
-    """在 Windows 下获取按端口隔离的 64 位安全命名互斥量，防止后端重复拉起。"""
-    if sys.platform != "win32": return None
+def _win32_kernel32():
+    """返回声明了 64 位 HANDLE 原型的 kernel32 WinDLL 实例，避免默认 windll 截断 64 位句柄。"""
     from ctypes import wintypes
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     kernel32.CloseHandle.restype = wintypes.BOOL
+    return kernel32
+
+
+def _close_win32_handle(handle) -> None:
+    if sys.platform != "win32" or not handle:
+        return
+    try:
+        _win32_kernel32().CloseHandle(handle)
+    except Exception:
+        pass
+
+
+def _acquire_single_instance_mutex(port: int):
+    """在 Windows 下获取按端口隔离的 64 位安全命名互斥量，防止后端重复拉起。"""
+    if sys.platform != "win32": return None
+    kernel32 = _win32_kernel32()
     handle = kernel32.CreateMutexW(None, False, f"Local\\CurrencyWarApiServer_{port}_v1")
     if handle and ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
         kernel32.CloseHandle(handle)
@@ -77,9 +96,18 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=int(os.environ.get("CW_API_PORT", "18765")))
     parser.add_argument("--token", default=None,
-                        help="本地 API 会话令牌（默认读取环境变量 CW_API_TOKEN；为空则关闭鉴权以兼容本地开发）")
+                        help="本地 API 会话令牌（默认读取环境变量 CW_API_TOKEN；未提供时自动生成 256-bit 随机令牌）")
+    parser.add_argument("--no-auth", action="store_true",
+                        help="仅限本地调试：显式关闭本地 API 会话令牌鉴权（也可设 CW_API_NO_AUTH=1）")
     args = parser.parse_args()
-    auth_token = str(args.token if args.token is not None else os.environ.get("CW_API_TOKEN", "")).strip() or None
+    no_auth = bool(args.no_auth) or str(os.environ.get("CW_API_NO_AUTH", "")).strip().lower() in ("1", "true", "yes")
+    if no_auth:
+        auth_token = None
+    else:
+        auth_token = str(args.token if args.token is not None else os.environ.get("CW_API_TOKEN", "")).strip()
+        if not auth_token:
+            from core.infra.local_auth import generate_session_token
+            auth_token = generate_session_token()
     logger = _setup_logging()
     if _is_healthy_instance_running(args.host, args.port):
         logger.info("检测到健康后端实例已在 %s:%d 运行，忽略重复启动。", args.host, args.port)
@@ -104,8 +132,7 @@ def main() -> None:
     finally:
         _clear_unified_state_file(os.getpid())
         if sys.platform == "win32" and mutex_handle:
-            try: ctypes.windll.kernel32.CloseHandle(mutex_handle)
-            except Exception: pass
+            _close_win32_handle(mutex_handle)
 
 
 if __name__ == "__main__": main()

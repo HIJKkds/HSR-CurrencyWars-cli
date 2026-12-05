@@ -2,7 +2,7 @@ import type {
   AgentFeedEntry, AgentFeedState, EngineStatus, ExtensionModuleInfo, GameProcessStatus, LineupModelStatus, LogEntry, MatchState,
   ReportExportResult, SeasonCatalog, ToolSwitches, UserPreferences, WeightItem,
 } from "../types/api";
-import { isTauriEnv, proxyApiRequest } from "./tauriBridge";
+import { getApiToken, isTauriEnv, proxyApiRequest } from "./tauriBridge";
 const DEFAULT_API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || "http://127.0.0.1:18765";
 const NETWORK_ERROR = "无法连接本地后端服务 (127.0.0.1:18765)";
 export class ApiError extends Error {
@@ -60,10 +60,23 @@ export function normalizeAgentFeed(raw: unknown): AgentFeedState {
 export class ApiClient {
   baseUrl: string;
   private preferNativeIpc = false;
+  private authToken: string | null = null;
   constructor(baseUrl: string = DEFAULT_API_BASE) { this.baseUrl = baseUrl.replace(/\/$/, ""); }
-  wsUrl(): string { return this.baseUrl.replace(/^http/, "ws") + "/ws/events"; }
-  previewUrl(ts: number): string { return `${this.baseUrl}/api/v1/engine/preview.jpg?t=${ts}`; }
-  studioUrl(): string { return `${this.baseUrl}/studio`; }
+  setAuthToken(token: string | null): void { this.authToken = token && token.trim() ? token.trim() : null; }
+  async syncAuthToken(): Promise<string | null> {
+    if (!isTauriEnv()) return this.authToken;
+    const tok = await getApiToken();
+    if (tok) this.authToken = tok;
+    return this.authToken;
+  }
+  private appendTokenQuery(url: string): string {
+    if (!this.authToken) return url;
+    const sep = url.includes("?") ? "&" : "?";
+    return `${url}${sep}token=${encodeURIComponent(this.authToken)}`;
+  }
+  wsUrl(): string { return this.appendTokenQuery(this.baseUrl.replace(/^http/, "ws") + "/ws/events"); }
+  previewUrl(ts: number): string { return this.appendTokenQuery(`${this.baseUrl}/api/v1/engine/preview.jpg?t=${ts}`); }
+  studioUrl(): string { return this.appendTokenQuery(`${this.baseUrl}/studio`); }
   private async requestViaNativeIpc<T>(path: string, method: string, bodyStr?: string, timeoutMs = 8000): Promise<T> {
     try {
       const resp = await proxyApiRequest(method, path, bodyStr, timeoutMs);
@@ -80,7 +93,9 @@ export class ApiClient {
     const bodyStr = typeof init?.body === "string" ? init.body : undefined;
     // 若此前检测到 WebView2 被第三方系统代理拦截，直接走 Rust 原生直连 IPC（零重试延迟）
     if (this.preferNativeIpc && isTauriEnv()) return this.requestViaNativeIpc<T>(path, method, bodyStr, timeoutMs);
+    if (!this.authToken && isTauriEnv()) await this.syncAuthToken();
     const headers: Record<string, string> = {};
+    if (this.authToken) headers["X-CW-Token"] = this.authToken;
     if (bodyStr !== undefined) headers["Content-Type"] = "application/json";
     if (init?.headers && typeof init.headers === "object" && !Array.isArray(init.headers)) Object.assign(headers, init.headers as Record<string, string>);
     const ctrl = new AbortController();
@@ -140,7 +155,10 @@ export class ApiClient {
   stepOnce(): Promise<{ ok: boolean }> { return this.post("/api/v1/engine/step", undefined, 30000); }
   saveSnapshot(): Promise<{ path: string; filename: string }> { return this.post("/api/v1/engine/save-snapshot"); }
   async testUploadedImage(file: File): Promise<{ ok: boolean; file: string }> {
-    const resp = await fetch(`${this.baseUrl}/api/v1/engine/test-image-upload?filename=${encodeURIComponent(file.name)}`, { method: "POST", body: await file.arrayBuffer() });
+    if (!this.authToken && isTauriEnv()) await this.syncAuthToken();
+    const headers: Record<string, string> = {};
+    if (this.authToken) headers["X-CW-Token"] = this.authToken;
+    const resp = await fetch(`${this.baseUrl}/api/v1/engine/test-image-upload?filename=${encodeURIComponent(file.name)}`, { method: "POST", headers, body: await file.arrayBuffer() });
     if (!resp.ok) throw new ApiError(resp.status, "IMAGE_TEST_FAILED", "本地图片识别失败");
     return (await resp.json()) as { ok: boolean; file: string };
   }

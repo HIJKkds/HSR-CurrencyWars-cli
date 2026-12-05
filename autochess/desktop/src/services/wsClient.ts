@@ -11,6 +11,11 @@ export class EventStreamClient {
   private listeners = new Set<Listener>();
   private stateListeners = new Set<(connected: boolean) => void>();
   constructor(url: string) { this.url = url; }
+  setUrl(url: string): void {
+    if (this.url === url) return;
+    this.url = url;
+    if (!this.closed) { this.dropSocket(); this.openSocket(); }
+  }
   isConnected(): boolean { return this.connected && this.ws !== null && this.ws.readyState === WebSocket.OPEN; }
   onEvent(fn: Listener): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   onConnectionChange(fn: (connected: boolean) => void): () => void { this.stateListeners.add(fn); return () => this.stateListeners.delete(fn); }
