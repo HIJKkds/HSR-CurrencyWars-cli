@@ -48,6 +48,7 @@ YOLO/cloud_package_yolo11s_15cls_v5_p2/
 
 
 # Large runtime / crawler artifacts under autochess/data (regenerable, never tracked)
+autochess/data/runtime_timing_profile.json
 autochess/data/raw_official/
 autochess/data/ml/live_match_logs/
 autochess/data/ml/models/

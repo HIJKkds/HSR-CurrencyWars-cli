@@ -2,10 +2,13 @@
 """Python <-> Rust (`cw_sim_fast`) bridge for 100x+ offline simulation throughput."""
 from __future__ import annotations
 
+import atexit
 import json
 import math
 import os
+import queue
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -125,8 +128,101 @@ _MODAL_KIND_ID = {
 _NODE_TYPE_ID = {"combat": 0, "supply": 1, "encounter": 2, "boss": 3}
 
 _COMPILED_CACHE: Dict[int, Tuple[Any, Dict[str, Any], Dict[str, int]]] = {}
-import atexit
-import threading
+
+# Rust stores bond / character membership as u64 bitmasks, so a compiled bundle can address at
+# most 64 distinct bonds and 64 distinct characters. Anything beyond that would silently corrupt
+# the masks on the Rust side, so validate here and fail loudly instead of overflow-ing.
+MASK_DOMAIN_LIMIT = 64
+# Upper bound for a single `--serve` request/response round-trip: a deadlocked or wedged worker
+# must never block the caller forever. Override with CW_SIM_FAST_TIMEOUT_S (seconds).
+DEFAULT_WORKER_TIMEOUT_S = 300.0
+# Keep only the tail of the worker's stderr: enough for diagnostics, never unbounded growth.
+STDERR_TAIL_LIMIT = 4096
+# A pipe write smaller than the OS pipe buffer (Windows anonymous pipes default to 4096 bytes) can
+# never block, so only larger frames need the bounded background writer.
+INLINE_WRITE_BYTES = 4096
+
+
+def _worker_timeout_s() -> float:
+    raw = str(os.environ.get("CW_SIM_FAST_TIMEOUT_S", "") or "").strip()
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return DEFAULT_WORKER_TIMEOUT_S
+    return value if value > 0.0 else DEFAULT_WORKER_TIMEOUT_S
+
+
+def _validate_mask_domain(label: str, names: Sequence[str], limit: int = MASK_DOMAIN_LIMIT) -> None:
+    """Reject bitmask-indexed domains that a 64-bit Rust mask cannot represent."""
+    count = len(names)
+    if count <= limit:
+        return
+    raise ValueError(
+        "cw_sim_fast compiled bundle: %s has %d entries but the Rust side stores them in a u64 "
+        "bitmask (max %d); refusing to compile instead of silently overflowing" % (label, count, limit)
+    )
+
+
+def _append_tail(tail: bytearray, lock: "threading.Lock", chunk: bytes) -> None:
+    """Append to a bounded stderr tail; one buffer per worker generation so a stale pump
+    thread can never pollute the diagnostics of a freshly restarted worker."""
+    with lock:
+        tail.extend(chunk)
+        overflow = len(tail) - STDERR_TAIL_LIMIT
+        if overflow > 0:
+            del tail[:overflow]
+
+
+def _close_streams(streams: Sequence[Any]) -> None:
+    """Close pipe wrappers, tolerating writers that are already gone."""
+    for stream in streams:
+        try:
+            stream.close()
+        except (OSError, ValueError):
+            pass
+
+
+class _WorkerFailure(RuntimeError):
+    """Retry signal: the worker transport broke, so tear the process down and retry once."""
+
+
+def _write_payload(proc: subprocess.Popen[bytes], payload: bytes, timeout_s: float, label: str) -> None:
+    """Write one NDJSON frame to the worker's stdin without ever blocking the caller forever.
+
+    A wedged worker stops draining stdin; once a frame exceeds the OS pipe buffer the raw write
+    blocks while holding the buffered-stream lock. Small frames are written inline (they always
+    fit in the pipe buffer), larger ones through a bounded daemon writer so the timeout still
+    applies.
+    """
+    stream = proc.stdin
+    if stream is None:
+        raise _WorkerFailure("worker stdin is unavailable")
+    if len(payload) <= INLINE_WRITE_BYTES:
+        try:
+            stream.write(payload)
+            stream.flush()
+        except (BrokenPipeError, OSError, ValueError) as exc:
+            raise _WorkerFailure("failed to %s (%s: %s)" % (label, type(exc).__name__, exc)) from exc
+        return
+    state: Dict[str, Any] = {}
+    done = threading.Event()
+
+    def _writer() -> None:
+        try:
+            stream.write(payload)
+            stream.flush()
+        except (BrokenPipeError, OSError, ValueError) as exc:
+            state["error"] = exc
+        finally:
+            done.set()
+
+    threading.Thread(target=_writer, daemon=True).start()
+    if not done.wait(timeout_s):
+        raise _WorkerFailure("timed out after %.1fs while trying to %s" % (timeout_s, label))
+    error = state.get("error")
+    if error is not None:
+        raise _WorkerFailure("failed to %s (%s: %s)" % (label, type(error).__name__, error))
+
 
 class _PersistentRustWorker:
     """Keeps a single `cw_sim_fast --serve` process alive per compiled bundle (zero subprocess/bundle-parse overhead)."""
@@ -136,54 +232,162 @@ class _PersistentRustWorker:
         self._bundle_line = (json.dumps(compiled_bundle, ensure_ascii=False) + "\n").encode("utf-8")
         self._lock = threading.Lock()
         self._proc: Optional[subprocess.Popen[bytes]] = None
+        self._stdout_queue = None
+        self._stderr_tail = bytearray()
+        self._stderr_lock = threading.Lock()
+        self._pumps: List[threading.Thread] = []
+
+    # ------------------------------------------------------------------ diagnostics
+    def stderr_tail(self, limit: int = 2048) -> str:
+        with self._stderr_lock:
+            text = bytes(self._stderr_tail).decode("utf-8", "replace")
+        text = text.strip()
+        return text[-limit:] if limit > 0 else text
+
+    def _append_stderr(self, chunk: bytes) -> None:
+        _append_tail(self._stderr_tail, self._stderr_lock, chunk)
+
+    def _failure_detail(self, reason: str) -> str:
+        message = "cw_sim_fast --serve worker failed: %s" % reason
+        tail = self.stderr_tail()
+        if tail:
+            message += "\n--- cw_sim_fast stderr (tail) ---\n" + tail
+        return message
+
+    # ------------------------------------------------------------------ process lifecycle
+    def _start_pumps(self, proc: subprocess.Popen[bytes]) -> None:
+        """Drain stdout/stderr continuously so the child can never block on a full pipe."""
+        stdout_queue: "queue.Queue" = queue.Queue()
+        # Per-generation stderr buffers: a pump thread left over from a killed worker keeps
+        # writing to *its own* buffer instead of the diagnostics of the replacement worker.
+        stderr_tail = bytearray()
+        stderr_lock = threading.Lock()
+        self._stdout_queue = stdout_queue
+        self._stderr_tail = stderr_tail
+        self._stderr_lock = stderr_lock
+
+        def _pump_stdout() -> None:
+            try:
+                stream = proc.stdout
+                while stream is not None:
+                    line = stream.readline()
+                    if not line:
+                        break
+                    stdout_queue.put(line)
+            except (OSError, ValueError):
+                pass
+            finally:
+                stdout_queue.put(None)
+
+        def _pump_stderr() -> None:
+            try:
+                stream = proc.stderr
+                while stream is not None:
+                    chunk = stream.read1(4096) if hasattr(stream, "read1") else stream.read(4096)
+                    if not chunk:
+                        break
+                    _append_tail(stderr_tail, stderr_lock, chunk)
+            except (OSError, ValueError):
+                pass
+
+        self._pumps = []
+        for target in (_pump_stdout, _pump_stderr):
+            thread = threading.Thread(target=target, daemon=True)
+            thread.start()
+            self._pumps.append(thread)
 
     def _ensure_started(self) -> subprocess.Popen[bytes]:
         if self._proc is not None and self._proc.poll() is None:
             return self._proc
         self._close_unlocked()
-        proc = subprocess.Popen(
-            [str(self._bin_path), "--serve"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        assert proc.stdin is not None
-        proc.stdin.write(self._bundle_line)
-        proc.stdin.flush()
+        try:
+            proc = subprocess.Popen(
+                [str(self._bin_path), "--serve"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except OSError as exc:
+            raise RuntimeError(self._failure_detail("failed to start worker: %s" % exc)) from exc
         self._proc = proc
+        self._start_pumps(proc)
+        try:
+            _write_payload(proc, self._bundle_line, _worker_timeout_s(), "send the compiled bundle")
+        except _WorkerFailure:
+            self._close_unlocked()
+            raise
         return proc
+
+    # ------------------------------------------------------------------ request/response
+    def _exchange(self, payload: bytes, timeout_s: float) -> Dict[str, Any]:
+        proc = self._ensure_started()
+        stdout_queue = self._stdout_queue
+        if proc.stdin is None or stdout_queue is None:
+            raise _WorkerFailure("worker streams are unavailable")
+        _write_payload(proc, payload, timeout_s, "write the job")
+        try:
+            line = stdout_queue.get(timeout=timeout_s)
+        except queue.Empty:
+            raise _WorkerFailure("timed out after %.1fs waiting for the backend response" % timeout_s)
+        if line is None:
+            raise _WorkerFailure("worker closed stdout (process exited or crashed)")
+        try:
+            resp = json.loads(line.decode("utf-8", "replace"))
+        except ValueError as exc:
+            raise _WorkerFailure("malformed backend response JSON: %s" % exc) from exc
+        if not isinstance(resp, dict):
+            raise _WorkerFailure("unexpected backend response type: %s" % type(resp).__name__)
+        if resp.get("error"):
+            raise RuntimeError(self._failure_detail("backend returned error: %s" % resp.get("error")))
+        return resp
 
     def run_job(self, job: Dict[str, Any]) -> Dict[str, Any]:
         payload = (json.dumps(job, ensure_ascii=False) + "\n").encode("utf-8")
+        timeout_s = _worker_timeout_s()
         with self._lock:
-            for attempt in range(2):
-                proc = self._ensure_started()
-                assert proc.stdin is not None and proc.stdout is not None
+            reason = "unknown failure"
+            for _attempt in range(2):
                 try:
-                    proc.stdin.write(payload)
-                    proc.stdin.flush()
-                    line = proc.stdout.readline()
-                    if line:
-                        return json.loads(line.decode("utf-8"))
-                except BrokenPipeError:
-                    pass
-                self._close_unlocked()
-                if attempt == 1:
-                    raise RuntimeError("cw_sim_fast --serve worker exited unexpectedly")
-            raise RuntimeError("cw_sim_fast --serve worker failed")
+                    return self._exchange(payload, timeout_s)
+                except _WorkerFailure as exc:
+                    reason = str(exc)
+                    self._close_unlocked()
+            raise RuntimeError(self._failure_detail(reason))
 
     def _close_unlocked(self) -> None:
-        if self._proc is not None:
+        proc, self._proc = self._proc, None
+        self._stdout_queue = None
+        if proc is None:
+            return
+        killed = False
+        try:
+            if proc.stdin is not None:
+                # Close stdin off-thread: a writer thread stuck in a blocking pipe write holds the
+                # buffered-stream lock, so closing inline could deadlock this teardown path. The
+                # wait()/kill() fallback below still guarantees the child goes away.
+                threading.Thread(target=_close_streams, args=([proc.stdin],), daemon=True).start()
             try:
-                if self._proc.stdin:
-                    self._proc.stdin.close()
-                self._proc.wait(timeout=1.0)
+                proc.wait(timeout=1.0)
             except Exception:
+                killed = True
                 try:
-                    self._proc.kill()
+                    proc.kill()
+                except (OSError, ValueError):
+                    pass
+                try:
+                    proc.wait(timeout=2.0)
                 except Exception:
                     pass
-            self._proc = None
+        finally:
+            self._pumps = []
+            streams = [stream for stream in (proc.stdout, proc.stderr) if stream is not None]
+            if killed:
+                # A killed process (or its orphaned children) can still hold the pipe write ends, so
+                # closing a stream whose pump thread is blocked in read() would stall the caller.
+                # Release those handles from a daemon thread instead of blocking the request path.
+                threading.Thread(target=_close_streams, args=(streams,), daemon=True).start()
+            else:
+                _close_streams(streams)
 
     def close(self) -> None:
         with self._lock:
@@ -198,8 +402,16 @@ def _get_persistent_worker(bin_path: Path, bundle: Any, compiled: Dict[str, Any]
     key = (str(bin_path), id(bundle))
     with _WORKER_POOL_LOCK:
         hit = _WORKER_POOL.get(key)
-        if hit is not None and hit[0] is bundle:
-            return hit[1]
+        if hit is not None:
+            if hit[0] is bundle:
+                return hit[1]
+            # Same (binary, id) key but a different bundle instance: retire the stale worker first
+            # so its process/pipe handles are released before the key is reused.
+            try:
+                hit[1].close()
+            except Exception:
+                pass
+            _WORKER_POOL.pop(key, None)
         worker = _PersistentRustWorker(bin_path, compiled)
         _WORKER_POOL[key] = (bundle, worker)
         return worker
@@ -207,9 +419,13 @@ def _get_persistent_worker(bin_path: Path, bundle: Any, compiled: Dict[str, Any]
 
 def _shutdown_workers() -> None:
     with _WORKER_POOL_LOCK:
-        for _, w in _WORKER_POOL.values():
-            w.close()
+        workers = list(_WORKER_POOL.values())
         _WORKER_POOL.clear()
+    for _, worker in workers:
+        try:
+            worker.close()
+        except Exception:
+            pass
 
 
 atexit.register(_shutdown_workers)
@@ -360,6 +576,8 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
         | {b for sp in bundle.characters.values() for b in sp.bonds}
         | set(bundle.emblems.values())
     )
+    # The Rust side packs bond membership into u64 masks: validate before any mask is built.
+    _validate_mask_domain("bond names", all_bond_names)
     bond_to_id = {b: i for i, b in enumerate(all_bond_names)}
     bonds_out = []
     for bname in all_bond_names:
@@ -494,6 +712,8 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
 
     # 3. Characters
     char_names = sorted(bundle.characters.keys())
+    # Same 64-bit constraint as bonds: fail fast instead of letting Rust masks overflow silently.
+    _validate_mask_domain("character names", char_names)
     char_to_id = {n: i for i, n in enumerate(char_names)}
     group_keys = sorted(pool.source_groups.keys())
     group_to_id = {k: i for i, k in enumerate(group_keys)}

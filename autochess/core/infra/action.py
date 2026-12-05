@@ -17,7 +17,7 @@ import math
 import random
 import threading
 import time
-from typing import Any, Deque, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 from core.infra.async_action_executor import AdaptiveWindMouse, MicrosecondTimer
 from core.infra.elevation import dpi_awareness_state, ensure_system_context, get_process_integrity_level, is_admin
@@ -38,6 +38,19 @@ except Exception:  # pragma: no cover - 接缝缺失不是错误
 
     def native_drag(*_a: Any, **_k: Any) -> bool:
         return False
+
+
+try:  # 原生数据面异常类型：仅用于识别 FUSED 急停并触发熔断（缺失时退化为本地占位类型）
+    from core.infra.native_client import REASON_FUSED, NativeDataPlaneError
+except Exception:  # pragma: no cover - 原生客户端缺失时永不触发
+    REASON_FUSED = "fused"
+
+    class NativeDataPlaneError(Exception):  # type: ignore[no-redef]
+        """原生数据面异常占位类型（native_client 不可用时仅用于 isinstance 判定）。"""
+
+        def __init__(self, message: str = "", *, reason: str = REASON_FUSED) -> None:
+            super().__init__(message)
+            self.reason = str(reason or REASON_FUSED)
 
 
 logger = logging.getLogger("ActionExecutor")
@@ -180,13 +193,44 @@ class ActionExecutor:
         return record
 
     @staticmethod
-    def _native_try(op: str, params: Dict[str, Any]) -> bool:
+    def _is_fused_error(exc: BaseException) -> bool:
+        """FUSED 急停判定：兼容原生客户端的 reason 字段与 fused 布尔标记。"""
+        if str(getattr(exc, "reason", "") or "") == REASON_FUSED:
+            return True
+        return bool(getattr(exc, "fused", False))
+
+    def _raise_native_fused(self, exc: BaseException, op: str = "") -> None:
+        """原生数据面 FUSED：立即锁存熔断并抛 EmergencyAbortException，让 runner 立刻停机（不再 0.5s 空转）。"""
+        reason = f"native_fused:{exc}"
+        self.abort_all(reason = reason)
+        logger.critical("【熔断锁存】原生数据面 FUSED 急停 (op=%s)：%s", op or "-", exc)
+        raise EmergencyAbortException(
+            f"原生数据面处于 FUSED 急停锁存态 (op={op or '-'})：{exc}；已熔断停机，需显式 reset_abort() 解除")
+
+    def _dispatch_native(self, op: str, call: Callable[[], bool]) -> bool:
+        """执行一次原生委托：FUSED 立即熔断抛出，其余异常一律回退 False（绝不静默绕过急停）。"""
+        try:
+            return bool(call())
+        except NativeDataPlaneError as exc:
+            if self._is_fused_error(exc):
+                self._raise_native_fused(exc, op)
+            return False
+        except Exception:
+            return False
+
+    def _native_try(self, op: str, params: Dict[str, Any]) -> bool:
         """原生数据面可选加速：不可用/不支持/任何异常一律 False（调用方回退纯 Python）。"""
         if not native_enabled():
             return False
         try:
             client = get_native_client()
-            return bool(client is not None and client.call(op, params) is not None)
+            if client is None:
+                return False
+            return bool(client.call(op, params) is not None)
+        except NativeDataPlaneError as exc:
+            if self._is_fused_error(exc):
+                self._raise_native_fused(exc, op)
+            return False
         except Exception:
             return False
 
@@ -215,9 +259,9 @@ class ActionExecutor:
         except EmergencyAbortException as exc:
             self._latch_fuse(str(exc)); raise
 
-    def abort_all(self) -> None:
+    def abort_all(self, reason: str = "abort_all") -> None:
         """强制中断当前动作执行队列并释放光标区域锁；同时锁存熔断态。"""
-        self._latch_fuse("abort_all")
+        self._latch_fuse(str(reason or "abort_all"))
         try:
             user32.ClipCursor(None)
         except Exception:
@@ -556,8 +600,8 @@ class ActionExecutor:
             flags_base = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK
             if not self.dry_run and chosen_mode == ClickMode.PHYSICAL:
                 self.guard_kill_switch()
-                # 原生数据面加速：仅 PHYSICAL 模式且非 dry_run 才委托；未开启/失败则即时回退纯 Python 物理路径
-                if native_click(int(x), int(y)):
+                # 原生数据面加速：仅 PHYSICAL 模式且非 dry_run 才委托；FUSED 立即熔断，其余失败即时回退纯 Python
+                if self._dispatch_native("mouse_click", lambda: native_click(int(x), int(y))):
                     return record
             if chosen_mode == ClickMode.BACKGROUND_MSG:
                 target_h = hwnd or h
@@ -862,8 +906,8 @@ class ActionExecutor:
                 return record
             flags_base = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK
             self.guard_kill_switch(); self._check_abort()
-            # 原生数据面加速：未开启/失败则即时回退纯 Python 贝塞尔/WindMouse 路径
-            if native_drag(start_x, start_y, end_x, end_y):
+            # 原生数据面加速：FUSED 立即熔断，其余未开启/失败即时回退纯 Python 贝塞尔/WindMouse 路径
+            if self._dispatch_native("mouse_drag", lambda: native_drag(start_x, start_y, end_x, end_y)):
                 self.park_cursor_safely(hwnd=h); return record
             screen_metrics = self._get_screen_metrics()
             if getattr(GLOBAL_SETTINGS.mouse, "wind_mouse_enabled", True):

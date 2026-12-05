@@ -57,9 +57,14 @@ fn encode_shm_header(seq: u64, width: u32, height: u32, stride: u32, byte_len: u
     hdr
 }
 
+/// Shared-memory name of ring slot `slot` at `generation` (a new generation = a fresh mapping).
+fn shm_slot_name(pid: u32, slot: usize, generation: u32) -> String {
+    format!("Local\\cw_native_shm_{pid}_s{slot}_g{generation}")
+}
+
 #[cfg(windows)]
 mod shm_win32 {
-    use super::{encode_shm_header, SHM_HEADER_BYTES};
+    use super::{encode_shm_header, shm_slot_name, SHM_HEADER_BYTES};
     use std::sync::atomic::{fence, Ordering};
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
@@ -69,84 +74,27 @@ mod shm_win32 {
     };
 
     const MIN_SHM_BYTES: usize = 16 * 1024 * 1024; // 16 MiB (fits up to 1440p+ without realloc)
+    /// Rotating slots: back-to-back frames never reuse the mapping a reader just picked up.
+    const SHM_RING_SLOTS: usize = 4;
 
-    pub struct ShmFrameWriter {
+    /// One mapped frame slot (`handle` + view + capacity), reclaimed on drop/rotation.
+    struct ShmSlot {
         handle: HANDLE,
         view: MEMORY_MAPPED_VIEW_ADDRESS,
         capacity: usize,
         name: String,
         generation: u32,
-        seq: u64,
     }
-    // SAFETY: Exclusively owned behind NativeOps::capture_cache Mutex.
-    unsafe impl Send for ShmFrameWriter {}
-
-    impl ShmFrameWriter {
-        pub fn new() -> Self {
+    impl ShmSlot {
+        const fn empty() -> Self {
             Self {
                 handle: HANDLE(std::ptr::null_mut()),
                 view: MEMORY_MAPPED_VIEW_ADDRESS { Value: std::ptr::null_mut() },
                 capacity: 0,
                 name: String::new(),
                 generation: 0,
-                seq: 0,
             }
         }
-
-        fn ensure_capacity(&mut self, needed: usize) -> Result<(), String> {
-            if !self.view.Value.is_null() && self.capacity >= needed {
-                return Ok(());
-            }
-            self.release();
-            let cap = needed.max(MIN_SHM_BYTES);
-            let name = format!("Local\\StarRailAutoChessFrameShm_{}_g{}", std::process::id(), self.generation);
-            self.generation = self.generation.wrapping_add(1);
-            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-            let hi = ((cap as u64) >> 32) as u32;
-            let lo = (cap as u64 & 0xFFFF_FFFF) as u32;
-            unsafe {
-                let handle = CreateFileMappingW(
-                    INVALID_HANDLE_VALUE,
-                    None,
-                    PAGE_READWRITE,
-                    hi,
-                    lo,
-                    PCWSTR(wide.as_ptr()),
-                )
-                .map_err(|e| format!("CreateFileMappingW 失败: {e}"))?;
-                let view = MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, cap);
-                if view.Value.is_null() {
-                    let _ = CloseHandle(handle);
-                    return Err("MapViewOfFile 返回空指针".to_string());
-                }
-                self.handle = handle;
-                self.view = view;
-                self.capacity = cap;
-                self.name = name;
-            }
-            Ok(())
-        }
-
-        pub fn write_frame(&mut self, frame: &cw_core::capture::FrameBuffer) -> Result<(String, u64, usize, usize), String> {
-            let byte_len = frame.bgra.len();
-            let total = SHM_HEADER_BYTES.checked_add(byte_len).ok_or_else(|| "帧长度溢出".to_string())?;
-            self.ensure_capacity(total)?;
-            // Seqlock: odd seq while writing, even seq once pixels are completely written.
-            let odd_seq = self.seq.wrapping_add(1);
-            let even_seq = odd_seq.wrapping_add(1);
-            self.seq = even_seq;
-            let ptr = self.view.Value as *mut u8;
-            unsafe {
-                let hdr_odd = encode_shm_header(odd_seq, frame.width, frame.height, frame.stride as u32, byte_len as u32);
-                std::ptr::copy_nonoverlapping(hdr_odd.as_ptr(), ptr, SHM_HEADER_BYTES);
-                fence(Ordering::Release);
-                std::ptr::copy_nonoverlapping(frame.bgra.as_ptr(), ptr.add(SHM_HEADER_BYTES), byte_len);
-                fence(Ordering::Release);
-                std::ptr::copy_nonoverlapping(even_seq.to_le_bytes().as_ptr(), ptr.add(8), 8);
-            }
-            Ok((self.name.clone(), even_seq, self.capacity, byte_len))
-        }
-
         fn release(&mut self) {
             unsafe {
                 if !self.view.Value.is_null() {
@@ -161,9 +109,85 @@ mod shm_win32 {
             self.capacity = 0;
         }
     }
+    impl Drop for ShmSlot {
+        fn drop(&mut self) {
+            self.release();
+        }
+    }
 
-    impl Drop for ShmFrameWriter {
-        fn drop(&mut self) { self.release(); }
+    /// Small ring of frame mappings so two clients reading consecutive frames cannot tear each other.
+    pub struct ShmFrameWriter {
+        slots: [ShmSlot; SHM_RING_SLOTS],
+        cursor: usize,
+        seq: u64,
+    }
+    // SAFETY: Exclusively owned behind NativeOps::capture_cache Mutex.
+    unsafe impl Send for ShmFrameWriter {}
+
+    impl ShmFrameWriter {
+        pub fn new() -> Self {
+            Self { slots: std::array::from_fn(|_| ShmSlot::empty()), cursor: 0, seq: 0 }
+        }
+
+        /// (Re)map one ring slot at its next generation when the requested size no longer fits.
+        fn ensure_capacity(&mut self, slot: usize, needed: usize) -> Result<(), String> {
+            if !self.slots[slot].view.Value.is_null() && self.slots[slot].capacity >= needed {
+                return Ok(());
+            }
+            let capacity = needed.max(MIN_SHM_BYTES);
+            let target = &mut self.slots[slot];
+            target.release();
+            target.generation = target.generation.wrapping_add(1);
+            let name = shm_slot_name(std::process::id(), slot, target.generation);
+            target.name = name.clone();
+            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            let hi = ((capacity as u64) >> 32) as u32;
+            let lo = (capacity as u64 & 0xFFFF_FFFF) as u32;
+            unsafe {
+                let handle = CreateFileMappingW(
+                    INVALID_HANDLE_VALUE,
+                    None,
+                    PAGE_READWRITE,
+                    hi,
+                    lo,
+                    PCWSTR(wide.as_ptr()),
+                )
+                .map_err(|e| format!("CreateFileMappingW 失败: {e}"))?;
+                let view = MapViewOfFile(handle, FILE_MAP_WRITE, 0, 0, capacity);
+                if view.Value.is_null() {
+                    let _ = CloseHandle(handle);
+                    return Err("MapViewOfFile 返回空指针".to_string());
+                }
+                target.handle = handle;
+                target.view = view;
+                target.capacity = capacity;
+            }
+            Ok(())
+        }
+
+        pub fn write_frame(&mut self, frame: &cw_core::capture::FrameBuffer) -> Result<(String, u64, usize, usize), String> {
+            let byte_len = frame.bgra.len();
+            let total = SHM_HEADER_BYTES.checked_add(byte_len).ok_or_else(|| "帧长度溢出".to_string())?;
+            // Rotate first: consecutive frames always land in different slots.
+            let slot = self.cursor % SHM_RING_SLOTS;
+            self.cursor = (slot + 1) % SHM_RING_SLOTS;
+            self.ensure_capacity(slot, total)?;
+            // Seqlock: odd seq while writing, even seq once pixels are completely written.
+            let odd_seq = self.seq.wrapping_add(1);
+            let even_seq = odd_seq.wrapping_add(1);
+            self.seq = even_seq;
+            let target = &self.slots[slot];
+            let ptr = target.view.Value as *mut u8;
+            unsafe {
+                let hdr_odd = encode_shm_header(odd_seq, frame.width, frame.height, frame.stride as u32, byte_len as u32);
+                std::ptr::copy_nonoverlapping(hdr_odd.as_ptr(), ptr, SHM_HEADER_BYTES);
+                fence(Ordering::Release);
+                std::ptr::copy_nonoverlapping(frame.bgra.as_ptr(), ptr.add(SHM_HEADER_BYTES), byte_len);
+                fence(Ordering::Release);
+                std::ptr::copy_nonoverlapping(even_seq.to_le_bytes().as_ptr(), ptr.add(8), 8);
+            }
+            Ok((target.name.clone(), even_seq, target.capacity, byte_len))
+        }
     }
 }
 
@@ -206,13 +230,36 @@ impl NativeOps {
 fn probe_window() -> cw_core::game_window::WindowProbe {
     cw_core::game_window::probe_game_window(&cw_core::game_window::MatchConfig::default())
 }
+/// Absolute desktop coordinates stay inside a sane pixel range (int16 desktop bounds).
+const MAX_ABS_COORD: i32 = 32_767;
+
+/// Clamp one absolute coordinate: NaN/inf must never reach `SendInput`.
+fn clamp_abs_coord(value: f64) -> i32 {
+    if !value.is_finite() {
+        return 0;
+    }
+    cw_core::geometry::round_even(value).clamp(-MAX_ABS_COORD, MAX_ABS_COORD)
+}
+
+/// Clamp one normalized (0..=1) anchor so an out-of-range request cannot point outside the viewport.
+fn clamp_normalized(value: f64) -> f64 {
+    if value.is_finite() {
+        value.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
 /// Resolve click point: normalized coordinates use 16:9 content viewport + client origin (no inverted DPI scaling).
 fn resolve_click_point(x: f64, y: f64, normalized: bool, probe: &cw_core::game_window::WindowProbe) -> cw_core::geometry::Point {
     if normalized {
-        let anchor = cw_core::geometry::get_anchor_pos((x, y), probe.w, probe.h);
+        let anchor = cw_core::geometry::get_anchor_pos((
+            clamp_normalized(x),
+            clamp_normalized(y),
+        ), probe.w, probe.h);
         cw_core::geometry::Point::new(probe.client_x + anchor.x, probe.client_y + anchor.y)
     } else {
-        cw_core::geometry::Point::new(cw_core::geometry::round_even(x), cw_core::geometry::round_even(y))
+        cw_core::geometry::Point::new(clamp_abs_coord(x), clamp_abs_coord(y))
     }
 }
 /// Parse drag endpoints accepting legacy (`x1_x`/`x1_y`/`x2_x`/`x2_y`), short (`x1`/`y1`/`x2`/`y2`), and `from_x`/`to_x` keys.
@@ -346,6 +393,25 @@ fn main() -> std::process::ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shm_slot_names_are_per_slot_and_generation() {
+        assert_eq!(shm_slot_name(4242, 0, 1), "Local\\cw_native_shm_4242_s0_g1");
+        assert_ne!(shm_slot_name(4242, 0, 1), shm_slot_name(4242, 1, 1));
+        assert_ne!(shm_slot_name(4242, 0, 1), shm_slot_name(4242, 0, 2));
+        assert!(shm_slot_name(7, 3, 9).ends_with("_s3_g9"));
+    }
+    #[test]
+    fn click_coordinates_are_finite_and_clamped() {
+        let probe = cw_core::game_window::WindowProbe { client_x: 0, client_y: 0, w: 1920, h: 1080, ..Default::default() };
+        let far = resolve_click_point(1e12, -1e12, false, &probe);
+        assert_eq!((far.x, far.y), (MAX_ABS_COORD, -MAX_ABS_COORD));
+        let broken = resolve_click_point(f64::NAN, f64::INFINITY, false, &probe);
+        assert_eq!((broken.x, broken.y), (0, 0), "非有限坐标必须夹紧为 0，绝不能下发");
+        let normalized = resolve_click_point(9.0, -3.0, true, &probe);
+        assert_eq!((normalized.x, normalized.y), (1920, 0));
+        let exact = resolve_click_point(500.5, 300.5, false, &probe);
+        assert_eq!((exact.x, exact.y), (500, 300));
+    }
     #[test]
     fn shm_header_encoding_is_little_endian_32_bytes() {
         let hdr = encode_shm_header(42, 1920, 1080, 7680, 8294400);

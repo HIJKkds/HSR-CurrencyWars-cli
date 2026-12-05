@@ -140,6 +140,9 @@ impl CardPool {
             if picked.is_none() {
                 let mut n = 0usize;
                 for ch in &bundle.chars {
+                    if n >= MAX_CHARS {
+                        break;
+                    }
                     if (three_star_mask & (1u64 << ch.id)) == 0 && self.copies_left(bundle, ch.id) > 0 {
                         cands[n] = ch.id;
                         n += 1;
@@ -177,6 +180,9 @@ impl CardPool {
         let mut pool = [0u8; MAX_CHARS];
         let mut n = 0usize;
         for &rid in src {
+            if n >= MAX_CHARS {
+                break;
+            }
             if (three_star_mask & (1u64 << rid)) == 0 {
                 pool[n] = rid;
                 n += 1;
@@ -184,6 +190,9 @@ impl CardPool {
         }
         if n == 0 {
             for &rid in src {
+                if n >= MAX_CHARS {
+                    break;
+                }
                 pool[n] = rid;
                 n += 1;
             }
@@ -221,6 +230,70 @@ impl CardPool {
             let taken = self.consume(bundle, rid, 1) > 0;
             Some((rid, taken))
         }
+    }
+}
+
+/// Resolve `synth_table[a * n_basic + b]`; negative or out-of-range indices mean "no recipe".
+#[inline]
+fn synth_lookup(bundle: &CompiledBundle, a: i8, b: i8) -> Option<u16> {
+    if a < 0 || b < 0 {
+        return None;
+    }
+    let (a, b) = (a as usize, b as usize);
+    if a >= bundle.n_basic || b >= bundle.n_basic {
+        return None;
+    }
+    let &adv = bundle.synth_table.get(a * bundle.n_basic + b)?;
+    (adv != u16::MAX).then_some(adv)
+}
+
+/// Sample up to `k` distinct indices from `0..n`, skipping already-used ones.
+///
+/// Falls back to the full pool when every candidate is excluded (Python `_draw_modal_options`
+/// keeps offering a choice instead of dead-locking the modal).
+fn sample_indices_excluding(
+    rng: &mut FastRng,
+    n: usize,
+    k: usize,
+    exclude: &[u16],
+    out: &mut Vec<usize>,
+) {
+    out.clear();
+    if n == 0 || k == 0 {
+        return;
+    }
+    let mut pool: Vec<usize> = (0..n).filter(|&i| !exclude.contains(&(i as u16))).collect();
+    if pool.is_empty() {
+        pool = (0..n).collect();
+    }
+    let take = k.min(pool.len());
+    for i in 0..take {
+        let j = i + rng.gen_range(pool.len() - i);
+        pool.swap(i, j);
+        out.push(pool[i]);
+    }
+}
+
+/// Roll a reforge replacement: never the item being reforged, same category preferred.
+fn pick_reforged_item(rng: &mut FastRng, bundle: &CompiledBundle, old_id: u16) -> Option<u16> {
+    let old_category = bundle.items.get(old_id as usize).map(|it| it.category_id);
+    let mut any: Vec<u16> = Vec::new();
+    let mut same_category: Vec<u16> = Vec::new();
+    for &id in &bundle.advanced_item_ids {
+        if id == old_id {
+            continue;
+        }
+        let Some(data) = bundle.items.get(id as usize) else { continue };
+        any.push(id);
+        if old_category.is_some_and(|category| data.category_id == category) {
+            same_category.push(id);
+        }
+    }
+    let pool = if same_category.is_empty() { any } else { same_category };
+    if pool.is_empty() {
+        None
+    } else {
+        Some(pool[rng.gen_range(pool.len())])
     }
 }
 
@@ -299,7 +372,8 @@ impl<'a> SimEnv<'a> {
             pool: CardPool::new(bundle),
             next_uid: 1,
             round_index: 0,
-            level: bundle.initial_level,
+            // Clamp hostile configs: `pop_by_level` / `exp_to_next` are `[_; 12]` tables.
+            level: bundle.initial_level.min(bundle.max_level).clamp(1, (MAX_LEVELS - 1) as u8),
             exp: 0,
             gold: if req.initial_gold > 0 { req.initial_gold } else { 6 },
             hp: if req.initial_hp > 0 { req.initial_hp } else { 100 },
@@ -310,7 +384,8 @@ impl<'a> SimEnv<'a> {
             total_refreshes: 0,
             total_exp_buys: 0,
             total_crystal_drops: 0,
-            bench_size: if req.bench_size > 0 { req.bench_size } else { 9 },
+            // `free_bench_slot` packs slots into a `u32`, so a slot index must stay below 32.
+            bench_size: if req.bench_size > 0 { req.bench_size.min(MAX_BENCH_SIZE - 1) } else { DEFAULT_BENCH_SIZE },
             max_bag_items: if req.max_bag_items > 0 { req.max_bag_items } else { 10 },
             max_shop_steps: if req.max_shop_steps_per_round > 0 { req.max_shop_steps_per_round } else { 24 },
             allow_duplicate_deploy: req.allow_duplicate_deploy,
@@ -351,7 +426,13 @@ impl<'a> SimEnv<'a> {
             pen_equip_misplace: 0,
         };
 
-        let mut active_affixes = req.fixed_affix_ids.clone();
+        // Out-of-range ids must never reach `bundle.affixes[...]` (they would panic in combat/agent).
+        let mut active_affixes: Vec<u16> = req
+            .fixed_affix_ids
+            .iter()
+            .copied()
+            .filter(|&id| (id as usize) < bundle.affixes.len())
+            .collect();
         if active_affixes.is_empty() && req.realism.auto_affix_count > 0 && !bundle.affixes.is_empty() {
             let mut idx_buf = Vec::new();
             env.rng.sample_indices(bundle.affixes.len(), req.realism.auto_affix_count, &mut idx_buf);
@@ -365,8 +446,9 @@ impl<'a> SimEnv<'a> {
             env.apply_effect_delta(adv);
         }
         for aid in active_affixes {
-            let eff = &bundle.affixes[aid as usize].effect;
-            env.apply_effect_delta(eff);
+            let Some(affix) = bundle.affixes.get(aid as usize) else { continue };
+            let eff = affix.effect.clone();
+            env.apply_effect_delta(&eff);
         }
         env.modifiers.enemy_ehp_soft_mult = req.realism.enemy_ehp_soft_mult.max(1.0);
         env
@@ -507,11 +589,14 @@ impl<'a> SimEnv<'a> {
                 m &= m - 1;
             }
         }
-        if eff.grant_bond_id >= 0 {
+        if eff.grant_bond_id >= 0 && (eff.grant_bond_id as usize) < MAX_BONDS {
             let bbit = 1u64 << (eff.grant_bond_id as u8);
             let mut cands = [0u8; MAX_CHARS];
             let mut n = 0usize;
             for ch in &self.bundle.chars {
+                if n >= MAX_CHARS {
+                    break;
+                }
                 if ch.cost <= 2 && (ch.bond_mask & bbit) != 0 {
                     cands[n] = ch.id;
                     n += 1;
@@ -530,7 +615,12 @@ impl<'a> SimEnv<'a> {
         }
         self.exp += amount;
         while self.level < self.bundle.max_level {
-            let need = self.bundle.exp_to_next[self.level as usize];
+            let need = self
+                .bundle
+                .exp_to_next
+                .get(self.level as usize)
+                .copied()
+                .unwrap_or(0);
             if need <= 0 || self.exp < need {
                 break;
             }
@@ -660,7 +750,9 @@ impl<'a> SimEnv<'a> {
                         }
                     }
                 }
-                let host_slots = self.bundle.chars[role_id as usize].equip_slots;
+                let host_slots = self.bundle.chars[role_id as usize]
+                    .equip_slots
+                    .min(MAX_UNIT_ITEMS as u8);
                 let mut overflow = [0u16; 6];
                 let mut on = 0usize;
                 let host = self
@@ -754,6 +846,9 @@ impl<'a> SimEnv<'a> {
             let mut pool = [0u8; MAX_CHARS];
             let mut n = 0usize;
             for ch in &self.bundle.chars {
+                if n >= MAX_CHARS {
+                    break;
+                }
                 if (t3 & (1u64 << ch.id)) == 0 {
                     pool[n] = ch.id;
                     n += 1;
@@ -944,7 +1039,10 @@ impl<'a> SimEnv<'a> {
             return false;
         };
         let u = if target_in_field { &self.field[pos] } else { &self.bench[pos] };
-        let slots = self.bundle.chars[u.role_id as usize].equip_slots;
+        // `Unit::items` is `[u16; 3]`: never trust a bundle that claims more slots than that.
+        let slots = self.bundle.chars[u.role_id as usize]
+            .equip_slots
+            .min(MAX_UNIT_ITEMS as u8);
         if slots == 0 {
             return false;
         }
@@ -958,12 +1056,10 @@ impl<'a> SimEnv<'a> {
         let is_basic = (it.flags & IF_BASIC) != 0;
         let mut synth_slot: Option<(usize, u16)> = None;
         if is_basic {
-            let bi = it.basic_idx as usize;
             for (i, &ex) in u.items_slice().iter().enumerate() {
-                let ex_it = &self.bundle.items[ex as usize];
+                let Some(ex_it) = self.bundle.items.get(ex as usize) else { continue };
                 if (ex_it.flags & IF_BASIC) != 0 {
-                    let adv = self.bundle.synth_table[bi * self.bundle.n_basic + (ex_it.basic_idx as usize)];
-                    if adv != u16::MAX {
+                    if let Some(adv) = synth_lookup(&self.bundle, it.basic_idx, ex_it.basic_idx) {
                         synth_slot = Some((i, adv));
                         break;
                     }
@@ -1000,12 +1096,10 @@ impl<'a> SimEnv<'a> {
                 // Re-evaluate synth_slot for misplaced target
                 synth_slot = None;
                 if is_basic {
-                    let bi = it.basic_idx as usize;
                     for (i, &ex) in self.field[pos].items_slice().iter().enumerate() {
-                        let ex_it = &self.bundle.items[ex as usize];
+                        let Some(ex_it) = self.bundle.items.get(ex as usize) else { continue };
                         if (ex_it.flags & IF_BASIC) != 0 {
-                            let adv = self.bundle.synth_table[bi * self.bundle.n_basic + (ex_it.basic_idx as usize)];
-                            if adv != u16::MAX {
+                            if let Some(adv) = synth_lookup(&self.bundle, it.basic_idx, ex_it.basic_idx) {
                                 synth_slot = Some((i, adv));
                                 break;
                             }
@@ -1032,8 +1126,10 @@ impl<'a> SimEnv<'a> {
         }
 
         let u_mut = if target_in_field { &mut self.field[pos] } else { &mut self.bench[pos] };
-        let slots2 = self.bundle.chars[u_mut.role_id as usize].equip_slots;
-        if u_mut.item_len >= slots2 {
+        let slots2 = self.bundle.chars[u_mut.role_id as usize]
+            .equip_slots
+            .min(MAX_UNIT_ITEMS as u8);
+        if u_mut.item_len >= slots2 || u_mut.item_len as usize >= MAX_UNIT_ITEMS {
             return false;
         }
         self.bag.remove(bag_idx);
@@ -1077,7 +1173,7 @@ impl<'a> SimEnv<'a> {
         } else {
             &mut self.bench[bpos.unwrap()]
         };
-        let len = u_mut.item_len as usize;
+        let len = (u_mut.item_len as usize).min(MAX_UNIT_ITEMS);
         for i in 0..len {
             out[i] = u_mut.items[i];
         }
@@ -1271,7 +1367,12 @@ impl<'a> SimEnv<'a> {
                 let mut sg_pos: Option<(usize, u8)> = None;
                 if !self.scapegoat_used {
                     for (hi, &(hid, target_role)) in self.modifiers.selected_halos.iter().enumerate() {
-                        if self.bundle.halo_cards[hid as usize].is_scapegoat {
+                        if self
+                            .bundle
+                            .halo_cards
+                            .get(hid as usize)
+                            .is_some_and(|card| card.is_scapegoat)
+                        {
                             sg_pos = Some((hi, target_role));
                             break;
                         }
@@ -1345,17 +1446,18 @@ impl<'a> SimEnv<'a> {
                 if cards.is_empty() {
                     return 1.0;
                 }
+                let choices = self.bundle.env_choices.max(1);
                 let mut opts = Vec::with_capacity(4);
-                self.rng.sample_indices(cards.len(), self.bundle.env_choices, &mut opts);
+                self.rng.sample_indices(cards.len(), choices, &mut opts);
                 if agent.should_refresh_modal(self, 0, &opts) {
                     let mut opts2 = Vec::with_capacity(4);
-                    self.rng.sample_indices(cards.len(), self.bundle.env_choices, &mut opts2);
+                    self.rng.sample_indices(cards.len(), choices, &mut opts2);
                     if !opts2.is_empty() {
                         opts = opts2;
                     }
                 }
                 let ci = self.apply_modal_noise(agent.choose_modal_idx(self, 0, &opts), opts.len());
-                let card_id = opts[ci];
+                let Some(&card_id) = opts.get(ci) else { return 1.0 };
                 self.modifiers.selected_env_id = Some(card_id as u16);
                 let eff = &self.bundle.env_cards[card_id].effect;
                 self.apply_effect_delta(eff);
@@ -1367,17 +1469,24 @@ impl<'a> SimEnv<'a> {
                 if cards.is_empty() {
                     return 1.0;
                 }
+                // Parity with Python `nodes.py::_resolve_strategy_select`: an already-selected
+                // strategy is never offered again.
+                let exclude: Vec<u16> = self.modifiers.selected_strategy_ids.clone();
+                let choices = self.bundle.strategy_choices.max(1);
                 let mut opts = Vec::with_capacity(4);
-                self.rng.sample_indices(cards.len(), self.bundle.strategy_choices, &mut opts);
+                sample_indices_excluding(&mut self.rng, cards.len(), choices, &exclude, &mut opts);
                 if agent.should_refresh_modal(self, 1, &opts) {
                     let mut opts2 = Vec::with_capacity(4);
-                    self.rng.sample_indices(cards.len(), self.bundle.strategy_choices, &mut opts2);
+                    sample_indices_excluding(&mut self.rng, cards.len(), choices, &exclude, &mut opts2);
                     if !opts2.is_empty() {
                         opts = opts2;
                     }
                 }
+                if opts.is_empty() {
+                    return 1.0;
+                }
                 let ci = self.apply_modal_noise(agent.choose_modal_idx(self, 1, &opts), opts.len());
-                let card_id = opts[ci];
+                let Some(&card_id) = opts.get(ci) else { return 1.0 };
                 self.modifiers.selected_strategy_ids.push(card_id as u16);
                 let eff = &self.bundle.strategy_cards[card_id].effect;
                 self.apply_effect_delta(eff);
@@ -1511,21 +1620,28 @@ impl<'a> SimEnv<'a> {
                 if cards.is_empty() || self.field.is_empty() {
                     return 1.0;
                 }
+                let choices = self.bundle.halo_choices.max(1);
                 let mut opts = Vec::with_capacity(4);
-                self.rng.sample_indices(cards.len(), self.bundle.halo_choices, &mut opts);
+                self.rng.sample_indices(cards.len(), choices, &mut opts);
                 for _ in 0..2 {
                     if self.gold < self.bundle.halo_refresh_cost || !agent.should_refresh_modal(self, 6, &opts) {
                         break;
                     }
                     self.gold -= self.bundle.halo_refresh_cost;
                     let mut opts2 = Vec::with_capacity(4);
-                    self.rng.sample_indices(cards.len(), self.bundle.halo_choices, &mut opts2);
+                    self.rng.sample_indices(cards.len(), choices, &mut opts2);
                     if !opts2.is_empty() {
                         opts = opts2;
                     }
                 }
+                if opts.is_empty() {
+                    return 1.0;
+                }
                 let ci = self.apply_modal_noise(agent.choose_modal_idx(self, 6, &opts), opts.len());
-                let card_id = opts[ci];
+                let Some(&card_id) = opts.get(ci) else { return 1.0 };
+                if card_id >= self.bundle.halo_cards.len() {
+                    return 1.0;
+                }
                 let target_role = agent.choose_halo_target(self, card_id);
                 self.modifiers.selected_halos.push((card_id as u16, target_role));
                 let eff = &self.bundle.halo_cards[card_id].effect;
@@ -1564,13 +1680,16 @@ impl<'a> SimEnv<'a> {
             }
             // 8 = equipment_reforge
             8 => {
-                if let Some(pos) = self.bag.iter().position(|&it| (self.bundle.items[it as usize].flags & IF_ADVANCED) != 0) {
+                let target = self.bag.iter().position(|&it| {
+                    self.bundle
+                        .items
+                        .get(it as usize)
+                        .is_some_and(|data| (data.flags & IF_ADVANCED) != 0)
+                });
+                if let Some(pos) = target {
                     let old_it = self.bag[pos];
-                    if self.bundle.advanced_item_ids.len() > 1 {
-                        let mut pick = self.bundle.advanced_item_ids[self.rng.gen_range(self.bundle.advanced_item_ids.len())];
-                        if pick == old_it {
-                            pick = self.bundle.advanced_item_ids[(self.rng.gen_range(self.bundle.advanced_item_ids.len() - 1) + 1) % self.bundle.advanced_item_ids.len()];
-                        }
+                    // The replacement must never be the item being reforged.
+                    if let Some(pick) = pick_reforged_item(&mut self.rng, self.bundle, old_it) {
                         self.bag[pos] = pick;
                     }
                 } else {
@@ -1592,42 +1711,62 @@ impl<'a> SimEnv<'a> {
             .collect();
         sorted_bonds.sort_by(|a, b| b.1.cmp(&a.1));
 
+        // Never index a static table blindly: a truncated bundle must not panic the summary.
+        let bond_name = |b: usize| -> String {
+            self.bundle
+                .bonds
+                .get(b)
+                .map(|bond| bond.name.clone())
+                .unwrap_or_default()
+        };
+        let char_name = |rid: usize| -> String {
+            self.bundle
+                .chars
+                .get(rid)
+                .map(|ch| ch.name.clone())
+                .unwrap_or_default()
+        };
+        let item_name = |item: u16| -> String {
+            self.bundle
+                .items
+                .get(item as usize)
+                .map(|it| it.name.clone())
+                .unwrap_or_default()
+        };
         let main_bond = match main_bond_id {
-            Some(mb) => self.bundle.bonds[mb as usize].name.clone(),
+            Some(mb) => bond_name(mb as usize),
             None => sorted_bonds
                 .first()
-                .map(|&(b, _)| self.bundle.bonds[b as usize].name.clone())
+                .map(|&(b, _)| bond_name(b as usize))
                 .unwrap_or_default(),
         };
         let support_bonds: Vec<String> = sorted_bonds
             .iter()
-            .filter(|&&(b, c)| c >= 2 && self.bundle.bonds[b as usize].name != main_bond)
+            .map(|&(b, c)| (bond_name(b as usize), c))
+            .filter(|(name, count)| *count >= 2 && *name != main_bond)
             .take(3)
-            .map(|&(b, _)| self.bundle.bonds[b as usize].name.clone())
+            .map(|(name, _)| name)
             .collect();
         let final_bonds: HashMap<String, u8> = sorted_bonds
             .iter()
-            .map(|&(b, c)| (self.bundle.bonds[b as usize].name.clone(), c))
+            .map(|&(b, c)| (bond_name(b as usize), c))
+            .filter(|(name, _)| !name.is_empty())
             .collect();
         let final_board: Vec<BoardUnitSummary> = self
             .field
             .iter()
             .map(|u| BoardUnitSummary {
-                role_name: self.bundle.chars[u.role_id as usize].name.clone(),
+                role_name: char_name(u.role_id as usize),
                 cost: u.cost,
                 star: u.star,
                 zone: if u.zone == ROW_BACK { "back".into() } else { "front".into() },
-                items: u
-                    .items_slice()
-                    .iter()
-                    .map(|&it| self.bundle.items[it as usize].name.clone())
-                    .collect(),
+                items: u.items_slice().iter().map(|&it| item_name(it)).collect(),
             })
             .collect();
         let t3 = self.three_star_mask();
         let mut three_star_units = Vec::new();
         for ch in &self.bundle.chars {
-            if (t3 & (1u64 << ch.id)) != 0 {
+            if (ch.id as usize) < MAX_CHARS && (t3 & (1u64 << ch.id)) != 0 {
                 three_star_units.push(ch.name.clone());
             }
         }
@@ -1644,12 +1783,14 @@ impl<'a> SimEnv<'a> {
         } else {
             "B"
         };
-        let last_stage = if self.round_index == 0 {
+        let last_stage = if self.round_index == 0 || self.bundle.stages.is_empty() {
             "1-1".to_string()
         } else {
-            self.bundle.stages[(self.round_index - 1).min(self.bundle.stages.len() - 1)]
-                .stage_id
-                .clone()
+            self.bundle
+                .stages
+                .get((self.round_index - 1).min(self.bundle.stages.len() - 1))
+                .map(|stage| stage.stage_id.clone())
+                .unwrap_or_else(|| "1-1".to_string())
         };
         let mut penalty_stats = HashMap::new();
         penalty_stats.insert("auto_affixes".into(), self.pen_auto_affixes);
@@ -1680,32 +1821,38 @@ impl<'a> SimEnv<'a> {
             total_refreshes: self.total_refreshes,
             total_exp_buys: self.total_exp_buys,
             total_crystal_drops: self.total_crystal_drops,
-            selected_env: self
-                .modifiers
-                .selected_env_id
-                .map(|id| self.bundle.env_cards[id as usize].title.clone()),
+            selected_env: self.modifiers.selected_env_id.and_then(|id| {
+                self.bundle
+                    .env_cards
+                    .get(id as usize)
+                    .map(|card| card.title.clone())
+            }),
             selected_strategies: self
                 .modifiers
                 .selected_strategy_ids
                 .iter()
-                .map(|&id| self.bundle.strategy_cards[id as usize].title.clone())
+                .filter_map(|&id| {
+                    self.bundle
+                        .strategy_cards
+                        .get(id as usize)
+                        .map(|card| card.title.clone())
+                })
                 .collect(),
             selected_halos: self
                 .modifiers
                 .selected_halos
                 .iter()
-                .map(|&(hid, rid)| {
-                    (
-                        self.bundle.halo_cards[hid as usize].title.clone(),
-                        self.bundle.chars[rid as usize].name.clone(),
-                    )
+                .filter_map(|&(hid, rid)| {
+                    self.bundle.halo_cards.get(hid as usize).map(|card| {
+                        (card.title.clone(), char_name(rid as usize))
+                    })
                 })
                 .collect(),
             affixes: self
                 .modifiers
                 .active_affix_ids
                 .iter()
-                .map(|&id| self.bundle.affixes[id as usize].name.clone())
+                .filter_map(|&id| self.bundle.affixes.get(id as usize).map(|a| a.name.clone()))
                 .collect(),
             realism: self.realism.name.clone(),
             penalty_stats,
@@ -1713,3 +1860,63 @@ impl<'a> SimEnv<'a> {
         }
     }
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(id: u16, flags: u16, basic_idx: i8, category_id: u8) -> ItemData {
+        ItemData { id, name: format!("装备{id}"), flags, basic_idx, emblem_bond_id: -1, category_id }
+    }
+
+    #[test]
+    fn exclusion_sampler_skips_used_cards_and_falls_back() {
+        let mut rng = FastRng::seed_from_u64(11);
+        let mut out = Vec::new();
+        sample_indices_excluding(&mut rng, 6, 3, &[0, 1, 2], &mut out);
+        assert_eq!(out.len(), 3);
+        assert!(out.iter().all(|i| *i >= 3 && *i < 6), "已选策略必须被排除: {out:?}");
+        assert_eq!({ let mut s = out.clone(); s.sort_unstable(); s.dedup(); s.len() }, 3, "不得重复抽同一张牌");
+        // Everything excluded => fall back to the full pool instead of returning nothing.
+        sample_indices_excluding(&mut rng, 3, 2, &[0, 1, 2], &mut out);
+        assert_eq!(out.len(), 2);
+        // No options at all stays empty (callers guard on it).
+        sample_indices_excluding(&mut rng, 4, 0, &[], &mut out);
+        assert!(out.is_empty());
+    }
+
+    #[test]
+    fn reforge_never_rolls_the_same_item_back() {
+        let mut bundle = CompiledBundle::default();
+        bundle.items = vec![
+            item(0, IF_BASIC, 0, 0),
+            item(1, IF_ADVANCED, -1, 7),
+            item(2, IF_ADVANCED, -1, 7),
+            item(3, IF_ADVANCED, -1, 9),
+        ];
+        bundle.advanced_item_ids = vec![1, 2, 3];
+        let mut rng = FastRng::seed_from_u64(5);
+        for _ in 0..256 {
+            let pick = pick_reforged_item(&mut rng, &bundle, 1).expect("必须给出替换件");
+            assert_ne!(pick, 1, "重铸不得抽回同一件装备");
+            assert!([2u16, 3].contains(&pick), "应优先抽同类别装备: {pick}");
+        }
+        // Only one advanced item in the pool => nothing comparable to reforge into.
+        bundle.advanced_item_ids = vec![1];
+        assert_eq!(pick_reforged_item(&mut rng, &bundle, 1), None);
+    }
+
+    #[test]
+    fn synth_lookup_rejects_negative_and_out_of_range_indices() {
+        let mut bundle = CompiledBundle::default();
+        bundle.n_basic = 2;
+        bundle.synth_table = vec![u16::MAX, 9, u16::MAX, 11];
+        assert_eq!(synth_lookup(&bundle, 0, 1), Some(9));
+        assert_eq!(synth_lookup(&bundle, 1, 1), Some(11));
+        assert_eq!(synth_lookup(&bundle, 0, 0), None, "u16::MAX 表示无配方");
+        assert_eq!(synth_lookup(&bundle, -1, 1), None);
+        assert_eq!(synth_lookup(&bundle, 5, 1), None);
+        bundle.synth_table.clear();
+        assert_eq!(synth_lookup(&bundle, 0, 1), None, "截断的合成表不得越界");
+    }
+}
+

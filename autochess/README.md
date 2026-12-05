@@ -64,7 +64,7 @@ autochess/
 ├── api/ & web/ & desktop/ # FastAPI 后端、Web 调参看板、Tauri v2 + React 桌面客户端
 ├── data/                  # 声明式赛季规则、攻略/环境/策略表、权重配置与 lineup_ranker.onnx
 ├── docs/                  # 架构总览、桌面端架构、全局设置手册与装备合成树速查
-└── tests/                 # unit / integration / contract / perf 测试套件
+└── tests/                 # 冒烟测试套件（test_smoke.py，不依赖游戏窗口与权重）
 ```
 
 ---
@@ -73,7 +73,7 @@ autochess/
 
 ```powershell
 $env:PYTHONUTF8 = "1"
-..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/unit tests/contract
+..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/test_smoke.py
 ```
 
 更多细节请参阅 [`docs/architecture_overview.md`](docs/architecture_overview.md)、[`docs/settings_guide.md`](docs/settings_guide.md) 与 [`tests/README.md`](tests/README.md)。

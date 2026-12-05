@@ -20,7 +20,10 @@ cw-core/
 │   ├── vision.rs              # ONNX 热路径（YOLO / ArcFace / 空槽头 / 40 维阵容排序）+ 纯 f32 Gallery 检索
 │   ├── protocol.rs            # v1 观测快照、动作请求/回执与点路径投影
 │   ├── pipe_service.rs        # Windows 命名管道 NDJSON 协议、FUSED 急停状态机、单调 dry_run 与 SDDL ACL
-│   └── bin/cw_native_svc.rs   # 命名管道常驻服务可执行体（缓存采集器与视觉管线）
+│   ├── sim/                   # 离线仿真内核（types 编译期 bundle / combat 双轴结算 / env 回合 / agent 策略 / rng）
+│   └── bin/
+│       ├── cw_native_svc.rs   # 命名管道常驻服务可执行体（缓存采集器与视觉管线）
+│       └── cw_sim_fast.rs     # 离线仿真 CLI + `--serve` 常驻 NDJSON worker
 └── tests/
     ├── geometry_vectors.rs    # Python ↔ Rust 561 条金标准向量 0px 对拍
     ├── native_pipe_contract.rs# 命名管道分帧、版本号、FUSED、dry_run 单调性与 SDDL 防注入测试
@@ -55,10 +58,32 @@ cw-core/
 - **管道地址**：默认 `\\.\pipe\StarRailAutoChessNativeDataPlane`，NDJSON 逐行帧，单行上限 **32 MB**（覆盖 1080p/1440p 原始 BGRA Base64 帧）。
 - **权限与并发**：SDDL 仅授权 `SYSTEM` + 当前用户 SID，拒绝远程客户端；首次创建使用 `FILE_FLAG_FIRST_PIPE_INSTANCE` 防抢注；每连接独立工作线程处理，避免长耗时操作阻塞 `emergency_stop`；支持 `ERROR_PIPE_BUSY` 退避重试与完整写回刷新。
 - **9 个原生操作**：`ping`、`health`、`window_info`、`capture_frame`、`mouse_click`、`mouse_drag`、`vision_infer`、`emergency_stop`、`reset_abort`。
+- **零拷贝帧通道（`bgra8_shm`）**：`capture_frame` 返回 `encoding: "bgra8_shm"` 时，帧直接写入命名共享内存
+  `Local\StarRailAutoChessFrameShm_{pid}_g{generation}`（容量 ≥ 16 MiB，1440p 无需重分配），省掉大帧的 Base64 编解码；
+  头部为 32 字节小端结构 `[magic "CWSHMFRM"][seqlock][width][height][stride][byte_len]`，Python 侧读取前后各校验一次
+  seqlock，不一致即拒绝（撕裂帧检测），`bgra8_base64` 仍作为兼容回退。
 - **状态机规则**：
   - `emergency_stop` 锁存 `FUSED`，拦截一切业务操作并同步通知 `ActionActor` 中止在途动作；
   - `dry_run` 只紧不松（`false → true`），放宽必须走 `reset_abort(relax_dry_run=true)`；
   - `v` 版本字段严格校验为非负整数 `1`。
+
+### 2.6 离线仿真原生后端（`cw_sim_fast`）
+- `src/sim/` 是 `cw_sim` 纯 Python 仿真器的 Rust 对等实现：`types.rs` 编译期 `CompiledBundle` / `BatchJob`，
+  `combat.rs` 双轴战斗结算，`env.rs` 回合与商店，`agent.rs` 策略，`rng.rs` 可复现随机。
+  羁绊/角色成员用 `u64` 位图存放，因此单个 bundle 最多承载 **64 条羁绊 / 64 名角色**。
+- `bin/cw_sim_fast.rs` 提供两种模式：
+  - **一次性**：stdin（或 `--request <path>`）读一个 `BatchRequest`，stdout 输出单行 `BatchResponse`；
+  - **`--serve` 常驻 worker**：第 1 行读 `CompiledBundle` 并常驻内存，之后每行读一个 `BatchJob`、写一行
+    `BatchResponse`，消除逐批次的进程启动与 bundle 解析开销（100x+ 离线吞吐的来源）。
+- Python 侧由 `cw_sim` 接入：`self_play.run_batch` 读取 `CW_SIM_BACKEND=auto|rust|python` 选择后端，
+  `cw_sim/rust_bridge.py` 负责常驻 worker 桥接，`CW_SIM_FAST_BIN` 覆盖二进制路径、
+  `CW_SIM_FAST_TIMEOUT_S` 设定单次往返（写请求 + 读响应）超时；
+  worker 的 stderr 由 daemon 线程持续排空（只保留 4 KB 尾部）——避免 Windows 4 KB 管道写满死锁，
+  超过管道缓冲区的请求帧同样走带超时的后台写线程（小帧内联），失败时把 stderr 尾部拼进 `RuntimeError`。
+- 构建（无需任何默认特性，不拉 ONNX/Win32 依赖）：
+  ```bash
+  cargo build --release --bin cw_sim_fast --no-default-features   # 产物 target/release/cw_sim_fast[.exe]
+  ```
 
 ---
 

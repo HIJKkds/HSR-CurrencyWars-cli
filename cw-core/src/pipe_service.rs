@@ -207,13 +207,30 @@ pub fn dispatch(request: &NativeRequest, state: &DataPlaneState, ops: &dyn DataP
     };
     NativeResponse::success(request, state, result)
 }
+/// Encode one outbound frame, downgrading an over-long payload to a `frame_too_large` error.
+///
+/// The wire protocol is line-framed: a truncated/oversized frame would desynchronize the client
+/// parser, so an over-limit response is always replaced by a small, parseable error frame.
+pub fn encode_response_bounded(response: &NativeResponse, state: &DataPlaneState) -> Vec<u8> {
+    let bytes = response.encode_line();
+    if bytes.len() <= MAX_LINE_BYTES {
+        return bytes;
+    }
+    let too_large = NativeResponse::failure(
+        &NativeRequest::default(),
+        state,
+        "frame_too_large",
+        format!("响应帧 {} 字节超过上限 {} 字节", bytes.len(), MAX_LINE_BYTES),
+    );
+    too_large.encode_line()
+}
 /// Handle one line of text, returning one response line (with `\n`).
 pub fn handle_line(line: &str, state: &DataPlaneState, ops: &dyn DataPlaneOps, pipe_name: &str) -> String {
-    let bytes = match NativeRequest::parse_line(line) {
-        Ok(r) => dispatch(&r, state, ops, pipe_name).encode_line(),
-        Err(e) => NativeResponse::failure(&NativeRequest::default(), state, "protocol_error", e.to_string()).encode_line(),
+    let response = match NativeRequest::parse_line(line) {
+        Ok(request) => dispatch(&request, state, ops, pipe_name),
+        Err(e) => NativeResponse::failure(&NativeRequest::default(), state, "protocol_error", e.to_string()),
     };
-    String::from_utf8_lossy(&bytes).to_string()
+    String::from_utf8_lossy(&encode_response_bounded(&response, state)).to_string()
 }
 /// SDDL granting SYSTEM and one user full access (no inheritance).
 pub fn user_scoped_sddl(user_sid: &str) -> String { format!("D:P(A;;GA;;;SY)(A;;GA;;;{})", user_sid.trim()) }
@@ -257,12 +274,24 @@ impl PipeServiceConfig {
 }
 pub mod util {
     /// Split complete `\n` frames, keeping a partial tail buffered.
+    ///
+    /// One linear scan over the buffer and exactly one `drain` at the end: the previous
+    /// `position`+`drain` loop was O(n²) because every frame shifted the remaining bytes.
     pub fn drain_lines(buffer: &mut Vec<u8>) -> Vec<String> {
         let mut lines = Vec::new();
-        while let Some(i) = buffer.iter().position(|b| *b == b'\n') {
-            let raw: Vec<u8> = buffer.drain(..=i).collect();
-            let text = String::from_utf8_lossy(&raw[..raw.len() - 1]).trim().to_string();
-            if !text.is_empty() { lines.push(text); }
+        let mut consumed = 0usize;
+        for (idx, byte) in buffer.iter().enumerate() {
+            if *byte != b'\n' {
+                continue;
+            }
+            let text = String::from_utf8_lossy(&buffer[consumed..idx]).trim().to_string();
+            if !text.is_empty() {
+                lines.push(text);
+            }
+            consumed = idx + 1;
+        }
+        if consumed > 0 {
+            buffer.drain(..consumed);
         }
         lines
     }
@@ -407,7 +436,15 @@ mod winp {
                 break;
             }
             for line in util::drain_lines(&mut pending) {
-                let bytes = handle_line(&line, state, ops, pipe_name).into_bytes();
+                let mut bytes = handle_line(&line, state, ops, pipe_name).into_bytes();
+                // Defence in depth: `handle_line` is already bounded, but a frame must never
+                // exceed the protocol limit on the wire.
+                if bytes.len() > MAX_LINE_BYTES {
+                    bytes = encode_response_bounded(
+                        &NativeResponse::failure(&NativeRequest::default(), state, "frame_too_large", "响应帧超长"),
+                        state,
+                    );
+                }
                 if !write_all(handle, &bytes) { return; }
             }
         }
@@ -424,3 +461,58 @@ mod winp {
         true
     }
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drain_lines_keeps_partial_tail_and_consumes_complete_frames() {
+        let mut buffer: Vec<u8> = b"{\"op\":\"pi".to_vec();
+        assert!(util::drain_lines(&mut buffer).is_empty(), "半包不得被交付");
+        buffer.extend_from_slice(b"ng\"}\n  \n{\"op\":\"health\"}\n{\"op\":".as_slice());
+        let lines = util::drain_lines(&mut buffer);
+        assert_eq!(lines, vec!["{\"op\":\"ping\"}".to_string(), "{\"op\":\"health\"}".to_string()]);
+        assert_eq!(buffer, b"{\"op\":".to_vec(), "只保留未完成的尾帧");
+        // Empty buffer stays empty and is never drained spuriously.
+        assert!(util::drain_lines(&mut buffer).is_empty());
+        assert_eq!(buffer, b"{\"op\":".to_vec());
+    }
+
+    #[test]
+    fn drain_lines_is_linear_for_many_frames() {
+        let mut buffer: Vec<u8> = Vec::new();
+        for i in 0..20_000u32 {
+            buffer.extend_from_slice(format!("{{\"id\":{i}}}\n").as_bytes());
+        }
+        let start = std::time::Instant::now();
+        let lines = util::drain_lines(&mut buffer);
+        let elapsed = start.elapsed();
+        assert_eq!(lines.len(), 20_000);
+        assert!(buffer.is_empty());
+        // O(n²) byte shifting on 20k frames took seconds; linear scan stays well under that.
+        assert!(elapsed < std::time::Duration::from_secs(2), "drain_lines 退化为 O(n²): {elapsed:?}");
+    }
+
+    #[test]
+    fn oversized_responses_downgrade_to_frame_too_large_instead_of_truncating() {
+        let state = DataPlaneState::new(true);
+        let small = NativeResponse::failure(&NativeRequest::default(), &state, "boom", "small");
+        let bounded = encode_response_bounded(&small, &state);
+        assert!(bounded.len() <= MAX_LINE_BYTES);
+        assert_eq!(bounded.last(), Some(&b'\n'));
+        assert!(!NativeResponse::parse_line(std::str::from_utf8(&bounded).unwrap()).unwrap().ok);
+
+        let huge = NativeResponse::success(
+            &NativeRequest::default(),
+            &state,
+            json!({ "pad": "x".repeat(MAX_LINE_BYTES + 64) }),
+        );
+        assert!(huge.encode_line().len() > MAX_LINE_BYTES);
+        let bounded = encode_response_bounded(&huge, &state);
+        assert!(bounded.len() <= MAX_LINE_BYTES, "超限响应必须被替换，而不是发出破帧");
+        let parsed = NativeResponse::parse_line(std::str::from_utf8(&bounded).unwrap()).expect("替换帧必须可解析");
+        assert!(!parsed.ok);
+        assert_eq!(parsed.reason, "frame_too_large");
+    }
+}
+

@@ -53,8 +53,28 @@ def reset_native_client() -> None:
         _PROBED = False
 
 
+_FUSED_REASON = "fused"
+
+
 def _is_fused_error(exc: BaseException) -> bool:
-    return getattr(exc, "reason", None) == "fused"
+    """FUSED 急停判定：兼容原生客户端的 reason 字段与 fused 布尔标记。"""
+    if str(getattr(exc, "reason", "") or "") == _FUSED_REASON:
+        return True
+    return bool(getattr(exc, "fused", False))
+
+
+def _as_fused_error(exc: BaseException) -> BaseException:
+    """把 FUSED 异常规整为带 reason="fused" 的 NativeDataPlaneError，供 action.py 统一识别并熔断。"""
+    if str(getattr(exc, "reason", "") or "") == _FUSED_REASON:
+        return exc
+    try:
+        from core.infra.native_client import NativeDataPlaneError
+    except Exception:  # pragma: no cover - 原生客户端缺失时保持原异常
+        return exc
+    try:
+        return NativeDataPlaneError(str(exc) or _FUSED_REASON, reason=_FUSED_REASON)
+    except Exception:  # pragma: no cover - 构造失败时保持原异常
+        return exc
 
 
 def native_click(x: float, y: float, normalized: bool = False) -> bool:
@@ -70,7 +90,7 @@ def native_click(x: float, y: float, normalized: bool = False) -> bool:
     except Exception as exc:
         if _is_fused_error(exc):
             logger.warning("原生数据面处于 FUSED 急停状态，拒绝回退本地点击: %s", exc)
-            raise
+            raise _as_fused_error(exc) from exc
         logger.debug("原生点击失败，回退 SendInput: %s", exc)
         return False
 
@@ -86,7 +106,7 @@ def native_drag(x1: float, y1: float, x2: float, y2: float) -> bool:
     except Exception as exc:
         if _is_fused_error(exc):
             logger.warning("原生数据面处于 FUSED 急停状态，拒绝回退本地拖拽: %s", exc)
-            raise
+            raise _as_fused_error(exc) from exc
         logger.debug("原生拖拽失败，回退 WindMouse: %s", exc)
         return False
 

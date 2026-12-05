@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-04T15:16:04.239266+00:00",
+  "generated_at": "2026-12-05T03:59:59.993227+00:00",
   "scan_root": "autochess/core",
   "packages": [
     "decision",
@@ -45,7 +45,7 @@
     "season/strategy_matcher.py": 1,
     "state_machine/__init__.py": 0,
     "state_machine/_runner/__init__.py": 0,
-    "state_machine/_runner/guards.py": 25,
+    "state_machine/_runner/guards.py": 29,
     "state_machine/_runner/lifecycle.py": 0,
     "state_machine/_runner/progress_watchdog.py": 11,
     "state_machine/_runner/telemetry_hook.py": 2,
@@ -85,7 +85,7 @@
     "state_machine/nodes/supply_node.py": 6,
     "state_machine/nodes/tea_break_node.py": 52,
     "state_machine/nodes/three_card_selector.py": 43,
-    "state_machine/runner.py": 39,
+    "state_machine/runner.py": 40,
     "state_machine/scorer.py": 0,
     "state_machine/session_store.py": 0,
     "state_machine/subtasks/__init__.py": 0,

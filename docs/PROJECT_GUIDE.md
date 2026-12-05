@@ -78,6 +78,7 @@
 
 - **完全独立**：只依赖 Python 标准库和 `cw_sim/data/*.json`，不 import `autochess` 或 `torch`/`cv2`。
 - **硬性机制锁死**：初始 Lv3、人口 = 等级、连胜 `+1/+2/+3` 无连败奖励、利息每 10 金 +1 上限 +5、分费卡池（5 费严格 9 张）、晶矿掉落与商店刷新异步独立、3★ 不再入池、卸装/溢出必回背包。
+- **可选 Rust 加速**：编译 `cw-core` 的 `cw_sim_fast` 后由 `cw_sim/rust_bridge.py` 自动接管（`CW_SIM_BACKEND=auto|rust|python` 可强制后端），`--serve` 常驻 worker 省掉逐批次的进程启动与 bundle 解析；未编译时自动回退纯 Python 实现。
 - **常用工作流**：
   1. 同步数据快照：`python cw_sim/sync_data.py --check`
   2. 社区样本校准：`python -m cw_sim.cli calibrate`
@@ -92,7 +93,7 @@
 | --- | --- |
 | Rust 数据面单元测试 + 0px 几何对拍 + ONNX 实模型对拍 | `cd cw-core && cargo test` |
 | Rust Windows 目标交叉检查（Linux 环境下） | `cd cw-core && cargo check --all-targets --target x86_64-pc-windows-gnu` |
-| Python 核心契约与单元测试（不依赖游戏窗口与权重） | `cd autochess && ..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/unit tests/contract` |
+| Python 冒烟测试（不依赖游戏窗口与权重） | `cd autochess && ..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/test_smoke.py` |
 | 仿真器机制边界与自博弈测试 | `python -m unittest cw_sim.tests.test_cw_sim -v` |
 | 校验赛季资产与合成闭合度 | `cd autochess && ..\YOLO\.venv\Scripts\python.exe main.py --validate-season` |
 

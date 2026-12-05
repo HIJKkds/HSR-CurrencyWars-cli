@@ -8,18 +8,29 @@
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import os
+import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 logger = logging.getLogger("TimingCalibrator")
 
-PROFILE_SCHEMA_VERSION = 1
+# v2: 权重文件 mtime/size 计入环境签名，且延迟聚合改为去极值稳健估计
+PROFILE_SCHEMA_VERSION = 2
+
+# 允许校准回写的 timing 字段（frozen dataclass 需整体 replace 后重绑）
+_TIMING_FIELDS: Tuple[str, ...] = (
+    "runner_loop_tick_target_s",
+    "combat_poll_sleep_s",
+    "visual_transition_poll_interval_s",
+    "visual_transition_timeout_s",
+)
 
 
 def _default_profile_path() -> Path:
@@ -30,8 +41,25 @@ def _default_profile_path() -> Path:
         return Path(__file__).resolve().parents[2] / "data" / "runtime_timing_profile.json"
 
 
+def _weights_fingerprint(recognizer: Any) -> str:
+    """权重文件指纹 (mtime:size)：换同名模型（文件被覆盖）时也会触发重新校准，而不是误复用旧缓存。"""
+    for attr in ("yolo_weights", "model_path", "onnx_path"):
+        raw = getattr(recognizer, attr, None)
+        if not raw:
+            continue
+        try:
+            stat = Path(str(raw)).stat()
+        except (OSError, ValueError):
+            continue
+        try:
+            return "%d:%d" % (int(stat.st_mtime), int(stat.st_size))
+        except (OverflowError, ValueError):
+            continue
+    return "na"
+
+
 def build_env_signature(recognizer: Any) -> str:
-    """构造当前推理环境签名：设备/ONNX开关/执行提供器/权重/CPU核数任一变化即触发重新校准。"""
+    """构造当前推理环境签名：设备/ONNX开关/执行提供器/权重文件指纹/CPU核数任一变化即触发重新校准。"""
     device = str(getattr(recognizer, "device", "unknown") or "unknown").strip().lower()
     prefer_onnx = bool(getattr(recognizer, "prefer_onnx", False))
     model = getattr(recognizer, "yolo_model", None)
@@ -53,6 +81,7 @@ def build_env_signature(recognizer: Any) -> str:
         f"cls={model_cls}",
         f"ep={','.join(providers) or 'none'}",
         f"w={weights_name}",
+        f"wm={_weights_fingerprint(recognizer)}",
         f"cpu={cpu_cnt}",
     ])
 
@@ -96,64 +125,165 @@ def compute_calibrated_timing(yolo_p90_ms: float, full_p90_ms: float) -> Dict[st
     }
 
 
-def _benchmark_recognizer(recognizer: Any, *, warmup_runs: int = 1, timed_runs: int = 4) -> Dict[str, float]:
-    """在 1920x1080 合成测试帧上量化 YOLO 与全链路推理耗时（不依赖游戏当前界面）。"""
+def _robust_p90(values: Sequence[float]) -> float:
+    """小样本稳健上界：样本 >= 4 时先去掉最冷启动的一次与最抖的一次，再取剩余样本的 p90。
+
+    避免「冷启动单次尖峰」把轮询间隔永久钉死在最慢档（历史上 n=4 时 p90 恒等于最大值）。
+    """
+    ordered = sorted(float(v) for v in values)
+    if not ordered:
+        return 0.0
+    if len(ordered) < 4:
+        return _percentile(ordered, 90.0)
+    return _percentile(ordered[1:-1], 90.0)
+
+
+def _benchmark_recognizer(recognizer: Any, *, warmup_runs: int = 1, timed_runs: int = 4,
+                          stop_event: Optional[Any] = None) -> Dict[str, Any]:
+    """在 1920x1080 合成测试帧上量化 YOLO 与全链路推理耗时（不依赖游戏当前界面）。
+
+    `stop_event`（由 runner 传入 self._stop_event）一旦置位立即中止测量，保证
+    「用户停止 -> 主控线程退出」不被一次完整基准拖住，绝不阻塞 stop().join(2s)。
+    """
+
+    def _stop_requested() -> bool:
+        try:
+            return bool(stop_event is not None and stop_event.is_set())
+        except Exception:
+            return False
+
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
     frame[120:960, 180:1740] = (32, 40, 48)
 
-    for _ in range(max(1, int(warmup_runs))):
-        recognizer.recognize(frame, run_ocr=False, run_metric=False, skip_if_static=False)
-
     yolo_times: List[float] = []
     full_times: List[float] = []
-    for _ in range(max(1, int(timed_runs))):
-        t0 = time.perf_counter()
-        recognizer.recognize(frame, run_ocr=False, run_metric=False, skip_if_static=False)
-        yolo_times.append((time.perf_counter() - t0) * 1000.0)
-
-        t1 = time.perf_counter()
-        recognizer.recognize(frame, run_ocr=True, run_metric=True, skip_if_static=False)
-        full_times.append((time.perf_counter() - t1) * 1000.0)
-
-    # 清理合成帧留下的静态帧缓存，绝不污染后续真实游戏帧
+    aborted = False
     try:
-        from core.perception._recognizer.yolo_runtime import YoloRuntime
-        YoloRuntime.invalidate_static_frame_cache(recognizer)
-    except Exception:
-        pass
+        for _ in range(max(1, int(warmup_runs))):
+            if _stop_requested():
+                aborted = True
+                break
+            recognizer.recognize(frame, run_ocr=False, run_metric=False, skip_if_static=False)
+
+        if not aborted:
+            for _ in range(max(1, int(timed_runs))):
+                if _stop_requested():
+                    aborted = True
+                    break
+                t0 = time.perf_counter()
+                recognizer.recognize(frame, run_ocr=False, run_metric=False, skip_if_static=False)
+                yolo_times.append((time.perf_counter() - t0) * 1000.0)
+
+                if _stop_requested():
+                    aborted = True
+                    break
+                t1 = time.perf_counter()
+                recognizer.recognize(frame, run_ocr=True, run_metric=True, skip_if_static=False)
+                full_times.append((time.perf_counter() - t1) * 1000.0)
+    finally:
+        # 清理合成帧留下的静态帧缓存，绝不污染后续真实游戏帧
+        try:
+            from core.perception._recognizer.yolo_runtime import YoloRuntime
+            YoloRuntime.invalidate_static_frame_cache(recognizer)
+        except Exception:
+            pass
+
+    if aborted or not yolo_times or not full_times:
+        return {"aborted": True, "samples": len(yolo_times),
+                "yolo_p50_ms": 0.0, "yolo_p90_ms": 0.0, "full_p50_ms": 0.0, "full_p90_ms": 0.0}
 
     return {
+        "samples": len(yolo_times),
         "yolo_p50_ms": round(_percentile(yolo_times, 50.0), 2),
-        "yolo_p90_ms": round(_percentile(yolo_times, 90.0), 2),
+        "yolo_p90_ms": round(_robust_p90(yolo_times), 2),
         "full_p50_ms": round(_percentile(full_times, 50.0), 2),
-        "full_p90_ms": round(_percentile(full_times, 90.0), 2),
+        "full_p90_ms": round(_robust_p90(full_times), 2),
     }
 
 
-def apply_calibrated_timing(timing_values: Dict[str, Any], settings_obj: Optional[Any] = None) -> None:
-    """将校准结果写入运行期 GLOBAL_SETTINGS.timing 与 capture.max_fps。"""
+def _rebind_group(settings_obj: Any, group_name: str, updates: Dict[str, Any]) -> bool:
+    """把 updates 写入 settings_obj.<group_name> 并返回是否成功。
+
+    分组是 dataclass(frozen=True)：原地 setattr 会抛 FrozenInstanceError（历史 P0 被吞后 100% 空转），
+    因此用 dataclasses.replace(...) 构造新实例，再用 object.__setattr__ 重绑回归属对象。
+    """
+    group = getattr(settings_obj, group_name, None)
+    if group is None or not updates:
+        return False
+    try:
+        rebound = dataclasses.replace(group, **updates)
+    except Exception as exc:
+        logger.debug("%s 分组不支持 dataclasses.replace（非 dataclass？），回退原地赋值: %s", group_name, exc)
+        changed = False
+        for key, value in updates.items():
+            try:
+                object.__setattr__(group, key, value)
+                changed = True
+            except Exception:
+                pass
+        return changed
+    try:
+        object.__setattr__(settings_obj, group_name, rebound)
+    except Exception as exc:
+        logger.warning("回写 %s 校准参数失败: %s", group_name, exc)
+        return False
+    return True
+
+
+def _coerce_group_updates(group_name: str, group: Any, timing_values: Dict[str, Any]) -> Dict[str, Any]:
+    """按分组挑选可回写字段并做类型收敛（timing 为 float，capture.max_fps 为 int）。"""
+    updates: Dict[str, Any] = {}
+    if group_name == "capture":
+        if "capture_max_fps" in timing_values and hasattr(group, "max_fps"):
+            try:
+                updates["max_fps"] = int(timing_values["capture_max_fps"])
+            except (TypeError, ValueError):
+                pass
+        return updates
+    for key in _TIMING_FIELDS:
+        if key not in timing_values or not hasattr(group, key):
+            continue
+        try:
+            updates[key] = float(timing_values[key])
+        except (TypeError, ValueError):
+            continue
+    return updates
+
+
+def apply_calibrated_timing(timing_values: Dict[str, Any], settings_obj: Optional[Any] = None) -> bool:
+    """将校准结果写入运行期 GLOBAL_SETTINGS.timing 与 capture.max_fps（frozen 安全的整体重绑）。
+
+    返回是否至少有一项生效；回写后立即回读校验，frozen 实例静默失败会被暴露为 WARNING。
+    """
+    if not isinstance(timing_values, dict) or not timing_values:
+        return False
     if settings_obj is None:
         from core.settings import GLOBAL_SETTINGS
         settings_obj = GLOBAL_SETTINGS
+    applied = False
     timing = getattr(settings_obj, "timing", None)
     if timing is not None:
-        for key in (
-            "runner_loop_tick_target_s",
-            "combat_poll_sleep_s",
-            "visual_transition_poll_interval_s",
-            "visual_transition_timeout_s",
-        ):
-            if key in timing_values and hasattr(timing, key):
+        updates = _coerce_group_updates("timing", timing, timing_values)
+        if updates:
+            applied = _rebind_group(settings_obj, "timing", updates) or applied
+            # 回写校验：确认新实例真的被挂回（而不是被静默吞掉的 FrozenInstanceError）
+            rebound = getattr(settings_obj, "timing", None)
+            for key, want in updates.items():
+                got = getattr(rebound, key, None)
                 try:
-                    setattr(timing, key, float(timing_values[key]))
-                except Exception:
-                    pass
+                    ok = got is not None and abs(float(got) - float(want)) <= 1e-9
+                except (TypeError, ValueError):
+                    ok = False
+                if not ok:
+                    logger.warning("timing.%s 回写校验失败: want=%r got=%r", key, want, got)
+                    applied = False
+                    break
     capture = getattr(settings_obj, "capture", None)
-    if capture is not None and "capture_max_fps" in timing_values and hasattr(capture, "max_fps"):
-        try:
-            setattr(capture, "max_fps", int(timing_values["capture_max_fps"]))
-        except Exception:
-            pass
+    if capture is not None:
+        updates = _coerce_group_updates("capture", capture, timing_values)
+        if updates:
+            applied = _rebind_group(settings_obj, "capture", updates) or applied
+    return applied
 
 
 def _load_profile(path: Path) -> Optional[Dict[str, Any]]:
@@ -167,13 +297,20 @@ def _load_profile(path: Path) -> Optional[Dict[str, Any]]:
 
 
 def _save_profile(path: Path, payload: Dict[str, Any]) -> None:
+    """原子写入校准缓存：进程/线程唯一临时名 + os.replace，避免并发写互相截断或留下半文件。"""
+    tmp: Optional[Path] = None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
+        tmp = path.with_name("%s.%d.%d.tmp" % (path.name, os.getpid(), threading.get_ident()))
         tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(path)
+        os.replace(tmp, path)
     except Exception as exc:
         logger.debug("写入截屏间隔校准缓存失败: %s", exc)
+        try:
+            if tmp is not None and tmp.is_file():
+                tmp.unlink()
+        except Exception:
+            pass
 
 
 def calibrate_and_apply_timing(
@@ -183,9 +320,29 @@ def calibrate_and_apply_timing(
     force: bool = False,
     settings_obj: Optional[Any] = None,
     logger_cb: Optional[Callable[[str], None]] = None,
+    stop_event: Optional[Any] = None,
 ) -> Optional[Dict[str, Any]]:
-    """首次启动或推理内核/设备变更时自动测速并定量应用截屏与轮询间隔。"""
+    """首次启动或推理内核/设备变更时自动测速并定量应用截屏与轮询间隔。
+
+    `stop_event` 由 runner 传入 self._stop_event：停止对局时立刻放弃基准测量并跳过写缓存，
+    保证主控线程不会被一次完整基准拖住（stop().join(2s) 绝不被阻塞）。
+    """
     if recognizer is None or not hasattr(recognizer, "recognize"):
+        return None
+
+    def _stop_requested() -> bool:
+        try:
+            return bool(stop_event is not None and stop_event.is_set())
+        except Exception:
+            return False
+
+    def _emit(message: str) -> None:
+        if callable(logger_cb):
+            logger_cb(message)
+        else:
+            logger.info(message)
+
+    if _stop_requested():
         return None
     path = Path(profile_path) if profile_path is not None else _default_profile_path()
     sig = build_env_signature(recognizer)
@@ -204,15 +361,14 @@ def calibrate_and_apply_timing(
             f"tick={t.get('runner_loop_tick_target_s')}s, combat={t.get('combat_poll_sleep_s')}s, "
             f"max_fps={t.get('capture_max_fps')}"
         )
-        if callable(logger_cb):
-            logger_cb(msg)
-        else:
-            logger.info(msg)
+        _emit(msg)
         return cached
 
-    if callable(logger_cb):
-        logger_cb("[TimingCalibrator] 检测到首次运行或推理设备变更，正在定量校准截屏与轮询间隔...")
-    bench = _benchmark_recognizer(recognizer)
+    _emit("[TimingCalibrator] 检测到首次运行或推理设备变更，正在定量校准截屏与轮询间隔...")
+    bench = _benchmark_recognizer(recognizer, stop_event=stop_event)
+    if bench.get("aborted"):
+        _emit("[TimingCalibrator] 校准被中止（采集期间收到停止信号或有效样本不足），保留当前节奏且不写缓存。")
+        return None
     timing = compute_calibrated_timing(bench["yolo_p90_ms"], bench["full_p90_ms"])
     payload = {
         "schema_version": PROFILE_SCHEMA_VERSION,
@@ -221,6 +377,8 @@ def calibrate_and_apply_timing(
         "benchmark": bench,
         "timing": timing,
     }
+    if _stop_requested():
+        return None
     _save_profile(path, payload)
     apply_calibrated_timing(timing, settings_obj=settings_obj)
     msg = (
@@ -230,10 +388,7 @@ def calibrate_and_apply_timing(
         f"transition={timing['visual_transition_poll_interval_s']}s/{timing['visual_transition_timeout_s']}s, "
         f"max_fps={timing['capture_max_fps']}"
     )
-    if callable(logger_cb):
-        logger_cb(msg)
-    else:
-        logger.info(msg)
+    _emit(msg)
     return payload
 
 

@@ -10,6 +10,14 @@ use std::collections::HashMap;
 pub const MAX_CHARS: usize = 64;
 pub const MAX_BONDS: usize = 64;
 pub const MAX_BASIC_ITEMS: usize = 16;
+/// Hard ceiling of learnable levels (`pop_by_level` / `exp_to_next` are `[_; 12]`).
+pub const MAX_LEVELS: usize = 12;
+/// Hard ceiling of bench slots (slot masks are `u32`, so `slot_idx` must stay below 32).
+pub const MAX_BENCH_SIZE: usize = 32;
+/// Bench slots used when a job does not ask for a specific size.
+pub const DEFAULT_BENCH_SIZE: usize = 9;
+/// Item slots per unit (`Unit::items` is `[u16; 3]`).
+pub const MAX_UNIT_ITEMS: usize = 3;
 
 // Character role/trait bitflags
 pub const CF_CARRY: u16 = 1 << 0;
@@ -326,7 +334,7 @@ pub struct DifficultyConfig {
     pub enemy_speed_pct: f64,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct CompiledBundle {
     pub chars: Vec<CharData>,
     pub bonds: Vec<BondData>,
@@ -396,7 +404,7 @@ pub struct CompiledBundle {
     pub gp_has_prior: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct PolicyDna {
     pub buy_threshold: f64,
     pub main_bond_bonus: f64,
@@ -472,7 +480,7 @@ pub struct BatchRequest {
 
 
 /// Lightweight per-batch job payload for `--serve` persistent worker mode (reuses pre-loaded `CompiledBundle`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct BatchJob {
     pub seeds: Vec<u64>,
     pub difficulty: String,

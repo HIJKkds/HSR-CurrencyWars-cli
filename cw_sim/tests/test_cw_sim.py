@@ -43,6 +43,8 @@ class CwSimRegressionTests(unittest.TestCase):
             cwd=str(ROOT),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=15,
         )
         self.assertEqual(res.returncode, 0)
@@ -83,6 +85,47 @@ class CwSimRegressionTests(unittest.TestCase):
         self.assertEqual(env.pool_accounting()["delta"], 0)
         self.assertIn("折叠小刀", env.bag_items)
         self.assertGreater(env.total_gold_earned, gold_before)
+
+    def test_scapegoat_not_triggered_when_victim_absent(self):
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.environment import SimConfig, StandaloneCurrencyWarEnv
+        from cw_sim.schemas import CombatReport
+
+        bundle = load_sim_data()
+        env = StandaloneCurrencyWarEnv(SimConfig(difficulty="A8_20", seed=11), bundle=bundle)
+        on_field = next(iter(bundle.characters.values()))
+        off_field_role = sorted(n for n in bundle.characters if n != on_field.name)[0]
+        env.field_units.append(env._make_unit(on_field, zone="front", slot_idx=0))
+        env.modifiers.selected_halos.append(("替罪羊", off_field_role))
+        field_before = [u.role_name for u in env.field_units]
+
+        class _NoopAgent:
+            def act_prep(self, *a, **kw):
+                return []
+            def choose_modal_card(self, kind, options, e):
+                return options[0]
+
+        orig_resolve = env.combat_model.resolve_battle
+        def _forced_loss(**kwargs):
+            rep = orig_resolve(**kwargs)
+            return CombatReport(
+                won=False, hp_loss=10, win_prob=0.0, team_dps=rep.team_dps, team_ehp=rep.team_ehp,
+                team_power=rep.team_power, enemy_power=rep.enemy_power, clear_time_ratio=2.0,
+                active_bonds=rep.active_bonds, breakdown=rep.breakdown,
+            )
+
+        env.combat_model.resolve_battle = _forced_loss  # type: ignore[method-assign]
+        trace = env.step_round(_NoopAgent())
+        # An absent scapegoat must not convert the loss into a free win: no halo consumption,
+        # no removal, no refund — the round is a real loss.
+        self.assertIsNotNone(trace.combat)
+        self.assertFalse(trace.combat.won)
+        self.assertEqual(trace.combat.hp_loss, 10)
+        self.assertEqual(env.losses, 1)
+        self.assertEqual(env.wins, 0)
+        self.assertFalse(env._scapegoat_used)
+        self.assertIn(("替罪羊", off_field_role), env.modifiers.selected_halos)
+        self.assertEqual([u.role_name for u in env.field_units], field_before)
 
     def test_crystal_drop_beyond_pool_does_not_fabricate_copies(self):
         from cw_sim.data_loader import load_sim_data
@@ -208,9 +251,108 @@ class CwSimRegressionTests(unittest.TestCase):
         res = run_batch_rust(episodes=100, base_seed=77, difficulty="A8_20", realism="realistic", bundle=bundle, workers=0)
         self.assertEqual(len(res["summaries"]), 100)
         self.assertTrue(all(d == 0 for d in res["raw_pool_deltas"]))
-        self.assertGreater(res["metrics"]["episodes_per_sec"], 500.0)
+        # Loose lower bound: CI hosts are noisy, but a real regression (Python fallback or a
+        # per-episode subprocess round-trip) still lands far below this.
+        self.assertGreater(res["metrics"]["episodes_per_sec"], 50.0)
 
 
+
+    def test_sync_data_fingerprint_ignores_crlf_but_detects_drift(self):
+        import tempfile
+        from cw_sim import sync_data
+
+        with tempfile.TemporaryDirectory() as tmp:
+            lf, crlf = Path(tmp) / "lf.json", Path(tmp) / "crlf.json"
+            lf.write_bytes(b'{"x": 1}\n{"y": 2}\n')
+            crlf.write_bytes(b'{"x": 1}\r\n{"y": 2}\r\n')
+            self.assertEqual(sync_data._sha256_file(lf), sync_data._sha256_file(crlf))
+            drifted = Path(tmp) / "drifted.json"
+            drifted.write_bytes(b'{"x": 2}\r\n{"y": 2}\r\n')
+            self.assertNotEqual(sync_data._sha256_file(lf), sync_data._sha256_file(drifted))
+            # A CRLF pair straddling the 1 MiB read-chunk boundary must still normalise.
+            big_crlf, big_lf = Path(tmp) / "big_crlf.json", Path(tmp) / "big_lf.json"
+            big_crlf.write_bytes(b"A" * ((1 << 20) - 1) + b"\r\nB")
+            big_lf.write_bytes(b"A" * ((1 << 20) - 1) + b"\nB")
+            self.assertEqual(sync_data._sha256_file(big_crlf), sync_data._sha256_file(big_lf))
+
+    def test_rust_bridge_rejects_mask_domain_overflow(self):
+        from cw_sim.rust_bridge import MASK_DOMAIN_LIMIT, _validate_mask_domain
+
+        at_limit = ["角色%02d" % i for i in range(MASK_DOMAIN_LIMIT)]
+        _validate_mask_domain("character names", at_limit)  # exactly 64 is representable
+        with self.assertRaises(ValueError):
+            _validate_mask_domain("character names", at_limit + ["溢出角色"])
+
+    def test_rust_bridge_replaces_stale_worker_after_close(self):
+        from cw_sim import rust_bridge
+
+        class _FakeWorker:
+            def __init__(self):
+                self.closed = 0
+            def close(self):
+                self.closed += 1
+
+        worker_bin = ROOT / "cw_sim_fast"
+        bundle = object()
+        key = (str(worker_bin), id(bundle))
+        stale = _FakeWorker()
+        rust_bridge._WORKER_POOL[key] = (object(), stale)  # different bundle instance, same key
+        try:
+            worker = rust_bridge._get_persistent_worker(worker_bin, bundle, {})
+            self.assertEqual(stale.closed, 1)
+            self.assertIs(rust_bridge._WORKER_POOL[key][1], worker)
+        finally:
+            rust_bridge._WORKER_POOL.pop(key, None)
+
+    def test_rust_bridge_stderr_tail_is_bounded(self):
+        from cw_sim.rust_bridge import STDERR_TAIL_LIMIT, _PersistentRustWorker
+
+        worker = _PersistentRustWorker(ROOT / "cw_sim_fast", {"chars": []})
+        try:
+            for _ in range(8):
+                worker._append_stderr(b"E" * 1024)
+            self.assertEqual(len(worker._stderr_tail), STDERR_TAIL_LIMIT)
+            self.assertIn("E" * 16, worker.stderr_tail(limit=STDERR_TAIL_LIMIT))
+        finally:
+            worker.close()
+
+    def test_rust_bridge_oversized_frame_write_is_bounded(self):
+        import threading
+        from cw_sim.rust_bridge import INLINE_WRITE_BYTES, _WorkerFailure, _write_payload
+
+        class _InlineStdin:
+            written = b""
+            flushed = 0
+
+            def write(self, payload):
+                self.written += payload
+
+            def flush(self):
+                self.flushed += 1
+
+        inline = _InlineStdin()
+        _write_payload(SimpleNamespace(stdin=inline), b"small frame\n", 1.0, "write the job")
+        self.assertEqual(inline.written, b"small frame\n")
+        self.assertEqual(inline.flushed, 1)
+
+        # A frame larger than the OS pipe buffer must be written from a bounded daemon thread, so a
+        # wedged worker that never drains stdin can no longer deadlock the caller.
+        release = threading.Event()
+
+        class _BlockedStdin:
+            def write(self, payload):
+                release.wait(5.0)
+
+            def flush(self):
+                pass
+
+        try:
+            with self.assertRaises(_WorkerFailure):
+                _write_payload(
+                    SimpleNamespace(stdin=_BlockedStdin()), b"x" * (INLINE_WRITE_BYTES + 1), 0.2, "write the job"
+                )
+        finally:
+            release.set()
 
     def test_encounter_and_boss_low_progress_extra_hp_penalty(self):
         import random

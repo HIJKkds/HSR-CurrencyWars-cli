@@ -51,11 +51,22 @@ def load_overrides(path=OVERRIDES_PATH):
 def override_value(target, key, default=None): entry = OVERRIDES['by_key'].get('%s::%s' % (target, key)); return default if entry is None else entry.get('value')
 def overrides_report():
     return [dict(id=e['id'], target=e['target'], key=e['key'], value=e['value'], reason=e['reason'], applied='%s::%s' % (e['target'], e['key']) in OVERRIDES['by_key']) for e in OVERRIDES['entries']]
+TEXT_FINGERPRINT_SUFFIXES = ('.json', '.yaml', '.yml', '.md', '.txt')
 def _sha256_file(path):
-    digest = hashlib.sha256()
+    # Text artifacts are hashed after CRLF -> LF normalisation so a Windows CRLF checkout and a LF
+    # checkout fingerprint identically; genuine content drift still changes the digest.
+    digest = hashlib.sha256(); pending_cr = False
+    text_mode = os.path.splitext(str(path))[1].lower() in TEXT_FINGERPRINT_SUFFIXES
     try:
         with open(path, 'rb') as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b''): digest.update(chunk)
+            for chunk in iter(lambda: fh.read(1 << 20), b''):
+                if text_mode:
+                    if pending_cr: chunk = b'\r' + chunk
+                    pending_cr = chunk.endswith(b'\r')
+                    if pending_cr: chunk = chunk[:-1]
+                    chunk = chunk.replace(b'\r\n', b'\n')
+                digest.update(chunk)
+            if text_mode and pending_cr: digest.update(b'\r')
     except OSError: return ''
     return digest.hexdigest()
 def _sha256_payload(payload): blob = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')); return hashlib.sha256(blob.encode('utf-8')).hexdigest()

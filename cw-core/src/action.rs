@@ -444,6 +444,30 @@ impl Win32InputDriver {
         }
         Err(ActionError::InputBlocked { sent, requested, code: win_input::last_error() })
     }
+    /// Release `button` in place, retrying: a left button left logically down breaks the session.
+    fn release_button_inplace(&mut self, button: ClickButton) {
+        let mut last_error = None;
+        for attempt in 0..3 {
+            match self.send_checked(&[win_input::button_up_inplace(button)]) {
+                Ok(()) => {
+                    if attempt > 0 {
+                        tracing::warn!(target: "cw_core::action", button = button.as_str(), attempt, "按键抬起重试成功");
+                    }
+                    return;
+                }
+                Err(error) => {
+                    last_error = Some(error);
+                    precise_sleep(Duration::from_millis(10));
+                }
+            }
+        }
+        tracing::warn!(
+            target: "cw_core::action",
+            button = button.as_str(),
+            error = ?last_error,
+            "按键抬起重试 3 次仍失败：按键可能仍处于按下状态"
+        );
+    }
     fn click_delay_ms(&mut self) -> f64 {
         let min = self.cfg.click_min_delay_ms.max(0.0); let max = self.cfg.click_max_delay_ms.max(min); let mut gauss = Gaussian::default();
         ((min + max) / 2.0 + gauss.sample(&mut self.rng, self.cfg.click_delay_sigma_ms.max(0.0))).clamp(min, max)
@@ -488,13 +512,27 @@ impl InputDriver for Win32InputDriver {
         let (nx, ny) = win_input::to_normalized(target.x, target.y, metrics); let (down, up) = (win_input::button_event(nx, ny, true, button), win_input::button_event(nx, ny, false, button));
         if !self.cfg.dry_run {
             if self.cfg.click_mode == ClickMode::FastRestore {
-                let origin = win_input::cursor_pos(); self.move_raw(target)?; self.send_checked(&[down])?; precise_sleep(Duration::from_millis(15)); self.send_checked(&[up])?;
-                let (ox, oy) = win_input::to_normalized(origin.x, origin.y, metrics); self.send_checked(&[win_input::move_event(ox, oy)])?;
+                let origin = win_input::cursor_pos();
+                self.move_raw(target)?;
+                let down_result = self.send_checked(&[down]);
+                precise_sleep(Duration::from_millis(15));
+                // Kill switch / focus loss observed after the press must never skip the release.
+                let gate = self.check_kill_switch().and_then(|()| ensure_foreground(&self.cfg, "click"));
+                let up_result = self.send_checked(&[up]);
+                if up_result.is_err() { self.release_button_inplace(button); }
+                let (ox, oy) = win_input::to_normalized(origin.x, origin.y, metrics);
+                let restore_result = self.send_checked(&[win_input::move_event(ox, oy)]);
+                down_result?;
+                up_result?;
+                restore_result?;
+                gate?;
             } else {
                 self.move_to(target)?;
                 self.check_kill_switch()?; ensure_foreground(&self.cfg, "click")?;
                 // The button-up event must be delivered whatever happens in between.
-                let down_result = self.send_checked(&[down]); precise_sleep_secs(delay_ms / 1000.0); let up_result = self.send_checked(&[up]); down_result?; up_result?;
+                let down_result = self.send_checked(&[down]); precise_sleep_secs(delay_ms / 1000.0); let up_result = self.send_checked(&[up]);
+                if up_result.is_err() { self.release_button_inplace(button); }
+                down_result?; up_result?;
             }
         }
         self.recorder.push(ActionRecord::Click { pos: target, button, mode: self.cfg.click_mode, delay_ms }); self.park_safely(); self.check_kill_switch()?;
@@ -515,7 +553,7 @@ impl InputDriver for Win32InputDriver {
         }
         // On abort/unfocus, release left button strictly in-place without teleporting to the endpoint.
         if let Err(err) = result {
-            let _ = self.send_checked(&[win_input::button_up_inplace(ClickButton::Left)]);
+            self.release_button_inplace(ClickButton::Left);
             return Err(err);
         }
         let _ = self.send_checked(&[win_input::move_event(ex, ey)]); precise_sleep(Duration::from_millis(120));

@@ -219,6 +219,10 @@ class CurrencyWarGameRunner:
         self._steady_combat_streak = 0
         self._last_combat_unknown_log_ts = 0.0
         self._coach_guidance_mtime = -1.0
+        # 跨局残留清理：技能栏闪现计时起点与按 V 冷却戳若不重置，新局首次战斗会继承上一局的时间戳
+        # （表现为刚进战斗就误判"已连续滞留"或长时间不按 V），必须与新局一起归零。
+        self._auto_battle_ui_since_ts = None
+        self._last_auto_v_ts = 0.0
     def _restore_session_if_available(self) -> bool:
         store = self.session_store
         if store is None or not hasattr(store, "load_recoverable_session"): return False
@@ -433,8 +437,10 @@ class CurrencyWarGameRunner:
             return self._recognizer.capture_frame(prefer_game = True, allow_desktop_fallback = allow_desktop_fallback)
         if self.capture_device is not None: return self.capture_device.capture_single_frame(timeout = fallback_timeout), "game_capture", 0.0
         return None, "capture_unavailable", 0.0
-    def _wait_for_visual_transition(self, prev_dets_count: int = 0, timeout: float = GLOBAL_SETTINGS.timing.visual_transition_timeout_s, baseline_det_count: Optional[int] = None) -> bool:
-        return RunnerGuardMonitor.wait_for_visual_transition(self, prev_dets_count = prev_dets_count, timeout = timeout, baseline_det_count = baseline_det_count)
+    def _wait_for_visual_transition(self, prev_dets_count: int = 0, timeout: Optional[float] = None, baseline_det_count: Optional[int] = None) -> bool:
+        # 默认值必须实时读取 GLOBAL_SETTINGS（不得在 def 时求值），否则 timing_calibrator 校准结果永远不生效
+        eff_timeout = float(timeout) if timeout is not None else float(GLOBAL_SETTINGS.timing.visual_transition_timeout_s)
+        return RunnerGuardMonitor.wait_for_visual_transition(self, prev_dets_count = prev_dets_count, timeout = eff_timeout, baseline_det_count = baseline_det_count)
     def _emit_status(self, *, tick_count: int, current_state: str, last_action_desc: str, gold: Optional[int] = None, current_pop: Optional[int] = None, max_pop: Optional[int] = None, hp: Optional[int] = None, score: float = 0.0) -> None:
         cur_partner = getattr(GLOBAL_MATCH_STATE, "partner", None)
         self.on_status_change({
@@ -481,7 +487,7 @@ class CurrencyWarGameRunner:
         self.log("主控调度循环已进入就绪工作流")
         try:
             from core.infra.timing_calibrator import calibrate_and_apply_timing
-            calibrate_and_apply_timing(self.recognizer, logger_cb = self.log)
+            calibrate_and_apply_timing(self.recognizer, logger_cb = self.log, stop_event = self._stop_event)
         except Exception as exc:
             logger.debug("截屏间隔自动校准跳过: %s", exc)
         tick_count = 0

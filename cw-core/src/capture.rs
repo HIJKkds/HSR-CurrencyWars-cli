@@ -460,16 +460,33 @@ mod win32 {
         }
     }
     /// Copy the client area of `src` into `out` (reusing both the GDI surface and `out`'s buffer).
+    ///
+    /// Any failure drops the cached surface: a bitmap still selected into the memory DC would
+    /// poison every later frame (and silently lose the original selection).
     pub(crate) fn read_pixels(hwnd: HWND, src: HDC, width: i32, height: i32, copy: bool, cache: &mut Option<GdiSurface>, out: &mut FrameBuffer) -> Result<(), CaptureError> {
         let need_new = cache.as_ref().map(|g| g.width != width || g.height != height).unwrap_or(true);
         if need_new {
             *cache = None;
             *cache = Some(GdiSurface::new(src, width, height)?);
         }
-        let gdi = cache.as_ref().expect("gdi surface populated");
+        let outcome = {
+            let gdi = cache.as_ref().expect("gdi surface populated");
+            // SAFETY: `gdi` owns a private memory DC + bitmap pair with exactly this size.
+            unsafe { blit_into(gdi, hwnd, src, width, height, copy, out) }
+        };
+        if outcome.is_err() {
+            *cache = None;
+        }
+        outcome
+    }
+
+    /// Select the cached bitmap, copy pixels into `out`, then always deselect it again.
+    unsafe fn blit_into(gdi: &GdiSurface, hwnd: HWND, src: HDC, width: i32, height: i32, copy: bool, out: &mut FrameBuffer) -> Result<(), CaptureError> {
         unsafe {
             let old = SelectObject(gdi.dc, HGDIOBJ(gdi.bmp.0));
-            if old.is_invalid() { *cache = None; return Err(last_error("SelectObject")); }
+            if old.is_invalid() {
+                return Err(last_error("SelectObject"));
+            }
             let capture_res = if copy {
                 BitBlt(gdi.dc, 0, 0, width, height, Some(src), 0, 0, ROP_CODE(SRCCOPY.0 | CAPTUREBLT.0)).map_err(|_| last_error("BitBlt"))
             } else if PrintWindow(hwnd, gdi.dc, PRINT_WINDOW_FLAGS(PW_CLIENTONLY.0 | PW_RENDERFULLCONTENT)).0 == 0 {
@@ -478,8 +495,11 @@ mod win32 {
                 Ok(())
             };
             // GetDIBits requires the bitmap to be selected out of the DC first (always deselect even on error).
-            let _ = SelectObject(gdi.dc, old);
+            let restore = SelectObject(gdi.dc, old);
             capture_res?;
+            if restore.is_invalid() {
+                return Err(last_error("SelectObject"));
+            }
             out.resize(width as u32, height as u32);
             let mut bmi = BITMAPINFO::default();
             bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;

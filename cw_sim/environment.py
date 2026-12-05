@@ -434,14 +434,16 @@ class StandaloneCurrencyWarEnv:
                 if not self._scapegoat_used:
                     for h_idx, (h_name, h_role) in enumerate(self.modifiers.selected_halos):
                         if h_name == "替罪羊" and h_role: scapegoat_idx, scapegoat_role = h_idx, h_role; break
-                if scapegoat_idx is not None:
-                    self._scapegoat_used = True; victim = next((u for u in self.field_units if u.role_name == scapegoat_role), None)
-                    if victim is not None:
-                        self.field_units.remove(victim)
-                        self.pool.return_sold_unit(victim.role_name, copies=victim.copies_consumed)
-                        self._overflow_items(list(victim.equipped_items))
-                        victim.equipped_items.clear(); victim.emblem_bonds.clear()
-                        refund = max(1, int(victim.cost)); self.gold += refund; self.total_gold_earned += refund
+                # A scapegoat halo is only usable when its bound role is actually deployed: sacrificing
+                # an absent unit must never convert a loss into a free win (zero-cost immunity bug).
+                victim = next((u for u in self.field_units if u.role_name == scapegoat_role), None) if scapegoat_idx is not None else None
+                if victim is not None:
+                    self._scapegoat_used = True
+                    self.field_units.remove(victim)
+                    self.pool.return_sold_unit(victim.role_name, copies=victim.copies_consumed)
+                    self._overflow_items(list(victim.equipped_items))
+                    victim.equipped_items.clear(); victim.emblem_bonds.clear()
+                    refund = max(1, int(victim.cost)); self.gold += refund; self.total_gold_earned += refund
                     self.modifiers.selected_halos.pop(scapegoat_idx); self.wins += 1; self.win_streak += 1; combat_rep.won = True; combat_rep.hp_loss = 0
                 else:
                     self.losses += 1; self.win_streak = 0; next_hp = self.hp - combat_rep.hp_loss

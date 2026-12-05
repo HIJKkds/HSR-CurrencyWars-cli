@@ -63,45 +63,115 @@ _SHM_HEADER_STRUCT = struct.Struct("<QQIIII")
 _SHM_HEADER_BYTES = _SHM_HEADER_STRUCT.size  # 32 bytes
 _SHM_CACHE_LOCK = threading.Lock()
 _SHM_CACHE: Dict[str, Any] = {"name": "", "size": 0, "mm": None}
+_SHM_TEAR_RETRIES = 2          # seqlock 撕裂时的本地重读次数（不含首次读取）
+_SHM_TEAR_RETRY_SLEEP_S = 0.004
+
+
+class _ShmTornFrame(Exception):
+    """内部信号：seqlock 撕裂（写者正在更新帧），可安全重读。"""
+
+
+def _invalidate_shm_cache(label: str = "") -> None:
+    """关闭并清空共享内存映射缓存：映射损坏/几何不一致/IO 异常后必须彻底失效再重建。"""
+    with _SHM_CACHE_LOCK:
+        mm = _SHM_CACHE.get("mm")
+        _SHM_CACHE["mm"], _SHM_CACHE["name"], _SHM_CACHE["size"] = None, "", 0
+    if mm is not None:
+        try:
+            mm.close()
+        except Exception as exc:
+            logger.debug("关闭共享内存映射失败 (%s): %s", label, exc)
+
+
+def _open_shm_cached(shm_name: str, shm_size: int) -> Any:
+    """返回（必要时重建）共享内存映射；必须在 _SHM_CACHE_LOCK 内调用。"""
+    mm = _SHM_CACHE.get("mm")
+    if mm is not None and _SHM_CACHE.get("name") == shm_name and _SHM_CACHE.get("size") == shm_size:
+        return mm
+    stale = mm
+    _SHM_CACHE["mm"], _SHM_CACHE["name"], _SHM_CACHE["size"] = None, "", 0
+    if stale is not None:
+        try:
+            stale.close()
+        except Exception as exc:
+            logger.debug("重建共享内存映射前关闭旧映射失败: %s", exc)
+    mm = mmap.mmap(-1, int(shm_size), tagname=shm_name, access=mmap.ACCESS_READ)
+    _SHM_CACHE["mm"], _SHM_CACHE["name"], _SHM_CACHE["size"] = mm, shm_name, int(shm_size)
+    return mm
+
+
+def _decode_shm_frame(view: Any, *, expected_seq: int, byte_len: int,
+                      expected_geometry: Optional[tuple] = None) -> bytes:
+    """按 seqlock 协议解出一帧：撕裂抛 _ShmTornFrame，结构/IO 异常统一包装为 NativeDataPlaneError。"""
+    try:
+        magic, seq1, width, height, stride, blen = _SHM_HEADER_STRUCT.unpack_from(view, 0)
+    except (struct.error, ValueError, OSError, TypeError) as exc:
+        raise NativeDataPlaneError("共享内存帧头不可读: %s" % (exc,), reason=REASON_IO_ERROR) from exc
+    if magic != _SHM_MAGIC:
+        raise NativeDataPlaneError("共享内存帧头魔数不匹配")
+    if (seq1 & 1) != 0 or seq1 != expected_seq:
+        raise _ShmTornFrame("共享内存帧写入撕裂（seq=%s, expected=%s）" % (seq1, expected_seq))
+    if blen != byte_len:
+        raise NativeDataPlaneError("共享内存帧长度不匹配（header=%s, expect=%s）" % (blen, byte_len))
+    if expected_geometry is not None and (width, height, stride) != tuple(expected_geometry):
+        raise NativeDataPlaneError(
+            "共享内存帧几何与协议元数据不一致（header=%dx%d/stride=%d, meta=%dx%d/stride=%d）"
+            % (width, height, stride, *tuple(expected_geometry)))
+    try:
+        data = bytes(view[_SHM_HEADER_BYTES: _SHM_HEADER_BYTES + byte_len])
+        seq2 = struct.unpack_from("<Q", view, 8)[0]
+    except (struct.error, ValueError, OSError, TypeError) as exc:
+        raise NativeDataPlaneError("共享内存帧读取失败: %s" % (exc,), reason=REASON_IO_ERROR) from exc
+    if seq2 != seq1:
+        raise _ShmTornFrame("共享内存帧写入撕裂（seq1=%s != seq2=%s）" % (seq1, seq2))
+    return data
 
 
 def _read_shm_frame_bytes(shm_name: str, shm_size: int, expected_seq: int, byte_len: int,
-                          *, raw_buffer: Optional[bytes] = None) -> bytes:
-    """Read a tear-free BGRA frame from Windows shared memory (or an injected buffer in tests)."""
+                          *, raw_buffer: Optional[bytes] = None,
+                          expected_geometry: Optional[tuple] = None) -> bytes:
+    """Read a tear-free BGRA frame from Windows shared memory (or an injected buffer in tests).
+
+    撕裂（seqlock 竞争）属正常现象：先做至多 _SHM_TEAR_RETRIES 次短暂本地重读，仍撕裂才报错；
+    mmap / struct 层的 OSError / ValueError / struct.error 一律先失效映射缓存，再包装成
+    NativeDataPlaneError(reason=REASON_IO_ERROR)，严守「不漏异常」契约。
+    """
     if byte_len <= 0 or shm_size < _SHM_HEADER_BYTES + byte_len:
         raise NativeDataPlaneError("共享内存帧尺寸非法")
+    attempts = max(0, int(_SHM_TEAR_RETRIES)) + 1
+    last_torn: Optional[_ShmTornFrame] = None
+
     if raw_buffer is not None:
         view = memoryview(raw_buffer)
-        magic, seq1, _w, _h, _st, blen = _SHM_HEADER_STRUCT.unpack_from(view, 0)
-        if magic != _SHM_MAGIC or (seq1 & 1) != 0 or seq1 != expected_seq or blen != byte_len:
-            raise NativeDataPlaneError("共享内存帧头校验失败")
-        data = bytes(view[_SHM_HEADER_BYTES : _SHM_HEADER_BYTES + byte_len])
-        seq2 = struct.unpack_from("<Q", view, 8)[0]
-        if seq2 != seq1:
-            raise NativeDataPlaneError("共享内存帧写入撕裂")
-        return data
+        for attempt in range(attempts):
+            if attempt:
+                time.sleep(_SHM_TEAR_RETRY_SLEEP_S)
+            try:
+                return _decode_shm_frame(view, expected_seq=expected_seq, byte_len=byte_len,
+                                         expected_geometry=expected_geometry)
+            except _ShmTornFrame as exc:
+                last_torn = exc
+        raise NativeDataPlaneError(str(last_torn) if last_torn is not None else "共享内存帧写入撕裂")
+
     if sys.platform != "win32":
         raise NativeDataPlaneError("当前平台不支持 Windows 共享内存帧读取")
-    with _SHM_CACHE_LOCK:
-        mm = _SHM_CACHE["mm"]
-        if mm is None or _SHM_CACHE["name"] != shm_name or _SHM_CACHE["size"] != shm_size:
-            if mm is not None:
-                try:
-                    mm.close()
-                except Exception:
-                    pass
-            mm = mmap.mmap(-1, shm_size, tagname=shm_name, access=mmap.ACCESS_READ)
-            _SHM_CACHE["name"] = shm_name
-            _SHM_CACHE["size"] = shm_size
-            _SHM_CACHE["mm"] = mm
-        magic, seq1, _w, _h, _st, blen = _SHM_HEADER_STRUCT.unpack_from(mm, 0)
-        if magic != _SHM_MAGIC or (seq1 & 1) != 0 or seq1 != expected_seq or blen != byte_len:
-            raise NativeDataPlaneError("共享内存帧头校验失败")
-        data = mm[_SHM_HEADER_BYTES : _SHM_HEADER_BYTES + byte_len]
-        seq2 = struct.unpack_from("<Q", mm, 8)[0]
-        if seq2 != seq1:
-            raise NativeDataPlaneError("共享内存帧写入撕裂")
-        return data
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(_SHM_TEAR_RETRY_SLEEP_S)
+        try:
+            with _SHM_CACHE_LOCK:
+                mm = _open_shm_cached(shm_name, shm_size)
+                return _decode_shm_frame(mm, expected_seq=expected_seq, byte_len=byte_len,
+                                         expected_geometry=expected_geometry)
+        except _ShmTornFrame as exc:
+            last_torn = exc
+        except NativeDataPlaneError:
+            _invalidate_shm_cache(shm_name)
+            raise
+        except (OSError, ValueError, struct.error) as exc:
+            _invalidate_shm_cache(shm_name)
+            raise NativeDataPlaneError("共享内存帧读取失败: %s" % (exc,), reason=REASON_IO_ERROR) from exc
+    raise NativeDataPlaneError(str(last_torn) if last_torn is not None else "共享内存帧写入撕裂")
 
 @dataclass(frozen=True)
 class FrameImage:
@@ -131,7 +201,9 @@ class FrameImage:
             byte_len = int(result.get("byte_len") or (height * stride))
             if not shm_name:
                 raise NativeDataPlaneError("共享内存帧缺少 shm_name")
-            data = _read_shm_frame_bytes(shm_name, shm_size, shm_seq, byte_len, raw_buffer=_shm_test_buf)
+            data = _read_shm_frame_bytes(shm_name, shm_size, shm_seq, byte_len,
+                                         raw_buffer=_shm_test_buf,
+                                         expected_geometry=(width, height, stride))
         elif encoding == "bgra8_base64":
             blob = result.get("bgra_b64")
             if not isinstance(blob, str) or not blob:
@@ -410,8 +482,9 @@ class NativeDataPlaneClient:
         if use_shm:
             try:
                 return FrameImage.from_result(_as_dict(self.call("capture_frame", {"prefer_shm": True})))
-            except NativeDataPlaneError as exc:
-                if exc.reason == REASON_FUSED:
+            except (NativeDataPlaneError, OSError, ValueError) as exc:
+                # FUSED 急停必须原样上抛（调用方据此熔断停机），其余映射/协议故障静默回退 Base64 管道
+                if getattr(exc, "reason", None) == REASON_FUSED:
                     raise
                 logger.debug("共享内存取帧失败，回退 Base64 管道: %s", exc)
         return FrameImage.from_result(_as_dict(self.call("capture_frame")))

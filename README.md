@@ -81,8 +81,8 @@ python -m cw_sim.cli evolve --generations 4 --pop 6 --episodes 30
 ### 4. 编译与测试
 
 ```powershell
-# Python 契约与单元测试（在 autochess/ 目录下）
-..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/unit tests/contract
+# Python 冒烟测试（在 autochess/ 目录下）
+..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/test_smoke.py
 
 # Rust 数据面全量测试（在 cw-core/ 目录下）
 cargo test
