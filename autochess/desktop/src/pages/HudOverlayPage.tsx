@@ -13,7 +13,7 @@ export function hasAgentFeedContent(feed: AgentFeedState | null | undefined): bo
   return Boolean(feed.latest_thinking?.trim() || feed.latest_next_plan?.trim() || feed.latest_output?.trim() || (feed.entries?.length ?? 0) > 0);
 }
 export const isAgentControlling = (feed: AgentFeedState | null | undefined, engineState: string | undefined): boolean =>
-  engineState === "idle" && hasAgentFeedContent(feed);
+  engineState === "idle" && Boolean(feed?.takeover) && hasAgentFeedContent(feed);
 export interface HudMetrics {
   stage: string; gold: number; hp: number; popCurrent: number; popCap: number;
   fromAgentFeed: boolean;

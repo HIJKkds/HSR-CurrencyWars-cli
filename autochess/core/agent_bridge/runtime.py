@@ -62,8 +62,8 @@ SHOP_OCR_MAX_CHARS = 240
 OCR_SUMMARY_MAX_CHARS = 1600
 
 _SUPPORTED_QUERY_KINDS: Tuple[str, ...] = ( "summary", "role", "bond", "item", "recipe", "guides", "kb", "dossier", "blackbox_stats",
-    "strategy", "environment", "halo", "boss", "affix", "partner", "special_rules", "lessons", )
-_EXTENDED_QUERY_KINDS: Tuple[str, ...] = ( "strategy", "environment", "halo", "boss", "affix", "partner", "special_rules",
+    "strategy", "environment", "halo", "boss", "affix", "partner", "special_rules", "lessons", "prior", )
+_EXTENDED_QUERY_KINDS: Tuple[str, ...] = ( "strategy", "environment", "halo", "boss", "affix", "partner", "special_rules", "prior",
 )
 _KW_SPLIT_RE = re.compile(r"[\s·•・\.\-_:：,，!！\?？\[\]【】()（）「」『』/|]+")
 
@@ -2236,8 +2236,14 @@ class CurrencyWarsBridge:
                          "description": str(info.get("介绍") or "").strip(), "url": str(it.get("url") or "").strip()})
         return rows[:lim]
 
-    def _query_extended_ssot(self, kind: str, *, name: str = "", bond: str = "", limit: int = 10) -> Optional[Dict[str, Any]]:
-        """autochess/data 下扩展 SSOT 的只读查询（strategy/environment/halo/boss/affix/partner/special_rules）。"""
+    @staticmethod
+    def _slice_page(items: List[Any], offset: int, lim: int) -> Tuple[List[Any], bool]:
+        off = max(0, int(offset or 0))
+        page = items[off : off + lim]
+        return page, (off + len(page)) < len(items)
+
+    def _query_extended_ssot(self, kind: str, *, name: str = "", bond: str = "", limit: int = 10, offset: int = 0) -> Optional[Dict[str, Any]]:
+        """autochess/data 下扩展 SSOT 的只读查询（strategy/environment/halo/boss/affix/partner/special_rules/prior）。"""
         k = str(kind or "").strip().lower().replace("-", "_")
         if k not in _EXTENDED_QUERY_KINDS:
             return None
@@ -2245,9 +2251,9 @@ class CurrencyWarsBridge:
         if handler is None:
             return None
         repo = get_data_repository()
-        return handler(repo, str(name or bond or "").strip(), max(1, min(200, int(limit or 10))))
+        return handler(repo, str(name or bond or "").strip(), max(1, min(500, int(limit or 10))), max(0, int(offset or 0)))
 
-    def _ssot_strategy(self, repo: Any, q: str, lim: int) -> Dict[str, Any]:
+    def _ssot_strategy(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         weights = self._ssot_rows(repo, "investment_strategy_weights.json")
         rows: List[Dict[str, Any]] = []
         for title, cfg in ((weights.get("by_title") or {}) if isinstance(weights, dict) else {}).items():
@@ -2256,7 +2262,8 @@ class CurrencyWarsBridge:
             rows.append({"title": str(title), "tier": cfg.get("tier"), "weight": cfg.get("weight"),
                          "rarity": cfg.get("rarity"), "category": cfg.get("category"), "source": cfg.get("source"),
                          "description": str(cfg.get("description") or "").strip(), "notes": str(cfg.get("notes") or "").strip()})
-        matched = [r for r in rows if _kw_hit(q, r.get("title"), r.get("description"), r.get("notes"), r.get("rarity"), r.get("source"))]
+        matched = _sorted_by_weight([r for r in rows if _kw_hit(q, r.get("title"), r.get("description"), r.get("notes"), r.get("rarity"), r.get("source"))])
+        page, has_more = self._slice_page(matched, off, lim)
         rule_rows: List[Dict[str, Any]] = []
         rules_doc = repo.get_yaml("high_impact_investment_rules.yaml", default={}) or {}
         for rule in (rules_doc.get("rules") or [] if isinstance(rules_doc, dict) else []):
@@ -2268,10 +2275,11 @@ class CurrencyWarsBridge:
                               "category": rule.get("category"), "impact_level": rule.get("impact_level"),
                               "official_description": rule.get("official_description"), "decision_notes": rule.get("decision_notes")})
         return {"ok": True, "kind": "strategy", "count": len(matched), "total": len(rows),
-                "tier_summary": weights.get("tier_summary") if isinstance(weights, dict) else None, "strategies": _sorted_by_weight(matched)[:lim],
-                "wiki": self._wiki_rows(repo, "sr_wiki_investment_strategies.json", q, lim), "high_impact_rules": rule_rows[:lim]}
+                "offset": off, "limit": lim, "has_more": has_more,
+                "tier_summary": weights.get("tier_summary") if isinstance(weights, dict) else None, "strategies": page,
+                "wiki": self._wiki_rows(repo, "sr_wiki_investment_strategies.json", q, lim), "high_impact_rules": rule_rows[off : off + lim]}
 
-    def _ssot_environment(self, repo: Any, q: str, lim: int) -> Dict[str, Any]:
+    def _ssot_environment(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         weights = self._ssot_rows(repo, "investment_environment_weights.json")
         rows: List[Dict[str, Any]] = []
 
@@ -2294,14 +2302,17 @@ class CurrencyWarsBridge:
                     row = _row(title, cfg, id_key="content_id")
                     if _keep(row):
                         rows.append(row)
+        sorted_rows = _sorted_by_weight(rows)
+        page, has_more = self._slice_page(sorted_rows, off, lim)
         total = int(weights.get("total_count") or len(rows)) if isinstance(weights, dict) else len(rows)
         return {"ok": True, "kind": "environment", "count": len(rows), "total": total,
+                "offset": off, "limit": lim, "has_more": has_more,
                 "tier_summary": weights.get("tier_summary") if isinstance(weights, dict) else None,
                 "rarity_summary": weights.get("rarity_summary") if isinstance(weights, dict) else None,
-                "category_summary": weights.get("category_summary") if isinstance(weights, dict) else None, "environments": _sorted_by_weight(rows)[:lim],
+                "category_summary": weights.get("category_summary") if isinstance(weights, dict) else None, "environments": page,
                 "wiki": self._wiki_rows(repo, "sr_wiki_investment_environments.json", q, lim)}
 
-    def _ssot_halo(self, repo: Any, q: str, lim: int) -> Dict[str, Any]:
+    def _ssot_halo(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         weights = self._ssot_rows(repo, "protagonist_halo_weights.json")
         by_title = (weights.get("by_title") or {}) if isinstance(weights, dict) else {}
         rules_doc = repo.get_yaml("protagonist_halo_rules.yaml", default={}) or {}
@@ -2332,12 +2343,13 @@ class CurrencyWarsBridge:
         unlisted = [dict(rule) for rule in raw_rules
                     if isinstance(rule, dict) and str(rule.get("halo_id") or "").strip() not in by_title
                     and _kw_hit(q, rule.get("title"), rule.get("decision_notes"))]
+        page, has_more = self._slice_page(_sorted_by_weight(rows), off, lim)
         total = int(weights.get("total_count") or len(rows)) if isinstance(weights, dict) else len(rows)
-        return {"ok": True, "kind": "halo", "count": len(rows), "total": total, "default_satisfactory_weight": (weights.get("default_satisfactory_weight")
-                                                if isinstance(weights, dict) else None),
-                "halos": _sorted_by_weight(rows)[:lim], "rules_without_weight": unlisted[:lim]}
+        return {"ok": True, "kind": "halo", "count": len(rows), "total": total, "offset": off, "limit": lim, "has_more": has_more,
+                "default_satisfactory_weight": (weights.get("default_satisfactory_weight") if isinstance(weights, dict) else None),
+                "halos": page, "rules_without_weight": unlisted[off : off + lim]}
 
-    def _ssot_boss(self, repo: Any, q: str, lim: int) -> Dict[str, Any]:
+    def _ssot_boss(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         bosses_doc = self._ssot_rows(repo, "bwiki_bosses.json")
         by_boss = (bosses_doc.get("by_boss_name") or {}) if isinstance(bosses_doc, dict) else {}
         by_group = (bosses_doc.get("by_group_name") or {}) if isinstance(bosses_doc, dict) else {}
@@ -2375,17 +2387,20 @@ class CurrencyWarsBridge:
                 continue
             group_rows.append({"group_name": str(gname), "boss_names": list(info.get("boss_names") or []),
                                "elite_enemies": list(info.get("elite_enemies") or []), "normal_enemies": list(info.get("normal_enemies") or [])})
+        page, has_more = self._slice_page(rows, off, lim)
         total = int(bosses_doc.get("total_unique_bosses") or len(rows)) if isinstance(bosses_doc, dict) else len(rows)
-        return {"ok": True, "kind": "boss", "count": len(rows), "total": total, "bosses": rows[:lim], "groups": group_rows[:lim]}
+        return {"ok": True, "kind": "boss", "count": len(rows), "total": total, "offset": off, "limit": lim, "has_more": has_more,
+                "bosses": page, "groups": group_rows[off : off + lim]}
 
-    def _ssot_affix(self, repo: Any, q: str, lim: int) -> Dict[str, Any]:
+    def _ssot_affix(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         affix_doc = self._ssot_rows(repo, "bwiki_affixes.json")
         raw_affixes = (affix_doc.get("affixes") or []) if isinstance(affix_doc, dict) else []
         rows = [{"name": str(it.get("name") or "").strip(), "description": str(it.get("description") or "").strip()}
                 for it in raw_affixes if isinstance(it, dict) and _kw_hit(q, it.get("name"), it.get("description"))]
-        return {"ok": True, "kind": "affix", "count": len(rows), "total": len(raw_affixes), "affixes": rows[:lim]}
+        page, has_more = self._slice_page(rows, off, lim)
+        return {"ok": True, "kind": "affix", "count": len(rows), "total": len(raw_affixes), "offset": off, "limit": lim, "has_more": has_more, "affixes": page}
 
-    def _ssot_partner(self, repo: Any, q: str, lim: int) -> Dict[str, Any]:
+    def _ssot_partner(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         rules_doc = repo.get_yaml("partner_rules.yaml", default={}) or {}
         raw_rules = (rules_doc.get("rules") or []) if isinstance(rules_doc, dict) else []
         variant_doc = self._ssot_rows(repo, "partner_variants.json")
@@ -2406,10 +2421,12 @@ class CurrencyWarsBridge:
         extra_rules = [dict(rule) for rule in raw_rules
                        if isinstance(rule, dict) and str(rule.get("variant_id") or "").strip() not in variants
                        and _kw_hit(q, rule.get("display_label"), rule.get("partner_name"), rule.get("decision_notes"))]
-        return {"ok": True, "kind": "partner", "count": len(rows), "total": len(variants), "partners": rows[:lim], "rules_without_variant": extra_rules[:lim]}
+        page, has_more = self._slice_page(rows, off, lim)
+        return {"ok": True, "kind": "partner", "count": len(rows), "total": len(variants), "offset": off, "limit": lim, "has_more": has_more,
+                "partners": page, "rules_without_variant": extra_rules[off : off + lim]}
 
-    def _ssot_special_rules(self, repo: Any, q: str, lim: int) -> Dict[str, Any]:
-        """用户特殊规则备注 + 四类特殊多选权重表。"""
+    def _ssot_special_rules(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
+        """用户特殊规则备注 + 四类特殊多选权重表（全量可分页读取，包含茶歇 by_option）。"""
         notes_doc = self._ssot_rows(repo, "user_special_rule_notes.json")
         note_items = (notes_doc.get("items") or {}) if isinstance(notes_doc, dict) else {}
         custom_rules = (notes_doc.get("custom_rules") or []) if isinstance(notes_doc, dict) else []
@@ -2424,8 +2441,10 @@ class CurrencyWarsBridge:
                               "status": item.get("status"), "priority": item.get("priority")})
         custom_rows = [dict(rule) for rule in custom_rules if isinstance(rule, dict)
                        and _kw_hit(q, rule.get("title"), rule.get("text"), rule.get("rule"), rule.get("notes"))]
-        weight_files = ( ("tea_break", "tea_break_weights.json", ("by_name",)),
-            ("chimera_garden", "chimera_garden_weights.json", ("by_name",)), ("dreamweave", "dreamweave_weights.json", ("by_role",)),
+        weight_files = (
+            ("tea_break", "tea_break_weights.json", ("by_option", "by_name")),
+            ("chimera_garden", "chimera_garden_weights.json", ("by_name",)),
+            ("dreamweave", "dreamweave_weights.json", ("by_role",)),
             ("special_multi_select", "special_multi_select_weights.json", ("train_shop", "equipment_overrides", "ignored_panels", "danheng_bond_select")),
         )
         weight_summaries: Dict[str, Any] = {}
@@ -2438,12 +2457,63 @@ class CurrencyWarsBridge:
                     sub = doc.get(mk)
                     if isinstance(sub, dict):
                         hits = [{"key": str(k), "value": v} for k, v in sub.items() if _kw_hit(q, k)]
-                        entry[mk] = hits[:lim] if q else {"count": len(sub), "sample_keys": list(sub.keys())[:lim]}
+                        page, sub_has_more = self._slice_page(hits, off, lim)
+                        entry[mk] = {"count": len(hits), "total": len(sub), "offset": off, "limit": lim, "has_more": sub_has_more, "items": page}
             weight_summaries[label] = entry
+        note_page, notes_has_more = self._slice_page(note_rows, off, lim)
         return {"ok": True, "kind": "special_rules", "count": len(note_rows), "total": len(note_items),
-                "notes": note_rows[:lim], "custom_rules": custom_rows[:lim], "weights": weight_summaries}
+                "offset": off, "limit": lim, "has_more": notes_has_more,
+                "notes": note_page, "custom_rules": custom_rows[off : off + lim], "weights": weight_summaries}
 
-    def query(self, kind: str, *, name: str = "", bond: str = "", limit: int = 10, max_chars: Optional[int] = None) -> Dict[str, Any]:
+    def _ssot_prior(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
+        """Read-only lookup of distilled self-play and modal synergy priors."""
+        import json
+        ml_dir = Path(get_data_dir()) / "ml" / "models"
+        def _load_ml(fname: str) -> Dict[str, Any]:
+            p = ml_dir / fname
+            if not p.is_file():
+                return {}
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                return data if isinstance(data, dict) else {}
+            except Exception:
+                return {}
+
+        def _filter_map(raw: Any) -> Dict[str, Any]:
+            if not isinstance(raw, dict):
+                return {"count": 0, "total": 0, "offset": off, "limit": lim, "has_more": False, "items": []}
+            pairs = [{"key": str(k), "value": v} for k, v in raw.items() if _kw_hit(q, k)]
+            pairs.sort(key=lambda x: abs(float(x["value"])) if isinstance(x["value"], (int, float)) else 0.0, reverse=True)
+            page, has_more = self._slice_page(pairs, off, lim)
+            return {"count": len(pairs), "total": len(raw), "offset": off, "limit": lim, "has_more": has_more, "items": page}
+
+        sp = _load_ml("self_play_prior.json")
+        ms = _load_ml("modal_synergy_prior.json")
+        return {
+            "ok": True,
+            "kind": "prior",
+            "offset": off,
+            "limit": lim,
+            "self_play": {
+                "source": sp.get("source"),
+                "synced_at": sp.get("synced_at"),
+                "metadata": sp.get("metadata"),
+                "role_bias": _filter_map(sp.get("role_bias")),
+                "bond_bias": _filter_map(sp.get("bond_bias")),
+                "synergy_bias": _filter_map(sp.get("synergy_bias")),
+                "viable_low_cost_late_carries": list(sp.get("viable_low_cost_late_carries") or []),
+                "weak_late_carry_roles": list(sp.get("weak_late_carry_roles") or []),
+            },
+            "modal_synergy": {
+                "source": ms.get("source"),
+                "synced_at": ms.get("synced_at"),
+                "env_bias": _filter_map(ms.get("env_bias")),
+                "strategy_bias": _filter_map(ms.get("strategy_bias")),
+                "halo_bias": _filter_map(ms.get("halo_bias")),
+            },
+        }
+
+    def query(self, kind: str, *, name: str = "", bond: str = "", limit: int = 10, offset: int = 0, max_chars: Optional[int] = None) -> Dict[str, Any]:
         """只读查询赛季 SSOT 角色/羁绊/装备/合成树/官方攻略/跨局复盘记忆，供外部决策 Agent 参考。
 
         max_chars 仅对文本密集型 kind（lessons）生效，默认 1500 字严格控制上下文预算。
@@ -2486,7 +2556,10 @@ class CurrencyWarsBridge:
                     listed.append({"name": ch_obj.name, "cost": int(ch_obj.cost), "bonds": bl, "position": str(getattr(pm, "value", pm or "DUAL_ROLE")),
                                    "role_types": list(role_map.get(ch_obj.name) or []), "has_role_traits": bool(traits_map.get(ch_obj.name))})
                 listed.sort(key=lambda x: (x["cost"], x["name"]))
-                return {"ok": True, "count": len(listed), "valid_role_types": valid_types, "roles": listed[: max(1, int(limit))]}
+                lim_r = max(1, min(500, int(limit or 10)))
+                off_r = max(0, int(offset or 0))
+                page_r, has_more_r = self._slice_page(listed, off_r, lim_r)
+                return {"ok": True, "count": len(listed), "total": len(listed), "offset": off_r, "limit": lim_r, "has_more": has_more_r, "valid_role_types": valid_types, "roles": page_r}
             std = mgr.resolve_character_name(q_name) or q_name
             ch = mgr.get_character(std)
             if ch is None:
@@ -2545,15 +2618,24 @@ class CurrencyWarsBridge:
                      | set((getattr(mgr, "equipment", {}) or {}).keys()))
             eq_meta_map = self._equipment_meta_map()
             known.update(eq_meta_map.keys())
+            if not raw_q:
+                all_items = []
+                for iname in sorted(known):
+                    meta_i = eq_meta_map.get(iname) or {}
+                    all_items.append({"name": iname, "kind": get_item_kind(iname), "category": str(meta_i.get("category") or "").strip() or None,
+                                      "weight": cat.get_equipment_weight(iname), "is_basic": cat.is_basic_item(iname)})
+                lim_i = max(1, min(500, int(limit or 10)))
+                off_i = max(0, int(offset or 0))
+                page_i, has_more_i = self._slice_page(all_items, off_i, lim_i)
+                return {"ok": True, "kind": "item", "count": len(all_items), "total": len(all_items), "offset": off_i, "limit": lim_i, "has_more": has_more_i, "items": page_i}
             std = cat.resolve_equipment_name(raw_q) or raw_q
-            if not raw_q or (std not in known and not is_clickable_special_item(std)):
+            if std not in known and not is_clickable_special_item(std):
                 cands = sorted(known)
-                sub_hits = [c for c in cands if raw_q and raw_q.lower() in c.lower()]
+                sub_hits = [c for c in cands if raw_q.lower() in c.lower()]
                 if len(sub_hits) == 1:
                     std = sub_hits[0]
                 else:
-                    return {"ok": False, "error": f"未找到装备: {raw_q}", "suggestions": sub_hits[:5] or (difflib.get_close_matches(raw_q, cands, n=5, cutoff=0.35)
-                                                            if raw_q else cands[:10])}
+                    return {"ok": False, "error": f"未找到装备: {raw_q}", "suggestions": sub_hits[:5] or difflib.get_close_matches(raw_q, cands, n=5, cutoff=0.35)}
             # 星徽（流派/阵营）配方只存在于 SeasonAssetManager 的 source/recipes，必须同源补齐
             comp_variants = self._item_components(std, cat)
             is_basic = cat.is_basic_item(std)
@@ -2578,8 +2660,12 @@ class CurrencyWarsBridge:
         if k == "recipe":
             q = cat.resolve_equipment_name(name) or name
             if not q:
-                return {"ok": True, "recipes": {adv: list(cs) for adv, cs in
-                                                list(cat.advanced_to_components.items())[: max(1, int(limit))]}}
+                all_pairs = list(cat.advanced_to_components.items())
+                lim_rc = max(1, min(500, int(limit or 12)))
+                off_rc = max(0, int(offset or 0))
+                page_rc, has_more_rc = self._slice_page(all_pairs, off_rc, lim_rc)
+                return {"ok": True, "kind": "recipe", "count": len(all_pairs), "total": len(all_pairs), "offset": off_rc, "limit": lim_rc, "has_more": has_more_rc,
+                        "recipes": {adv: list(cs) for adv, cs in page_rc}}
             comps = cat.get_advanced_item_components(q)
             if comps:
                 return {"ok": True, "advanced": q, "components": list(comps)}
@@ -2611,8 +2697,10 @@ class CurrencyWarsBridge:
                     "main_carries": list(g.main_carries or []), "early_roles": list(g.get_stage_roles(1)),
                     "mid_roles": list(g.get_stage_roles(2)), "final_roles": list(g.get_stage_roles(3)), "equip_priority": list(g.core_equipments or [])[:6],
                     "quality_weight": round(float(g.quality_weight or 0.0), 2)}
-                   for g in recs[: max(1, int(limit))]]
-            return {"ok": True, "count": len(out), "guides": out}
+                   for g in recs[max(0, int(offset or 0)) : max(0, int(offset or 0)) + max(1, min(500, int(limit or 10)))]]
+            off_g = max(0, int(offset or 0))
+            lim_g = max(1, min(500, int(limit or 10)))
+            return {"ok": True, "count": len(out), "total": len(recs), "offset": off_g, "limit": lim_g, "has_more": (off_g + len(out)) < len(recs), "guides": out}
 
         if k == "kb":
             from core.agent_bridge.coach_monitor import query_s2_knowledge_base
@@ -2632,7 +2720,7 @@ class CurrencyWarsBridge:
         if k in ("lessons", "lesson", "memory", "memories"):
             return self._query_agent_lessons(name=name, bond=bond, limit=limit, max_chars=max_chars)
 
-        extended = self._query_extended_ssot(k, name=name, bond=bond, limit=limit)
+        extended = self._query_extended_ssot(k, name=name, bond=bond, limit=limit, offset=offset)
         if extended is not None:
             return extended
         return {"ok": False, "error": f"未知查询类型: {kind}（支持 " + "/".join(_SUPPORTED_QUERY_KINDS) + "）"}

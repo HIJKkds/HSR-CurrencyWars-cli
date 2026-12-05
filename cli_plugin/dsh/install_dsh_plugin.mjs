@@ -110,19 +110,16 @@ function syncAntigravityPlugin() {
       result.reason = 'antigravity_plugin_not_installed';
       return result;
     }
-    if (!fs.existsSync(ANTIGRAVITY_SRC_DIR)) {
-      result.skipped = true;
-      result.reason = 'antigravity_source_dir_missing';
-      return result;
-    }
+    const hasDedicatedSrc = fs.existsSync(ANTIGRAVITY_SRC_DIR);
+    const cliRoot = path.resolve(__dirname, '..');
     const skillDstDir = path.join(ANTIGRAVITY_PLUGIN_DIR, 'skills', 'currency-wars-cli');
     const scriptsDstDir = path.join(ANTIGRAVITY_PLUGIN_DIR, 'scripts');
     fs.mkdirSync(skillDstDir, { recursive: true });
     fs.mkdirSync(scriptsDstDir, { recursive: true });
     const plan = [
-      [path.join(ANTIGRAVITY_SRC_DIR, 'SKILL.md'), path.join(skillDstDir, 'SKILL.md')],
-      [path.join(ANTIGRAVITY_SRC_DIR, 'cw.cmd'), path.join(scriptsDstDir, 'cw.cmd')],
-      [path.join(ANTIGRAVITY_SRC_DIR, 'cw.ps1'), path.join(scriptsDstDir, 'cw.ps1')],
+      [hasDedicatedSrc ? path.join(ANTIGRAVITY_SRC_DIR, 'SKILL.md') : path.join(__dirname, 'SKILL.md'), path.join(skillDstDir, 'SKILL.md')],
+      [hasDedicatedSrc ? path.join(ANTIGRAVITY_SRC_DIR, 'cw.cmd') : path.join(cliRoot, 'cw.cmd'), path.join(scriptsDstDir, 'cw.cmd')],
+      [hasDedicatedSrc ? path.join(ANTIGRAVITY_SRC_DIR, 'cw.ps1') : path.join(cliRoot, 'cw.ps1'), path.join(scriptsDstDir, 'cw.ps1')],
     ];
     for (const [src, dst] of plan) {
       if (!fs.existsSync(src)) continue;

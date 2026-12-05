@@ -3,7 +3,7 @@
 本目录将货币战争的 **外部 Agent 插件壳层**（终端 CLI、DSH 原生 Cordis 工具、Antigravity 技能包与置顶思维悬浮窗入口）从主程序 `autochess/` 中独立出来，实现清晰分层：
 
 ```text
-A:\StarRailAutoChess\
+<repo_root>\
 ├── autochess/          # 核心视觉感知 + 操控引擎 + 桌面端 GUI（共享底座）
 ├── YOLO/               # 模型权重与训练管线
 ├── contract/           # 跨端单一真源契约 cw-bridge.v1.json（Python / Rust / Node 共用）
@@ -23,7 +23,7 @@ A:\StarRailAutoChess\
 | **统一后端（唯一）** | `127.0.0.1:18765`，前缀 `/api/v1/agent` | 由 **CurrencyWarDesktop** 独占托管（FastAPI）；状态发现文件 `logs/cw_api_server.json`，令牌 `CW_API_TOKEN` |
 | **悬浮窗** | **Tauri HUD，贴合游戏右上角** | 全鼠标穿透、失焦不隐、`WDA_EXCLUDEFROMCAPTURE` 防截屏、`F9` 显隐；由桌面端常驻托管，**零 PyQt 进程** |
 | **实时推流** | `EventBus` 主题 `agent.feed` → `/ws/events` | `observe` / `act` / `overlay/push` / `overlay/clear` / `coach(guide)` 自动广播到右上角 HUD |
-| **legacy（已弃用）** | `18766`，无前缀 | 仅当显式 `CW_BRIDGE_PORT=18766` 时启用；**绝不再自动拉起独立守护进程** |
+| **legacy（已弃用）** | `18766`，无前缀 | 仅当显式 `CW_ALLOW_LEGACY_DAEMON=1` + `CW_BRIDGE_PORT=18766` 时启用；**默认严格走 18765 统一接管锁** |
 
 > 启动方式只有一种：**打开货币战争桌面端**。`cw daemon start` 在线时纯复用（`already_running`），离线返回 `desktop_backend_not_running` 引导；`cw daemon stop` 拒绝强杀托管后端（关闭桌面端即自动清理整个进程树）。
 
@@ -32,7 +32,7 @@ A:\StarRailAutoChess\
 | 维度 | 数量 | 说明 |
 | :--- | :--- | :--- |
 | 原生工具 | **8** | `cw_status` / `cw_daemon` / `cw_observe` / `cw_act` / `cw_config` / `cw_query` / `cw_overlay` / `cw_coach` |
-| 只读查询 | **17** | `summary` `role` `bond` `item` `recipe` `guides` `kb` `dossier` `blackbox_stats` `strategy` `environment` `halo` `boss` `affix` `partner` `special_rules` `lessons`（`max_chars` 默认 1500 / 硬上限 2400） |
+| 只读查询 | **18** | `summary` `role` `bond` `item` `recipe` `guides` `kb` `dossier` `blackbox_stats` `strategy` `environment` `halo` `boss` `affix` `partner` `special_rules` `lessons` `prior`（支持 `limit`/`offset` 分页；`max_chars` 默认 1500 / 硬上限 2400） |
 | 语义动作 | **28** | 含新增 `retract` / `set_protagonist` / `hover` / `scroll` / `reset_abort` 与本地等待 `wait_until` |
 
 ## 低速按需截屏与临时截图策略（JSON-First · 零污染主仓）
@@ -70,10 +70,11 @@ A:\StarRailAutoChess\
 ## 快速使用
 
 ```powershell
-$CW = "A:\StarRailAutoChess\cli_plugin\cw.cmd"
+$CW = "<repo_root>\cli_plugin\cw.cmd"
 # 唯一启动方式：先打开货币战争桌面端（CurrencyWarDesktop）→ 自动托管 18765 后端 + 右上角 Tauri 悬浮窗
 & $CW daemon status                           # unified_api | legacy_daemon | absent
 & $CW daemon start                            # 在线纯复用 {already_running, unified_backend, port:18765}；离线回 desktop_backend_not_running
+& $CW daemon release                          # 释放 Agent 实机接管锁，允许桌面端恢复内置自动对局
 & $CW status --lite                           # 极简检查窗口/前台/管理员/熔断状态
 & $CW observe --with-hints                    # 默认紧凑 JSON（省略 box/center，省 ~29% Token）+ 利息/对子/可合配方提示
 & $CW observe --lite                          # 超轻量轮询包（≤260 字符，帧未变自动返回 unchanged:true）
@@ -101,7 +102,7 @@ $CW = "A:\StarRailAutoChess\cli_plugin\cw.cmd"
 
 ## 安装 / 同步到 DSH + Antigravity
 ```powershell
-node A:\StarRailAutoChess\cli_plugin\dsh\install_dsh_plugin.mjs
+node <repo_root>\cli_plugin\dsh\install_dsh_plugin.mjs
 ```
 
 > 该脚本是幂等的：把 `dsh-currency-wars` 装进所有现存 DSH profile 的 `node_modules`、在 `cordis.patch.yml` 注册插件、同步 `~/.agents/skills/currency-wars-cli/SKILL.md`，并在检测到 `~/.gemini/config/plugins/currency-wars-cli` 时把 `cli_plugin/antigravity/` 的 `SKILL.md` 与 `cw.cmd` / `cw.ps1` 一并同步过去（缺失该目录则跳过，不影响退出码）。

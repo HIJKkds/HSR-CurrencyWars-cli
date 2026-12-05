@@ -61,8 +61,23 @@ def query_s2_knowledge_base(section: str = "") -> Dict[str, Any]:
     mech = kb.get("mechanics") or {}
     sec = str(section or "").strip()
     names = sorted(list(mech.keys()) + ["reading_policy", "carry_dossiers"])
+    if sec in ("index", "toc", "list"):
+        sec_index = [
+            {"section": k, "chars": len(json.dumps(v, ensure_ascii=False))}
+            for k, v in mech.items()
+        ]
+        return {
+            "ok": True,
+            "kind": "kb",
+            "section": "index",
+            "season": kb.get("season"),
+            "purpose": kb.get("purpose"),
+            "sections": sec_index,
+            "available_sections": sorted(names + ["mechanics", "index"]),
+            "available_dossiers": [d.get("carry") for d in (kb.get("carry_dossiers") or ()) if d.get("carry")],
+        }
     if not sec:
-        return {"ok": True, "kind": "kb", "season": kb.get("season"), "purpose": kb.get("purpose"), "mechanics": mech, "available_sections": sorted(names + ["mechanics"]),
+        return {"ok": True, "kind": "kb", "season": kb.get("season"), "purpose": kb.get("purpose"), "mechanics": mech, "available_sections": sorted(names + ["mechanics", "index"]),
                 "available_dossiers": [d.get("carry") for d in (kb.get("carry_dossiers") or ()) if d.get("carry")]}
     if sec in kb: return {"ok": True, "kind": "kb", "section": sec, "data": kb[sec]}
     if sec in mech: return {"ok": True, "kind": "kb", "section": sec, "data": mech[sec]}

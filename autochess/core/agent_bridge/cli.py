@@ -186,19 +186,21 @@ ACT_SPEC: Dict[str, tuple] = { "buy": ("购买商店槽位卡牌", _INDEX + _HAN
     "batch": ("单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）", [("--json", {"dest": "actions_json", "default": None}), ("--file", {"dest": "actions_file", "default": None}), ("--delay", {"type": float, "default": 0.22}), ("--continue-on-error", {"action": "store_true"}), ("--allow-shifting-handles", {"action": "store_true"})]),
 }
 
+_OFFSET = [("--offset", {"type": int, "default": 0})]
 QUERY_SPEC: Dict[str, tuple] = { "summary": ("赛季资产总览", []),
-    "role": ("查询角色费用、羁绊、站位、定位与推荐装备", _NAME + [("--bond", {"default": ""}), ("--limit", {"type": int, "default": 65})]), "bond": ("查询羁绊档位、分类与成员名单", _NAME),
-    "item": ("查询装备分类、权重、合成原料与推荐穿戴角色", [("name", {})]), "recipe": ("查询成装配方或散件可合成成装列表", _NAME + [("--limit", {"type": int, "default": 12})]),
-    "guides": ("查询非刷成就官方高权攻略阵容", [("--bond", {"default": ""}), ("--limit", {"type": int, "default": 5})]), "kb": ("查询 S2 货币战争结构化核心机制知识库", _NAME),
+    "role": ("查询角色费用、羁绊、站位、定位与推荐装备", _NAME + [("--bond", {"default": ""}), ("--limit", {"type": int, "default": 65})] + _OFFSET), "bond": ("查询羁绊档位、分类与成员名单", _NAME),
+    "item": ("查询装备分类、权重、合成原料与推荐穿戴角色", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET), "recipe": ("查询成装配方或散件可合成成装列表", _NAME + [("--limit", {"type": int, "default": 12})] + _OFFSET),
+    "guides": ("查询非刷成就官方高权攻略阵容", [("--bond", {"default": ""}), ("--limit", {"type": int, "default": 5})] + _OFFSET), "kb": ("查询 S2 货币战争结构化核心机制知识库", _NAME),
     "dossier": ("查询高难精选主 C 实战档案", _NAME), "blackbox-stats": ("查询多局真实对局汇总的黑箱经验胜率表", []),
-    "strategy": ("查询投资策略 SSOT（权重表 + 官方 wiki + 高影响规则）", _NAME + [("--limit", {"type": int, "default": 8})]),
-    "environment": ("查询投资环境 SSOT（权重表 + 官方 wiki）", _NAME + [("--limit", {"type": int, "default": 8})]),
-    "halo": ("查询主角光环 SSOT", _NAME + [("--limit", {"type": int, "default": 8})]),
-    "boss": ("查询位面首领 SSOT（bwiki 首领表 + 机制克制对策）", _NAME + [("--limit", {"type": int, "default": 10})]),
-    "affix": ("查询敌方词缀 SSOT", _NAME + [("--limit", {"type": int, "default": 20})]),
-    "partner": ("查询奇遇伙伴 SSOT", _NAME + [("--limit", {"type": int, "default": 10})]),
-    "special-rules": ("查询用户特殊规则备注 + 茶歇/奇美拉/梦境交织/特殊多选权重表", _NAME + [("--limit", {"type": int, "default": 10})]),
+    "strategy": ("查询投资策略 SSOT（权重表 + 官方 wiki + 高影响规则）", _NAME + [("--limit", {"type": int, "default": 8})] + _OFFSET),
+    "environment": ("查询投资环境 SSOT（权重表 + 官方 wiki）", _NAME + [("--limit", {"type": int, "default": 8})] + _OFFSET),
+    "halo": ("查询主角光环 SSOT", _NAME + [("--limit", {"type": int, "default": 8})] + _OFFSET),
+    "boss": ("查询位面首领 SSOT（bwiki 首领表 + 机制克制对策）", _NAME + [("--limit", {"type": int, "default": 10})] + _OFFSET),
+    "affix": ("查询敌方词缀 SSOT", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET),
+    "partner": ("查询奇遇伙伴 SSOT", _NAME + [("--limit", {"type": int, "default": 10})] + _OFFSET),
+    "special-rules": ("查询用户特殊规则备注 + 茶歇/奇美拉/梦境交织/特殊多选权重表", _NAME + [("--limit", {"type": int, "default": 10})] + _OFFSET),
     "lessons": ("查询跨局公共复盘经验记忆（默认严格限制 1500 字）", _NAME + [("--limit", {"type": int, "default": 15}), ("--max-chars", {"dest": "max_chars", "type": int, "default": 1500})]),
+    "prior": ("Query distilled self-play and modal synergy priors", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET),
 }
 
 COACH_SPEC: Dict[str, tuple] = {
@@ -277,6 +279,8 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_opts(sub_d.add_parser("restart", parents=[g], help="重启桌面端统一后端"), DAEMON_START_ARGS)
     sub_d.add_parser("status", parents=[g], help="查看后端状态")
     sub_d.add_parser("stop", parents=[g], help="停止后端（由桌面端托管，需关闭桌面端）")
+    p_rel = sub_d.add_parser("release", parents=[g], help="Release active agent takeover lock")
+    p_rel.add_argument("--reason", default="cli_release")
 
     p_st = sub.add_parser("status", parents=[g], help="查询游戏窗口、捕获状态、视觉模型与权限状态")
     p_st.add_argument("--lite", action="store_true", help="精简状态输出")
@@ -449,6 +453,13 @@ def _daemon_reply(args: argparse.Namespace, backend: Dict[str, Any], pretty: boo
         _emit_json({"ok": True, "running": False, "mode": "absent", "host": host, "port": port, "unified_backend_port": UNIFIED_API_PORT,
                     "hint": "请先打开货币战争桌面端（CurrencyWarDesktop）启动唯一后端", "state_file": read_daemon_state()}, pretty=pretty)
         return 0
+    if cmd == "release":
+        if backend.get("mode") == "absent":
+            _emit_json(_desktop_backend_hint(), pretty=pretty)
+            return 1
+        res = make_backend_client(backend).post("/release", {"reason": str(getattr(args, "reason", "cli_release") or "cli_release")}, timeout_s=5.0)
+        _emit_json(res, pretty=pretty)
+        return 0 if res.get("ok") else 1
     if cmd == "stop":
         _emit_json({"ok": True, "stopped": False, "mode": backend.get("mode"), "unified_backend": True,
                     "message": "统一后端由桌面端托管：请直接关闭货币战争桌面端（CurrencyWarDesktop）以停止后端"}, pretty=pretty)
@@ -585,15 +596,16 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         kind = str(args.query_cmd).strip().lower().replace("-", "_")
         name, bond = str(getattr(args, "name", "") or ""), str(getattr(args, "bond", "") or "")
         limit = int(getattr(args, "limit", 10) or 10)
+        offset = max(0, int(getattr(args, "offset", 0) or 0))
         max_chars = getattr(args, "max_chars", None)
-        payload = {"kind": kind, "name": name, "bond": bond, "limit": limit}
+        payload = {"kind": kind, "name": name, "bond": bond, "limit": limit, "offset": offset}
         if max_chars is not None:
             payload["max_chars"] = int(max_chars)
         client = _try_daemon_client(args)
         if client is not None:
             res = client.post("/query", payload, timeout_s=10.0)
         else:
-            res = CurrencyWarsBridge(lazy_vision=True).query( kind, name=name, bond=bond, limit=limit,
+            res = CurrencyWarsBridge(lazy_vision=True).query( kind, name=name, bond=bond, limit=limit, offset=offset,
                 max_chars=None if max_chars is None else int(max_chars))
         _emit_json(res, pretty=pretty)
         return 0 if res.get("ok") else 1

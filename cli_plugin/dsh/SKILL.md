@@ -10,7 +10,7 @@ description: >-
 
 # 货币战争（Currency Wars）Agent 实战操控规范（DSH + CLI 统一版）
 
-> 本文件是 **DSH 原生插件与 CLI 的唯一能力真源**：工具数量（8）、查询类型（17）、语义动作（28）、
+> 本文件是 **DSH 原生插件与 CLI 的唯一能力真源**：工具数量（8）、查询类型（18）、语义动作（28）、
 > 状态路由、文本优先读图纪律、安全铁律全部在此对齐；契约 `contract/cw-bridge.v1.json` 与本文件
 > 由 `autochess/tests/unit/test_plugin_contract_sync.py` 自动交叉校验，任何漂移都会红。
 
@@ -19,12 +19,12 @@ description: >-
 - **如果你当前已挂载 `cw_daemon` / `cw_observe` / `cw_act` / `cw_coach` 等原生工具（DSH 环境）**：**全程只调用这 8 个 `cw_*` 原生工具**，不要去终端执行 `cw.cmd`！
 - **如果你没有 `cw_*` 原生工具（Antigravity / 独立终端环境）**：**全程调用 PowerShell CLI**：
   ```powershell
-  $CW = "A:\StarRailAutoChess\cli_plugin\cw.cmd"
-  # 或 Antigravity 插件内置路径：C:\Users\33867.LING\.gemini\config\plugins\currency-wars-cli\scripts\cw.cmd
+  $CW = "<repo_root>\cli_plugin\cw.cmd"
+  # 或 Antigravity 插件路径："$env:USERPROFILE\.gemini\config\plugins\currency-wars-cli\scripts\cw.cmd"
   ```
 - CLI 启动器优先级：环境变量 `CW_REPO_DIR` / `CW_APP_DIR` / `CW_PYTHON` → 内置默认路径 → `python`。
 - **后端唯一**：所有 `cw_*` 工具默认直连桌面端统一后端 `http://127.0.0.1:18765` + `/api/v1/agent`（自动读 `logs/cw_api_server.json` 与 `CW_API_TOKEN`）；
-  仅当显式设置 `CW_BRIDGE_PORT`（如旧 18766）时才走无前缀 legacy 协议（读 `logs/cw_bridge_daemon.json`）。
+  仅当显式设置 `CW_ALLOW_LEGACY_DAEMON=1` 且指定 `CW_BRIDGE_PORT` 时才允许走旧协议；默认严格走 `18765` 统一后端接管互斥锁。交还桌面端控制权时调用 `cw_daemon(command="release")`。
 
 ---
 
@@ -223,7 +223,7 @@ description: >-
 | `item` | 装备分类、权重、合成原料、可合成成装、官方推荐角色 | `& $CW query item 折叠小刀` |
 | `recipe` | 成装配方 / 散件可合成列表 | `& $CW query recipe 折叠小刀` |
 | `guides` | 官方非刷成就高权攻略阵容（**部分官方攻略是陷阱，需与 `dossier` 交叉验证**） | `& $CW query guides --bond 连击 --limit 5` |
-| `kb` | S2 核心机制、三桶装备铁律、避坑警告、文本优先读图纪律 | `& $CW query kb` |
+| `kb` | S2 核心机制分章查询（**先查 `name="index"` 目录再按章读取，避免全量拉取 17KB**） | `& $CW query kb index` |
 | `dossier` | 精选高难主 C 实战档案（配队/BIS/风险/陷阱） | `& $CW query dossier 阿格莱雅` |
 | `blackbox_stats` | 跨局真实黑箱经验胜率表（按主C/词缀/首领/主C×词缀） | `& $CW query blackbox-stats` |
 | `strategy` | 投资策略 SSOT（权重表 + 官方 wiki + 高影响规则） | `& $CW query strategy 反击` |
@@ -234,10 +234,16 @@ description: >-
 | `partner` | 奇遇伙伴 SSOT（规则 + 变体） | `& $CW query partner 三月兔` |
 | `special_rules` | 用户特殊规则备注 + 茶歇/奇美拉/梦境交织/特殊多选权重表 | `& $CW query special-rules` |
 | `lessons` | **跨局公共复盘经验记忆**（`agent_lessons_memory.md`，关键词检索，严格控字数） | `& $CW query lessons --max-chars 1500` |
+| `prior` | **蒸馏自博弈与弹窗协同先验**（`self_play_prior` + `modal_synergy_prior`，支持关键词与 `offset` 分页） | `& $CW query prior --limit 20 --offset 0` |
 
 > CLI 用连字符（`special-rules` / `blackbox-stats`），HTTP 与运行时用下划线（`special_rules` / `blackbox_stats`），`cli.py` 自动归一，两者等价。
 
-**教练模式必查**：`cw_query(kind="kb")` + `cw_query(kind="dossier", name=...)` + `cw_query(kind="blackbox_stats")`。
+**按需最小查询路由（严禁开局无参全量 `cw_query(kind="kb")` 吐出 17KB）**：
+- **开局冷启动**：`cw_query(kind="lessons", max_chars=1500)` + `cw_query(kind="kb", name="index")`（仅 ~600 字目录）
+- **遇到 `boss_preview`**：仅查 `boss` + `affix` + `partner`（按 OCR 名称过滤）
+- **遇到投资环境 / 策略 / 光环三选一**：仅查 `environment` / `strategy` / `halo` + `prior`（支持 `limit` 最大 500 与 `offset` 分页遍历）
+- **配队 / 装备合成决策**：仅查 `role` / `bond` / `item`（空 `name` 分页列出全量装备） / `recipe` / `dossier` / `kb(name="equipment_three_bucket_law")`
+- **KB 14 个章节索引**：`stage_flow`, `economy_rules`, `positioning_and_triad`, `equipment_three_bucket_law`, `special_items_and_consumables`, `specialist_support_gating`, `star_god_aha_ascension`, `danheng_twin_dragon_rules`, `protagonist_halo_redlines`, `boss_specific_counters`, `guide_quality_warnings`, `text_first_reading_policy`, `multimodal_vision_reading_guide`, `post_match_public_memory_protocol`。
 
 **`max_chars` 字数控管（仅文本密集型 kind 生效）**：`lessons` 默认 `1500` 字、**绝对硬上限 `2400` 字**、最小 `200` 字；
 其他 kind 返回结构化 JSON，不受该参数影响。**开局读经验固定 `max_chars=1500`，绝不读到 2400 以上**。
@@ -261,7 +267,7 @@ description: >-
 当用户要求你**监控运行中的自动对局程序（`autochess`）、根据词缀/首领给出实时战略指导、或多局后总结真实黑箱概率**时，按以下 4 步闭环运行：
 
 ### 9.1 先学机制与历史黑箱数据（开局 1 次）
-- `cw_query(kind="kb")` 学习 S2 核心铁律（单主 C 输出装 3/3 铁律、严禁轻信高风险赌狗攻略、非关联纯主 C 位面 2 前必须换下、专辅硬约束）；
+- `cw_query(kind="kb", name="index")` 查看章节目录，按需拉取单个章节（如 `name="equipment_three_bucket_law"` / `name="boss_specific_counters"`），不要无参全量拉取；
 - `cw_query(kind="blackbox_stats")` 读取已积累的真实跨局胜率与暴毙归因；
 - 需要具体体系时 `cw_query(kind="dossier", name="阿格莱雅")`。
 

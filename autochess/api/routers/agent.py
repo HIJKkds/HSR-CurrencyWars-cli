@@ -193,10 +193,22 @@ class AgentBridgeService:
                 "dry_run": bool(dry_run) if dry_run is not None else bool(getattr(self._bridge, "dry_run", False)),
             })
         except Exception: pass
+    def _is_native_engine_running(self) -> bool:
+        es = self.engine_service
+        if es is None:
+            return False
+        return getattr(es, "_engine_state", "idle") in ("running", "starting")
+
     def observe(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        bridge = self.ensure_bridge()
         kwargs: Dict[str, Any] = {k: payload[k] for k in _OBSERVE_KEYS if k in payload and payload[k] is not None}
         if "image_path" not in kwargs and payload.get("image"): kwargs["image_path"] = payload["image"]
+        if (not kwargs.get("image_path")) and self._is_native_engine_running() and (not self.is_takeover_active()):
+            return {
+                "ok": False,
+                "reason": "native_engine_running",
+                "error": "Native auto-battle engine is running; use cw_coach(command='poll') for non-intrusive monitoring or stop/takeover before live cw_observe.",
+            }
+        bridge = self.ensure_bridge()
         res = bridge.observe(**kwargs)
         self._adopt_bridge_recognizer()
         if isinstance(res, dict) and res.get("ok"): self.update_hud(res)
@@ -237,6 +249,7 @@ class AgentBridgeService:
     def query(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         return self.ensure_bridge().query(str(payload.get("kind") or "summary"), name=str(payload.get("name") or ""),
                                           bond=str(payload.get("bond") or ""), limit=int(payload.get("limit") or 10),
+                                          offset=max(0, int(payload.get("offset") or 0)),
                                           max_chars=payload.get("max_chars"))
     def coach(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         command = str(payload.get("command") or "poll").strip()

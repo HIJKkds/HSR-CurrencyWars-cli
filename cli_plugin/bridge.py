@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""A:/StarRailAutoChess/cli_plugin/bridge.py - 独立 CLI 插件统一入口：按 CW_APP_DIR / CW_WORKING_DIR
+"""cli_plugin/bridge.py - 独立 CLI 插件统一入口：按 CW_APP_DIR / CW_WORKING_DIR
 或相对位置定位 autochess 引擎，复用 core.agent_bridge.cli 的 JSON 协议（临时标注截图写入
 %TEMP%/currency_wars_cli_captures/，随守护进程关闭自动清理）。"""
 from __future__ import annotations

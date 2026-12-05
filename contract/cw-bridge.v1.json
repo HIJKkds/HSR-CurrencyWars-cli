@@ -104,7 +104,8 @@
       "/api/v1/agent/overlay/feed",
       "/api/v1/agent/overlay/clear",
       "/api/v1/agent/overlay/open",
-      "/api/v1/agent/overlay/close"
+      "/api/v1/agent/overlay/close",
+      "/api/v1/agent/release"
     ],
     "discovery_order": [
       "logs/cw_api_server.json (port-matched)",
@@ -165,7 +166,7 @@
     },
     "coach": {
       "type": "boolean",
-      "description": "Multimodal LLM coach monitor endpoints (/coach) are available."
+      "description": "Text-first LLM coach monitor endpoints (/coach) are available."
     },
     "overlay": {
       "type": "boolean",
@@ -309,7 +310,8 @@
         "name": "string",
         "bond": "string",
         "limit": "integer",
-        "max_chars": "integer (200..2400, default 1500)"
+        "max_chars": "integer (200..2400, default 1500)",
+        "offset": "integer (optional, 0-based pagination offset, default 0)"
       },
       "kinds": [
         "summary",
@@ -328,7 +330,8 @@
         "affix",
         "partner",
         "special_rules",
-        "lessons"
+        "lessons",
+        "prior"
       ],
       "notes": "max_chars only affects text-heavy kinds (`lessons`); other kinds keep their structured payloads."
     },
@@ -1242,7 +1245,7 @@
     ]
   },
   "query_kinds": {
-    "count": 17,
+    "count": 18,
     "http_kinds": [
       "summary",
       "role",
@@ -1260,7 +1263,8 @@
       "affix",
       "partner",
       "special_rules",
-      "lessons"
+      "lessons",
+      "prior"
     ],
     "cli_aliases": {
       "special_rules": "special-rules",
@@ -1395,7 +1399,8 @@
           "max_chars"
         ],
         "summary": "Cross-match public lesson memory (agent_lessons_memory.md): returns a tightly budgeted text digest of past matches (default 1500 chars, hard cap 2400)."
-      }
+      },
+      "prior"
     ],
     "notes": "HTTP /query and the runtime use snake_case kinds; the CLI subcommands use hyphens (special-rules / blackbox-stats) and cli.py normalises them to snake_case. `max_chars` is honoured only by the text-heavy `lessons` kind.",
     "token_budget": {

@@ -709,5 +709,105 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
         self.assertTrue(len(model.get("role_bias") or {}) > 0)
         self.assertTrue(len(model.get("env_bias") or {}) > 0 or len(model.get("strategy_bias") or {}) > 0)
 
+
+
+class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
+    """Targeted regression tests for the 6 plugin & Agent-Bridge audit findings."""
+
+    def test_kb_index_and_full_paginated_ssot_queries(self):
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+
+        bridge = CurrencyWarsBridge(dry_run=True, lazy_vision=True)
+        try:
+            # 1) KB index TOC is lightweight (< 2500 chars) and lists all 14 sections
+            kb_idx = bridge.query("kb", name="index")
+            self.assertTrue(kb_idx.get("ok"))
+            self.assertEqual(kb_idx.get("section"), "index")
+            self.assertGreaterEqual(len(kb_idx.get("sections") or []), 14)
+
+            # 2) strategy pagination reaches past old 200 cap (304 total)
+            s_page1 = bridge.query("strategy", limit=150, offset=0)
+            s_page2 = bridge.query("strategy", limit=200, offset=150)
+            self.assertTrue(s_page1.get("ok") and s_page2.get("ok"))
+            self.assertGreater(s_page1["total"], 200)
+            self.assertEqual(len(s_page1["strategies"]), 150)
+            self.assertTrue(s_page1["has_more"])
+            self.assertEqual(len(s_page1["strategies"]) + len(s_page2["strategies"]), s_page1["total"])
+            self.assertFalse(s_page2["has_more"])
+
+            # 3) special_rules reads tea_break by_option and returns full key/value items even when q is empty
+            sr = bridge.query("special_rules", name="", limit=50, offset=0)
+            self.assertTrue(sr.get("ok"))
+            tb = sr["weights"]["tea_break"]
+            self.assertIn("by_option", tb)
+            self.assertGreater(tb["by_option"]["total"], 0)
+            self.assertIsInstance(tb["by_option"]["items"], list)
+            self.assertIn("value", tb["by_option"]["items"][0])
+            cg = sr["weights"]["chimera_garden"]["by_name"]
+            self.assertIn("items", cg)
+            self.assertNotIn("sample_keys", cg)
+
+            # 4) item & recipe empty-name list modes support pagination
+            items_p = bridge.query("item", name="", limit=15, offset=5)
+            self.assertTrue(items_p.get("ok"))
+            self.assertEqual(items_p["offset"], 5)
+            self.assertEqual(len(items_p["items"]), 15)
+            self.assertGreater(items_p["total"], 20)
+
+            recipes_p = bridge.query("recipe", name="", limit=10, offset=5)
+            self.assertTrue(recipes_p.get("ok"))
+            self.assertEqual(recipes_p["offset"], 5)
+            self.assertEqual(len(recipes_p["recipes"]), 10)
+
+            # 5) prior kind returns distilled self_play & modal_synergy priors
+            pr = bridge.query("prior", limit=10, offset=0)
+            self.assertTrue(pr.get("ok"))
+            self.assertGreater(pr["self_play"]["role_bias"]["total"], 0)
+            self.assertGreater(pr["modal_synergy"]["strategy_bias"]["total"], 0)
+        finally:
+            bridge.close()
+
+    def test_agent_observe_blocked_when_native_engine_running(self):
+        from types import SimpleNamespace
+        from api.routers.agent import AgentBridgeService
+
+        fake_es = SimpleNamespace(_engine_state="running")
+        svc = AgentBridgeService(engine_service=fake_es, persist_feed=False)
+        res = svc.observe({})
+        self.assertFalse(res.get("ok"))
+        self.assertEqual(res.get("reason"), "native_engine_running")
+
+    def test_dsh_plugin_hygiene_and_contract_sync(self):
+        import json
+
+        repo_root = Path(__file__).resolve().parents[2]
+        index_js = (repo_root / "cli_plugin" / "dsh" / "index.js").read_text(encoding="utf-8")
+        # Zero passive session scraping / turn-stopping overreach
+        self.assertNotIn("agent/turn-stopping", index_js)
+        self.assertNotIn("mirrorSessionOutputToOverlay", index_js)
+        self.assertNotIn("session.eventAt", index_js)
+        # Legacy daemon gated behind explicit env flag
+        self.assertIn("CW_ALLOW_LEGACY_DAEMON", index_js)
+        # Release command & prior query & offset exposed
+        self.assertIn("'release'", index_js)
+        self.assertIn('"prior"', index_js)
+        self.assertIn("offset:", index_js)
+        # No residual VLM wording in index.js
+        self.assertNotIn("read by VLM", index_js)
+
+        # No hardcoded author paths in docs/bridge
+        for rel in ("cli_plugin/dsh/SKILL.md", "cli_plugin/README.md", "cli_plugin/bridge.py"):
+            txt = (repo_root / rel).read_text(encoding="utf-8")
+            self.assertNotIn("A:\\StarRailAutoChess", txt, rel)
+            self.assertNotIn("A:/StarRailAutoChess", txt, rel)
+            self.assertNotIn("33867.LING", txt, rel)
+
+        # Contract parity check
+        contract = json.loads((repo_root / "contract" / "cw-bridge.v1.json").read_text(encoding="utf-8"))
+        self.assertIn("/api/v1/agent/release", contract["unified_backend"]["endpoints"])
+        self.assertEqual(contract["query_kinds"]["count"], 18)
+        self.assertIn("prior", contract["query_kinds"]["http_kinds"])
+
+
 if __name__ == "__main__":
     unittest.main()

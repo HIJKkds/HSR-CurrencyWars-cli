@@ -17,7 +17,7 @@ const makeGame = (patch: Partial<GameProcessStatus> = {}): GameProcessStatus => 
 const makeEngine = (state: EngineStatus["state"], patch: Partial<EngineStatus> = {}): EngineStatus => ({ state, text: state, dry_run: false, can_start: true, block_reason: null, ...patch });
 const makeEntry = (seq: number, patch: Partial<AgentFeedEntry> = {}): AgentFeedEntry => ({ seq, ts: 1_700_000_000 + seq, time_str: `12:00:0${seq}`, kind: "action", ...patch });
 const makeFeed = (patch: Partial<AgentFeedState> = {}): AgentFeedState => ({
-  ...createEmptyAgentFeed(), ok: true, seq: 42, updated_at: 1_700_000_100,
+  ...createEmptyAgentFeed(), ok: true, seq: 42, updated_at: 1_700_000_100, takeover: true,
   latest_thinking: "敌方二星前排偏多，先保血量再存利息", latest_next_plan: "优先补二星输出，锁定 4 费核心", latest_output: "已购入 3 费辅助",
   hud: { stage: "3-2", gold: 37, hp: 68, current_pop: 5, max_pop: 6, dry_run: false },
   entries: [
@@ -95,8 +95,9 @@ describe("纯函数单测（边界）", () => {
     expect(nullHud.fromAgentFeed).toBe(false);
     expect(resolveHudMetrics(makeMatch(), makeFeed(), true)).toMatchObject({ gold: 37, hp: 68, popCurrent: 5, popCap: 6, stage: "3-2", fromAgentFeed: true });
   });
-  it("isAgentControlling 只在引擎 idle 且有内容时为真", () => {
+  it("isAgentControlling 只在引擎 idle、takeover=true 且有内容时为真", () => {
     expect(isAgentControlling(createEmptyAgentFeed(), "idle")).toBe(false); expect(isAgentControlling(makeFeed(), "idle")).toBe(true);
+    expect(isAgentControlling(makeFeed({ takeover: false }), "idle")).toBe(false);
     expect(isAgentControlling(makeFeed(), "running")).toBe(false); expect(isAgentControlling(makeFeed(), "error")).toBe(false);
     expect(isAgentControlling(null, "idle")).toBe(false);
   });

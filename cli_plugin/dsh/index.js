@@ -65,9 +65,10 @@ export function resolvePaths(config = {}) {
   const workingDir = String(config.appDir || config.workingDir || DEFAULT_WORKING_DIR);
   const pyCandidate = String(config.pythonBin || detectDefaultPythonBin(workingDir) || DEFAULT_PYTHON_BIN);
   const pythonBin = existsSync(pyCandidate) ? pyCandidate : 'python';
-  // legacy 通道只在「显式指定旧端口」时启用：CW_BRIDGE_PORT / CW_DAEMON_PORT / config.port !== 18765。
+  // legacy 通道必须显式开启 CW_ALLOW_LEGACY_DAEMON=1（或 config.allowLegacy===true），防止意外绕过 18765 接管互斥锁
+  const allowLegacy = process.env.CW_ALLOW_LEGACY_DAEMON === '1' || config.allowLegacy === true;
   const envPort = process.env.CW_BRIDGE_PORT || process.env.CW_DAEMON_PORT, cfgPort = Number(config.port || 0);
-  const legacyMode = Boolean(config.legacy === true || (envPort && Number(envPort) !== UNIFIED_PORT) || (cfgPort && cfgPort !== UNIFIED_PORT));
+  const legacyMode = allowLegacy && Boolean(config.legacy === true || (envPort && Number(envPort) !== UNIFIED_PORT) || (cfgPort && cfgPort !== UNIFIED_PORT));
   const host = String(config.host || process.env.CW_BRIDGE_HOST || process.env.CW_DAEMON_HOST || (legacyMode ? LEGACY_HOST : UNIFIED_HOST));
   const port = legacyMode ? Number(cfgPort || envPort || LEGACY_PORT) : Number(cfgPort || envPort || UNIFIED_PORT);
   return { workingDir, pythonBin, host, port, explicitEndpoint: Boolean(config.host || config.port || envPort), legacyMode };
@@ -160,8 +161,8 @@ async function daemonHealth(paths, timeoutMs = 1200, signal, { lite = false } = 
     // 2) 取带 overlay / capabilities 明细的 agent health（自动附 token）
     const detail = await fetchJson(`${agentUrl(ep, '/health')}${suffix}`, { method: 'GET', timeoutMs, signal });
     if (detail && detail.ok) return { ...detail, mode: 'unified_api', unified_backend: true, _endpoint: ep };
-  } catch { /* 统一后端缺席：给 legacy 守护进程一次兜底机会 */ }
-  return legacyHealth(paths, timeoutMs, signal, { lite });
+  } catch { /* 统一后端缺席：默认不绕过 18765，仅在显式开启 legacyMode 时才探测旧通道 */ }
+  return paths.legacyMode ? legacyHealth(paths, timeoutMs, signal, { lite }) : null;
 }
 async function runCli(paths, cliArgs, { timeoutMs = 45_000, signal } = {}) {
   const env = { ...process.env, PYTHONUTF8: '1', PYTHONPATH: process.env.PYTHONPATH ? `${paths.workingDir};${process.env.PYTHONPATH}` : paths.workingDir };
@@ -216,24 +217,6 @@ function sanitizeWaitUntilParams(params = {}) {
   delete out.timeout; delete out.interval;
   return out;
 }
-function extractAssistantTextAndThinking(content) {
-  if (typeof content === 'string') return { text: content.trim(), thinking: '' };
-  if (!Array.isArray(content)) return { text: '', thinking: '' };
-  const textParts = [], thinkParts = [];
-  for (const part of content) {
-    if (!part || typeof part !== 'object') continue;
-    const raw = part.thinking ?? part.text;
-    if (part.type === 'text' && typeof part.text === 'string' && part.text.trim()) textParts.push(part.text.trim());
-    else if ((part.type === 'thinking' || part.type === 'reasoning') && typeof raw === 'string' && raw.trim()) thinkParts.push(raw.trim());
-  }
-  return { text: textParts.join('\n').trim(), thinking: thinkParts.join('\n').trim() };
-}
-function compactOverlayText(raw, maxLen = 600) {
-  if (!raw) return '';
-  // 去掉冗长的代码块，保留人类可读的思路与回复结论
-  const cleaned = String(raw).replace(/```[\s\S]*?```/g, '[代码片段]').replace(/\n{3,}/g, '\n\n').trim();
-  return cleaned.length <= maxLen ? cleaned : `${cleaned.slice(0, maxLen - 1).trimEnd()}…`;
-}
 // ---- 参数构造器（与原始 schema 对象语义完全一致） ----
 const S = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const B = (description) => ({ type: 'boolean', description });
@@ -243,7 +226,7 @@ const O = (description) => ({ type: 'object', description, additionalProperties:
 const OUTPUT = { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => renderJsonText(value) };
 const clampMaxChars = (value, fallback = 1500) => { const n = Number(value); return Number.isFinite(n) ? Math.min(Math.max(Math.round(n), 200), 2400) : fallback; };
 const CLI_QUERY_ALIASES = { special_rules: 'special-rules', blackbox_stats: 'blackbox-stats' };
-const LIMIT_KINDS = new Set(['recipe', 'guides', 'strategy', 'environment', 'halo', 'boss', 'affix', 'partner', 'special_rules']);
+const LIMIT_KINDS = new Set(['item', 'recipe', 'guides', 'strategy', 'environment', 'halo', 'boss', 'affix', 'partner', 'special_rules', 'prior']);
 const CONFIG_FIELDS = [['dry_run', 'boolean'], ['require_foreground', 'boolean'], ['click_mode', 'string'], ['capture_mode', 'string'], ['capture_fps', 'number'], ['capture_min_interval_s', 'number']];
 const COACH_ARG_MAP = {
   poll: [['match_id', '--match-id'], ['since_seq', '--since-seq'], ['since_offset', '--since-offset'], ['limit', '--limit'], ['log_path', '--log-path']],
@@ -268,6 +251,11 @@ const RUN = {
     const host = live?._endpoint?.host || UNIFIED_HOST, port = live?._endpoint?.port || UNIFIED_PORT;
     if (cmd === 'status' && !live) return { ok: true, running: false, mode: 'absent', unified_backend: false, unified_backend_port: UNIFIED_PORT, api_prefix: UNIFIED_PREFIX, message: DESKTOP_BACKEND_HINT };
     if (cmd === 'status') { const { _endpoint, ...rest } = live; return { ok: true, running: true, mode: live.mode, unified_backend: unified, host: _endpoint?.host, port: _endpoint?.port, api_prefix: _endpoint?.prefix || '', admin: Boolean(rest.admin), overlay: rest.overlay, status: rest }; }
+    if (cmd === 'release') {
+      if (!live) return desktopBackendOffline('desktop_backend_not_running');
+      const reason = String(args?.reason || 'agent_release');
+      return fetchJson(agentUrl(live._endpoint, '/release'), { method: 'POST', body: { reason }, timeoutMs: 5_000, signal });
+    }
     // 统一后端由桌面端托管：拒绝杀进程，避免把桌面端/引擎/悬浮窗一起打死
     if (cmd === 'stop' && unified) return { ok: true, stopped: false, mode: 'unified_api', unified_backend: true, port, message: '统一后端由货币战争桌面端（CurrencyWarDesktop）托管：关闭桌面端即自动清理整个进程树（后端 + 引擎 + Tauri 悬浮窗），不要在此强杀。' };
     if (cmd === 'stop' && !live) return { ok: true, stopped: false, mode: 'absent', message: DESKTOP_BACKEND_HINT };
@@ -335,11 +323,12 @@ const RUN = {
     const kind = String(args?.kind || 'summary').trim().toLowerCase();
     const nameArg = String(args?.name || ''), bondArg = String(args?.bond || '');
     const term = nameArg || bondArg, limit = Number(args?.limit || 8);
+    const offset = Math.max(0, Math.floor(Number(args?.offset || 0) || 0));
     const hasMaxChars = typeof args?.max_chars === 'number' && Number.isFinite(args.max_chars);
     const maxChars = hasMaxChars ? Math.min(Math.max(Math.round(args.max_chars), 200), 2400) : null;
     const live = await daemonHealth(paths, 1000, signal);
     if (live) {
-      const queryBody = { kind, name: nameArg, bond: bondArg, limit };
+      const queryBody = { kind, name: nameArg, bond: bondArg, limit, offset };
       if (maxChars !== null) queryBody.max_chars = maxChars;
       return fetchJson(agentUrl(live._endpoint, '/query'), { method: 'POST', body: queryBody, timeoutMs: 10_000, signal });
     }
@@ -349,13 +338,13 @@ const RUN = {
       if (nameArg) cliArgs.push(nameArg);
       if (bondArg) cliArgs.push('--bond', bondArg);
       if (args?.limit) cliArgs.push('--limit', String(limit));
+      if (offset > 0) cliArgs.push('--offset', String(offset));
     } else if (kind === 'bond' || kind === 'kb' || kind === 'dossier') {
       if (term) cliArgs.push(term);
-    } else if (kind === 'item') {
-      cliArgs.push(term);
     } else if (LIMIT_KINDS.has(kind)) {
       if (kind === 'guides') { if (bondArg || nameArg) cliArgs.push('--bond', bondArg || nameArg); } else if (term) cliArgs.push(term);
       cliArgs.push('--limit', String(limit));
+      if (offset > 0) cliArgs.push('--offset', String(offset));
     } else if (kind === 'lessons') {
       if (term) cliArgs.push(term);
       cliArgs.push('--limit', String(limit), '--max-chars', String(maxChars === null ? 1500 : maxChars));
@@ -421,10 +410,10 @@ const RUN = {
 };
 // ---- 工具元数据：timeoutMs 保持原值（'cfg' = config.timeoutMs；'act' = Math.max(timeoutMs, 630s)） ----
 const TOOL_META = {
-  cw_status: { timeoutMs: 15_000, safe: true, note: true }, cw_daemon: { timeoutMs: 'cfg', safe: false, note: true },
-  cw_config: { timeoutMs: 10_000, safe: false, note: false }, cw_observe: { timeoutMs: 'cfg', safe: true, note: true },
-  cw_act: { timeoutMs: 'act', safe: false, note: true }, cw_query: { timeoutMs: 20_000, safe: true, note: true },
-  cw_coach: { timeoutMs: 25_000, safe: true, note: true }, cw_overlay: { timeoutMs: 15_000, safe: true, note: false },
+  cw_status: { timeoutMs: 15_000, safe: true }, cw_daemon: { timeoutMs: 'cfg', safe: false },
+  cw_config: { timeoutMs: 10_000, safe: false }, cw_observe: { timeoutMs: 'cfg', safe: true },
+  cw_act: { timeoutMs: 'act', safe: false }, cw_query: { timeoutMs: 20_000, safe: true },
+  cw_coach: { timeoutMs: 25_000, safe: true }, cw_overlay: { timeoutMs: 15_000, safe: true },
 };
 const toolTimeoutMs = (timeoutMs, meta) => (typeof meta.timeoutMs === 'number' ? meta.timeoutMs : meta.timeoutMs === 'act' ? Math.max(timeoutMs, ACT_SHELL_TIMEOUT_MAX_MS) : timeoutMs);
 const DESC = {
@@ -433,7 +422,7 @@ const DESC = {
   cw_config: "Live-toggle runtime safety, input, and capture-rate settings on the running Currency Wars backend (the desktop-managed unified backend on 127.0.0.1:18765, or a legacy daemon on a custom port). Fields: `dry_run`, `require_foreground`, `click_mode`, `capture_mode`, `capture_fps`, `capture_min_interval_s`. SAFETY: `dry_run` is STRICTLY MONOTONIC (false -> true only). While the daemon runs with dry_run=true it refuses `true -> false` with reason=\"monotonic_dry_run_violation\"; to take live control restart it via `cw_daemon(command=\"start\", dry_run=false)` (UAC elevation). `click_mode` accepts only `physical` or `fast_restore` (`background_msg` is deprecated and refused).",
   cw_observe: "Capture a single live Honkai: Star Rail Currency Wars frame on demand (`on_demand`: does not auto-capture between calls; use `cw_act(action=\"wait_until\")` or `wait` + `cw_observe(lite=true)` to poll) and return a structured JSON snapshot. Defaults to `compact=true` (omits pixel box/center, saving ~29% tokens). Pass `lite=true` (~250 chars) or `fields=[...]` for polling, and enable `with_hints=true` ONLY during prep-phase decisions. COMBAT SIGNALS: `hud.auto_battle_visible` (btn_auto_battle present), `hud.auto_combat` (in_action OR auto_battle_visible OR state.id==\"combat\") and `hud.screen_fluctuating` (combat cut-scene / effect transition) are always returned; while either of the last two is true the payload also carries `hud.do_not_read_image: true` plus `hud.recommended_action` - obey it and call `wait_until` instead of reading any image.",
   cw_act: "Execute a semantic gameplay action (or atomic `batch`) using handles from the latest `cw_observe`. 28 actions: focus, buy, refresh, buy_exp, toggle_shop, battle, confirm, pick_card, deploy, swap, sell, retract, set_protagonist, equip, click_item, pickup_mineral, open_train_shop, safe_exit, hover, scroll, click, drag, key, wait, wait_until, reset_match, reset_abort, batch. Set `observe_after=true` to return the updated snapshot in one round-trip. Highlights: `retract` = board unit back to a free bench slot (NOT a swap, never the sell zone); `swap` = board slot exchange only; `set_protagonist` = drag a unit into the fixed `protagonist:0` halo slot; `hover`/`scroll` = cursor/wheel without clicking; `wait_until` = daemon-side local polling (timeout_s <= 600; combat is detected from in_action OR auto_battle_visible/btn_auto_battle OR state.id==\"combat\" OR auto_combat, and `until:\"ready\"` also waits out `hud.screen_fluctuating` transitions - so `wait_until` is the ONLY correct action during auto combat, never an image read); `reset_abort` REQUIRES `confirm: true` and clears a latched emergency abort (`status.fused`).",
-  cw_query: "Read-only lookup of Season 2 Currency Wars SSOT knowledge. Exactly 17 kinds: `summary`, `role` (cost/bonds/position/optimal items), `bond` (breakpoints/members), `item` (kind/weight/components/recommended wearers), `recipe` (craft tree), `guides` (official non-achievement archetypes - warning: some are high-risk baits!), `kb` (structured S2 core mechanics, 3-bucket equipment law, trap warnings, text-first reading policy), `dossier` (vetted high-difficulty carry files), `blackbox_stats` (empirical multi-match clear/SSS rates), `strategy` (investment strategy SSOT), `environment` (investment environment SSOT), `halo` (protagonist halo SSOT), `boss` (plane boss SSOT + counter profiles), `affix` (enemy affix SSOT), `partner` (adventure partner SSOT), `special_rules` (user special-rule notes + tea-break / chimera / dreamweave / special multi-select weights), `lessons` (cross-match public lesson memory `agent_lessons_memory.md` - read once at match start with `max_chars: 1500`, hard cap 2400). Never guess a bond, cost, recipe or BIS item - query it.",
+  cw_query: "Read-only lookup of Season 2 Currency Wars SSOT knowledge. Exactly 18 kinds: `summary`, `role`, `bond`, `item` (empty name lists all items paginated), `recipe`, `guides`, `kb` (use `name=\"index\"` for TOC or `name=<section>` for a single chapter instead of full dump), `dossier`, `blackbox_stats`, `strategy`, `environment`, `halo`, `boss`, `affix`, `partner`, `special_rules`, `lessons` (`max_chars: 1500`, hard cap 2400), `prior` (distilled self-play & modal synergy priors). Supports `limit` (up to 500) and `offset` pagination.",
   cw_coach: "Coach & Monitor interface (TEXT-FIRST) without modifying YOLO. `poll` returns `reading_policy=\"text_first\"` plus `milestone_overview` {total, text_ready, needs_image_review, review_targets[]}, deduplicated non-combat strategic logs, `milestones[]` (each entry carries a fully structured `summary` - bosses / affixes / partner / board / bench / shop / bag / modal_cards - plus its own `needs_image_review` and `image_review_reason`), active guidance and black-box overview. READ `milestones[].summary` FIRST; open the entry `path` JPEG ONLY when `needs_image_review === true` (typically state.id==\"unknown\", or a boss_preview/modal whose OCR text came back empty) - `derive_image_review()` hard-returns false for combat / auto_combat / auto_battle_visible / in_action / screen_fluctuating frames, so auto combat NEVER requests an image. `capture_milestone` grabs an on-demand JPEG for that rare fallback; `guide` writes structured strategy overrides the running autochess engine hot-reloads immediately; `clear_guidance` resets overrides; `record_match` appends a completed match summary and updates the empirical tables; `stats` returns the full multi-match empirical probability tables. PUBLIC LESSON MEMORY: `lessons` reads `agent_lessons_memory.md` (default 1500 chars / hard cap 2400, at most 15 entries), `record_lesson` writes ONE distilled lesson of <= 120 chars (hard cap 140; replaces the same match_id or identical text in place) at every settlement, and `prune_lessons` trims stale entries (keep=N / match_id / clear_non_pinned; pinned entries are protected).",
   cw_overlay: "Push your live thinking / next plan / output to the desktop app native Tauri HUD pinned to the game TOP-RIGHT corner (F9 show/hide, fully mouse click-through, stays visible while unfocused, excluded from screen capture). `say` = real-time push via /api/v1/agent/overlay/push; `clear` wipes the feed; `open`/`close` merely notify the Tauri HUD (it is owned by the desktop app - NO PyQt/pythonw overlay process is ever spawned); `status` reports mode=\"tauri_hud\". Use it to narrate 1-3 sentences of intent so the player can follow along.",
 };
@@ -442,7 +431,8 @@ const PARAMS = {
     lite: B("Return compact status ({window:{found,foreground}, admin, dry_run, daemon:{running}}) to save tokens."),
   },
   cw_daemon: {
-    command: S("Backend lifecycle action: start (reuse the desktop backend), stop (refused for the desktop-managed backend), restart, or status.", { required: true, enum: ["start","stop","restart","status"] }),
+    command: S("Backend lifecycle action: start (reuse desktop backend), stop (refused for desktop-managed backend), restart, status, or release (release active Agent takeover lock).", { required: true, enum: ["start","stop","restart","status","release"] }),
+    reason: S("Optional reason string when command=release (default: agent_release)."),
     dry_run: B("Only used by the legacy debug path (CW_BRIDGE_PORT != 18765): start a rehearsal backend with no real mouse/keyboard input."), elevated: B("Only used by the legacy debug path: request UAC elevation for the standalone 18766 daemon."),
     overlay: B("Legacy debug path only. The desktop app always owns the Tauri HUD overlay, so this has no effect on 18765."),
   },
@@ -473,10 +463,11 @@ const PARAMS = {
     output: S("Optional short summary message for the user displayed in the floating overlay."),
   },
   cw_query: {
-    kind: S("Knowledge query type (17 kinds). CLI aliases: special_rules -> special-rules, blackbox_stats -> blackbox-stats.", { required: true, enum: ["summary","role","bond","item","recipe","guides","kb","dossier","blackbox_stats","strategy","environment","halo","boss","affix","partner","special_rules","lessons"] }),
-    name: S("Role, bond, item, KB section, carry dossier, strategy, environment, halo, boss, affix or partner name/keyword."), bond: S("Bond/keyword filter for `guides`, `bond`, or `dossier`."),
-    limit: N("Maximum results for `guides`/`recipe`/`strategy`/`environment`/`halo`/`boss`/`affix`/`partner`/`special_rules` (default 8)."),
-    max_chars: N("Character budget for text-heavy kinds (`lessons`). Default 1500, hard cap 2400, minimum 200 - keep it at 1500 to protect the context window."),
+    kind: S("Knowledge query type (18 kinds). CLI aliases: special_rules -> special-rules, blackbox_stats -> blackbox-stats.", { required: true, enum: ["summary","role","bond","item","recipe","guides","kb","dossier","blackbox_stats","strategy","environment","halo","boss","affix","partner","special_rules","lessons","prior"] }),
+    name: S("Role, bond, item, KB section (pass `index` for lightweight TOC), carry dossier, strategy, environment, halo, boss, affix, partner or prior keyword."), bond: S("Bond/keyword filter for `guides`, `bond`, or `dossier`."),
+    limit: N("Maximum results per page for paginated kinds (default 8, max 500)."),
+    offset: N("0-based pagination offset for traversing full tables without keyword truncation (default 0)."),
+    max_chars: N("Character budget for text-heavy kinds (`lessons`). Default 1500, hard cap 2400, minimum 200."),
   },
   cw_coach: {
     command: S("Coach operation. CLI aliases: record_lesson -> record-lesson, prune_lessons -> prune-lessons.", { required: true, enum: ["poll","capture_milestone","guide","clear_guidance","record_match","stats","lessons","record_lesson","prune_lessons"] }),
@@ -485,8 +476,8 @@ const PARAMS = {
     reason: S("For `capture_milestone`: why this frame is captured."), stage: S("For `capture_milestone`: optional stage label (e.g., 2-1)."), image_path: S("For `capture_milestone`: optional local image path."),
     primary_carry: S("For `guide`: locked single primary carry name."), main_bond: S("For `guide`: target main bond."), support_bonds: A("For `guide`: target support bonds."), preferred_roles: A("For `guide`: preferred core/support roles."),
     forbidden_roles: A("For `guide`: forbidden trap/bait roles."), priority_items: A("For `guide`: priority equipment names."), avoid_items: A("For `guide`: equipment names to avoid."),
-    tempo_mode: S("For `guide`: economy/leveling tempo mode.", { enum: ["auto","fast_8","reroll_low","stabilize"] }), bosses_observed: A("For `guide`: bosses read by VLM from boss_preview."),
-    affixes_observed: A("For `guide`: enemy affixes read by VLM from boss_preview."), reasoning: S("For `guide`: concise strategic reasoning (also shown on overlay)."),
+    tempo_mode: S("For `guide`: economy/leveling tempo mode.", { enum: ["auto","fast_8","reroll_low","stabilize"] }), bosses_observed: A("For `guide`: bosses observed from boss_preview OCR/structured summary."),
+    affixes_observed: A("For `guide`: enemy affixes observed from boss_preview OCR/structured summary."), reasoning: S("For `guide`: concise strategic reasoning (also shown on overlay)."),
     record: O("For `record_match`: structured match summary {match_id, difficulty, primary_carry, main_bond, support_bonds, bosses, affixes, partner, env, final_board, carry_items, cleared, rank_grade, final_hp, failure_cause, key_lessons}."),
     lesson: S("For `record_lesson`: the ONE reusable lesson distilled from this match. Keep it <= 120 chars (hard cap 140); no play-by-play logs."), outcome: S("For `record_lesson`: match result (win / lose / clear / ...)."),
     rank_grade: S("For `record_lesson`: final grade (e.g. SSS / SS / A)."), pinned: B("For `record_lesson`: pin the entry so FIFO pruning never evicts it."),
@@ -506,68 +497,17 @@ export function apply(ctx, config = {}) {
   // 守护进程状态文件/令牌必须按本次配置解析出的 workingDir 读取（消除硬编码 DEFAULT_WORKING_DIR）
   setActiveWorkingDir(paths.workingDir);
   const toolCtx = { paths, timeoutMs: Number(config.timeoutMs || 60_000) };
-  const activeCwSessions = new Set(), mirroredSeqBySession = new Map();
-  const mirrorSessionOutputToOverlay = async (session, sessionId) => {
-    try {
-      if (!session || typeof session.seq !== 'number' || typeof session.eventAt !== 'function') return;
-      const sid = String(sessionId || session.id || 'default'), total = session.seq;
-      const prevSeq = mirroredSeqBySession.has(sid) ? mirroredSeqBySession.get(sid) : Math.max(0, total - 12);
-      if (total <= prevSeq) return;
-      mirroredSeqBySession.set(sid, total);
-      const texts = [], thinks = [];
-      for (let seq = prevSeq; seq < total; seq += 1) {
-        const ev = session.eventAt(seq);
-        if (!ev || ev.type !== 'assistant/message') continue;
-        const { text, thinking } = extractAssistantTextAndThinking((ev.data?.message ?? ev.data)?.content);
-        if (text) texts.push(text);
-        if (thinking) thinks.push(thinking);
-      }
-      const outText = compactOverlayText(texts.join('\n\n'), 650), thinkText = compactOverlayText(thinks.slice(-1)[0] || '', 420);
-      if (!outText && !thinkText) return;
-      await fetchJson(agentUrl(getEndpoint(paths), '/overlay/push'), { method: 'POST', body: { thinking: thinkText, output: outText, kind: outText ? 'output' : 'thought' }, timeoutMs: 1500 }).catch(() => {});
-    } catch { /* 悬浮窗镜像完全隔离，绝不影响 Agent 回合执行 */ }
-  };
-  const noteCwToolCall = (exec) => {
-    const session = exec?.session || exec?.agent?.session || null;
-    const sessionId = String(session?.id || exec?.sessionId || exec?.agent?.id || '');
-    if (sessionId) activeCwSessions.add(sessionId);
-    if (session) void mirrorSessionOutputToOverlay(session, sessionId);
-  };
-  // 自动订阅 DSH 回合结束事件：把当前对局会话里 Agent 的真实回复与思考自动镜像到置顶悬浮窗
-  if (typeof ctx.on === 'function') {
-    const bindHook = () => ctx.on('agent/turn-stopping', (payload) => {
-      try {
-        const agent = payload?.agent, session = agent?.session, sid = String(session?.id || agent?.id || '');
-        if (!session) return;
-        if (sid && activeCwSessions.has(sid)) { void mirrorSessionOutputToOverlay(session, sid); return; }
-        // 若守护进程已启动且游戏在线，也尝试镜像当前主会话输出
-        if (session?.header?.origin !== 'subagent') {
-          void daemonHealth(paths, 450, undefined, { lite: true }).then((live) => {
-            if (live && live.window?.found) { if (sid) activeCwSessions.add(sid); return mirrorSessionOutputToOverlay(session, sid); }
-          });
-        }
-      } catch { /* 隔离异常，绝不影响回合收尾 */ }
-    });
-    if (typeof ctx.effect === 'function') ctx.effect(bindHook); else bindHook();
-  }
   if (ctx.systemPrompt && typeof ctx.systemPrompt.section === 'function') {
     ctx.systemPrompt.section({
       name: 'tool:currency-wars',
       order: 155,
       text: [
-      "Use ONLY the native `cw_*` tools (`cw_status`, `cw_daemon`, `cw_observe`, `cw_act`, `cw_config`, `cw_query`, `cw_overlay`, `cw_coach`) to play, supervise, or analyze Honkai: Star Rail Currency Wars—do NOT shell out to `cw.cmd` when these native tools are available.",
-      "The plugin owns low-rate on-demand screen capture (`on_demand`: one frame only when `cw_observe` or `wait_until` is called, zero idle 60fps polling), YOLO/ArcFace/DeepMetric/OCR vision, semantic handle mapping (`front:i`, `back:i`, `bench:i`, `shop:i`, `bag:i`, `card:i`, `mineral:i`, `protagonist:0`, `btn:*`), and Win32 execution; you own strategy and decisions.",
-      "TEXT-FIRST RULE (Play AND Coach): decide from structured text only. `cw_observe` already returns every strategic fact as text — `hud` (stage/gold/hp/pop/in_action/is_modal/shop_open/shop_surface), `board`/`bench`/`shop`/`bag`, `modal.cards[].ocr`, `modal.boss_preview` (bosses/affixes/partner/boss_counters), `modal.protagonist_slot`, `buttons.extra`, `ocr_summary` and `hints`. Do NOT read screenshots in the normal loop.",
-      "Read an image ONLY when (a) `cw_coach(command=\"poll\")` returns `needs_image_review === true` for that milestone, (b) the OCR text you actually need is empty, or (c) `state.id == \"unknown\"` persists — and even then inspect the auto-attached pixel `diagnostics` first (brightness/diff_mean/frame_changed separate black-screen, frozen frame and cutscene without any image).",
-      "Coach / Monitor Mode: (1) `cw_query(kind=\"kb\")`, `cw_query(kind=\"blackbox_stats\")` and `cw_query(kind=\"dossier\", name=...)` for rules/BIS/risks; (2) `cw_coach(command=\"poll\", since_offset=..., since_seq=...)` returns `reading_policy=\"text_first\"`, deduplicated strategic logs and `milestones[]` entries whose `summary` already carries bosses/affixes/cards/board text — read `summary` first and open the entry `path` JPEG only when that entry has `needs_image_review === true`; (3) push overrides with `cw_coach(command=\"guide\", ...)` (the live engine hot-reloads them); (4) at settlement call `cw_coach(command=\"record_match\", record={...})` to grow the empirical tables.",
-      "Knowledge: `cw_query` exposes exactly 17 kinds — `summary`, `role`, `bond`, `item`, `recipe`, `guides`, `kb`, `dossier`, `blackbox_stats`, `strategy`, `environment`, `halo`, `boss`, `affix`, `partner`, `special_rules`, `lessons`. Never guess a bond, cost, recipe or BIS item.",
-      "Token-Saving & JSON-First Rules: (1) `compact=true` is the default for `cw_observe` and `cw_act(observe_after=true)`. (2) During combat/transitions/settlement prefer `cw_act(action=\"wait_until\", params={\"until\":\"ready\"})` so the daemon polls locally (timeout_s caps at 600s and the wrapper widens its own timeout to match); if polling manually ALWAYS pass `cw_observe(lite=true)` or `fields=[...]` — never full observe or `with_hints=true` while waiting. (3) Enable `with_hints=true` ONLY on the first prep-phase decision observe. (4) `cw_act(observe_after=true)` already returns the fresh snapshot — do not re-observe the same frame. (5) Do not pass `save_annotated` routinely; `state.id==\"unknown\"` already auto-attaches `diagnostics`.",
-      "Startup sequence (once per match): (1) make sure the user has the ONE controlled backend running — the CurrencyWarDesktop app hosts it automatically on 127.0.0.1:18765 (`/api/v1/agent`), together with the native Tauri HUD pinned to the game top-right corner; NEVER try to start a separate daemon process (there is no standalone 18766 daemon any more, and `cw_daemon(command=\"start\")` only reuses the desktop backend or tells the user to open the app), (2) `cw_status(lite=true)` — verify `window.found==true`, `admin==true`, and if `window.foreground==false` call `cw_act(action=\"focus\")`, (3) `cw_observe(with_hints=true)` before prep-phase handle actions.",
-      "State routing: if `hud.is_modal==true` (env/strategy/protagonist/special_multi_select/supply/encounter/tea_break/boss_preview/settlement) use `pick_card` (`card:i`, `confirm=true`) or `confirm` — never `buy`; single-column rerolls use `modal.cards[i].refresh_handle` through `refresh`; protagonist halo picks use `set_protagonist` with `modal.protagonist_slot`; if `hud.in_action==true` never click `battle` — `wait_until` instead (or `key(\"v\")` first for auto-battle); on `window_not_foreground` call `focus` and retry; in prep phase with `hud.shop_open==false` call `toggle_shop` first.",
-      "Safety: `dry_run` is monotonically tightening — `/config` can never flip True→False, restart with `cw_daemon(command=\"start\", dry_run=false)` for live input (UAC). `click_mode` is only `physical` or `fast_restore` (`background_msg` is refused). `batch` refuses more than one `bag:*`/`mineral:*` shifting handle unless `allow_shifting_handles=true`. A latched emergency abort shows `status.fused==true` — recover with `cw_act(action=\"reset_abort\", params={\"confirm\": true})`. Respect the `随便骰子` 0-item rule and the protected-unit sell guard.",
-      "IRON RULE - NEVER READ IMAGES DURING AUTO COMBAT OR SCREEN FLUCTUATION: whenever `hud.auto_combat === true`, `hud.in_action === true`, `hud.auto_battle_visible === true` (the btn_auto_battle control is on screen), `state.id === \"combat\"`, or `hud.screen_fluctuating === true` (combat cut-scene / effect transition), you MUST NOT call `save_annotated`, open a screenshot, or read any image file. `cw_observe` already sets `hud.do_not_read_image: true` and `hud.recommended_action` for exactly these frames - just call `cw_act(action=\"wait_until\", params={\"until\":\"combat_end\"})` for auto combat or `cw_act(action=\"wait_until\", params={\"until\":\"ready\"})` for a fluctuating transition, and wait for the HUD to settle.",
-      "PUBLIC LESSON MEMORY PROTOCOL (`autochess/data/knowledge/agent_lessons_memory.md`): (1) once per match at startup call `cw_query(kind=\"lessons\", max_chars=1500)` and read the returned `text` - it is the distilled experience of previous matches; (2) at the end of EVERY match (`settlement`) call `cw_coach(command=\"record_lesson\", lesson=\"...\", primary_carry=..., main_bond=..., outcome=..., rank_grade=..., match_id=...)` with EXACTLY ONE reusable lesson of <= 120 chars (hard cap 140 chars); (3) never write play-by-play logs and never invent matches or numbers; (4) call `cw_coach(command=\"prune_lessons\", keep=10)` only when the memory is stale. The file keeps at most 15 entries (FIFO eviction, pinned entries protected) and must never be read beyond 2400 chars.",
-      "Overlay: your thinking chain (`thinking` / `next_plan` / `output`) is rendered by the desktop app native Tauri HUD pinned to the game top-right corner (F9 show/hide, fully click-through, stays visible when unfocused, excluded from screen capture). Push it with `cw_overlay(command=\"say\", ...)` or inline `thought`/`next_plan` on `cw_act(...)`; it is the ONLY overlay — do not spawn PyQt/pythonw overlay processes.",
+        "Currency Wars: use ONLY the 8 native `cw_*` tools (`cw_status`, `cw_daemon`, `cw_observe`, `cw_act`, `cw_config`, `cw_query`, `cw_overlay`, `cw_coach`) via the desktop unified backend (127.0.0.1:18765 `/api/v1/agent`); never shell out to `cw.cmd` or spawn standalone daemons.",
+        "Text-first & low-token loop: decide from structured JSON/OCR (`cw_observe` defaults to `compact=true`, `with_hints=false`; enable `with_hints=true` only if you explicitly want optional advisory hints in prep phase). During combat or screen fluctuation (`hud.auto_combat`, `hud.in_action`, `hud.auto_battle_visible`, `hud.screen_fluctuating`, `state.id==\"combat\"`), NEVER read images or pass `save_annotated` — call `cw_act(action=\"wait_until\", params={\"until\":\"combat_end\"})` or `until=\"ready\"`.",
+        "On-demand SSOT lookup (18 `cw_query` kinds with `limit`/`offset` pagination): never call parameterless `cw_query(kind=\"kb\")` at startup; call `cw_query(kind=\"kb\", name=\"index\")` first and fetch only the needed chapter (`name=<section>`). Match-start minimal read: `cw_query(kind=\"lessons\", max_chars=1500)` + scenario-specific kind (`boss`/`affix`/`strategy`/`environment`/`halo`/`partner`/`dossier`/`prior`).",
+        "Play vs Coach isolation: live `cw_act` automatically claims Agent takeover and stops the native auto-battle engine; call `cw_daemon(command=\"release\")` when handing control back. While native auto-battle is running, monitor non-intrusively via `cw_coach(command=\"poll\")` + `cw_coach(command=\"guide\")` instead of live `cw_observe`.",
+        "Overlay narration: push concise reasoning directly via `cw_act(..., thought=..., next_plan=...)` or `cw_overlay(command=\"say\", ...)` — the plugin never passively scrapes chat turns.",
+        "Safety: `dry_run` is monotonically tightening; `reset_abort` requires `confirm: true`; respect `随便骰子` 0-item rule and protected-unit sell guard.",
       ].join(' '),
     });
   }
@@ -581,7 +521,6 @@ export function apply(ctx, config = {}) {
         timeoutMs: toolTimeoutMs(toolCtx.timeoutMs, spec.meta),
         isConcurrencySafe: () => spec.meta.safe,
         async execute(args, exec) {
-          if (spec.meta.note) noteCwToolCall(exec);
           return spec.run(toolCtx, args || {}, exec?.signal);
         },
       }));
