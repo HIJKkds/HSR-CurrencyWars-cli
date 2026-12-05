@@ -163,7 +163,11 @@ export const useAppStore = create<AppState>((set, get) => {
         void listenBackendState((next) => {
           set({ backendState: next });
           if (next.state === "ready") {
-            void apiClient.syncAuthToken().then(() => { wsClient?.setUrl(apiClient.wsUrl()); }).catch(() => {});
+            void apiClient.syncAuthToken().then(() => {
+              wsClient?.setUrl(apiClient.wsUrl());
+              wsClient?.reconnectNow();
+              void hydrateAll();
+            }).catch(() => {});
           }
         }).catch(() => {});
       }

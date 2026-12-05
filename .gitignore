@@ -30,8 +30,7 @@ desktop.ini
 *.bak.onnx
 *.bak.jsonl
 
-# Desktop release binary & local export archives (distributed via Releases / Cloud Drive, not tracked in Git)
-currency-war-desktop.exe
+# Desktop release binary is tracked; keep backup .old and local export archives ignored
 currency-war-desktop.exe.old
 /*.zip
 dist/*.zip

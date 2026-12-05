@@ -94,14 +94,24 @@ export class ApiClient {
     // 若此前检测到 WebView2 被第三方系统代理拦截，直接走 Rust 原生直连 IPC（零重试延迟）
     if (this.preferNativeIpc && isTauriEnv()) return this.requestViaNativeIpc<T>(path, method, bodyStr, timeoutMs);
     if (!this.authToken && isTauriEnv()) await this.syncAuthToken();
-    const headers: Record<string, string> = {};
-    if (this.authToken) headers["X-CW-Token"] = this.authToken;
-    if (bodyStr !== undefined) headers["Content-Type"] = "application/json";
-    if (init?.headers && typeof init.headers === "object" && !Array.isArray(init.headers)) Object.assign(headers, init.headers as Record<string, string>);
+    const buildHeaders = (): Record<string, string> => {
+      const h: Record<string, string> = {};
+      if (this.authToken) h["X-CW-Token"] = this.authToken;
+      if (bodyStr !== undefined) h["Content-Type"] = "application/json";
+      if (init?.headers && typeof init.headers === "object" && !Array.isArray(init.headers)) Object.assign(h, init.headers as Record<string, string>);
+      return h;
+    };
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const resp = await fetch(`${this.baseUrl}${path}`, { ...init, method, headers, signal: ctrl.signal });
+      let resp = await fetch(`${this.baseUrl}${path}`, { ...init, method, headers: buildHeaders(), signal: ctrl.signal });
+      if (resp.status === 401 && isTauriEnv()) {
+        const prev = this.authToken;
+        await this.syncAuthToken();
+        if (this.authToken && this.authToken !== prev) {
+          resp = await fetch(`${this.baseUrl}${path}`, { ...init, method, headers: buildHeaders(), signal: ctrl.signal });
+        }
+      }
       if (!resp.ok) {
         if ((resp.status === 502 || resp.status === 503) && isTauriEnv()) {
           const fallbackResult = await this.requestViaNativeIpc<T>(path, method, bodyStr, timeoutMs);
@@ -156,9 +166,16 @@ export class ApiClient {
   saveSnapshot(): Promise<{ path: string; filename: string }> { return this.post("/api/v1/engine/save-snapshot"); }
   async testUploadedImage(file: File): Promise<{ ok: boolean; file: string }> {
     if (!this.authToken && isTauriEnv()) await this.syncAuthToken();
-    const headers: Record<string, string> = {};
-    if (this.authToken) headers["X-CW-Token"] = this.authToken;
-    const resp = await fetch(`${this.baseUrl}/api/v1/engine/test-image-upload?filename=${encodeURIComponent(file.name)}`, { method: "POST", headers, body: await file.arrayBuffer() });
+    const payload = await file.arrayBuffer();
+    const sendUpload = () => fetch(`${this.baseUrl}/api/v1/engine/test-image-upload?filename=${encodeURIComponent(file.name)}`, {
+      method: "POST", headers: this.authToken ? { "X-CW-Token": this.authToken } : {}, body: payload,
+    });
+    let resp = await sendUpload();
+    if (resp.status === 401 && isTauriEnv()) {
+      const prev = this.authToken;
+      await this.syncAuthToken();
+      if (this.authToken && this.authToken !== prev) resp = await sendUpload();
+    }
     if (!resp.ok) throw new ApiError(resp.status, "IMAGE_TEST_FAILED", "本地图片识别失败");
     return (await resp.json()) as { ok: boolean; file: string };
   }

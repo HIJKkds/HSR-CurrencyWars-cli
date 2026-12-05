@@ -75,9 +75,10 @@ data/ml/raw_official/
 data/ml/user_settlement_matches.jsonl
 data/ml/*.bak.jsonl
 
-# Tauri v2 desktop build artifacts
+# Tauri v2 desktop build artifacts (keep desktop/dist/ tracked for direct release/launch)
+!desktop/dist/
+!desktop/dist/**
 desktop/node_modules/
-desktop/dist/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
 
