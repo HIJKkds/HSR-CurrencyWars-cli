@@ -335,18 +335,25 @@ def load_initial_prior(init_prior: Any = True) -> Tuple[Dict[str, float], Dict[s
     loaded_intensity: Optional[float] = None
     if prior_path.is_file():
         raw = json.loads(prior_path.read_text(encoding='utf-8'))
-        if isinstance(raw.get('best_dna'), dict):
-            for k, v in raw['best_dna'].items():
+        dna_src = raw.get('dna') if isinstance(raw.get('dna'), dict) else raw.get('best_dna')
+        if isinstance(dna_src, dict):
+            for k, v in dna_src.items():
                 if k in dna:
                     dna[k] = float(v)
         for field in _MODEL_FIELDS:
             if isinstance(raw.get(field), dict):
                 model[field] = {str(k): float(v) for k, v in raw[field].items()}
-        if raw.get('final_intensity') is not None:
-            loaded_intensity = float(raw['final_intensity'])
+        meta = raw.get('metadata') if isinstance(raw.get('metadata'), dict) else {}
+        raw_int = raw.get('final_intensity', meta.get('final_intensity'))
+        if raw_int is not None:
+            loaded_intensity = float(raw_int)
     modal_path = prior_path.parent / 'modal_synergy_prior.json'
     if modal_path.is_file():
         mraw = json.loads(modal_path.read_text(encoding='utf-8'))
+        if isinstance(mraw.get('modal_dna'), dict):
+            for k, v in mraw['modal_dna'].items():
+                if k in dna:
+                    dna[k] = float(v)
         for field in _MODEL_FIELDS:
             if isinstance(mraw.get(field), dict) and not model.get(field):
                 model[field] = {str(k): float(v) for k, v in mraw[field].items()}

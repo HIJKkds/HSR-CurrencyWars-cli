@@ -1,8 +1,8 @@
 {
   "schema_version": "2.0",
-  "source": "cw_sim.self_iterate.distill_blend50",
-  "synced_at": "2026-12-04 23:10:43",
-  "source_dir": "cw_sim\\outputs\\soft_20pct_50iter",
+  "source": "cw_sim.self_iterate.teacher_distill_v2.distill_s1.75",
+  "synced_at": "2026-12-05 08:11:06",
+  "source_dir": "cw_sim/outputs/teacher_distill_v2",
   "metadata": {
     "difficulty": "A8_20",
     "iterations": 50,
@@ -46,16 +46,16 @@
     "seed_split_isolation": true
   },
   "modal_dna": {
-    "modal_refresh_threshold": 54.588,
-    "strategy_refresh_threshold": 65.419,
-    "halo_refresh_threshold": 57.282,
-    "env_bond_steer_weight": 24.813,
-    "env_card_prior_weight": 0.91,
-    "strategy_lineup_synergy_weight": 15.872,
-    "halo_lineup_synergy_weight": 24.689,
     "affix_avoid_weight": 31.256,
+    "affix_equip_urgency": 0.757,
     "affix_sustain_boost": 23.787,
-    "affix_equip_urgency": 0.944
+    "env_bond_steer_weight": 30.636,
+    "env_card_prior_weight": 0.91,
+    "halo_lineup_synergy_weight": 24.689,
+    "halo_refresh_threshold": 55.608,
+    "modal_refresh_threshold": 52.68,
+    "strategy_lineup_synergy_weight": 10.035,
+    "strategy_refresh_threshold": 65.419
   },
   "env_bias": {
     "二手市场": -0.684,
