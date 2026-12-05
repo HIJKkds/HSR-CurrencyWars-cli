@@ -1,0 +1,413 @@
+# -*- coding: utf-8 -*-
+"""Targeted regression tests for security ACL, VRAM release, ORT provider config, thread/WGC lifecycle, and caches."""
+from __future__ import annotations
+
+import gc
+import sys
+import threading
+import time
+import types
+import unittest
+import weakref
+from pathlib import Path
+
+AUTOCHESS_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = AUTOCHESS_ROOT.parent
+for _p in (str(AUTOCHESS_ROOT), str(REPO_ROOT), str(REPO_ROOT / "YOLO")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+if sys.platform != "win32":
+    import ctypes
+    if not hasattr(ctypes, "windll"):
+        class _DummyDll:
+            def __getattr__(self, _name):
+                return lambda *_a, **_k: 0
+        class _DummyWindll:
+            def __getattr__(self, _name):
+                return _DummyDll()
+        ctypes.windll = _DummyWindll()  # type: ignore[attr-defined]
+    if not hasattr(ctypes, "WinDLL"):
+        ctypes.WinDLL = lambda *_a, **_k: _DummyDll()  # type: ignore[attr-defined]
+
+
+class SecurityAndResourceRegressionTests(unittest.TestCase):
+    # ------------------------------------------------------------------
+    # 一.1: api_server.py Windows state-file SDDL must grant current user SID, not OW
+    # ------------------------------------------------------------------
+    def test_state_file_sddl_grants_explicit_user_sid_instead_of_owner_rights(self):
+        import api_server
+
+        builder = getattr(api_server, "_build_state_file_sddl", None)
+        self.assertIsNotNone(builder, "_build_state_file_sddl must exist")
+        sid = "S-1-5-21-111111111-222222222-333333333-1001"
+        sddl = builder(sid)
+        self.assertIn(f"(A;;FA;;;{sid})", sddl)
+        self.assertIn("(A;;FA;;;SY)", sddl)
+        self.assertIn("(A;;FA;;;BA)", sddl)
+        self.assertNotIn(";;;OW)", sddl, "OW fails under UAC split token when elevated app creates file owned by BA")
+        with self.assertRaises(ValueError):
+            builder("BAD_SID)(A;;FA;;;WD")
+
+    # ------------------------------------------------------------------
+    # 一.2 & 二.4: ArcFace DirectML empty_head disables mem_pattern & defaults use_iobinding=False
+    # ------------------------------------------------------------------
+    def test_arcface_dml_empty_head_mem_pattern_and_default_iobinding_false(self):
+        import json
+        import tempfile
+        import numpy as np
+        from deep_metric.arcface_onnx import ArcFaceSlotClassifier
+
+        recorded_so = []
+
+        class _FakeExecMode:
+            ORT_SEQUENTIAL = "SEQ"
+
+        class _FakeGraphOpt:
+            ORT_ENABLE_ALL = "ALL"
+
+        class _FakeSessionOptions:
+            def __init__(self):
+                self.intra_op_num_threads = 1
+                self.inter_op_num_threads = 1
+                self.graph_optimization_level = None
+                self.enable_mem_pattern = True
+                self.execution_mode = "PARALLEL"
+
+        class _FakeNode:
+            def __init__(self, name):
+                self.name = name
+
+        class _FakeSession:
+            def __init__(self, path, so, providers=None):
+                recorded_so.append((Path(path).name, so, list(providers or [])))
+                self._providers = list(providers or [])
+
+            def get_inputs(self):
+                return [_FakeNode("input")]
+
+            def get_outputs(self):
+                return [_FakeNode("logits"), _FakeNode("emb")]
+
+            def get_providers(self):
+                return self._providers
+
+            def io_binding(self):
+                raise AssertionError("default forward should not allocate CPU-bound io_binding")
+
+            def run(self, _outs, _feed):
+                return [np.zeros((1, 2), dtype=np.float32), np.zeros((1, 4), dtype=np.float32)]
+
+        fake_ort = types.SimpleNamespace(
+            SessionOptions=_FakeSessionOptions,
+            GraphOptimizationLevel=_FakeGraphOpt,
+            ExecutionMode=_FakeExecMode,
+            InferenceSession=_FakeSession,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            td = Path(tmp)
+            onnx_p = td / "arcface.onnx"
+            empty_p = td / "empty_slot_head.onnx"
+            meta_p = td / "meta.json"
+            onnx_p.write_bytes(b"fake")
+            empty_p.write_bytes(b"fake")
+            meta_p.write_text(json.dumps({
+                "input_size": [64, 64],
+                "mean": [0.5, 0.5, 0.5],
+                "std": [0.5, 0.5, 0.5],
+                "class_names": ["c0", "c1"],
+                "class_display_names": ["C0", "C1"],
+                "class_categories": ["characters", "characters"],
+                "class_roster_ids": ["r0", "r1"],
+                "category_slices": {"characters": [0, 2]},
+                "embedding_dim": 4,
+                "num_classes": 2,
+                "empty_head_file": "empty_slot_head.onnx",
+            }), encoding="utf-8")
+
+            orig_ort = sys.modules.get("onnxruntime")
+            sys.modules["onnxruntime"] = fake_ort  # type: ignore[assignment]
+            try:
+                clf = ArcFaceSlotClassifier(
+                    onnx_path=onnx_p,
+                    meta_path=meta_p,
+                    providers=["DmlExecutionProvider", "CPUExecutionProvider"],
+                )
+            finally:
+                if orig_ort is not None:
+                    sys.modules["onnxruntime"] = orig_ort
+                else:
+                    sys.modules.pop("onnxruntime", None)
+
+        # 二.4: default use_iobinding must be False even on DML/CUDA
+        self.assertFalse(clf.use_iobinding)
+        # 一.2: empty_slot_head session must also disable enable_mem_pattern & set ORT_SEQUENTIAL on DML
+        empty_entries = [entry for entry in recorded_so if entry[0] == "empty_slot_head.onnx"]
+        self.assertEqual(len(empty_entries), 1, "empty_slot_head session was not initialized")
+        _, empty_so, _ = empty_entries[0]
+        self.assertFalse(empty_so.enable_mem_pattern, "empty_slot_head must disable enable_mem_pattern under DirectML")
+        self.assertEqual(empty_so.execution_mode, "SEQ", "empty_slot_head must use ORT_SEQUENTIAL under DirectML")
+
+    # ------------------------------------------------------------------
+    # 二.1 & 三.3 (part 2): YoloRuntime.release drops local refs BEFORE _collect_gpu_memory & clears all 5 slot memos
+    # ------------------------------------------------------------------
+    def test_yolo_runtime_release_drops_locals_before_gc_and_clears_all_slot_memos(self):
+        from core.perception._recognizer.yolo_runtime import YoloRuntime
+
+        class _HeavyModel:
+            pass
+
+        model_obj = _HeavyModel()
+        arc_obj = _HeavyModel()
+        ocr_obj = _HeavyModel()
+        refs = [weakref.ref(model_obj), weakref.ref(arc_obj), weakref.ref(ocr_obj)]
+
+        owner = types.SimpleNamespace(
+            yolo_model=model_obj,
+            metric_engine=None,
+            arcface_classifier=arc_obj,
+            ocr_engine=ocr_obj,
+            capturer=object(),
+            _yolo_loaded_from_weights=True,
+            _roi_ocr_memo={"a": 1},
+            _slot_metric_memo={"b": 2},
+            _slot_grid_memo={"c": 3},
+            _slot_prior_memo={"d": 4},
+            _slot_star_memo={"e": 5},
+        )
+        del model_obj, arc_obj, ocr_obj
+
+        alive_inside_collect = {}
+        orig_collect = YoloRuntime._collect_gpu_memory
+
+        def _spy_collect():
+            gc.collect()
+            alive_inside_collect["count"] = sum(1 for r in refs if r() is not None)
+
+        YoloRuntime._collect_gpu_memory = staticmethod(_spy_collect)  # type: ignore[method-assign]
+        try:
+            YoloRuntime.release(owner)
+        finally:
+            YoloRuntime._collect_gpu_memory = orig_collect  # type: ignore[method-assign]
+
+        self.assertEqual(
+            alive_inside_collect.get("count"),
+            0,
+            "YoloRuntime.release() still held local references to models when _collect_gpu_memory() ran",
+        )
+        for memo_name in ("_roi_ocr_memo", "_slot_metric_memo", "_slot_grid_memo", "_slot_prior_memo", "_slot_star_memo"):
+            self.assertEqual(len(getattr(owner, memo_name)), 0, f"{memo_name} was not cleared on release()")
+
+    # ------------------------------------------------------------------
+    # 二.2: RapidOCREngine.release() + release_shared_ocr_engine() + no 2x VRAM peak on configure_runtime()
+    # ------------------------------------------------------------------
+    def test_rapid_ocr_release_and_no_double_vram_peak_on_switch(self):
+        from rapid_ocr.ocr_engine import RapidOCREngine
+        from core.perception import ocr_engine as ocr_facade
+
+        self.assertTrue(hasattr(RapidOCREngine, "release"), "RapidOCREngine must implement release()")
+        self.assertTrue(hasattr(ocr_facade, "release_shared_ocr_engine"), "ocr_engine facade must expose release_shared_ocr_engine()")
+
+        eng = RapidOCREngine.__new__(RapidOCREngine)
+        eng.use_cuda = False
+        eng.use_dml = False
+        eng.device = "cpu"
+        eng.intra_op_num_threads = 2
+        eng.ocr = object()
+        eng._fingerprint_cache = {"k": "v"}
+
+        # Check configure_runtime clears old self.ocr BEFORE building new one
+        old_ocr_during_build = []
+        eng._resolve_runtime_cuda = lambda device=None, use_cuda=None: (False, "cpu")
+        eng._resolve_runtime_dml = lambda device=None, use_cuda=None, resolved_cuda=False: False
+
+        def _fake_build():
+            old_ocr_during_build.append(eng.ocr)
+            return object()
+
+        eng._build_rapid_ocr = _fake_build
+        eng.configure_runtime(intra_op_num_threads=4)
+        self.assertEqual(old_ocr_during_build, [None], "configure_runtime must release old self.ocr before building new session")
+
+        # Check release() clears self.ocr and _fingerprint_cache
+        eng._fingerprint_cache["x"] = "y"
+        eng.release()
+        self.assertIsNone(eng.ocr)
+        self.assertEqual(len(eng._fingerprint_cache), 0)
+
+        # Check release_shared_ocr_engine clears module global
+        orig_global = ocr_facade._GLOBAL_OCR_ENGINE
+        try:
+            ocr_facade._GLOBAL_OCR_ENGINE = eng
+            ocr_facade.release_shared_ocr_engine()
+            self.assertIsNone(ocr_facade._GLOBAL_OCR_ENGINE)
+        finally:
+            ocr_facade._GLOBAL_OCR_ENGINE = orig_global
+
+    # ------------------------------------------------------------------
+    # 二.3: ort_providers CUDAExecutionProvider sets kSameAsRequested & HEURISTIC
+    # ------------------------------------------------------------------
+    def test_ort_providers_cuda_sets_arena_extend_strategy_and_heuristic(self):
+        from core.infra import ort_providers as op
+
+        orig_usable = op._is_cuda_ort_usable
+        op._is_cuda_ort_usable = lambda available_providers=None: True  # type: ignore[assignment]
+        try:
+            provs_auto = op.select_ort_providers("cuda", available_providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
+            provs_dev1 = op.select_ort_providers("cuda:1", available_providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
+        finally:
+            op._is_cuda_ort_usable = orig_usable  # type: ignore[assignment]
+
+        for label, provs in (("cuda", provs_auto), ("cuda:1", provs_dev1)):
+            first = provs[0]
+            self.assertIsInstance(first, tuple, f"{label}: CUDAExecutionProvider must carry provider options dict")
+            self.assertEqual(first[0], "CUDAExecutionProvider")
+            opts = first[1]
+            self.assertEqual(opts.get("arena_extend_strategy"), "kSameAsRequested")
+            self.assertEqual(opts.get("cudnn_conv_algo_search"), "HEURISTIC")
+        self.assertEqual(provs_dev1[0][1].get("device_id"), 1)
+
+    # ------------------------------------------------------------------
+    # 三.1: CurrencyWarGameRunner.stop() closes session_store so MatchSessionWriter thread exits
+    # ------------------------------------------------------------------
+    def test_runner_stop_closes_session_store_thread(self):
+        import tempfile
+        from core.state_machine._session.store import MatchSessionStore
+        from core.state_machine.runner import CurrencyWarGameRunner
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MatchSessionStore(session_dir=Path(tmp))
+            store.update_context(stage="1-1")
+            self.assertIsNotNone(store._writer_thread)
+            self.assertTrue(store._writer_thread.is_alive())
+
+            runner = CurrencyWarGameRunner.__new__(CurrencyWarGameRunner)
+            runner._lifecycle_lock = threading.Lock()
+            runner._running = False
+            runner._stop_event = threading.Event()
+            runner._pause_event = threading.Event()
+            runner._thread = None
+            runner._kill_switch_thread = None
+            runner.capture_device = types.SimpleNamespace(stop=lambda: None)
+            runner._owns_recognizer = False
+            runner._recognizer = None
+            runner.session_store = store
+            runner.log = lambda *_a, **_k: None
+
+            runner.stop()
+            self.assertTrue(store._closed, "CurrencyWarGameRunner.stop() must close session_store")
+            self.assertFalse(store._writer_thread.is_alive(), "MatchSessionWriter thread leaked after runner.stop()")
+
+    # ------------------------------------------------------------------
+    # 三.2 & 三.3 (part 1): capture single-frame idle auto-stop & triple-buffer direct cvtColor (no np.copyto)
+    # ------------------------------------------------------------------
+    def test_capture_single_idle_auto_stop_and_triple_buffer_single_copy(self):
+        import numpy as np
+        from core.infra import capture as cap_mod
+
+        cap = cap_mod.StarRailCapture.__new__(cap_mod.StarRailCapture)
+        cap._frame_lock = threading.Lock()
+        cap._state_lock = threading.Lock()
+        cap._frame_event = threading.Event()
+        cap._latest_frame = None
+        cap._deferred_raw_frame = None
+        cap._deferred_converted_frame = None
+        cap._triple_buffer = None
+        cap._last_frame_ts = 0.0
+        cap._last_consumed_ts = time.time()
+        cap._last_publish_mono = 0.0
+        cap._max_fps_override = None
+        cap._fps_start_time = time.time()
+        cap._fps_count = 0
+        cap.current_fps = 0.0
+        cap.is_running = True
+        cap._session_reused_for_single = True
+        cap._active_backend = cap_mod.CAPTURE_BACKEND_WGC
+        cap._single_idle_timeout_s = 0.05
+        cap.is_black_frame = lambda _f: False
+
+        # 三.3: With triple_buffer_enabled, _publish_bgra_frame should NOT call np.copyto
+        copyto_calls = []
+        orig_copyto = np.copyto
+        def _spy_copyto(*a, **k):
+            copyto_calls.append(1)
+            return orig_copyto(*a, **k)
+
+        bgra = np.zeros((4, 6, 4), dtype=np.uint8)
+        bgra[:, :, 0] = 77
+        bgra[:, :, 3] = 255
+        np.copyto = _spy_copyto  # type: ignore[assignment]
+        try:
+            cap._publish_bgra_frame(bgra)
+        finally:
+            np.copyto = orig_copyto  # type: ignore[assignment]
+
+        self.assertEqual(copyto_calls, [], "_publish_bgra_frame did redundant np.copyto with triple_buffer enabled")
+        self.assertIsNotNone(cap._triple_buffer)
+        out, _ts = cap._triple_buffer.acquire_latest_consumer_frame(timeout=0.05, pin=False)
+        self.assertIsNotNone(out)
+        self.assertEqual(int(out[0, 0, 0]), 77)
+
+        # 三.2: Single-frame reused WGC session must auto-stop when idle beyond timeout
+        stopped = []
+        cap.stop = lambda: stopped.append(True)
+        cap._last_consumed_ts = time.time() - 10.0
+        cap._last_publish_mono = 0.0
+        cap._publish_bgra_frame(bgra)
+        # Allow async stop helper (if spawned on a thread) a moment to fire
+        deadline = time.time() + 0.5
+        while not stopped and time.time() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(stopped, "WGC _session_reused_for_single did not auto-stop after idle timeout")
+
+
+    # ------------------------------------------------------------------
+    # 二.1 (part 2): EngineService.shutdown() drops local `rec` ref BEFORE gc.collect()
+    # ------------------------------------------------------------------
+    def test_engine_service_shutdown_drops_rec_before_gc(self):
+        try:
+            from api.engine_service import EngineService
+            shutdown_fn = EngineService.shutdown
+        except Exception:
+            import ast
+            tree = ast.parse((AUTOCHESS_ROOT / "api" / "engine_service.py").read_text(encoding="utf-8"))
+            cls_node = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "EngineService")
+            fn_node = next(n for n in cls_node.body if isinstance(n, ast.FunctionDef) and n.name == "shutdown")
+            ns = {"gc": gc}
+            exec(compile(ast.Module(body=[fn_node], type_ignores=[]), "engine_service.py", "exec"), ns)
+            shutdown_fn = ns["shutdown"]
+            class EngineService:
+                shutdown = shutdown_fn
+
+        class _FakeRec:
+            pass
+
+        rec_obj = _FakeRec()
+        ref = weakref.ref(rec_obj)
+        svc = EngineService.__new__(EngineService)
+        svc._lock = threading.Lock()
+        svc._engine_state = "idle"
+        svc._runner = None
+        svc._recognizer = rec_obj
+        svc._release_recognizer = lambda _r: None
+        svc._drop_readonly_policy_engine_cache = lambda: None
+        del rec_obj
+
+        alive_inside_gc = {}
+        orig_gc = gc.collect
+
+        def _spy_gc(*a, **k):
+            res = orig_gc(*a, **k)
+            alive_inside_gc["alive"] = ref() is not None
+            return res
+
+        gc.collect = _spy_gc  # type: ignore[assignment]
+        try:
+            svc.shutdown()
+        finally:
+            gc.collect = orig_gc  # type: ignore[assignment]
+
+        self.assertFalse(alive_inside_gc.get("alive"), "EngineService.shutdown() still held local `rec` when gc.collect() ran")
+
+if __name__ == "__main__":
+    unittest.main()

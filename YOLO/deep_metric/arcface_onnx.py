@@ -80,12 +80,9 @@ class ArcFaceSlotClassifier:
         if any(p == "DmlExecutionProvider" for p in eff_providers): so.enable_mem_pattern = False; so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         self.sess = ort.InferenceSession(str(self.onnx_path), so, providers=eff_providers); self.input_name = self.sess.get_inputs()[0].name
         self.output_names = [o.name for o in self.sess.get_outputs()]; provs = self.sess.get_providers() if hasattr(self.sess, "get_providers") else eff_providers
-        self.active_provider = provs[0] if provs else "CPUExecutionProvider"; self.use_iobinding = (
-            bool(use_iobinding)
-            if use_iobinding is not None
-            else bool(hasattr(self.sess, "io_binding")
-                      and self.active_provider in ("CUDAExecutionProvider", "DmlExecutionProvider"))
-        )
+        self.active_provider = provs[0] if provs else "CPUExecutionProvider"
+        # 默认走 sess.run()，避免每帧新建 CPU 端 IOBinding 对象造成无收益拷贝与缓冲滞留
+        self.use_iobinding = bool(use_iobinding) if use_iobinding is not None else False
         self._allowed_cache: Dict[str, List[int]] = {}
         self._mask_cache: Dict[str, np.ndarray] = {}; self.calibration_params: Optional[Dict[str, float]] = self._load_calibration_params(calibration_path)
 
@@ -133,7 +130,10 @@ class ArcFaceSlotClassifier:
             except Exception: pass
         try:
             so = ort.SessionOptions(); so.intra_op_num_threads, so.inter_op_num_threads = min(4, max(1, int(threads))), 1
-            so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL; self.empty_sess = ort.InferenceSession(str(cand_onnx), so, providers=list(providers))
+            so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            if any((p[0] if isinstance(p, tuple) else p) == "DmlExecutionProvider" for p in providers):
+                so.enable_mem_pattern = False; so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+            self.empty_sess = ort.InferenceSession(str(cand_onnx), so, providers=list(providers))
             self.empty_input_name = self.empty_sess.get_inputs()[0].name
         except Exception: self.empty_sess = None
 

@@ -35,13 +35,74 @@ def _is_healthy_instance_running(host: str, port: int) -> bool:
     except Exception: return False
 
 
+def _build_state_file_sddl(user_sid: str) -> str:
+    """构造仅允许 SYSTEM / Builtin Administrators / 当前登录用户真实 SID 读写的 SDDL。
+    注意：严禁使用 OW（Owner Rights），因为管理员态新建文件的 Owner 是 BA，会导致同用户非提权 CLI/DSH 报 WinError 5。"""
+    sid = str(user_sid or "").strip()
+    if not sid.startswith("S-1-") or len(sid) > 96:
+        raise ValueError(f"非法 Windows SID: {sid!r}")
+    parts = sid[4:].split("-")
+    if len(parts) < 2 or not all(p.isdigit() and 1 <= len(p) <= 10 for p in parts):
+        raise ValueError(f"非法 Windows SID: {sid!r}")
+    return f"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{sid})"
+
+
+def _get_current_win32_user_sid() -> str:
+    """通过 OpenProcessToken + GetTokenInformation(TokenUser) 获取当前登录用户的真实 SID。"""
+    from ctypes import wintypes
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+    kernel32.LocalFree.restype = wintypes.HLOCAL
+    advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi32.OpenProcessToken.restype = wintypes.BOOL
+    advapi32.GetTokenInformation.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+    ]
+    advapi32.GetTokenInformation.restype = wintypes.BOOL
+    advapi32.ConvertSidToStringSidW.argtypes = [wintypes.LPVOID, ctypes.POINTER(wintypes.LPWSTR)]
+    advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+        return ""
+    try:
+        needed = wintypes.DWORD(0)
+        advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(needed))  # TokenUser = 1
+        if needed.value == 0:
+            return ""
+        buf = ctypes.create_string_buffer(needed.value)
+        if not advapi32.GetTokenInformation(token, 1, buf, needed.value, ctypes.byref(needed)):
+            return ""
+        # TOKEN_USER 首字段即为 PSID 指针
+        sid_ptr = ctypes.c_void_p.from_buffer(buf).value
+        if not sid_ptr:
+            return ""
+        str_sid = wintypes.LPWSTR()
+        if not advapi32.ConvertSidToStringSidW(ctypes.c_void_p(sid_ptr), ctypes.byref(str_sid)):
+            return ""
+        try:
+            return str(str_sid.value or "")
+        finally:
+            kernel32.LocalFree(str_sid)
+    finally:
+        kernel32.CloseHandle(token)
+
+
 def _harden_state_file_acl(path: Path) -> None:
-    """收紧 cw_api_server.json 权限为仅 SYSTEM / Administrators / 当前所有者可读写。
+    """收紧 cw_api_server.json 权限为仅 SYSTEM / Administrators / 当前登录用户真实 SID 可读写。
     安全边界说明：该令牌用于防御跨源网页、局域网/代理劫持与其他 Windows 账户访问；
-    同一 Windows 用户的 CLI / DSH 插件按设计可读取此文件完成本地发现。"""
+    同一 Windows 用户的非提权 CLI / DSH 插件按设计可读取此文件完成本地发现。"""
     if sys.platform != "win32":
         os.chmod(path, 0o600)
         return
+    user_sid = _get_current_win32_user_sid()
+    if not user_sid:
+        return
+    sddl = _build_state_file_sddl(user_sid)
     from ctypes import wintypes
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -54,8 +115,7 @@ def _harden_state_file_acl(path: Path) -> None:
     kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
     kernel32.LocalFree.restype = wintypes.HLOCAL
     sd = wintypes.LPVOID()
-    # D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;OW) — 阻断继承，仅允许 SYSTEM / Builtin Admin / Owner
-    if advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;OW)", 1, ctypes.byref(sd), None):
+    if advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(sd), None):
         try:
             advapi32.SetFileSecurityW(str(path), 0x00000004, sd)  # DACL_SECURITY_INFORMATION
         finally:

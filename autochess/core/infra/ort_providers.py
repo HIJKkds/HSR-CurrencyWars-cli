@@ -174,11 +174,16 @@ def select_ort_providers(
     cuda_usable = cuda_available and _is_cuda_ort_usable(available_providers=available_providers)
     if cuda_requested and cuda_usable:
         device_id = _resolve_cuda_device_id(dev)
+        cuda_opts: Dict[str, Any] = {
+            "arena_extend_strategy": "kSameAsRequested",
+            "cudnn_conv_algo_search": "HEURISTIC",
+        }
         if device_id is not None:
-            providers.append(_ProviderEntry((_CUDA_PROVIDER, {"device_id": int(device_id)})))
+            cuda_opts["device_id"] = int(device_id)
+            providers.append(_ProviderEntry((_CUDA_PROVIDER, cuda_opts)))
             _log_decision(device, "cuda", f"device={dev}: CUDA selected (CUDAExecutionProvider, device_id={device_id})")
         else:
-            providers.append(_CUDA_PROVIDER)
+            providers.append(_ProviderEntry((_CUDA_PROVIDER, cuda_opts)))
             _log_decision(device, "cuda", f"device={dev}: CUDA selected (CUDAExecutionProvider)")
     if _DML_PROVIDER in avail:
         providers.append(_DML_PROVIDER)

@@ -91,6 +91,27 @@ def test_fastapi_routes_and_workbenches():
         assert resp.status_code == 200, f"Route {route} returned {resp.status_code}"
 
 
+@pytest.mark.integration
+def test_fastapi_authenticated_studio_cookie_and_origin_guard():
+    from fastapi.testclient import TestClient
+    from api.server import STUDIO_COOKIE_NAME, create_app
+
+    tok = "a" * 64
+    client = TestClient(create_app(auth_token=tok))
+    assert client.get("/api/v1/system/health").status_code == 200
+    assert client.get("/api/v1/engine/status").status_code == 401
+    # Studio entry with ?token= sets HttpOnly SameSite=Strict cookie and redirects cleanly
+    redir = client.get(f"/studio?token={tok}", follow_redirects=False)
+    assert redir.status_code == 302 and redir.headers["location"] == "/studio"
+    set_cookie = redir.headers.get("set-cookie", "")
+    assert STUDIO_COOKIE_NAME in set_cookie and "httponly" in set_cookie.lower()
+    # Follow-up Studio pages & API calls succeed via session cookie without ?token=
+    assert client.get("/studio").status_code == 200
+    assert client.get("/api/v1/engine/status").status_code == 200
+    # Malicious Origin is still blocked (403) even with valid session cookie
+    assert client.post("/api/v1/engine/stop", headers={"Origin": "https://evil.example"}).status_code == 403
+
+
 @pytest.mark.unit
 def test_cli_entrypoints():
     res = subprocess.run([sys.executable, str(REPO_ROOT / "cli_plugin" / "bridge.py"), "--help"], capture_output=True, text=True, timeout=15)
@@ -311,7 +332,6 @@ def test_native_client_shm_geometry_mismatch_rejected():
 
 
 @pytest.mark.unit
-@pytest.mark.skipif(sys.platform != "win32", reason = "Windows 共享内存帧只在 win32 可用")
 def test_native_client_shm_io_error_wrapped_and_cache_invalidated(monkeypatch):
     from core.infra import native_client as nc
 

@@ -189,6 +189,12 @@ class CurrencyWarGameRunner:
             except Exception: pass
             self._recognizer, self._owns_recognizer = None, False
         self._reap_kill_switch_sentinel()
+        store = getattr(self, "session_store", None)
+        if store is not None and hasattr(store, "close"):
+            try:
+                store.close()
+            except Exception:
+                pass
         self.log("⏹【货币战争全自动对局】主控已安全停止。")
     def pause(self) -> None:
         with self._lifecycle_lock:

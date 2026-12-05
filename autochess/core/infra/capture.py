@@ -381,7 +381,15 @@ class StarRailCapture:
         now = time.time()
         h, w = bgra_buf.shape[:2]
         cap_cfg = GLOBAL_SETTINGS.capture
-        need_convert = (self._latest_frame is None) or (now - self._last_consumed_ts < 0.50)
+        # 单次截图复用的常驻 WGC 会话：连续空闲超时后异步自动停机，避免长期占住 DWM 与多份整帧内存
+        if getattr(self, "_session_reused_for_single", False):
+            idle_limit = float(getattr(self, "_single_idle_timeout_s", 45.0))
+            if self._last_consumed_ts > 0.0 and (now - self._last_consumed_ts) >= idle_limit:
+                self._session_reused_for_single = False
+                threading.Thread(target=self.stop, name="CaptureIdleStop", daemon=True).start()
+                return
+        has_frame = (self._triple_buffer is not None) if cap_cfg.triple_buffer_enabled else (self._latest_frame is not None)
+        need_convert = (not has_frame) or (now - self._last_consumed_ts < 0.50)
         if not need_convert:
             # 长时间无消费者：仅暂存原始帧，跳过整帧 cvtColor
             with self._frame_lock:
@@ -389,23 +397,26 @@ class StarRailCapture:
             self._frame_event.set()
             self._update_fps(now)
             return
-        with self._frame_lock:
-            latest = self._ensure_latest_frame_buffer(h, w)
-            cv2.cvtColor(bgra_buf, cv2.COLOR_BGRA2BGR, dst=latest)
-            self._deferred_raw_frame = None
-            self._last_frame_ts = now
-        self.is_black_frame(latest)
         if cap_cfg.triple_buffer_enabled:
             with self._frame_lock:
                 tb = self._triple_buffer
                 if tb is None or tb.shape != (h, w, 3):
                     tb = LockFreeTripleBuffer((h, w, 3))
                     self._triple_buffer = tb
+                self._deferred_raw_frame = None
+                self._last_frame_ts = now
             producer_buf = tb.get_producer_buffer()
-            # 独占生产者槽拷贝后再原子发布，消费者永远读不到正在写入的槽
-            with self._frame_lock:
-                np.copyto(producer_buf, latest)
+            # 直接在独占生产者槽完成 BGRA->BGR 转换，省去 _latest_frame + np.copyto 的二次整帧拷贝
+            cv2.cvtColor(bgra_buf, cv2.COLOR_BGRA2BGR, dst=producer_buf)
+            self.is_black_frame(producer_buf)
             tb.publish_producer_buffer(now)
+        else:
+            with self._frame_lock:
+                latest = self._ensure_latest_frame_buffer(h, w)
+                cv2.cvtColor(bgra_buf, cv2.COLOR_BGRA2BGR, dst=latest)
+                self._deferred_raw_frame = None
+                self._last_frame_ts = now
+            self.is_black_frame(latest)
         self._frame_event.set()
         self._update_fps(now)
 

@@ -407,6 +407,7 @@ class EngineService:
             rec = self._recognizer
             self._recognizer = None; self._runner = None
         self._release_recognizer(rec)
+        del rec
         self._drop_readonly_policy_engine_cache()
         try: gc.collect()  # 主动回收：让 ORT InferenceSession 常驻显存随引用释放立即归还
         except Exception: pass

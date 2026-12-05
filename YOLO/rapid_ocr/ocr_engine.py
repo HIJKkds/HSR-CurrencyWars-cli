@@ -170,8 +170,19 @@ class RapidOCREngine:
         if (self.ocr is not None and target_cuda == self.use_cuda and target_dml == bool(getattr(self, 'use_dml', False))
                 and target_device == self.device and target_threads == self.intra_op_num_threads):
             return
+        # 先释放旧会话并触发 GC，避免 GPU 切换瞬间两套模型并存造成 2x 显存尖峰
+        self.ocr = None
+        import gc as _gc
+        _gc.collect()
         self.use_cuda, self.use_dml, self.device = target_cuda, target_dml, target_device; self.intra_op_num_threads = target_threads
         self.ocr = self._build_rapid_ocr(); logger.info(f'RapidOCR 运行时已切换 [设备: {self.device}, CUDA={self.use_cuda}, DML={self.use_dml}, intra={self.intra_op_num_threads}]')
+
+    def release(self) -> None:
+        '''显式释放 RapidOCR 内部 ONNX 会话与特征指纹缓存，归还显存/内存。'''
+        self.ocr = None
+        cache = getattr(self, '_fingerprint_cache', None)
+        if hasattr(cache, 'clear'):
+            cache.clear()
 
     def detect_and_recognize(self, image: Union[str, Path, np.ndarray]) -> Tuple[List[Dict[str, Any]], float]:
         '''全图文本检测与识别，返回 (识别列表, 耗时ms)。'''

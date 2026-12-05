@@ -227,6 +227,11 @@ class YoloRuntime:
             and (cls.resolve_prefer_onnx(owner) or target_device in ("cpu", "dml", "directml", "openvino")
                  or str(prev_device).lower() in ("cpu", "dml", "directml", "openvino"))
         ):
+            old_yolo = getattr(owner, "yolo_model", None)
+            owner.yolo_model = None
+            cls._release_component(old_yolo, "yolo_model")
+            del old_yolo
+            cls._collect_gpu_memory()
             cls.init_model(owner)
         # 懒加载代理下 metric_engine 尚未实例化：设备切换无需触发 DINOv2 初始化
         peek = getattr(owner, "_peek_metric_engine", None)
@@ -237,6 +242,11 @@ class YoloRuntime:
             owner.ocr_engine.configure_runtime(device=owner.device, intra_op_num_threads=owner.cpu_threads)
         if getattr(owner, "arcface_classifier", None) is not None:
             try:
+                old_arc = owner.arcface_classifier
+                owner.arcface_classifier = None
+                cls._release_component(old_arc, "arcface_classifier")
+                del old_arc
+                cls._collect_gpu_memory()
                 from core.perception._recognizer.slot_metric_matcher import SlotMetricMatcher
                 SlotMetricMatcher._init_arcface_classifier(owner)
             except Exception as exc:
@@ -463,7 +473,7 @@ class YoloRuntime:
         """清空识别器上的大对象缓存与并行线程池，避免释放后仍被隐性引用。"""
         if owner is None:
             return
-        for attr_name in ("_roi_ocr_memo", "_slot_metric_memo"):
+        for attr_name in ("_roi_ocr_memo", "_slot_metric_memo", "_slot_grid_memo", "_slot_prior_memo", "_slot_star_memo"):
             clear = getattr(getattr(owner, attr_name, None), "clear", None)
             if callable(clear):
                 try:
@@ -527,6 +537,7 @@ class YoloRuntime:
         for obj, name in ((yolo_model, "yolo_model"), (metric_engine, "metric_engine"),
                           (arcface_classifier, "arcface_classifier"), (ocr_engine, "ocr_engine")):
             YoloRuntime._release_component(obj, name)
+        obj = None
         YoloRuntime._clear_owner_caches(owner)
         owner.yolo_model = None
         owner.metric_engine = None
@@ -535,6 +546,13 @@ class YoloRuntime:
         owner.capturer = None
         try:
             owner._yolo_loaded_from_weights = False
+        except Exception:
+            pass
+        # 显式解除栈帧局部强引用并释放全局 RapidOCR 单例，避免 _collect_gpu_memory() 空转
+        del yolo_model, metric_engine, arcface_classifier, ocr_engine, obj
+        try:
+            from core.perception.ocr_engine import release_shared_ocr_engine
+            release_shared_ocr_engine()
         except Exception:
             pass
         YoloRuntime._collect_gpu_memory()

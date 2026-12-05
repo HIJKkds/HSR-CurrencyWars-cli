@@ -31,4 +31,24 @@ def get_shared_ocr_engine() -> Optional[RapidOCREngine]:
     return _GLOBAL_OCR_ENGINE
 
 
-__all__ = ["RapidOCREngine", "safe_read_image", "get_shared_ocr_engine"]
+def release_shared_ocr_engine() -> None:
+    """释放全局共享的 RapidOCREngine 单例及其内部 ONNX 会话。"""
+    global _GLOBAL_OCR_ENGINE
+    with _GLOBAL_OCR_LOCK:
+        eng = _GLOBAL_OCR_ENGINE
+        _GLOBAL_OCR_ENGINE = None
+    if eng is not None:
+        rel = getattr(eng, "release", None)
+        if callable(rel):
+            try:
+                rel()
+            except Exception:
+                pass
+        else:
+            try:
+                eng.ocr = None
+            except Exception:
+                pass
+
+
+__all__ = ["RapidOCREngine", "safe_read_image", "get_shared_ocr_engine", "release_shared_ocr_engine"]
