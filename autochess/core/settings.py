@@ -5,11 +5,15 @@
 """
 from __future__ import annotations
 
+import copy
+import logging
 from dataclasses import dataclass, field, make_dataclass
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 import yaml
+
+logger = logging.getLogger("Settings")
 
 # 兜底候选主羁绊池：仅在 data/season_rules.yaml 缺失/损坏时生效（禁止与 YAML 双源漂移）。
 _FALLBACK_CANDIDATE_MAIN_BONDS: Tuple[str, ...] = (
@@ -26,7 +30,8 @@ def _iter_season_rules_paths() -> List[Path]:
     try:
         active_cfg = yaml.safe_load(active_yaml.read_text(encoding="utf-8")) if active_yaml.exists() else None
         season_name = str(active_cfg.get("active_season") or "").strip() if isinstance(active_cfg, dict) else ""
-    except Exception:
+    except Exception as exc:
+        logger.warning("解析 active_season.yaml 失败，回退默认赛季规则路径 (%s): %s", active_yaml, exc)
         season_name = ""
     if season_name:
         candidates.append(root_dir / "assets" / "seasons" / season_name / "data" / "season_rules.yaml")
@@ -34,11 +39,17 @@ def _iter_season_rules_paths() -> List[Path]:
 
 
 def _iter_rule_payloads():
-    """逐个产出可解析的 season_rules.yaml 字典（缺失/损坏的候选自动跳过）。"""
+    """逐个产出可解析的 season_rules.yaml 字典（缺失的候选跳过，损坏的候选记 warning 后跳过）。"""
     for rules_path in _iter_season_rules_paths():
+        if not rules_path.exists():
+            continue
         try:
-            payload = yaml.safe_load(rules_path.read_text(encoding="utf-8")) if rules_path.exists() else None
-        except Exception:
+            payload = yaml.safe_load(rules_path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError, UnicodeDecodeError) as exc:
+            logger.warning("解析赛季规则 YAML 失败，已跳过候选 (%s): %s", rules_path, exc)
+            continue
+        except Exception as exc:
+            logger.warning("读取赛季规则 YAML 发生非预期异常，已跳过候选 (%s): %s", rules_path, exc)
             continue
         if isinstance(payload, dict):
             yield payload
@@ -164,7 +175,7 @@ _SPECS: Dict[str, tuple] = {
         ("main_bond_urgency_count", 3), ("main_bond_urgency_bonus", 0.0),
         ("gold_intention_random_range", _TF, (1.0, 2.0)), ("gold_intention_threshold", 1.0),
         ("min_gold_to_sell_field", 2), ("shop_sell_refund", 1),
-        ("economy_policy", _D, _F(lambda: dict(_DEFAULT_ECONOMY_POLICY))),
+        ("economy_policy", _D, _F(lambda: copy.deepcopy(_DEFAULT_ECONOMY_POLICY))),
     ),
     "ShopSettings": (
         ("max_pop_buy_exp_limit", 10), ("shop_open_min_cards", 2), ("card_dedup_iou_x", 0.50),

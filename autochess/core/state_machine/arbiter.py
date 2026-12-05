@@ -116,9 +116,9 @@ class StarStateMachine:
                 ctx.is_stable = True; ctx.extra_info["is_layout_stable"] = True
         if enforce_consistency and not is_consistent:
             diff = ctx.extra_info.get("frame_l1_diff", 0); logger.info("前后帧目标分布差距过大 (L1 diff=%s)，画面处于动画过渡期，拦截状态流转。", diff)
-            self.current_state = StateID.UNKNOWN; return StateID.UNKNOWN, None, 0.0, breakdowns
-        if best_node and best_score >= self.confidence_threshold: self.current_state = best_node.state_id; return best_node.state_id, best_node, best_score, breakdowns
-        self.current_state = StateID.UNKNOWN; return StateID.UNKNOWN, None, best_score, breakdowns
+            return StateID.UNKNOWN, None, 0.0, breakdowns
+        if best_node and best_score >= self.confidence_threshold: return best_node.state_id, best_node, best_score, breakdowns
+        return StateID.UNKNOWN, None, best_score, breakdowns
     def _sync_policy_bonds_to_match_state(self) -> None:
         pe = getattr(self, "policy_engine", None)
         if pe is None: return
@@ -183,9 +183,12 @@ class StarStateMachine:
             except Exception: pass
         self._sync_runtime_modifiers_and_overrides(ctx); state_id, node, _, _ = self.decide(ctx, enforce_consistency = True)
         if state_id == StateID.UNKNOWN or node is None:
+            # 未命中/过渡期：状态机明确回落到 UNKNOWN（decide() 本身不再提交状态）
+            self.current_state = StateID.UNKNOWN
             if not ctx.is_stable: diff = ctx.extra_info.get("frame_l1_diff", 0); return ActionResult(success = False, next_state = StateID.UNKNOWN, message = f"界面元素正在动态加载/切换中 (前后帧差距 L1={diff})，暂缓执行以防抢跑",)
             return ActionResult(success = False, message = "未匹配到高置信度对局状态")
-        result = node.step(ctx, executor); self._sync_policy_bonds_to_match_state()
+        # 先执行节点动作，成功返回后再提交 current_state，避免动作抛错时状态机谎报已切换
+        result = node.step(ctx, executor); self.current_state = state_id; self._sync_policy_bonds_to_match_state()
         if self.session_store is not None and hasattr(self.session_store, "sync_from_match_state"):
             try: self.session_store.sync_from_match_state(GLOBAL_MATCH_STATE)
             except Exception: pass

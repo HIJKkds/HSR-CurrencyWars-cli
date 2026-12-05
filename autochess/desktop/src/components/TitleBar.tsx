@@ -1,4 +1,4 @@
-import { Camera, Minus, OctagonX, PanelTopOpen, Pause, Play, Search, Square, X } from "lucide-react";
+import { Camera, LoaderCircle, Minus, OctagonX, PanelTopOpen, Pause, Play, Search, Square, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { exitApp, minimizeWindow, startDraggingWindow, toggleMaximizeWindow } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
@@ -11,10 +11,12 @@ const WIN_BUTTONS = [
   { key: "max", label: "最大化", title: "最大化 / 还原", cls: WIN_BTN, icon: <Square className="w-3 h-3" />, run: toggleMaximizeWindow },
   { key: "close", label: "退出程序", title: "彻底关闭程序与后台服务", cls: CLOSE_BTN, icon: <X className="w-3.5 h-3.5" />, run: exitApp },
 ];
-function resolveStatus(apiConnected: boolean, detected: boolean, agentTakeover: boolean, running: boolean, paused: boolean, foreground: boolean) {
+function resolveStatus(apiConnected: boolean, detected: boolean, agentTakeover: boolean, running: boolean, paused: boolean, foreground: boolean, starting = false, stopping = false) {
   if (!apiConnected) return { bg: "var(--danger-soft)", fg: "var(--danger)", text: "连接服务中", pulse: true };
   if (!detected) return { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未检测到游戏", pulse: false };
   if (agentTakeover) return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "Agent 接管中", pulse: true };
+  if (starting) return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "引擎启动中", pulse: true };
+  if (stopping) return { bg: "var(--warn-soft)", fg: "var(--warn)", text: "引擎停止中", pulse: true };
   if (running && !foreground) return { bg: "var(--warn-soft)", fg: "var(--warn)", text: "未置顶暂停", pulse: false };
   if (running) return { bg: "var(--ok-soft)", fg: "var(--ok)", text: "运行中", pulse: true };
   if (paused) return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已暂停", pulse: false };
@@ -29,12 +31,16 @@ export function TitleBar() {
     })),
   );
   const isRunning = engineStatus.state === "running", isPaused = engineStatus.state === "paused";
+  // 启停过渡态（starting / stopping）：后端正在切换运行态，此时任何启停/截图操作都必须禁用
+  const isStarting = engineStatus.state === "starting", isStopping = engineStatus.state === "stopping";
+  const isTransitioning = isStarting || isStopping;
   const agentTakeover = agentFeed.takeover === true;
   const locked = !gameStatus.detected;
-  const runBlocked = locked || (agentTakeover && !isRunning && !isPaused);
+  const runBlocked = locked || isTransitioning || (agentTakeover && !isRunning && !isPaused);
   const canStop = !locked || engineStatus.state !== "idle";
-  const status = resolveStatus(apiConnected, gameStatus.detected, agentTakeover, isRunning, isPaused, gameStatus.is_foreground);
-  const runLabel = isRunning ? "暂停" : isPaused ? "继续" : "开始";
+  const busy = isTransitioning || pendingAction !== null;
+  const status = resolveStatus(apiConnected, gameStatus.detected, agentTakeover, isRunning, isPaused, gameStatus.is_foreground, isStarting, isStopping);
+  const runLabel = isStarting ? "启动中…" : isStopping ? "停止中…" : isRunning ? "暂停" : isPaused ? "继续" : "开始";
   return (
     <header
       className="h-10 pl-3 flex items-center gap-3 select-none shrink-0 overflow-hidden"
@@ -63,7 +69,7 @@ export function TitleBar() {
       <div className="flex items-center gap-1 ml-auto shrink-0">
         <button
           type="button"
-          disabled={isRunning || isPaused}
+          disabled={isRunning || isPaused || isTransitioning}
           onClick={() => {
             if (dryRunMode) {
               const confirmed = window.confirm("关闭演练模式后将真实控制键鼠操作游戏（随时可按 Shift+Esc 急停），确认切换为实机模式？");
@@ -85,13 +91,13 @@ export function TitleBar() {
           variant="primary"
           onClick={() => void toggleRun()}
           disabled={runBlocked || pendingAction !== null}
-          title={locked ? "请先启动《崩坏：星穹铁道》" : agentTakeover ? engineStatus.block_reason || "Agent 接管中，已隔离内置自动对局" : dryRunMode ? "演练模式开始 / 暂停 (F7)" : "开始 / 暂停自动对局 (F7)"}
-          icon={isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+          title={locked ? "请先启动《崩坏：星穹铁道》" : isTransitioning ? engineStatus.text || "引擎状态切换中，请稍候" : agentTakeover ? engineStatus.block_reason || "Agent 接管中，已隔离内置自动对局" : dryRunMode ? "演练模式开始 / 暂停 (F7)" : "开始 / 暂停自动对局 (F7)"}
+          icon={isTransitioning ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           kbd="F7"
         >
           <span className="hidden lg:inline">{pendingAction === "toggleRun" ? "处理中…" : runLabel}</span>
         </Button>
-        <Button className="btn-icon" icon={<Camera className="w-3.5 h-3.5" />} title="截图识别 (F8)" aria-label="截图识别" disabled={locked || pendingAction !== null} onClick={() => void captureOnce()} />
+        <Button className="btn-icon" icon={<Camera className="w-3.5 h-3.5" />} title={isTransitioning ? "引擎状态切换中，暂不可截图" : "截图识别 (F8)"} aria-label="截图识别" disabled={locked || busy} onClick={() => void captureOnce()} />
         <Button className="btn-icon" icon={<PanelTopOpen className="w-3.5 h-3.5" />} pressed={hudVisible} title="显示 / 隐藏悬浮窗 (F9)" aria-label="悬浮窗" disabled={locked} onClick={() => void toggleHud()} />
         <Button variant="danger" className="btn-icon" icon={<OctagonX className="w-3.5 h-3.5" />} title="紧急停止 (Shift+Esc)" aria-label="停止" disabled={!canStop} onClick={() => void emergencyAbort()} />
         <div className="h-4 w-px mx-1.5" style={{ background: "var(--border)" }} />

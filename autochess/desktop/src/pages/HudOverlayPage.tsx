@@ -54,9 +54,11 @@ const entryBadge = (entry: AgentFeedEntry): { glyph: string; color: string } => 
   if (entry.kind === "thought") return { glyph: "💭", color: HUD_ICE };
   return entry.kind === "action" ? { glyph: "•", color: "var(--hud-accent)" } : { glyph: "·", color: "var(--hud-text-3)" };
 };
-function hudStatus(agentActive: boolean, agentDryRun: boolean, detected: boolean, running: boolean, paused: boolean, foreground: boolean) {
+function hudStatus(agentActive: boolean, agentDryRun: boolean, detected: boolean, running: boolean, paused: boolean, foreground: boolean, starting = false, stopping = false) {
   if (agentActive) return { color: agentDryRun ? "var(--hud-warn)" : "var(--hud-ok)", label: "Agent 接管中", pulse: !agentDryRun, badge: agentDryRun ? "[演练]" : "" };
   if (!detected) return { color: "var(--hud-warn)", label: "等待游戏", pulse: false, badge: "" };
+  if (starting) return { color: "var(--hud-accent)", label: "引擎启动中", pulse: true, badge: "" };
+  if (stopping) return { color: "var(--hud-warn)", label: "引擎停止中", pulse: true, badge: "" };
   if (running && !foreground) return { color: "var(--hud-warn)", label: "未置顶暂停", pulse: false, badge: "" };
   if (running) return { color: "var(--hud-ok)", label: "自动运行中", pulse: true, badge: "" };
   if (paused) return { color: "var(--hud-accent)", label: "已暂停", pulse: false, badge: "" };
@@ -82,9 +84,14 @@ export function HudOverlayPage() {
   useEffect(() => { document.body.classList.add("window-hud"); void bootstrap(); return () => document.body.classList.remove("window-hud"); }, [bootstrap]);
   const isRunning = engineStatus.state === "running";
   const isPaused = engineStatus.state === "paused";
+  // 启停过渡态：HUD 必须显示“启动中/停止中”，不能误显示成“待机就绪”
+  const isStarting = engineStatus.state === "starting";
+  const isStopping = engineStatus.state === "stopping";
   const isForeground = gameStatus.is_foreground;
   const agentActive = isAgentControlling(agentFeed, engineStatus.state);
   const agentDryRun = agentActive && Boolean((agentFeed?.hud ?? {}).dry_run);
+  // 当前弹窗标题（环境/策略/伙伴等模态），由后端 overlay_feed 的 hud.modal_title 提供
+  const modalTitle = ((agentFeed?.hud ?? {}).modal_title ?? "").trim();
   const metrics = resolveHudMetrics(matchState, agentFeed, agentActive);
   const hp = Math.max(0, Math.min(100, metrics.hp));
   const hpColor = hp <= 15 ? "var(--hud-danger)" : hp <= 30 ? "var(--hud-warn)" : "var(--hud-ok)";
@@ -94,7 +101,7 @@ export function HudOverlayPage() {
   const thinkingText = (agentFeed?.latest_thinking ?? "").trim() || (newestEntry?.thinking ?? "").trim();
   const latestOutput = (agentFeed?.latest_output ?? "").trim();
   const showLatestOutputRow = Boolean(latestOutput) && latestOutput !== (newestEntry ? entryDisplayText(newestEntry) : "") && latestOutput !== (agentFeed?.latest_next_plan ?? "").trim();
-  const status = hudStatus(agentActive, agentDryRun, gameStatus.detected, isRunning, isPaused, isForeground);
+  const status = hudStatus(agentActive, agentDryRun, gameStatus.detected, isRunning, isPaused, isForeground, isStarting, isStopping);
   const adminAlert = gameStatus.detected && !gameStatus.is_admin;
   const focusAlert = isRunning && !isForeground;
   const decisionBar = adminAlert ? "var(--hud-danger)" : focusAlert ? "var(--hud-warn)" : "var(--hud-accent)";
@@ -123,6 +130,9 @@ export function HudOverlayPage() {
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${status.pulse ? "dot-pulse" : ""}`} style={{ background: status.color }} />
             <span className="text-[11px] truncate" style={{ color: "var(--hud-text-2)" }}>{status.label}</span>
             {status.badge && <span className="text-[10px] font-mono-code shrink-0" style={{ color: "var(--hud-warn)" }}>{status.badge}</span>}
+            {agentActive && modalTitle && (
+              <span className="text-[10px] truncate max-w-[110px] shrink" style={{ color: "var(--hud-accent)" }} title={modalTitle}>{modalTitle}</span>
+            )}
           </div>
           <div className="flex items-baseline gap-1.5 shrink-0 font-mono-code num">
             <span className="text-[13px] font-semibold" style={{ color: "var(--hud-accent)" }}>{metrics.stage}</span>

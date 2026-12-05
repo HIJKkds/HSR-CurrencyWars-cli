@@ -99,6 +99,38 @@ fn safety_state_is_one_way_and_health_is_readonly() {
     assert_eq!(ops.total(), 2, "复位后变更类操作恢复可用");
 }
 #[test]
+fn reset_abort_separates_latch_clear_from_dry_run_relaxation() {
+    let (state, ops) = (DataPlaneState::new(true), CountingOps::default());
+    assert!(roundtrip(&NativeRequest::new(NativeOp::EmergencyStop), &state, &ops).ok);
+    // 放宽 dry_run 需要显式 confirm：拒绝时既不清 FUSED，也不放宽演练态。
+    let denied = roundtrip(&NativeRequest::new(NativeOp::ResetAbort).with_param("relax_dry_run", true), &state, &ops);
+    assert!(!denied.ok);
+    assert_eq!(denied.reason, "reset_abort_confirm_required");
+    assert!(state.is_fused() && state.dry_run(), "未确认的放宽必须整体拒绝");
+    assert_eq!(state.relax_count(), 0);
+    // 默认语义不变：只清锁存，dry_run 保持单调收紧。
+    let cleared = roundtrip(&NativeRequest::new(NativeOp::ResetAbort), &state, &ops);
+    assert!(cleared.ok && !state.is_fused() && state.dry_run());
+    assert_eq!(cleared.result["was_fused"], json!(true));
+    // 显式确认后才允许放宽，并留下审计痕迹。
+    let relaxed = roundtrip(&NativeRequest::new(NativeOp::ResetAbort).with_param("relax_dry_run", true).with_param("confirm", true), &state, &ops);
+    assert!(relaxed.ok && !state.is_fused());
+    assert!(!state.dry_run(), "明确确认后才允许回到实时输入");
+    assert_eq!((relaxed.result["audited"].clone(), relaxed.result["confirmed"].clone()), (json!(true), json!(true)));
+    assert_eq!(state.relax_count(), 1);
+    assert_eq!(ops.total(), 0, "安全操作不得触达任何原生执行体");
+}
+#[test]
+fn malformed_frames_echo_the_request_context() {
+    let (state, ops) = (DataPlaneState::new(true), CountingOps::default());
+    let parsed = NativeResponse::parse_line(&handle_line(r#"{"id": 77, "op": "mouse_click", "v": "x"}"#, &state, &ops, "p")).expect("错误帧可解析");
+    assert!(!parsed.ok && parsed.reason == "protocol_error");
+    assert_eq!((parsed.id, parsed.op.as_str()), (77, "mouse_click"), "错误帧必须回填 id/op 便于客户端关联");
+    let garbage = NativeResponse::parse_line(&handle_line("{oops", &state, &ops, "p")).expect("垃圾帧也要有可解析的响应");
+    assert!(!garbage.ok && garbage.id == 0 && garbage.reason == "protocol_error");
+    assert_eq!(ops.total(), 0);
+}
+#[test]
 fn operation_surface_and_acl_stay_native_and_user_scoped() {
     let mutating: Vec<&str> = NativeOp::all().into_iter().filter(|op| op.is_mutating()).map(NativeOp::as_str).collect();
     assert_eq!(mutating, vec!["mouse_click", "mouse_drag", "vision_infer"]);

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from contextlib import contextmanager
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
@@ -52,7 +53,11 @@ class CurrencyWarPolicyEngine:
         self.enable_account_profile: bool = bool(enable_account_profile) or str(
             os.environ.get(ACCOUNT_PROFILE_ENV, "") or ""
         ).strip().lower() in ("1", "true", "yes", "on", "enable", "enabled")
-        self._sell_eval_depth: int = 0
+        # 出售评估作用域按线程隔离：同进程内并发的买/卖评估不会互相污染 for_sell 语义
+        self._sell_local = threading.local()
+        # 策略引擎缓存（解析缓存/主羁绊缓存等）的写保护锁
+        self._cache_lock = threading.RLock()
+        self._sell_eval_depth = 0
         self.LOW_SCORE_SELL_THRESHOLD: float = float(GLOBAL_SETTINGS.bench.low_score_sell_threshold)
         self.equip_transfer_ledger: EquipTransferLedger = EquipTransferLedger(role_resolver=self.resolve_role_name)
         self.reforge_engine: EquipmentReforgeEngine = EquipmentReforgeEngine(transfer_ledger=self.equip_transfer_ledger)
@@ -91,6 +96,26 @@ class CurrencyWarPolicyEngine:
     def _click_round(self, value: int) -> None:
         self._cooldown_tracker.click_round = int(value)
 
+    @property
+    def _sell_eval_depth(self) -> int:
+        """当前线程的出售评估嵌套深度（threading.local 隔离，避免跨线程串味）。"""
+        try:
+            return int(getattr(self._sell_local, "depth", 0) or 0)
+        except (AttributeError, TypeError, ValueError):
+            return 0
+
+    @_sell_eval_depth.setter
+    def _sell_eval_depth(self, value: Any) -> None:
+        try:
+            depth = max(0, int(value))
+        except (TypeError, ValueError):
+            depth = 0
+        try:
+            self._sell_local.depth = depth
+        except AttributeError:
+            self._sell_local = threading.local()
+            self._sell_local.depth = depth
+
     def _auto_load_account_profile(self, *, only_if_unset: bool = False) -> None:
         """按需加载账号练度档案；默认关闭（D6），仅在 enable_account_profile=True 时由调用方触发。"""
         if not self.enable_account_profile: return
@@ -125,7 +150,8 @@ class CurrencyWarPolicyEngine:
             self.lineup_model_scorer = None
 
     def reload_weights(self) -> None:
-        for _cache in (self._resolve_cache, self._same_char_keys_cache, self._known_char_cache, self._char_bonds_set): _cache.clear()
+        with self._cache_lock:
+            for _cache in (self._resolve_cache, self._same_char_keys_cache, self._known_char_cache, self._char_bonds_set): _cache.clear()
         try:
             from core.season.manager import get_season_manager
             get_season_manager().load()
@@ -142,7 +168,8 @@ class CurrencyWarPolicyEngine:
         self.support_bonds = []
         self.secondary_bonds = []
         self.active_guide_summary = {}
-        self._main_bond_roles_cache.clear()
+        with self._cache_lock:
+            self._main_bond_roles_cache.clear()
         self.lineup_commitment.reset()
         self.active_match_rules = None
         self.special_overrides = None
@@ -224,8 +251,16 @@ class CurrencyWarPolicyEngine:
         return self._cooldown_tracker.commit_click(center, whitelist=whitelist, cooldown_s=cooldown_s, max_clicks=self._max_clicks(whitelist))
 
     def commit_probed_action(self, action_type: str, payload: Optional[Dict[str, Any]] = None) -> bool:
-        """Charge the winning bid against the ledger using this pass probe journal."""
+        """Charge the winning bid against the ledger using this pass probe journal.
+
+        只有竞价真正胜出并被提交（probe 账本扣减成功）之后，重铸/拆卸计划的预留意图才会落账。
+        """
         body: Dict[str, Any] = payload if isinstance(payload, dict) else {}
+        charged = self._charge_probed_action_locked(body)
+        if charged: self._commit_reforge_reservations(body)
+        return charged
+
+    def _charge_probed_action_locked(self, body: Dict[str, Any]) -> bool:
         from_pos = body.get("from_pos") or body.get("drag_from")
         to_pos = body.get("to_pos") or body.get("drag_to")
         if from_pos is not None and to_pos is not None:
@@ -247,6 +282,18 @@ class CurrencyWarPolicyEngine:
                         rec["center"], whitelist=bool(rec["whitelist"]),
                         cooldown_s=float(rec["cooldown_s"]), max_clicks=int(rec["max_clicks"]))
         return False
+
+    def _commit_reforge_reservations(self, body: Dict[str, Any]) -> None:
+        """竞价真正胜出提交时才把重铸/拆卸计划里的预留意图落到 transfer_ledger。"""
+        intents = body.get("reforge_reservations")
+        if not intents: return
+        reforge_engine = getattr(self, "reforge_engine", None)
+        commit = getattr(reforge_engine, "commit_reservations", None)
+        if not callable(commit): return
+        try:
+            commit(intents, round_num=body.get("reforge_round"))
+        except Exception as exc:
+            logger.warning("提交装备转移预留失败，已跳过本次保留: %s", exc)
 
     def _is_click_on_cooldown(self, pos: Tuple[int, int], whitelist: bool = False, cooldown_s: Optional[float] = None) -> bool:
         cd = cooldown_s if cooldown_s is not None else GLOBAL_SETTINGS.equipment.click_cooldown_s
@@ -393,15 +440,16 @@ class CurrencyWarPolicyEngine:
         return SynergyAndRoleRules.is_main_bond_carry(self, role_name, settings=GLOBAL_SETTINGS)
 
     def _get_main_bond_roles_cached(self, bond_name: Optional[str] = None) -> Tuple[str, ...]:
-        """按主羁绊缓存其核心主 C 列表，避免高频决策路径重复推导。"""
+        """按主羁绊缓存其核心主 C 列表，避免高频决策路径重复推导（写缓存持引擎缓存锁）。"""
         bond = str(bond_name if bond_name is not None else self.main_bond or "").strip()
         if not bond: return ()
         cached = self._main_bond_roles_cache.get(bond)
         if cached is not None: return cached
         try: roles = tuple(self.get_main_bond_carries(bond))
         except Exception: roles = ()
-        if len(self._main_bond_roles_cache) >= 32: self._main_bond_roles_cache.clear()
-        self._main_bond_roles_cache[bond] = roles
+        with self._cache_lock:
+            if len(self._main_bond_roles_cache) >= 32: self._main_bond_roles_cache.clear()
+            self._main_bond_roles_cache[bond] = roles
         return roles
 
     def get_locked_primary_carry(self) -> str:

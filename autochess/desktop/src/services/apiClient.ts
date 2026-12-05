@@ -5,19 +5,30 @@ import type {
 import { getApiToken, isTauriEnv, proxyApiRequest } from "./tauriBridge";
 const DEFAULT_API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || "http://127.0.0.1:18765";
 const NETWORK_ERROR = "无法连接本地后端服务 (127.0.0.1:18765)";
+const UNAUTHORIZED_MESSAGE = "本地服务会话令牌无效或已失配，请重启桌面端以重建令牌";
+const FORBIDDEN_MESSAGE = "本地服务拒绝了该请求（来源 / 主机校验未通过）";
 export class ApiError extends Error {
   status: number;
   code: string;
   constructor(status: number, code: string, message: string) { super(message); this.status = status; this.code = code; }
+  /** 鉴权类失败（HTTP 401 / code=unauthorized）：调用方必须把它当错误提示透出，绝不静默降级 */
+  get unauthorized(): boolean { return this.status === 401 || /unauthor|invalid[_ ]?token|token/i.test(this.code); }
 }
+/** 把后端错误体（FastAPI detail 形态 或 本地安全中间件的 {code,message} 形态）统一解析成 ApiError */
 function parseErrorPayload(status: number, rawText: string): ApiError {
-  let code = "HTTP_ERROR";
-  let msg = `请求失败 (${status})`;
+  let code = status === 401 ? "UNAUTHORIZED" : status === 403 ? "FORBIDDEN" : "HTTP_ERROR";
+  let msg = status === 401 ? UNAUTHORIZED_MESSAGE : status === 403 ? FORBIDDEN_MESSAGE
+    : status === 422 ? "请求参数校验失败 (422)" : `请求失败 (${status})`;
   try {
-    const detail = JSON.parse(rawText)?.detail;
-    if (detail && typeof detail === "object") { code = detail.code || code; msg = detail.message || msg; }
-    else if (typeof detail === "string") msg = detail;
-  } catch { /* 忽略 JSON 解析异常，回落到默认文案 */ }
+    const root = asRecord(JSON.parse(rawText) as unknown);
+    const detail = root?.detail;
+    const detailObj = asRecord(detail);
+    const source = detailObj ?? root;
+    const serverCode = typeof source?.code === "string" ? source.code.trim() : "";
+    const serverMsg = (typeof source?.message === "string" ? source.message.trim() : "") || (typeof detail === "string" ? detail.trim() : "");
+    if (serverCode) code = serverCode;
+    if (serverMsg) msg = status === 401 || code.toLowerCase().includes("unauthor") ? `${UNAUTHORIZED_MESSAGE}（${serverMsg}）` : serverMsg;
+  } catch { /* 忽略 JSON 解析异常，回落到按状态码生成的默认文案 */ }
   return new ApiError(status, code, msg);
 }
 /** 旧后端 / 后端未就绪时的干净空态：绝不携带任何伪造数值 */
@@ -51,7 +62,7 @@ export function normalizeAgentFeed(raw: unknown): AgentFeedState {
     hud: {
       stage: asText(hud.stage) || undefined, gold: asFiniteNumber(hud.gold), hp: asFiniteNumber(hud.hp),
       current_pop: asFiniteNumber(hud.current_pop), max_pop: asFiniteNumber(hud.max_pop),
-      in_action: asOptionalBool(hud.in_action), auto_combat: asOptionalBool(hud.auto_combat),
+      in_action: asOptionalBool(hud.in_action), modal_title: asText(hud.modal_title) || undefined,
       state_id: asText(hud.state_id) || undefined, dry_run: asOptionalBool(hud.dry_run), admin: asOptionalBool(hud.admin),
     },
     entries,
@@ -191,7 +202,11 @@ export class ApiClient {
       await this.syncAuthToken();
       if (this.authToken && this.authToken !== prev) resp = await sendUpload();
     }
-    if (!resp.ok) throw new ApiError(resp.status, "IMAGE_TEST_FAILED", "本地图片识别失败");
+    if (!resp.ok) {
+      // 鉴权失败必须原样透出（否则用户只看到"本地图片识别失败"，无法定位是令牌失配）
+      const err = parseErrorPayload(resp.status, await resp.text().catch(() => ""));
+      throw err.unauthorized ? err : new ApiError(resp.status, err.code, err.message || "本地图片识别失败");
+    }
     return (await resp.json()) as { ok: boolean; file: string };
   }
   getSeasonCatalog(): Promise<SeasonCatalog> { return this.request("/api/v1/season/catalog"); }

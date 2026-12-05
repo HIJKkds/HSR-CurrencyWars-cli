@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { ApiError, apiClient, createEmptyAgentFeed, normalizeAgentFeed } from "../services/apiClient";
 import {
-  focusMainWindow, getHotkeyStatuses as getHotkeyStatusesNative, isTauriEnv, listenBackendState, listenHudVisibility,
+  exitApp, focusMainWindow, getHotkeyStatuses as getHotkeyStatusesNative, isTauriEnv, listenBackendState, listenHudVisibility,
   setHudVisible, toggleHudWindow, updateHotkeys as updateHotkeysNative,
 } from "../services/tauriBridge";
 import { EventStreamClient } from "../services/wsClient";
@@ -20,7 +20,7 @@ const INITIAL_GAME: GameProcessStatus = {
 const INITIAL_ENGINE: EngineStatus = { state: "idle", text: "待机", dry_run: false, can_start: false, block_reason: "未检测到《崩坏：星穹铁道》" };
 const INITIAL_MATCH: MatchState = {
   stage: "", phase: "", round: 0, gold: 0, interest: 0, hp: 100, streak: 0, level: 0, board_count: 0, board_cap: 0,
-  bench_count: 0, bench_cap: 9, partner: "", partner_name: "", match_bosses: [null, null, null], current_boss: "", action_hint: "",
+  bench_count: 0, bench_cap: 9, partner: "", partner_name: "", match_bosses: [null, null, null], current_boss: "", enemy_affixes: [], action_hint: "",
   field_units: [], bench_units: [], active_bonds: [], shop_slots: [], shop_highlights: {}, gold_history: [], updated_at: 0,
 };
 const INITIAL_PREFS: UserPreferences = {
@@ -38,6 +38,10 @@ let backendListenerAttached = false;
 let toastTimer: number | null = null;
 /** 冷启动只应用一次 auto_show_hud：WS 重连触发 hydrateAll 时不得覆盖用户手动 F9 隐藏 */
 let autoShowHudApplied = false;
+/** 鉴权失败（401/unauthorized）只提示一次，避免轮询兜底反复弹同一个错误 */
+let authErrorNotified = false;
+/** 「游戏关闭后退出程序」的退出请求幂等标记，防止 game.closed 重复投递导致重复退出流程 */
+let exitWithGameRequested = false;
 const pendingWeightTimers = new Map<string, number>();
 const committedWeights = new Map<string, number>();
 const DRY_RUN_STORAGE_KEY = "cw_dry_run_mode";
@@ -69,6 +73,18 @@ export const useAppStore = create<AppState>((set, get) => {
   const applyAutoShowHudOnce = (visible: boolean): void => { if (autoShowHudApplied) return; autoShowHudApplied = true; requestHud(visible); };
   const stopFallbackPoll = (): void => { if (fallbackPollTimer === null) return; window.clearInterval(fallbackPollTimer); fallbackPollTimer = null; };
   const applySnapshot = (data: Partial<AppState>): void => set({ apiConnected: true, ...data });
+  /** 鉴权类失败必须作为可见错误提示透出（401/unauthorized 绝不静默降级成"等待连接"） */
+  const reportAuthFailure = (e: unknown): void => {
+    if (!(e instanceof ApiError) || !e.unauthorized || authErrorNotified) return;
+    authErrorNotified = true;
+    get().showToast(e.message);
+  };
+  /** 游戏进程关闭事件：仅在用户开启「游戏关闭时退出程序」时退出桌面端 */
+  const onGameClosed = (): void => {
+    if (exitWithGameRequested || !get().preferences.exit_with_game) return;
+    exitWithGameRequested = true;
+    void exitApp().catch(() => { exitWithGameRequested = false; get().showToast("游戏已关闭，但自动退出失败，请手动关闭桌面端"); });
+  };
   /** 全量水合：任一旧后端缺端点都不致命（getAgentFeed 自身降级，这里再兜一层 catch） */
   const hydrateAll = async (): Promise<boolean> => {
     if (hydrateInFlight) return hydrateInFlight;
@@ -85,9 +101,12 @@ export const useAppStore = create<AppState>((set, get) => {
           extensions: extResp.extensions, ...(agentFeed ? { agentFeed } : {}),
         });
         applyAutoShowHudOnce(prefs.auto_show_hud);
+        authErrorNotified = false;
         return true;
-      } catch {
-        if (!wsClient?.isConnected()) set({ apiConnected: false }); return false;
+      } catch (e) {
+        if (!wsClient?.isConnected()) set({ apiConnected: false });
+        reportAuthFailure(e);
+        return false;
       } finally { hydrateInFlight = null; }
     })();
     return hydrateInFlight;
@@ -100,7 +119,7 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!get().seasonCatalog) { void hydrateAll(); return; }
       void Promise.all([apiClient.getGameStatus(false), apiClient.getEngineStatus(), apiClient.getMatchState(), apiClient.getAgentFeed().catch(() => null)])
         .then(([gameStatus, engineStatus, matchState, agentFeed]) => applySnapshot({ gameStatus, engineStatus, matchState, ...(agentFeed ? { agentFeed } : {}) }))
-        .catch(() => { if (!wsClient?.isConnected()) set({ apiConnected: false }); });
+        .catch((e) => { if (!wsClient?.isConnected()) set({ apiConnected: false }); reportAuthFailure(e); });
     }, 1500);
   };
   const engineOp = async (fn: () => Promise<EngineStatus>, okMsg: string, errMsg: string): Promise<void> => {
@@ -143,6 +162,8 @@ export const useAppStore = create<AppState>((set, get) => {
     "engine.log": (data) => { const entry = data as LogEntry; set((s) => ({ logs: [entry, ...s.logs].slice(0, 300) })); },
     "engine.frame": (data) => usePreviewStore.getState().bump((data as { ts?: number })?.ts || Date.now()),
     "preferences.updated": (data) => { const prefs = data as UserPreferences; applyThemeAttr(prefs.theme); set({ preferences: prefs }); },
+    // 游戏进程关闭（api/game_detector.py 发布）：是否随之退出由用户偏好 exit_with_game 决定
+    "game.closed": () => onGameClosed(),
     "ui.focus_main": () => void focusMainWindow().catch(() => {}),
   };
   const onTopic = (env: WsEnvelope): void => {

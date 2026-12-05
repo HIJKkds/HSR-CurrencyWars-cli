@@ -16,12 +16,50 @@ from core.agent_bridge.protocol import ( BRIDGE_IMPL,
     CONTRACT_VERSION, DEFAULT_DAEMON_HOST,
     DEFAULT_DAEMON_PORT, UNIFIED_AGENT_PREFIX,
     UNIFIED_API_HOST, UNIFIED_API_PORT,
-    get_contract_digest, read_unified_api_state,
+    get_contract_digest, get_legacy_daemon_host,
+    get_legacy_daemon_port, legacy_daemon_enabled,
+    read_unified_api_state,
 )
 from core.infra.atomic_io import atomic_write_json
 from core.infra.config import get_project_root
 
 logger = None  # 兼容旧引用（logging.getLogger 在 cli 侧统一配置）
+
+#: HTTP 状态码 -> 契约错误码（contract/cw-bridge.v1.json error_codes[].http 的反查表）
+_HTTP_STATUS_REASONS: Dict[int, str] = {
+    400: "invalid_params", 401: "unauthorized", 403: "forbidden_origin", 404: "not_found",
+    405: "method_not_allowed", 409: "daemon_busy", 413: "payload_too_large", 500: "internal_error",
+    502: "http_error",
+}
+#: 端点 -> 动作名（HTTP 错误回执缺少 action 时按端点补齐，便于 Agent 归因）
+_ENDPOINT_ACTIONS: Dict[str, str] = {
+    "/observe": "observe", "/act": "act", "/query": "query", "/coach": "coach", "/config": "config",
+    "/status": "status", "/health": "health", "/release": "release", "/shutdown": "shutdown",
+    "/thought": "overlay_push", "/overlay/push": "overlay_push", "/overlay/feed": "overlay_feed",
+    "/overlay/ensure": "overlay_open", "/overlay/open": "overlay_open", "/overlay/close": "overlay_close",
+    "/overlay/clear": "overlay_clear",
+}
+
+
+def _http_error_reason(code: int) -> str:
+    """HTTP 状态码映射到契约错误码（未知状态码统一 http_error）。"""
+    try:
+        return _HTTP_STATUS_REASONS.get(int(code), "http_error")
+    except (TypeError, ValueError):
+        return "http_error"
+
+
+def _endpoint_action(endpoint: str, payload: Optional[Dict[str, Any]] = None) -> str:
+    """解析动作名：请求体显式 action 优先，其次按端点路径反查（保持归因稳定）。"""
+    body = payload if isinstance(payload, dict) else {}
+    explicit = str(body.get("action") or "").strip()
+    if explicit:
+        return explicit
+    path = str(endpoint or "").split("?", 1)[0].rstrip("/").lower() or "/"
+    cached = _ENDPOINT_ACTIONS.get(path)
+    if cached:
+        return cached
+    return path.rsplit("/", 1)[-1] or "request"
 
 
 def get_daemon_state_path() -> Path:
@@ -69,10 +107,11 @@ class BridgeHttpClient:
 
     _LOOPBACK_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def __init__(self, host: str = DEFAULT_DAEMON_HOST, port: int = DEFAULT_DAEMON_PORT,
+    def __init__(self, host: str = DEFAULT_DAEMON_HOST, port: Optional[int] = None,
                  timeout_s: float = 30.0, token: Optional[str] = None, api_prefix: str = "") -> None:
         self.host = host
-        self.port = int(port)
+        # 默认端口走 env 覆盖（CW_BRIDGE_PORT / CW_DAEMON_PORT），显式传入优先
+        self.port = int(port if port is not None else get_legacy_daemon_port())
         self.timeout_s = float(timeout_s)
         self.token = str(token).strip() if token else None
         self.api_prefix = str(api_prefix or "").strip()  # 统一后端前缀，如 "/api/v1/agent"
@@ -141,8 +180,10 @@ class BridgeHttpClient:
             return None
 
     def post(self, endpoint: str, payload: Optional[Dict[str, Any]] = None, timeout_s: Optional[float] = None) -> Dict[str, Any]:
+        body = payload if isinstance(payload, dict) else {}
+        action = _endpoint_action(endpoint, body)
         try:
-            res = self._request(endpoint, method="POST", payload=payload or {}, timeout_s=timeout_s)
+            res = self._request(endpoint, method="POST", payload=body, timeout_s=timeout_s)
             return res if isinstance(res, dict) else {"ok": True, "result": res}
         except urllib.error.HTTPError as exc:
             raw = b""
@@ -156,12 +197,17 @@ class BridgeHttpClient:
                     if isinstance(parsed, dict):
                         parsed.setdefault("ok", False)
                         parsed.setdefault("http_status", int(exc.code))
+                        parsed.setdefault("action", action)
+                        parsed.setdefault("reason", _http_error_reason(int(exc.code)))
                         return parsed
                 except Exception:
                     pass
-            return {"ok": False, "error": f"HTTP {exc.code}: {exc.reason}", "http_status": int(exc.code), "reason": "http_error"}
+            return {"ok": False, "action": action, "http_status": int(exc.code),
+                    "reason": _http_error_reason(int(exc.code)),
+                    "error": f"HTTP {exc.code}: {exc.reason}"}
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
-            return {"ok": False, "reason": "connection_error", "error": f"无法连接本地后端 ({self.host}:{self.port}): {exc}"}
+            return {"ok": False, "action": action, "reason": "connection_error",
+                    "error": f"无法连接本地后端 ({self.host}:{self.port}): {exc}"}
 
 
 def _is_pid_alive(pid: int) -> bool:
@@ -189,9 +235,10 @@ def _is_pid_alive(pid: int) -> bool:
         return False
 
 
-def probe_daemon_state(host: str = DEFAULT_DAEMON_HOST, port: int = DEFAULT_DAEMON_PORT, *, health_timeout_s: float = 0.6) -> Dict[str, Any]:
+def probe_daemon_state(host: str = DEFAULT_DAEMON_HOST, port: Optional[int] = None, *, health_timeout_s: float = 0.6) -> Dict[str, Any]:
     """探测后端可用性，明确区分 running / busy / absent（busy 时禁止静默降级为进程内注入）。"""
-    host_s, port_i = str(host or DEFAULT_DAEMON_HOST), int(port)
+    host_s = str(host or DEFAULT_DAEMON_HOST)
+    port_i = int(port if port is not None else get_legacy_daemon_port())
     if BridgeHttpClient(host=host_s, port=port_i).health(timeout_s=health_timeout_s) is not None:
         return {"status": "running", "host": host_s, "port": port_i}
     state = read_daemon_state() or {}
@@ -236,10 +283,11 @@ def probe_unified_api(host: str = UNIFIED_API_HOST, port: int = UNIFIED_API_PORT
         return False
 
 
-def probe_legacy_daemon(host: str = DEFAULT_DAEMON_HOST, port: int = DEFAULT_DAEMON_PORT, *, timeout_s: float = 0.6) -> bool:
+def probe_legacy_daemon(host: str = DEFAULT_DAEMON_HOST, port: Optional[int] = None, *, timeout_s: float = 0.6) -> bool:
     """探测旧独立 Agent Bridge 守护进程（原生 /health 端点，仅 legacy 兼容）。"""
+    port_i = int(port if port is not None else get_legacy_daemon_port())
     try:
-        st = BridgeHttpClient(host=host, port=port).health(timeout_s=timeout_s)
+        st = BridgeHttpClient(host=host, port=port_i).health(timeout_s=timeout_s)
         return bool(st and st.get("ok"))
     except Exception:
         return False
@@ -258,27 +306,37 @@ def _candidate_ports(state: Optional[Dict[str, Any]], default: int) -> List[int]
 
 
 def resolve_active_backend(host: Optional[str] = None, port: Optional[int] = None) -> Dict[str, Any]:
-    """解析当前应连接的 Agent Bridge 后端（桌面端统一后端优先，legacy 仅兜底）。
+    """解析当前应连接的 Agent Bridge 后端（桌面端统一后端优先，legacy 仅显式开启后兜底）。
 
     1. 未显式指定端口：优先探测 127.0.0.1:18765 统一后端（/api/v1/agent/*）；
     2. 其次探测状态文件记录的统一后端端口（非默认端口部署）；
-    3. 再兜底探测旧独立守护进程（18766 或状态文件端口），仅用于 legacy 兼容；
-    4. 显式指定端口时只探测该端口。
+    3. legacy 旧独立守护进程（CW_BRIDGE_PORT/CW_DAEMON_PORT 或状态文件端口）**仅在显式设置
+       CW_ALLOW_LEGACY_DAEMON=1 时**才探测，默认绝不自动探测 18766（与 Node 插件对齐）；
+    4. 显式指定端口时只探测该端口（legacy 端点同样受 CW_ALLOW_LEGACY_DAEMON 门控）。
     """
     h = str(host or UNIFIED_API_HOST)
+    allow_legacy = legacy_daemon_enabled()
+    legacy_port = get_legacy_daemon_port()
+    # legacy 地址同样支持 CW_BRIDGE_HOST / CW_DAEMON_HOST 覆盖；显式 --host 优先。
+    legacy_h = str(host) if host is not None else get_legacy_daemon_host(h)
     if port is not None:
         p = int(port)
         if probe_unified_api(h, p):
             return _backend("unified_api", h, p)
-        if probe_legacy_daemon(h, p):
-            return _backend("legacy_daemon", h, p)
-        return _backend("unified_api" if p == UNIFIED_API_PORT else "absent", h, p, reachable=False)
+        if allow_legacy and probe_legacy_daemon(legacy_h, p):
+            return _backend("legacy_daemon", legacy_h, p)
+        if p == UNIFIED_API_PORT:
+            return _backend("unified_api", h, p, reachable=False)
+        if allow_legacy and p == legacy_port:
+            return _backend("legacy_daemon", legacy_h, p, reachable=False)
+        return _backend("absent", h, p, reachable=False)
     for cand in _candidate_ports(read_unified_api_state(), UNIFIED_API_PORT):
         if probe_unified_api(h, cand):
             return _backend("unified_api", h, cand)
-    for cand in _candidate_ports(read_daemon_state(), DEFAULT_DAEMON_PORT):
-        if probe_legacy_daemon(h, cand):
-            return _backend("legacy_daemon", h, cand)
+    if allow_legacy:
+        for cand in _candidate_ports(read_daemon_state(), legacy_port):
+            if probe_legacy_daemon(legacy_h, cand):
+                return _backend("legacy_daemon", legacy_h, cand)
     return _backend("absent", h, UNIFIED_API_PORT, reachable=False)
 
 
@@ -291,6 +349,7 @@ def make_backend_client(backend: Dict[str, Any], *, timeout_s: float = 30.0) -> 
     )
 
 
-__all__ = [ "BridgeHttpClient", "get_daemon_state_path", "read_daemon_state", "write_daemon_state",
+__all__ = [ "BridgeHttpClient", "DEFAULT_DAEMON_HOST", "DEFAULT_DAEMON_PORT", "get_daemon_state_path", "read_daemon_state", "write_daemon_state",
     "clear_daemon_state", "probe_daemon_state", "UNIFIED_HEALTH_PATH", "probe_unified_api",
-    "probe_legacy_daemon", "resolve_active_backend", "make_backend_client", ]
+    "probe_legacy_daemon", "resolve_active_backend", "make_backend_client",
+    "legacy_daemon_enabled", "get_legacy_daemon_port", "get_legacy_daemon_host", ]

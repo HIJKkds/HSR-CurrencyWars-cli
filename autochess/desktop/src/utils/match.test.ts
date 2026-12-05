@@ -11,13 +11,14 @@ const BOND_BASE: ActiveBondItem = { id: "bond", name: "示例羁绊", count: 0, 
 const makeBond = (patch: Partial<ActiveBondItem>): ActiveBondItem => ({ ...BOND_BASE, ...patch });
 const MATCH_BASE: MatchState = {
   stage: "", phase: "", round: 0, gold: 0, interest: 0, hp: 0, streak: 0, level: 0, board_count: 0, board_cap: 0, bench_count: 0, bench_cap: 0,
-  partner: "", partner_name: "", match_bosses: [], current_boss: "", action_hint: "", field_units: [], bench_units: [], active_bonds: [],
+  partner: "", partner_name: "", match_bosses: [], current_boss: "", enemy_affixes: [], action_hint: "", field_units: [], bench_units: [], active_bonds: [],
   shop_slots: [], shop_highlights: {}, gold_history: [], updated_at: 0,
 };
 const makeMatch = (patch: Partial<MatchState>): MatchState => ({ ...MATCH_BASE, ...patch });
 const LINEUP_BASE: LineupModelStatus = {
   available: false, guides_count: 0, model_type: "", exported_at: "", val_metrics: {}, main_bond: "", support_bond: "", support_bonds: [], active_guide_summary: {},
   boss_counter_plan: { match_bosses: [], active_count: 0, need_healer: false, need_cleanse: false, counter_bonds: [], avoid_bonds: [], alerts: [] },
+  lineup_commitment: {},
 };
 const makeLineup = (patch: Partial<LineupModelStatus>): LineupModelStatus => ({ ...LINEUP_BASE, ...patch });
 test("getActivePlaneIdx: stage 前缀 1-/2-/3- 映射 0/1/2，严格起始且优先于首领兜底", () => {

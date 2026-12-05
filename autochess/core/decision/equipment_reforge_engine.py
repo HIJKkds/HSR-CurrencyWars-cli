@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-; """core/decision/equipment_reforge_engine.py - 装备重铸、拆卸与动态规划分配引擎。"""
 from __future__ import annotations
-import logging; from collections import Counter; from dataclasses import dataclass; from enum import Enum; from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple; import numpy as np
+import logging; from collections import Counter; from dataclasses import dataclass, field; from enum import Enum; from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Set, Tuple; import numpy as np
 from core.decision.mechanics.equip_transfer_reservation import ( EquipTransferLedger, get_default_equip_transfer_ledger)
 from core.decision.mechanics.equipment_catalog import ( EquipmentCatalog, is_clickable_special_item, is_consumable_item); from core.settings import GLOBAL_SETTINGS
 logger = logging.getLogger("EquipmentReforgeEngine")
@@ -18,10 +18,39 @@ class ReforgeActionType(str, Enum):
     NONE = "none"; USE_WRENCH_DETACH = "use_wrench_detach"; USE_FURNACE_REFORGE = "use_furnace_reforge"; SYNTHESIZE_COMBO = "synthesize_combo"
 
 @dataclass
+class ReforgeReservationIntent:
+    """重铸/拆卸计划里尚未提交的神装转移预留意图（纯数据，不触碰台账）。"""
+
+    item_name: str
+    target_role: str
+    source_role: str
+    reason: str = ""
+
+    def to_dict(self) -> Dict[str, str]:
+        return {"item_name": self.item_name, "target_role": self.target_role,
+                "source_role": self.source_role, "reason": self.reason}
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> Optional["ReforgeReservationIntent"]:
+        if isinstance(raw, cls): return raw
+        if not isinstance(raw, dict): return None
+        item = str(raw.get("item_name") or "").strip()
+        target = str(raw.get("target_role") or "").strip()
+        source = str(raw.get("source_role") or "").strip()
+        if not item or not target or not source: return None
+        return cls(item_name=item, target_role=target, source_role=source, reason=str(raw.get("reason") or ""))
+
+
+@dataclass
 
 class ReforgeDecision:
     action_type: ReforgeActionType = ReforgeActionType.NONE; tool_name: str = ""; tool_slot_index: int = -1; target_slot_index: int = -1; target_role_name: str = ""; reason: str = ""
     detached_item_name: str = ""; target_carry_name: str = ""
+    #: 仅在竞价真正胜出提交时才由 commit_reservations() 写入预留台账
+    pending_reservations: List[ReforgeReservationIntent] = field(default_factory=list)
+
+    def reservation_payload(self) -> List[Dict[str, str]]:
+        return [intent.to_dict() for intent in self.pending_reservations]
 
 class SynthesisMatrixCompiler:
     """Precompiles an O(1) symmetric 2D integer lookup matrix for equipment synthesis."""
@@ -82,6 +111,8 @@ class EquipmentReforgeEngine:
         """Per-hero non-basic equipment cap from settings (never a hardcoded 3)."""; return int(getattr(GLOBAL_SETTINGS.equipment, "max_non_basic_per_hero", 3) or 3)
     def plan_reforge_and_detachment(self, bag_items: List[Dict[str, Any]], field_units: List[Dict[str, Any]], main_carry_name: str, desired_completed_items: List[str], *, round_num: Optional[int]
                                     = None, ts: Optional[float] = None) -> ReforgeDecision:
+        """纯计算的装备重铸/拆卸规划：只返回 ReforgeDecision（含 pending_reservations 预留意图），
+        绝不在此处写入 transfer_ledger —— 预留只在竞价真正胜出提交时由 commit_reservations() 落账。"""
         season_cfg = getattr(GLOBAL_SETTINGS, "season", None); allow_czbs = bool(getattr(season_cfg, "czbs", True)); allow_yjl = bool(getattr(season_cfg, "yjl", True))
         self.transfer_ledger.on_round_change(round_num, ts=ts); wrench_slot = self._find_tool_slot(bag_items, self.WRENCH_IDENTIFIERS)
         furnace_slot = self._find_tool_slot(bag_items, self.FURNACE_IDENTIFIERS); occupied_bag_count = len([it for it in bag_items if it.get("item_name")])
@@ -100,9 +131,10 @@ class EquipmentReforgeEngine:
                         if self.transfer_ledger.is_reserved(it, ts=ts, round_num=round_num):
                             logger.info("【拆装扳手跳过】神装【%s】已处于定向转移预留中（目标主 C【%s】），本次不再重复剥离【%s】", it, main_carry_name, u_name); continue
                         logger.info(f"【拆装扳手触发】从过渡角色【{u_name}】剥离核心神装【{it}】转移至主 C【{main_carry_name}】")
-                        self.transfer_ledger.reserve(it, main_carry_name, u_name, round_num=round_num, ts=ts, reason=f"拆装扳手剥离 {it} 转移至主 C")
                         return ReforgeDecision( action_type=ReforgeActionType.USE_WRENCH_DETACH, tool_name="czbs", tool_slot_index=wrench_slot, target_slot_index=int(u.get("slot_id", u_idx)),
-                            target_role_name=u_name, reason=f"剥离神装 {it} 赋能主 C", detached_item_name=str(it), target_carry_name=str(main_carry_name or ""))
+                            target_role_name=u_name, reason=f"剥离神装 {it} 赋能主 C", detached_item_name=str(it), target_carry_name=str(main_carry_name or ""),
+                            pending_reservations=[ReforgeReservationIntent( item_name=str(it), target_role=str(main_carry_name or ""), source_role=str(u_name or ""),
+                                                                            reason=f"拆装扳手剥离 {it} 转移至主 C")])
         non_tool_bag_names = [str(it.get("item_name", "")).strip() for it in bag_items if it.get("item_name") and not self._is_tool_item(str(it.get("item_name", "")))]
         components_in_bag = [(idx, it) for idx, it in enumerate(bag_items) if self._is_reforgeable_basic_component(str(it.get("item_name", "")))]
         bag_comp_names = [str(it.get("item_name", "")).strip() for _idx, it in components_in_bag]; craftable = self.optimal_item_assignment_dp(bag_comp_names, missing_items)
@@ -127,11 +159,12 @@ class EquipmentReforgeEngine:
                 if free_bag_slots < need_free: logger.warning( f"【主C错装拆解守卫】背包剩余空槽 ({free_bag_slots}) < 主 C 已穿件数 ({need_free})，暂缓拆解防溢出！")
                 else:
                     target_ally_name = str((open_ally or (non_carry_allies[0] if non_carry_allies else {})) .get("role_name") or "__non_carry__")
-                    for bad_it in items_to_evict:
-                        self.transfer_ledger.reserve( bad_it, target_ally_name, main_carry_name, round_num=round_num, ts=ts, reason=f"拆装扳手清理主 C【{main_carry_name}】不适配装备 {bad_it}，禁止回穿")
+                    evict_intents = [ReforgeReservationIntent( item_name=str(bad_it), target_role=target_ally_name, source_role=str(main_carry_name or ""),
+                                                              reason=f"拆装扳手清理主 C【{main_carry_name}】不适配装备 {bad_it}，禁止回穿") for bad_it in items_to_evict]
                     logger.info( f"【主C错装拆解触发】对主 C【{main_carry_name}】使用拆装扳手，剥离不适配装备 {items_to_evict}" f"（禁止回穿并分流至【{target_ally_name}】）")
                     return ReforgeDecision( action_type=ReforgeActionType.USE_WRENCH_DETACH, tool_name="czbs", tool_slot_index=wrench_slot, target_slot_index=int(main_carry.get("slot_id",
-                        _carry_idx())), target_role_name=main_carry_name, reason=f"清理主 C 不适配装备 {','.join(items_to_evict)} 腾位换装", detached_item_name=items_to_evict[0], target_carry_name=str(main_carry_name or ""))
+                        _carry_idx())), target_role_name=main_carry_name, reason=f"清理主 C 不适配装备 {','.join(items_to_evict)} 腾位换装", detached_item_name=items_to_evict[0], target_carry_name=str(main_carry_name or ""),
+                        pending_reservations=evict_intents)
         if craftable and main_carry is not None and not carry_equip_locked and len(carry_equipped) < max_items_per_hero:
             target_adv, c1, _c2 = craftable[0]; first_pair = next(((idx, it) for idx, it in components_in_bag if it.get("item_name") == c1), None)
             if first_pair is not None:
@@ -152,6 +185,20 @@ class EquipmentReforgeEngine:
                 return ReforgeDecision( action_type=ReforgeActionType.USE_FURNACE_REFORGE, tool_name="yjl", tool_slot_index=furnace_slot, target_slot_index=int(redundant_comp.get("slot_id",
                     r_idx)), target_role_name="", reason=f"重铸冗余散件 {r_name}")
         return ReforgeDecision(action_type=ReforgeActionType.NONE)
+    def commit_reservations(self, intents: Optional[Iterable[Any]], *, round_num: Optional[int] = None,
+                            ts: Optional[float] = None) -> List[str]:
+        """竞价胜出后提交预留意图到 transfer_ledger；返回真正写入台账的装备名列表。"""
+        committed: List[str] = []
+        for raw in intents or ():
+            intent = ReforgeReservationIntent.from_dict(raw)
+            if intent is None: continue
+            try:
+                reserved = self.transfer_ledger.reserve(intent.item_name, intent.target_role, intent.source_role,
+                                                        round_num=round_num, ts=ts, reason=intent.reason)
+            except Exception as exc:
+                logger.warning("提交装备转移预留失败 [%s -> %s]: %s", intent.item_name, intent.target_role, exc); continue
+            if reserved is not None: committed.append(intent.item_name)
+        return committed
     def optimal_item_assignment_dp(self, available_components: List[str], desired_items: List[str]) -> List[Tuple[str, str, str]]:
         recipes = self.item_recipes; candidates = [t for t in desired_items if t in recipes]
         if not candidates or not available_components: return []
@@ -184,4 +231,4 @@ class EquipmentReforgeEngine:
         if self.matrix_compiler.is_advanced(name) or name in self.item_recipes: return False
         if is_consumable_item(name) or is_clickable_special_item(name): return False
         return self.matrix_compiler.is_basic(name)
-__all__ = [ "ReforgeActionType", "ReforgeDecision", "SynthesisMatrixCompiler", "EquipmentReforgeEngine", ]
+__all__ = [ "ReforgeActionType", "ReforgeReservationIntent", "ReforgeDecision", "SynthesisMatrixCompiler", "EquipmentReforgeEngine", ]

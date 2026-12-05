@@ -478,9 +478,10 @@ def _load_json_first(names: Sequence[str]) -> Any:
                 continue
             try:
                 key = (path, os.stat(path).st_mtime_ns)
-                files = _PRIOR_CACHE.get("files") or {}
-                if key in files:
-                    return files[key]
+                with _PRIOR_LOCK:
+                    files = _PRIOR_CACHE.get("files") or {}
+                    if key in files:
+                        return files[key]
                 with open(path, "r", encoding="utf-8") as fh:
                     data = json.load(fh)
                 with _PRIOR_LOCK:
@@ -498,7 +499,8 @@ def _load_json_first(names: Sequence[str]) -> Any:
 def load_character_structure_map(force: bool = False) -> Dict[str, Dict[str, Any]]:
     """构建 (角色名 / 图库别名) -> {cost, position} 映射表。"""
     if not force:
-        cached = _PRIOR_CACHE.get("by_name") or {}
+        with _PRIOR_LOCK:
+            cached = _PRIOR_CACHE.get("by_name") or {}
         if cached:
             return cached
     table: Dict[str, Dict[str, Any]] = {}

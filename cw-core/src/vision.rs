@@ -1,6 +1,24 @@
 //! §vision§ — §ort§ ONNX 热路径（YOLO / ArcFace / 空槽头 / 阵容排序）+ 纯 f32 Gallery 余弦检索；预处理对齐 Python 参考实现。
 use std::collections::BTreeMap; use std::path::{Path, PathBuf}; use std::sync::{Mutex, OnceLock}; use serde_json::{json, Value};
 use crate::capture::FrameBuffer; use crate::geometry::{round_even, Rect}; use crate::protocol::{Detection, InferRequest, ModelSpec, VisionBackend, VisionError};
+/// Lock one ONNX session, recovering from poisoning.
+///
+/// A panic inside one inference must not brick the whole pipeline for the rest of the match, so a
+/// poisoned mutex is logged and its guard recovered instead of turning every later call into an
+/// error.
+fn lock_session<'a>(session: &'a Mutex<ort::session::Session>, label: &'static str) -> std::sync::MutexGuard<'a, ort::session::Session> {
+    session.lock().unwrap_or_else(|poisoned| {
+        tracing::warn!(target: "cw_core::vision", model = label, "ONNX 会话锁中毒，恢复内部会话继续推理");
+        poisoned.into_inner()
+    })
+}
+/// Non-panicking positional access to output #0.
+///
+/// `SessionOutputs` only exposes a *keyed* `get`, and `outputs[0]` panics when a model returns no
+/// tensor at all; `values().next()` is the safe equivalent of `get(0)`.
+fn first_output<'a>(outputs: &'a ort::session::SessionOutputs<'_>) -> Option<ort::value::ValueRef<'a>> { outputs.values().next() }
+/// Same as [`first_output`] for output #1 (used by the two-headed ArcFace model).
+fn nth_output<'a>(outputs: &'a ort::session::SessionOutputs<'_>, index: usize) -> Option<ort::value::ValueRef<'a>> { outputs.values().nth(index) }
 pub const ENV_ORT_DYLIB: &str = "CW_ORT_DYLIB"; const YOLO_CLASS_NAMES: [&str; 15] = [
     "btn_battle", "btn_refresh", "btn_buy_exp", "num_gold", "num_pop", "slot_front", "slot_bench",
     "slot_shop", "slot_item", "drop_mineral", "num_hp", "num_stage", "slot_partner", "btn_auto_battle", "slot_special_shop", ];
@@ -15,7 +33,10 @@ pub fn default_class_iou_thresholds() -> BTreeMap<String, f32> {
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq)] pub struct OrtRuntime { pub ready: bool, pub attempts: u32, pub last_error: Option<String>, pub dylib: Option<String> }
 impl OrtRuntime {
-    pub fn status() -> Self { ort_lock().lock().map(|guard| guard.clone()).unwrap_or_default() }
+    pub fn status() -> Self {
+        let guard = ort_lock().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.clone()
+    }
     pub fn reset() -> Self { let mut guard = ort_lock().lock().unwrap_or_else(|err| err.into_inner());
         if !guard.ready { let attempts = guard.attempts; *guard = OrtRuntime { attempts, ..OrtRuntime::default() }; }
         guard.clone()
@@ -119,7 +140,11 @@ fn compose_nchw(frame: &FrameBuffer, new_w: u32, new_h: u32, canvas_w: u32, canv
     tensor
 }
 pub fn letterbox_nchw(frame: &FrameBuffer, target_w: u32, target_h: u32) -> (Vec<f32>, LetterboxInfo) {
-    let (src_w, src_h) = (frame.width.max(1) as f64, frame.height.max(1) as f64); let ratio = (f64::from(target_h) / src_h).min(f64::from(target_w) / src_w);
+    // A non-square canvas (e.g. 640x384) must keep the aspect ratio on *both* axes: the scale is the
+    // smaller of the two ratios and the letterbox padding is centred independently per axis.
+    let (target_w, target_h) = (target_w.max(1), target_h.max(1));
+    let (src_w, src_h) = (frame.width.max(1) as f64, frame.height.max(1) as f64);
+    let ratio = (f64::from(target_h) / src_h).min(f64::from(target_w) / src_w);
     let new_w = (round_even(src_w * ratio).max(1) as u32).min(target_w); let new_h = (round_even(src_h * ratio).max(1) as u32).min(target_h);
     let (left, top) = (((target_w - new_w) / 2) as i32, ((target_h - new_h) / 2) as i32); let tensor = compose_nchw(frame, new_w, new_h, target_w, target_h, left, top);
     (tensor, LetterboxInfo { scale: ratio as f32, pad_x: left, pad_y: top, width: target_w, height: target_h })
@@ -191,12 +216,15 @@ impl Default for YoloOptions {
 #[derive(Clone, Copy, Debug)] struct Candidate { class_id: u32, score: f32, cx: f32, cy: f32, w: f32, h: f32 }
 /// `ort` ONNX YOLO 检测器（纯 Rust letterbox + 逐类 NMS + 坐标反映射）。
 pub struct YoloOnnxDetector {
-    session: Mutex<ort::session::Session>, input_name: String, output_name: String, fixed_net: Option<(u32, u32)>, options: YoloOptions, class_list: Vec<String>,
+    session: Mutex<ort::session::Session>, input_name: String, output_name: String, fixed_net: Option<(u32, u32)>,
+    /// Caller-requested canvas for models with a dynamic input shape; keeps `input_width != input_height`.
+    preferred_net: Option<(u32, u32)>,
+    options: YoloOptions, class_list: Vec<String>,
     class_conf_vec: Vec<Option<f32>>, class_iou_vec: Vec<Option<f32>>, }
 impl std::fmt::Debug for YoloOnnxDetector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("YoloOnnxDetector").field("input", &self.input_name).field("output", &self.output_name)
-            .field("fixed_net", &self.fixed_net).field("classes", &self.class_list.len()).finish()
+            .field("fixed_net", &self.fixed_net).field("preferred_net", &self.preferred_net).field("classes", &self.class_list.len()).finish()
     }
 }
 fn ort_session(path: &Path, intra_threads: usize) -> Result<ort::session::Session, VisionError> {
@@ -225,9 +253,13 @@ impl YoloOnnxDetector {
         };
         let class_conf_vec: Vec<Option<f32>> = class_list.iter().map(|name| options.class_conf.get(name).copied()).collect();
         let class_iou_vec: Vec<Option<f32>> = class_list.iter().map(|name| options.class_iou.get(name).copied()).collect();
-        Ok(Self { input_name: input.name.clone(), output_name: output.name.clone(), session: Mutex::new(session), fixed_net, options, class_list, class_conf_vec, class_iou_vec })
+        Ok(Self { input_name: input.name.clone(), output_name: output.name.clone(), session: Mutex::new(session), fixed_net, preferred_net: None, options, class_list, class_conf_vec, class_iou_vec })
     }
-    pub fn net_size(&self) -> (u32, u32) { self.fixed_net.unwrap_or((self.options.imgsz.max(320), self.options.imgsz.max(320))) }
+    /// Preprocessing canvas: the model's static shape, else the caller-requested size (which may be
+    /// non-square), else the square `imgsz` option.
+    pub fn net_size(&self) -> (u32, u32) {
+        self.fixed_net.or(self.preferred_net).unwrap_or((self.options.imgsz.max(320), self.options.imgsz.max(320)))
+    }
     pub fn is_static(&self) -> bool { self.fixed_net.is_some() }
     pub fn output_name(&self) -> &str { &self.output_name }
     fn class_name(&self, class_id: u32) -> String {
@@ -248,27 +280,41 @@ impl YoloOnnxDetector {
         let input = ort::value::Tensor::from_array(([1usize, 3, h as usize, w as usize], tensor))
             .map_err(|err| VisionError::Inference(err.to_string()))?;
         let started = std::time::Instant::now();
-        let mut session = self.session.lock().map_err(|_| VisionError::Inference("ONNX 会话锁中毒".to_string()))?;
+        let mut session = lock_session(&self.session, "yolo");
         let _ = session.run(ort::inputs![self.input_name.as_str() => input])
             .map_err(|err| VisionError::Inference(err.to_string()))?;
         Ok(started.elapsed().as_secs_f64() * 1000.0)
     }
     fn prepare(&self, frame: &FrameBuffer) -> (Vec<f32>, LetterboxInfo) {
-        match self.fixed_net {
+        match self.fixed_net.or(self.preferred_net) {
             Some((width, height)) => letterbox_nchw(frame, width, height), None => letterbox_nchw_imgsz(frame, self.options.imgsz.max(320)), }
     }
     pub fn detect(&self, frame: &FrameBuffer, request: &InferRequest) -> Result<Vec<Detection>, VisionError> {
         if frame.width == 0 || frame.height == 0 || frame.is_empty() { return Err(VisionError::InvalidFrame(frame.width, frame.height)); }
         let (tensor, info) = self.prepare(frame); let (width, height) = (info.width as usize, info.height as usize);
+        let expected_input = 3usize.checked_mul(width).and_then(|plane| plane.checked_mul(height))
+            .ok_or_else(|| VisionError::Inference(format!("输入画布尺寸溢出: {width}x{height}")))?;
+        if tensor.len() != expected_input {
+            return Err(VisionError::Inference(format!("预处理张量长度异常: {} (期望 {expected_input})", tensor.len())));
+        }
         let input = ort::value::Tensor::from_array(([1usize, 3, height, width], tensor)).map_err(|err| VisionError::Inference(err.to_string()))?;
-        let mut session = self.session.lock().map_err(|_| VisionError::Inference("ONNX 会话锁中毒".to_string()))?;
+        let mut session = lock_session(&self.session, "yolo");
         let outputs = session.run(ort::inputs![self.input_name.as_str() => input]).map_err(|err| VisionError::Inference(err.to_string()))?;
-        let (shape, data) = outputs[0].try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?;
+        let Some(output) = first_output(&outputs) else {
+            return Err(VisionError::Inference("YOLO 模型没有返回任何输出张量".to_string()));
+        };
+        let (shape, data) = output.try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?;
         let dims: Vec<usize> = shape.iter().map(|dim| (*dim).max(0) as usize).collect();
         if dims.len() != 3 { return Err(VisionError::Inference(format!("不支持的输出形状: {dims:?}（需要 [1, C, N] 或 [1, N, C]）"))); }
         let (dim_a, dim_b) = (dims[1], dims[2]); let channel_first = dim_a < dim_b && dim_a <= 128;
         let (anchors, channels) = if channel_first { (dim_b, dim_a) } else { (dim_a, dim_b) };
         if channels <= 4 { return Err(VisionError::Inference(format!("输出通道数非法: {channels}"))); }
+        // Validate the tensor length before touching any element: `value_at` indexes a flattened
+        // `[anchors, channels]` view, so a short tensor must be an error, never a panic (or OOB read).
+        let needed = anchors.checked_mul(channels).ok_or_else(|| VisionError::Inference(format!("输出张量尺寸溢出: {dims:?}")))?;
+        if anchors == 0 || needed == 0 || data.len() < needed {
+            return Err(VisionError::Inference(format!("输出张量长度不足: {dims:?} 需要 {needed}, 实际 {}", data.len())));
+        }
         let value_at = |anchor: usize, channel: usize| -> f32 {
             if channel_first { data[channel * anchors + anchor] } else { data[anchor * channels + channel] }
         }; let base_conf = request.conf_threshold.unwrap_or(self.options.conf_threshold);
@@ -334,7 +380,12 @@ impl VisionBackend for YoloOnnxDetector {
             options.class_names = spec.class_names.iter().enumerate().map(|(index, name)| (index as u32, name.clone())).collect();
         }
         if spec.input_width >= 320 && spec.input_height >= 320 { options.imgsz = spec.input_width.max(spec.input_height); }
-        *self = Self::load(&spec.path, options)?; Ok(())
+        // A dynamic-input model has no shape of its own: remember the requested canvas, otherwise a
+        // non-square `input_width x input_height` would be collapsed to the square `imgsz`.
+        let (want_w, want_h) = (spec.input_width.max(1), spec.input_height.max(1));
+        let mut reloaded = Self::load(&spec.path, options)?;
+        if reloaded.fixed_net.is_none() && want_w >= 320 && want_h >= 320 { reloaded.preferred_net = Some((want_w, want_h)); }
+        *self = reloaded; Ok(())
     }
     fn infer(&self, frame: &FrameBuffer, request: &InferRequest) -> Result<Vec<Detection>, VisionError> { self.detect(frame, request) }
     fn class_names(&self) -> &[String] { &self.class_list }
@@ -482,9 +533,12 @@ impl EmptySlotHeadOnnx {
         if crops.is_empty() { return Ok(Vec::new()); }
         let (batch, count) = (self.preprocess_batch(crops), crops.len());
         let input = ort::value::Tensor::from_array(([count, 3, self.input_size as usize, self.input_size as usize], batch))
-            .map_err(|err| VisionError::Inference(err.to_string()))?; let mut session = self.session.lock().map_err(|_| VisionError::Inference("空槽头会话锁中毒".to_string()))?;
+            .map_err(|err| VisionError::Inference(err.to_string()))?; let mut session = lock_session(&self.session, "empty_head");
         let outputs = session.run(ort::inputs![self.input_name.as_str() => input]).map_err(|err| VisionError::Inference(err.to_string()))?;
-        let (shape, data) = outputs[0].try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?;
+        let Some(output) = first_output(&outputs) else {
+            return Err(VisionError::Inference("空槽头模型没有返回输出张量".to_string()));
+        };
+        let (shape, data) = output.try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?;
         let dims: Vec<usize> = shape.iter().map(|dim| (*dim).max(0) as usize).collect(); let elements = data.to_vec();
         let mut probabilities = Vec::with_capacity(count); if dims.len() >= 2 && dims[1] > 1 {
             let classes = dims[1]; let index = self.empty_index.min(classes - 1); for row in 0..count.min(elements.len() / classes.max(1)) {
@@ -521,11 +575,16 @@ impl ArcFaceOnnxClassifier {
     pub fn forward(&self, crops: &[&FrameBuffer]) -> Result<(Vec<f32>, Vec<f32>), VisionError> {
         if crops.is_empty() { return Ok((Vec::new(), Vec::new())); }
         let (count, side) = (crops.len(), self.meta.input_size as usize); let input = ort::value::Tensor::from_array(([count, 3, side, side], self.preprocess_batch(crops)))
-            .map_err(|err| VisionError::Inference(err.to_string()))?; let mut session = self.session.lock().map_err(|_| VisionError::Inference("ArcFace 会话锁中毒".to_string()))?;
+            .map_err(|err| VisionError::Inference(err.to_string()))?; let mut session = lock_session(&self.session, "arcface");
         let outputs = session.run(ort::inputs![self.input_name.as_str() => input]).map_err(|err| VisionError::Inference(err.to_string()))?;
-        let logits = outputs[0].try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?.1.to_vec(); let embedding = if outputs.len() > 1 {
-            outputs[1].try_extract_tensor::<f32>().map(|(_, data)| data.to_vec()).map_err(|err| VisionError::Inference(err.to_string()))?
-        } else { Vec::new() }; Ok((logits, embedding))
+        let Some(logits_output) = first_output(&outputs) else {
+            return Err(VisionError::Inference("ArcFace 模型没有返回 logits 张量".to_string()));
+        };
+        let logits = logits_output.try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?.1.to_vec();
+        let embedding = match nth_output(&outputs, 1) {
+            Some(output) => output.try_extract_tensor::<f32>().map(|(_, data)| data.to_vec()).map_err(|err| VisionError::Inference(err.to_string()))?,
+            None => Vec::new(),
+        }; Ok((logits, embedding))
     }
     pub fn embed(&self, crops: &[&FrameBuffer]) -> Result<Vec<f32>, VisionError> {
         let (_, mut out) = self.forward(crops)?; for row in out.chunks_exact_mut(self.meta.embedding_dim.max(1)) {
@@ -592,9 +651,12 @@ impl LineupRankerOnnx {
         }
         let rows = features.len() / self.feature_dim; if rows == 0 { return Ok(Vec::new()); }
         let input = ort::value::Tensor::from_array(([rows, self.feature_dim], features.to_vec())).map_err(|err| VisionError::Inference(err.to_string()))?;
-        let mut session = self.session.lock().map_err(|_| VisionError::Inference("阵容模型会话锁中毒".to_string()))?;
+        let mut session = lock_session(&self.session, "lineup_ranker");
         let outputs = session.run(ort::inputs![self.input_name.as_str() => input]).map_err(|err| VisionError::Inference(err.to_string()))?;
-        let (shape, data) = outputs[0].try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?;
+        let Some(output) = first_output(&outputs) else {
+            return Err(VisionError::Inference("阵容排序模型没有返回输出张量".to_string()));
+        };
+        let (shape, data) = output.try_extract_tensor::<f32>().map_err(|err| VisionError::Inference(err.to_string()))?;
         let dims: Vec<usize> = shape.iter().map(|d| (*d).max(0) as usize).collect();
         let cols = if dims.len() >= 2 { dims[1] } else { 1 };
         if cols != 1 || data.len() < rows {
@@ -736,6 +798,25 @@ pub fn load_frame_file(path: impl AsRef<Path>) -> Result<FrameBuffer, ImageDecod
     #[test] fn letterbox_imgsz_aligns_to_32() {
         let (tensor, info) = letterbox_nchw_imgsz(&solid(1920, 1080, 1, 2, 3), 640); assert_eq!((info.width % 32, info.height % 32), (0, 0));
         assert_eq!(tensor.len(), 3 * info.height as usize * info.width as usize);
+    }
+    #[test] fn letterbox_supports_non_square_canvases() {
+        // Landscape source into a non-square canvas: padding only on the vertical axis.
+        let (tensor, info) = letterbox_nchw(&solid(1920, 1080, 10, 20, 30), 640, 384);
+        assert_eq!((info.width, info.height, info.pad_x, info.pad_y), (640, 384, 0, 12));
+        assert!((info.scale - 1.0 / 3.0).abs() < 1e-6);
+        assert_eq!(tensor.len(), 3 * 640 * 384, "非方形画布必须得到 3*H*W 的张量");
+        assert!((tensor[0] - 114.0 / 255.0).abs() < 1e-6, "顶部留白必须是 padding 灰");
+        let (plane, offset) = (640 * 384, (12 + 100) * 640 + 100);
+        assert!((tensor[offset] - 30.0 / 255.0).abs() < 1e-3);
+        assert!((tensor[plane + offset] - 20.0 / 255.0).abs() < 1e-3);
+        assert!((tensor[2 * plane + offset] - 10.0 / 255.0).abs() < 1e-3);
+        // Portrait source into the same canvas: padding only on the horizontal axis.
+        let (_, tall) = letterbox_nchw(&solid(1080, 1920, 1, 2, 3), 640, 384);
+        assert_eq!((tall.pad_x, tall.pad_y, tall.width, tall.height), (212, 0, 640, 384));
+        // Degenerate canvas must not produce a zero-length tensor.
+        let (empty, guard) = letterbox_nchw(&solid(64, 64, 0, 0, 0), 0, 0);
+        assert_eq!((guard.width, guard.height), (1, 1));
+        assert_eq!(empty.len(), 3);
     }
     #[test] fn crop_frame_clamps_to_bounds() { let frame = solid(100, 50, 1, 2, 3); let crop = crop_frame(&frame, Rect::new(10, 5, 60, 25));
         assert_eq!((crop.width, crop.height), (50, 20)); let clamped = crop_frame(&frame, Rect::new(-10, -10, 500, 500));

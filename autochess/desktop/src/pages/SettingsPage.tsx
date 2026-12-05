@@ -127,11 +127,14 @@ export function SettingsPage() {
       showToast("已恢复默认设置");
     } catch (e) { showToast(formatError(e, "恢复默认失败")); }
   };
+  // 启停过渡态：后端正在切换运行态，演练模式开关等写入型控件必须禁用，避免中途改态造成竞态
+  const engineTransitioning = engineStatus.state === "starting" || engineStatus.state === "stopping";
   const engineTone =
     engineStatus.state === "running" ? "ok" : engineStatus.state === "paused" ? "accent"
-      : engineStatus.state === "error" || engineStatus.state === "aborted" ? "danger" : "default";
+      : engineStatus.state === "starting" ? "accent" : engineStatus.state === "stopping" ? "warn"
+        : engineStatus.state === "error" || engineStatus.state === "aborted" ? "danger" : "default";
   const engineRows: EngineRow[] = [
-    { label: "引擎状态", value: engineStatus.text, tone: engineTone },
+    { label: "引擎状态", value: engineTransitioning ? `${engineStatus.text}（状态切换中…）` : engineStatus.text, tone: engineTone },
     { label: "运行模式", value: engineStatus.dry_run ? "演练模式（不发送真实输入）" : "实际控制", tone: engineStatus.dry_run ? "warn" : "ok" },
     { label: "启动阻塞原因", value: engineStatus.block_reason || "无", tone: engineStatus.block_reason ? "warn" : "ok" },
   ];
@@ -195,8 +198,8 @@ export function SettingsPage() {
         <Row title="游戏关闭时自动停止并退出程序">
           <Switch checked={preferences.exit_with_game} onChange={(next) => void updatePreferences({ exit_with_game: next })} label="游戏关闭时退出程序" />
         </Row>
-        <Row title="演练模式（不控制键鼠）" desc="开启后仅执行视觉识别与决策建议，不向游戏发送真实键鼠输入">
-          <Switch checked={dryRunMode} disabled={engineStatus.state === "running" || engineStatus.state === "paused"} onChange={(next) => setDryRunMode(next)} label="演练模式" />
+        <Row title="演练模式（不控制键鼠）" desc={engineTransitioning ? "引擎状态切换中，请稍候再修改" : "开启后仅执行视觉识别与决策建议，不向游戏发送真实键鼠输入"}>
+          <Switch checked={dryRunMode} disabled={engineStatus.state === "running" || engineStatus.state === "paused" || engineTransitioning} onChange={(next) => setDryRunMode(next)} label="演练模式" />
         </Row>
         <Row title="关闭主窗口行为"><ReadonlyFlag text="完全退出" /></Row>
       </Panel>

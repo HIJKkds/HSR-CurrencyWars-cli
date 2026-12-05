@@ -141,6 +141,47 @@ STDERR_TAIL_LIMIT = 4096
 # A pipe write smaller than the OS pipe buffer (Windows anonymous pipes default to 4096 bytes) can
 # never block, so only larger frames need the bounded background writer.
 INLINE_WRITE_BYTES = 4096
+#: Python <-> Rust NDJSON worker protocol version (bundle + job frames carry it; responses are
+#: checked when the worker echoes it). Bump together with cw-core's `cw_sim_fast` worker.
+SIM_PROTOCOL_VERSION = 1
+
+
+def _float_or(value: Any, default: float) -> float:
+    """Numeric unwrap without erasing a legitimate 0: `float(x or 1.0)` turned a real 0.0
+    (e.g. a multiplier that disables a buff) into the neutral default, silently changing the
+    simulation. `None` / non-numeric still fall back to `default`."""
+    if value is None:
+        return float(default)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _validate_protocol_version(resp: Dict[str, Any], context: str = "worker response") -> None:
+    """Reject a worker whose protocol version does not match this Python bridge.
+
+    Older workers ignore the extra `protocol_version` field (serde skips unknown keys) and
+    therefore never echo it back: that is tolerated as legacy compatibility. A worker that DOES
+    report a different integer is incompatible (bitmask layout / frame semantics drift), so fail
+    loudly instead of silently producing wrong simulation numbers.
+    """
+    raw = resp.get("protocol_version")
+    if raw is None:
+        return
+    try:
+        version = int(raw)
+    except (TypeError, ValueError):
+        raise RuntimeError(
+            "cw_sim_fast %s reported an invalid protocol_version=%r (expected %d)"
+            % (context, raw, SIM_PROTOCOL_VERSION)
+        )
+    if version != SIM_PROTOCOL_VERSION:
+        raise RuntimeError(
+            "cw_sim_fast %s protocol_version=%d does not match the Python bridge protocol_version=%d; "
+            "rebuild cw-core (`cargo build --release --bin cw_sim_fast`) instead of mixing versions"
+            % (context, version, SIM_PROTOCOL_VERSION)
+        )
 
 
 def _worker_timeout_s() -> float:
@@ -186,21 +227,29 @@ class _WorkerFailure(RuntimeError):
     """Retry signal: the worker transport broke, so tear the process down and retry once."""
 
 
-def _write_payload(proc: subprocess.Popen[bytes], payload: bytes, timeout_s: float, label: str) -> None:
+def _write_payload(proc: subprocess.Popen[bytes], payload: bytes, timeout_s: float, label: str,
+                   io_lock: Optional["threading.Lock"] = None) -> None:
     """Write one NDJSON frame to the worker's stdin without ever blocking the caller forever.
 
     A wedged worker stops draining stdin; once a frame exceeds the OS pipe buffer the raw write
     blocks while holding the buffered-stream lock. Small frames are written inline (they always
     fit in the pipe buffer), larger ones through a bounded daemon writer so the timeout still
-    applies.
+    applies. `io_lock` serialises every write against the timeout teardown's `close()`, so a
+    pipe is never closed while a writer is still inside it (which corrupts or deadlocks the
+    buffered stream).
     """
     stream = proc.stdin
     if stream is None:
         raise _WorkerFailure("worker stdin is unavailable")
     if len(payload) <= INLINE_WRITE_BYTES:
         try:
-            stream.write(payload)
-            stream.flush()
+            if io_lock is None:
+                stream.write(payload)
+                stream.flush()
+            else:
+                with io_lock:
+                    stream.write(payload)
+                    stream.flush()
         except (BrokenPipeError, OSError, ValueError) as exc:
             raise _WorkerFailure("failed to %s (%s: %s)" % (label, type(exc).__name__, exc)) from exc
         return
@@ -209,8 +258,13 @@ def _write_payload(proc: subprocess.Popen[bytes], payload: bytes, timeout_s: flo
 
     def _writer() -> None:
         try:
-            stream.write(payload)
-            stream.flush()
+            if io_lock is None:
+                stream.write(payload)
+                stream.flush()
+            else:
+                with io_lock:
+                    stream.write(payload)
+                    stream.flush()
         except (BrokenPipeError, OSError, ValueError) as exc:
             state["error"] = exc
         finally:
@@ -224,13 +278,33 @@ def _write_payload(proc: subprocess.Popen[bytes], payload: bytes, timeout_s: flo
         raise _WorkerFailure("failed to %s (%s: %s)" % (label, type(error).__name__, error))
 
 
+def _close_stdin_serialized(stream: Any, io_lock: Optional["threading.Lock"]) -> None:
+    """Close stdin from a daemon thread, waiting for any in-flight pipe write to finish.
+
+    Never closes a stream another thread is writing to: the write side may be wedged on a full
+    pipe, so the wait is off the request path and the caller's `kill()` fallback unblocks it.
+    """
+    try:
+        if io_lock is None:
+            stream.close()
+        else:
+            with io_lock:
+                stream.close()
+    except (OSError, ValueError):
+        pass
+
+
 class _PersistentRustWorker:
     """Keeps a single `cw_sim_fast --serve` process alive per compiled bundle (zero subprocess/bundle-parse overhead)."""
 
     def __init__(self, bin_path: Path, compiled_bundle: Dict[str, Any]) -> None:
         self._bin_path = bin_path
-        self._bundle_line = (json.dumps(compiled_bundle, ensure_ascii=False) + "\n").encode("utf-8")
+        self._bundle_line = (json.dumps({**compiled_bundle, "protocol_version": SIM_PROTOCOL_VERSION},
+                                        ensure_ascii=False) + "\n").encode("utf-8")
         self._lock = threading.Lock()
+        # Serialises every stdin write against the timeout teardown's close(), so a pipe is never
+        # closed while a writer is still blocked inside it.
+        self._stdin_io_lock = threading.Lock()
         self._proc: Optional[subprocess.Popen[bytes]] = None
         self._stdout_queue = None
         self._stderr_tail = bytearray()
@@ -312,7 +386,7 @@ class _PersistentRustWorker:
         self._proc = proc
         self._start_pumps(proc)
         try:
-            _write_payload(proc, self._bundle_line, _worker_timeout_s(), "send the compiled bundle")
+            _write_payload(proc, self._bundle_line, _worker_timeout_s(), "send the compiled bundle", self._stdin_io_lock)
         except _WorkerFailure:
             self._close_unlocked()
             raise
@@ -324,7 +398,7 @@ class _PersistentRustWorker:
         stdout_queue = self._stdout_queue
         if proc.stdin is None or stdout_queue is None:
             raise _WorkerFailure("worker streams are unavailable")
-        _write_payload(proc, payload, timeout_s, "write the job")
+        _write_payload(proc, payload, timeout_s, "write the job", self._stdin_io_lock)
         try:
             line = stdout_queue.get(timeout=timeout_s)
         except queue.Empty:
@@ -337,12 +411,15 @@ class _PersistentRustWorker:
             raise _WorkerFailure("malformed backend response JSON: %s" % exc) from exc
         if not isinstance(resp, dict):
             raise _WorkerFailure("unexpected backend response type: %s" % type(resp).__name__)
+        # Version drift must fail loudly (never be retried as a transport failure): the bitmask /
+        # frame layout differs, so silently accepting it would produce wrong simulation numbers.
+        _validate_protocol_version(resp)
         if resp.get("error"):
             raise RuntimeError(self._failure_detail("backend returned error: %s" % resp.get("error")))
         return resp
 
     def run_job(self, job: Dict[str, Any]) -> Dict[str, Any]:
-        payload = (json.dumps(job, ensure_ascii=False) + "\n").encode("utf-8")
+        payload = (json.dumps({**job, "protocol_version": SIM_PROTOCOL_VERSION}, ensure_ascii=False) + "\n").encode("utf-8")
         timeout_s = _worker_timeout_s()
         with self._lock:
             reason = "unknown failure"
@@ -364,8 +441,10 @@ class _PersistentRustWorker:
             if proc.stdin is not None:
                 # Close stdin off-thread: a writer thread stuck in a blocking pipe write holds the
                 # buffered-stream lock, so closing inline could deadlock this teardown path. The
-                # wait()/kill() fallback below still guarantees the child goes away.
-                threading.Thread(target=_close_streams, args=([proc.stdin],), daemon=True).start()
+                # close itself waits on the same io lock, so it can never race an in-flight write;
+                # the wait()/kill() fallback below still guarantees the child goes away.
+                threading.Thread(target=_close_stdin_serialized,
+                                 args=(proc.stdin, self._stdin_io_lock), daemon=True).start()
             try:
                 proc.wait(timeout=1.0)
             except Exception:
@@ -484,31 +563,31 @@ def _encode_effect(eff: Dict[str, Any], bond_to_id: Dict[str, int], item_to_id: 
         "round_gold_bonus": int(eff.get("round_gold_bonus", 0) or 0),
         "refresh_cost_delta": int(eff.get("refresh_cost_delta", 0) or 0),
         "free_refreshes": int(eff.get("free_refreshes", 0) or 0),
-        "team_dps_mult": float(eff.get("team_dps_mult", 1.0) or 1.0),
-        "team_ehp_mult": float(eff.get("team_ehp_mult", 1.0) or 1.0),
-        "team_power_mult": float(eff.get("team_power_mult", 1.0) or 1.0),
-        "enemy_hp_mult": float(eff.get("enemy_hp_mult", 1.0) or 1.0),
-        "enemy_atk_mult": float(eff.get("enemy_atk_mult", 1.0) or 1.0),
-        "boss_enemy_mult": float(eff.get("boss_enemy_mult", 1.0) or 1.0),
-        "non_boss_enemy_mult": float(eff.get("non_boss_enemy_mult", 1.0) or 1.0),
-        "hp_loss_mult": float(eff.get("hp_loss_mult", 1.0) or 1.0),
-        "enemy_speed_pct": float(eff.get("enemy_speed_pct", 0.0) or 0.0),
-        "countdown_delta_pct": float(eff.get("countdown_delta_pct", 0.0) or 0.0),
-        "combat_countdown_delta_pct": float(eff.get("combat_countdown_delta_pct", 0.0) or 0.0),
-        "boss_countdown_delta_pct": float(eff.get("boss_countdown_delta_pct", 0.0) or 0.0),
+        "team_dps_mult": _float_or(eff.get("team_dps_mult"), 1.0),
+        "team_ehp_mult": _float_or(eff.get("team_ehp_mult"), 1.0),
+        "team_power_mult": _float_or(eff.get("team_power_mult"), 1.0),
+        "enemy_hp_mult": _float_or(eff.get("enemy_hp_mult"), 1.0),
+        "enemy_atk_mult": _float_or(eff.get("enemy_atk_mult"), 1.0),
+        "boss_enemy_mult": _float_or(eff.get("boss_enemy_mult"), 1.0),
+        "non_boss_enemy_mult": _float_or(eff.get("non_boss_enemy_mult"), 1.0),
+        "hp_loss_mult": _float_or(eff.get("hp_loss_mult"), 1.0),
+        "enemy_speed_pct": _float_or(eff.get("enemy_speed_pct"), 0.0),
+        "countdown_delta_pct": _float_or(eff.get("countdown_delta_pct"), 0.0),
+        "combat_countdown_delta_pct": _float_or(eff.get("combat_countdown_delta_pct"), 0.0),
+        "boss_countdown_delta_pct": _float_or(eff.get("boss_countdown_delta_pct"), 0.0),
         "initial_hp_delta": int(eff.get("initial_hp_delta", 0) or 0),
         "plane_enemy_mults": plane_mults,
-        "exp_cost_delta": float(eff.get("exp_cost_delta", 0.0) or 0.0),
-        "exp_cost_delta_lv8": float(eff.get("exp_cost_delta_lv8", 0.0) or 0.0),
-        "exp_cost_hp": float(eff.get("exp_cost_hp", 0.0) or 0.0),
-        "sold_out_chance": float(eff.get("sold_out_chance", 0.0) or 0.0),
-        "craft_fail_chance": float(eff.get("craft_fail_chance", 0.0) or 0.0),
-        "refresh_cost_restore_refreshes": float(eff.get("refresh_cost_restore_refreshes", 0.0) or 0.0),
+        "exp_cost_delta": _float_or(eff.get("exp_cost_delta"), 0.0),
+        "exp_cost_delta_lv8": _float_or(eff.get("exp_cost_delta_lv8"), 0.0),
+        "exp_cost_hp": _float_or(eff.get("exp_cost_hp"), 0.0),
+        "sold_out_chance": _float_or(eff.get("sold_out_chance"), 0.0),
+        "craft_fail_chance": _float_or(eff.get("craft_fail_chance"), 0.0),
+        "refresh_cost_restore_refreshes": _float_or(eff.get("refresh_cost_restore_refreshes"), 0.0),
         "delayed_gold_nodes": int(eff.get("delayed_gold_nodes", 0) or 0),
         "delayed_gold_amount": int(eff.get("delayed_gold_amount", 0) or 0),
-        "unit_star_bonus": float(eff.get("unit_star_bonus", 0.0) or 0.0),
-        "bond_count_bonus": float(eff.get("bond_count_bonus", 0.0) or 0.0),
-        "generic_buff": float(eff.get("generic_buff", 1.0) or 1.0),
+        "unit_star_bonus": _float_or(eff.get("unit_star_bonus"), 0.0),
+        "bond_count_bonus": _float_or(eff.get("bond_count_bonus"), 0.0),
+        "generic_buff": _float_or(eff.get("generic_buff"), 1.0),
         "instant_gold": int(eff.get("instant_gold", 0) or 0),
         "instant_exp": int(eff.get("instant_exp", 0) or 0),
         "hp_recover": int(eff.get("hp_recover", 0) or 0),
@@ -519,7 +598,7 @@ def _encode_effect(eff: Dict[str, Any], bond_to_id: Dict[str, int], item_to_id: 
         "random_emblem": int(eff.get("random_emblem", 0) or 0),
         "hero_copies": int(eff.get("hero_copies", 0) or 0),
         "bond_focus_mask": bf_mask,
-        "bond_power_bonus": float(eff.get("bond_power_bonus", 1.05) or 1.05),
+        "bond_power_bonus": _float_or(eff.get("bond_power_bonus"), 1.05),
         "grant_bond_id": grant_bid,
     }
 
@@ -894,12 +973,12 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
             "avoid_bonds_mask": ab_mask,
             "avoid_roles_mask": ar_mask,
             "avoid_carry_row": arow_id,
-            "dps_delta": float(rule.get("dps_delta", 0.0) or 0.0),
-            "ehp_delta": float(rule.get("ehp_delta", 0.0) or 0.0),
-            "enemy_dps_delta": float(rule.get("enemy_dps_delta", 0.0) or 0.0),
-            "boss_enemy_dps_delta": float(rule.get("boss_enemy_dps_delta", 0.0) or 0.0),
-            "countdown_delta": float(rule.get("countdown_delta", 0.0) or 0.0),
-            "other_row_relief": float(rule.get("other_row_relief", 0.0) or 0.0),
+            "dps_delta": _float_or(rule.get("dps_delta"), 0.0),
+            "ehp_delta": _float_or(rule.get("ehp_delta"), 0.0),
+            "enemy_dps_delta": _float_or(rule.get("enemy_dps_delta"), 0.0),
+            "boss_enemy_dps_delta": _float_or(rule.get("boss_enemy_dps_delta"), 0.0),
+            "countdown_delta": _float_or(rule.get("countdown_delta"), 0.0),
+            "other_row_relief": _float_or(rule.get("other_row_relief"), 0.0),
             "require_full_carry_items": bool(rule.get("require_full_carry_items", False)),
             "punish_empty_slots": bool(rule.get("punish_empty_slots", False)),
             "punish_idle_bag": bool(rule.get("punish_idle_bag", False)),
@@ -923,7 +1002,7 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
             out.append({
                 "id": idx,
                 "title": title,
-                "weight": float(c.get("weight", 55.0) or 55.0),
+                "weight": _float_or(c.get("weight"), 55.0),
                 "flags": _modal_flags(title, desc, c),
                 "max_hp_to_pick": int(mh) if mh is not None else -1,
                 "mentioned_bonds_mask": mb_mask,
@@ -944,33 +1023,33 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
         t = str(entry.get("title") or entry.get("name") or "").strip()
         if not t or "开启" in t:
             continue
-        dw = float(entry.get("weight", 55.0) or 55.0)
+        dw = _float_or(entry.get("weight"), 55.0)
         sw = entry.get("stage_weights") or {}
         rules = entry.get("state_rules") or {}
         thr = rules.get("low_hp_threshold")
         tea_out.append({
             "title": t,
-            "stage_weights": [dw, float(sw.get("1-", dw)), float(sw.get("2-", dw)), float(sw.get("3-", dw))],
+            "stage_weights": [dw, _float_or(sw.get("1-"), dw), _float_or(sw.get("2-"), dw), _float_or(sw.get("3-"), dw)],
             "low_hp_threshold": int(thr) if thr is not None else -1,
-            "low_hp_bonus": float(rules.get("low_hp_bonus", 0.0) or 0.0),
+            "low_hp_bonus": _float_or(rules.get("low_hp_bonus"), 0.0),
             "effect": _encode_effect(parse_modal_effect(t, str(entry.get("description") or entry.get("desc") or ""), kind="tea_break"), bond_to_id, item_to_id),
         })
 
     chimera_out = []
     ch_cfg = getattr(bundle, "chimera_cfg", {}) or {}
-    ch_dw = float(ch_cfg.get("default_weight", 60.0) or 60.0)
+    ch_dw = _float_or(ch_cfg.get("default_weight"), 60.0)
     for entry in ch_cfg.get("options") or []:
         t = str(entry.get("title") or entry.get("name") or "").strip()
         if not t:
             continue
-        dw = float(entry.get("weight", ch_dw) or ch_dw)
+        dw = _float_or(entry.get("weight"), ch_dw)
         sw = entry.get("stage_weights") or {}
         proto = str(entry.get("prototype_role") or "")
         chimera_out.append({
             "title": t,
-            "stage_weights": [dw, float(sw.get("1-", dw)), float(sw.get("2-", dw)), float(sw.get("3-", dw))],
+            "stage_weights": [dw, _float_or(sw.get("1-"), dw), _float_or(sw.get("2-"), dw), _float_or(sw.get("3-"), dw)],
             "proto_role_id": char_to_id.get(proto, -1),
-            "proto_bonus": float(entry.get("prototype_on_field_bonus", 0.0) or 0.0),
+            "proto_bonus": _float_or(entry.get("prototype_on_field_bonus"), 0.0),
             "effect": _encode_effect(parse_modal_effect(t, str(entry.get("effect_1star") or ""), kind="chimera"), bond_to_id, item_to_id),
         })
 
@@ -980,11 +1059,11 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
     ]
     enc_out = []
     for tier in enc_raw:
-        dm = float(tier.get("drop_mult", 1.0) or 1.0)
+        dm = _float_or(tier.get("drop_mult"), 1.0)
         enc_out.append({
             "name": str(tier.get("name") or tier.get("id") or "遭遇"),
             "is_high": str(tier.get("id")) in ("danger", "high", "elite"),
-            "enemy_mult": float(tier.get("enemy_mult", 1.0) or 1.0),
+            "enemy_mult": _float_or(tier.get("enemy_mult"), 1.0),
             "gold_bonus": int(tier.get("gold_bonus", 0) or 0),
             "items": max(0, int(round(dm))),
         })
@@ -995,9 +1074,9 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
     for dn, dc in diff_map.items():
         diffs_out[str(dn)] = {
             "name": str(dn),
-            "enemy_hp_mult": float(dc.get("enemy_hp_mult", 1.0) or 1.0),
-            "enemy_atk_mult": float(dc.get("enemy_atk_mult", 1.0) or 1.0),
-            "enemy_speed_pct": float(dc.get("enemy_speed_pct", 0.0) or 0.0),
+            "enemy_hp_mult": _float_or(dc.get("enemy_hp_mult"), 1.0),
+            "enemy_atk_mult": _float_or(dc.get("enemy_atk_mult"), 1.0),
+            "enemy_speed_pct": _float_or(dc.get("enemy_speed_pct"), 0.0),
         }
     if "A8_20" not in diffs_out:
         diffs_out["A8_20"] = {"name": "A8_20", "enemy_hp_mult": 1.0, "enemy_atk_mult": 1.0, "enemy_speed_pct": 0.0}
@@ -1160,7 +1239,7 @@ def run_batch_rust(
             if k in merged_dna:
                 merged_dna[k] = float(v)
     rcfg = resolve_realism_config(realism, realism_overrides)
-    soft_ehp = float(rcfg.enemy_ehp_soft_mult or 1.0)
+    soft_ehp = _float_or(rcfg.enemy_ehp_soft_mult, 1.0)
     if soft_ehp <= 1.0 and 0.0 < float(rcfg.auto_battle_efficiency) < 1.0:
         soft_ehp = round(1.0 / max(0.45, float(rcfg.auto_battle_efficiency)), 4)
 

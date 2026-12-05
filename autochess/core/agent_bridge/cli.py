@@ -251,7 +251,7 @@ def _add_sub_table(sub: Any, table: Dict[str, tuple], parents: List[Any]) -> Non
 def _build_parser() -> argparse.ArgumentParser:
     p = _JsonArgumentParser(prog="cw", description="崩坏：星穹铁道「货币战争」视觉感知与拟人操控 CLI（Agent 决策层专用接口）")
     p.add_argument("--host", default=None, help=f"后端地址（默认 {DEFAULT_DAEMON_HOST}）")
-    p.add_argument("--port", type=int, default=None, help=f"后端端口（默认 {DEFAULT_DAEMON_PORT}）")
+    p.add_argument("--port", type=int, default=None, help=f"后端端口（默认 {UNIFIED_API_PORT} 统一后端；legacy 默认 {DEFAULT_DAEMON_PORT}，可用 CW_BRIDGE_PORT/CW_DAEMON_PORT 覆盖，且必须显式 CW_ALLOW_LEGACY_DAEMON=1）")
     p.add_argument("--direct", action="store_true", default=False, help="跳过常驻后端，直接在当前进程执行（离线单图测试）")
     p.add_argument("--pretty", action="store_true", default=False, help="格式化缩进输出 JSON")
     p.add_argument("--verbose", action="store_true", default=False, help="向 stderr 输出详细诊断日志")
@@ -509,7 +509,11 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
                     st.setdefault("port", backend.get("port"))
             _emit_json(st, pretty=pretty)
             return 0 if st.get("ok") else 1
-        st = CurrencyWarsBridge(lazy_vision=True).status(lite=want_lite)
+        bridge = CurrencyWarsBridge(lazy_vision=True)
+        try:
+            st = bridge.status(lite=want_lite)
+        finally:
+            bridge.close()
         st.update({"daemon": {"running": False}, "mode": "absent", "unified_backend": False, "hint": _desktop_backend_hint()["error"]})
         _emit_json(st, pretty=pretty)
         return 0
@@ -605,8 +609,12 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         if client is not None:
             res = client.post("/query", payload, timeout_s=10.0)
         else:
-            res = CurrencyWarsBridge(lazy_vision=True).query( kind, name=name, bond=bond, limit=limit, offset=offset,
-                max_chars=None if max_chars is None else int(max_chars))
+            bridge = CurrencyWarsBridge(lazy_vision=True)
+            try:
+                res = bridge.query( kind, name=name, bond=bond, limit=limit, offset=offset,
+                    max_chars=None if max_chars is None else int(max_chars))
+            finally:
+                bridge.close()
         _emit_json(res, pretty=pretty)
         return 0 if res.get("ok") else 1
 

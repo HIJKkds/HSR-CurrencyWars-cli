@@ -68,6 +68,27 @@ _EXTENDED_QUERY_KINDS: Tuple[str, ...] = ( "strategy", "environment", "halo", "b
 _KW_SPLIT_RE = re.compile(r"[\s·•・\.\-_:：,，!！\?？\[\]【】()（）「」『』/|]+")
 
 
+def _coerce_seconds(value: Any, default: float, lo: float, hi: float) -> Optional[float]:
+    """把外部传入的秒数归一：None/空串走默认值；非有限数字返回 None（调用方转 invalid_params）。
+    合法数字夹取到 [lo, hi]，绝不因 None 触发 TypeError 让后端 500。"""
+    if value is None:
+        return float(default)
+    if isinstance(value, bool):  # JSON true/false 不是合法秒数
+        return None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return float(default)
+        value = text
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    if num != num or num in (float("inf"), float("-inf")):
+        return None
+    return max(float(lo), min(float(hi), num))
+
+
 def _norm_kw(text: Any) -> str:
     """关键词归一化（去空白/标点/分隔符并小写），供 SSOT 只读模糊过滤。"""
     return _KW_SPLIT_RE.sub("", str(text or "")).strip().lower()
@@ -1417,12 +1438,50 @@ class CurrencyWarsBridge:
         self._last_frame_thumb, self._last_frame_dhash, self._last_diagnostics = None, "", None
         return self._r("reset_match", True, "已清空台账、时序锁与对局运行态", d)
 
+    def _reset_native_abort_latch(self) -> Dict[str, Any]:
+        """把解除熔断转发给原生数据面（NativeDataPlaneClient.reset_abort）。
+
+        原生管道未开启/不可用时返回 {"requested": False}，绝不因此让本地解除失败；
+        原生侧仍报告 fused=True 时如实回传（说明熔断没有真正解除）。
+        """
+        out: Dict[str, Any] = {"requested": False}
+        try:
+            from core.infra._native_hook import get_native_client, native_enabled
+        except Exception:
+            return out
+        if not native_enabled():
+            return out
+        try:
+            client = get_native_client()
+            if client is None:
+                return out
+            out["requested"] = True
+            res = client.reset_abort()
+            if isinstance(res, dict):
+                out.update({"ok": not bool(res.get("fused", False)), "fused": bool(res.get("fused", False)), "result": res})
+            else:
+                out.update({"ok": True, "fused": False})
+        except Exception as exc:  # 原生通道故障绝不影响本地解除
+            logger.warning("原生数据面 reset_abort 转发失败（本地熔断已解除）: %s", exc)
+            out.update({"ok": False, "error": str(exc)})
+        return out
+
     def _act_reset_abort(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         # 物理急停熔断的唯一显式解除入口：必须 confirm=True 防误触发
         if not bool(p.get("confirm", False)):
             return self._r("reset_abort", False, "reset_abort 需要显式 confirm=True 才可解除熔断锁存态", d, reason="confirm_required")
         self._executor.reset_abort()
-        return self._r("reset_abort", True, "已解除物理急停熔断锁存态（fused=False），键鼠输入恢复", d, detail={"fused": False})
+        native = {"requested": False}
+        # 演练模式只解除本地标志，绝不向真实原生数据面下发状态变更
+        if not d:
+            native = self._reset_native_abort_latch()
+        detail: Dict[str, Any] = {"fused": False, "native_reset": bool(native.get("requested", False))}
+        if native.get("requested"):
+            detail["native"] = native
+        if bool(native.get("fused", False)):
+            return self._r("reset_abort", False, "本地熔断已解除，但原生数据面仍处于 FUSED 锁存态（fused=true）", d,
+                           reason="native_fused", detail={**detail, "fused": True})
+        return self._r("reset_abort", True, "已解除物理急停熔断锁存态（fused=False），键鼠输入恢复", d, detail=detail)
 
     def _act_wait(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         secs = max(0.05, min(60.0, float(p.get("seconds", p.get("sec", 0.3)))))
@@ -1445,8 +1504,18 @@ class CurrencyWarsBridge:
     def _act_wait_until(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "wait_until"
         until = str(p.get("until") or "ready").strip().lower()
-        timeout_s = max(0.5, min(600.0, float(p.get("timeout_s", p.get("timeout", 45.0)))))
-        poll_s = max(0.1, min(10.0, float(p.get("poll_interval_s", p.get("interval_s", 2.5)))))
+        raw_timeout = p.get("timeout_s", p.get("timeout", 45.0))
+        timeout_s = _coerce_seconds(raw_timeout, 45.0, 0.5, 600.0)
+        if timeout_s is None:
+            return self._r(act, False, "wait_until 的 timeout_s 非法（必须是 0.5~600 的有限数字，null 视为默认 45s）", d,
+                           reason="invalid_params", detail={"until": until, "invalid_param": "timeout_s", "raw": repr(raw_timeout),
+                                                           "expected": "number in [0.5, 600]"})
+        raw_poll = p.get("poll_interval_s", p.get("interval_s", 2.5))
+        poll_s = _coerce_seconds(raw_poll, 2.5, 0.1, 10.0)
+        if poll_s is None:
+            return self._r(act, False, "wait_until 的 poll_interval_s 非法（必须是 0.1~10 的有限数字，null 视为默认 2.5s）", d,
+                           reason="invalid_params", detail={"until": until, "invalid_param": "poll_interval_s", "raw": repr(raw_poll),
+                                                           "expected": "number in [0.1, 10]"})
         want_compact, want_hints = bool(p.get("compact", True)), bool(p.get("with_hints", False))
         want_lite, want_fields = bool(p.get("lite", False)), p.get("fields")
         if bool(getattr(self._executor, "is_fused", False)):
@@ -2223,8 +2292,8 @@ class CurrencyWarsBridge:
     def _ssot_rows(self, repo: Any, doc_name: str, http_kinds: bool = False) -> Any:
         return repo.get_json(doc_name, default={}) or {}
 
-    def _wiki_rows(self, repo: Any, name: str, q: str, lim: int, off: int = 0) -> List[Dict[str, Any]]:
-        """官方 wiki 侧（投资策略/环境）行整形与关键词过滤。"""
+    def _wiki_rows(self, repo: Any, name: str, q: str) -> List[Dict[str, Any]]:
+        """官方 wiki 侧（投资策略/环境）行整形与关键词过滤（返回全量行，分页由调用方切片）。"""
         rows: List[Dict[str, Any]] = []
         for it in (repo.get_json(name, default=[]) or []):
             if not isinstance(it, dict):
@@ -2234,14 +2303,22 @@ class CurrencyWarsBridge:
                 continue
             rows.append({"title": str(it.get("title") or "").strip(), "content_id": it.get("content_id"), "rarity": info.get("稀有度"), "source": info.get("来源"),
                          "description": str(info.get("介绍") or "").strip(), "url": str(it.get("url") or "").strip()})
-        start = max(0, int(off or 0))
-        return rows[start : start + lim]
+        return rows
 
     @staticmethod
     def _slice_page(items: List[Any], offset: int, lim: int) -> Tuple[List[Any], bool]:
         off = max(0, int(offset or 0))
         page = items[off : off + lim]
         return page, (off + len(page)) < len(items)
+
+    @staticmethod
+    def _page_info(items: Sequence[Any], offset: int, lim: int) -> Dict[str, Any]:
+        """次级数组的分页元信息：count/total/offset/limit/has_more（与主数组同一种语义）。"""
+        off = max(0, int(offset or 0))
+        total = len(items)
+        page_len = len(list(items[off : off + lim]))
+        return {"count": total, "total": total, "returned": page_len, "offset": off, "limit": int(lim),
+                "has_more": (off + page_len) < total}
 
     def _query_extended_ssot(self, kind: str, *, name: str = "", bond: str = "", limit: int = 10, offset: int = 0) -> Optional[Dict[str, Any]]:
         """autochess/data 下扩展 SSOT 的只读查询（strategy/environment/halo/boss/affix/partner/special_rules/prior）。"""
@@ -2275,10 +2352,16 @@ class CurrencyWarsBridge:
             rule_rows.append({"rule_id": rule.get("rule_id"), "title": rule.get("title"),
                               "category": rule.get("category"), "impact_level": rule.get("impact_level"),
                               "official_description": rule.get("official_description"), "decision_notes": rule.get("decision_notes")})
+        # 次级数组（wiki / high_impact_rules）同样按 offset/limit 分页，并各自携带分页元信息
+        wiki_all = self._wiki_rows(repo, "sr_wiki_investment_strategies.json", q)
+        wiki_page, wiki_has_more = self._slice_page(wiki_all, off, lim)
+        rule_page, rules_has_more = self._slice_page(rule_rows, off, lim)
         return {"ok": True, "kind": "strategy", "count": len(matched), "total": len(rows),
-                "offset": off, "limit": lim, "has_more": has_more,
+                "offset": off, "limit": lim, "has_more": bool(has_more or wiki_has_more or rules_has_more),
                 "tier_summary": weights.get("tier_summary") if isinstance(weights, dict) else None, "strategies": page,
-                "wiki": self._wiki_rows(repo, "sr_wiki_investment_strategies.json", q, lim, off), "high_impact_rules": rule_rows[off : off + lim]}
+                "secondary_pagination": {"wiki": self._page_info(wiki_all, off, lim),
+                                         "high_impact_rules": self._page_info(rule_rows, off, lim)},
+                "wiki": wiki_page, "high_impact_rules": rule_page}
 
     def _ssot_environment(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         weights = self._ssot_rows(repo, "investment_environment_weights.json")
@@ -2305,13 +2388,16 @@ class CurrencyWarsBridge:
                         rows.append(row)
         sorted_rows = _sorted_by_weight(rows)
         page, has_more = self._slice_page(sorted_rows, off, lim)
+        wiki_all = self._wiki_rows(repo, "sr_wiki_investment_environments.json", q)
+        wiki_page, wiki_has_more = self._slice_page(wiki_all, off, lim)
         total = int(weights.get("total_count") or len(rows)) if isinstance(weights, dict) else len(rows)
         return {"ok": True, "kind": "environment", "count": len(rows), "total": total,
-                "offset": off, "limit": lim, "has_more": has_more,
+                "offset": off, "limit": lim, "has_more": bool(has_more or wiki_has_more),
                 "tier_summary": weights.get("tier_summary") if isinstance(weights, dict) else None,
                 "rarity_summary": weights.get("rarity_summary") if isinstance(weights, dict) else None,
                 "category_summary": weights.get("category_summary") if isinstance(weights, dict) else None, "environments": page,
-                "wiki": self._wiki_rows(repo, "sr_wiki_investment_environments.json", q, lim, off)}
+                "secondary_pagination": {"wiki": self._page_info(wiki_all, off, lim)},
+                "wiki": wiki_page}
 
     def _ssot_halo(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         weights = self._ssot_rows(repo, "protagonist_halo_weights.json")
@@ -2345,10 +2431,13 @@ class CurrencyWarsBridge:
                     if isinstance(rule, dict) and str(rule.get("halo_id") or "").strip() not in by_title
                     and _kw_hit(q, rule.get("title"), rule.get("decision_notes"))]
         page, has_more = self._slice_page(_sorted_by_weight(rows), off, lim)
+        rule_page, rules_has_more = self._slice_page(unlisted, off, lim)
         total = int(weights.get("total_count") or len(rows)) if isinstance(weights, dict) else len(rows)
-        return {"ok": True, "kind": "halo", "count": len(rows), "total": total, "offset": off, "limit": lim, "has_more": has_more,
+        return {"ok": True, "kind": "halo", "count": len(rows), "total": total, "offset": off, "limit": lim,
+                "has_more": bool(has_more or rules_has_more),
                 "default_satisfactory_weight": (weights.get("default_satisfactory_weight") if isinstance(weights, dict) else None),
-                "halos": page, "rules_without_weight": unlisted[off : off + lim]}
+                "secondary_pagination": {"rules_without_weight": self._page_info(unlisted, off, lim)},
+                "halos": page, "rules_without_weight": rule_page}
 
     def _ssot_boss(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         bosses_doc = self._ssot_rows(repo, "bwiki_bosses.json")
@@ -2389,9 +2478,12 @@ class CurrencyWarsBridge:
             group_rows.append({"group_name": str(gname), "boss_names": list(info.get("boss_names") or []),
                                "elite_enemies": list(info.get("elite_enemies") or []), "normal_enemies": list(info.get("normal_enemies") or [])})
         page, has_more = self._slice_page(rows, off, lim)
+        group_page, groups_has_more = self._slice_page(group_rows, off, lim)
         total = int(bosses_doc.get("total_unique_bosses") or len(rows)) if isinstance(bosses_doc, dict) else len(rows)
-        return {"ok": True, "kind": "boss", "count": len(rows), "total": total, "offset": off, "limit": lim, "has_more": has_more,
-                "bosses": page, "groups": group_rows[off : off + lim]}
+        return {"ok": True, "kind": "boss", "count": len(rows), "total": total, "offset": off, "limit": lim,
+                "has_more": bool(has_more or groups_has_more),
+                "secondary_pagination": {"groups": self._page_info(group_rows, off, lim)},
+                "bosses": page, "groups": group_page}
 
     def _ssot_affix(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         affix_doc = self._ssot_rows(repo, "bwiki_affixes.json")
@@ -2423,8 +2515,11 @@ class CurrencyWarsBridge:
                        if isinstance(rule, dict) and str(rule.get("variant_id") or "").strip() not in variants
                        and _kw_hit(q, rule.get("display_label"), rule.get("partner_name"), rule.get("decision_notes"))]
         page, has_more = self._slice_page(rows, off, lim)
-        return {"ok": True, "kind": "partner", "count": len(rows), "total": len(variants), "offset": off, "limit": lim, "has_more": has_more,
-                "partners": page, "rules_without_variant": extra_rules[off : off + lim]}
+        extra_page, extra_has_more = self._slice_page(extra_rules, off, lim)
+        return {"ok": True, "kind": "partner", "count": len(rows), "total": len(variants), "offset": off, "limit": lim,
+                "has_more": bool(has_more or extra_has_more),
+                "secondary_pagination": {"rules_without_variant": self._page_info(extra_rules, off, lim)},
+                "partners": page, "rules_without_variant": extra_page}
 
     def _ssot_special_rules(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         """用户特殊规则备注 + 四类特殊多选权重表（全量可分页读取，包含茶歇 by_option）。"""
@@ -2449,6 +2544,7 @@ class CurrencyWarsBridge:
             ("special_multi_select", "special_multi_select_weights.json", ("train_shop", "equipment_overrides", "ignored_panels", "danheng_bond_select")),
         )
         weight_summaries: Dict[str, Any] = {}
+        weights_has_more = False
         for label, fname, map_keys in weight_files:
             doc = self._ssot_rows(repo, fname)
             entry: Dict[str, Any] = {"schema_version": doc.get("schema_version") if isinstance(doc, dict) else None,
@@ -2459,12 +2555,15 @@ class CurrencyWarsBridge:
                     if isinstance(sub, dict):
                         hits = [{"key": str(k), "value": v} for k, v in sub.items() if _kw_hit(q, k)]
                         page, sub_has_more = self._slice_page(hits, off, lim)
-                        entry[mk] = {"count": len(hits), "total": len(sub), "offset": off, "limit": lim, "has_more": sub_has_more, "items": page}
+                        weights_has_more = weights_has_more or bool(sub_has_more)
+                        entry[mk] = {"count": len(hits), "total": len(sub), "returned": len(page), "offset": off, "limit": lim, "has_more": sub_has_more, "items": page}
             weight_summaries[label] = entry
         note_page, notes_has_more = self._slice_page(note_rows, off, lim)
+        custom_page, custom_has_more = self._slice_page(custom_rows, off, lim)
         return {"ok": True, "kind": "special_rules", "count": len(note_rows), "total": len(note_items),
-                "offset": off, "limit": lim, "has_more": notes_has_more,
-                "notes": note_page, "custom_rules": custom_rows[off : off + lim], "weights": weight_summaries}
+                "offset": off, "limit": lim, "has_more": bool(notes_has_more or custom_has_more or weights_has_more),
+                "secondary_pagination": {"custom_rules": self._page_info(custom_rows, off, lim)},
+                "notes": note_page, "custom_rules": custom_page, "weights": weight_summaries}
 
     def _ssot_prior(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         """Read-only lookup of distilled self-play and modal synergy priors."""
@@ -2773,16 +2872,17 @@ class CurrencyWarsBridge:
         return self._shape_lessons_result("lessons", res)
 
     def _query_agent_lessons(self, *, name: str = "", bond: str = "", limit: int = 10, max_chars: Optional[int] = None) -> Dict[str, Any]:
-        """跨局复盘经验查询：默认严格限制 1500 字，保护上下文预算。"""
+        """跨局复盘经验查询：默认严格限制 1500 字，硬上限 2400 字（对齐公共记忆层契约）。"""
         q = str(name or bond or "").strip()
         lim = max(1, min(200, int(limit or 15)))
         try:
-            budget = max(200, min(20000, int(max_chars if max_chars is not None else 1500)))
+            budget = max(200, min(2400, int(max_chars if max_chars is not None else 1500)))
         except (TypeError, ValueError):
             budget = 1500
         out = self._read_agent_lessons(query=q, limit=lim, max_chars=budget)
         out["query"] = q
-        out["max_chars"] = budget
+        # 不篡改记忆层实际生效的 max_chars：仅在缺失时回填本次请求预算
+        out.setdefault("max_chars", budget)
         return out
 
     def _coach_record_lesson(self, p: Dict[str, Any]) -> Dict[str, Any]:

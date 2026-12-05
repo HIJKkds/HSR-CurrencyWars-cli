@@ -89,6 +89,8 @@ class EngineService:
         self._lock, self._policy_cache_lock = threading.RLock(), threading.RLock()
         # 只读阵容模型引擎缓存：引擎停止时前端每 5s 轮询复用同一实例，绝不重复 new ONNX 会话
         self._runner = self._recognizer = self._readonly_policy_engine = None
+        # 已 stop 但线程尚未退出的 Runner：保留引用以便重试 join，并在退出前阻断 start() 重入
+        self._stopping_runner: Optional[Any] = None
         self._engine_state, self._engine_text, self._dry_run = "idle", "待机", False
         self._is_agent_takeover_active = self._is_agent_using_recognizer = None
         self._auto_paused_by_minimize = False
@@ -164,7 +166,8 @@ class EngineService:
     def _agent_takeover_active(self) -> bool: return self._call_hook(self._is_agent_takeover_active)
 
     def _agent_uses_recognizer(self, recognizer: Any) -> bool:
-        return False if recognizer is None else self._call_hook(self._is_agent_using_recognizer, recognizer)
+        hook = getattr(self, "_is_agent_using_recognizer", None)
+        return False if recognizer is None else self._call_hook(hook, recognizer)
 
     def _require_no_agent_takeover(self) -> None:
         if self._agent_takeover_active():
@@ -239,7 +242,10 @@ class EngineService:
             except Exception as e: logger.warning("释放视觉识别器异常: %s", e)
 
     def _release_if_unshared(self, recognizer: Any) -> None:
-        if not self._agent_uses_recognizer(recognizer): self._release_recognizer(recognizer)
+        """仅在识别器未被外部 Agent 共享占用时释放（兼容仅暴露最小接口的宿主）。"""
+        hook = getattr(self, "_agent_uses_recognizer", None)
+        if callable(hook) and hook(recognizer): return
+        self._release_recognizer(recognizer)
 
     def _discard_cached_recognizer(self) -> None:
         """原子摘下缓存的识别器并在锁外释放（若正被 Agent 共享占用则仅摘链不释放）。"""
@@ -256,6 +262,7 @@ class EngineService:
         # 启动新 Runner 前先彻底释放截图/图片测试遗留的缓存识别器，杜绝两份识别器同时驻留显存
         self._discard_cached_recognizer()
         with self._lock:
+            self._reap_stopping_runner_locked()
             if self._engine_state in ("running", "starting", "stopping"):
                 return self.get_engine_status()  # 并发重复启动/停止：绝不重入
             resuming = self._engine_state == "paused" and self._runner is not None
@@ -272,6 +279,7 @@ class EngineService:
             self.add_log(f"无法导入对局引擎: {e}", "error")
             self._publish_status(self.get_engine_status())
             raise RuntimeError(f"无法导入对局引擎: {e}") from e
+        runner: Any = None
         try:
             # —— 锁外重活：构造 Runner（含 ONNX 会话加载）并启动捕获线程 ——
             runner = CurrencyWarGameRunner(
@@ -280,15 +288,28 @@ class EngineService:
                 has_preview_subscribers=self.event_bus.has_subscribers)
             runner.start()
         except Exception as e:
+            # 异常回滚：构造成功或半启动的 Runner 必须当场回收，绝不泄漏线程/捕获句柄
+            failed_runner, runner = runner, None
+            if failed_runner is not None:
+                self._release_runner(failed_runner, abort_inputs=True, quiet=True)
             with self._lock:
-                self._runner = None
-                self._engine_state, self._engine_text = "error", "启动失败"
+                # 仅当仍由本次启动持有 starting 时才改写状态，避免覆盖并发 stop()/emergency_abort()
+                if self._engine_state == "starting":
+                    self._engine_state, self._engine_text = "error", "启动失败"
             self.add_log(f"启动对局失败: {e}", "error")
             self._publish_status(self.get_engine_status())
             raise
         with self._lock:
-            self._runner = runner
-            self._engine_state, self._engine_text = "running", "运行中"
+            # CAS 提交：启动期间可能已被 stop()/emergency_abort() 抢先改写状态
+            adopt = self._engine_state == "starting"
+            if adopt:
+                self._runner = runner
+                self._engine_state, self._engine_text = "running", "运行中"
+        if not adopt:
+            # CAS 失败：立即释放新建 Runner，绝不把已脱离状态机的引擎挂回服务
+            self._release_runner(runner, abort_inputs=True, quiet=True)
+            self.add_log("启动被并发停止/急停取消，已回收新建引擎", "warning")
+            return self._publish_status(self.get_engine_status())
         self.settings_adapter.register_runner(runner)
         runner_engine = getattr(runner, "policy_engine", None)
         if runner_engine is not None: self.settings_adapter.register_policy_engine(runner_engine)
@@ -316,14 +337,11 @@ class EngineService:
         return self._publish_status(self.get_engine_status())
     def _release_runner(self, runner: Any, *, abort_inputs: bool, quiet: bool = False) -> None:
         """注销设置绑定并停止 Runner；quiet=True 用于紧急停止（异常不记日志）。"""
-        if quiet:
+        try:
             self.settings_adapter.unregister_runner(runner)
             self.settings_adapter.unregister_policy_engine(getattr(runner, "policy_engine", None))
-        else:
-            try:
-                self.settings_adapter.unregister_runner(runner)
-                self.settings_adapter.unregister_policy_engine(getattr(runner, "policy_engine", None))
-            except Exception as e: logger.warning("注销运行期设置绑定异常: %s", e)
+        except Exception as e:
+            if not quiet: logger.warning("注销运行期设置绑定异常: %s", e)
         if abort_inputs:
             try:
                 if getattr(runner, "executor", None): runner.executor.abort_all()
@@ -331,39 +349,85 @@ class EngineService:
         try: runner.stop()
         except Exception as e:
             if not quiet: logger.warning("停止引擎异常: %s", e)
+    @staticmethod
+    def _runner_thread_alive(runner: Any) -> bool:
+        """Runner 调度线程是否仍存活（无线程引用时按 is_running 兜底）。"""
+        if runner is None: return False
+        thread = getattr(runner, "_thread", None)
+        if thread is not None:
+            try: return bool(thread.is_alive())
+            except Exception: return False
+        return bool(getattr(runner, "is_running", False))
+
+    def _reap_stopping_runner_locked(self) -> None:
+        """回收已自然退出的待停 Runner；线程仍存活时保持 stopping，阻断 start() 重入。"""
+        pending = self._stopping_runner
+        if pending is None: return
+        if self._runner_thread_alive(pending): return
+        self._stopping_runner = None
+        if self._engine_state == "stopping":
+            self._engine_state, self._engine_text = "idle", "待机"
+
+    @classmethod
+    def _join_runner(cls, runner: Any, timeout: float = 5.0) -> bool:
+        """等待 Runner 调度线程退出并返回是否已确认退出。"""
+        if runner is None: return True
+        join = getattr(runner, "join", None)
+        if callable(join):
+            try: join(timeout=timeout)
+            except TypeError:
+                try: join()
+                except Exception as e: logger.warning("等待引擎线程退出异常: %s", e)
+            except Exception as e: logger.warning("等待引擎线程退出异常: %s", e)
+        return not cls._runner_thread_alive(runner)
+
     def stop(self) -> EngineStatus:
         """停止自动对局（running -> stopping -> idle）；runner.stop()/join 全部在锁外执行。"""
         with self._lock:
-            early_return = self._runner is None and self._engine_state in ("idle", "stopping")
+            self._reap_stopping_runner_locked()
+            early_return = (self._runner is None and self._stopping_runner is None
+                            and self._engine_state in ("idle", "stopping"))
             runner = self._runner; self._runner = None
+            pending = self._stopping_runner; self._stopping_runner = None
             recognizer = self._recognizer; self._recognizer = None
             if not early_return: self._engine_state, self._engine_text = "stopping", "正在停止…"
+            elif self._engine_state == "stopping": self._engine_state, self._engine_text = "idle", "待机"
         if early_return:
-            if not self._agent_uses_recognizer(recognizer): self._release_recognizer(recognizer)
+            self._release_if_unshared(recognizer)
             return self.get_engine_status()
         self.event_bus.publish("engine.status", self.get_engine_status().model_dump())
+        exited = True
         if runner is not None:
             self._release_runner(runner, abort_inputs=False)
-            join = getattr(runner, "join", None)
-            if callable(join):
-                try: join(timeout=5.0)
-                except TypeError:
-                    try: join()
-                    except Exception as e: logger.warning("等待引擎线程退出异常: %s", e)
-                except Exception as e: logger.warning("等待引擎线程退出异常: %s", e)
+            exited = self._join_runner(runner) and exited
+        if pending is not None and pending is not runner:
+            exited = self._join_runner(pending) and exited
         # 锁外释放识别器：若正被 AgentBridgeService 共享占用，保留给 Agent 继续使用，绝不误释放
-        if not self._agent_uses_recognizer(recognizer): self._release_recognizer(recognizer)
-        with self._lock: self._engine_state, self._engine_text = "idle", "待机"
+        self._release_if_unshared(recognizer)
+        if not exited:
+            # join 未确认退出：保留待停引用并维持 stopping，绝不允许 start() 重入
+            with self._lock:
+                self._stopping_runner = runner if self._runner_thread_alive(runner) else pending
+                if self._engine_state != "aborted":
+                    self._engine_state, self._engine_text = "stopping", "正在停止（等待线程退出）…"
+            self.add_log("引擎线程仍未退出，将在其结束后允许重新启动", "warning")
+            return self._publish_status(self.get_engine_status())
+        with self._lock:
+            # 仅当仍处于本次 stop 的 stopping 阶段时才回落 idle，绝不覆盖并发 emergency_abort 的 aborted
+            if self._engine_state == "stopping": self._engine_state, self._engine_text = "idle", "待机"
         self.add_log("已停止运行", "info")
         return self._publish_status(self.get_engine_status())
     def emergency_abort(self) -> EngineStatus:
+        # 锁内只摘引用并置状态；stop()/join 全部在锁外执行，避免持锁阻塞轮询与恢复
         with self._lock:
             runner = self._runner; self._runner = None
+            pending = self._stopping_runner; self._stopping_runner = None
             recognizer = self._recognizer; self._recognizer = None
-            if runner is not None: self._release_runner(runner, abort_inputs=True, quiet=True)
             self._engine_state, self._engine_text = "aborted", "已紧急停止"
             self.add_log("已触发紧急停止 (Shift+Esc)", "error")
-        if not self._agent_uses_recognizer(recognizer): self._release_recognizer(recognizer)
+        if runner is not None: self._release_runner(runner, abort_inputs=True, quiet=True)
+        if pending is not None and pending is not runner: self._join_runner(pending, timeout=2.0)
+        self._release_if_unshared(recognizer)
         return self._publish_status(self.get_engine_status())
     def capture_once(self) -> Dict[str, Any]:
         """对当前游戏窗口执行一次截图与识别测试（需游戏已启动）"""
@@ -402,12 +466,17 @@ class EngineService:
             return self._recognizer
     def shutdown(self) -> None:
         """释放托管的对局引擎、只读策略引擎缓存与视觉识别器资源。"""
-        if self._engine_state in ("running", "paused") or self._runner is not None:
+        if self._engine_state in ("running", "paused", "starting", "stopping") or self._runner is not None:
             self.stop()
         with self._lock:
             rec = self._recognizer
             self._recognizer = None; self._runner = None
-        self._release_recognizer(rec)
+            pending = getattr(self, "_stopping_runner", None); self._stopping_runner = None
+        if pending is not None: self._join_runner(pending, timeout=2.0)
+        # 统一走共享占用检查：正被 Agent 复用的识别器只摘链、不释放
+        release = getattr(self, "_release_if_unshared", None)
+        if callable(release): release(rec)
+        else: self._release_recognizer(rec)  # 兼容仅暴露最小接口的宿主（如测试桩）
         del rec
         self._drop_readonly_policy_engine_cache()
         try: gc.collect()  # 主动回收：让 ORT InferenceSession 常驻显存随引用释放立即归还

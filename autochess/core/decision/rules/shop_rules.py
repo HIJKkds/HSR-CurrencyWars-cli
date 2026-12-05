@@ -31,7 +31,25 @@ def _field_occupied(unit: Any) -> Any:
     return (not unit.get("is_empty", False)) and (unit.get("is_occupied", True) or unit.get("name") or unit.get("role_name"))
 
 def _sustain_cost(engine: Any, raw: Any) -> int:
-    return int(engine._char_costs.get(engine.resolve_role_name(raw) or raw, 1) or 1)
+    """生存位费用：区分 0 费与缺失（缺失才回退默认 1），避免 0 费单位被抬成 1 费干扰升级判定。"""
+    std_name = engine.resolve_role_name(raw) or raw
+    raw_cost = engine._char_costs.get(std_name, None)
+    if raw_cost is None: return 1
+    try: return max(0, int(raw_cost))
+    except (TypeError, ValueError): return 1
+
+def _card_cost(engine: Any, card: Any, std_name: Any, default: int = 1) -> int:
+    """卡面费用提取：显式 0 费（免费卡）与缺失 (None/空串) 必须区分，不能因 `or` 回退成默认费用。"""
+    raw_cost = _get(card, "cost", None) if not isinstance(card, dict) else card.get("cost")
+    if raw_cost is not None and not (isinstance(raw_cost, str) and not raw_cost.strip()):
+        try:
+            return max(0, int(float(raw_cost)))
+        except (TypeError, ValueError):
+            pass
+    try:
+        return max(0, int(engine._char_costs.get(std_name, default) or default))
+    except (TypeError, ValueError):
+        return int(default)
 
 def _card_bonds(engine: Any, card: Dict[str, Any], std: Any, raw: Any) -> List[Any]:
     return list(card.get("bonds") or engine._get_effective_role_bonds(std, raw_input=raw))
@@ -250,7 +268,7 @@ class ShopRules:
                     if not cname_m or not engine.is_known_character(cname_m): continue
                     std_m = engine.resolve_role_name(cname_m) or cname_m
                     if engine._is_role_forbidden_override(cname_m, std_m): continue
-                    cost_m = int(card_m.get("cost") or engine._char_costs.get(std_m, 1))
+                    cost_m = _card_cost(engine, card_m, std_m)
                     if cost_m > effective_gold: continue
                     ckeys_m = set(engine._get_same_character_keys(std_m)) | {std_m}
                     if any(owned_max_star.get(k, 1) >= 3 for k in ckeys_m): continue
@@ -286,7 +304,7 @@ class ShopRules:
                     and exp_mult_full > 0.0
                     and engine.check_gold_intention(effective_gold, field_units=occupied_field_units,
                                                    weight_multiplier=exp_mult_full,
-                                                   hp=kwargs.get("player_hp"), stage=stage_arg, max_pop=max_p,
+                                                   hp=player_hp, stage=stage_arg, max_pop=max_p,
                                                    intent="exp")):
                 return _shop_result("buy_exp", "备战席已满且无可售出角色，金币意向判定通过：购买经验升级人口腾位")
             return _shop_result("shop_close", "备战席已满且无可售出角色，跳过买牌折叠收起商店")
@@ -337,7 +355,7 @@ class ShopRules:
             if not name or not engine.is_known_character(name): continue
             std_name = engine.resolve_role_name(name)
             if engine._is_role_forbidden_override(name, std_name): continue
-            real_cost = int(card.get("cost") or engine._char_costs.get(std_name, 1))
+            real_cost = _card_cost(engine, card, std_name)
             if real_cost > effective_gold: continue
             card_role_types = tuple(engine.get_character_role_types(std_name) if hasattr(engine, "get_character_role_types") else ())
             fills_missing_roles = tuple(rt for rt in missing_role_types if rt in card_role_types); is_sustain_card = "生存" in card_role_types

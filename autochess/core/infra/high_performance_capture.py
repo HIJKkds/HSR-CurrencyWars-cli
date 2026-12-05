@@ -66,6 +66,24 @@ class LockFreeTripleBuffer:
             self._producer_idx, self._ready_idx = self._ready_idx, self._producer_idx
         self._new_frame_event.set()
 
+    def _await_pin_released_locked(self, cur_tid: int, deadline: float) -> bool:
+        """在 _pin_cond 锁内等待其他消费者释放钉住；返回是否已可独占（调用方必须持锁）。"""
+        while self._consumer_pinned and self._pin_owner_tid != cur_tid:
+            remaining = deadline - time.perf_counter()
+            if remaining <= 0:
+                return False
+            self._pin_cond.wait(timeout=remaining)
+        return True
+
+    def _pinned_read_locked(self, cur_tid: int, pin: bool) -> Tuple[Optional[np.ndarray], float]:
+        """返回当前消费者槽数据；仅在无人钉住（或本线程已钉住）时才可施加/沿用钉住。"""
+        if self._timestamps[self._consumer_idx] <= 0:
+            return None, 0.0
+        if pin and (not self._consumer_pinned or self._pin_owner_tid == cur_tid):
+            self._consumer_pinned = True
+            self._pin_owner_tid = cur_tid
+        return self._buffers[self._consumer_idx], self._timestamps[self._consumer_idx]
+
     def acquire_latest_consumer_frame(
         self,
         timeout: float = 0.5,
@@ -76,28 +94,23 @@ class LockFreeTripleBuffer:
         若其他消费者线程正持有钉住状态，等待释放后再交换，防止在读缓冲区被换出后遭生产者覆写。
         """
         cur_tid = threading.get_ident()
+        deadline = time.perf_counter() + max(0.0, float(timeout))
         with self._pin_cond:
-            if self._consumer_pinned and self._pin_owner_tid != cur_tid:
-                deadline = time.perf_counter() + max(0.0, float(timeout))
-                while self._consumer_pinned and self._pin_owner_tid != cur_tid:
-                    rem = deadline - time.perf_counter()
-                    if rem <= 0:
-                        if self._timestamps[self._consumer_idx] > 0:
-                            return self._buffers[self._consumer_idx], self._timestamps[self._consumer_idx]
-                        return None, 0.0
-                    self._pin_cond.wait(timeout=rem)
-
-        if not self._new_frame_event.is_set():
-            if not self._new_frame_event.wait(timeout=timeout):
-                with self._pin_cond:
-                    if self._timestamps[self._consumer_idx] > 0:
-                        if pin:
-                            self._consumer_pinned = True
-                            self._pin_owner_tid = cur_tid
-                        return self._buffers[self._consumer_idx], self._timestamps[self._consumer_idx]
+            if not self._await_pin_released_locked(cur_tid, deadline):
                 return None, 0.0
 
+        if not self._new_frame_event.is_set():
+            if not self._new_frame_event.wait(timeout=max(0.0, deadline - time.perf_counter())):
+                with self._pin_cond:
+                    # 超时返回前重检钉住：绝不在他人钉住期间接管/交换消费者槽
+                    if not self._await_pin_released_locked(cur_tid, deadline):
+                        return None, 0.0
+                    return self._pinned_read_locked(cur_tid, pin)
+
         with self._pin_cond:
+            # 唤醒后重检 _consumer_pinned：等待期间其他消费线程可能已钉住当前消费者槽
+            if not self._await_pin_released_locked(cur_tid, deadline):
+                return None, 0.0
             self._new_frame_event.clear()
             self._consumer_idx, self._ready_idx = self._ready_idx, self._consumer_idx
             self._consumer_pinned = bool(pin)

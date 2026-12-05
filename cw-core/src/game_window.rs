@@ -102,6 +102,57 @@ pub fn title_matches(title: &str, cfg: &MatchConfig) -> bool {
         None => cfg.target_titles.iter().any(|t| title.contains(t.as_str())),
     }
 }
+/// Effective `SR_GAME_WINDOW_TITLE` override.
+///
+/// Python parity: the environment variable is a *fallback*. When a caller passes an explicit
+/// `target_title`, the env var is ignored entirely (previously both were consulted at once, so an
+/// env var + `target_title` combination matched nothing at all).
+pub fn effective_env_title<'a>(target_title: Option<&str>, env_title: Option<&'a str>) -> Option<&'a str> {
+    if target_title.is_some() { return None; }
+    env_title.map(str::trim).filter(|value| !value.is_empty())
+}
+/// One cached window handle together with the process that owned it when it was resolved.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CachedHwnd { pub hwnd: isize, pub pid: u32, pub title: String, pub resolved_ms: f64 }
+/// Single-slot HWND cache keyed by the match configuration.
+///
+/// A cached handle is only reused while its owning process is still alive *and* the window still
+/// exists: Windows recycles HWND values, so a stale handle from a restarted game would silently
+/// send input to an unrelated window.
+#[derive(Clone, Debug)]
+pub struct HwndCache { slot: Option<(String, CachedHwnd)>, ttl_ms: f64 }
+impl Default for HwndCache {
+    fn default() -> Self { Self { slot: None, ttl_ms: 750.0 } }
+}
+impl HwndCache {
+    pub fn new(ttl_ms: f64) -> Self { Self { slot: None, ttl_ms: if ttl_ms.is_finite() { ttl_ms.clamp(0.0, 60_000.0) } else { 750.0 } } }
+    pub fn ttl_ms(&self) -> f64 { self.ttl_ms }
+    pub fn clear(&mut self) { self.slot = None; }
+    pub fn cached(&self) -> Option<&CachedHwnd> { self.slot.as_ref().map(|(_, entry)| entry) }
+    /// Cache hit with injected validators (pure: unit-testable without any Win32 call).
+    pub fn lookup_with(&mut self, key: &str, now_ms: f64, pid_alive: impl Fn(u32) -> bool, window_exists: impl Fn(isize) -> bool) -> Option<GameWindow> {
+        let Some((cached_key, entry)) = self.slot.as_ref() else { return None };
+        let fresh = now_ms.is_finite() && entry.resolved_ms.is_finite() && (now_ms - entry.resolved_ms).abs() <= self.ttl_ms;
+        let valid = cached_key == key && fresh && entry.pid != 0 && pid_alive(entry.pid) && window_exists(entry.hwnd);
+        if !valid { self.slot = None; return None; }
+        let entry = self.cached()?.clone();
+        Some(GameWindow::new(entry.hwnd, entry.title))
+    }
+    /// Cache hit validated against the live process table and window list.
+    pub fn lookup(&mut self, key: &str, now_ms: f64) -> Option<GameWindow> {
+        self.lookup_with(key, now_ms, is_pid_alive, is_window)
+    }
+    /// Store a resolved window (PID must be known, otherwise the entry is never reused).
+    pub fn store(&mut self, key: &str, hwnd: isize, pid: u32, title: &str, now_ms: f64) {
+        let resolved_ms = if now_ms.is_finite() { now_ms } else { 0.0 };
+        self.slot = Some((key.to_string(), CachedHwnd { hwnd, pid, title: title.to_string(), resolved_ms }));
+    }
+}
+/// Cache key covering every `MatchConfig` field that changes which window is matched.
+pub fn match_config_key(cfg: &MatchConfig) -> String {
+    format!("{:?}|{}|{:?}|{}|{}|{}|{}|{}", cfg.target_title, cfg.target_titles.join("\u{1f}"), cfg.target_class,
+            cfg.require_visible, cfg.require_non_minimized, cfg.min_width, cfg.min_height, cfg.allow_cloud)
+}
 #[cfg(windows)]
 mod win_impl {
     use super::*;
@@ -169,9 +220,10 @@ mod win_impl {
             || (cfg.require_non_minimized && unsafe { IsIconic(hwnd) }.0 != 0) { return BOOL(1); }
         let title = window_title(hwnd);
         if title.is_empty() { return BOOL(1); }
-        // 0. Explicit SR_GAME_WINDOW_TITLE / SR_GAME_WINDOW_CLASS override.
+        // 0. Explicit SR_GAME_WINDOW_TITLE / SR_GAME_WINDOW_CLASS override. `env_title` is already
+        //    filtered down to `None` when the caller passed an explicit `target_title`.
         if let Some(env_title) = ctx.env_title.as_deref() {
-            if cfg.target_title.is_some() || !title.contains(env_title) { return BOOL(1); }
+            if !title.contains(env_title) { return BOOL(1); }
             let cls = window_class(hwnd);
             if let Some(env_class) = ctx.env_class.as_deref() {
                 if cls != env_class { return BOOL(1); }
@@ -208,7 +260,10 @@ mod win_impl {
     }
     pub(crate) fn find_game_window(cfg: &MatchConfig) -> Option<GameWindow> {
         let env_var = |name: &str| std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-        let (env_title, env_class) = (env_var("SR_GAME_WINDOW_TITLE"), env_var("SR_GAME_WINDOW_CLASS"));
+        let raw_env_title = env_var("SR_GAME_WINDOW_TITLE");
+        // Python parity: an explicit `target_title` always wins over SR_GAME_WINDOW_TITLE.
+        let env_title = effective_env_title(cfg.target_title.as_deref(), raw_env_title.as_deref()).map(str::to_string);
+        let env_class = if env_title.is_some() { env_var("SR_GAME_WINDOW_CLASS") } else { None };
         let cloud_fallback = cfg.allow_cloud && cfg.target_title.is_none() && env_title.is_none()
             && cfg.target_class.as_deref() == Some(TARGET_CLASS);
         let mut ctx = EnumCtx { cfg, env_title, env_class, cloud_fallback, native_match: None,
@@ -224,7 +279,8 @@ mod win_impl {
         select_game_window(ctx.env_match, ctx.native_match, ctx.cloud_candidates)
     }
     pub(crate) fn probe(cfg: &MatchConfig) -> WindowProbe {
-        let Some(game) = find_game_window(cfg) else { return WindowProbe::default() };
+        // Identity comes from the PID-validated cache; geometry is always re-read live.
+        let Some(game) = find_game_window_cached(cfg) else { return WindowProbe::default() };
         let hwnd = to_hwnd(game.hwnd);
         let mut out = WindowProbe { hwnd: Some(game.hwnd), title: Some(game.title), ..WindowProbe::default() };
         unsafe {
@@ -333,6 +389,13 @@ mod win_impl {
             ok && code == 259 // STILL_ACTIVE
         }
     }
+    /// Owning process of `hwnd` (`None` when the handle is already gone).
+    pub(crate) fn window_pid(hwnd: isize) -> Option<u32> {
+        if hwnd == 0 { return None; }
+        let mut pid: u32 = 0;
+        unsafe { GetWindowThreadProcessId(to_hwnd(hwnd), Some(&mut pid)); }
+        (pid != 0).then_some(pid)
+    }
 }
 #[cfg(not(windows))]
 mod win_impl {
@@ -349,6 +412,7 @@ mod win_impl {
     pub(crate) fn dpi(_hwnd: isize) -> u32 { 96 }
     pub(crate) fn focus(_hwnd: isize, _restore: bool) -> bool { false }
     pub(crate) fn is_pid_alive(_pid: u32) -> bool { false }
+    pub(crate) fn window_pid(_hwnd: isize) -> Option<u32> { None }
     pub(crate) fn process_dpi_awareness() -> DpiAwareness { DpiAwareness::Unknown }
     pub(crate) fn init_process_dpi_awareness() -> DpiAwareness { DpiAwareness::Unknown }
 }
@@ -371,6 +435,29 @@ impl DpiAwareness {
 pub fn init_process_dpi_awareness() -> DpiAwareness { win_impl::init_process_dpi_awareness() }
 pub fn process_dpi_awareness() -> DpiAwareness { win_impl::process_dpi_awareness() }
 pub fn find_game_window(cfg: &MatchConfig) -> Option<GameWindow> { win_impl::find_game_window(cfg) }
+fn window_cache() -> &'static std::sync::Mutex<HwndCache> {
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<HwndCache>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(HwndCache::default()))
+}
+/// Locate the game window through the PID-validated HWND cache.
+///
+/// Only the window *identity* is cached; every hit re-checks that the owning process is alive and
+/// that the handle still exists, so a recycled HWND is never reused for a different process.
+pub fn find_game_window_cached(cfg: &MatchConfig) -> Option<GameWindow> {
+    let key = match_config_key(cfg);
+    let now_ms = crate::capture::now_ms();
+    let mut cache = window_cache().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(window) = cache.lookup(&key, now_ms) { return Some(window); }
+    let window = win_impl::find_game_window(cfg)?;
+    let pid = win_impl::window_pid(window.hwnd).unwrap_or(0);
+    cache.store(&key, window.hwnd, pid, &window.title, now_ms);
+    Some(window)
+}
+/// Drop the cached handle (the next probe re-enumerates the window list).
+pub fn invalidate_game_window_cache() {
+    let mut cache = window_cache().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    cache.clear();
+}
 pub fn probe_game_window(cfg: &MatchConfig) -> WindowProbe { win_impl::probe(cfg) }
 pub fn is_window(hwnd: isize) -> bool { win_impl::is_window(hwnd) }
 pub fn is_minimized(hwnd: isize) -> bool { win_impl::is_minimized(hwnd) }
@@ -420,6 +507,42 @@ mod tests {
         assert!(is_cloud_class_acceptable("SomeUnknownFrame", 1280, 720));
         assert!(!is_cloud_class_acceptable("SomeUnknownFrame", 200, 100));
         assert!(!is_cloud_class_acceptable("ConsoleWindowClass", 1920, 1080));
+    }
+    #[test]
+    fn env_title_never_overrides_an_explicit_target_title() {
+        assert_eq!(effective_env_title(None, Some(" SR-Enved ")), Some("SR-Enved"));
+        assert_eq!(effective_env_title(Some("Honkai: StarRail"), Some("SR-Enved")), None,
+                   "显式 target_title 存在时必须忽略 SR_GAME_WINDOW_TITLE（与 Python 一致）");
+        assert_eq!(effective_env_title(None, Some("   ")), None);
+        assert_eq!(effective_env_title(None, None), None);
+        let base = MatchConfig::default();
+        let explicit = MatchConfig { target_title: Some("Honkai: StarRail".into()), ..MatchConfig::default() };
+        assert_ne!(match_config_key(&base), match_config_key(&explicit), "缓存键必须区分不同匹配配置");
+        assert_eq!(match_config_key(&base), match_config_key(&MatchConfig::default()));
+    }
+    #[test]
+    fn hwnd_cache_requires_a_live_pid_and_an_existing_window() {
+        let (alive, exists) = (|pid: u32| pid == 7, |hwnd: isize| hwnd == 42);
+        let mut cache = HwndCache::new(500.0);
+        assert!(cache.lookup_with("k", 1_000.0, alive, exists).is_none(), "空缓存不得命中");
+        cache.store("k", 42, 7, "崩坏：星穹铁道", 1_000.0);
+        let hit = cache.lookup_with("k", 1_100.0, alive, exists).expect("进程存活且窗口存在时应命中");
+        assert_eq!((hit.hwnd, hit.title.as_str()), (42, "崩坏：星穹铁道"));
+        assert!(cache.lookup_with("k", 1_100.0, |_| false, exists).is_none(), "进程已退出必须失效");
+        cache.store("k", 42, 7, "t", 1_000.0);
+        assert!(cache.lookup_with("k", 1_100.0, alive, |_| false).is_none(), "窗口已销毁必须失效");
+        cache.store("k", 42, 7, "t", 1_000.0);
+        assert!(cache.lookup_with("k", 1_600.0, alive, exists).is_none(), "超过 TTL 必须失效");
+        cache.store("k", 42, 7, "t", 1_000.0);
+        assert!(cache.lookup_with("other", 1_100.0, alive, exists).is_none(), "配置变更后不得复用");
+        cache.store("k", 42, 0, "t", 1_000.0);
+        assert!(cache.lookup_with("k", 1_100.0, alive, exists).is_none(), "PID 未知时不能复用句柄");
+        cache.store("k", 42, 7, "t", 1_000.0);
+        assert!(cache.lookup_with("k", f64::NAN, alive, exists).is_none(), "非法时间戳必须失效");
+        cache.store("k", 42, 7, "t", 1_000.0);
+        cache.clear();
+        assert!(cache.lookup_with("k", 1_100.0, alive, exists).is_none());
+        assert_eq!(HwndCache::new(f64::NAN).ttl_ms(), 750.0);
     }
     #[test]
     fn config_builders_probe_defaults_and_selection() {

@@ -1,12 +1,10 @@
 """api/routers/preferences.py - 前台用户偏好设置接口"""
 from __future__ import annotations
 
-from typing import Any, Dict
-
 from fastapi import APIRouter, HTTPException, Request
 
 from api.preferences_service import PreferencesValidationError
-from api.schemas import UserPreferencesPatch
+from api.schemas import UserConfigImportRequest, UserPreferencesPatch
 
 router = APIRouter(prefix="/api/v1/preferences", tags=["preferences"])
 
@@ -39,17 +37,20 @@ def export_user_config(request: Request):
 
 
 @router.post("/import")
-def import_user_config(request: Request, payload: Dict[str, Any]):
-    """导入前台用户配置"""
+def import_user_config(request: Request, payload: UserConfigImportRequest):
+    """导入前台用户配置（信封结构由 Pydantic 校验，字段级错误统一 422）"""
     ctx = request.app.state.ctx
     try:
-        if isinstance(payload.get("preferences"), dict):
-            ctx.preferences_service.update_preferences(payload["preferences"])
+        if isinstance(payload.preferences, dict):
+            ctx.preferences_service.update_preferences(payload.preferences)
+        if isinstance(payload.tools, dict):
+            ctx.preferences_service.update_tools(payload.tools)
+        if isinstance(payload.wishlist, list):
+            ctx.season_service.update_wishlist([str(x) for x in payload.wishlist])
     except PreferencesValidationError as exc:
         raise _invalid(exc)
-    if isinstance(payload.get("tools"), dict): ctx.preferences_service.update_tools(payload["tools"])
-    if isinstance(payload.get("wishlist"), list):
-        ctx.season_service.update_wishlist([str(x) for x in payload["wishlist"]])
+    except ValueError as exc:
+        raise _invalid(exc)
     return {"preferences": ctx.preferences_service.get_preferences().model_dump(),
             "tools": ctx.preferences_service.get_tools().model_dump(), "wishlist": ctx.season_service.get_wishlist()}
 

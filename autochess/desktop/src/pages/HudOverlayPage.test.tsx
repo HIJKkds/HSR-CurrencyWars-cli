@@ -6,7 +6,7 @@ import { useAppStore, type AppState } from "../store/appStore";
 import type { AgentFeedEntry, AgentFeedState, EngineStatus, GameProcessStatus, MatchState } from "../types/api";
 const makeMatch = (patch: Partial<MatchState> = {}): MatchState => ({
   stage: "2-3", phase: "prep", round: 4, gold: 12, interest: 2, hp: 88, streak: 0, level: 6, board_count: 4, board_cap: 6,
-  bench_count: 2, bench_cap: 9, partner: "砂金", partner_name: "砂金", match_bosses: ["史瓦罗", null, null], current_boss: "史瓦罗",
+  bench_count: 2, bench_cap: 9, partner: "砂金", partner_name: "砂金", match_bosses: ["史瓦罗", null, null], current_boss: "史瓦罗", enemy_affixes: [],
   action_hint: "优先补前排", field_units: [], bench_units: [], active_bonds: [], shop_slots: [], shop_highlights: {}, gold_history: [], updated_at: 0, ...patch,
 });
 const makeGame = (patch: Partial<GameProcessStatus> = {}): GameProcessStatus => ({

@@ -114,6 +114,8 @@ class StarTemplateRecognizer:
         self.template_dir = Path(template_dir) if template_dir is not None else DEFAULT_STAR_TEMPLATE_DIR
         self._templates: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}  # k -> (bgr, alpha_u8)
         self._loaded = False
+        # 实例级 RLock：模板加载/缩放缓存均可能被多线程识别链路并发访问
+        self._lock = threading.RLock()
 
     @classmethod
     def get_default(cls) -> "StarTemplateRecognizer":
@@ -123,18 +125,25 @@ class StarTemplateRecognizer:
             return cls._instance
 
     def _ensure_loaded(self) -> bool:
-        if self._loaded:
+        with self._lock:
+            if self._loaded:
+                return bool(self._templates)
+            templates: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
+            for k in (1, 2, 3, 4):
+                p = self.template_dir / f"star_{k}.png"
+                if not p.is_file():
+                    continue
+                try:
+                    im = cv2.imdecode(np.fromfile(str(p), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+                except Exception:
+                    continue
+                if im is None or im.ndim != 3 or im.shape[2] < 4:
+                    continue
+                templates[k] = (im[:, :, :3].copy(), im[:, :, 3].copy())
+            self._templates = templates
+            # 全部加载完成后再置位，避免并发线程看到 _loaded=True 却读到空模板表
+            self._loaded = True
             return bool(self._templates)
-        self._loaded = True
-        for k in (1, 2, 3, 4):
-            p = self.template_dir / f"star_{k}.png"
-            if not p.is_file():
-                continue
-            im = cv2.imdecode(np.fromfile(str(p), dtype=np.uint8), cv2.IMREAD_UNCHANGED)
-            if im is None or im.ndim != 3 or im.shape[2] < 4:
-                continue
-            self._templates[k] = (im[:, :, :3].copy(), im[:, :, 3].copy())
-        return bool(self._templates)
 
     @property
     def is_ready(self) -> bool:

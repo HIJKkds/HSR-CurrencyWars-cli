@@ -610,8 +610,11 @@ class CombatBidRules:
             if ref_dec.action_type == ReforgeActionType.USE_WRENCH_DETACH and 0 <= ref_dec.target_slot_index < len(field_slots): to_p = extract_slot_center(field_slots[ref_dec.target_slot_index])
             elif ref_dec.action_type == ReforgeActionType.USE_FURNACE_REFORGE and 0 <= ref_dec.target_slot_index < len(item_slots_ref): to_p = extract_slot_center(item_slots_ref[ref_dec.target_slot_index])
             if from_p == (0, 0) or to_p == (0, 0) or not engine._drag_allowed("reforge_tool_use", ref_dec.target_role_name or ref_dec.tool_name, from_p, to_p, probe=True): return None
+            # 计划阶段保持纯计算：预留意图只随竞价载荷下发，真正胜出提交时才落账（见 commit_probed_action）
             return _bid(5.25, "equip_item", {"tier": 5.2, "from_pos": from_p, "to_pos": to_p, "item_name": ref_dec.tool_name,
                                              "target_role": ref_dec.target_role_name, "reforge_action_type": ref_dec.action_type.value,
+                                             "reforge_reservations": ref_dec.reservation_payload(),
+                                             "reforge_round": getattr(ledger, "round_num", None),
                                              "reason": ref_dec.reason})
         def _eval_t55(_c):
             cur_gold = int(getattr(ledger, "current_gold", 0) or 0); pop_shortage = max(0, int(ledger.max_capacity) - int(ledger.current_pop))

@@ -73,7 +73,6 @@ class _AssetBitIndex:
         return existing_bit
     def _ensure_loaded_locked(self) -> None:
         if self._loaded: return
-        self._loaded = True
         try: repo = get_data_repository()
         except Exception: return
         try:
@@ -141,6 +140,8 @@ class _AssetBitIndex:
                 cleaned = frozenset(str(v).strip().lower() for v in vals if str(v).strip())
                 if cleaned: self._empty_placeholders = cleaned
         except Exception: pass
+        # 全部加载成功后才置位：中途异常保持未加载，下次可安全重试而非永久半初始化
+        self._loaded = True
     def bit_of(self, kind: str, key: Any, *, create: bool = True) -> int:
         ks = str(key).strip() if key is not None else ""
         if not ks: return 0
@@ -240,6 +241,8 @@ class MatchStateSnapshot:
 class MatchRuntimeState:
     __slots__ = (
         "_lock",
+        "_commit_defer_depth",
+        "_commit_pending",
         "_asset_index",
         "_snapshot",
         "_match_id",
@@ -293,6 +296,8 @@ class MatchRuntimeState:
     )
     def __init__(self, partner_db_path: Optional[Union[str, Path]] = None) -> None:
         self._lock = threading.RLock(); self._asset_index = _GLOBAL_BIT_INDEX
+        # 提交折叠：批量更新（update_from_perception / 快照恢复）期间延迟发布，末尾统一 _commit_locked()
+        self._commit_defer_depth, self._commit_pending = 0, False
         self._partner_db_path: Path = (Path(partner_db_path) if partner_db_path is not None else (get_data_dir() / "partner_variants.json")); self._partner_db_mtime: float = - 1.0
         self._partner_db_cache: Dict[str, Dict[str, Any]] = {}; self._init_fresh_locked()
     def _init_fresh_locked(self) -> None:
@@ -319,6 +324,10 @@ class MatchRuntimeState:
         self._bag_emblem_bitmask_val: int = 0; self._field_role_bitmask_val: int = 0
         self._publish_snapshot_locked()
     def _publish_snapshot_locked(self) -> None:
+        # 批量更新期间同样折叠快照发布，确保调用方只在末尾看到一次完整提交
+        if self._commit_defer_depth > 0:
+            self._commit_pending = True
+            return
         self._snapshot = MatchStateSnapshot(
             match_id=self._match_id,
             version=self._version,
@@ -356,6 +365,11 @@ class MatchRuntimeState:
             halo_id_set=self._halo_id_set,
         )
     def _commit_locked(self) -> None:
+        # 批量更新期间只登记待提交，由最外层在末尾统一发布一次快照（保持原子可见性）
+        if self._commit_defer_depth > 0:
+            self._commit_pending = True
+            return
+        self._commit_pending = False
         self._version += 1; self._updated_at = time.time()
         self._publish_snapshot_locked()
     def snapshot(self) -> MatchStateSnapshot: return self._snapshot
@@ -526,7 +540,21 @@ class MatchRuntimeState:
                 return best_rec
             return None
     def update_from_perception(self, ctx: Any) -> bool:
+        """感知帧批量更新：全程持同一把 RLock，末尾统一 _commit_locked() 提交一次快照。"""
         if ctx is None: return False
+        with self._lock:
+            changed = False
+            self._commit_defer_depth += 1
+            try:
+                changed = self._update_from_perception_locked(ctx)
+            finally:
+                # 无论成功或异常，深度归零时都确保一次真实提交，绝不遗留半提交状态
+                self._commit_defer_depth -= 1
+                if self._commit_defer_depth == 0 and (changed or self._commit_pending):
+                    self._commit_locked()
+        return changed
+
+    def _update_from_perception_locked(self, ctx: Any) -> bool:
         changed = False; extra = getattr(ctx, "extra_info", None)
         dets = getattr(ctx, "detections", None) or ()
         if isinstance(extra, dict) and extra.get("is_match_start_screen"): self.reset_for_new_match(reason = "start_screen"); changed = True
@@ -897,121 +925,177 @@ class MatchRuntimeState:
     def get_character_record(self, role_name: str) -> Optional[FieldCharacterRecord]:
         with self._lock: return self._field_characters_cache.get(str(role_name or "").strip())
     def restore_from_session_snapshot(self, data: Dict[str, Any]) -> bool:
+        """从会话快照恢复对局状态：先局部构造全部字段，成功后再一次性提交（异常绝不破坏现场）。"""
         if not isinstance(data, dict) or not data: return False
         rt_snap = data.get("match_runtime_state"); rt = rt_snap if isinstance(rt_snap, dict) else {}
         with self._lock:
-            self._init_fresh_locked(); mid = str(data.get("match_id") or rt.get("match_id") or "").strip()
-            if mid: self._match_id = mid
-            status = str(data.get("status") or "").strip().lower(); is_ended = bool(rt.get("is_match_ended", False)) or status in ("ended", "completed")
-            self._is_match_ended = is_ended; self._end_reason = str(data.get("end_reason") or rt.get("end_reason") or "")
-            raw_hp = data.get("hp", rt.get("hp"))
-            if raw_hp is not None:
-                try:
-                    hp_int = int(raw_hp)
-                    if 0 <= hp_int <= 999: self._hp = hp_int
-                except (TypeError, ValueError): pass
-            for attr_name, src_key in (("_gold", "gold"), ("_current_pop", "current_pop"), ("_max_pop", "max_pop"), ("_trailblaze_power", "trailblaze_power"),):
-                raw_v = data.get(src_key, rt.get(src_key))
-                if raw_v is not None:
-                    try: setattr(self, attr_name, max(0, int(raw_v)))
-                    except (TypeError, ValueError): pass
-            raw_stage = str(data.get("stage") or rt.get("stage") or "").strip()
-            if raw_stage: self._stage = extract_stage_code(raw_stage) or raw_stage
-            raw_p = data.get("partner") if data.get("partner") is not None else rt.get("partner"); raw_ap = str(data.get("assigned_partner") or "").strip()
-            if isinstance(raw_p, PartnerRecord): self._partner = raw_p
-            elif isinstance(raw_p, dict):
-                p_name = str(raw_p.get("name") or raw_p.get("partner_name") or raw_p.get("display_label") or raw_p.get("variant_id") or "").strip()
-                if p_name:
-                    p_vid = str(raw_p.get("variant_id") or p_name).strip(); p_lbl = str(raw_p.get("display_label") or p_vid or p_name).strip()
-                    self._partner = PartnerRecord(name = p_name, variant_id = p_vid, display_label = p_lbl)
-            elif isinstance(raw_p, str) and raw_p.strip(): lbl = raw_p.strip(); self._partner = PartnerRecord(name = lbl, variant_id = lbl, display_label = lbl)
-            elif raw_ap: self._partner = PartnerRecord(name = raw_ap, variant_id = raw_ap, display_label = raw_ap)
-            envs_list: List[str] = []; seen_e: Set[str] = set()
-            for src_envs in (rt.get("investment_environments"), data.get("investment_environments")):
-                if isinstance(src_envs, (list, tuple)):
-                    for e in src_envs:
-                        es = str(e or "").strip()
-                        if es and es not in seen_e: seen_e.add(es); envs_list.append(es)
-            legacy_env = str(rt.get("investment_environment") or "").strip()
-            if legacy_env and legacy_env not in seen_e: envs_list.append(legacy_env)
-            self._investment_environments = tuple(envs_list); self._env_id_set = frozenset(envs_list)
-            raw_strats = data.get("investment_strategies")
-            if not isinstance(raw_strats, (list, tuple)): raw_strats = rt.get("investment_strategies")
-            strats = _dedup_clean_tuple(raw_strats); self._investment_strategies = strats
-            self._strategy_id_set = frozenset(strats); self._strategy_bitmask_val = self._asset_index.mask_of("strategy", strats, create = True)
-            self._main_bond = str(data.get("main_bond") or rt.get("main_bond") or "").strip(); raw_sec = data.get("secondary_bonds")
-            if not isinstance(raw_sec, (list, tuple)): raw_sec = rt.get("secondary_bonds")
-            self._secondary_bonds = _dedup_clean_tuple(raw_sec); raw_trb = rt.get("temporary_role_bonds") if isinstance(rt.get("temporary_role_bonds"), dict) else data.get("temporary_role_bonds")
-            if isinstance(raw_trb, dict):
-                restored_trb: Dict[str, Tuple[str, ...]] = {}
-                for role, bs in raw_trb.items():
-                    rn = str(role or "").strip()
-                    if rn and isinstance(bs, (list, tuple)):
-                        cleaned_bs = _dedup_clean_tuple(bs)
-                        if cleaned_bs: restored_trb[rn] = cleaned_bs
-                self._temporary_role_bonds = restored_trb
-            raw_bosses = rt.get("match_bosses") if isinstance(rt.get("match_bosses"), (list, tuple)) else data.get("match_bosses")
-            if isinstance(raw_bosses, (list, tuple)): self._match_bosses = _normalize_bosses(raw_bosses)
-            raw_cb = rt.get("current_boss") if rt.get("current_boss") is not None else data.get("current_boss")
-            if raw_cb is not None and str(raw_cb).strip(): self._explicit_current_boss = str(raw_cb).strip()
-            raw_aff = rt.get("enemy_affixes") if isinstance(rt.get("enemy_affixes"), (list, tuple)) else data.get("enemy_affixes")
-            if isinstance(raw_aff, (list, tuple)): self._enemy_affixes = _dedup_clean_tuple(raw_aff)
-            raw_chi = rt.get("selected_chimeras") if isinstance(rt.get("selected_chimeras"), (list, tuple)) else data.get("selected_chimeras")
-            if isinstance(raw_chi, (list, tuple)): self._selected_chimeras = _dedup_clean_tuple(raw_chi)
-            raw_fu = rt.get("field_units")
-            if isinstance(raw_fu, (list, tuple)):
-                restored_fu: List[UnitSlotRecord] = []
-                for idx, u in enumerate(raw_fu):
-                    if not isinstance(u, dict): continue
-                    rname = str(u.get("role_name") or "").strip()
-                    if not rname: continue
-                    equips = _normalize_3_equipments(u.get("equipments")); halos = _dedup_clean_tuple(u.get("protagonist_halos"))
-                    if halos: self._role_halos_memory[rname] = halos
-                    emblems = _dedup_clean_tuple(u.get("emblems")) or tuple(eq for eq in equips if eq is not None and self._asset_index.is_emblem_name(eq)); restored_fu.append(UnitSlotRecord(slot_id = int(u.get("slot_id", idx) or 0), role_name = rname, row = str(u.get("row") or ""), equipments = equips, emblems = emblems, protagonist_halos = halos,))
-                self._field_units = tuple(restored_fu); self._field_characters_cache = self._rebuild_field_characters_cache_locked()
-            else:
-                raw_fc = rt.get("field_characters")
-                if isinstance(raw_fc, dict):
-                    restored_fc: Dict[str, FieldCharacterRecord] = {}; restored_fu2: List[UnitSlotRecord] = []
-                    for idx, (role, rec) in enumerate(raw_fc.items()):
-                        rname = str(role or "").strip()
-                        if not rname or not isinstance(rec, dict): continue
-                        equips = _normalize_3_equipments(rec.get("equipments")); halos = _dedup_clean_tuple(rec.get("protagonist_halos"))
-                        if halos: self._role_halos_memory[rname] = halos
-                        emblems = tuple(eq for eq in equips if eq is not None and self._asset_index.is_emblem_name(eq)); restored_fc[rname] = FieldCharacterRecord(equipments = equips, protagonist_halos = halos)
-                        restored_fu2 .append(UnitSlotRecord(slot_id = idx, role_name = rname, row = "", equipments = equips, emblems = emblems, protagonist_halos = halos,))
-                    self._field_characters_cache = restored_fc; self._field_units = tuple(restored_fu2)
-            raw_bu = rt.get("bench_units")
-            if isinstance(raw_bu, (list, tuple)):
-                restored_bu: List[UnitSlotRecord] = []
-                for idx, u in enumerate(raw_bu):
-                    if not isinstance(u, dict): continue
-                    rname = str(u.get("role_name") or "").strip()
-                    if not rname: continue
-                    equips = _normalize_3_equipments(u.get("equipments")); halos = _dedup_clean_tuple(u.get("protagonist_halos"))
-                    if halos: self._role_halos_memory[rname] = halos
-                    emblems = _dedup_clean_tuple(u.get("emblems")) or tuple(eq for eq in equips if eq is not None and self._asset_index.is_emblem_name(eq)); restored_bu.append(UnitSlotRecord(slot_id = int(u.get("slot_id", idx + 1) or 0), role_name = rname, row = str(u.get("row") or "备战席"), equipments = equips, emblems = emblems, protagonist_halos = halos,))
-                self._bench_units = tuple(restored_bu)
-            raw_bag = rt.get("bag_items") if isinstance(rt.get("bag_items"), (list, tuple)) else data.get("bag_items")
-            if isinstance(raw_bag, (list, tuple)):
-                clean_bag = tuple(str(x).strip() for x in raw_bag if str(x or "").strip()); self._bag_items = clean_bag
-                self._bag_emblems = tuple(x for x in clean_bag if self._asset_index.is_emblem_name(x))
-            raw_syn = rt.get("active_synergies")
-            if not isinstance(raw_syn, dict): raw_syn = data.get("active_synergies")
-            if isinstance(raw_syn, dict):
-                restored_syn: Dict[str, int] = {}
-                for b_name, st_val in raw_syn.items():
-                    bn = str(b_name or "").strip()
-                    if not bn: continue
-                    if isinstance(st_val, (int, float)):
-                        if int(st_val) > 0: restored_syn[bn] = int(st_val)
-                    elif isinstance(st_val, dict):
-                        tier = int(st_val.get("active_tier_level", 0) or 0); tot = int(st_val.get("total_effective_count", 0) or 0)
-                        if tier >= 1 and tot > 0: restored_syn[bn] = tot
-                self._active_synergies = restored_syn; self._active_synergy_names = frozenset(restored_syn.keys())
-                self._synergy_bitmask_val = self._asset_index.mask_of("synergy", self._active_synergy_names, create = True)
-            self._rebuild_emblem_and_halo_indices_locked(); self._commit_locked()
+            try:
+                st = self._parse_session_snapshot_locked(data, rt)
+            except Exception as exc:
+                logger.warning("【单局状态】会话快照解析失败，保持现有对局状态不变: %s", exc)
+                return False
+            # —— 提交阶段：折叠中间发布，全部字段落盘后统一 _commit_locked() 发布一次 ——
+            self._commit_defer_depth += 1
+            try:
+                self._init_fresh_locked()
+                if st["match_id"]: self._match_id = st["match_id"]
+                self._is_match_ended, self._end_reason, self._hp = st["is_match_ended"], st["end_reason"], st["hp"]
+                self._gold, self._current_pop = st["gold"], st["current_pop"]
+                self._max_pop, self._trailblaze_power = st["max_pop"], st["trailblaze_power"]
+                self._stage, self._partner = st["stage"], st["partner"]
+                self._investment_environments, self._env_id_set = st["investment_environments"], st["env_id_set"]
+                self._investment_strategies, self._strategy_id_set = st["investment_strategies"], st["strategy_id_set"]
+                self._strategy_bitmask_val = st["strategy_bitmask_val"]
+                self._main_bond, self._secondary_bonds = st["main_bond"], st["secondary_bonds"]
+                self._temporary_role_bonds = st["temporary_role_bonds"]
+                self._match_bosses, self._explicit_current_boss = st["match_bosses"], st["explicit_current_boss"]
+                self._enemy_affixes, self._selected_chimeras = st["enemy_affixes"], st["selected_chimeras"]
+                self._role_halos_memory.update(st["role_halos_memory"])
+                self._field_units = st["field_units"]
+                self._field_characters_cache = (st["field_characters_cache"] if st["field_characters_cache"] is not None
+                                                else self._rebuild_field_characters_cache_locked())
+                self._bench_units = st["bench_units"]
+                self._bag_items, self._bag_emblems = st["bag_items"], st["bag_emblems"]
+                self._active_synergies, self._active_synergy_names = st["active_synergies"], st["active_synergy_names"]
+                self._synergy_bitmask_val = st["synergy_bitmask_val"]
+                self._rebuild_emblem_and_halo_indices_locked()
+            finally:
+                self._commit_defer_depth -= 1
+                # 无论提交阶段是否异常，深度归零后都真实发布一次，绝不遗留未发布字段
+                self._commit_locked()
             logger.info("【单局状态】已从会话快照恢复 GLOBAL_MATCH_STATE: match_id=%s, stage=%s, hp=%s", self._match_id, self._stage, self._hp,); return True
+
+    def _parse_session_snapshot_locked(self, data: Dict[str, Any], rt: Dict[str, Any]) -> Dict[str, Any]:
+        """纯解析会话快照为字段字典（只读 self._asset_index / _role_halos_memory，绝不修改 self）。"""
+        hp: Optional[int] = None
+        raw_hp = data.get("hp", rt.get("hp"))
+        if raw_hp is not None:
+            try:
+                hp_int = int(raw_hp)
+                if 0 <= hp_int <= 999: hp = hp_int
+            except (TypeError, ValueError): pass
+        metrics: Dict[str, Optional[int]] = {}
+        for src_key in ("gold", "current_pop", "max_pop", "trailblaze_power"):
+            raw_v = data.get(src_key, rt.get(src_key)); parsed_v: Optional[int] = None
+            if raw_v is not None:
+                try: parsed_v = max(0, int(raw_v))
+                except (TypeError, ValueError): parsed_v = None
+            metrics[src_key] = parsed_v
+        raw_stage = str(data.get("stage") or rt.get("stage") or "").strip()
+        partner: Optional[PartnerRecord] = None
+        raw_p = data.get("partner") if data.get("partner") is not None else rt.get("partner"); raw_ap = str(data.get("assigned_partner") or "").strip()
+        if isinstance(raw_p, PartnerRecord): partner = raw_p
+        elif isinstance(raw_p, dict):
+            p_name = str(raw_p.get("name") or raw_p.get("partner_name") or raw_p.get("display_label") or raw_p.get("variant_id") or "").strip()
+            if p_name:
+                p_vid = str(raw_p.get("variant_id") or p_name).strip(); p_lbl = str(raw_p.get("display_label") or p_vid or p_name).strip()
+                partner = PartnerRecord(name = p_name, variant_id = p_vid, display_label = p_lbl)
+        elif isinstance(raw_p, str) and raw_p.strip(): lbl = raw_p.strip(); partner = PartnerRecord(name = lbl, variant_id = lbl, display_label = lbl)
+        elif raw_ap: partner = PartnerRecord(name = raw_ap, variant_id = raw_ap, display_label = raw_ap)
+        envs_list: List[str] = []; seen_e: Set[str] = set()
+        for src_envs in (rt.get("investment_environments"), data.get("investment_environments")):
+            if isinstance(src_envs, (list, tuple)):
+                for e in src_envs:
+                    es = str(e or "").strip()
+                    if es and es not in seen_e: seen_e.add(es); envs_list.append(es)
+        legacy_env = str(rt.get("investment_environment") or "").strip()
+        if legacy_env and legacy_env not in seen_e: envs_list.append(legacy_env)
+        raw_strats = data.get("investment_strategies")
+        if not isinstance(raw_strats, (list, tuple)): raw_strats = rt.get("investment_strategies")
+        strats = _dedup_clean_tuple(raw_strats)
+        raw_sec = data.get("secondary_bonds")
+        if not isinstance(raw_sec, (list, tuple)): raw_sec = rt.get("secondary_bonds")
+        restored_trb: Dict[str, Tuple[str, ...]] = {}
+        raw_trb = rt.get("temporary_role_bonds") if isinstance(rt.get("temporary_role_bonds"), dict) else data.get("temporary_role_bonds")
+        if isinstance(raw_trb, dict):
+            for role, bs in raw_trb.items():
+                rn = str(role or "").strip()
+                if rn and isinstance(bs, (list, tuple)):
+                    cleaned_bs = _dedup_clean_tuple(bs)
+                    if cleaned_bs: restored_trb[rn] = cleaned_bs
+        raw_bosses = rt.get("match_bosses") if isinstance(rt.get("match_bosses"), (list, tuple)) else data.get("match_bosses")
+        raw_cb = rt.get("current_boss") if rt.get("current_boss") is not None else data.get("current_boss")
+        raw_aff = rt.get("enemy_affixes") if isinstance(rt.get("enemy_affixes"), (list, tuple)) else data.get("enemy_affixes")
+        raw_chi = rt.get("selected_chimeras") if isinstance(rt.get("selected_chimeras"), (list, tuple)) else data.get("selected_chimeras")
+        halos_memory: Dict[str, Tuple[str, ...]] = {}
+        field_units: Tuple[UnitSlotRecord, ...] = (); field_cache: Optional[Dict[str, FieldCharacterRecord]] = None
+        raw_fu = rt.get("field_units")
+        if isinstance(raw_fu, (list, tuple)):
+            restored_fu: List[UnitSlotRecord] = []
+            for idx, u in enumerate(raw_fu):
+                if not isinstance(u, dict): continue
+                rname = str(u.get("role_name") or "").strip()
+                if not rname: continue
+                equips = _normalize_3_equipments(u.get("equipments")); halos = _dedup_clean_tuple(u.get("protagonist_halos"))
+                if halos: halos_memory[rname] = halos
+                emblems = _dedup_clean_tuple(u.get("emblems")) or tuple(eq for eq in equips if eq is not None and self._asset_index.is_emblem_name(eq)); restored_fu.append(UnitSlotRecord(slot_id = int(u.get("slot_id", idx) or 0), role_name = rname, row = str(u.get("row") or ""), equipments = equips, emblems = emblems, protagonist_halos = halos,))
+            field_units = tuple(restored_fu)
+        else:
+            raw_fc = rt.get("field_characters")
+            if isinstance(raw_fc, dict):
+                restored_fc: Dict[str, FieldCharacterRecord] = {}; restored_fu2: List[UnitSlotRecord] = []
+                for idx, (role, rec) in enumerate(raw_fc.items()):
+                    rname = str(role or "").strip()
+                    if not rname or not isinstance(rec, dict): continue
+                    equips = _normalize_3_equipments(rec.get("equipments")); halos = _dedup_clean_tuple(rec.get("protagonist_halos"))
+                    if halos: halos_memory[rname] = halos
+                    emblems = tuple(eq for eq in equips if eq is not None and self._asset_index.is_emblem_name(eq)); restored_fc[rname] = FieldCharacterRecord(equipments = equips, protagonist_halos = halos)
+                    restored_fu2.append(UnitSlotRecord(slot_id = idx, role_name = rname, row = "", equipments = equips, emblems = emblems, protagonist_halos = halos,))
+                field_cache, field_units = restored_fc, tuple(restored_fu2)
+        bench_units: Tuple[UnitSlotRecord, ...] = ()
+        raw_bu = rt.get("bench_units")
+        if isinstance(raw_bu, (list, tuple)):
+            restored_bu: List[UnitSlotRecord] = []
+            for idx, u in enumerate(raw_bu):
+                if not isinstance(u, dict): continue
+                rname = str(u.get("role_name") or "").strip()
+                if not rname: continue
+                equips = _normalize_3_equipments(u.get("equipments")); halos = _dedup_clean_tuple(u.get("protagonist_halos"))
+                if halos: halos_memory[rname] = halos
+                emblems = _dedup_clean_tuple(u.get("emblems")) or tuple(eq for eq in equips if eq is not None and self._asset_index.is_emblem_name(eq)); restored_bu.append(UnitSlotRecord(slot_id = int(u.get("slot_id", idx + 1) or 0), role_name = rname, row = str(u.get("row") or "备战席"), equipments = equips, emblems = emblems, protagonist_halos = halos,))
+            bench_units = tuple(restored_bu)
+        bag_items: Tuple[str, ...] = (); bag_emblems: Tuple[str, ...] = ()
+        raw_bag = rt.get("bag_items") if isinstance(rt.get("bag_items"), (list, tuple)) else data.get("bag_items")
+        if isinstance(raw_bag, (list, tuple)):
+            bag_items = tuple(str(x).strip() for x in raw_bag if str(x or "").strip())
+            bag_emblems = tuple(x for x in bag_items if self._asset_index.is_emblem_name(x))
+        restored_syn: Dict[str, int] = {}
+        raw_syn = rt.get("active_synergies")
+        if not isinstance(raw_syn, dict): raw_syn = data.get("active_synergies")
+        if isinstance(raw_syn, dict):
+            for b_name, st_val in raw_syn.items():
+                bn = str(b_name or "").strip()
+                if not bn: continue
+                if isinstance(st_val, (int, float)):
+                    if int(st_val) > 0: restored_syn[bn] = int(st_val)
+                elif isinstance(st_val, dict):
+                    tier = int(st_val.get("active_tier_level", 0) or 0); tot = int(st_val.get("total_effective_count", 0) or 0)
+                    if tier >= 1 and tot > 0: restored_syn[bn] = tot
+        return {
+            "match_id": str(data.get("match_id") or rt.get("match_id") or "").strip(),
+            "is_match_ended": bool(rt.get("is_match_ended", False)) or str(data.get("status") or "").strip().lower() in ("ended", "completed"),
+            "end_reason": str(data.get("end_reason") or rt.get("end_reason") or ""),
+            "hp": hp,
+            "gold": metrics["gold"], "current_pop": metrics["current_pop"],
+            "max_pop": metrics["max_pop"], "trailblaze_power": metrics["trailblaze_power"],
+            "stage": (extract_stage_code(raw_stage) or raw_stage) if raw_stage else "",
+            "partner": partner,
+            "investment_environments": tuple(envs_list), "env_id_set": frozenset(envs_list),
+            "investment_strategies": strats, "strategy_id_set": frozenset(strats),
+            "strategy_bitmask_val": self._asset_index.mask_of("strategy", strats, create = True),
+            "main_bond": str(data.get("main_bond") or rt.get("main_bond") or "").strip(),
+            "secondary_bonds": _dedup_clean_tuple(raw_sec),
+            "temporary_role_bonds": restored_trb,
+            "match_bosses": _normalize_bosses(raw_bosses) if isinstance(raw_bosses, (list, tuple)) else _EMPTY_BOSSES,
+            "explicit_current_boss": str(raw_cb).strip() if raw_cb is not None and str(raw_cb).strip() else None,
+            "enemy_affixes": _dedup_clean_tuple(raw_aff) if isinstance(raw_aff, (list, tuple)) else (),
+            "selected_chimeras": _dedup_clean_tuple(raw_chi) if isinstance(raw_chi, (list, tuple)) else (),
+            "role_halos_memory": halos_memory,
+            "field_units": field_units, "field_characters_cache": field_cache,
+            "bench_units": bench_units, "bag_items": bag_items, "bag_emblems": bag_emblems,
+            "active_synergies": restored_syn, "active_synergy_names": frozenset(restored_syn.keys()),
+            "synergy_bitmask_val": self._asset_index.mask_of("synergy", restored_syn.keys(), create = True),
+        }
     def to_dict(self) -> Dict[str, Any]:
         snap = self._snapshot; d = snap.to_dict()
         with self._lock: d["field_characters"] = {role: rec.to_dict() for role, rec in self._field_characters_cache.items()}

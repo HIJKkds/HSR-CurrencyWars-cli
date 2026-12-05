@@ -38,6 +38,45 @@ def read_unified_api_state() -> Optional[Dict[str, Any]]:
     except Exception:
         return None
 
+_TRUTHY_ENV = frozenset({"1", "true", "yes", "on"})
+#: legacy 端口环境变量覆盖顺序（与 Node 插件 cli_plugin/dsh/index.js 完全一致）。
+_LEGACY_PORT_ENV_VARS = ("CW_BRIDGE_PORT", "CW_DAEMON_PORT")
+
+
+def _env_flag(name: str) -> bool:
+    """读取布尔型环境变量（1/true/yes/on 视为真，其余一律假）。"""
+    return str(os.environ.get(name) or "").strip().lower() in _TRUTHY_ENV
+
+
+def legacy_daemon_enabled() -> bool:
+    """旧独立 18766 守护进程开关：仅显式 CW_ALLOW_LEGACY_DAEMON=1 才允许探测/使用。"""
+    return _env_flag("CW_ALLOW_LEGACY_DAEMON")
+
+
+def get_legacy_daemon_port(default: int = DEFAULT_DAEMON_PORT) -> int:
+    """legacy 守护进程端口：CW_BRIDGE_PORT / CW_DAEMON_PORT 环境变量覆盖（Node 端同序同名）。"""
+    for name in _LEGACY_PORT_ENV_VARS:
+        raw = str(os.environ.get(name) or "").strip()
+        if not raw:
+            continue
+        try:
+            port = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if 0 < port <= 65535:
+            return port
+    return int(default)
+
+
+def get_legacy_daemon_host(default: str = DEFAULT_DAEMON_HOST) -> str:
+    """legacy 守护进程地址：CW_BRIDGE_HOST / CW_DAEMON_HOST 环境变量覆盖（Node 端同序同名）。"""
+    for name in ("CW_BRIDGE_HOST", "CW_DAEMON_HOST"):
+        raw = str(os.environ.get(name) or "").strip()
+        if raw:
+            return raw
+    return str(default)
+
+
 def get_contract_path() -> Path:
     """契约文件路径（支持 CW_BRIDGE_CONTRACT 环境变量覆盖，便于灰度/测试）。"""
     override = os.environ.get("CW_BRIDGE_CONTRACT")
@@ -249,6 +288,7 @@ def normalize_box_center(det: Dict[str, Any]) -> Tuple[Optional[List[int]], List
 __all__ = [ "BRIDGE_SCHEMA_VERSION", "BRIDGE_IMPL", "CONTRACT_VERSION", "CONTRACT_FILENAME",
     "DEFAULT_DAEMON_HOST", "DEFAULT_DAEMON_PORT", "UNIFIED_API_HOST", "UNIFIED_API_PORT",
     "UNIFIED_AGENT_PREFIX", "UNIFIED_API_STATE_FILENAME", "get_unified_api_state_path",
+    "legacy_daemon_enabled", "get_legacy_daemon_port", "get_legacy_daemon_host",
     "read_unified_api_state", "get_contract_path", "load_bridge_contract", "get_contract_digest",
     "get_contract_capabilities", "get_contract_error_codes", "get_contract_action_names",
     "get_contract_query_kinds", "get_contract_handle_domains", "LITE_OBSERVE_FIELDS",

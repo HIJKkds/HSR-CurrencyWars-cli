@@ -587,9 +587,23 @@ class StarRailCapture:
         with self._frame_lock:
             return self._latest_frame.copy() if self._latest_frame is not None else None
 
+    def _close_bitblt_surface(self) -> None:
+        """原子摘下并释放 BitBlt GDI 表面（可在任意生命周期状态下重复调用）。"""
+        lock = getattr(self, "_bitblt_lock", None)
+        if lock is None:
+            surface, self._bitblt_surface = getattr(self, "_bitblt_surface", None), None
+        else:
+            with lock:
+                surface, self._bitblt_surface = getattr(self, "_bitblt_surface", None), None
+        if surface is not None:
+            try: surface.close()
+            except Exception as exc: logger.debug("释放 BitBlt 表面失败: %s", exc)
+
     def stop(self):
         """安全停止捕获会话并释放系统资源（幂等，可并发调用）。"""
         with self._state_lock:
+            # 无论是否处于运行态都清理 BitBlt GDI 表面，避免停止后残留 DC/位图句柄
+            self._close_bitblt_surface()
             if not self.is_running and not self._capture_thread:
                 return
             logger.info("正在停止捕获服务...")
@@ -621,9 +635,7 @@ class StarRailCapture:
                 self._capture_thread = None
             self._capture_obj = None
             self._capture_ready.clear()
-            with self._bitblt_lock:
-                if self._bitblt_surface is not None:
-                    self._bitblt_surface.close()
+            self._close_bitblt_surface()
             with self._frame_lock:
                 self._latest_frame = None
                 self._deferred_raw_frame = None

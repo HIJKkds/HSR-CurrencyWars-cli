@@ -69,6 +69,11 @@ for _fn, _argtypes, _restype in (
     (user32.SetForegroundWindow, [wintypes.HWND], wintypes.BOOL),
     (user32.GetWindowThreadProcessId, [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
     (user32.AttachThreadInput, [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL], wintypes.BOOL),
+    (user32.ScreenToClient, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+    (user32.ClientToScreen, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+    (user32.PostMessageW, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM], wintypes.BOOL),
+    (user32.MapVirtualKeyW, [wintypes.UINT, wintypes.UINT], wintypes.UINT),
+    (user32.GetSystemMetrics, [ctypes.c_int], ctypes.c_int),
     (kernel32.GetCurrentThreadId, [], wintypes.DWORD),
 ):
     _fn.argtypes, _fn.restype = _argtypes, _restype
@@ -634,12 +639,15 @@ class ActionExecutor:
                 with self.cursor_clip_guard(x=int(x), y=int(y), radius=clip_radius, box=clip_box):
                     inp_down = _mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTDOWN | flags_base)
                     inp_up = _mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTUP | flags_base)
+                    down_sent = None
                     try:
-                        self._send_inputs([inp_down])
+                        down_sent = self._send_inputs([inp_down])
                         self._sleep(GLOBAL_SETTINGS.timing.fast_restore_delay_s)
                         self.guard_kill_switch()
                     finally:
-                        self._send_inputs([inp_up])
+                        # 仅在 LEFT DOWN 确认送达后才补发 LEFTUP；发送异常/未按下时绝不误发抬起
+                        if down_sent is not None and not self._is_send_failed(down_sent, 1):
+                            self._send_inputs([inp_up])
                 self._send_inputs([_mouse_input(old_nx, old_ny, MOUSEEVENTF_MOVE | flags_base)])
             else:
                 self.guard_kill_switch()
@@ -661,7 +669,8 @@ class ActionExecutor:
                             return self._mark(record, reason, diag)
                         self._sleep(delay_s); self.guard_kill_switch()
                     finally:
-                        if not self._is_send_failed(down_sent, 1):
+                        # 未确认 LEFT DOWN 送达（异常/0 送达）时绝不补发 LEFTUP
+                        if down_sent is not None and not self._is_send_failed(down_sent, 1):
                             up_sent = self._send_inputs(
                                 [_mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTUP | flags_base)])
                             self._sleep(0.03)
@@ -835,7 +844,8 @@ class ActionExecutor:
                         return self._mark(record, reason, diag)
                     self._sleep(hold_time_s); self.guard_kill_switch()
                 finally:
-                    if not self._is_send_failed(key_down_sent, 1):
+                    # 仅在 KEY DOWN 确认送达后才补发 KEYUP；发送异常/未送达时绝不误发抬起
+                    if key_down_sent is not None and not self._is_send_failed(key_down_sent, 1):
                         self._send_inputs([inp_up])
             else:
                 self.action_history.append(record)

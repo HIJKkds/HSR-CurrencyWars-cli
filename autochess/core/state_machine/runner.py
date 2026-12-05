@@ -119,13 +119,32 @@ class CurrencyWarGameRunner:
             if getattr(getattr(self, "session_store", None), "_closed", False):
                 from core.state_machine._session.store import MatchSessionStore
                 self.session_store = MatchSessionStore(session_dir = getattr(self.session_store, "session_dir", None))
-            self._thread = threading.Thread(target = self._run_loop, daemon = True, name = "CurrencyWarRunnerThread")
             try:
-                if not self.capture_device.start(): logger.warning("常驻捕获启动失败，回退单帧捕获。")
-            except Exception as e: logger.warning("常驻捕获启动失败，回退单帧捕获: %s", e)
-            self._thread.start()
-            self._start_kill_switch_sentinel()
+                self._thread = threading.Thread(target = self._run_loop, daemon = True, name = "CurrencyWarRunnerThread")
+                try:
+                    if not self.capture_device.start(): logger.warning("常驻捕获启动失败，回退单帧捕获。")
+                except Exception as e: logger.warning("常驻捕获启动失败，回退单帧捕获: %s", e)
+                self._thread.start()
+                self._start_kill_switch_sentinel()
+            except BaseException:
+                # 启动失败回滚：复位 _running/_thread，并确保已创建线程不会继续空转
+                self._rollback_start_locked()
+                raise
         self.log("🚀【货币战争全自动对局】主控调度中枢已启动！")
+    def _rollback_start_locked(self) -> None:
+        """start() 异常回滚：复位运行标记、置停事件并摘除线程/急停监视引用（锁内调用）。"""
+        self._running, self._paused = False, False
+        self._stop_event.set()
+        self._pause_event.set()
+        thread, self._thread = self._thread, None
+        self._kill_switch_thread = None
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            # 已创建线程见 stop_event 会立即退出；短超时 join 兜底，绝不把启动失败变成后台泄漏
+            try: thread.join(timeout = 1.0)
+            except Exception: pass
+            with self._lifecycle_lock:
+                # 仍未退出则保留引用，阻止 start() 在旧线程存活期间重入
+                if thread.is_alive(): self._thread = thread
     def _probe_kill_switch(self) -> None:
         guard = getattr(self.executor, "guard_kill_switch", None)
         if callable(guard): return guard()
@@ -180,12 +199,14 @@ class CurrencyWarGameRunner:
             self._running = False
             self._stop_event.set()
             self._pause_event.set()
-            thread_to_join, self._thread = self._thread, None
-        if thread_to_join and thread_to_join.is_alive() and thread_to_join is not threading.current_thread():
-            thread_to_join.join(timeout = 2.0)
+            # 锁内只记录待停线程，绝不提前摘引用：join 未确认退出前 start() 必须被 _thread.is_alive() 拒绝
+            thread_to_join = getattr(self, "_thread", None)
+        if thread_to_join is not None and thread_to_join is not threading.current_thread():
+            if thread_to_join.is_alive(): thread_to_join.join(timeout = 2.0)
+            with self._lifecycle_lock:
+                # 仅在确认退出后摘链；线程仍存活时保留引用，阻断 start() 重入
+                if not thread_to_join.is_alive(): self._thread = None
             if thread_to_join.is_alive():
-                with self._lifecycle_lock:
-                    if self._thread is None: self._thread = thread_to_join
                 self.log("工作线程 2s 内未退出，将在当前迭代结束后自行退出（不会重复启动）。")
         try: self.capture_device.stop()
         except Exception: pass

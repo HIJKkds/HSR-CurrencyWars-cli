@@ -203,18 +203,25 @@ mod shm_win32 {
 
 struct NativeOps {
     actor: std::sync::Mutex<ActionActor>,
+    /// Shared `dry_run` authority (same `Arc` as [`DataPlaneState`]): read before every input op.
+    dry_run: Arc<std::sync::atomic::AtomicBool>,
+    /// Launch-time floor: once started in rehearsal the process can never become live.
+    launch_dry_run: bool,
     #[cfg(windows)]
-    capture_cache: std::sync::Mutex<Option<(isize, cw_core::capture::Win32Capture, cw_core::capture::FrameBuffer)>>,
+    capture_cache: std::sync::Mutex<Option<(isize, u32, cw_core::capture::Win32Capture, cw_core::capture::FrameBuffer)>>,
     #[cfg(windows)]
     shm_writer: std::sync::Mutex<shm_win32::ShmFrameWriter>,
     vision_cache: std::sync::Mutex<Option<(String, Arc<cw_core::vision::VisionPipeline>)>>,
 }
 impl NativeOps {
-    fn new(dry_run: bool, abort_flag: Arc<std::sync::atomic::AtomicBool>) -> Self {
+    fn new(dry_run: bool, abort_flag: Arc<std::sync::atomic::AtomicBool>, dry_run_flag: Arc<std::sync::atomic::AtomicBool>) -> Self {
         let mut cfg = cw_core::action::ActionConfig::default();
         cfg.dry_run = dry_run;
         Self {
-            actor: std::sync::Mutex::new(ActionActor::spawn_with_abort(cfg, Some(abort_flag))),
+            // The actor keeps the shared latch, so a later tightening takes effect immediately.
+            actor: std::sync::Mutex::new(ActionActor::spawn_with_state(cfg, Some(abort_flag), Arc::clone(&dry_run_flag))),
+            dry_run: dry_run_flag,
+            launch_dry_run: dry_run,
             #[cfg(windows)]
             capture_cache: std::sync::Mutex::new(None),
             #[cfg(windows)]
@@ -222,11 +229,22 @@ impl NativeOps {
             vision_cache: std::sync::Mutex::new(None),
         }
     }
-    fn actor(&self) -> Result<std::sync::MutexGuard<'_, ActionActor>, String> {
-        self.actor.lock().map_err(|_| "动作执行器锁中毒".to_string())
+    /// Live dry-run state shared with the data plane and the input actor (tightening only).
+    fn effective_dry_run(&self, op_dry_run: bool) -> bool {
+        op_dry_run || self.launch_dry_run || self.dry_run.load(std::sync::atomic::Ordering::Acquire)
+    }
+    /// A panicked action thread must not take the whole data plane down: recover the guard.
+    fn actor(&self) -> std::sync::MutexGuard<'_, ActionActor> {
+        self.actor.lock().unwrap_or_else(|poisoned| {
+            tracing::error!(target: "cw_core::native_svc", "动作执行器锁中毒，回收内部状态后继续");
+            poisoned.into_inner()
+        })
     }
     fn get_or_load_pipeline(&self, model_path: &str) -> Result<Arc<cw_core::vision::VisionPipeline>, String> {
-        let mut guard = self.vision_cache.lock().map_err(|_| "视觉缓存锁中毒".to_string())?;
+        let mut guard = self.vision_cache.lock().unwrap_or_else(|poisoned| {
+            tracing::error!(target: "cw_core::native_svc", "视觉缓存锁中毒，回收内部状态后继续");
+            poisoned.into_inner()
+        });
         if let Some((cached_path, pipeline)) = guard.as_ref() {
             if cached_path == model_path { return Ok(Arc::clone(pipeline)); }
         }
@@ -298,16 +316,28 @@ impl DataPlaneOps for NativeOps {
         let prefer_shm = params.get("prefer_shm").map(cw_core::pipe_service::py_truthy).unwrap_or(false);
         let _ = prefer_shm;
         platform!({
-            let hwnd = probe_window().hwnd.ok_or_else(|| "未找到游戏窗口".to_string())?;
-            let mut guard = self.capture_cache.lock().map_err(|_| "采集缓存锁中毒".to_string())?;
-            let need_new = guard.as_ref().map(|(cached_hwnd, _, _)| *cached_hwnd != hwnd).unwrap_or(true);
+            let probe = probe_window();
+            let hwnd = probe.hwnd.ok_or_else(|| "未找到游戏窗口".to_string())?;
+            let mut guard = self.capture_cache.lock().unwrap_or_else(|poisoned| {
+                tracing::error!(target: "cw_core::native_svc", "采集缓存锁中毒，回收内部状态后继续");
+                poisoned.into_inner()
+            });
+            // A cached HWND is only reused while its owning process is still alive: Windows recycles
+            // handle values, so a restarted game could otherwise be captured through a dead handle.
+            let need_new = match guard.as_ref() {
+                Some((cached_hwnd, cached_pid, _, _)) => *cached_hwnd != hwnd || *cached_pid == 0
+                    || !cw_core::game_window::is_pid_alive(*cached_pid),
+                None => true,
+            };
             if need_new {
                 let source = cw_core::capture::Win32Capture::with_defaults(hwnd).map_err(|e| e.to_string())?;
-                *guard = Some((hwnd, source, cw_core::capture::FrameBuffer::new(0, 0)));
+                *guard = Some((hwnd, probe.pid.unwrap_or(0), source, cw_core::capture::FrameBuffer::new(0, 0)));
             }
-            let (_, source, frame) = guard.as_mut().expect("capture cache populated");
+            let (_, _, source, frame) = guard.as_mut().expect("capture cache populated");
             if let Err(e) = cw_core::capture::FrameSource::capture_into(source, frame) {
                 *guard = None;
+                // The handle is suspect: force the next probe to re-enumerate instead of trusting it.
+                cw_core::game_window::invalidate_game_window_cache();
                 return Err(e.to_string());
             }
             if prefer_shm {
@@ -336,16 +366,21 @@ impl DataPlaneOps for NativeOps {
                 return Err("未找到游戏窗口，无法解析归一化点击坐标".to_string());
             }
             let point = resolve_click_point(x, y, normalized, &probe);
-            if dry_run { return Ok(json!({ "clicked": false, "dry_run": true, "point": [point.x, point.y] })); }
-            self.actor()?.click(point, cw_core::action::ClickButton::Left).map_err(|e| e.to_string())?;
+            // `dry_run` is decided from the live shared latch, never from a start-up copy.
+            if self.effective_dry_run(dry_run) {
+                return Ok(json!({ "clicked": false, "skipped": true, "reason": "dry_run", "dry_run": true, "point": [point.x, point.y] }));
+            }
+            self.actor().click(point, cw_core::action::ClickButton::Left).map_err(|e| e.to_string())?;
             Ok(json!({ "clicked": true, "point": [point.x, point.y] }))
         })
     }
     fn mouse_drag(&self, params: &Value, dry_run: bool) -> Result<Value, String> {
         let (from, to) = parse_drag_points(params)?;
-        if dry_run { return Ok(json!({ "dragged": false, "dry_run": true, "from": [from.x, from.y], "to": [to.x, to.y] })); }
+        if self.effective_dry_run(dry_run) {
+            return Ok(json!({ "dragged": false, "skipped": true, "reason": "dry_run", "dry_run": true, "from": [from.x, from.y], "to": [to.x, to.y] }));
+        }
         platform!({
-            self.actor()?.drag(from, to).map_err(|e| e.to_string())?;
+            self.actor().drag(from, to).map_err(|e| e.to_string())?;
             Ok(json!({ "dragged": true, "from": [from.x, from.y], "to": [to.x, to.y] }))
         })
     }
@@ -394,7 +429,8 @@ fn main() -> std::process::ExitCode {
     println!("cw_native_svc {} 启动: pipe={} dry_run={} protocol={} dpi={}", cw_core::VERSION, config.pipe_name, dry_run, cw_core::pipe_service::PROTOCOL_VERSION, dpi.as_str());
     println!("支持操作: {:?}", NativeOp::all());
     let state = Arc::new(DataPlaneState::new(dry_run));
-    let ops = Arc::new(NativeOps::new(dry_run, state.fused_flag()));
+    // One shared `dry_run` latch is handed to both the state and the input actor.
+    let ops = Arc::new(NativeOps::new(dry_run, state.fused_flag(), state.dry_run_flag()));
     match serve(config, state, ops) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(err) => { eprintln!("数据面服务异常: {err}"); std::process::ExitCode::FAILURE }
@@ -459,5 +495,31 @@ mod tests {
         let (f3, t3) = parse_drag_points(&json!({"from_x": 1, "from_y": 2, "to_x": 3, "to_y": 4})).unwrap();
         assert_eq!(((f3.x, f3.y), (t3.x, t3.y)), ((1, 2), (3, 4)));
         assert!(parse_drag_points(&json!({"x1": 10})).is_err());
+    }
+    fn ops_with_shared_dry_run(dry_run: bool, flag: Arc<std::sync::atomic::AtomicBool>) -> NativeOps {
+        NativeOps::new(dry_run, Arc::new(std::sync::atomic::AtomicBool::new(false)), flag)
+    }
+    #[test]
+    fn input_ops_follow_the_shared_dry_run_latch() {
+        let flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ops = ops_with_shared_dry_run(true, Arc::clone(&flag));
+        assert!(ops.effective_dry_run(true));
+        assert!(ops.effective_dry_run(false), "启动即演练：任何 op 都不得注入");
+        let live_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let live = ops_with_shared_dry_run(false, Arc::clone(&live_flag));
+        assert!(!live.effective_dry_run(false), "未收紧时为实时模式");
+        live_flag.store(true, std::sync::atomic::Ordering::Release);
+        assert!(live.effective_dry_run(false), "数据面收紧后必须立即变为演练态（无需重启）");
+    }
+    #[cfg(windows)]
+    #[test]
+    fn dry_run_click_and_drag_are_marked_skipped() {
+        let ops = ops_with_shared_dry_run(true, Arc::new(std::sync::atomic::AtomicBool::new(true)));
+        let click = ops.mouse_click(&json!({ "x": 100, "y": 200 }), true).expect("dry-run click");
+        assert_eq!((click["skipped"].clone(), click["reason"].clone()), (json!(true), json!("dry_run")));
+        assert_eq!(click["clicked"], json!(false));
+        let drag = ops.mouse_drag(&json!({ "x1": 10, "y1": 20, "x2": 30, "y2": 40 }), true).expect("dry-run drag");
+        assert_eq!((drag["skipped"].clone(), drag["reason"].clone()), (json!(true), json!("dry_run")));
+        assert_eq!(drag["dragged"], json!(false));
     }
 }

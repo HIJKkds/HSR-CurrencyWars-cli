@@ -6,6 +6,7 @@ import inspect
 import logging
 import random
 import re
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -31,6 +32,28 @@ LOCKED_PRIMARY_CARRY_SCORE_BONUS: float = 18.0; UNRELATED_EXTERNAL_CARRY_SCORE_P
 def _safe(fn: Callable[..., Any], *args: Any, default: Any = None, **kwargs: Any) -> Any:
     try: return fn(*args, **kwargs)
     except Exception: return default
+
+#: load_data_weights() 起始必须整体清空的数据字典（避免跨赛季/重载后的脏数据残留）
+_DATA_DICT_ATTRS: Tuple[str, ...] = (
+    "_alias_map", "_char_base_scores", "_char_costs", "_char_positions", "_char_tags", "_char_bonds",
+    "_char_bonds_set", "_bond_types", "_bond_members", "_bond_base_weights", "_norm_char_map",
+    "_name_token_index", "_char_role_types", "_resolve_cache", "_same_char_keys_cache", "_known_char_cache",
+    "_main_bond_roles_cache",
+)
+
+#: 含数据字典的缓存清理（dict 就地 clear，非 dict 则重建为空 dict）
+def _clear_data_dicts(engine: Any) -> None:
+    for attr in _DATA_DICT_ATTRS:
+        current = getattr(engine, attr, None)
+        if isinstance(current, dict):
+            current.clear()
+        else:
+            setattr(engine, attr, {})
+
+def _engine_cache_lock(engine: Any) -> Any:
+    """策略引擎缓存锁（无锁对象时退化为空上下文，保持向后兼容）。"""
+    lock = getattr(engine, "_cache_lock", None)
+    return lock if lock is not None else nullcontext()
 
 def normalize_name_key(name: Any) -> str:
     if name is None: return ""
@@ -322,29 +345,27 @@ class SynergyAndRoleRules:
 
     @classmethod
     def load_data_weights(cls, engine: Any, settings: Any = None) -> None:
-        cfg = settings or GLOBAL_SETTINGS; loaded = cls.load_same_hero_equiv_groups()
+        """加载全部角色/羁绊权重数据：起始全量清空数据字典，逐条记录容错解析。"""
+        with _engine_cache_lock(engine):
+            cls._load_data_weights_locked(engine, settings)
+
+    @classmethod
+    def _load_data_weights_locked(cls, engine: Any, settings: Any = None) -> None:
+        cfg = settings or GLOBAL_SETTINGS
+        _clear_data_dicts(engine)
+        loaded = cls.load_same_hero_equiv_groups()
         if loaded: engine._same_hero_equiv_groups = loaded
-        repo = fetch_data_repository(getattr(engine, "data_path", None)); engine._alias_map.clear(); raw_alias = repo.get_json("character_alias.json", default=None)
+        repo = fetch_data_repository(getattr(engine, "data_path", None)); raw_alias = _safe(repo.get_json, "character_alias.json", default=None)
         if isinstance(raw_alias, dict):
-            for k, v in raw_alias.items(): engine._alias_map[str(k).strip().lower()] = str(v).strip()
-        char_data = repo.get_json("characters.json", default=None)
+            for k, v in raw_alias.items():
+                try: engine._alias_map[str(k).strip().lower()] = str(v).strip()
+                except Exception as exc: logger.debug("跳过非法 alias 记录 %r: %s", k, exc)
+        char_data = _safe(repo.get_json, "characters.json", default=None)
         if char_data and isinstance(char_data, (dict, list)):
             chars = char_data.get("characters", char_data.values()) if isinstance(char_data, dict) else char_data
             for c in chars:
-                if not isinstance(c, dict) or not c.get("name", "").strip(): continue
-                name, cost = c["name"].strip(), int(c.get("cost", 1)); base = c.get("base_score")
-                engine._char_base_scores[name] = float(base if base is not None else cfg.bench.cost_to_base_score.get(cost, cfg.bench.default_base_score))
-                engine._char_costs[name], engine._char_positions[name] = cost, c.get("position", "前后排")
-                if not isinstance(getattr(engine, "_char_tags", None), dict): engine._char_tags = {}
-                engine._char_tags[name] = [str(t).strip() for t in (c.get("tags") or []) if str(t).strip()]; engine._norm_char_map[normalize_name_key(name)] = name
-                cid = str(c.get("id") or "").strip().lower()
-                if cid: engine._alias_map[cid] = name
-                engine._alias_map[name.lower()] = name
-                for al in c.get("aliases", []): engine._alias_map[str(al).strip().lower()] = name
-                b_list = [(mb.get("name", "") if isinstance(mb, dict) else str(mb)) for mb in c.get("multi_bonds", [])]; b_list = [b for b in b_list if b]; sb = c.get("single_bond")
-                sbn = (sb.get("name", "") if isinstance(sb, dict) else str(sb)) if sb else ""
-                if sbn: b_list.append(sbn)
-                engine._char_bonds[name] = b_list; engine._char_bonds_set[name] = frozenset(b_list)
+                try: cls._ingest_character(engine, c, cfg)
+                except Exception as exc: logger.warning("跳过非法角色记录（建议检查 characters.json）: %r | %s", c if isinstance(c, str) else type(c).__name__, exc)
         token_hits: Dict[str, Set[str]] = {}
         for canonical in engine._char_base_scores:
             tokens = [t for t in _NAME_SEPARATORS_RE.split(str(canonical)) if t]; canon_key = normalize_name_key(canonical)
@@ -352,16 +373,20 @@ class SynergyAndRoleRules:
             for token in tokens:
                 token_key = normalize_name_key(token)
                 if len(token_key) >= 2 and token_key != canon_key: token_hits.setdefault(token_key, set()).add(str(canonical))
-        engine._name_token_index = {k: sorted(v, key=lambda n: (len(n), n))[0] for k, v in token_hits.items()}; bonds_data = repo.get_json("bonds.json", default=None)
+        engine._name_token_index = {k: sorted(v, key=lambda n: (len(n), n))[0] for k, v in token_hits.items()}; bonds_data = _safe(repo.get_json, "bonds.json", default=None)
         bond_members_acc: Dict[str, Set[str]] = {}
         for b in (bonds_data if isinstance(bonds_data, list) else ()) or ():
-            if not isinstance(b, dict): continue
-            bname = b.get("name", "").strip()
-            if not bname: continue
-            engine._bond_base_weights[bname] = float(b.get("base_weight", 1.0)); mset = bond_members_acc.setdefault(bname, set())
-            for mem in (b.get("characters") or ()):
-                mn = (mem.get("name", "") if isinstance(mem, dict) else str(mem)).strip()
-                if mn: mset.add(mn)
+            try:
+                if not isinstance(b, dict): continue
+                bname = str(b.get("name", "")).strip()
+                if not bname: continue
+                try: engine._bond_base_weights[bname] = float(b.get("base_weight", 1.0))
+                except (TypeError, ValueError) as exc: logger.debug("羁绊 %s 的 base_weight 非法，回退 1.0: %s", bname, exc)
+                mset = bond_members_acc.setdefault(bname, set())
+                for mem in (b.get("characters") or ()):
+                    mn = (mem.get("name", "") if isinstance(mem, dict) else str(mem)).strip()
+                    if mn: mset.add(mn)
+            except Exception as exc: logger.warning("跳过非法羁绊记录: %s", exc)
         for cname, blist in engine._char_bonds.items():
             for bn in blist:
                 if bn: bond_members_acc.setdefault(bn, set()).add(cname)
@@ -376,13 +401,43 @@ class SynergyAndRoleRules:
         engine._char_role_types = role_cls_map; engine._bond_types = _load_class_map(repo, "bond_classifications.json", "bonds", ("主攻", "辅助", "陷阱"))
 
     @staticmethod
+    def _ingest_character(engine: Any, record: Any, cfg: Any) -> None:
+        """单条角色记录写入（任一字段非法只抛异常由调用方跳过该条，不影响其余角色）。"""
+        if not isinstance(record, dict): return
+        raw_name = record.get("name", "")
+        name = str(raw_name or "").strip()
+        if not name: return
+        try: cost = int(record.get("cost", 1))
+        except (TypeError, ValueError): cost = 1
+        if cost < 0: cost = 1
+        base = record.get("base_score")
+        try: base_score = float(base) if base is not None else float(cfg.bench.cost_to_base_score.get(cost, cfg.bench.default_base_score))
+        except (TypeError, ValueError): base_score = float(cfg.bench.default_base_score)
+        engine._char_base_scores[name] = base_score
+        engine._char_costs[name], engine._char_positions[name] = cost, str(record.get("position", "前后排") or "前后排")
+        if not isinstance(getattr(engine, "_char_tags", None), dict): engine._char_tags = {}
+        engine._char_tags[name] = [str(t).strip() for t in (record.get("tags") or []) if str(t).strip()]; engine._norm_char_map[normalize_name_key(name)] = name
+        cid = str(record.get("id") or "").strip().lower()
+        if cid: engine._alias_map[cid] = name
+        engine._alias_map[name.lower()] = name
+        for al in (record.get("aliases") or ()):
+            alias_key = str(al).strip().lower()
+            if alias_key: engine._alias_map[alias_key] = name
+        b_list = [(mb.get("name", "") if isinstance(mb, dict) else str(mb)) for mb in (record.get("multi_bonds") or [])]; b_list = [b for b in b_list if b]; sb = record.get("single_bond")
+        sbn = (sb.get("name", "") if isinstance(sb, dict) else str(sb)) if sb else ""
+        if sbn: b_list.append(sbn)
+        engine._char_bonds[name] = b_list; engine._char_bonds_set[name] = frozenset(b_list)
+
+    @staticmethod
     def resolve_role_name(engine: Any, raw_input: Any) -> str:
         if not raw_input or str(raw_input).strip() in ("", "empty"): return ""
         clean = str(raw_input).strip(); cached = engine._resolve_cache.get(clean)
         if cached is not None: return cached
         result = SynergyAndRoleRules.resolve_role_name_uncached(engine, clean)
-        if len(engine._resolve_cache) >= 4096: engine._resolve_cache.clear()
-        engine._resolve_cache[clean] = result; return result
+        with _engine_cache_lock(engine):
+            if len(engine._resolve_cache) >= 4096: engine._resolve_cache.clear()
+            engine._resolve_cache[clean] = result
+        return result
 
     @staticmethod
     def resolve_role_name_uncached(engine: Any, clean: str) -> str:
@@ -415,8 +470,10 @@ class SynergyAndRoleRules:
         for grp in engine._same_hero_equiv_groups:
             members = [str(m or "").strip() for m in grp]; expanded = {v for ms in members if ms for v in (ms, ms.lower(), normalize_name_key(ms)) if v}
             if keys & expanded: keys |= expanded
-        if len(engine._same_char_keys_cache) >= 4096: engine._same_char_keys_cache.clear()
-        engine._same_char_keys_cache[raw] = frozenset(keys); return keys
+        with _engine_cache_lock(engine):
+            if len(engine._same_char_keys_cache) >= 4096: engine._same_char_keys_cache.clear()
+            engine._same_char_keys_cache[raw] = frozenset(keys)
+        return keys
 
     @staticmethod
     def is_known_character(engine: Any, name: str) -> bool:
@@ -432,8 +489,10 @@ class SynergyAndRoleRules:
             if "empty" in clean or "空" in clean: res = False
             elif is_clickable_special_item(raw) or is_functional_item(raw): res = False
             else: res = engine.resolve_role_name(raw) in engine._char_base_scores or clean in engine._char_base_scores
-        if len(engine._known_char_cache) >= 4096: engine._known_char_cache.clear()
-        engine._known_char_cache[raw] = res; return res
+        with _engine_cache_lock(engine):
+            if len(engine._known_char_cache) >= 4096: engine._known_char_cache.clear()
+            engine._known_char_cache[raw] = res
+        return res
 
     @staticmethod
     def is_placeholder_unit(engine: Any, unit: Any) -> bool:

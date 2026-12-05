@@ -263,6 +263,27 @@ def render_full_annotations(
     return font_drawer.draw_banner_texts_batch(annotated, text_items)
 
 
+def _write_encoded_image(image: np.ndarray, path: Path, ext: str = ".png") -> bool:
+    """编码并写入图像：cv2.imencode 失败时记录日志并返回 False，绝不写入空文件或静默跳过异常。"""
+    if image is None or not isinstance(image, np.ndarray) or image.size == 0:
+        logger.warning("图像为空，跳过写入: %s", path)
+        return False
+    try:
+        ok, encoded = cv2.imencode(ext, image)
+    except Exception as exc:
+        logger.error("cv2.imencode 异常，跳过写入 %s: %s", path, exc)
+        return False
+    if not ok or encoded is None or int(getattr(encoded, "size", 0) or 0) <= 0:
+        logger.error("cv2.imencode 编码失败，跳过写入: %s", path)
+        return False
+    try:
+        encoded.tofile(str(path))
+        return True
+    except Exception as exc:
+        logger.error("图像写入文件失败 %s: %s", path, exc)
+        return False
+
+
 def build_pair_comparison_card(
     font_drawer: ChineseLabelDrawer, crop_img: np.ndarray, gallery_img: np.ndarray,
     target_title: str, match_title: str, similarity: float, yolo_conf: float, save_path: Path,
@@ -279,14 +300,14 @@ def build_pair_comparison_card(
     cv2.putText(card, "<=>", (204, y_off + box_size // 2 + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 220, 255), 1, cv2.LINE_AA)
     card = font_drawer.draw_banner_text(card, "【截获切片】", (x1_off + 45, y_off + box_size + 4), font_size=12, text_color=(180, 180, 180), alpha=0.0)
     card = font_drawer.draw_banner_text(card, "【图库参考模板】", (x2_off + 35, y_off + box_size + 4), font_size=12, text_color=(0, 240, 120), alpha=0.0)
-    cv2.imencode(".png", card)[1].tofile(str(save_path))
+    _write_encoded_image(card, save_path)
 
 
 def build_overview_comparison_board(font_drawer: ChineseLabelDrawer, records: List[Dict[str, Any]], save_path: Path) -> None:
     if not records:
         blank = np.full((120, 500, 3), 35, dtype=np.uint8)
         blank = font_drawer.draw_banner_text(blank, "本帧未检出需要匹配的卡槽或装备目标", (30, 45), font_size=16, text_color=(200, 200, 200), alpha=0.0)
-        cv2.imencode(".png", blank)[1].tofile(str(save_path))
+        _write_encoded_image(blank, save_path)
         return
     row_h, board_w, header_h, thumb = 100, 920, 60, 76
     board = np.full((header_h + len(records) * row_h + 20, board_w, 3), 28, dtype=np.uint8)
@@ -313,7 +334,7 @@ def build_overview_comparison_board(font_drawer: ChineseLabelDrawer, records: Li
              "pos": (380, y_base + 48), "font_size": 13, "text_color": sim_color, "alpha": 0.0},
         ])
     board = font_drawer.draw_banner_texts_batch(board, text_items)
-    cv2.imencode(".png", board)[1].tofile(str(save_path))
+    _write_encoded_image(board, save_path)
 
 
 _HTML_HEAD = (
@@ -345,16 +366,16 @@ def generate_html_report(session_dir: Path, meta: Dict[str, Any]) -> None:
         ocr = det.get("ocr") or {}
         dec = ocr.get("decision") or {}
         links = [
-            f'<a href="{f}" target="_blank">{title}</a>'
+            f'<a href="{esc(str(f))}" target="_blank">{esc(str(title))}</a>'
             for f, title in (
                 (det.get("crop_file"), "切片"), (det.get("gallery_template_file"), "模板"),
                 (det.get("comparison_card_file"), "对比卡"),
             )
-            if f
+            if f and (p / str(f)).is_file()
         ]
         rows.append(
-            "<tr><td>" + str(det.get("index", 0))
-            + "</td><td>" + esc(str(det.get("cn_name", det.get("class_name", "")))) + " (" + str(det.get("class_name", "")) + ")"
+            "<tr><td>" + esc(str(det.get("index", 0)))
+            + "</td><td>" + esc(str(det.get("cn_name", det.get("class_name", "")))) + " (" + esc(str(det.get("class_name", ""))) + ")"
             + f"</td><td>{float(det.get('conf', 0.0)):.2f}"
             + "</td><td>" + esc(str(match.get("friendly_name") or det.get("name") or "-"))
             + f"</td><td>{float(match.get('similarity', det.get('similarity', 0.0))) * 100:.1f}%"
@@ -366,8 +387,8 @@ def generate_html_report(session_dir: Path, meta: Dict[str, Any]) -> None:
     table_body = "\n".join(rows) if rows else "<tr><td colspan='8'>未检测到有效目标</td></tr>"
     (p / "report.html").write_text(
         _HTML_HEAD.format(
-            timestamp=meta.get("timestamp", ""), datetime=meta.get("datetime", ""),
-            source=meta.get("source", ""), total_ms=float(meta.get("performance", {}).get("total_pipeline_ms", 0.0)),
+            timestamp=esc(str(meta.get("timestamp", ""))), datetime=esc(str(meta.get("datetime", ""))),
+            source=esc(str(meta.get("source", ""))), total_ms=float(meta.get("performance", {}).get("total_pipeline_ms", 0.0)),
             table_body=table_body,
         ),
         encoding="utf-8",
@@ -490,8 +511,8 @@ class FrameReporter:
             for sub in ("crops", "matched_gallery", "comparisons"):
                 (session_dir / sub).mkdir(parents=True, exist_ok=True)
             ann_path = session_dir / "annotated_capture.png"
-            cv2.imencode(".png", frame)[1].tofile(str(session_dir / "raw_capture.png"))
-            cv2.imencode(".png", annotated_frame)[1].tofile(str(ann_path))
+            _write_encoded_image(frame, session_dir / "raw_capture.png")
+            ann_ok = _write_encoded_image(annotated_frame, ann_path)
             drawer = getattr(owner, "font_drawer", None) or ChineseLabelDrawer()
             records: List[Dict[str, Any]] = []
             for t in targets:
@@ -501,7 +522,7 @@ class FrameReporter:
                 if crop.size <= 0:
                     continue
                 crop_rel = f"crops/{idx:02d}_{t['class_name']}.png"
-                cv2.imencode(".png", crop)[1].tofile(str(session_dir / crop_rel))
+                _write_encoded_image(crop, session_dir / crop_rel)
                 t["crop_file"] = crop_rel
                 m_info = t.get("match") or {}
                 tmpl_p = m_info.get("template_path", "") if isinstance(m_info, dict) else ""
@@ -509,7 +530,7 @@ class FrameReporter:
                 if gal_img is None or gal_img.size == 0:
                     gal_img = np.full_like(crop, 128)
                 gal_rel = f"matched_gallery/{idx:02d}_gallery.png"
-                cv2.imencode(".png", gal_img)[1].tofile(str(session_dir / gal_rel))
+                _write_encoded_image(gal_img, session_dir / gal_rel)
                 t["gallery_template_file"] = gal_rel
                 comp_rel = f"comparisons/{idx:02d}_comparison.png"
                 build_pair_comparison_card(drawer, crop, gal_img, t.get("name") or t.get("cn_name") or "",
@@ -525,12 +546,11 @@ class FrameReporter:
             generate_html_report(session_dir, report)
             report["session_dir"] = str(session_dir)
             report["report_path"] = str(session_dir / "report.html")
-            report["annotated_path"] = str(ann_path)
+            report["annotated_path"] = str(ann_path) if ann_ok else ""
         elif should_write_preview:
             preview_path = owner.output_base / "live_preview.jpg"
             preview_path.parent.mkdir(parents=True, exist_ok=True)
-            cv2.imencode(".jpg", annotated_frame)[1].tofile(str(preview_path))
-            report["annotated_path"] = str(preview_path)
+            report["annotated_path"] = str(preview_path) if _write_encoded_image(annotated_frame, preview_path, ".jpg") else ""
         return report
 
 

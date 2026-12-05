@@ -40,6 +40,7 @@ pub enum ProtocolError {
     #[error("协议帧超长: {0} 字节")] TooLarge(usize),
     #[error("急停已锁存（FUSED），拒绝操作")] Fused,
     #[error("dry_run 只能单调收紧，放宽需先 reset_abort")] DryRunRelaxDenied,
+    #[error("放宽 dry_run 需要 confirm=true 显式确认")] DryRunRelaxConfirmRequired,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -83,14 +84,23 @@ pub struct NativeResponse {
     #[serde(skip_serializing_if = "Value::is_null")] pub result: Value,
     #[serde(skip_serializing_if = "String::is_empty")] pub reason: String,
     #[serde(skip_serializing_if = "String::is_empty")] pub message: String,
+    /// The op was accepted but deliberately not executed (e.g. `dry_run`).
+    #[serde(skip_serializing_if = "is_false")] pub skipped: bool,
     pub dry_run: bool, pub fused: bool,
 }
+/// `skip_serializing_if` helper: `false` is the default and stays off the wire.
+fn is_false(value: &bool) -> bool { !*value }
 impl NativeResponse {
     pub fn success(request: &NativeRequest, state: &DataPlaneState, result: Value) -> Self {
         Self { id: request.id, op: request.op.clone(), ok: true, result, message: "ok".into(), dry_run: state.dry_run(), fused: state.is_fused(), ..Default::default() }
     }
     pub fn failure(request: &NativeRequest, state: &DataPlaneState, reason: impl Into<String>, message: impl Into<String>) -> Self {
         Self { id: request.id, op: request.op.clone(), reason: reason.into(), message: message.into(), dry_run: state.dry_run(), fused: state.is_fused(), ..Default::default() }
+    }
+    /// Accepted-but-not-executed receipt (`skipped: true` + machine-readable `reason`).
+    pub fn skipped(request: &NativeRequest, state: &DataPlaneState, reason: impl Into<String>, result: Value) -> Self {
+        Self { id: request.id, op: request.op.clone(), ok: true, result, message: "skipped".into(),
+               reason: reason.into(), skipped: true, dry_run: state.dry_run(), fused: state.is_fused() }
     }
     pub fn to_value(&self) -> Value { serde_json::to_value(self).unwrap_or(Value::Null) }
     pub fn encode_line(&self) -> Vec<u8> { line_bytes(&self.to_value()) }
@@ -100,7 +110,8 @@ impl NativeResponse {
         let text = |k: &str| obj.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
         let flag = |k: &str| obj.get(k).map(py_truthy).unwrap_or(false);
         let result = obj.get("result").cloned().unwrap_or(Value::Null);
-        Ok(Self { id: obj_u64(obj, "id", 0), op: text("op"), ok: flag("ok"), result, reason: text("reason"), message: text("message"), dry_run: flag("dry_run"), fused: flag("fused") })
+        Ok(Self { id: obj_u64(obj, "id", 0), op: text("op"), ok: flag("ok"), result, reason: text("reason"), message: text("message"),
+                  skipped: flag("skipped"), dry_run: flag("dry_run"), fused: flag("fused") })
     }
 }
 pub fn py_truthy(value: &Value) -> bool {
@@ -119,17 +130,26 @@ fn parse_obj(line: &str) -> Result<Value, ProtocolError> {
 }
 fn line_bytes(value: &Value) -> Vec<u8> { let mut bytes = serde_json::to_vec(value).unwrap_or_default(); bytes.push(b'\n'); bytes }
 /// Safety state: one-way `dry_run` tightening plus a FUSED latch.
+///
+/// `dry_run` lives behind an [`Arc<AtomicBool>`] so the input actor
+/// ([`crate::action::ActionActor`]) reads the very same latch before every action instead of
+/// keeping a start-up copy.
 #[derive(Debug)]
-pub struct DataPlaneState { dry_run: AtomicBool, fused: Arc<AtomicBool>, abort_epoch: AtomicU64, frame_seq: AtomicU64, started_ms: f64, max_instances: u32 }
+pub struct DataPlaneState { dry_run: Arc<AtomicBool>, fused: Arc<AtomicBool>, abort_epoch: AtomicU64, relax_count: AtomicU64, frame_seq: AtomicU64, started_ms: f64, max_instances: u32 }
 impl Default for DataPlaneState { fn default() -> Self { Self::new(false) } }
 impl DataPlaneState {
     pub fn new(dry_run: bool) -> Self {
-        Self { dry_run: AtomicBool::new(dry_run), fused: Arc::new(AtomicBool::new(false)), abort_epoch: AtomicU64::new(0), frame_seq: AtomicU64::new(0), started_ms: crate::capture::now_ms(), max_instances: 8 }
+        Self { dry_run: Arc::new(AtomicBool::new(dry_run)), fused: Arc::new(AtomicBool::new(false)), abort_epoch: AtomicU64::new(0),
+               relax_count: AtomicU64::new(0), frame_seq: AtomicU64::new(0), started_ms: crate::capture::now_ms(), max_instances: 8 }
     }
     pub fn dry_run(&self) -> bool { self.dry_run.load(Ordering::Acquire) }
+    /// The single `dry_run` authority handed to the input actor.
+    pub fn dry_run_flag(&self) -> Arc<AtomicBool> { Arc::clone(&self.dry_run) }
     pub fn is_fused(&self) -> bool { self.fused.load(Ordering::Acquire) }
     pub fn fused_flag(&self) -> Arc<AtomicBool> { Arc::clone(&self.fused) }
     pub fn abort_epoch(&self) -> u64 { self.abort_epoch.load(Ordering::Acquire) }
+    /// How many `reset_abort` calls have relaxed `dry_run` to live input (audit counter).
+    pub fn relax_count(&self) -> u64 { self.relax_count.load(Ordering::Acquire) }
     pub fn frame_seq(&self) -> u64 { self.frame_seq.load(Ordering::Acquire) }
     pub fn max_instances(&self) -> u32 { self.max_instances }
     pub fn bump_frame(&self) -> u64 { self.frame_seq.fetch_add(1, Ordering::AcqRel) + 1 }
@@ -142,12 +162,40 @@ impl DataPlaneState {
         Ok(false)
     }
     pub fn fuse(&self) -> bool { self.fused.swap(true, Ordering::AcqRel) }
-    /// Clear the latch; `(was_fused, was_dry_run, dry_run)`.
+    /// Clear only the FUSED latch: `dry_run` is left exactly as it was.
+    pub fn clear_fused(&self) -> bool {
+        let was_fused = self.fused.swap(false, Ordering::AcqRel);
+        if was_fused { self.abort_epoch.fetch_add(1, Ordering::AcqRel); }
+        was_fused
+    }
+    /// Clear the latch and re-arm conservatively; `(was_fused, was_dry_run, dry_run)`.
+    ///
+    /// Clearing FUSED and widening `dry_run` are two different safety decisions: without
+    /// `relax_dry_run` the plane stays in (or returns to) rehearsal mode — the monotonic default.
     pub fn reset_abort(&self, relax_dry_run: bool) -> (bool, bool, bool) {
         let (was_fused, was_dry) = (self.fused.swap(false, Ordering::AcqRel), self.dry_run());
         self.dry_run.store(!relax_dry_run, Ordering::Release);
         self.abort_epoch.fetch_add(1, Ordering::AcqRel);
+        if relax_dry_run { self.relax_count.fetch_add(1, Ordering::AcqRel); }
         (was_fused, was_dry, self.dry_run())
+    }
+    /// [`Self::reset_abort`] with the relaxation gate: widening `dry_run` requires
+    /// `confirm == true` and emits an audit record. Clearing FUSED alone never needs confirmation.
+    pub fn reset_abort_confirmed(&self, relax_dry_run: bool, confirm: bool) -> Result<(bool, bool, bool), ProtocolError> {
+        if relax_dry_run && !confirm { return Err(ProtocolError::DryRunRelaxConfirmRequired); }
+        let outcome = self.reset_abort(relax_dry_run);
+        if relax_dry_run {
+            tracing::warn!(
+                target: "cw_core::audit", op = "reset_abort", relax_dry_run = true, confirm = true,
+                was_fused = outcome.0, was_dry_run = outcome.1, dry_run = outcome.2,
+                abort_epoch = self.abort_epoch(), relax_count = self.relax_count(),
+                "审计: 已显式确认放宽 dry_run（演练态 -> 实时输入）"
+            );
+        } else if outcome.0 {
+            tracing::info!(target: "cw_core::audit", op = "reset_abort", was_fused = true, dry_run = outcome.2,
+                abort_epoch = self.abort_epoch(), "审计: 清除 FUSED 锁存，dry_run 保持单调收紧");
+        }
+        Ok(outcome)
     }
     pub fn allows(&self, op: NativeOp) -> bool {
         !self.is_fused() || matches!(op, NativeOp::Ping | NativeOp::Health | NativeOp::EmergencyStop | NativeOp::ResetAbort)
@@ -156,7 +204,8 @@ impl DataPlaneState {
         json!({
             "service": "cw_native_svc", "version": crate::VERSION, "protocol": PROTOCOL_VERSION,
             "pipe": pipe_name, "dry_run": self.dry_run(), "fused": self.is_fused(),
-            "abort_epoch": self.abort_epoch(), "frame_seq": self.frame_seq(), "uptime_ms": self.uptime_ms(),
+            "abort_epoch": self.abort_epoch(), "relax_count": self.relax_count(),
+            "frame_seq": self.frame_seq(), "uptime_ms": self.uptime_ms(),
             "ops": NativeOp::all().iter().map(|op| op.as_str()).collect::<Vec<_>>() })
     }
 }
@@ -182,9 +231,17 @@ pub fn dispatch(request: &NativeRequest, state: &DataPlaneState, ops: &dyn DataP
         NativeOp::Health => state.health_value(pipe_name),
         NativeOp::EmergencyStop => json!({ "fused": true, "already_fused": state.fuse() }),
         NativeOp::ResetAbort => {
+            // Clearing FUSED is safe and unconditional; relaxing `dry_run` is a separate,
+            // explicitly confirmed and audited operation.
             let relax = request.param_bool("relax_dry_run").unwrap_or(false);
-            let (was_fused, was_dry, now_dry) = state.reset_abort(relax);
-            json!({ "fused": false, "was_fused": was_fused, "was_dry_run": was_dry, "dry_run": now_dry })
+            let confirm = request.param_bool("confirm").unwrap_or(false);
+            match state.reset_abort_confirmed(relax, confirm) {
+                Ok((was_fused, was_dry, now_dry)) => json!({
+                    "fused": false, "was_fused": was_fused, "was_dry_run": was_dry, "dry_run": now_dry,
+                    "relax_dry_run": relax, "confirmed": relax && confirm, "audited": relax,
+                    "relax_count": state.relax_count() }),
+                Err(err) => return NativeResponse::failure(request, state, "reset_abort_confirm_required", err.to_string()),
+            }
         }
         _ => {
             // Optional one-way tightening; relaxing is refused.
@@ -211,7 +268,14 @@ pub fn dispatch(request: &NativeRequest, state: &DataPlaneState, ops: &dyn DataP
             value
         }
     };
-    NativeResponse::success(request, state, result)
+    let mut response = NativeResponse::success(request, state, result);
+    // An op may report "accepted but not executed" (e.g. `mouse_click` under dry_run); lift that
+    // marker to the envelope so clients never have to dig into `result` for `skipped`/`reason`.
+    let skip_reason = response.result.as_object()
+        .filter(|object| object.get("skipped").map(py_truthy).unwrap_or(false))
+        .map(|object| object.get("reason").and_then(Value::as_str).unwrap_or("skipped").to_string());
+    if let Some(reason) = skip_reason { response = NativeResponse::skipped(request, state, reason, response.result); }
+    response
 }
 /// Encode one outbound frame, downgrading an over-long payload to a `frame_too_large` error.
 ///
@@ -233,11 +297,25 @@ pub fn encode_response_bounded(response: &NativeResponse, state: &DataPlaneState
     );
     too_large.encode_line()
 }
+/// Best-effort request context for a frame that failed to parse.
+///
+/// A malformed frame still usually carries `id`/`op`; echoing them back lets the client correlate
+/// the error response instead of guessing which request failed.
+pub fn recover_request_context(line: &str) -> NativeRequest {
+    let trimmed = line.trim();
+    let mut request = NativeRequest::default();
+    // Oversized frames are rejected before parsing; do not parse them twice.
+    if trimmed.is_empty() || trimmed.len() > 64 * 1024 { return request; }
+    let Ok(value) = serde_json::from_str::<Value>(trimmed) else { return request };
+    if let Some(id) = value.get("id").and_then(Value::as_i64) { request.id = id.max(0) as u64; }
+    if let Some(op) = value.get("op").and_then(Value::as_str) { request.op = op.trim().to_string(); }
+    request
+}
 /// Handle one line of text, returning one response line (with `\n`).
 pub fn handle_line(line: &str, state: &DataPlaneState, ops: &dyn DataPlaneOps, pipe_name: &str) -> String {
     let response = match NativeRequest::parse_line(line) {
         Ok(request) => dispatch(&request, state, ops, pipe_name),
-        Err(e) => NativeResponse::failure(&NativeRequest::default(), state, "protocol_error", e.to_string()),
+        Err(e) => NativeResponse::failure(&recover_request_context(line), state, "protocol_error", e.to_string()),
     };
     String::from_utf8_lossy(&encode_response_bounded(&response, state)).to_string()
 }
@@ -328,7 +406,7 @@ mod winp {
     use super::*;
     use std::ffi::c_void;
     use windows::core::{PCWSTR, PWSTR};
-    use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL};
+    use windows::Win32::Foundation::{CloseHandle, LocalFree, ERROR_NO_DATA, ERROR_OPERATION_ABORTED, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, ERROR_PIPE_NOT_CONNECTED, HANDLE, HLOCAL};
     use windows::Win32::Security::Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW};
     use windows::Win32::Security::{GetTokenInformation, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser};
     use windows::Win32::Storage::FileSystem::{FlushFileBuffers, ReadFile, WriteFile, FILE_FLAGS_AND_ATTRIBUTES, FILE_FLAG_FIRST_PIPE_INSTANCE};
@@ -414,11 +492,21 @@ mod winp {
                 return Err(PipeError::Win32 { api: "CreateNamedPipeW", code });
             }
             first_instance = false;
-            // ERROR_PIPE_CONNECTED: the client connected during the blocking call.
+            // Connection races are routine: a client may connect during the blocking call
+            // (ERROR_PIPE_CONNECTED) or disappear just before it (ERROR_NO_DATA /
+            // ERROR_PIPE_NOT_CONNECTED / ERROR_OPERATION_ABORTED). Only a genuinely unexpected
+            // error may take the whole service down.
             if unsafe { ConnectNamedPipe(handle, None) }.is_err() {
                 let code = last_error_code();
-                if code != ERROR_PIPE_CONNECTED.0 as i32 {
+                if (code as u32) != ERROR_PIPE_CONNECTED.0 {
                     unsafe { let _ = DisconnectNamedPipe(handle); let _ = CloseHandle(handle); }
+                    let benign = [ERROR_NO_DATA.0, ERROR_PIPE_NOT_CONNECTED.0, ERROR_OPERATION_ABORTED.0].contains(&(code as u32));
+                    if benign {
+                        // Drop this instance, keep serving: never exit on a client teardown.
+                        tracing::debug!(target: "cw_core::pipe_service", code, "客户端在连接建立前关闭，回收管道实例后继续服务");
+                        workers.retain(|w| !w.is_finished());
+                        continue;
+                    }
                     return Err(PipeError::Win32 { api: "ConnectNamedPipe", code });
                 }
             }
@@ -511,6 +599,78 @@ mod tests {
         assert!(buffer.is_empty());
         // O(n²) byte shifting on 20k frames took seconds; linear scan stays well under that.
         assert!(elapsed < std::time::Duration::from_secs(2), "drain_lines 退化为 O(n²): {elapsed:?}");
+    }
+
+    #[test]
+    fn dry_run_op_is_marked_skipped_with_reason() {
+        struct SkipOps;
+        impl DataPlaneOps for SkipOps {
+            fn mouse_click(&self, _params: &Value, dry_run: bool) -> Result<Value, String> {
+                Ok(if dry_run { json!({ "clicked": false, "skipped": true, "reason": "dry_run" }) } else { json!({ "clicked": true }) })
+            }
+            fn mouse_drag(&self, _params: &Value, dry_run: bool) -> Result<Value, String> {
+                Ok(if dry_run { json!({ "dragged": false, "skipped": true, "reason": "dry_run" }) } else { json!({ "dragged": true }) })
+            }
+        }
+        let state = DataPlaneState::new(true);
+        for op in [NativeOp::MouseClick, NativeOp::MouseDrag] {
+            let request = NativeRequest::new(op).with_id(5);
+            let response = NativeResponse::parse_line(&handle_line(&request.to_value().to_string(), &state, &SkipOps, "p")).expect("响应可解析");
+            assert!(response.ok, "{op:?} 在 dry_run 下不是错误");
+            assert!(response.skipped, "{op:?} 必须标注 skipped:true");
+            assert_eq!((response.id, response.reason.as_str()), (5, "dry_run"), "{op:?}");
+            assert_eq!(response.result["skipped"], json!(true));
+            // `skipped` 必须能在线路上往返，客户端才能区分“没执行”和“执行了”。
+            let reparsed = NativeResponse::parse_line(std::str::from_utf8(&response.encode_line()).unwrap()).unwrap();
+            assert_eq!(reparsed, response);
+        }
+        let live = DataPlaneState::new(false);
+        let executed = NativeResponse::parse_line(&handle_line(&NativeRequest::new(NativeOp::MouseClick).to_value().to_string(), &live, &SkipOps, "p")).unwrap();
+        assert!(!executed.skipped && executed.reason.is_empty(), "实时模式不得误标 skipped");
+    }
+
+    #[test]
+    fn reset_abort_separates_fused_clear_from_dry_run_relaxation() {
+        let state = DataPlaneState::new(true);
+        state.fuse();
+        let frame = |params: Value| json!({ "id": 3, "op": "reset_abort", "v": PROTOCOL_VERSION, "params": params }).to_string();
+        // 放宽 dry_run 未显式确认：整体拒绝，不得顺手清掉 FUSED。
+        let denied = NativeResponse::parse_line(&handle_line(&frame(json!({ "relax_dry_run": true })), &state, &NullDataPlaneOps, "p")).unwrap();
+        assert!(!denied.ok);
+        assert_eq!(denied.reason, "reset_abort_confirm_required");
+        assert!(state.is_fused() && state.dry_run(), "未确认的放宽既不清锁存也不放宽演练态");
+        assert_eq!(state.relax_count(), 0);
+        // 默认（不带 relax）：只清 FUSED，dry_run 保持单调收紧。
+        let cleared = NativeResponse::parse_line(&handle_line(&frame(json!({})), &state, &NullDataPlaneOps, "p")).unwrap();
+        assert!(cleared.ok && !state.is_fused() && state.dry_run());
+        assert_eq!((cleared.result["was_fused"].clone(), cleared.result["dry_run"].clone()), (json!(true), json!(true)));
+        // 带 confirm 的显式放宽：允许，并记录审计计数。
+        let relaxed = NativeResponse::parse_line(&handle_line(&frame(json!({ "relax_dry_run": true, "confirm": true })), &state, &NullDataPlaneOps, "p")).unwrap();
+        assert!(relaxed.ok && !state.dry_run(), "显式确认后允许放宽 dry_run");
+        assert_eq!((relaxed.result["audited"].clone(), relaxed.result["confirmed"].clone()), (json!(true), json!(true)));
+        assert_eq!(state.relax_count(), 1);
+        assert_eq!(relaxed.result["relax_count"], json!(1));
+        // 放宽之后仍然只能单调收紧。
+        assert!(state.request_dry_run(true).is_ok() && state.dry_run());
+    }
+
+    #[test]
+    fn unparsable_frames_echo_back_the_request_context() {
+        let state = DataPlaneState::new(true);
+        let response = NativeResponse::parse_line(&handle_line(
+            r#"{"id": 42, "op": "mouse_click", "v": "nan"}"#, &state, &NullDataPlaneOps, "p")).unwrap();
+        assert!(!response.ok);
+        assert_eq!(response.reason, "protocol_error");
+        assert_eq!((response.id, response.op.as_str()), (42, "mouse_click"), "解析失败也要回填 id/op");
+        let garbage = NativeResponse::parse_line(&handle_line("{not json", &state, &NullDataPlaneOps, "p")).unwrap();
+        assert!(!garbage.ok && garbage.id == 0 && garbage.reason == "protocol_error");
+        let recovered = recover_request_context(r#"{"id": 9, "op": " ping "}"#);
+        assert_eq!((recovered.id, recovered.op.as_str()), (9, "ping"));
+        assert_eq!(recover_request_context("[]").op, "");
+        assert_eq!(recover_request_context("").id, 0);
+        // 超长垃圾帧不做二次解析（避免为了报错再解析一次 32MB）。
+        let huge = format!("{{\"id\":1,\"pad\":\"{}\"", "x".repeat(65 * 1024));
+        assert_eq!(recover_request_context(&huge).id, 0);
     }
 
     #[test]

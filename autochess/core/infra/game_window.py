@@ -76,9 +76,45 @@ def _get_user32() -> Any:
     if sys.platform != "win32":
         return None
     try:
-        return ctypes.windll.user32
+        user32 = ctypes.windll.user32
     except Exception:
         return None
+    _configure_user32(user32)
+    return user32
+
+
+_USER32_SPECS: Tuple[Tuple[str, Any, Any], ...] = (
+    ("GetForegroundWindow", [], wintypes.HWND),
+    ("IsWindow", [wintypes.HWND], wintypes.BOOL),
+    ("IsWindowVisible", [wintypes.HWND], wintypes.BOOL),
+    ("IsIconic", [wintypes.HWND], wintypes.BOOL),
+    ("GetWindowTextLengthW", [wintypes.HWND], ctypes.c_int),
+    ("GetWindowTextW", [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int], ctypes.c_int),
+    ("GetClassNameW", [wintypes.HWND, ctypes.c_wchar_p, ctypes.c_int], ctypes.c_int),
+    ("GetWindowRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+    ("GetClientRect", [wintypes.HWND, ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+    ("ClientToScreen", [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+    ("ScreenToClient", [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+    ("GetWindowThreadProcessId", [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
+    ("PostMessageW", [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM], wintypes.BOOL),
+    ("SetForegroundWindow", [wintypes.HWND], wintypes.BOOL),
+    ("ShowWindow", [wintypes.HWND, ctypes.c_int], wintypes.BOOL),
+)
+_USER32_CONFIGURED = False
+
+
+def _configure_user32(user32: Any) -> None:
+    """声明 64 位安全的 Win32 句柄签名（幂等）：缺省 c_int 返回会截断 HWND/WPARAM 高位。"""
+    global _USER32_CONFIGURED
+    if _USER32_CONFIGURED:
+        return
+    for fn_name, argtypes, restype in _USER32_SPECS:
+        try:
+            fn = getattr(user32, fn_name)
+            fn.argtypes, fn.restype = argtypes, restype
+        except Exception:
+            continue
+    _USER32_CONFIGURED = True
 
 
 def _read_window_text(user32: Any, hwnd: int) -> str:
@@ -126,6 +162,11 @@ def find_game_window(
     env_match: Optional[Tuple[int, str, int]] = None
     cloud_candidates: List[Tuple[int, int, str]] = []
     WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    try:
+        user32.EnumWindows.argtypes = [WNDENUMPROC, wintypes.LPARAM]
+        user32.EnumWindows.restype = wintypes.BOOL
+    except Exception:
+        pass
 
     def _get_client_wh(hwnd: int) -> Tuple[int, int]:
         rc = wintypes.RECT()

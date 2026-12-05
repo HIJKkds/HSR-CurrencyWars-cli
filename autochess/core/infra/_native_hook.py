@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 from typing import Any, Dict, Optional
 
 logger = logging.getLogger("NativeHook")
@@ -17,6 +18,9 @@ _TRUTHY = frozenset({"1", "true", "yes", "on"})
 _LOCK = threading.Lock()
 _CLIENT: Optional[Any] = None
 _PROBED = False
+# 冷却重探：原生数据面探活失败后不永久缓存 None，而是等待冷却期后重新探活
+_PROBE_COOLDOWN_S = 5.0
+_NEXT_PROBE_TS = 0.0
 
 
 def native_enabled() -> bool:
@@ -25,15 +29,20 @@ def native_enabled() -> bool:
 
 
 def get_native_client() -> Optional[Any]:
-    """返回可用的原生数据面客户端；未开启/不可用时返回 None（绝不抛异常）。"""
-    global _CLIENT, _PROBED
+    """返回可用的原生数据面客户端；未开启/不可用/冷却中时返回 None（绝不抛异常）。"""
+    global _CLIENT, _PROBED, _NEXT_PROBE_TS
     if not native_enabled():
         return None
-    if _PROBED:
-        return _CLIENT
+    client = _CLIENT
+    if client is not None:
+        return client
+    if _PROBED and time.monotonic() < _NEXT_PROBE_TS:
+        return None
     with _LOCK:
-        if _PROBED:
+        if _CLIENT is not None:
             return _CLIENT
+        if _PROBED and time.monotonic() < _NEXT_PROBE_TS:
+            return None
         try:
             from core.infra.native_client import get_client
 
@@ -42,15 +51,37 @@ def get_native_client() -> Optional[Any]:
             logger.debug("原生数据面不可用，回退纯 Python 路径: %s", exc)
             _CLIENT = None
         _PROBED = True
+        # 探活失败：进入冷却窗口，到期后允许重新探活（管道重建后可自动恢复）
+        _NEXT_PROBE_TS = 0.0 if _CLIENT is not None else time.monotonic() + _PROBE_COOLDOWN_S
     return _CLIENT
+
+
+def _drop_client(reason: str = "") -> None:
+    """摘除失效客户端并启动冷却重探（仅用于非 FUSED 的可用性故障）。"""
+    global _CLIENT, _PROBED, _NEXT_PROBE_TS
+    with _LOCK:
+        _CLIENT = None
+        _PROBED = True
+        _NEXT_PROBE_TS = time.monotonic() + _PROBE_COOLDOWN_S
+    logger.debug("原生数据面连接失效，已清理缓存并进入 %.1fs 冷却重探: %s", _PROBE_COOLDOWN_S, reason)
+
+
+def _is_unavailable_error(exc: BaseException) -> bool:
+    """是否为「数据面不可用」类故障（非 FUSED）：这类故障应清理客户端并冷却重探。"""
+    try:
+        from core.infra.native_client import NativeDataPlaneUnavailable
+    except Exception:  # pragma: no cover - 原生客户端缺失
+        return False
+    return isinstance(exc, NativeDataPlaneUnavailable)
 
 
 def reset_native_client() -> None:
     """清除探活缓存（管道重建或测试注入后重新探活）。"""
-    global _CLIENT, _PROBED
+    global _CLIENT, _PROBED, _NEXT_PROBE_TS
     with _LOCK:
         _CLIENT = None
         _PROBED = False
+        _NEXT_PROBE_TS = 0.0
 
 
 _FUSED_REASON = "fused"
@@ -91,6 +122,8 @@ def native_click(x: float, y: float, normalized: bool = False) -> bool:
         if _is_fused_error(exc):
             logger.warning("原生数据面处于 FUSED 急停状态，拒绝回退本地点击: %s", exc)
             raise _as_fused_error(exc) from exc
+        if _is_unavailable_error(exc):
+            _drop_client(str(exc))
         logger.debug("原生点击失败，回退 SendInput: %s", exc)
         return False
 
@@ -107,6 +140,8 @@ def native_drag(x1: float, y1: float, x2: float, y2: float) -> bool:
         if _is_fused_error(exc):
             logger.warning("原生数据面处于 FUSED 急停状态，拒绝回退本地拖拽: %s", exc)
             raise _as_fused_error(exc) from exc
+        if _is_unavailable_error(exc):
+            _drop_client(str(exc))
         logger.debug("原生拖拽失败，回退 WindMouse: %s", exc)
         return False
 
@@ -129,6 +164,8 @@ def native_bgra_frame() -> Optional[Any]:
             return None
         return buf[: height * stride].reshape(height, stride // 4, 4)[:, :width, :].copy()
     except Exception as exc:
+        if _is_unavailable_error(exc):
+            _drop_client(str(exc))
         logger.debug("原生抓帧失败，回退本地采集: %s", exc)
         return None
 
@@ -164,6 +201,8 @@ def native_window_geometry(hwnd: int) -> Optional[Dict[str, Any]]:
             "window_rect": (int(rect[0]), int(rect[1]), int(rect[2]), int(rect[3])),
         }
     except Exception as exc:
+        if _is_unavailable_error(exc):
+            _drop_client(str(exc))
         logger.debug("原生窗口几何不可用，回退 Win32: %s", exc)
         return None
 

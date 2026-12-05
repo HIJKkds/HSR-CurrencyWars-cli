@@ -258,14 +258,23 @@ class SpecialOverrideRegistry:
                 try:
                     repo = fetch_data_repository(p.parent)
                     raw = repo.get_yaml(p.name, default=None)
-                    if isinstance(raw, dict):
-                        raw_rules = raw.get("rules") or []
-                        if isinstance(raw_rules, list):
-                            loaded_rules.extend(SpecialOverrideRule.from_dict(item, order=idx) for idx, item in enumerate(raw_rules)
-                                               if isinstance(item, dict) and not str(item.get("rule_id", "")).startswith("_"))
-                    break
                 except Exception as exc:
-                    logger.warning("读取 special_overrides.yaml 失败 (%s): %s", p, exc)
+                    logger.warning("读取 special_overrides.yaml 失败 (%s): %s", p, exc); continue
+                if not isinstance(raw, dict):
+                    # 空文件 / 非映射结构：不提前 break，继续尝试下一个候选路径
+                    logger.warning("special_overrides.yaml 为空或结构非法，已跳过候选路径: %s", p); continue
+                raw_rules = raw.get("rules") or []
+                if not isinstance(raw_rules, list):
+                    logger.warning("special_overrides.yaml 的 rules 不是列表，已忽略 (%s): %s", p, type(raw_rules).__name__)
+                else:
+                    for idx, item in enumerate(raw_rules):
+                        if not isinstance(item, dict): continue
+                        if str(item.get("rule_id", "")).startswith("_"): continue
+                        try:
+                            loaded_rules.append(SpecialOverrideRule.from_dict(item, order=idx))
+                        except Exception as exc:  # 单条规则结构非法不影响其余规则
+                            logger.warning("跳过非法特殊覆盖规则 #%d (%s): %s", idx, p, exc)
+                break
             self.rules = loaded_rules
             self.rules_version += 1
 

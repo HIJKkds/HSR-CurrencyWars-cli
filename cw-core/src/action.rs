@@ -1,6 +1,7 @@
 //! `action` — human-like input: WindMouse trajectories, hybrid precise sleep, `SendInput`
 //! behind a foreground guard, dry-run recording, and the serialized [`ActionActor`].
 use std::fmt; use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, Ordering}; use std::sync::Arc;
 use rand::rngs::StdRng; use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 use crate::geometry::{round_even, Point, Rect};
@@ -44,6 +45,18 @@ impl WindMouseConfig {
     pub fn new(gravity: f64, wind: f64, max_step: f64) -> Self { Self { gravity, wind, max_step, ..Self::default() } }
     pub fn with_urgency(mut self, urgency: f64) -> Self { self.urgency = urgency; self }
     pub fn with_damping_dist(mut self, damping_dist: f64) -> Self { self.damping_dist = damping_dist; self }
+    /// Clamp the physics parameters into a range the trajectory generator can honour (NaN -> default).
+    pub fn sanitized(&self) -> Self {
+        let d = Self::default();
+        Self {
+            gravity: clamp_finite(self.gravity, 0.0, 100.0, d.gravity),
+            wind: clamp_finite(self.wind, 0.0, 100.0, d.wind),
+            max_step: clamp_finite(self.max_step, 5.0, 44.5, d.max_step),
+            damping_dist: clamp_finite(self.damping_dist, 1.0, 500.0, d.damping_dist),
+            target_tolerance: clamp_finite(self.target_tolerance, 0.5, 50.0, d.target_tolerance),
+            urgency: clamp_finite(self.urgency, 0.0, 1.0, d.urgency),
+        }
+    }
 }
 /// Input execution configuration (Python `ActionExecutor.__init__` parity).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -65,12 +78,53 @@ impl Default for ActionConfig {
         }
     }
 }
+/// Clamp one timing value: non-finite (`NaN`/`inf`) input falls back instead of panicking later.
+#[inline]
+fn clamp_finite(value: f64, lo: f64, hi: f64, fallback: f64) -> f64 {
+    if value.is_finite() { value.clamp(lo, hi) } else { fallback }
+}
+/// Hard bounds for every `ActionConfig` number that reaches a sleep or a Win32 call.
+///
+/// Without them a negative/`NaN` `drag_duration_s` panics in `Duration::from_secs_f64`, and a huge
+/// `key_hold_s`/`move_settle_s` blocks the serial actor thread for minutes.
+pub const DRAG_DURATION_RANGE_S: (f64, f64) = (0.05, 3.0);
+pub const KEY_HOLD_RANGE_S: (f64, f64) = (0.0, 1.0);
+pub const MOVE_SETTLE_RANGE_S: (f64, f64) = (0.0, 2.0);
+pub const CLICK_DELAY_RANGE_MS: (f64, f64) = (0.0, 2000.0);
+pub const CLICK_DELAY_SIGMA_RANGE_MS: (f64, f64) = (0.0, 1000.0);
+pub const MAX_RETRIES: u32 = 5;
 impl ActionConfig {
     /// Safe rehearsal config (tests / offline replay).
     pub fn dry_run() -> Self { Self { dry_run: true, require_foreground: false, ..Self::default() } }
     pub fn with_hwnd(mut self, hwnd: isize) -> Self { self.target_hwnd = Some(hwnd); self }
     pub fn with_click_mode(mut self, mode: ClickMode) -> Self { self.click_mode = mode; self }
     #[inline] pub fn live_input_enabled(&self) -> bool { !self.dry_run }
+    /// Copy with every timing/motion value clamped into its documented range (NaN -> default).
+    pub fn sanitized(&self) -> Self {
+        let d = Self::default();
+        let (min_lo, min_hi) = CLICK_DELAY_RANGE_MS;
+        let click_min_delay_ms = clamp_finite(self.click_min_delay_ms, min_lo, min_hi, d.click_min_delay_ms);
+        let click_max_delay_ms = clamp_finite(self.click_max_delay_ms, click_min_delay_ms, 5000.0, d.click_max_delay_ms.max(click_min_delay_ms));
+        Self {
+            dry_run: self.dry_run,
+            require_foreground: self.require_foreground,
+            click_mode: self.click_mode,
+            target_hwnd: self.target_hwnd,
+            humanize: self.humanize,
+            windmouse: self.windmouse.sanitized(),
+            click_min_delay_ms,
+            click_max_delay_ms,
+            click_delay_sigma_ms: clamp_finite(self.click_delay_sigma_ms, CLICK_DELAY_SIGMA_RANGE_MS.0, CLICK_DELAY_SIGMA_RANGE_MS.1, d.click_delay_sigma_ms),
+            move_settle_s: clamp_finite(self.move_settle_s, MOVE_SETTLE_RANGE_S.0, MOVE_SETTLE_RANGE_S.1, d.move_settle_s),
+            key_hold_s: clamp_finite(self.key_hold_s, KEY_HOLD_RANGE_S.0, KEY_HOLD_RANGE_S.1, d.key_hold_s),
+            drag_duration_s: clamp_finite(self.drag_duration_s, DRAG_DURATION_RANGE_S.0, DRAG_DURATION_RANGE_S.1, d.drag_duration_s),
+            park_cursor: self.park_cursor,
+            kill_switch: self.kill_switch,
+            retries: self.retries.min(MAX_RETRIES),
+        }
+    }
+    /// In-place [`Self::sanitized`].
+    pub fn sanitize(&mut self) { *self = self.sanitized(); }
 }
 /// Input execution error.
 #[derive(Debug, thiserror::Error)]
@@ -257,7 +311,16 @@ pub trait InputDriver: Send {
     fn records(&self) -> &[ActionRecord] { &[] }
     /// Clear records (real driver: no-op).
     fn clear_records(&mut self) {}
+    /// Install the shared live `dry_run` authority (owned by the data plane / [`ActionActor`]).
+    ///
+    /// The flag is re-read before *every* action, so tightening `dry_run` after the driver was
+    /// built takes effect immediately instead of being frozen at construction time.
+    fn attach_dry_run_flag(&mut self, _flag: DryRunFlag) {}
+    /// Effective dry-run mode for the next action; the shared flag wins over the launch config.
+    fn is_dry_run(&self) -> bool { self.config().dry_run }
 }
+/// Shared, live `dry_run` authority (single source of truth, see [`ActionActor`]).
+pub type DryRunFlag = Arc<AtomicBool>;
 /// Resolve the target window: explicit `target_hwnd` or auto-probe by title.
 pub fn resolve_target_hwnd(cfg: &ActionConfig) -> Result<isize, ActionError> {
     if let Some(hwnd) = cfg.target_hwnd {
@@ -267,20 +330,27 @@ pub fn resolve_target_hwnd(cfg: &ActionConfig) -> Result<isize, ActionError> {
 }
 /// Foreground guard: real injection needs the game window active.
 pub fn ensure_foreground(cfg: &ActionConfig, action: &'static str) -> Result<(), ActionError> {
-    if cfg.dry_run || !cfg.require_foreground { return Ok(()); }
+    ensure_foreground_with(cfg, cfg.dry_run, action)
+}
+/// [`ensure_foreground`] with an explicit effective dry-run state (shared flag already merged).
+pub fn ensure_foreground_with(cfg: &ActionConfig, effective_dry_run: bool, action: &'static str) -> Result<(), ActionError> {
+    if effective_dry_run || !cfg.require_foreground { return Ok(()); }
     let hwnd = resolve_target_hwnd(cfg)?;
     if crate::game_window::is_game_foreground(hwnd) { Ok(()) } else { Err(ActionError::WindowNotForeground { action }) }
 }
 /// Dry-run driver: full trajectory/guard simulation, never injects real input.
 #[derive(Debug)]
-pub struct DryRunInputDriver { cfg: ActionConfig, recorder: DryRunRecorder, windmouse: WindMouse, rng: StdRng, cursor: Point }
+pub struct DryRunInputDriver { cfg: ActionConfig, recorder: DryRunRecorder, windmouse: WindMouse, rng: StdRng, cursor: Point, dry_run_flag: Option<DryRunFlag> }
 impl DryRunInputDriver {
-    /// Build with `dry_run` forced on.
+    /// Build with `dry_run` forced on (timings clamped via [`ActionConfig::sanitized`]).
     pub fn new(mut cfg: ActionConfig) -> Self {
         cfg.dry_run = true;
-        Self { windmouse: WindMouse::new(cfg.windmouse), recorder: DryRunRecorder::default(), rng: StdRng::seed_from_u64(0xC0FF_EE12_3456_789A), cursor: Point::zero(), cfg }
+        let cfg = cfg.sanitized();
+        Self { windmouse: WindMouse::new(cfg.windmouse), recorder: DryRunRecorder::default(), rng: StdRng::seed_from_u64(0xC0FF_EE12_3456_789A), cursor: Point::zero(), cfg, dry_run_flag: None }
     }
     pub fn with_seed(mut self, seed: u64) -> Self { self.rng = StdRng::seed_from_u64(seed); self }
+    /// Share the live `dry_run` authority (kept for symmetry with the Win32 driver).
+    pub fn with_dry_run_flag(mut self, flag: DryRunFlag) -> Self { self.dry_run_flag = Some(flag); self }
     pub fn recorder(&self) -> &DryRunRecorder { &self.recorder }
     pub fn recorder_mut(&mut self) -> &mut DryRunRecorder { &mut self.recorder }
     pub fn cursor(&self) -> Point { self.cursor }
@@ -328,14 +398,17 @@ impl InputDriver for DryRunInputDriver {
     }
     fn records(&self) -> &[ActionRecord] { self.recorder.records() }
     fn clear_records(&mut self) { self.recorder.clear(); }
+    fn attach_dry_run_flag(&mut self, flag: DryRunFlag) { self.dry_run_flag = Some(flag); }
+    /// The dry-run driver never injects, whatever the shared flag says.
+    fn is_dry_run(&self) -> bool { self.cfg.dry_run || self.dry_run_flag.as_ref().is_some_and(|flag| flag.load(Ordering::Acquire)) }
 }
 /// Windows `SendInput` driver.
 #[cfg(windows)]
-pub struct Win32InputDriver { cfg: ActionConfig, recorder: DryRunRecorder, windmouse: WindMouse, rng: StdRng, _timer: TimerResolution, injected_events: u64, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>> }
+pub struct Win32InputDriver { cfg: ActionConfig, recorder: DryRunRecorder, windmouse: WindMouse, rng: StdRng, _timer: TimerResolution, injected_events: u64, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>, dry_run_flag: Option<DryRunFlag> }
 #[cfg(windows)]
 impl fmt::Debug for Win32InputDriver {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Win32InputDriver").field("dry_run", &self.cfg.dry_run).field("hwnd", &self.cfg.target_hwnd).field("injected_events", &self.injected_events).finish()
+        f.debug_struct("Win32InputDriver").field("dry_run", &self.is_dry_run()).field("hwnd", &self.cfg.target_hwnd).field("injected_events", &self.injected_events).finish()
     }
 }
 #[cfg(windows)]
@@ -417,11 +490,16 @@ mod win_input {
 impl Win32InputDriver {
     /// Build for `cfg` (raises the timer resolution, OS-entropy RNG by default).
     pub fn new(cfg: ActionConfig) -> Self {
-        Self { windmouse: WindMouse::new(cfg.windmouse), recorder: DryRunRecorder::new(256), rng: StdRng::from_os_rng(), _timer: TimerResolution::acquire(), injected_events: 0, abort_flag: None, cfg }
+        let cfg = cfg.sanitized();
+        Self { windmouse: WindMouse::new(cfg.windmouse), recorder: DryRunRecorder::new(256), rng: StdRng::from_os_rng(), _timer: TimerResolution::acquire(), injected_events: 0, abort_flag: None, dry_run_flag: None, cfg }
     }
     pub fn with_seed(mut self, seed: u64) -> Self { self.rng = StdRng::seed_from_u64(seed); self }
     pub fn with_abort_flag(mut self, flag: std::sync::Arc<std::sync::atomic::AtomicBool>) -> Self { self.abort_flag = Some(flag); self }
+    /// Share the live `dry_run` authority: the flag is re-read before every single action.
+    pub fn with_dry_run_flag(mut self, flag: DryRunFlag) -> Self { self.dry_run_flag = Some(flag); self }
     pub fn injected_events(&self) -> u64 { self.injected_events }
+    /// Foreground guard that honours the live shared `dry_run` flag.
+    fn guard(&self, action: &'static str) -> Result<(), ActionError> { ensure_foreground_with(&self.cfg, self.is_dry_run(), action) }
     /// Kill switch: external FUSED flag, Pause/Break, Shift+ESC, cursor at the extreme top-left.
     pub fn check_kill_switch(&self) -> Result<(), ActionError> {
         if let Some(flag) = &self.abort_flag {
@@ -429,7 +507,7 @@ impl Win32InputDriver {
                 return Err(ActionError::Aborted("收到数据面急停信号（FUSED）"));
             }
         }
-        if !self.cfg.kill_switch || self.cfg.dry_run { return Ok(()); }
+        if !self.cfg.kill_switch || self.is_dry_run() { return Ok(()); }
         let latch = |reason: &'static str| -> Result<(), ActionError> {
             if let Some(flag) = &self.abort_flag {
                 flag.store(true, std::sync::atomic::Ordering::Release);
@@ -475,8 +553,9 @@ impl Win32InputDriver {
         );
     }
     fn click_delay_ms(&mut self) -> f64 {
-        let min = self.cfg.click_min_delay_ms.max(0.0); let max = self.cfg.click_max_delay_ms.max(min); let mut gauss = Gaussian::default();
-        ((min + max) / 2.0 + gauss.sample(&mut self.rng, self.cfg.click_delay_sigma_ms.max(0.0))).clamp(min, max)
+        let min = clamp_finite(self.cfg.click_min_delay_ms, CLICK_DELAY_RANGE_MS.0, CLICK_DELAY_RANGE_MS.1, 45.0);
+        let max = clamp_finite(self.cfg.click_max_delay_ms, min, 5000.0, 85.0).max(min); let mut gauss = Gaussian::default();
+        ((min + max) / 2.0 + gauss.sample(&mut self.rng, clamp_finite(self.cfg.click_delay_sigma_ms, 0.0, 1000.0, 8.0))).clamp(min, max)
     }
     fn move_raw(&mut self, target: Point) -> Result<(), ActionError> {
         let (nx, ny) = win_input::to_normalized(target.x, target.y, win_input::screen_metrics());
@@ -486,7 +565,7 @@ impl Win32InputDriver {
         if self.cfg.humanize { self.windmouse.generate_path(&mut self.rng, from, to) } else { self.windmouse.generate_linear_path(from, to, 12) }
     }
     fn park_safely(&mut self) {
-        if !self.cfg.park_cursor || self.cfg.dry_run { return; }
+        if !self.cfg.park_cursor || self.is_dry_run() { return; }
         let Some(geom) = self.cfg.target_hwnd.and_then(crate::game_window::window_geometry) else { return }; let (fx, fy) = crate::geometry::anchors::PARK_CURSOR_SAFE_POS;
         let park = Point::new(geom.client_origin.x + (fx * f64::from(geom.cli_width)) as i32, geom.client_origin.y + (fy * f64::from(geom.cli_height)) as i32); let _ = self.move_raw(park);
     }
@@ -497,33 +576,34 @@ impl InputDriver for Win32InputDriver {
     fn config_mut(&mut self) -> &mut ActionConfig { &mut self.cfg }
     fn focus(&mut self) -> Result<(), ActionError> {
         let hwnd = resolve_target_hwnd(&self.cfg)?;
-        if !self.cfg.dry_run && !crate::game_window::focus_game_window(hwnd) { return Err(ActionError::WindowNotForeground { action: "focus" }); }
+        if !self.is_dry_run() && !crate::game_window::focus_game_window(hwnd) { return Err(ActionError::WindowNotForeground { action: "focus" }); }
         self.recorder.push(ActionRecord::Focus { hwnd }); Ok(())
     }
     fn move_to(&mut self, target: Point) -> Result<(), ActionError> {
-        self.check_kill_switch()?; ensure_foreground(&self.cfg, "move")?; let from = win_input::cursor_pos();
+        let dry_run = self.is_dry_run();
+        self.check_kill_switch()?; self.guard("move")?; let from = win_input::cursor_pos();
         let path = self.humanized_path(from, target); let step = if path.len() > 24 { Duration::from_millis(1) } else { Duration::from_micros(1_500) };
-        if !self.cfg.dry_run {
-            for p in &path { self.check_kill_switch()?; ensure_foreground(&self.cfg, "move")?; self.move_raw(*p)?; precise_sleep(step); }
+        if !dry_run {
+            for p in &path { self.check_kill_switch()?; self.guard("move")?; self.move_raw(*p)?; precise_sleep(step); }
             // Normalized rounding can leave 1 px of error: snap the final point.
-            self.check_kill_switch()?; ensure_foreground(&self.cfg, "move")?;
-            self.move_raw(target)?; precise_sleep_secs(self.cfg.move_settle_s);
+            self.check_kill_switch()?; self.guard("move")?;
+            self.move_raw(target)?; precise_sleep_secs(clamp_finite(self.cfg.move_settle_s, MOVE_SETTLE_RANGE_S.0, MOVE_SETTLE_RANGE_S.1, 0.02));
         }
-        let duration_ms = path.len() as f64 * if self.cfg.dry_run { 3.0 } else { step.as_secs_f64() * 1000.0 };
+        let duration_ms = path.len() as f64 * if dry_run { 3.0 } else { step.as_secs_f64() * 1000.0 };
         self.recorder.push(ActionRecord::Move { from, to: target, steps: path.len(), duration_ms });
         Ok(())
     }
     fn click(&mut self, target: Point, button: ClickButton) -> Result<(), ActionError> {
-        self.check_kill_switch()?; ensure_foreground(&self.cfg, "click")?; let (delay_ms, metrics) = (self.click_delay_ms(), win_input::screen_metrics());
+        self.check_kill_switch()?; self.guard("click")?; let (delay_ms, metrics) = (self.click_delay_ms(), win_input::screen_metrics());
         let (nx, ny) = win_input::to_normalized(target.x, target.y, metrics); let (down, up) = (win_input::button_event(nx, ny, true, button), win_input::button_event(nx, ny, false, button));
-        if !self.cfg.dry_run {
+        if !self.is_dry_run() {
             if self.cfg.click_mode == ClickMode::FastRestore {
                 let origin = win_input::cursor_pos();
                 self.move_raw(target)?;
                 let down_result = self.send_checked(&[down]);
                 precise_sleep(Duration::from_millis(15));
                 // Kill switch / focus loss observed after the press must never skip the release.
-                let gate = self.check_kill_switch().and_then(|()| ensure_foreground(&self.cfg, "click"));
+                let gate = self.check_kill_switch().and_then(|()| self.guard("click"));
                 let up_result = self.send_checked(&[up]);
                 if up_result.is_err() { self.release_button_inplace(button); }
                 let (ox, oy) = win_input::to_normalized(origin.x, origin.y, metrics);
@@ -534,7 +614,7 @@ impl InputDriver for Win32InputDriver {
                 gate?;
             } else {
                 self.move_to(target)?;
-                self.check_kill_switch()?; ensure_foreground(&self.cfg, "click")?;
+                self.check_kill_switch()?; self.guard("click")?;
                 // The button-up event must be delivered whatever happens in between.
                 let down_result = self.send_checked(&[down]); precise_sleep_secs(delay_ms / 1000.0); let up_result = self.send_checked(&[up]);
                 if up_result.is_err() { self.release_button_inplace(button); }
@@ -545,14 +625,17 @@ impl InputDriver for Win32InputDriver {
         Ok(())
     }
     fn drag(&mut self, from: Point, to: Point) -> Result<(), ActionError> {
-        self.check_kill_switch()?; ensure_foreground(&self.cfg, "drag")?;
-        let (path, duration_ms) = (self.humanized_path(from, to), self.cfg.drag_duration_s * 1000.0);
-        if self.cfg.dry_run { self.recorder.push(ActionRecord::Drag { from, to, steps: path.len(), duration_ms }); return Ok(()); }
+        self.check_kill_switch()?; self.guard("drag")?;
+        // `Duration::from_secs_f64` panics on NaN / negative values, so clamp at the use site too
+        // (the config can still be mutated through `config_mut` after construction).
+        let duration_s = clamp_finite(self.cfg.drag_duration_s, DRAG_DURATION_RANGE_S.0, DRAG_DURATION_RANGE_S.1, 0.55);
+        let (path, duration_ms) = (self.humanized_path(from, to), duration_s * 1000.0);
+        if self.is_dry_run() { self.recorder.push(ActionRecord::Drag { from, to, steps: path.len(), duration_ms }); return Ok(()); }
         let metrics = win_input::screen_metrics(); let ((sx, sy), (ex, ey)) = (win_input::to_normalized(from.x, from.y, metrics), win_input::to_normalized(to.x, to.y, metrics));
-        let interval = Duration::from_secs_f64(self.cfg.drag_duration_s / path.len().max(1) as f64); self.send_checked(&[win_input::move_event(sx, sy)])?; precise_sleep(Duration::from_millis(50));
+        let interval = Duration::from_secs_f64(duration_s / path.len().max(1) as f64); self.send_checked(&[win_input::move_event(sx, sy)])?; precise_sleep(Duration::from_millis(50));
         self.send_checked(&[win_input::button_event(sx, sy, true, ClickButton::Left)])?; precise_sleep(Duration::from_millis(30)); let mut result = Ok(());
         for p in &path {
-            if let Err(err) = self.check_kill_switch().and_then(|()| ensure_foreground(&self.cfg, "drag")) { result = Err(err); break; }
+            if let Err(err) = self.check_kill_switch().and_then(|()| self.guard("drag")) { result = Err(err); break; }
             let (nx, ny) = win_input::to_normalized(p.x, p.y, metrics);
             if let Err(err) = self.send_checked(&[win_input::move_event(nx, ny)]) { result = Err(err); break; }
             precise_sleep(interval);
@@ -568,11 +651,12 @@ impl InputDriver for Win32InputDriver {
         self.park_safely(); Ok(())
     }
     fn press_key(&mut self, vk: u16) -> Result<(), ActionError> {
-        self.check_kill_switch()?; ensure_foreground(&self.cfg, "key")?; let (down, up) = win_input::key_events(vk);
-        let record = ActionRecord::Key { vk, scan: win_input::scan_code(vk), hold_ms: self.cfg.key_hold_s * 1000.0 };
-        if !self.cfg.dry_run {
+        self.check_kill_switch()?; self.guard("key")?; let (down, up) = win_input::key_events(vk);
+        let hold_s = clamp_finite(self.cfg.key_hold_s, KEY_HOLD_RANGE_S.0, KEY_HOLD_RANGE_S.1, 0.05);
+        let record = ActionRecord::Key { vk, scan: win_input::scan_code(vk), hold_ms: hold_s * 1000.0 };
+        if !self.is_dry_run() {
             let down_result = self.send_checked(&[down]);
-            precise_sleep_secs(self.cfg.key_hold_s);
+            precise_sleep_secs(hold_s);
             let mut up_result = self.send_checked(&[up]);
             if up_result.is_err() {
                 for attempt in 1..3 {
@@ -594,8 +678,8 @@ impl InputDriver for Win32InputDriver {
         Ok(())
     }
     fn scroll(&mut self, delta: i32) -> Result<(), ActionError> {
-        self.check_kill_switch()?; ensure_foreground(&self.cfg, "scroll")?; let cursor = win_input::cursor_pos();
-        if !self.cfg.dry_run {
+        self.check_kill_switch()?; self.guard("scroll")?; let cursor = win_input::cursor_pos();
+        if !self.is_dry_run() {
             let (nx, ny) = win_input::to_normalized(cursor.x, cursor.y, win_input::screen_metrics()); self.send_checked(&[win_input::wheel_event(nx, ny, delta)])?;
         }
         self.recorder.push(ActionRecord::Scroll { delta, pos: Some(cursor) }); Ok(())
@@ -605,6 +689,11 @@ impl InputDriver for Win32InputDriver {
         self.click(point, button)
     }
     fn records(&self) -> &[ActionRecord] { self.recorder.records() }
+    fn attach_dry_run_flag(&mut self, flag: DryRunFlag) { self.dry_run_flag = Some(flag); }
+    /// `cfg.dry_run` is a launch-time floor; the shared flag can only tighten it further.
+    fn is_dry_run(&self) -> bool {
+        self.cfg.dry_run || self.dry_run_flag.as_ref().is_some_and(|flag| flag.load(Ordering::Acquire))
+    }
 }
 /// Command submitted to [`ActionActor`].
 #[derive(Clone, Debug, PartialEq)]
@@ -624,10 +713,14 @@ enum ActorMessage {
 }
 /// Serial action executor: all native input runs on one dedicated OS thread, so tokio
 /// workers only send + await receipts and never block an executor thread.
-pub struct ActionActor { tx: std::sync::mpsc::Sender<ActorMessage>, handle: Option<std::thread::JoinHandle<()>>, shutdown: std::sync::Arc<std::sync::atomic::AtomicBool> }
+///
+/// `dry_run` lives in a shared [`AtomicBool`] owned by the data plane (see
+/// [`crate::pipe_service::DataPlaneState`]) and is re-read before **every** command: the state of
+/// the safety latch right now wins over whatever [`ActionConfig::dry_run`] said at startup.
+pub struct ActionActor { tx: std::sync::mpsc::Sender<ActorMessage>, handle: Option<std::thread::JoinHandle<()>>, shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>, dry_run: DryRunFlag }
 impl fmt::Debug for ActionActor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ActionActor").field("alive", &self.is_alive()).finish()
+        f.debug_struct("ActionActor").field("alive", &self.is_alive()).field("dry_run", &self.dry_run()).finish()
     }
 }
 impl ActionActor {
@@ -635,12 +728,25 @@ impl ActionActor {
     pub fn spawn(cfg: ActionConfig) -> Self { Self::spawn_with_abort(cfg, None) }
     /// Start the executor thread with an optional external abort/FUSED flag.
     pub fn spawn_with_abort(cfg: ActionConfig, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) -> Self {
+        let dry_run = Arc::new(AtomicBool::new(cfg.dry_run));
+        Self::spawn_with_state(cfg, abort_flag, dry_run)
+    }
+    /// Start the executor thread against the shared `dry_run` authority (single source of truth).
+    pub fn spawn_with_state(cfg: ActionConfig, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>, dry_run: DryRunFlag) -> Self {
+        let cfg = cfg.sanitized();
         let (tx, rx) = std::sync::mpsc::channel::<ActorMessage>(); let shutdown = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)); let flag = shutdown.clone();
+        let actor_dry_run = Arc::clone(&dry_run);
         let handle = std::thread::Builder::new().name("cw-action-actor".to_string()).spawn(move || {
-            let mut driver = build_executor_with_abort(&cfg, abort_flag);
+            let mut driver = build_executor_with_dry_run(&cfg, abort_flag, Some(Arc::clone(&actor_dry_run)));
             while let Ok(message) = rx.recv() {
                 match message {
-                    ActorMessage::Run(command, reply) => { let _ = reply.send(run_command(driver.as_mut(), &command)); }
+                    ActorMessage::Run(command, reply) => {
+                        // Re-read the shared authority microseconds before execution; a tightening
+                        // that happened after startup must apply to this very command.
+                        if actor_dry_run.load(Ordering::Acquire) { driver.config_mut().dry_run = true; }
+                        let result = run_command(driver.as_mut(), &command);
+                        let _ = reply.send(result);
+                    }
                     ActorMessage::Shutdown(reply) => {
                         flag.store(true, std::sync::atomic::Ordering::Release); let _ = reply.send(()); return;
                     }
@@ -649,8 +755,12 @@ impl ActionActor {
             flag.store(true, std::sync::atomic::Ordering::Release);
         }).ok();
         if handle.is_none() { shutdown.store(true, std::sync::atomic::Ordering::Release); }
-        Self { tx, handle, shutdown }
+        Self { tx, handle, shutdown, dry_run }
     }
+    /// Live `dry_run` state shared with the data plane.
+    pub fn dry_run(&self) -> bool { self.dry_run.load(Ordering::Acquire) }
+    /// Clone the shared authority (for receipts / observability).
+    pub fn dry_run_flag(&self) -> DryRunFlag { Arc::clone(&self.dry_run) }
     pub fn is_alive(&self) -> bool { !self.shutdown.load(std::sync::atomic::Ordering::Acquire) }
     /// Send a command and wait for its receipt (blocks only the calling task).
     pub fn execute(&self, command: ActionCommand) -> Result<(), ActionError> {
@@ -689,16 +799,25 @@ fn run_command(driver: &mut dyn InputDriver, command: &ActionCommand) -> Result<
 /// Build the driver for `cfg`: dry-run records only; non-Windows falls back to it.
 pub fn build_executor(cfg: &ActionConfig) -> Box<dyn InputDriver> { build_executor_with_abort(cfg, None) }
 pub fn build_executor_with_abort(cfg: &ActionConfig, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>) -> Box<dyn InputDriver> {
+    build_executor_with_dry_run(cfg, abort_flag, None)
+}
+/// Build the driver while keeping `dry_run` bound to the shared live authority.
+pub fn build_executor_with_dry_run(cfg: &ActionConfig, abort_flag: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>, dry_run_flag: Option<DryRunFlag>) -> Box<dyn InputDriver> {
+    let cfg = cfg.sanitized();
     #[cfg(windows)]
     {
-        if !cfg.dry_run {
+        let live = !cfg.dry_run && !dry_run_flag.as_ref().is_some_and(|flag| flag.load(Ordering::Acquire));
+        if live {
             let mut driver = Win32InputDriver::new(cfg.clone());
             if let Some(flag) = abort_flag { driver = driver.with_abort_flag(flag); }
+            if let Some(flag) = dry_run_flag { driver = driver.with_dry_run_flag(flag); }
             return Box::new(driver);
         }
     }
     let _ = abort_flag;
-    Box::new(DryRunInputDriver::new(cfg.clone()))
+    let mut driver = DryRunInputDriver::new(cfg);
+    if let Some(flag) = dry_run_flag { driver = driver.with_dry_run_flag(flag); }
+    Box::new(driver)
 }
 #[cfg(test)]
 mod tests {
@@ -747,5 +866,56 @@ mod tests {
         if exists { assert!(matches!(result, Ok(()) | Err(ActionError::WindowNotForeground { .. }))); }
         else { assert!(matches!(result, Err(ActionError::WindowNotFound) | Err(ActionError::WindowInvalid(_)))); }
         let message = ActionError::WindowNotForeground { action: "click" }.to_string(); assert!(message.contains("click") && message.contains("前台"));
+    }
+    #[test]
+    fn numeric_bounds_are_clamped_and_defaults_are_stable() {
+        // Defaults must survive clamping untouched, otherwise behaviour silently shifts.
+        assert_eq!(ActionConfig::default().sanitized(), ActionConfig::default());
+        assert_eq!(WindMouseConfig::default().sanitized(), WindMouseConfig::default());
+        let broken = ActionConfig {
+            drag_duration_s: f64::NAN, key_hold_s: -5.0, move_settle_s: f64::INFINITY,
+            click_min_delay_ms: -1.0, click_max_delay_ms: f64::NAN, click_delay_sigma_ms: f64::NEG_INFINITY,
+            retries: 99, windmouse: WindMouseConfig { gravity: f64::NAN, max_step: 1e9, ..WindMouseConfig::default() },
+            ..ActionConfig::default()
+        };
+        let fixed = broken.sanitized();
+        assert_eq!(fixed.drag_duration_s, ActionConfig::default().drag_duration_s, "NaN 拖拽时长回落到默认值而不是传给 Duration::from_secs_f64");
+        assert_eq!(fixed.key_hold_s, KEY_HOLD_RANGE_S.0);
+        assert_eq!(fixed.move_settle_s, 0.02);
+        assert_eq!(fixed.click_min_delay_ms, CLICK_DELAY_RANGE_MS.0);
+        assert_eq!(fixed.click_max_delay_ms, 85.0);
+        assert_eq!(fixed.click_delay_sigma_ms, 8.0);
+        assert_eq!(fixed.retries, MAX_RETRIES);
+        assert_eq!((fixed.windmouse.gravity, fixed.windmouse.max_step), (9.0, 44.5));
+        // A negative drag duration used to panic inside `Duration::from_secs_f64`.
+        let clamped = ActionConfig { drag_duration_s: -3.0, ..ActionConfig::default() }.sanitized();
+        assert_eq!(clamped.drag_duration_s, DRAG_DURATION_RANGE_S.0);
+        assert!(Duration::from_secs_f64(clamped.drag_duration_s / 7.0) > Duration::ZERO);
+    }
+    #[test]
+    fn shared_dry_run_flag_is_the_single_authority() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let mut driver = DryRunInputDriver::new(ActionConfig::default()).with_dry_run_flag(Arc::clone(&flag));
+        assert!(driver.is_dry_run(), "dry-run 驱动器永不注入");
+        assert!(driver.config().dry_run);
+        driver.click(Point::new(10, 10), ClickButton::Left).expect("dry-run click");
+        let shared = Arc::new(AtomicBool::new(true));
+        let mut actor = ActionActor::spawn_with_state(ActionConfig::default(), None, Arc::clone(&shared));
+        assert!(actor.dry_run(), "外部共享标志为 true 时演员必须处于演练态");
+        assert!(Arc::ptr_eq(&actor.dry_run_flag(), &shared), "演员必须持有同一个 dry_run 权威句柄");
+        assert!(actor.execute(ActionCommand::MoveTo(Point::new(5, 5))).is_ok(), "演练态下命令仍然回执");
+        actor.shutdown();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn win32_driver_re_reads_the_shared_dry_run_flag() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let driver = Win32InputDriver::new(ActionConfig::default()).with_dry_run_flag(Arc::clone(&flag));
+        assert!(!driver.is_dry_run(), "未收紧时按配置以实时模式构造");
+        flag.store(true, Ordering::Release);
+        assert!(driver.is_dry_run(), "启动后收紧 dry_run 必须立即生效（无需重启演员线程）");
+        // The launch-time config is a floor: a live config stays dry even if the flag is cleared.
+        let pinned = Win32InputDriver::new(ActionConfig::dry_run()).with_dry_run_flag(Arc::new(AtomicBool::new(false)));
+        assert!(pinned.is_dry_run());
     }
 }

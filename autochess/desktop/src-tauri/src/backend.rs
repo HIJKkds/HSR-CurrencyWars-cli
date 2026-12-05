@@ -40,6 +40,13 @@ pub type BackendStateSink = Arc<dyn Fn(BackendStatePayload) + Send + Sync>;
 extern "system" {
     fn BCryptGenRandom(h_algorithm: *mut std::ffi::c_void, pb_buffer: *mut u8, cb_buffer: u32, dw_flags: u32) -> i32;
 }
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn OpenProcess(dw_desired_access: u32, b_inherit_handle: i32, dw_process_id: u32) -> *mut std::ffi::c_void;
+    fn GetExitCodeProcess(h_process: *mut std::ffi::c_void, lp_exit_code: *mut u32) -> i32;
+    fn CloseHandle(h_object: *mut std::ffi::c_void) -> i32;
+}
 /// 生成 32 字节（256-bit）密码学随机会话令牌（64 位小写十六进制）
 pub fn generate_session_token() -> String {
     let mut bytes = [0u8; 32];
@@ -62,13 +69,39 @@ pub fn generate_session_token() -> String {
     for b in bytes { out.push_str(&format!("{b:02x}")); }
     out
 }
+/// 校验状态文件记录的 pid 是否仍存活。
+/// 目的：后端崩溃/被杀后残留的 logs/cw_api_server.json 仍带旧端口与旧令牌，
+/// 若直接采信会让桌面端拿陈旧令牌去连新实例，导致 401 且误判为「已就绪」。
+#[cfg(windows)]
+fn is_process_alive(pid: u32) -> bool {
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    const STILL_ACTIVE: u32 = 259;
+    const ERROR_INVALID_PARAMETER: i32 = 87;
+    if pid == 0 { return false; }
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if handle.is_null() {
+        // 87 = 进程不存在（陈旧文件，必须拒绝）；其余（如 5 = 无权限查询）保守视为存活，
+        // 避免把同机其他账户正在运行的后端判死而误触发重启。
+        return std::io::Error::last_os_error().raw_os_error() != Some(ERROR_INVALID_PARAMETER);
+    }
+    let mut code: u32 = 0;
+    let ok = unsafe { GetExitCodeProcess(handle, &mut code) } != 0;
+    unsafe { CloseHandle(handle) };
+    ok && code == STILL_ACTIVE
+}
+
+#[cfg(not(windows))]
+fn is_process_alive(pid: u32) -> bool { pid > 0 && Path::new(&format!("/proc/{pid}")).exists() }
+
 /// 读取统一后端会话令牌（与 Python daemon.py / Node index.js 对齐：优先按端口匹配 logs/cw_api_server.json，再回退 CW_API_TOKEN）
 pub fn read_unified_api_token_for_port(port: u16) -> Option<String> {
     if let Some(root) = resolve_working_root() {
         if let Ok(content) = fs::read_to_string(root.join("logs").join("cw_api_server.json")) {
             if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
                 let port_matches = val.get("port").and_then(|v| v.as_u64()).map(|p| p == u64::from(port)).unwrap_or(false);
-                if port_matches {
+                // 端口与 pid 必须同时匹配、且该进程仍存活，状态文件才可信（陈旧文件一律忽略）
+                let recorded_pid = val.get("pid").and_then(|v| v.as_u64()).and_then(|p| u32::try_from(p).ok()).unwrap_or(0);
+                if port_matches && is_process_alive(recorded_pid) {
                     if let Some(tok) = val.get("token").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
                         return Some(tok.to_string());
                     }
@@ -151,14 +184,49 @@ pub(crate) fn self_heal_backoff(failures: u32) -> Duration {
 }
 /// 连续失败达到上限后暂停自愈
 pub(crate) fn should_pause_self_heal(failures: u32) -> bool { failures > SELF_HEAL_MAX_CONSECUTIVE_FAILURES }
-fn wait_until_ready(inner: &SupervisorInner, timeout: Duration) -> bool {
+/// 带令牌的鉴权自检结果：必须把「未就绪」与「令牌失配」分开，
+/// 令牌失配时绝不能当成 ready（否则前端会带着错误令牌一路 401，却显示服务正常）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AuthProbe { Authorized, Unauthorized, NotReady }
+
+/// 用 X-CW-Token 请求受保护端点（/api/v1/engine/status）做真实鉴权自检。
+fn probe_api_auth(port: u16, token: &str) -> AuthProbe {
+    let tok = token.trim();
+    // 本地开发可能以 --no-auth 启动（后端忽略令牌头），此时仍必须带令牌自检，返回 200 即通过。
+    let auth = (!tok.is_empty()).then_some(tok);
+    match raw_http_request_with_token(port, "GET", "/api/v1/engine/status", None, 1200, auth) {
+        Ok(resp) if matches!(resp.status, 401 | 403) => AuthProbe::Unauthorized,
+        Ok(resp) if (200..300).contains(&resp.status) => AuthProbe::Authorized,
+        // 4xx/5xx（引擎尚未初始化）或连接失败：属于「还没就绪」，继续等待
+        Ok(_) | Err(_) => AuthProbe::NotReady,
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Readiness { Ready, TokenRejected, NotReady }
+/// 等待后端就绪：TCP 健康 + 受保护端点鉴权双通过才算 ready；令牌失配立刻返回 TokenRejected。
+fn wait_until_ready(inner: &SupervisorInner, timeout: Duration) -> Readiness {
     let deadline = Instant::now() + timeout;
+    let mut token_rejected = false;
     while Instant::now() < deadline {
-        if is_api_healthy(inner.port) { return true; }
-        if !inner.online() || reap_child(inner) { return false; }
+        if is_api_healthy(inner.port) {
+            match probe_api_auth(inner.port, &inner.api_token()) {
+                AuthProbe::Authorized => return Readiness::Ready,
+                AuthProbe::Unauthorized => { token_rejected = true; break; }
+                AuthProbe::NotReady => {}
+            }
+        }
+        if !inner.online() || reap_child(inner) { return Readiness::NotReady; }
         thread::sleep(Duration::from_millis(120));
     }
-    is_api_healthy(inner.port)
+    if token_rejected { return Readiness::TokenRejected; }
+    if is_api_healthy(inner.port) {
+        return match probe_api_auth(inner.port, &inner.api_token()) {
+            AuthProbe::Authorized => Readiness::Ready,
+            AuthProbe::Unauthorized => Readiness::TokenRejected,
+            AuthProbe::NotReady => Readiness::NotReady,
+        };
+    }
+    Readiness::NotReady
 }
 enum LaunchOutcome { Ready, NotReady, Failed }
 /// 拉起后端并等待就绪；失败时已上报 failed
@@ -168,7 +236,17 @@ fn launch_and_wait(inner: &SupervisorInner, timeout: Duration) -> LaunchOutcome 
         Ok(spawned) => {
             inner.set_log_path(Some(spawned.log_path.clone()));
             store_child(inner, spawned.child);
-            if wait_until_ready(inner, timeout) { LaunchOutcome::Ready } else { LaunchOutcome::NotReady }
+            match wait_until_ready(inner, timeout) {
+                Readiness::Ready => LaunchOutcome::Ready,
+                Readiness::TokenRejected => {
+                    // 令牌失配：本机已有后端在跑但用的是另一枚令牌（或状态文件陈旧），必须显式 failed
+                    inner.emit(BackendStatePayload::failed(
+                        "本地后端已响应但鉴权自检失败：X-CW-Token 被拒绝（会话令牌失配）。请彻底退出桌面端与旧后端进程，或删除 logs/cw_api_server.json 后重启。",
+                        inner.log_path()));
+                    LaunchOutcome::Failed
+                }
+                Readiness::NotReady => LaunchOutcome::NotReady,
+            }
         }
         Err(err) => {
             inner.set_log_path(err.log_path.clone());
@@ -202,6 +280,14 @@ fn bootstrap_sequence(inner: Arc<SupervisorInner>) {
         }
         if is_api_healthy(inner.port) {
             if let Some(existing_tok) = read_unified_api_token_for_port(inner.port) { inner.set_api_token(existing_tok); }
+            // 复用已有实例前同样做鉴权自检：端口活着 ≠ 我们拿得到它的数据
+            if probe_api_auth(inner.port, &inner.api_token()) == AuthProbe::Unauthorized {
+                inner.emit(BackendStatePayload::failed(
+                    "检测到已在运行的本机后端，但会话令牌失配（X-CW-Token 被拒绝）：请彻底退出旧后端进程，或删除 logs/cw_api_server.json 后重启桌面端。",
+                    inner.log_path()));
+                spawn_watchdog(inner);
+                return;
+            }
             inner.emit(BackendStatePayload::ready()); spawn_watchdog(inner); return;
         }
     }
@@ -444,5 +530,17 @@ mod tests {
         let ms = |n: u32| self_heal_backoff(n).as_millis();
         assert_eq!((ms(1), ms(5), ms(20)), (1000, 16000, 30000));
         assert!(should_pause_self_heal(SELF_HEAL_MAX_CONSECUTIVE_FAILURES + 1));
+    }
+    #[test]
+    fn process_liveness_gate_rejects_stale_pid() {
+        // 当前进程必须判活；0 / 不存在的 pid 必须判死，否则陈旧 logs/cw_api_server.json 会被采信
+        assert!(is_process_alive(std::process::id()));
+        assert!(!is_process_alive(0));
+        assert!(!is_process_alive(u32::MAX - 1));
+    }
+    #[test]
+    fn auth_probe_never_reports_ready_on_unreachable_backend() {
+        // 未监听的端口绝不能返回 Authorized（必须 NotReady，等待或失败）
+        assert_eq!(probe_api_auth(1, "deadbeef"), AuthProbe::NotReady);
     }
 }

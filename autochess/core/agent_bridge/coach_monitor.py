@@ -135,18 +135,41 @@ def clean_strategic_log_lines(raw_lines: Sequence[str], *, limit: int = 80, keep
     if limit > 0 and len(collapsed) > limit: collapsed = collapsed[-limit:]
     return {"raw_lines_scanned": len(raw_lines), "kept_lines": len(collapsed), "dropped_noise_lines": dropped, "lines": collapsed}
 def read_clean_strategic_logs(*, log_path: Optional[Path] = None, since_offset: int = 0, max_bytes: int = 256 * 1024, limit: int = 80) -> Dict[str, Any]:
+    """增量读取并清洗战略日志（游标是字节偏移，只有落在行边界上首行才完整）。
+
+    - 首行丢弃：读取窗口起点之**前一字节**不是换行，说明首行只是续行片段（首次尾部窗口读取、
+      日志被截断/轮转后回退、或上次读到半行），必须丢弃，否则会污染战略日志内容。
+    - truncated：本次读取没能从请求游标开始（日志被轮转/截断成更短，或游标滑出窗口），
+      调用方应重置游标；`rotated` / `window_start_offset` 给出更细的归因。
+    """
     path = _pick_path(log_path, get_default_api_log_path)
+    base: Dict[str, Any] = {"ok": True, "log_path": str(path), "raw_lines_scanned": 0, "kept_lines": 0, "dropped_noise_lines": 0,
+                            "next_offset": 0, "next_byte_offset": 0, "truncated": False, "rotated": False, "dropped_first_line": False, "lines": []}
     if not path.exists():
-        return {"ok": True, "log_path": str(path), "raw_lines_scanned": 0, "kept_lines": 0, "dropped_noise_lines": 0, "next_offset": 0, "next_byte_offset": 0, "lines": []}
-    file_size, since = path.stat().st_size, int(since_offset)
+        return base
+    try:
+        file_size = path.stat().st_size
+    except OSError:
+        return base
+    since = int(since_offset or 0)
+    rotated = since > file_size  # 日志被轮转/截断：记录偏移已超过当前文件大小
     start_pos = since if (0 < since <= file_size) else max(0, file_size - int(max_bytes))
+    dropped_first = starts_mid_line = False
     with path.open("rb") as f:
+        if start_pos > 0:
+            # 只有前一个字节是换行时，起点才是完整行边界
+            f.seek(start_pos - 1)
+            starts_mid_line = f.read(1) not in (b"\n", b"\r")
         f.seek(start_pos)
         raw_bytes, end_pos = f.read(), f.tell()
     raw_lines = raw_bytes.decode("utf-8", errors="replace").splitlines()
-    if start_pos > 0 and since <= 0 and raw_lines: raw_lines = raw_lines[1:]  # 丢弃残缺首行
+    if starts_mid_line and raw_lines:
+        raw_lines = raw_lines[1:]  # 丢弃残缺首行
+        dropped_first = True
     cleaned = clean_strategic_log_lines(raw_lines, limit=limit)
-    cleaned.update({"ok": True, "log_path": str(path), "next_offset": end_pos, "next_byte_offset": end_pos})
+    cleaned.update({"ok": True, "log_path": str(path), "next_offset": end_pos, "next_byte_offset": end_pos,
+                    "truncated": bool(rotated or start_pos < since), "rotated": bool(rotated),
+                    "dropped_first_line": bool(dropped_first), "window_start_offset": int(start_pos), "file_size": int(file_size)})
     return cleaned
 
 
@@ -376,7 +399,9 @@ def poll_coach_dashboard(*, match_id: str = "", since_seq: int = 0, since_offset
     return {"ok": True, "reading_policy": MILESTONE_READING_POLICY, "reading_policy_note": MILESTONE_READING_POLICY_NOTE, "public_lessons_path": str(lessons_path), "public_lessons_count": public_lessons_count,
             "match_id": milestones.get("match_id", "") or str(match_id or ""), "milestones": milestones, "milestone_overview": { "total": len(entries), "text_ready": len(entries) - len(review_entries),
                 "needs_image_review": len(review_entries), "review_targets": [{"key": e.get("key"), "state_id": e.get("state_id"), "reason": e.get("image_review_reason"),
-                                    "path": str(e.get("path") or "")} for e in review_entries]}, "strategic_logs": logs, "active_guidance": read_coach_guidance(),
+                                    "path": str(e.get("path") or "")} for e in review_entries]}, "strategic_logs": logs,
+            # 顶层镜像：日志被截断/轮转时 Agent 必须重置 since_offset（strategic_logs.next_offset 即新游标）
+            "strategic_logs_truncated": bool(logs.get("truncated")), "active_guidance": read_coach_guidance(),
             "blackbox_overview": {"total_matches": stats.get("total_matches", 0), "overall": stats.get("overall", {}), "top_failure_causes": stats.get("top_failure_causes", {})}}
 
 
@@ -548,6 +573,7 @@ def read_agent_lessons(*, lessons_path: Optional[Path] = None, query: str = "", 
     picked: List[Dict[str, Any]] = []
     lines: List[str] = []
     used = 0
+    clipped = False
     for entry in matched:
         if len(picked) >= cap: break
         line = _render_agent_lesson_text(entry)
@@ -561,12 +587,13 @@ def read_agent_lessons(*, lessons_path: Optional[Path] = None, query: str = "", 
         if remain >= 40:
             lines.append(line[:remain])
             picked.append(dict(entry))
-            used = eff_max
+            used, clipped = eff_max, True
         break
     text = "\n".join(lines)
-    if len(text) > eff_max: text = text[:eff_max]
+    if len(text) > eff_max:
+        text, clipped = text[:eff_max], True
     return {"ok": True, "path": str(path), "total_entries": len(all_entries), "returned_entries": len(picked), "char_count": len(text), "max_chars": eff_max, "entry_max_chars": AGENT_LESSON_ENTRY_MAX_CHARS,
-            "max_entries": AGENT_LESSONS_MAX_ENTRIES, "entries": picked, "text": text}
+            "max_entries": AGENT_LESSONS_MAX_ENTRIES, "truncated": bool(clipped), "entries": picked, "text": text}
 def record_agent_lesson(lesson: str, *, match_id: str = "", primary_carry: str = "", main_bond: str = "", outcome: str = "", rank_grade: str = "", pinned: bool = False, lessons_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     path = _pick_path(lessons_path, get_agent_lessons_path)

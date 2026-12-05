@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
-from api.schemas import WeightUpdateRequest, WishlistUpdateRequest
+from api.schemas import AliasUpsertRequest, WeightUpdateRequest, WishlistUpdateRequest
 
 router = APIRouter(prefix="/api/v1/season", tags=["season"])
 
@@ -36,8 +36,9 @@ def get_aliases(request: Request):
 
 
 @router.put("/aliases")
-def upsert_alias(request: Request, body: dict):
-    try: return {"aliases": request.app.state.ctx.season_service.upsert_alias(body.get("alias", ""), body.get("target", ""))}
+def upsert_alias(request: Request, body: AliasUpsertRequest):
+    """新增/修改一条简称映射；请求体由 Pydantic 校验（空值/超长一律 422）"""
+    try: return {"aliases": request.app.state.ctx.season_service.upsert_alias(body.alias, body.target)}
     except Exception as e: raise HTTPException(status_code=400, detail={"code": "ALIAS_UPDATE_FAILED", "message": str(e)})
 
 

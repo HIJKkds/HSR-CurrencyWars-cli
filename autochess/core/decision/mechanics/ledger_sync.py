@@ -2,10 +2,36 @@
 """core/decision/mechanics/ledger_sync.py - perception-to-ledger synchronization engine."""
 from __future__ import annotations
 
-import math; import time; from typing import Any, List, Optional, Sequence, Set, Tuple
+import math; import re; import time; from typing import Any, List, Optional, Sequence, Set, Tuple
 
 from core.decision.mechanics.ledger_models import ( BenchSlotState, FieldSlotState, ItemSlotState, StarLevel, count_effective_population, extract_name_and_center, is_special_role, new_instance_id, )
 from core.decision.mechanics.traits import TraitRegistry, get_trait_registry; from core.settings import GLOBAL_SETTINGS
+
+_INT_TEXT_RE = re.compile(r"[-+]?\d+")
+_FULLWIDTH_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
+
+def _safe_ocr_int(raw: Any, default: Optional[int] = None) -> Optional[int]:
+    """OCR 整数容错解析：容忍千分位/空格/全角数字与常见误识字符，无法解析时返回 default。"""
+    if raw is None: return default
+    if isinstance(raw, bool): return int(raw)
+    if isinstance(raw, int): return raw
+    if isinstance(raw, float):
+        if math.isnan(raw) or math.isinf(raw): return default
+        return int(round(raw))
+    text = str(raw).strip().translate(_FULLWIDTH_DIGITS)
+    text = text.replace(",", "").replace("，", "").replace(" ", "")
+    if not text: return default
+    match = _INT_TEXT_RE.search(text)
+    if match is None: return default
+    try: return int(match.group(0))
+    except (TypeError, ValueError): return default
+
+def _slot_center_sort_key(slot: Any) -> Tuple[int, int]:
+    """槽位排序键（先 Y 后 X）：坐标缺省/非法时回退 0，避免脏检测框打断整轮账本同步。"""
+    center = slot.get("center", (0, 0)) if isinstance(slot, dict) else getattr(slot, "center", (0, 0))
+    if not isinstance(center, (tuple, list)) or len(center) < 2:
+        return (0, 0)
+    return (_safe_ocr_int(center[1], 0) or 0, _safe_ocr_int(center[0], 0) or 0)
 
 def _canonical_role_name(ledger: Any, name: Any) -> str:
     """统一角色标准名：拼音码/别名与中文名归并为同一实体，避免同一张卡被当成两张。"""; raw = str(name or "").strip()
@@ -46,7 +72,10 @@ def _nearest_prev(prev_slots: Sequence[Any], center: Tuple[int, int], role_name:
 def _sync_star(ledger: Any, reg: TraitRegistry, det: Any, name: str, is_occ: bool, matched_prev: Optional[Any], arb_key: str) -> Tuple[int, bool]:
     """返回 (星级, 是否特殊实体)：特殊实体恒为 0★，普通单位按 star_probs 走贝叶斯仲裁。"""
     if is_occ and (is_special_role(name, reg) or det.get("is_special_entity", False)): return int(StarLevel.NON_STAR), True
-    star = int(det.get("star") or det.get("star_level") or (getattr(matched_prev, "star", 1) if matched_prev else 1) or 1)
+    star = _safe_ocr_int(det.get("star"), None)
+    if star is None or star <= 0: star = _safe_ocr_int(det.get("star_level"), None)
+    if star is None or star <= 0: star = _safe_ocr_int(getattr(matched_prev, "star", 1), None)
+    if star is None or star <= 0: star = 1
     if is_occ and det.get("star_probs"): star = ledger.arbiter.arbitrate(arb_key, star, det.get("star_probs", {star: 1.0}), det.get("ocr_match", {star: 1.0}))
     return star, False
 
@@ -68,7 +97,8 @@ class LedgerPerceptionSyncer:
     def _sync_locked(self, ledger: Any, ctx: Any, placement_mgr: Optional[Any], reg: TraitRegistry) -> None:
         res = getattr(ctx, "resolution", (1920, 1080)); screen_w = int(res[0]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[0] > 0 else 1920
         screen_h = int(res[1]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[1] > 0 else 1080
-        if getattr(ctx, "gold", None) is not None: ledger.current_gold = int(ctx.gold)
+        gold_ocr = _safe_ocr_int(getattr(ctx, "gold", None), None)
+        if gold_ocr is not None: ledger.current_gold = gold_ocr
         shop_open_now = (sum(1 for d in ctx.detections if d.get("class_name") == "slot_shop") >= GLOBAL_SETTINGS.shop.shop_open_min_cards)
         if shop_open_now: ledger._combat_dispatched_in_round = False
         if placement_mgr is not None: pm_cls = placement_mgr
@@ -82,7 +112,7 @@ class LedgerPerceptionSyncer:
         if can_update_field:
             cluster_tol = float(GLOBAL_SETTINGS.placement.cluster_tolerance)
             prev_known_fields = [f for f in prev_all_fields if f.is_occupied and f.role_name and not f.is_placeholder and f.center != (0, 0)]; ledger.field_slots.clear()
-            ordered_slots = sorted(pm_slots, key=lambda s: (int(s.get("center", (0, 0))[1]), int(s.get("center", (0, 0))[0])))
+            ordered_slots = sorted(pm_slots, key=_slot_center_sort_key)
             recognized_names = {str(s.get("role_name", "")).strip() for s in ordered_slots if s.get("is_occupied") and not s.get("is_placeholder") and s.get("role_name")}
             for idx, p_slot in enumerate(ordered_slots):
                 c_pt = tuple(p_slot.get("center", (0, 0))); r_name = _canonical_role_name(ledger, p_slot.get("role_name", "")); is_occ = bool(p_slot.get("is_occupied", False))
@@ -112,18 +142,19 @@ class LedgerPerceptionSyncer:
         if isinstance(extra_info, dict):
             if ocr_cur_pop is None: ocr_cur_pop = extra_info.get("current_pop")
             if ocr_max_pop is None: ocr_max_pop = extra_info.get("max_pop")
-        if ocr_max_pop is not None and 1 <= int(ocr_max_pop) <= 12: ledger.max_capacity = int(ocr_max_pop); ledger._max_capacity_observed = True
+        ocr_max_pop = _safe_ocr_int(ocr_max_pop, None); ocr_cur_pop = _safe_ocr_int(ocr_cur_pop, None)
+        if ocr_max_pop is not None and 1 <= ocr_max_pop <= 12: ledger.max_capacity = ocr_max_pop; ledger._max_capacity_observed = True
         else:
             try:
                 from core.state_machine.match_state import GLOBAL_MATCH_STATE
 
-                ms_max_pop = getattr(GLOBAL_MATCH_STATE, "max_pop", None)
-                if ms_max_pop is not None and 1 <= int(ms_max_pop) <= 12:
-                    if not getattr(ledger, "_max_capacity_observed", False) or int(ms_max_pop) > int(ledger.max_capacity): ledger.max_capacity = int(ms_max_pop); ledger._max_capacity_observed = True
+                ms_max_pop = _safe_ocr_int(getattr(GLOBAL_MATCH_STATE, "max_pop", None), None)
+                if ms_max_pop is not None and 1 <= ms_max_pop <= 12:
+                    if not getattr(ledger, "_max_capacity_observed", False) or ms_max_pop > int(ledger.max_capacity): ledger.max_capacity = ms_max_pop; ledger._max_capacity_observed = True
             except Exception:
                 pass
         visual_pop = (count_effective_population(ledger.field_slots, trait_registry=reg, unit_pop_costs=getattr(ledger, "rule_unit_pop_costs", None)) if can_update_field else None)
-        if ocr_cur_pop is not None and 0 <= int(ocr_cur_pop) <= ledger.max_capacity: ledger.current_pop = int(ocr_cur_pop)
+        if ocr_cur_pop is not None and 0 <= ocr_cur_pop <= ledger.max_capacity: ledger.current_pop = ocr_cur_pop
         elif visual_pop is not None: ledger.current_pop = visual_pop
 
         # 3. 备战席同步（X 轴排序、几何 slot_item 匹配、UUID/星级继承、商店遮挡冻结）

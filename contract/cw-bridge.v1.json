@@ -1,7 +1,44 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "contract_id": "cw-bridge",
   "contract_version": "1.1.0",
+  "$comment": "Cross-language DATA CONTRACT - NOT a validating JSON Schema. The former '$schema' draft-2020-12 declaration was removed because nothing in this repo ever validated request/response bodies against it; keys such as transport / unified_backend / implementations / capabilities / capabilities_schema / handles / endpoints / actions / query_kinds / public_lessons_memory / receipt / observation / error_codes are custom annotation properties, and the 'type' strings inside endpoints[].request, endpoints[].response, endpoints[].query, actions[].params, receipt.fields and observation.structured_blocks are documentation pseudo-types (e.g. \"string|null\", \"integer (200..2400)\"). Machine enforcement lives in the Python/Node handlers (core.agent_bridge.*, cli_plugin) plus the contract-parity regression tests - never in a JSON Schema validator.",
+  "schema_conventions": {
+    "is_json_schema": false,
+    "dialect_uri": "https://json-schema.org/draft/2020-12/schema",
+    "enforcement": "runtime validation in core.agent_bridge.* / cli_plugin + contract-parity regression tests (autochess/tests/test_regression_fixes.py)",
+    "custom_annotation_keys": [
+      "contract_id",
+      "contract_version",
+      "description",
+      "transport",
+      "unified_backend",
+      "implementations",
+      "capabilities",
+      "capabilities_schema",
+      "handles",
+      "endpoints",
+      "actions",
+      "actions_legend",
+      "query_kinds",
+      "public_lessons_memory",
+      "state_legend",
+      "safety_invariants",
+      "error_codes",
+      "receipt",
+      "observation",
+      "digest"
+    ],
+    "documentation_only_pseudo_types": [
+      "endpoints[].request",
+      "endpoints[].response",
+      "endpoints[].query",
+      "endpoints[].rejections",
+      "actions[].params",
+      "receipt.fields",
+      "observation.structured_blocks"
+    ],
+    "note": "Pseudo-types are prose for human/LLM readers; do not point a JSON Schema validator at this file and do not treat unknown-key tolerance as validation."
+  },
   "description": "Honkai: Star Rail Currency Wars cross-language bridge contract. Single source of truth shared by the Python daemon (127.0.0.1:18766), the DSH/Node plugin, the Tauri desktop shell and the FastAPI local API (127.0.0.1:18765).",
   "transport": {
     "daemon": {
@@ -110,15 +147,31 @@
     "discovery_order": [
       "logs/cw_api_server.json (port-matched)",
       "127.0.0.1:18765",
-      "legacy 18766 daemon (compatibility fallback only)"
+      "legacy daemon (CW_BRIDGE_PORT / CW_DAEMON_PORT, probed ONLY when CW_ALLOW_LEGACY_DAEMON=1)"
     ],
     "legacy_daemon_deprecated": true,
     "legacy_daemon": {
       "port": 18766,
       "prefix": "",
       "state_file": "logs/cw_bridge_daemon.json",
+      "env_port_override_order": [
+        "CW_BRIDGE_PORT",
+        "CW_DAEMON_PORT"
+      ],
+      "env_host_override_order": [
+        "CW_BRIDGE_HOST",
+        "CW_DAEMON_HOST"
+      ],
+      "opt_in_env": "CW_ALLOW_LEGACY_DAEMON",
+      "opt_in_values": [
+        "1",
+        "true",
+        "yes",
+        "on"
+      ],
       "env_override": "CW_BRIDGE_PORT",
-      "note": "仅当显式设置 CW_BRIDGE_PORT（或 CLI --legacy-daemon）时才走无前缀旧协议；默认一律连统一后端，绝不偷偷拉起独立 18766 进程。"
+      "probe_policy": "legacy 端点（含 CLI --port 显式指定的非 18765 端口）只在显式 CW_ALLOW_LEGACY_DAEMON=1 时才探测；端口/地址由 CW_BRIDGE_PORT / CW_DAEMON_PORT（及 CW_BRIDGE_HOST / CW_DAEMON_HOST）覆盖，与 Node 插件 cli_plugin/dsh/index.js 完全同序。",
+      "note": "默认一律连统一后端，绝不自动探测 18766，也绝不偷偷拉起独立 18766 进程。"
     },
     "lifecycle": {
       "start": "桌面端启动即托管；cw_daemon(start) 在线复用、离线返回 desktop_backend_not_running 引导打开桌面端",
@@ -196,9 +249,10 @@
       "protagonist",
       "btn"
     ],
-    "grammar": "<domain>:<non-negative integer index> or btn:<button_name>[:<index>]",
+    "grammar": "<domain>:<non-negative integer index>, refresh:<i> (special handle) or btn:<button_name>[:<index>]",
     "regex": [
       "^(front|back|bench|shop|bag|card|mineral|protagonist):[0-9]+$",
+      "^refresh:[0-9]+$",
       "^btn:[a-z_]+(:[0-9]+)?$"
     ],
     "domains_detail": {
@@ -304,7 +358,7 @@
         "POST"
       ],
       "auth_required": true,
-      "summary": "Read-only Season 2 SSOT knowledge lookup (17 kinds).",
+      "summary": "Read-only Season 2 SSOT knowledge lookup (18 kinds).",
       "request": {
         "kind": "string",
         "name": "string",
@@ -333,7 +387,7 @@
         "lessons",
         "prior"
       ],
-      "notes": "max_chars only affects text-heavy kinds (`lessons`); other kinds keep their structured payloads."
+      "notes": "max_chars only affects text-heavy kinds (`lessons`, clamped to [200, 2400]); other kinds keep their structured payloads. Primary tables and their secondary arrays (strategy/environment wiki, high_impact_rules, boss groups, rules_without_* , special_rules.custom_rules and weight tables) all honour offset+limit; secondary arrays report count/total/has_more under `secondary_pagination` and the top-level has_more aggregates them."
     },
     {
       "path": "/config",
@@ -399,7 +453,8 @@
         }
       },
       "response": {
-        "lessons": "{ok, path, total_entries, returned_entries, char_count, max_chars, entry_max_chars, max_entries, entries[], text}",
+        "poll": "{ok, reading_policy, milestones, milestone_overview, strategic_logs, strategic_logs_truncated, active_guidance, blackbox_overview}; strategic_logs carries next_offset/next_byte_offset (pass back as since_offset) and truncated/rotated/dropped_first_line/window_start_offset, and strategic_logs_truncated mirrors strategic_logs.truncated",
+        "lessons": "{ok, path, total_entries, returned_entries, char_count, max_chars, entry_max_chars, max_entries, truncated, entries[], text}",
         "record_lesson": "{ok, path, entry, replaced, truncated, pruned_count, total_entries, char_count}",
         "prune_lessons": "{ok, path, removed, remaining}"
       },
@@ -1423,6 +1478,23 @@
       }
     ],
     "notes": "HTTP /query and the runtime use snake_case kinds; the CLI subcommands use hyphens (special-rules / blackbox-stats) and cli.py normalises them to snake_case. `max_chars` is honoured only by the text-heavy `lessons` kind.",
+    "pagination": {
+      "cursor": "offset (0-based) + limit",
+      "primary": "The kind's own array is sliced by offset/limit and reports count/total/offset/limit/has_more.",
+      "secondary_arrays": "Every secondary array is sliced by the SAME offset/limit and reports its own metadata under `secondary_pagination.<array>` = {count, total, returned, offset, limit, has_more}.",
+      "applies_to": [
+        "strategy.wiki",
+        "strategy.high_impact_rules",
+        "environment.wiki",
+        "halo.rules_without_weight",
+        "boss.groups",
+        "partner.rules_without_variant",
+        "special_rules.custom_rules",
+        "special_rules.weights.*"
+      ],
+      "has_more_semantics": "The top-level has_more is the OR of the primary array and every sliced secondary array: keep advancing offset until it turns false. Secondary arrays stay plain arrays (never wrapped in an object) so existing readers keep working.",
+      "max_chars_semantics": "runtime.query(kind=lessons) clamps max_chars to [200, 2400] and never overwrites the effective max_chars reported by the memory layer."
+    },
     "token_budget": {
       "default_max_chars": 1500,
       "hard_max_chars": 2400,

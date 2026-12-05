@@ -530,12 +530,8 @@ class NativeDataPlaneClient:
         self._fused = True
         return result
     def reset_abort(self, relax: bool = False) -> Dict[str, Any]:
-        result = _as_dict(self.call("reset_abort", {"relax_dry_run": bool(relax)}))
-        if not result.get("fused", False):
-            self._fused = False
-            if relax:
-                self._dry_run_latch = False
-        return result
+        # 锁内的 call() 已按服务端响应统一刷新 _fused / _dry_run_latch；此处绝不二次覆写
+        return _as_dict(self.call("reset_abort", {"relax_dry_run": bool(relax)}))
 def get_client(pipe_name: str = DEFAULT_PIPE_NAME,
                timeout_s: float = 2.5) -> Optional[NativeDataPlaneClient]:
     """Returns a live client, or None when the plane is absent (never raises)."""

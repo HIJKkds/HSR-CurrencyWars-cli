@@ -2,7 +2,7 @@
 """core/decision/lineup_model_scorer.py - ONNX Runtime + 官方三阶段攻略库统一阵容推理中枢。"""
 from __future__ import annotations
 
-import json, logging, os, re; from pathlib import Path; from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
+import json, logging, os, re, threading; from pathlib import Path; from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -423,6 +423,8 @@ class LineupModelScorer:
         self.enable_modal_synergy_prior = bool(enable_modal_synergy_prior); self._policy_engine = policy_engine; self._session: Optional[Any] = None; self._meta: Dict[str, Any] = {}
         self._self_play_prior: Dict[str, Any] = {}; self._modal_synergy_prior: Dict[str, Any] = {}; self._parsed_combo_bias: List[Tuple[Tuple[str, ...], float]] = []
         self._weak_late_carries: Set[str] = set(); self._guides: List[GuideLineupRecord] = []; self._extractor: Optional[LineupFeatureExtractor] = None; self._loaded = False; self._available = False
+        # 懒加载 / 重载 / 推理共用一把可重入锁：避免多线程同时重建 ORT 会话或并发进入推理
+        self._lock = threading.RLock(); self._infer_error_warned = False
         self._last_recommended_guide_id = ""; self._last_recommended_guide_title = ""; self._commitment: Optional[LineupCommitmentManager] = None; self._env_tier_cache: Dict[str, str] = {}
         self._bond_taxonomy: Optional[Tuple[FrozenSet[str], FrozenSet[str]]] = None
 
@@ -437,8 +439,19 @@ class LineupModelScorer:
         return "loaded" if self._self_play_prior else "none"
 
     def _ensure_loaded(self) -> bool:
-        if self._loaded: return self._available
-        self._loaded = True
+        """线程安全懒加载：整段加载完成之后才置 _loaded=True，避免半初始化状态被并发复用。"""
+        with self._lock:
+            if self._loaded: return self._available
+            try:
+                self._available = bool(self._load_from_disk_locked())
+            except Exception as exc:
+                logger.warning("LineupModelScorer 懒加载异常，已自动回退规则模式: %s", exc)
+                self._session = None; self._available = False
+            finally:
+                self._loaded = True
+            return self._available
+
+    def _load_from_disk_locked(self) -> bool:
         if not self.enabled: return False
         if not self.enable_self_play_prior: logger.info("LineupModelScorer self_play_prior=%s", SELF_PLAY_PRIOR_DISABLED_TAG)
         self._modal_synergy_prior = {}
@@ -506,7 +519,12 @@ class LineupModelScorer:
         self._ensure_loaded(); return bool(self._guides)
 
     def reload(self) -> bool:
-        self._loaded = False; self._available = False; self._session = None; self._self_play_prior = {}; self._parsed_combo_bias = []; self._weak_late_carries = set(); return self._ensure_loaded()
+        """重建 ONNX 会话与先验表（持锁串行化，避免与推理线程竞争半初始化状态）。"""
+        with self._lock:
+            self._loaded = False; self._available = False; self._session = None; self._extractor = None
+            self._self_play_prior = {}; self._parsed_combo_bias = []; self._weak_late_carries = set()
+            self._infer_error_warned = False
+            return self._ensure_loaded()
 
     def get_self_play_prior_summary(self) -> Dict[str, Any]:
         self._ensure_loaded(); sp = self._self_play_prior
@@ -780,46 +798,57 @@ class LineupModelScorer:
                          environment: str = "", strategies: Sequence[str] = (), items: Sequence[str] = (),
                          locked_guide: Optional[str] = None,
                          lock_context: Optional[Mapping[str, Any]] = None) -> Dict[str, float]:
-        if not candidate_roles or not self._ensure_loaded() or self._session is None or self._extractor is None: return {}
-        try:
-            pe = self._policy_engine; known_cands = self._known_candidates(candidate_roles)
-            if not known_cands: return {}
-            eff_stage_plane = int(stage_plane) if stage_plane is not None else infer_stage_phase( stage_code=stage_code, max_pop=max_pop, current_pop=current_pop)["stage_plane"]
-            eff_lock_ctx = self._effective_lock_context(lock_context, locked_guide, eff_stage_plane)
-            feats = self._extractor.extract_batch(
-                board_roles=board_roles, bench_roles=bench_roles, candidate_roles=known_cands,
-                stage_plane=eff_stage_plane, gold=gold, current_pop=current_pop, max_pop=max_pop,
-                main_bond=main_bond, support_bond=support_bond, support_bonds=support_bonds,
-                environment=environment, strategies=strategies, items=items, lock_context=eff_lock_ctx)
-            logits = self._session.run(["scores"], {"features": feats})[0]
-            owned_std = (self._resolve_role_names(list(board_roles or ()) + list(bench_roles or ())) if self._self_play_prior else set())
-            char_bonds_map = getattr(pe, "_char_bonds", None) if pe is not None else None; locked_pc = self._resolve_locked_carry(pe, eff_lock_ctx, board_roles, owned_std)
-            eff_main_bond = str(main_bond or (eff_lock_ctx.get("main_bond") if isinstance(eff_lock_ctx, dict) else "") or "").strip()
-            locked_pc_bonds = ((char_bonds_map.get(locked_pc) or ()) if (locked_pc and isinstance(char_bonds_map, dict)) else ()); eff_affixes = _canonical_active_affixes()
-            ab_map = (self._modal_synergy_prior.get("affix_bond_bias") or {}) if self._modal_synergy_prior else {}
-            ar_map = (self._modal_synergy_prior.get("affix_role_bias") or {}) if self._modal_synergy_prior else {}; need_rtypes = bool(eff_affixes or self._self_play_prior); out: Dict[str, float] = {}
-            for name, raw_logit in zip(known_cands, logits.tolist()):
-                scaled = float(np.tanh(float(raw_logit) / 2.0)); bonus = scaled * (self.max_pos_bonus if scaled >= 0.0 else self.max_neg_penalty); std_n = _std_role(pe, name)
-                c_bonds = _char_bonds_of(char_bonds_map, std_n, name); c_rtypes = _role_types(pe, std_n or name) if need_rtypes else ()
-                if self._modal_synergy_prior and environment:
-                    eb_map = self._modal_synergy_prior.get("env_bond_bias") or {}
-                    if eb_map and c_bonds:
-                        eb_vals = [float(eb_map.get(f"{environment}|{b}", 0.0) or 0.0) for b in c_bonds]
-                        if eb_vals:
-                            env_scale = 0.40 if eff_stage_plane <= 2 else 0.25; bonus += max(-6.0, min(8.0, max(eb_vals, key=abs) * env_scale))
-                            bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
-                if eff_affixes:
-                    af_delta = _affix_candidate_delta(pe, std_n, name, c_bonds, c_rtypes, eff_affixes, ab_map, ar_map)
-                    if abs(af_delta) >= 0.25: bonus += max(-9.0, min(6.5, af_delta)); bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
-                if self._self_play_prior:
-                    bonus += self._compute_self_play_prior_delta(
-                        std_n, owned_std, c_bonds, primary_carry=locked_pc,
-                        primary_carry_bonds=locked_pc_bonds, main_bond=eff_main_bond,
-                        cand_role_types=c_rtypes, stage_plane=eff_stage_plane)
-                    bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
-                out[name] = round(bonus, 3)
-            return out
-        except Exception as exc: logger.debug("LineupModelScorer 推理异常，已静默回退: %s", exc); return {}
+        if not candidate_roles: return {}
+        with self._lock:
+            if not self._ensure_loaded() or self._session is None or self._extractor is None: return {}
+            try:
+                pe = self._policy_engine; known_cands = self._known_candidates(candidate_roles)
+                if not known_cands: return {}
+                eff_stage_plane = int(stage_plane) if stage_plane is not None else infer_stage_phase( stage_code=stage_code, max_pop=max_pop, current_pop=current_pop)["stage_plane"]
+                eff_lock_ctx = self._effective_lock_context(lock_context, locked_guide, eff_stage_plane)
+                feats = self._extractor.extract_batch(
+                    board_roles=board_roles, bench_roles=bench_roles, candidate_roles=known_cands,
+                    stage_plane=eff_stage_plane, gold=gold, current_pop=current_pop, max_pop=max_pop,
+                    main_bond=main_bond, support_bond=support_bond, support_bonds=support_bonds,
+                    environment=environment, strategies=strategies, items=items, lock_context=eff_lock_ctx)
+                logits = self._session.run(["scores"], {"features": feats})[0]
+                owned_std = (self._resolve_role_names(list(board_roles or ()) + list(bench_roles or ())) if self._self_play_prior else set())
+                char_bonds_map = getattr(pe, "_char_bonds", None) if pe is not None else None; locked_pc = self._resolve_locked_carry(pe, eff_lock_ctx, board_roles, owned_std)
+                eff_main_bond = str(main_bond or (eff_lock_ctx.get("main_bond") if isinstance(eff_lock_ctx, dict) else "") or "").strip()
+                locked_pc_bonds = ((char_bonds_map.get(locked_pc) or ()) if (locked_pc and isinstance(char_bonds_map, dict)) else ()); eff_affixes = _canonical_active_affixes()
+                ab_map = (self._modal_synergy_prior.get("affix_bond_bias") or {}) if self._modal_synergy_prior else {}
+                ar_map = (self._modal_synergy_prior.get("affix_role_bias") or {}) if self._modal_synergy_prior else {}; need_rtypes = bool(eff_affixes or self._self_play_prior); out: Dict[str, float] = {}
+                for name, raw_logit in zip(known_cands, logits.tolist()):
+                    scaled = float(np.tanh(float(raw_logit) / 2.0)); bonus = scaled * (self.max_pos_bonus if scaled >= 0.0 else self.max_neg_penalty); std_n = _std_role(pe, name)
+                    c_bonds = _char_bonds_of(char_bonds_map, std_n, name); c_rtypes = _role_types(pe, std_n or name) if need_rtypes else ()
+                    if self._modal_synergy_prior and environment:
+                        eb_map = self._modal_synergy_prior.get("env_bond_bias") or {}
+                        if eb_map and c_bonds:
+                            eb_vals = [float(eb_map.get(f"{environment}|{b}", 0.0) or 0.0) for b in c_bonds]
+                            if eb_vals:
+                                env_scale = 0.40 if eff_stage_plane <= 2 else 0.25; bonus += max(-6.0, min(8.0, max(eb_vals, key=abs) * env_scale))
+                                bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
+                    if eff_affixes:
+                        af_delta = _affix_candidate_delta(pe, std_n, name, c_bonds, c_rtypes, eff_affixes, ab_map, ar_map)
+                        if abs(af_delta) >= 0.25: bonus += max(-9.0, min(6.5, af_delta)); bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
+                    if self._self_play_prior:
+                        bonus += self._compute_self_play_prior_delta(
+                            std_n, owned_std, c_bonds, primary_carry=locked_pc,
+                            primary_carry_bonds=locked_pc_bonds, main_bond=eff_main_bond,
+                            cand_role_types=c_rtypes, stage_plane=eff_stage_plane)
+                        bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
+                    out[name] = round(bonus, 3)
+                return out
+            except Exception as exc:
+                self._log_inference_failure(exc); return {}
+
+    def _log_inference_failure(self, exc: BaseException) -> None:
+        """非预期推理异常提升为 warning（首次定位用），后续同类异常降为 debug 防止刷屏。"""
+        if not self._infer_error_warned:
+            self._infer_error_warned = True
+            logger.warning("LineupModelScorer 推理异常，已回退规则模式（后续同类异常降为 debug）: %s", exc)
+        else:
+            logger.debug("LineupModelScorer 推理异常，已静默回退: %s", exc)
 
     def _guide_modal_delta(self, rec: GuideLineupRecord, environment: str, strategies: Sequence[str]) -> float:
         if not (self._modal_synergy_prior and rec.main_bond): return 0.0
