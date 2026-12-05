@@ -118,7 +118,7 @@ def handle_low_similarity_modal_cards(node: Any, ctx: PerceptionContext, executo
     else:
         modal_cards = [d for d in dets if d.get("class_name") == "slot_shop" and not d.get("is_empty", False)]
         if not modal_cards: return None
-        low_sim_cards = [c for c in modal_cards if is_low_similarity_card(c, threshold = GLOBAL_SETTINGS.shop.low_similarity_threshold)]; should_modal = bool(modal_cards) and (confirm_btn is not None or bool(low_sim_cards))
+        low_sim_cards = [c for c in modal_cards if is_low_similarity_card(c, threshold = GLOBAL_SETTINGS.shop.low_similarity_threshold)]; majority_low = bool(low_sim_cards) and (len(modal_cards) == 1 or (len(low_sim_cards) >= 2 and len(low_sim_cards) * 2 >= len(modal_cards))); should_modal = bool(modal_cards) and (confirm_btn is not None or majority_low)
         if not should_modal: return None
         pool = low_sim_cards or modal_cards
     known_res = try_dispatch_known_special_modal(node, ctx, executor)

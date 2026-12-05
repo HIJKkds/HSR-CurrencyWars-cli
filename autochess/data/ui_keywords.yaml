@@ -238,6 +238,10 @@ special_multi_select:
       - "确认选择"
 
 three_card_and_modal:
+  env_title_keywords:
+    - 投资环境
+  strategy_title_keywords:
+    - 投资策略
   modal_confirm_keywords:
     - "确认选择"
     - "选择禁用"

@@ -183,19 +183,35 @@ def _eval_lobby(ec: StateEvalContext) -> ScorerResult:
             matched_lobby = next((k for k in lobby_kws if k and k in clean_no_space), "")
             if matched_lobby: return ec.score(spec.base_score, ocr_factor = 1.0, keyword = matched_lobby)
     return ec.zero_res
+def _detect_env_vs_strategy_title(ec: StateEvalContext) -> str:
+    all_texts = _get_cached_all_texts(ec.ctx, ec.extra)
+    merged = "".join("".join(str(t).split()) for t in all_texts if t) if all_texts else ""
+    env_kws = _ui_kw("three_card_and_modal", "env_title_keywords")
+    strat_kws = _ui_kw("three_card_and_modal", "strategy_title_keywords")
+    has_env = bool(merged) and any(k in merged for k in env_kws if k)
+    has_strat = bool(merged) and any(k in merged for k in strat_kws if k)
+    if has_strat and not has_env: return "strategy"
+    if has_env and not has_strat: return "env"
+    if _extract_cached_stage_code(ec) == "1-1": return "env"
+    return ""
 def _eval_env_select(ec: StateEvalContext) -> ScorerResult:
     spec = STATE_SIGNAL_SPECS[StateID.ENV_SELECT]; forb_hits = sum(1 for k in spec.soft_forbidden_classes if ec.count(k) != 0)
     if ec.count("btn_refresh") > 1 or not (spec.min_shop_cards <= _get_non_boss_shop_count(ec) <= spec.max_shop_cards): return ec.zero_res
     if not ec.has_valid_shop: return ec.zero_res
+    title_hint = _detect_env_vs_strategy_title(ec)
+    if title_hint == "strategy": return ec.zero_res
+    base_s = 0.97 if title_hint == "env" else spec.base_score
     if forb_hits > 0:
         if float(getattr(ec.w_cfg, "w_exclusion", 1.0)) >= 1.0: return ec.zero_res
-        return ec.score(spec.base_score, ocr_factor = 1.0, soft_exclusions = forb_hits)
-    return ec.score(spec.base_score, ocr_factor = 1.0)
+        return ec.score(base_s, ocr_factor = 1.0, soft_exclusions = forb_hits)
+    return ec.score(base_s, ocr_factor = 1.0)
 def _eval_strategy_select(ec: StateEvalContext) -> ScorerResult:
     spec = STATE_SIGNAL_SPECS[StateID.STRATEGY_SELECT]; forb_hits = sum(1 for k in spec.soft_forbidden_classes if ec.count(k) != 0)
     ref_c = ec.count("btn_refresh"); shop_cnt = _get_non_boss_shop_count(ec)
     if not (spec.min_shop_cards <= shop_cnt <= spec.max_shop_cards) or ref_c > 4: return ec.zero_res
     if not ec.has_valid_shop: return ec.zero_res
+    title_hint = _detect_env_vs_strategy_title(ec)
+    if title_hint == "env": return ec.zero_res
     node_flag = ec.extra.get("_node_in_strat_flow")
     if node_flag is not None: in_strat_flow = bool(node_flag)
     else:
@@ -205,7 +221,7 @@ def _eval_strategy_select(ec: StateEvalContext) -> ScorerResult:
                 from core.state_machine.nodes.three_card_selector import (_get_refresh_state, _in_strat_flow_active,)
                 in_strat_flow = bool(_in_strat_flow_active(_get_refresh_state()))
             except Exception: in_strat_flow = False
-    base_s = 0.96 if in_strat_flow else (spec.base_score if ref_c >= 2 else 0.90)
+    base_s = 0.97 if title_hint == "strategy" else (0.96 if in_strat_flow else (spec.base_score if ref_c >= 2 else 0.90))
     if forb_hits > 0:
         if float(getattr(ec.w_cfg, "w_exclusion", 1.0)) >= 1.0: return ec.zero_res
         return ec.score(base_s, ocr_factor = 1.0, soft_exclusions = forb_hits)
@@ -321,7 +337,8 @@ def _eval_shop_decision(ec: StateEvalContext) -> ScorerResult:
     raw_ref_c = ec.count("btn_refresh"); ref_c = _get_effective_refresh_count(ec)
     buy_exp_c = ec.count("btn_buy_exp"); shop_cnt = _get_non_boss_shop_count(ec)
     has_gold_anchor = (ec.count("num_gold") >= 1 or buy_exp_c >= 1 or raw_ref_c > ref_c)
-    if not (bench_c >= 5 and has_gold_anchor and ec.count("btn_battle") >= 1) or ref_c != 1 or not (1 <= shop_cnt <= 5 or buy_exp_c >= 1): return ec.zero_res
+    bench_ok = bench_c >= 5 or (bench_c >= 3 and buy_exp_c >= 1 and shop_cnt >= 3)
+    if not (bench_ok and has_gold_anchor and ec.count("btn_battle") >= 1) or ref_c != 1 or not (1 <= shop_cnt <= 5 or buy_exp_c >= 1): return ec.zero_res
     return ec.score(STATE_SIGNAL_SPECS[StateID.SHOP_DECISION].base_score)
 def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
     if _has_tea_break_partner(ec): return ec.zero_res
@@ -335,16 +352,18 @@ def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
         if ref_c <= 1 and (confirm_c >= 1 or (buy_exp_c >= 1 and ((has_prep_bg and has_modal_confirm) or (has_modal_confirm and battle_c >= 2 and ec.has_valid_shop)))):
             return ec.score(0.97 if (has_modal_confirm_kw or confirm_c >= 1) else 0.96)
         return ec.zero_res
-    if has_prep_bg or (has_modal_confirm and battle_c >= 2 and ec.has_valid_shop): return ec.score(0.97 if has_modal_confirm_kw else 0.96)
+    has_explicit_modal = has_modal_confirm or confirm_c >= 1 or ec.count("slot_special_shop") >= 1
+    if has_explicit_modal and (has_prep_bg or (battle_c >= 2 and ec.has_valid_shop)): return ec.score(0.97 if (has_modal_confirm_kw or confirm_c >= 1) else 0.96)
     return ec.zero_res
 def _eval_supply(ec: StateEvalContext) -> ScorerResult:
     if ec.count("btn_auto_battle") > 0: return ec.zero_res
     if ec.count("slot_bench") >= 4 or ec.count("slot_front") >= 4 or ec.count("num_pop") > 0: return ec.zero_res
     item_c = ec.count("slot_item"); is_stage_supply = _match_stage_schedule(ec, "supply_stages")
+    if (ec.count("btn_refresh") >= 1 or ec.count("btn_buy_exp") >= 1) and not (is_stage_supply and item_c >= 2): return ec.zero_res
     if 0 <= ec.raw_shop_count <= 5 and 1 <= item_c <= 10:
         if ec.raw_shop_count == 0 and item_c < 2 and not (ec.count("btn_battle") >= 1 or ec.count("btn_refresh") >= 1 or ec.count("btn_confirm") >= 1 or is_stage_supply): return ec.zero_res
         return ec.score(0.98 if is_stage_supply else 0.96)
-    if ec.raw_shop_count >= 5: return ec.score(0.97 if is_stage_supply else 0.94)
+    if ec.raw_shop_count >= 5 and ec.count("num_gold") == 0 and (item_c >= 1 or is_stage_supply): return ec.score(0.97 if is_stage_supply else 0.94)
     return ec.zero_res
 def _eval_combat(ec: StateEvalContext) -> ScorerResult:
     if _has_instant_modal_override(ec): return ec.zero_res

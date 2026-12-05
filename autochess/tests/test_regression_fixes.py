@@ -582,5 +582,70 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
         )
         self.assertFalse(sig_shop.has_auto_battle, "false-positive btn_auto_battle on shop screen must not mark has_auto_battle")
 
+    # ------------------------------------------------------------------
+    # 实机空间先验 + 状态裁决脆弱规则 + 时序首帧低置信过滤
+    # ------------------------------------------------------------------
+    def test_spatial_prior_filters_center_auto_battle_and_keeps_skill_bar(self):
+        from core.perception._recognizer.yolo_runtime import sanitize_spatial_prior_boxes
+
+        fw, fh = 1920, 1080
+        # Real bottom-right Q/E skill UI (like image_34d3c9.png) must be kept at full confidence
+        q_skill = (10, 0.91, (1540, 830, 1730, 1015), "btn_auto_battle")
+        e_skill = (10, 0.88, (1750, 790, 1865, 910), "btn_auto_battle")
+        # False-positive btn_auto_battle in center of strategy/shop screen must be dropped
+        center_fp = (10, 0.85, (860, 460, 1020, 600), "btn_auto_battle")
+        kept = sanitize_spatial_prior_boxes([q_skill, e_skill, center_fp], fw, fh)
+        self.assertEqual(len(kept), 2)
+        self.assertEqual([b[2] for b in kept], [q_skill[2], e_skill[2]])
+
+    def test_state_rules_shop_resilience_modal_guard_and_temporal_low_conf(self):
+        from core.perception._recognizer.slot_temporal_tracker import SlotTemporalTracker
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine._scorer.state_rules import StateEvalContext, evaluate_state_from_table
+        from core.state_machine._scorer.types import FeatureWeightConfig, ScorerResult
+
+        def _make_ec(dets, *, extra=None):
+            ctx = PerceptionContext(detections=dets, extra_info=dict(extra or {}))
+            counts = {}
+            for d in dets:
+                cn = d.get("class_name", "")
+                counts[cn] = counts.get(cn, 0) + 1
+            shop_c = counts.get("slot_shop", 0)
+            return StateEvalContext(
+                ctx=ctx, extra=ctx.extra_info, counts=counts, shop_count=shop_c, raw_shop_count=shop_c,
+                has_valid_shop=shop_c > 0, weights=None, w_cfg=FeatureWeightConfig(),
+                zero_res=ScorerResult.make(0.0),
+                is_valid_shop_card_fn=lambda *_a, **_k: True, stage_schedule_loader=lambda: {},
+            )
+
+        # 1. Shop with 3 bench slots (1-2 occluded) + buy_exp + 4 shop cards + 1 refresh still scores SHOP_DECISION
+        shop_dets = (
+            [{"class_name": "slot_bench"} for _ in range(3)]
+            + [{"class_name": "slot_shop", "box": [100 + i * 200, 100, 260 + i * 200, 300]} for i in range(4)]
+            + [{"class_name": "btn_buy_exp"}, {"class_name": "btn_refresh"}, {"class_name": "btn_battle"}, {"class_name": "num_gold"}]
+        )
+        self.assertGreater(evaluate_state_from_table(StateID.SHOP_DECISION, _make_ec(shop_dets)), 0.90)
+
+        # 2. Normal shop with 1 missed btn_refresh (ref_c=0, NO confirm/modal signal) must NOT hijack into SPECIAL_MULTI_SELECT
+        missed_ref_dets = [d for d in shop_dets if d["class_name"] != "btn_refresh"]
+        self.assertEqual(evaluate_state_from_table(StateID.SPECIAL_MULTI_SELECT, _make_ec(missed_ref_dets)), 0.0)
+
+        # 3. 5-card shop with 3 bench slots + refresh/gold must NOT hijack into SUPPLY
+        shop5_dets = shop_dets + [{"class_name": "slot_shop", "box": [1000, 100, 1160, 300]}]
+        self.assertEqual(evaluate_state_from_table(StateID.SUPPLY, _make_ec(shop5_dets)), 0.0)
+
+        # 4. Strategy select with 0 refreshes left + "投资策略" OCR beats ENV_SELECT
+        strat_dets = [{"class_name": "slot_shop", "box": [200 + i * 350, 250, 480 + i * 350, 700]} for i in range(3)]
+        ec_strat = _make_ec(strat_dets, extra={"all_ocr_texts": ["选择投资策略"]})
+        self.assertEqual(evaluate_state_from_table(StateID.ENV_SELECT, ec_strat), 0.0)
+        self.assertGreater(evaluate_state_from_table(StateID.STRATEGY_SELECT, ec_strat), 0.95)
+
+        # 5. SlotTemporalTracker must not first-lock an explicit low-confidence ghost frame
+        tracker = SlotTemporalTracker()
+        dec = tracker.observe(("bench", 0, 0), "白厄", similarity=0.30, ts=1.0)
+        self.assertEqual(dec["reason"], "low_conf_unlocked")
+        self.assertFalse(dec["locked"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -166,6 +166,8 @@ class SlotTemporalTracker:
             if st is None:
                 if considered_empty:
                     return _decision("", name, False, False, False, "empty_unlocked")
+                if 0.0 < float(similarity) < 0.45:
+                    return _decision(name, name, False, False, False, "low_conf_unlocked")
                 if len(self._slots) >= self.max_slots:
                     oldest = min(self._slots.items(), key=lambda kv: kv[1].get("last_ts", 0.0))
                     self._slots.pop(oldest[0], None)

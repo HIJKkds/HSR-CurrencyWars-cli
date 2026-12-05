@@ -112,6 +112,34 @@ def sanitize_shop_dock_boxes(
     return out
 
 
+def sanitize_spatial_prior_boxes(
+    boxes: Sequence[Tuple[int, float, Tuple[int, int, int, int], str]], frame_w: int, frame_h: int,
+) -> List[Tuple[int, float, Tuple[int, int, int, int], str]]:
+    """Unified YOLO post-NMS spatial prior filter (shop dock dedup + skill-bar btn_auto_battle ROI).
+
+    Real annotated frames place btn_auto_battle (Q/E skill UI) strictly in the bottom-right corner
+    (cx >= 0.75, cy >= 0.70); using a conservative gate (cx >= 0.70, cy >= 0.65) filters out
+    center/left/top false positives (e.g. on investment strategy / shop screens) without dropping
+    legitimate skill UI boxes across 16:9 / 16:10 / 21:9 aspect ratios.
+    """
+    dock_clean = sanitize_shop_dock_boxes(boxes, frame_w, frame_h)
+    if not dock_clean or frame_w <= 0 or frame_h <= 0:
+        return dock_clean
+    fw, fh = float(frame_w), float(frame_h)
+    out: List[Tuple[int, float, Tuple[int, int, int, int], str]] = []
+    for cid, conf, b, cname in dock_clean:
+        if cname == "btn_auto_battle":
+            cx = (b[0] + b[2]) * 0.5
+            cy = (b[1] + b[3]) * 0.5
+            if cx < 0.70 * fw or cy < 0.65 * fh:
+                penalized = float(conf) * 0.25
+                if penalized < 0.45:
+                    continue
+                conf = penalized
+        out.append((cid, conf, b, cname))
+    return out
+
+
 class YoloRuntime:
     """YOLO 模型加载、取框推理、设备切换与静态帧检测器（无状态/操作 owner）"""
 
@@ -281,7 +309,7 @@ class YoloRuntime:
                 frame, conf_thresh=owner.conf_thresh, btn_battle_conf=owner.btn_battle_conf,
                 iou_thresh=owner.iou_thresh, imgsz=getattr(owner, "yolo_imgsz", None),
             ))
-            yield from sanitize_shop_dock_boxes(raw_items, w, h)
+            yield from sanitize_spatial_prior_boxes(raw_items, w, h)
             return
         from core.perception._recognizer.direct_onnx_yolo import DEFAULT_CLASS_CONF_THRESHOLDS, is_degenerate_yolo_box
 
@@ -337,7 +365,7 @@ class YoloRuntime:
                         if is_degenerate_yolo_box(cname, x1, y1, x2, y2, w, h):
                             continue
                         raw_items.append((cid, conf, (x1, y1, x2, y2), cname))
-                    yield from sanitize_shop_dock_boxes(raw_items, w, h)
+                    yield from sanitize_spatial_prior_boxes(raw_items, w, h)
                     return
             except Exception:
                 pass
@@ -353,7 +381,7 @@ class YoloRuntime:
             if is_degenerate_yolo_box(cname, x1, y1, x2, y2, w, h):
                 continue
             raw_fallback.append((cid, conf, (x1, y1, x2, y2), cname))
-        yield from sanitize_shop_dock_boxes(raw_fallback, w, h)
+        yield from sanitize_spatial_prior_boxes(raw_fallback, w, h)
 
     @classmethod
     def count_detections(cls, owner: Any, frame: Optional[np.ndarray]) -> int:
