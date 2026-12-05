@@ -150,6 +150,13 @@ special_multi_select:
     - "敌人词缀"
     - "选择禁用"
     - "汪汪丹"
+  ocr_modal_fallback_keywords:
+    - "简易武装箱"
+    - "武装箱"
+    - "战备箱"
+    - "请选择1个"
+    - "请选择一个"
+    - "请选择"
   ignored_panels:
     keywords:
       - "翡翠"

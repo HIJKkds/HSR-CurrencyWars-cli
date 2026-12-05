@@ -321,8 +321,6 @@ def _has_affix_ban_modal_signal(ec: StateEvalContext) -> bool:
     if not all_texts: return False
     merged = "".join("".join(str(t).split()) for t in all_texts if t)
     return any(kw in merged for kw in kws if kw) if merged else False
-_OCR_MODAL_FALLBACK_KEYWORDS = ("简易武装箱", "武装箱", "战备箱", "请选择1个", "请选择一个", "请选择")
-
 def _has_special_modal_ocr_fallback_signal(ec: StateEvalContext) -> bool:
     """OCR fallback when slot_shop cards are unmatched in feature library yet OCR indicates a special/equipment modal."""
     shop_cards = _get_non_boss_shop_cards(ec)
@@ -345,7 +343,8 @@ def _has_special_modal_ocr_fallback_signal(ec: StateEvalContext) -> bool:
         return False
     all_texts = _get_cached_all_texts(ec.ctx, ec.extra)
     merged = "".join("".join(str(t).split()) for t in (all_texts or ()) if t)
-    if any(kw in merged for kw in _OCR_MODAL_FALLBACK_KEYWORDS):
+    fallback_kws = _ui_kw("special_multi_select", "ocr_modal_fallback_keywords")
+    if fallback_kws and any(kw in merged for kw in fallback_kws if kw):
         return True
     try:
         from core.decision.equipment_engine import EquipmentManager

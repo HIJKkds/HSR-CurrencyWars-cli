@@ -135,11 +135,11 @@ class RunnerGuardMonitor:
                 executor = getattr(runner, "executor", None)
                 if executor is not None and not getattr(executor, "is_fused", False) and hasattr(executor, "press_esc"):
                     runner._last_unknown_esc_ts = now
-                    runner.log(f"[兜底脱困] 已连续 {elapsed:.1f}s 未匹配到高置信度对局状态且存在检出目标，尝试按 ESC")
+                    runner.log(f"[unstuck] UNKNOWN state persisted for {elapsed:.1f}s with detections present; pressing ESC")
                     try:
                         executor.press_esc()
                     except Exception as exc:
-                        logger.debug("UNKNOWN 超时按 ESC 失败: %s", exc)
+                        logger.debug("UNKNOWN timeout ESC press failed: %s", exc)
         last_snap = float(getattr(runner, "_last_unknown_snap_ts", 0.0) or 0.0)
         if elapsed >= UNKNOWN_TIMEOUT_S and (now - last_snap) >= UNKNOWN_SNAPSHOT_INTERVAL_S:
             runner._last_unknown_snap_ts = now
