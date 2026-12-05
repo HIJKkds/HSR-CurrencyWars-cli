@@ -648,5 +648,68 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
         self.assertEqual(dec["reason"], "low_conf_unlocked")
         self.assertFalse(dec["locked"])
 
+    # ------------------------------------------------------------------
+    # P0 #1 & P0 #3 回归: 预览按需渲染节流 + cw_sim 小批量不清空已有先验 & 热启动基模加载
+    # ------------------------------------------------------------------
+    def test_runner_preview_throttled_by_subscribers_and_fast_probe_not_blocked(self):
+        from core.state_machine.runner import CurrencyWarGameRunner
+
+        runner = CurrencyWarGameRunner.__new__(CurrencyWarGameRunner)
+        runner._has_preview_listener = True
+        sub_state = {"active": False}
+        runner._has_preview_subscribers = lambda: sub_state["active"]
+        runner._preview_min_interval_s = 0.5
+        runner._last_preview_render_ts = 0.0
+
+        # No active WS subscriber -> skip expensive annotation rendering
+        self.assertFalse(runner._should_render_preview())
+        # Active WS subscriber -> first call renders, immediate second call is throttled
+        sub_state["active"] = True
+        self.assertTrue(runner._should_render_preview())
+        self.assertFalse(runner._should_render_preview())
+
+        # Verify use_combat_fast_probe in runner.py no longer blocks on `not self._has_preview_listener`
+        rn_src = (AUTOCHESS_ROOT / "core" / "state_machine" / "runner.py").read_text(encoding="utf-8")
+        self.assertNotIn("and not self._has_preview_listener", rn_src)
+
+    def test_cw_sim_fit_preserves_modal_prior_on_small_batch_and_loads_init_prior(self):
+        from cw_sim.self_iterate import fit_model_from_episodes, load_initial_prior
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.environment import SimConfig, SimEnvironment
+        from cw_sim.agents import HeuristicSelfPlayAgent
+
+        bundle = load_sim_data()
+        env = SimEnvironment(bundle, SimConfig(difficulty="standard", seed=123))
+        agent = HeuristicSelfPlayAgent()
+        while not env.done:
+            env.step_round(agent)
+        summary = env.build_summary()
+
+        prev = {
+            "role_bias": {"白厄": 5.0},
+            "bond_bias": {},
+            "synergy_bias": {},
+            "combo_bias": {"白厄+遐蝶": 6.0},
+            "env_bias": {"黄金时刻": 4.2},
+            "strategy_bias": {"长期投资": 3.5},
+            "halo_bias": {"主C光环": 2.8},
+            "env_bond_bias": {},
+            "bond_strategy_bias": {},
+            "bond_halo_bias": {},
+            "affix_bond_bias": {},
+            "affix_role_bias": {},
+        }
+        # 1 episode < MODAL_MIN_TOTAL_SAMPLES must preserve prev modal priors, NOT wipe them to {}
+        fitted = fit_model_from_episodes([summary], prev_model=prev, bundle=bundle)
+        self.assertEqual(fitted["env_bias"], prev["env_bias"])
+        self.assertEqual(fitted["strategy_bias"], prev["strategy_bias"])
+        self.assertEqual(fitted["halo_bias"], prev["halo_bias"])
+
+        # load_initial_prior(True) loads tracked self_play_prior.json + modal_synergy_prior.json
+        dna, model, intensity = load_initial_prior(True)
+        self.assertIsInstance(dna, dict)
+        self.assertTrue(len(model.get("role_bias") or {}) > 0)
+        self.assertTrue(len(model.get("env_bias") or {}) > 0 or len(model.get("strategy_bias") or {}) > 0)
+
 if __name__ == "__main__":
     unittest.main()

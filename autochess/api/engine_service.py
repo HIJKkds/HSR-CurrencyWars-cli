@@ -276,7 +276,8 @@ class EngineService:
             # —— 锁外重活：构造 Runner（含 ONNX 会话加载）并启动捕获线程 ——
             runner = CurrencyWarGameRunner(
                 dry_run=bool(dry_run), on_log=self._on_runner_log, on_preview=self._on_runner_preview,
-                on_status_change=self._on_runner_status_change, on_state_change=self._on_runner_state_change)
+                on_status_change=self._on_runner_status_change, on_state_change=self._on_runner_state_change,
+                has_preview_subscribers=self.event_bus.has_subscribers)
             runner.start()
         except Exception as e:
             with self._lock:
@@ -520,15 +521,37 @@ class EngineService:
         else: level = "info"
         self.add_log(text, level)
     def _on_runner_preview(self, path: str, _report: Dict[str, Any]) -> None:
-        # D4：对局帧同步时同步刷新商店槽位与高亮缓存
+        # D4：对局帧同步时始终刷新商店槽位与高亮缓存，与预览编码解耦
         self._update_shop_cache(_report)
-        p = Path(path)
-        if not p.exists(): return
-        try: data = p.read_bytes()
-        except Exception: return
-        with self._lock: self._latest_preview_bytes, self._latest_preview_ts = data, time.time()
-        self.event_bus.publish("engine.frame", {"ts": self._latest_preview_ts})
+        data: Optional[bytes] = None
+        ann_frame = _report.get("annotated_frame") if isinstance(_report, dict) else None
+        if ann_frame is not None and getattr(ann_frame, "size", 0) > 0:
+            try:
+                import cv2
+                ok, buf = cv2.imencode(".jpg", ann_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
+                if ok: data = bytes(buf)
+            except Exception:
+                data = None
+        if data is None and path:
+            p = Path(path)
+            if p.is_file():
+                try: data = p.read_bytes()
+                except Exception: data = None
+        if not data: return
+        now = time.time()
+        with self._lock: self._latest_preview_bytes, self._latest_preview_ts = data, now
+        self.event_bus.publish("engine.frame", {"ts": now})
     def _publish_state(self, payload: Dict[str, Any]) -> None:
+        sig = (
+            payload.get("stage"), payload.get("phase"), payload.get("round"),
+            payload.get("gold"), payload.get("hp"), payload.get("board_count"),
+            payload.get("bench_count"), payload.get("action_hint"),
+            tuple(payload.get("shop_slots") or ()),
+            len(payload.get("active_bonds") or ()),
+        )
+        if sig == getattr(self, "_last_published_state_sig", None):
+            return
+        self._last_published_state_sig = sig
         self.event_bus.publish("engine.state", payload)
         self.event_bus.publish("hud.sync", payload)
     def _on_runner_status_change(self, status_dict: Dict[str, Any]) -> None:

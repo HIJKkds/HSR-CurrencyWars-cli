@@ -89,7 +89,9 @@ export class ApiClient {
     return `${url}${sep}token=${encodeURIComponent(this.authToken)}`;
   }
   wsUrl(): string { return this.appendTokenQuery(this.baseUrl.replace(/^http/, "ws") + "/ws/events"); }
+  usesNativeIpc(): boolean { return this.preferNativeIpc; }
   previewUrl(ts: number): string { return this.appendTokenQuery(`${this.baseUrl}/api/v1/engine/preview.jpg?t=${ts}`); }
+  getPreviewDataUrl(): Promise<{ ok: boolean; ts: number; data_url: string | null }> { return this.request("/api/v1/engine/preview-data-url"); }
   studioUrl(): string { return this.appendTokenQuery(`${this.baseUrl}/studio`); }
   private async requestViaNativeIpc<T>(path: string, method: string, bodyStr?: string, timeoutMs = 8000): Promise<T> {
     try {

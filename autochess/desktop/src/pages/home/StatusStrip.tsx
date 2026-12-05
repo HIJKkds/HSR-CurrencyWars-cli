@@ -6,7 +6,8 @@ export function StatusStrip() {
   const { apiConnected, gameStatus, matchState } = useAppStore(
     useShallow((s) => ({ apiConnected: s.apiConnected, gameStatus: s.gameStatus, matchState: s.matchState })),
   );
-  const detected = gameStatus.detected;
+  const hasOfflineResult = !gameStatus.detected && Boolean(matchState.stage || matchState.action_hint || matchState.updated_at > 0 || matchState.shop_slots.length > 0 || matchState.active_bonds.length > 0);
+  const detected = gameStatus.detected || hasOfflineResult;
   const interestBars = Math.min(5, Math.max(0, matchState.interest)), hp = detected ? matchState.hp : 0;
   const hpTone = hp <= 15 ? "danger" : hp <= 30 ? "warn" : "ok";
   const cells = [
@@ -14,7 +15,7 @@ export function StatusStrip() {
       <div className="text-[11px] text-fg-3">当前节点</div>
       <div className="mt-1 flex items-baseline gap-2 min-w-0">
         <span className="font-mono-code num text-[20px] font-semibold leading-none text-fg shrink-0">{detected && matchState.stage ? matchState.stage : "--"}</span>
-        <span className="text-[11px] text-fg-2 truncate">{!apiConnected ? "等待服务连接" : detected ? matchState.phase || "等待进入对局" : "等待游戏启动"}</span>
+        <span className="text-[11px] text-fg-2 truncate">{!apiConnected ? "等待服务连接" : hasOfflineResult ? "离线测试模式" : detected ? matchState.phase || "等待进入对局" : "等待游戏启动"}</span>
       </div>
     </div>,
     <div key="gold" className="min-w-0">

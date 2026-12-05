@@ -21,9 +21,10 @@ function resolveStatus(apiConnected: boolean, detected: boolean, agentTakeover: 
   return { bg: "var(--accent-soft)", fg: "var(--accent)", text: "已连接游戏", pulse: false };
 }
 export function TitleBar() {
-  const { apiConnected, gameStatus, engineStatus, agentFeed, seasonCatalog, hudVisible, toggleRun, captureOnce, toggleHud, emergencyAbort, setCmdPaletteOpen } = useAppStore(
+  const { apiConnected, gameStatus, engineStatus, agentFeed, seasonCatalog, hudVisible, dryRunMode, pendingAction, setDryRunMode, toggleRun, captureOnce, toggleHud, emergencyAbort, setCmdPaletteOpen } = useAppStore(
     useShallow((s) => ({
       apiConnected: s.apiConnected, gameStatus: s.gameStatus, engineStatus: s.engineStatus, agentFeed: s.agentFeed, seasonCatalog: s.seasonCatalog, hudVisible: s.hudVisible,
+      dryRunMode: s.dryRunMode, pendingAction: s.pendingAction, setDryRunMode: s.setDryRunMode,
       toggleRun: s.toggleRun, captureOnce: s.captureOnce, toggleHud: s.toggleHud, emergencyAbort: s.emergencyAbort, setCmdPaletteOpen: s.setCmdPaletteOpen,
     })),
   );
@@ -60,17 +61,37 @@ export function TitleBar() {
         <Kbd>Ctrl K</Kbd>
       </button>
       <div className="flex items-center gap-1 ml-auto shrink-0">
+        <button
+          type="button"
+          disabled={isRunning || isPaused}
+          onClick={() => {
+            if (dryRunMode) {
+              const confirmed = window.confirm("关闭演练模式后将真实控制键鼠操作游戏（随时可按 Shift+Esc 急停），确认切换为实机模式？");
+              if (!confirmed) return;
+            }
+            setDryRunMode(!dryRunMode);
+          }}
+          title={dryRunMode ? "当前为演练模式（仅识别与决策，不控制键鼠）；点击切换为实机模式" : "当前为实机模式（真实控制键鼠）；点击切换为演练模式"}
+          className="h-7 px-2 rounded-md text-[11px] font-medium shrink-0 transition-colors disabled:opacity-50"
+          style={{
+            background: dryRunMode ? "var(--warn-soft)" : "var(--inset)",
+            color: dryRunMode ? "var(--warn)" : "var(--fg-2)",
+            border: "1px solid var(--border)",
+          }}
+        >
+          {dryRunMode ? "演练模式" : "实机模式"}
+        </button>
         <Button
           variant="primary"
           onClick={() => void toggleRun()}
-          disabled={runBlocked}
-          title={locked ? "请先启动《崩坏：星穹铁道》" : agentTakeover ? engineStatus.block_reason || "Agent 接管中，已隔离内置自动对局" : "开始 / 暂停自动对局 (F7)"}
+          disabled={runBlocked || pendingAction !== null}
+          title={locked ? "请先启动《崩坏：星穹铁道》" : agentTakeover ? engineStatus.block_reason || "Agent 接管中，已隔离内置自动对局" : dryRunMode ? "演练模式开始 / 暂停 (F7)" : "开始 / 暂停自动对局 (F7)"}
           icon={isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
           kbd="F7"
         >
-          <span className="hidden lg:inline">{runLabel}</span>
+          <span className="hidden lg:inline">{pendingAction === "toggleRun" ? "处理中…" : runLabel}</span>
         </Button>
-        <Button className="btn-icon" icon={<Camera className="w-3.5 h-3.5" />} title="截图识别 (F8)" aria-label="截图识别" disabled={locked} onClick={() => void captureOnce()} />
+        <Button className="btn-icon" icon={<Camera className="w-3.5 h-3.5" />} title="截图识别 (F8)" aria-label="截图识别" disabled={locked || pendingAction !== null} onClick={() => void captureOnce()} />
         <Button className="btn-icon" icon={<PanelTopOpen className="w-3.5 h-3.5" />} pressed={hudVisible} title="显示 / 隐藏悬浮窗 (F9)" aria-label="悬浮窗" disabled={locked} onClick={() => void toggleHud()} />
         <Button variant="danger" className="btn-icon" icon={<OctagonX className="w-3.5 h-3.5" />} title="紧急停止 (Shift+Esc)" aria-label="停止" disabled={!canStop} onClick={() => void emergencyAbort()} />
         <div className="h-4 w-px mx-1.5" style={{ background: "var(--border)" }} />

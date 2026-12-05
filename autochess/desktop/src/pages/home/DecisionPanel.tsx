@@ -4,11 +4,13 @@ import type { LineupModelStatus } from "../../types/api";
 export function DecisionPanel({ lineupModel }: { lineupModel: LineupModelStatus | null }) {
   const detected = useAppStore((s) => s.gameStatus.detected);
   const engineText = useAppStore((s) => s.engineStatus.text);
-  const actionHint = useAppStore((s) => s.matchState.action_hint);
+  const matchState = useAppStore((s) => s.matchState);
+  const actionHint = matchState.action_hint;
+  const isOffline = !detected && Boolean(matchState.stage || actionHint || matchState.updated_at > 0 || matchState.shop_slots.length > 0);
   const alerts = lineupModel?.boss_counter_plan?.alerts ?? [];
-  const hint = !detected ? "未检测到游戏窗口，暂不执行操作。" : actionHint || "已就绪，等待对局进入决策阶段。";
+  const hint = !detected && !isOffline ? "未检测到游戏窗口，可点击右侧「上传本地截图测试识别」离线体验。" : actionHint || "已就绪，等待对局进入决策阶段。";
   return (
-    <Panel title="当前决策" actions={<span className="text-[11px] text-fg-3 truncate max-w-[180px]">{engineText}</span>} className="h-full">
+    <Panel title="当前决策" actions={<span className="text-[11px] text-fg-3 truncate max-w-[180px]">{isOffline ? "离线测试模式" : engineText}</span>} className="h-full">
       <p className="text-[15px] font-medium leading-relaxed text-fg line-clamp-3 min-h-[66px]">{hint}</p>
       <div className="mt-3 pt-2.5 border-t border-line">
         <div className="text-[11px] text-fg-3 mb-1.5">首领预警</div>

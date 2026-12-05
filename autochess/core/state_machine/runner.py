@@ -37,6 +37,9 @@ class CurrencyWarGameRunner:
     def __init__(self, recognizer: Optional[Any] = None, state_machine: Optional[StarStateMachine] = None, executor: Optional[ActionExecutor] = None, dry_run: bool = False, click_mode: ClickMode = ClickMode.PHYSICAL, on_log: Optional[Callable[[str], None]] = None, on_preview: Optional[Callable[[str, Dict[str, Any]], None]] = None, on_status_change: Optional[Callable[[Dict[str, Any]], None]] = None, on_state_change: Optional[Callable[[str], None]] = None, * args: Any, ** kwargs: Any) -> None:
         self.dry_run, self.click_mode = dry_run, click_mode
         self._has_preview_listener: bool = on_preview is not None
+        self._has_preview_subscribers = kwargs.get("has_preview_subscribers")
+        self._preview_min_interval_s: float = float(kwargs.get("preview_min_interval_s", 0.5) or 0.5)
+        self._last_preview_render_ts: float = 0.0
         self.on_log = on_log or (lambda msg: None)
         self.on_preview = on_preview or (lambda p, rep: None)
         self.on_status_change = on_status_change or (lambda s: None)
@@ -476,9 +479,22 @@ class CurrencyWarGameRunner:
         if self.dry_run or not hasattr(executor, "is_game_foreground"): return False
         if not getattr(executor, "require_foreground", True): return False
         return not executor.is_game_foreground()
+    def _should_render_preview(self) -> bool:
+        if not self._has_preview_listener: return False
+        checker = self._has_preview_subscribers
+        if callable(checker):
+            try:
+                if not checker(): return False
+            except Exception:
+                return False
+        now = time.monotonic()
+        if (now - self._last_preview_render_ts) < self._preview_min_interval_s:
+            return False
+        self._last_preview_render_ts = now
+        return True
     def _recognize_frame(self, rec: Any, frame: Any, source_name: str, cap_ms: float) -> Dict[str, Any]:
         if hasattr(rec, "process_and_identify"):
-            return rec.process_and_identify(frame, source_name, capture_ms = cap_ms, save_session = False, write_preview_file = False, render_annotations = self._has_preview_listener) or {}
+            return rec.process_and_identify(frame, source_name, capture_ms = cap_ms, save_session = False, write_preview_file = False, render_annotations = self._should_render_preview()) or {}
         if hasattr(rec, "recognize"): return rec.recognize(frame) or {}
         return {}
     def _invalidate_caches_for_action(self, rec: Any, act_res: Optional[ActionResult], act_type: str) -> None:
@@ -555,7 +571,6 @@ class CurrencyWarGameRunner:
                             self._steady_combat_streak >= 2
                             and (self._steady_combat_streak % 8) != 0
                             and hasattr(rec, "recognize")
-                            and not self._has_preview_listener
                         )
                         if use_combat_fast_probe:
                             fast_rep = rec.recognize(frame, run_ocr = False, run_metric = False, skip_if_static = True, diff_thresh = 0.6) or {}

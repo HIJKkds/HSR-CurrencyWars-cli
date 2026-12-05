@@ -39,11 +39,17 @@ let toastTimer: number | null = null;
 /** 冷启动只应用一次 auto_show_hud：WS 重连触发 hydrateAll 时不得覆盖用户手动 F9 隐藏 */
 let autoShowHudApplied = false;
 const pendingWeightTimers = new Map<string, number>();
+const committedWeights = new Map<string, number>();
+const DRY_RUN_STORAGE_KEY = "cw_dry_run_mode";
+const readInitialDryRun = (): boolean => { try { const v = window.localStorage.getItem(DRY_RUN_STORAGE_KEY); return v === null ? true : v !== "false"; } catch { return true; } };
 export interface AppState {
   apiConnected: boolean; activeTab: string; logDrawerOpen: boolean; cmdPaletteOpen: boolean; hudVisible: boolean; toast: string | null;
   gameStatus: GameProcessStatus; engineStatus: EngineStatus; matchState: MatchState; seasonCatalog: SeasonCatalog | null; preferences: UserPreferences;
   tools: ToolSwitches; logs: LogEntry[]; extensions: ExtensionModuleInfo[]; backendState: BackendState; hotkeyStatuses: HotkeyStatus[];
   agentFeed: AgentFeedState;
+  dryRunMode: boolean;
+  pendingAction: string | null;
+  setDryRunMode: (enabled: boolean) => void;
   bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
   showToast: (msg: string) => void; recheckGame: () => Promise<void>; toggleRun: () => Promise<void>; stopRun: () => Promise<void>; emergencyAbort: () => Promise<void>;
   captureOnce: () => Promise<void>; toggleHud: () => Promise<void>; releaseAgentTakeover: () => Promise<void>; setTheme: (theme: ThemeMode) => Promise<void>;
@@ -148,7 +154,8 @@ export const useAppStore = create<AppState>((set, get) => {
     apiConnected: false, activeTab: "home", logDrawerOpen: false, cmdPaletteOpen: false, hudVisible: false, toast: null,
     gameStatus: INITIAL_GAME, engineStatus: INITIAL_ENGINE, matchState: INITIAL_MATCH, seasonCatalog: null,
     preferences: INITIAL_PREFS, tools: INITIAL_TOOLS, logs: [], extensions: [], backendState: INITIAL_BACKEND_STATE,
-    hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED,
+    hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED, dryRunMode: readInitialDryRun(), pendingAction: null,
+    setDryRunMode: (enabled) => { try { window.localStorage.setItem(DRY_RUN_STORAGE_KEY, String(Boolean(enabled))); } catch {} set({ dryRunMode: Boolean(enabled) }); },
     showToast: (msg) => {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       set({ toast: msg });
@@ -201,21 +208,27 @@ export const useAppStore = create<AppState>((set, get) => {
       } catch (e) { set({ apiConnected: false }); releaseFallback(); toastError(e, "检测失败，正在重连本地服务..."); }
     },
     toggleRun: async () => {
-      const { gameStatus, engineStatus, preferences, agentFeed } = get();
+      const { gameStatus, engineStatus, preferences, agentFeed, dryRunMode, pendingAction } = get();
+      if (pendingAction) return;
       if (!gameStatus.detected) return toast("请先启动《崩坏：星穹铁道》");
       if ((agentFeed.takeover === true || !engineStatus.can_start) && engineStatus.state === "idle") {
         return toast(engineStatus.block_reason || "Agent 正在接管操控，内置自动对局已隔离（请先释放接管）");
       }
+      set({ pendingAction: "toggleRun" });
       try {
         if (engineStatus.state === "running") set({ engineStatus: await apiClient.pauseEngine() });
         else if (engineStatus.state === "paused") set({ engineStatus: await apiClient.resumeEngine() });
-        else { set({ engineStatus: await apiClient.startEngine(false) }); if (preferences.auto_show_hud) applyHudResult(await setHudVisible(true)); }
+        else { set({ engineStatus: await apiClient.startEngine(dryRunMode) }); if (preferences.auto_show_hud) applyHudResult(await setHudVisible(true)); }
       } catch (e) { toastError(e, "操作失败"); }
+      finally { set({ pendingAction: null }); }
     },
     stopRun: () => engineOp(() => apiClient.stopEngine(), "已停止自动对局", "停止失败"), emergencyAbort: () => engineOp(() => apiClient.abortEngine(), "已执行紧急停止", "紧急停止失败"),
     captureOnce: async () => {
+      if (get().pendingAction) return;
       if (!get().gameStatus.detected) return toast("请先启动《崩坏：星穹铁道》");
+      set({ pendingAction: "captureOnce" });
       try { await apiClient.captureOnce(); usePreviewStore.getState().bump(); toast("截图识别完成"); } catch (e) { toastError(e, "截图识别失败"); }
+      finally { set({ pendingAction: null }); }
     },
     toggleHud: async () => {
       const next = await toggleHudWindow();
@@ -291,16 +304,21 @@ export const useAppStore = create<AppState>((set, get) => {
       const cat = get().seasonCatalog;
       if (!cat) return;
       const key = kind === "environment" ? "environments" : "strategies";
-      const prevWeight = cat[key].find((item) => item.title === title)?.weight;
+      const timerKey = `${kind}:${title}`;
+      if (!committedWeights.has(timerKey)) {
+        const curWeight = cat[key].find((item) => item.title === title)?.weight;
+        if (curWeight !== undefined) committedWeights.set(timerKey, curWeight);
+      }
       set({ seasonCatalog: { ...cat, [key]: cat[key].map((item) => (item.title === title ? { ...item, weight: value } : item)) } });
       // 220ms 滑块防抖写盘，杜绝高频拖拽造成并发请求乱序覆盖
-      const timerKey = `${kind}:${title}`, prevTimer = pendingWeightTimers.get(timerKey);
+      const prevTimer = pendingWeightTimers.get(timerKey);
       if (prevTimer !== undefined) window.clearTimeout(prevTimer);
       pendingWeightTimers.set(timerKey, window.setTimeout(() => {
         pendingWeightTimers.delete(timerKey);
         void apiClient
           .updateWeights(kind, { [title]: value })
           .then((res) => {
+            committedWeights.delete(timerKey);
             const updated = res.items.find((item) => item.title === title);
             if (!updated) return;
             set((s) => (s.seasonCatalog ? {
@@ -308,9 +326,11 @@ export const useAppStore = create<AppState>((set, get) => {
             } : {}));
           })
           .catch((e) => {
-            if (prevWeight !== undefined) {
+            const committed = committedWeights.get(timerKey);
+            committedWeights.delete(timerKey);
+            if (committed !== undefined) {
               set((s) => (s.seasonCatalog ? {
-                seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? { ...item, weight: prevWeight } : item)) },
+                seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? { ...item, weight: committed } : item)) },
               } : {}));
             }
             toastError(e, "保存权重失败，已还原");

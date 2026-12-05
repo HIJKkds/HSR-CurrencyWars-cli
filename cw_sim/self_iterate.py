@@ -271,7 +271,7 @@ def fit_model_from_episodes(summaries: Sequence[SimMatchSummary], prev_model: Op
     if not summaries: return {k: dict(prev.get(k) or {}) for k in _EMPTY_FIT_KEYS}
     data = bundle or load_sim_data(); accs = _accumulate(summaries, data.characters, recency_gamma=None, pair_ok=_pair_ok_fit, marginal_k=8.0)
     def _blend(prev_map: Dict[str, float], acc: _Acc, scale, prior_k, lo, hi, min_cnt=1.0, top_k=None, min_total=0.0):
-        if min_total > 0.0 and acc.total() < float(min_total): return {}
+        if min_total > 0.0 and acc.total() < float(min_total): return dict(prev_map)
         merged: Dict[str, float] = {}
         for k in sorted(set(prev_map.keys()) | set(acc.s.keys())):
             old_v = float(prev_map.get(k, 0.0)) * decay; c = float(acc.c.get(k, 0.0))
@@ -281,7 +281,7 @@ def fit_model_from_episodes(summaries: Sequence[SimMatchSummary], prev_model: Op
             if abs(val) >= 0.05: merged[k] = val
         if top_k is not None and len(merged) > top_k: merged = dict(sorted(sorted(merged.items(), key=lambda kv: (-abs(kv[1]), kv[0]))[:top_k], key=lambda kv: kv[0]))
         return merged
-    discovered_now = discover_high_winrate_combos(summaries, bundle=data, min_archetype_n=3, min_triad_n=3); prev_combos = {str(k): float(v) * decay for k, v in (prev.get('combo_bias') or {}).items()}
+    discovered_now = discover_high_winrate_combos(summaries, bundle=data, min_archetype_n=3, min_triad_n=3); combo_decay = max(float(decay), 0.97) if len(summaries) < 80 else float(decay); prev_combos = {str(k): float(v) * combo_decay for k, v in (prev.get('combo_bias') or {}).items()}
     for ck, cv in (discovered_now.get('combo_bias') or {}).items(): prev_combos[ck] = round(prev_combos.get(ck, 0.0) * (1.0 - lr) + float(cv) * lr, 3)
     merged_combos = {k: round(min(COMBO_BIAS_CAP, v), 3) for k, v in sorted(prev_combos.items(), key=lambda kv: (-kv[1], kv[0]))[:40] if v >= 1.0}; out: Dict[str, Dict[str, float]] = {}
     for name, spec in _FIT_SPEC.items(): out[name] = merged_combos if name == 'combo_bias' else _blend(prev.get(name) or {}, accs[name], *spec)
@@ -322,13 +322,49 @@ def distill_model_from_pool(summaries: Sequence[SimMatchSummary], *, bundle: Opt
     min_cnts = {'role_bias': min_role_cnt, 'bond_bias': min_bond_cnt, 'synergy_bias': min_syn_cnt}; out: Dict[str, Dict[str, float]] = {}
     for name, spec in _DISTILL_SPEC.items(): out[name] = combo_bias if name == 'combo_bias' else _shrink(accs[name], *spec[:4], min_cnts.get(name, spec[4]), *spec[5:])
     return out
+def load_initial_prior(init_prior: Any = True) -> Tuple[Dict[str, float], Dict[str, Any], Optional[float]]:
+    """Load self_play_prior.json (+ sibling modal_synergy_prior.json) to warm-start self-iteration."""
+    default_dir = Path(__file__).resolve().parent.parent / 'autochess' / 'data' / 'ml' / 'models'
+    if isinstance(init_prior, (str, Path)):
+        p = Path(init_prior)
+        prior_path = (p / 'self_play_prior.json') if p.is_dir() else p
+    else:
+        prior_path = default_dir / 'self_play_prior.json'
+    dna = dict(DEFAULT_POLICY_DNA)
+    model = empty_learned_model()
+    loaded_intensity: Optional[float] = None
+    if prior_path.is_file():
+        raw = json.loads(prior_path.read_text(encoding='utf-8'))
+        if isinstance(raw.get('best_dna'), dict):
+            for k, v in raw['best_dna'].items():
+                if k in dna:
+                    dna[k] = float(v)
+        for field in _MODEL_FIELDS:
+            if isinstance(raw.get(field), dict):
+                model[field] = {str(k): float(v) for k, v in raw[field].items()}
+        if raw.get('final_intensity') is not None:
+            loaded_intensity = float(raw['final_intensity'])
+    modal_path = prior_path.parent / 'modal_synergy_prior.json'
+    if modal_path.is_file():
+        mraw = json.loads(modal_path.read_text(encoding='utf-8'))
+        for field in _MODEL_FIELDS:
+            if isinstance(mraw.get(field), dict) and not model.get(field):
+                model[field] = {str(k): float(v) for k, v in mraw[field].items()}
+    return dna, model, loaded_intensity
+
+
 def run_self_iteration(*, iterations: int=10, episodes_per_iter: int=200, population_size: int=6, val_episodes: int=200, difficulty: str='A8_20', target_clear_rate: float=0.5,
          initial_intensity: float=0.48, seed: int=2026, workers: Optional[int]=None, out_dir: Optional[Path]=None, export_final_pairs: bool=True, bundle: Optional[SimDataBundle]=None,
-         free_explore_ratio: float=FREE_EXPLORATION_RATIO, train_seeds: Optional[Sequence[int]]=None, val_seeds: Optional[Sequence[int]]=None, test_seeds: Optional[Sequence[int]]=None) -> Dict[str,
-         Any]:
+         free_explore_ratio: float=FREE_EXPLORATION_RATIO, train_seeds: Optional[Sequence[int]]=None, val_seeds: Optional[Sequence[int]]=None, test_seeds: Optional[Sequence[int]]=None,
+         init_prior: Any=None) -> Dict[str, Any]:
     n_iters, n_train = (max(1, int(iterations)), max(10, int(episodes_per_iter))); n_pop, n_val = (max(2, int(population_size)), max(10, int(val_episodes)))
     n_workers = max(1, min(int(workers) if workers else min(12, os.cpu_count() or 1), os.cpu_count() or 1)); rng = random.Random(int(seed)); data = bundle or load_sim_data()
-    best_dna: Dict[str, float] = dict(DEFAULT_POLICY_DNA); best_model: Dict[str, Any] = empty_learned_model(); intensity = round(max(0.05, min(4.0, float(initial_intensity))), 4)
+    if init_prior:
+        best_dna, best_model, prior_intensity = load_initial_prior(init_prior)
+        eff_init_intensity = prior_intensity if (prior_intensity is not None and abs(float(initial_intensity) - 0.48) < 1e-9) else float(initial_intensity)
+    else:
+        best_dna, best_model, eff_init_intensity = dict(DEFAULT_POLICY_DNA), empty_learned_model(), float(initial_intensity)
+    intensity = round(max(0.05, min(4.0, eff_init_intensity)), 4)
     ctrl_kp = 1.25 if float(target_clear_rate) <= 0.30 else 0.65; ctrl_max_step = 0.35 if float(target_clear_rate) <= 0.30 else 0.09
     norm = lambda values: None if values is None else sorted({int(v) for v in values}); explicit_train, explicit_val, explicit_test = (norm(train_seeds), norm(val_seeds), norm(test_seeds))
     train_base_list = list(explicit_train) if explicit_train else [int(seed) + it * 10000 for it in range(1, n_iters + 2)]; val_base_seed = int(explicit_val[0]) if explicit_val else int(seed) + max(500000, (n_iters + 10) * 10000)
@@ -383,14 +419,16 @@ def run_self_iteration(*, iterations: int=10, episodes_per_iter: int=200, popula
                      pool_n * 0.008)), min_syn_cnt=max(4.0, min(10.0, pool_n * 0.01)), min_combo_n=max(3, min(5, pool_n // 250))) if it >= 2 and pool_n >= 80 else trained_model
             mut_scale = max(0.06, 0.16 - 0.01 * (it - 1))
             candidates: List[Tuple[str, Dict[str, float], Dict[str, Any]]] = [('champion_keep', dict(best_dna), best_model), ('model_update_only', dict(best_dna), trained_model)]
-            if n_pop >= 3 and it >= 2: candidates.append(('pool_distilled', dict(best_dna), pool_distilled_model))
+            if n_pop >= 3 and it >= 2 and (pool_distilled_model is not trained_model) and (pool_distilled_model != trained_model):
+                candidates.append(('pool_distilled', dict(best_dna), pool_distilled_model))
             rem_slots = max(0, n_pop - len(candidates))
             for c_idx in range(rem_slots):
                 if c_idx == 0 and it >= 2: use_model = pool_distilled_model
                 elif c_idx < max(1, rem_slots - 1): use_model = trained_model
                 else: use_model = best_model
                 candidates.append((f'mut_{c_idx + 1}', _mutate_dna(best_dna, rng, scale=mut_scale), use_model))
-            scored_cands = [(float(train_base_metrics['fitness_score']), 'champion_keep', train_base_metrics, best_dna, best_model)]
+            champ_m = _m(n_train, train_seed, best_dna, best_model, cur_overrides)
+            scored_cands = [(float(champ_m['fitness_score']), 'champion_keep', champ_m, best_dna, best_model)]
             for label, cand_dna, cand_model in candidates[1:]:
                 m = _m(n_train, train_seed, cand_dna, cand_model, cur_overrides); scored_cands.append((float(m['fitness_score']), label, m, cand_dna, cand_model))
             scored_cands.sort(key=lambda x: x[0], reverse=True); top_fit, top_label, top_train_m, cand_dna, cand_model = scored_cands[0]; val_half_a = max(5, n_val // 2)

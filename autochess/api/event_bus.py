@@ -27,6 +27,9 @@ class EventBus:
     def unsubscribe(self, queue: asyncio.Queue) -> None:
         with self._lock: self._queues.discard(queue)
 
+    def has_subscribers(self) -> bool:
+        with self._lock: return bool(self._queues)
+
     def add_hook(self, topic: str, callback: Callable[[Dict[str, Any]], None]) -> None:
         with self._lock: self._hooks.setdefault(topic, []).append(callback)
 

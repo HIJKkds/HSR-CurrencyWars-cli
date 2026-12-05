@@ -11,9 +11,17 @@ export function PreviewPanel() {
   const showToast = useAppStore((s) => s.showToast);
   const previewTs = usePreviewStore((s) => s.previewTs);
   const [imgError, setImgError] = useState(false);
+  const [ipcDataUrl, setIpcDataUrl] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const detected = gameStatus.detected;
-  useEffect(() => { setImgError(false); }, [previewTs]);
+  useEffect(() => {
+    setImgError(false);
+    if (previewTs > 0 && apiClient.usesNativeIpc()) {
+      void apiClient.getPreviewDataUrl().then((r) => { if (r.ok && r.data_url) setIpcDataUrl(r.data_url); }).catch(() => {});
+    } else {
+      setIpcDataUrl(null);
+    }
+  }, [previewTs]);
   const handleLocalImage = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -50,11 +58,18 @@ export function PreviewPanel() {
     >
       <div className="relative rounded-md overflow-hidden aspect-video flex items-center justify-center" style={{ background: "var(--inset)", border: "1px solid var(--border)" }}>
         {hasFrame ? (
-          <img src={apiClient.previewUrl(previewTs)} alt="游戏画面" className="w-full h-full object-contain" onError={() => setImgError(true)} />
+          <img src={ipcDataUrl || apiClient.previewUrl(previewTs)} alt="游戏画面" className="w-full h-full object-contain" onError={() => {
+            if (!ipcDataUrl) {
+              void apiClient.getPreviewDataUrl().then((r) => { if (r.ok && r.data_url) setIpcDataUrl(r.data_url); else setImgError(true); }).catch(() => setImgError(true));
+            } else { setImgError(true); }
+          }} />
         ) : !apiConnected ? (
           <EmptyState title="正在连接本地服务…" />
         ) : !detected ? (
-          <EmptyState title="等待《崩坏：星穹铁道》启动" />
+          <div className="flex flex-col items-center gap-2.5 p-4 text-center">
+            <EmptyState title="等待《崩坏：星穹铁道》启动" />
+            <Button variant="primary" icon={<ImagePlus className="w-3.5 h-3.5" />} onClick={() => fileRef.current?.click()}>上传本地截图测试识别</Button>
+          </div>
         ) : (
           <EmptyState title="点击截图识别获取实时画面" />
         )}

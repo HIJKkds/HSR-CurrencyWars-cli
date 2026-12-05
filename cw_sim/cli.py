@@ -41,7 +41,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pop", type=int, default=6, help="每轮候选策略数（默认 6）"); p.add_argument("--difficulty", type=str, default="A8_20")
     p.add_argument("--target-winrate", type=float, default=0.50, help="目标通关率锚点（默认 0.50）")
     p.add_argument("--initial-intensity", type=float, default=0.48, help="初始惩罚强度（0=ideal, 0.5=realistic, 1.0=harsh）"); p.add_argument("--seed", type=int, default=2026)
-    p.add_argument("--workers", type=int, default=None, help="多进程并发核数"); p.add_argument("--out-dir", type=str, default="cw_sim/outputs/self_iter_run"); return parser
+    p.add_argument("--workers", type=int, default=None, help="多进程并发核数"); p.add_argument("--out-dir", type=str, default="cw_sim/outputs/self_iter_run"); p.add_argument("--init-prior", nargs="?", const=True, default=None, help="热启动基模（默认加载 self_play_prior.json + modal_synergy_prior.json）"); return parser
 
 def _run(args: argparse.Namespace) -> Optional[dict]:
     if args.cmd == "calibrate":
@@ -69,7 +69,7 @@ def _run(args: argparse.Namespace) -> Optional[dict]:
     if args.cmd == "iterate":
         return run_self_iteration(iterations=args.iterations, episodes_per_iter=args.episodes, population_size=args.pop, val_episodes=args.val_episodes,
                                   difficulty=args.difficulty, target_clear_rate=args.target_winrate, initial_intensity=args.initial_intensity, seed=args.seed,
-                                  workers=args.workers, out_dir=Path(args.out_dir) if args.out_dir else None)
+                                  workers=args.workers, out_dir=Path(args.out_dir) if args.out_dir else None, init_prior=args.init_prior)
     return None
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

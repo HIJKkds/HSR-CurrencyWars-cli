@@ -153,3 +153,12 @@ def get_preview_image(request: Request):
     if raw is None: return Response(status_code=204)
     return Response(content=raw, media_type="image/jpeg",
                     headers={"Cache-Control": "no-store", "X-Preview-Timestamp": str(ts)})
+
+@router.get("/preview-data-url")
+def get_preview_data_url(request: Request):
+    import base64
+    raw, ts = request.app.state.ctx.engine_service.get_preview_bytes()
+    if raw is None:
+        return {"ok": False, "ts": 0, "data_url": None}
+    b64 = base64.b64encode(raw).decode("ascii")
+    return {"ok": True, "ts": ts, "data_url": f"data:image/jpeg;base64,{b64}"}

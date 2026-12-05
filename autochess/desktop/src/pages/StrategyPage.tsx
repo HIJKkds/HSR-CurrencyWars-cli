@@ -37,7 +37,8 @@ export function StrategyPage() {
     if (!q) return source;
     return source.filter((item) => item.title.toLowerCase().includes(q) || item.description.toLowerCase().includes(q) || item.rarity.toLowerCase().includes(q));
   }, [seasonCatalog, rightTab, weightKind, keyword]);
-  const visibleWeights = filteredWeights.slice(0, 40);
+  const [weightLimit, setWeightLimit] = useState(60);
+  const visibleWeights = filteredWeights.slice(0, weightLimit);
   const filteredAliases = useMemo(() => {
     const q = keyword.trim().toLowerCase();
     return Object.entries(aliases).filter(([k, v]) => !q || k.toLowerCase().includes(q) || v.toLowerCase().includes(q));
@@ -144,7 +145,12 @@ export function StrategyPage() {
                 );
               })}
             </div>
-            <div className="text-[11px] text-fg-3 num pt-1 border-t border-line">显示 {visibleWeights.length} / {filteredWeights.length}</div>
+            <div className="flex items-center justify-between text-[11px] text-fg-3 num pt-1 border-t border-line">
+              <span>显示 {visibleWeights.length} / {filteredWeights.length}</span>
+              {visibleWeights.length < filteredWeights.length && (
+                <Button variant="ghost" onClick={() => setWeightLimit((n) => n + 80)}>加载更多</Button>
+              )}
+            </div>
           </div>
         )}
       </Panel>
