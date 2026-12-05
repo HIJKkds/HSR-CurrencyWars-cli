@@ -6,10 +6,10 @@
   "total_count": 72,
   "tier_summary": {
     "T0": 4,
-    "T1": 16,
-    "T2": 28,
-    "T3": 19,
-    "T4": 5
+    "T1": 21,
+    "T2": 25,
+    "T3": 18,
+    "T4": 4
   },
   "rarity_summary": {
     "白银": 33,
@@ -26,142 +26,142 @@
     "反击概念股": {
       "content_id": 8617,
       "tier": "T2",
-      "weight": 66,
+      "weight": 71,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【反击】角色和初始简易装备，【反击】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/c562f0384ed2917f4d8eed37b7a68e9d_7199801437328242792.png",
-      "notes": "锁定反击，5人池厚但缺稳定前排时收益打折"
+      "notes": "稳定重评：反击5人池厚但依赖前排承伤位，中上稳定"
     },
     "欢愉概念股": {
       "content_id": 8616,
       "tier": "T2",
-      "weight": 76,
+      "weight": 74,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【欢愉】角色和初始简易装备，【欢愉】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4c5394bf98614f58fd2e2684295afd12_15805380881225437.png",
-      "notes": "锁定欢愉体系，阿哈叠星上限极高但依赖高费抓取"
+      "notes": "稳定重评：可带花火/阿哈，需2人成阵且高费偏多"
     },
     "召唤概念股": {
       "content_id": 8615,
       "tier": "T2",
-      "weight": 74,
+      "weight": 73.5,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【召唤】角色和初始简易装备，【召唤】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6d59b7e599166f8fc428929dd6981481_7583233255395097654.png",
-      "notes": "锁定召唤，克制死龙但缺前排、吃发牌"
+      "notes": "稳定重评：召唤池含昔涟/风堇，成型稳但吃4费"
     },
     "击破概念股": {
       "content_id": 8614,
       "tier": "T3",
-      "weight": 57,
+      "weight": 55,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【击破】角色和初始简易装备，【击破】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6c092beb4dbb3bd3a67953524c72955c_7781791950902432354.png",
-      "notes": "锁死击破且缺击破核时收益极低，忘归人专辅门槛高"
+      "notes": "稳定重评：缺击破核时收益极低，忘归人专辅门槛高"
     },
     "连击概念股": {
       "content_id": 8613,
       "tier": "T1",
-      "weight": 78,
+      "weight": 78.5,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【连击】角色和初始简易装备，【连击】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d70c1cecdad079340653a2bc8b0b4c72_3264630310423280070.png",
-      "notes": "锁定连击+送角色与散件，版本第一羁绊最快开路"
+      "notes": "稳定重评：版本第一羁绊，锁连击并送角色散件最稳"
     },
     "群攻概念股": {
       "content_id": 8612,
-      "tier": "T2",
-      "weight": 75,
+      "tier": "T1",
+      "weight": 77,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【群攻】角色和初始简易装备，【群攻】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d35a86d4ae98ecc80ac2d4c4b88968ad_7580529842508291692.png",
-      "notes": "锁定群攻，7人羁绊池厚，克制帕姆王"
+      "notes": "稳定重评：7人池厚且配千冶·刃，泛用群攻"
     },
     "持续伤害概念股": {
       "content_id": 8611,
       "tier": "T2",
-      "weight": 72,
+      "weight": 70,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【持续伤害】角色和初始简易装备，【持续伤害】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/66753c879c3b901a66ba02dd11f0a1f8_7436861617864263423.png",
-      "notes": "锁定DoT，上分轮椅线但需卡芙卡/海瑟音上限才开"
+      "notes": "稳定重评：DoT需卡芙卡/海瑟音，上限好但成型晚"
     },
     "追击概念股": {
       "content_id": 8610,
       "tier": "T2",
-      "weight": 72.5,
+      "weight": 69,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【追击】角色和初始简易装备，【追击】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/10ce4f308440e2845d80f62ec2ebe837_2051547338827515502.png",
-      "notes": "锁定追击，7人池需高费核，前期战力空窗"
+      "notes": "稳定重评：追击需高费核，前期战力空窗"
     },
     "千星商会概念股": {
       "content_id": 8609,
       "tier": "T2",
-      "weight": 70.5,
+      "weight": 68,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【千星商会】角色和初始简易装备，【千星商会】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/197a819df09d24c09911db42bc59203b_6500423010423689249.png",
-      "notes": "商会羁绊自带刷新经济，但前期打不出经济差"
+      "notes": "稳定重评：自带刷新经济，但前期打不出经济差"
     },
     "开拓银轨概念股": {
       "content_id": 8608,
       "tier": "T2",
-      "weight": 68,
+      "weight": 66,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【开拓银轨】角色和初始简易装备，【开拓银轨】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/248159afb2302a313f269580727485ad_6047837925591859879.png",
-      "notes": "锁定开拓银轨，开拓力体系强但改件/多选操作复杂"
+      "notes": "稳定重评：体系强但改件/多选操作复杂"
     },
     "幻月游戏概念股": {
       "content_id": 8607,
       "tier": "T3",
-      "weight": 56.5,
+      "weight": 54,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【幻月游戏】角色和初始简易装备，【幻月游戏】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e56496fc5e7f914b48c7990335feb922_5266205884728279286.png",
-      "notes": "愿力积累慢+成员多为高费，只有打亚婆离时值得"
+      "notes": "稳定重评：幻月已移出主羁绊，愿力慢且多高费，保守"
     },
     "奇兽花园概念股": {
       "content_id": 8606,
       "tier": "T3",
-      "weight": 47.5,
+      "weight": 46,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【奇兽花园】角色和初始简易装备，【奇兽花园】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/cc78fdf1cecf86faf8fa6903407e7abf_7305747817130128104.png",
-      "notes": "奇兽花园缺前排缺斩杀，KB已列陷阱，禁无脑强追"
+      "notes": "稳定重评：KB陷阱1：缺前排缺斩杀，严禁强追"
     },
     "仙舟舰队概念股": {
       "content_id": 8605,
-      "tier": "T3",
-      "weight": 54.5,
+      "tier": "T2",
+      "weight": 58,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【仙舟舰队】角色和初始简易装备，【仙舟舰队】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/9e06da7a4fa5b4563591739be9f65e8f_8128459142757539385.png",
-      "notes": "锁仙舟且依赖简易装备转化，前期几乎无战力"
+      "notes": "稳定重评：靠简易装备转化，前期几乎无战力"
     },
     "能量邀请": {
       "content_id": 8604,
       "tier": "T2",
-      "weight": 71.5,
+      "weight": 69,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【能量星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/dbba486af6582bd2c28953925daec228_8431498583922369651.png",
-      "notes": "能量星徽伤害转终结技+回能，配能量体系强、单挂一般"
+      "notes": "稳定重评：需能量体系转化，单挂收益一般"
     },
     "反击邀请": {
       "content_id": 8603,
@@ -171,577 +171,577 @@
       "category": "星徽邀请",
       "description": "获得一个【反击星徽】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ef739c50a6e321c77f426ad88e57aca6_1903290813316264191.png",
-      "notes": "反击星徽前后排条件增益，需前排承伤位配合"
+      "notes": "稳定重评：需前排承伤位配合才吃满"
     },
     "欢愉邀请": {
       "content_id": 8602,
       "tier": "T1",
-      "weight": 79,
+      "weight": 80,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【欢愉星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7221289f894e5de392bcb9a94120c944_5994244096105916087.png",
-      "notes": "欢愉星徽附赠阿哈20%属性与全体极乐漩涡，可打亚婆离专怪"
+      "notes": "稳定重评：附阿哈属性与极乐漩涡，花火/阿哈体系强"
     },
     "召唤邀请": {
       "content_id": 8601,
-      "tier": "T2",
-      "weight": 75.5,
+      "tier": "T1",
+      "weight": 76,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【召唤星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/640bf18a35b4ef30822b46f3ef7f9d13_2803216486908275013.png",
-      "notes": "召唤星徽按友方数量+8%伤害，稳定群体增益"
+      "notes": "稳定重评：按友方数量+8%伤害，稳定群体增益"
     },
     "击破邀请": {
       "content_id": 8600,
       "tier": "T2",
-      "weight": 67,
+      "weight": 63,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【击破星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/568516e4a85d753ac853be4d7a1599e8_7344181088474489405.png",
-      "notes": "击破星徽+150%击破特攻，需击破核否则浪费槽位"
+      "notes": "稳定重评：需击破核否则白占槽位"
     },
     "连击邀请": {
       "content_id": 8599,
       "tier": "T1",
-      "weight": 82.5,
+      "weight": 84,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【连击星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ac22b5f4056a15087e11b31fd978ec0e_6981780136163277013.png",
-      "notes": "连击星徽自带+20%连击率与额外回合+50%伤害，版本主流最强跳板"
+      "notes": "稳定重评：+20%连击率与额外回合+50%伤害，最强跳板"
     },
     "群攻邀请": {
       "content_id": 8598,
-      "tier": "T2",
-      "weight": 76.5,
+      "tier": "T1",
+      "weight": 77,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【群攻星徽】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/fcb950cd982147684a403429893c48dd_5344356202893081685.png",
-      "notes": "群攻星徽场上每敌人+8%强度，多目标版本强势补位"
+      "notes": "稳定重评：每敌人+8%强度，多目标版本稳"
     },
     "持续伤害邀请": {
       "content_id": 8597,
       "tier": "T2",
-      "weight": 71,
+      "weight": 69,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【持续伤害星徽】",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4d13e86b4082f76a346b678e55011995_2839139864206570503.png",
-      "notes": "DoT星徽附业火，需DOT队才能转化为战力"
+      "notes": "稳定重评：需DOT队才能转化为战力"
     },
     "追击邀请": {
       "content_id": 8596,
       "tier": "T2",
-      "weight": 73.5,
+      "weight": 71,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【追击星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/eb290b9c7055617dfdc635cf7557d8ac_9178761247228115127.png",
-      "notes": "追击星徽转化伤害类型+行动提前，需配套追击核才吃满"
+      "notes": "稳定重评：需配套追击核才吃满"
     },
     "黄金大饭店邀请": {
       "content_id": 8595,
       "tier": "T2",
-      "weight": 58.5,
+      "weight": 68,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【黄金大饭店星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/816d861b65f141ca3921b36bdf045f68_5490670039222596313.png",
-      "notes": "4人小众羁绊星徽，餐品改件吃满才有效，泛用性低"
+      "notes": "稳定重评：4人小众羁绊，餐品改件吃满才有效"
     },
     "梦境交织邀请": {
       "content_id": 8594,
       "tier": "T2",
-      "weight": 74.5,
+      "weight": 70,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【梦境交织星徽】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7b31a5fd8b0dea87a853a46a2e79b2dd_3332666216510104271.png",
-      "notes": "仅5名成员且多为高费，星徽补位价值高但成型慢"
+      "notes": "稳定重评：仅5成员且多高费，补位价值高但成型慢"
     },
     "小小巨人邀请": {
       "content_id": 8593,
       "tier": "T1",
-      "weight": 80,
+      "weight": 79.5,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【小小巨人星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e2d36bfad8e0e5a02e5864447bed0f8e_1546634819240315771.png",
-      "notes": "小小巨人星徽，每点身高+20%强度，全版本最高频辅助羁绊"
+      "notes": "稳定重评：每身高+20%强度，最高频辅助羁绊（缇宝/花火）"
     },
     "星核猎手邀请": {
       "content_id": 8592,
       "tier": "T2",
-      "weight": 70,
+      "weight": 66.5,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【星核猎手星徽】",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/31d613d42aaea113e2d790c485ee9261_443673731269814228.png",
-      "notes": "星核猎手星徽，装备型羁绊可白嫖剧本装备，需2件才开"
+      "notes": "稳定重评：装备型羁绊可白嫖剧本装备，需2件才开（千冶·刃）"
     },
     "开拓银轨邀请": {
       "content_id": 8591,
       "tier": "T2",
-      "weight": 66.5,
+      "weight": 64,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【开拓银轨星微】",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/1b01f41e7772fd2b62448f24fc449fa4_5795187981053434911.png",
-      "notes": "开拓银轨星徽纯羁绊补位，需自建开拓力体系"
+      "notes": "稳定重评：纯羁绊补位，需自建开拓力体系"
     },
     "星间旅人邀请": {
       "content_id": 8590,
       "tier": "T3",
-      "weight": 46.5,
+      "weight": 50,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【星间旅人星徽】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e6f6244df67d188eeab58e1053070e76_3851110757688399036.png",
-      "notes": "星间旅人纯补位，廉价堆叠上限低"
+      "notes": "稳定重评：廉价堆叠，上限低"
     },
     "幻月游戏邀请": {
       "content_id": 8589,
       "tier": "T3",
-      "weight": 56,
+      "weight": 52,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【幻月游戏星徽】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0d0b293c83fa6765c38b65775e99e4cd_1618166743778493312.png",
-      "notes": "幻月星徽补位，愿力节奏慢，非专怪局不划算"
+      "notes": "稳定重评：愿力节奏慢，非专怪局不划算"
     },
     "奇兽花园邀请": {
       "content_id": 8588,
       "tier": "T3",
-      "weight": 47,
+      "weight": 45,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【奇兽花园星微】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e089048e530c896cd59434439a11259d_6391299152356387203.png",
-      "notes": "奇兽花园星徽同理，高难A8极易暴毙"
+      "notes": "稳定重评：高难A8极易暴毙，保守"
     },
     "青梅牛马": {
       "content_id": 8586,
       "tier": "T3",
-      "weight": 51,
+      "weight": 52,
       "rarity": "白银",
       "category": "机制与特权",
       "description": "获得2个【实习生投影仪】。首次同时拥有2个3星1费角色时，获得1个【完美投影仪】。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/2ba4f8caadc8f8307a5b54281c018dd7_5456259559854902517.png",
-      "notes": "2个1费投影仪+完美投影仪条件苛刻，仅低费追星可用"
+      "notes": "稳定重评：2个1费投影+完美投影条件苛刻"
     },
     "光环采购": {
       "content_id": 8585,
       "tier": "T3",
-      "weight": 52.5,
+      "weight": 56,
       "rarity": "白银",
       "category": "机制与特权",
       "description": "本局主角光环的刷新价格固定为1金币，并获得6次免费主角光环刷新。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/66454d5270e1fd7ae525647ee0de3de1_7008196563060926911.png",
-      "notes": "光环刷新1金币+6次免费，被动收益，不改变经济结构"
+      "notes": "稳定重评：光环1金+6次免费，被动收益有限"
     },
     "刷刷刷": {
       "content_id": 8584,
-      "tier": "T2",
-      "weight": 60,
+      "tier": "T1",
+      "weight": 76.5,
       "rarity": "白银",
       "category": "机制与特权",
       "description": "第一/二/三位面开始时，分别获得2/3/4次商店免费刷新。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/21fa9fa7baee4feafb44c12499fde966_7271650669196906546.png",
-      "notes": "三位面共9次免费刷新，约等于18金币，纯增益无风险"
+      "notes": "稳定重评：三位面9次免费刷新≈18金，零风险纯增益"
     },
     "提前登场": {
       "content_id": 8583,
       "tier": "T3",
-      "weight": 46,
+      "weight": 44,
       "rarity": "白银",
       "category": "机制与特权",
       "description": "主角光环选择环节提前至1-6和2-4节点。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/83ca853b3851576facefd6c24084eb33_4449636611369613253.png",
-      "notes": "光环提前到1-6/2-4，节奏略提前但收益有限"
+      "notes": "稳定重评：光环节点略提前，收益有限"
     },
     "策略大师": {
       "content_id": 8582,
       "tier": "T1",
-      "weight": 89.5,
+      "weight": 87,
       "rarity": "棱彩",
       "category": "机制与特权",
       "description": "获取投资策略时，获得（2*已拥有投资策略数）的金币。在3-5节点额外获得一个投资策略。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/635bb69695ff264f8eab16eb0e359f61_3090881894552747370.png",
-      "notes": "每拿策略返2×已拥有数金币+3-5多一策，复利型经济核"
+      "notes": "稳定重评：每策略返金+3-5多一策，复利经济"
     },
     "敌后破坏": {
       "content_id": 8581,
-      "tier": "T4",
-      "weight": 29,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "开局时，使一个已生成的敌人词缀失效。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/137df6a97a51719c601f784eb379fd97_7329614439268279903.png",
-      "notes": "仅使一个敌人词缀失效，近乎零收益，白占一格环境位"
-    },
-    "进化算法": {
-      "content_id": 8580,
-      "tier": "T0",
-      "weight": 98,
-      "rarity": "棱彩",
-      "category": "机制与特权",
-      "description": "进入新节点时，所有场上角色获得4%前后台强度和2%伤害减免，该效果可叠加。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ff30eef2c93c4f7604f01e837f2f8adc_3928575236664434916.png",
-      "notes": "每节点全场永久+4%强度/2%减伤，无条件线性滚雪球，零翻车"
-    },
-    "人才储备": {
-      "content_id": 8579,
-      "tier": "T1",
-      "weight": 78.5,
-      "rarity": "黄金",
-      "category": "机制与特权",
-      "description": "开局补给替换为3个随机3费角色。3费角色升至2/3星时，获得11%/33%速度增幅、22%/66%伤害增幅。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d716cbd346a1aa7999d27877ac29629a_216241546915909929.png",
-      "notes": "补给换3张随机3费，3费升星给速度+伤害增幅，2位面即可成型"
-    },
-    "成功经验": {
-      "content_id": 8578,
-      "tier": "T3",
-      "weight": 48.5,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "在你升到8级后，进入接下来3个节点时，获得12经验。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/1439d558a392d6fd6eece05d4a7443d4_8528119176453283408.png",
-      "notes": "8级后才发36经验，时点过晚，错过强势期"
-    },
-    "战力飙升": {
-      "content_id": 8577,
-      "tier": "T2",
-      "weight": 67.5,
-      "rarity": "黄金",
-      "category": "机制与特权",
-      "description": "获得1个随机2星2费角色，进入新节点时，这位角色永久获得随机属性加成。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0a6d3a5595c342197509d1a1a4061e62_5808630422571337569.png",
-      "notes": "随机2星2费核+每节点成长，前期能打工但会掉队"
-    },
-    "战力提升": {
-      "content_id": 8576,
-      "tier": "T3",
-      "weight": 42,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "获得1个随机2星1费的输出角色，进入新节点时，这位角色永久获得随机属性加成。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44e1e01c172f7f9f050b8363cf240803_6120127268591693617.png",
-      "notes": "随机2星1费核+成长，1费核后期必掉队"
-    },
-    "银·金·彩": {
-      "content_id": 8575,
-      "tier": "T1",
-      "weight": 83.5,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "本局在固定节点进行投资策略选择时，左、中、右的选项分别为银金彩品质，并且投资策略刷新次数+2。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/974b2434884332c884af820a20155b6e_1371026557450135185.png",
-      "notes": "每个策略节点必现棱彩选项且刷新+2，白银身价打出棱彩价值"
-    },
-    "命运礼物": {
-      "content_id": 8574,
-      "tier": "T3",
-      "weight": 38,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "立刻获得一个【惊喜盒】，倒计时12个节点后礼盒打开，战斗完胜后，倒计时额外减少1点。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0dc646c64647db51763d1acc11199034_5235052660632559175.png",
-      "notes": "12节点后才开惊喜盒，时点晚且纯随机"
-    },
-    "英雄登场": {
-      "content_id": 8573,
-      "tier": "T3",
-      "weight": 53.5,
-      "rarity": "棱彩",
-      "category": "机制与特权",
-      "description": "获得1个2星5费角色，19个节点后才能将其上场。战斗完胜后，上场节点额外提前1点。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/59c11da630e21c9bf474687acc4bb7a9_4509867455555728711.png",
-      "notes": "2星5费但要19节点解锁，赌5费天胡，常规局多成废牌"
-    },
-    "蓝钻贵族": {
-      "content_id": 8572,
-      "tier": "T1",
-      "weight": 82,
-      "rarity": "棱彩",
-      "category": "经济与时代",
-      "description": "开局时拥有【蓝钻】和一个【简易武装箱】。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6f648691b043b96add669cdd4e7512e8_3570370443550247373.png",
-      "notes": "开局蓝钻(流派星徽素材)+简易武装箱，转职与装备双开"
-    },
-    "红钻贵族": {
-      "content_id": 8571,
-      "tier": "T1",
-      "weight": 83,
-      "rarity": "棱彩",
-      "category": "经济与时代",
-      "description": "开局时拥有【红钻】和一个【简易武装箱】。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/71ae8d2fdcc7b762ca5d581f44053c61_920384549413130360.png",
-      "notes": "开局红钻(阵营星徽素材)+简易武装箱，转职方向自由度高"
-    },
-    "尾彩": {
-      "content_id": 8570,
-      "tier": "T1",
-      "weight": 84.5,
-      "rarity": "棱彩",
-      "category": "机制与特权",
-      "description": "第三个投资策略是棱彩品质。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7dfbfc03adbc3173e62749b585eb2776_1650427130049693530.png",
-      "notes": "第三个策略必为棱彩，成型期强度跃升，但不如头彩即时"
-    },
-    "头彩": {
-      "content_id": 8569,
-      "tier": "T0",
-      "weight": 93.5,
-      "rarity": "棱彩",
-      "category": "机制与特权",
-      "description": "第一个投资策略是棱彩品质。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7cebd6b487fa6bbb33bf3dfa15641e93_3305622407631162040.png",
-      "notes": "首个策略必为棱彩，1-1即定强度天花板，开局直接锁定"
-    },
-    "联席决策": {
-      "content_id": 8568,
-      "tier": "T1",
-      "weight": 81,
-      "rarity": "黄金",
-      "category": "机制与特权",
-      "description": "在2-6节点进行一次额外的投资策略三选一。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44b92ff671b6185145679142eedaa0ba_8097111298945753161.png",
-      "notes": "2-6多一次策略三选一，等于白嫖一条成长曲线"
-    },
-    "人才下沉": {
-      "content_id": 8567,
-      "tier": "T2",
-      "weight": 65,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "商店中有概率出现2星角色。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/760f49c5942c46360cd058dcdc31cf03_9191985313390765852.png",
-      "notes": "商店可出2星角色，省复制位，追3星最快通道之一"
-    },
-    "长线利好": {
-      "content_id": 8566,
-      "tier": "T1",
-      "weight": 91,
-      "rarity": "黄金",
-      "category": "经济与时代",
-      "description": "花费金币进行30次刷新后，获得20金币，之后在本局游戏中，只需要1金币就能刷新。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/17ddec2a22e3a52ea79a1395b13db2e7_3519039190599509808.png",
-      "notes": "30刷返20金币且此后1金币永久刷新，中后期刷牌经济质变"
-    },
-    "经济严重过热": {
-      "content_id": 8565,
-      "tier": "T4",
-      "weight": 31,
-      "rarity": "黄金",
-      "category": "经济与时代",
-      "description": "本局的全部奖励节点替换为超级次元扑满主题！超级次元扑满会掉落超多战利品！！但它们跑得超快！！！",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/64f3fd2a0e76f3923945c5ef66b6a16d_6136418715245294545.png",
-      "notes": "奖励全换高速扑满，AI追不上，实际战利品反不如常态"
-    },
-    "劳务派遣合同": {
-      "content_id": 8564,
-      "tier": "T2",
-      "weight": 73,
-      "rarity": "黄金",
-      "category": "机制与特权",
-      "description": "获得随机星徽，每次进入首领节点时，获得对应羁绊的随机角色。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/948c5437ec6ef0c1fe92973799d65e43_1804043160381870383.png",
-      "notes": "随机星徽+每个首领节点定向补羁绊角色，慢热但很稳"
-    },
-    "战争边疆": {
-      "content_id": 8563,
-      "tier": "T4",
-      "weight": 33,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "第三位面的所有战斗节点都替换为遭遇节点。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e5451a157a157a3f1daa784e5d362dcc_6391206299070269485.png",
-      "notes": "3位面战斗全换遭遇，低容错高波动，AI易掉血丢连胜"
-    },
-    "粗星佩佩": {
-      "content_id": 8562,
-      "tier": "T3",
-      "weight": 52,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "获得一个穿戴三个随机星微的佩佩，粗心的佩佩有时候会把星微落在你的物品栏。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4deffec75c58dc0a5da0c549fdda65fa_2538678502433722760.png",
-      "notes": "送3星徽佩佩，占人口槽，偶尔掉落算小惊喜"
-    },
-    "三星佩佩": {
-      "content_id": 8561,
       "tier": "T3",
       "weight": 50,
       "rarity": "白银",
       "category": "机制与特权",
-      "description": "获得一个穿戴三个随机星微的佩佩。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/edd4da6e9df5729dd92525690026ddf5_1826893379946273293.png",
-      "notes": "3星徽佩佩占一个站位，羁绊分散难成型"
+      "description": "开局时，使一个已生成的敌人词缀失效。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/137df6a97a51719c601f784eb379fd97_7329614439268279903.png",
+      "notes": "稳定重评：仅失效一个词缀，小幅降压"
     },
-    "轮岗": {
-      "content_id": 8560,
-      "tier": "T4",
-      "weight": 26,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "备战阶段开始时，使一个随机费用的刷新概率翻倍，每个备战阶段重新随机。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/23a10c90eec02866e8a6abb0322ca62c_9128170819908137370.png",
-      "notes": "每回合随机翻倍某费用刷率，直接稀释目标卡池，主动负收益"
-    },
-    "增发货币": {
-      "content_id": 8559,
-      "tier": "T1",
-      "weight": 85.5,
-      "rarity": "黄金",
-      "category": "机制与特权",
-      "description": "第一/二/三位面开始时，获得一个6/8/12金币的晶矿。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6c9838b7f2def0e42cea2942f20e5b5e_5016317939492201844.png",
-      "notes": "三位面开场6/8/12金币晶矿(共26)，零风险纯经济最优解之一"
-    },
-    "深井角斗场": {
-      "content_id": 8558,
+    "进化算法": {
+      "content_id": 8580,
       "tier": "T0",
-      "weight": 92.5,
+      "weight": 96,
       "rarity": "棱彩",
       "category": "机制与特权",
-      "description": "本局首次达成5连胜时，获得【财富宝钻】。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e7f533fc3d48187216aa6e04e395b0de_7851906255978870246.png",
-      "notes": "5连胜即送财富宝钻(+1人口+金币)，连胜转化为人口优势"
+      "description": "进入新节点时，所有场上角色获得4%前后台强度和2%伤害减免，该效果可叠加。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ff30eef2c93c4f7604f01e837f2f8adc_3928575236664434916.png",
+      "notes": "稳定重评：每节点全场+4%强度/+2%减伤，零翻车线性成长"
     },
-    "经济过热": {
-      "content_id": 8557,
-      "tier": "T2",
-      "weight": 69.5,
-      "rarity": "黄金",
-      "category": "经济与时代",
-      "description": "本局的全部奖励节点替换为次元扑满主题，次元扑满会掉落更多战利品。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/addc57e05935542b88315bf93176a525_662526371242107079.png",
-      "notes": "奖励节点全换扑满，战利品变多但需追猪，中等波动"
-    },
-    "二手市场": {
-      "content_id": 8556,
-      "tier": "T1",
-      "weight": 81.5,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "商店刷新20次后，获得30金币和【员工投影仪】。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/b3aea73348942c43fef7a849ffc5ea3a_4607102092287183356.png",
-      "notes": "20次刷新兑30金币+员工投影仪，白银档最高单笔经济返利"
-    },
-    "人身意外险": {
-      "content_id": 8555,
-      "tier": "T2",
-      "weight": 59.5,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "所有首领节点前都加入一个额外补给阶段。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4bd406d3cba8fbbc8e27f5ebf479ab5_5435121719215912992.png",
-      "notes": "每个首领前多一个补给阶段，稳定白嫖金币与装备"
-    },
-    "过剩经费": {
-      "content_id": 8554,
-      "tier": "T2",
-      "weight": 64.5,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "补给阶段中，角色会携带两件装备。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/cd9c1745d6adc3917126adda317d2b6a_3609415353027422205.png",
-      "notes": "补给角色带双装，3次补给等于多2-3件装备"
-    },
-    "人才引进": {
-      "content_id": 8553,
-      "tier": "T2",
-      "weight": 77,
-      "rarity": "黄金",
-      "category": "机制与特权",
-      "description": "开局拥有1个随机4费角色。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/c5c84c04e484c4b95b67112fcd0f81eb_2376608502358983168.png",
-      "notes": "开局1张随机4费，2位面已有战力，但随机性偏高"
-    },
-    "彩虹时代": {
-      "content_id": 8552,
-      "tier": "T0",
-      "weight": 96.5,
-      "rarity": "棱彩",
-      "category": "经济与时代",
-      "description": "这局的投资策略均为棱彩品质。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4b6eab5105618c128f2daa8f46f3075_1993492209391323927.png",
-      "notes": "全棱彩投资策略，上限最高且全程可滚，短板是吃棱彩池随机"
-    },
-    "黄金时代": {
-      "content_id": 8551,
-      "tier": "T2",
-      "weight": 62,
-      "rarity": "黄金",
-      "category": "经济与时代",
-      "description": "这局的投资策略均为黄金品质。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d5b65dad6c1331d5dba2c4076c2af70a_8995004974280293202.png",
-      "notes": "全黄金策略，稳定但封死棱彩上限，无直接金币"
-    },
-    "白银时代": {
-      "content_id": 8550,
-      "tier": "T4",
-      "weight": 35,
-      "rarity": "白银",
-      "category": "经济与时代",
-      "description": "这局的投资策略均为白银品质，因此敌人难度不会由于选择高品质投资策略而提高。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0426d31ecc15ddb7342644f6643b5599_6835852108986355460.png",
-      "notes": "全白银策略封死上限，仅敌人不因高品质策略变强作补偿"
-    },
-    "蓝海": {
-      "content_id": 8549,
-      "tier": "T3",
-      "weight": 54,
-      "rarity": "白银",
-      "category": "机制与特权",
-      "description": "进入到一个随机投资环境中，开局额外获得6金币。",
-      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4471c4f206d8f406f6c6ddab27e20529_1041264404141440643.png",
-      "notes": "随机再进一个环境+6金币，等于抽奖，可能抽到陷阱环境"
-    },
-    "特权阶级": {
-      "content_id": 8548,
+    "人才储备": {
+      "content_id": 8579,
       "tier": "T1",
       "weight": 79.5,
       "rarity": "黄金",
       "category": "机制与特权",
+      "description": "开局补给替换为3个随机3费角色。3费角色升至2/3星时，获得11%/33%速度增幅、22%/66%伤害增幅。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d716cbd346a1aa7999d27877ac29629a_216241546915909929.png",
+      "notes": "稳定重评：3张3费+升星攻速增伤，2位面即成型"
+    },
+    "成功经验": {
+      "content_id": 8578,
+      "tier": "T3",
+      "weight": 55,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "在你升到8级后，进入接下来3个节点时，获得12经验。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/1439d558a392d6fd6eece05d4a7443d4_8528119176453283408.png",
+      "notes": "稳定重评：8级后才发36经验，错过强势期"
+    },
+    "战力飙升": {
+      "content_id": 8577,
+      "tier": "T2",
+      "weight": 64,
+      "rarity": "黄金",
+      "category": "机制与特权",
+      "description": "获得1个随机2星2费角色，进入新节点时，这位角色永久获得随机属性加成。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0a6d3a5595c342197509d1a1a4061e62_5808630422571337569.png",
+      "notes": "稳定重评：随机2星2费成长核，前期打工后期掉队"
+    },
+    "战力提升": {
+      "content_id": 8576,
+      "tier": "T3",
+      "weight": 56,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "获得1个随机2星1费的输出角色，进入新节点时，这位角色永久获得随机属性加成。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44e1e01c172f7f9f050b8363cf240803_6120127268591693617.png",
+      "notes": "稳定重评：随机2星1费核，后期必掉队"
+    },
+    "银·金·彩": {
+      "content_id": 8575,
+      "tier": "T1",
+      "weight": 86.5,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "本局在固定节点进行投资策略选择时，左、中、右的选项分别为银金彩品质，并且投资策略刷新次数+2。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/974b2434884332c884af820a20155b6e_1371026557450135185.png",
+      "notes": "稳定重评：策略必现棱彩且刷新+2，可控高上限"
+    },
+    "命运礼物": {
+      "content_id": 8574,
+      "tier": "T3",
+      "weight": 40,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "立刻获得一个【惊喜盒】，倒计时12个节点后礼盒打开，战斗完胜后，倒计时额外减少1点。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0dc646c64647db51763d1acc11199034_5235052660632559175.png",
+      "notes": "稳定重评：12节点后才开随机盒，时点晚"
+    },
+    "英雄登场": {
+      "content_id": 8573,
+      "tier": "T3",
+      "weight": 46,
+      "rarity": "棱彩",
+      "category": "机制与特权",
+      "description": "获得1个2星5费角色，19个节点后才能将其上场。战斗完胜后，上场节点额外提前1点。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/59c11da630e21c9bf474687acc4bb7a9_4509867455555728711.png",
+      "notes": "稳定重评：2星5费锁19节点，常规局多成废牌"
+    },
+    "蓝钻贵族": {
+      "content_id": 8572,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "category": "经济与时代",
+      "description": "开局时拥有【蓝钻】和一个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6f648691b043b96add669cdd4e7512e8_3570370443550247373.png",
+      "notes": "稳定重评：蓝钻流派星徽素材+简易箱，转职装备双开"
+    },
+    "红钻贵族": {
+      "content_id": 8571,
+      "tier": "T1",
+      "weight": 81,
+      "rarity": "棱彩",
+      "category": "经济与时代",
+      "description": "开局时拥有【红钻】和一个【简易武装箱】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/71ae8d2fdcc7b762ca5d581f44053c61_920384549413130360.png",
+      "notes": "稳定重评：红钻阵营星徽素材+简易箱，方向自由"
+    },
+    "尾彩": {
+      "content_id": 8570,
+      "tier": "T1",
+      "weight": 82,
+      "rarity": "棱彩",
+      "category": "机制与特权",
+      "description": "第三个投资策略是棱彩品质。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7dfbfc03adbc3173e62749b585eb2776_1650427130049693530.png",
+      "notes": "稳定重评：第三策略必棱彩，后期稳定跃升"
+    },
+    "头彩": {
+      "content_id": 8569,
+      "tier": "T1",
+      "weight": 86,
+      "rarity": "棱彩",
+      "category": "机制与特权",
+      "description": "第一个投资策略是棱彩品质。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7cebd6b487fa6bbb33bf3dfa15641e93_3305622407631162040.png",
+      "notes": "稳定重评：首策略必棱彩，开局定强度但吃棱彩池随机"
+    },
+    "联席决策": {
+      "content_id": 8568,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "黄金",
+      "category": "机制与特权",
+      "description": "在2-6节点进行一次额外的投资策略三选一。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44b92ff671b6185145679142eedaa0ba_8097111298945753161.png",
+      "notes": "稳定重评：2-6多一次策略三选一，白嫖成长曲线"
+    },
+    "人才下沉": {
+      "content_id": 8567,
+      "tier": "T1",
+      "weight": 78,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "商店中有概率出现2星角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/760f49c5942c46360cd058dcdc31cf03_9191985313390765852.png",
+      "notes": "稳定重评：商店出2星，追3星最稳通道"
+    },
+    "长线利好": {
+      "content_id": 8566,
+      "tier": "T0",
+      "weight": 88.5,
+      "rarity": "黄金",
+      "category": "经济与时代",
+      "description": "花费金币进行30次刷新后，获得20金币，之后在本局游戏中，只需要1金币就能刷新。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/17ddec2a22e3a52ea79a1395b13db2e7_3519039190599509808.png",
+      "notes": "稳定重评：30刷返20金且永久1金刷新，中后期质变"
+    },
+    "经济严重过热": {
+      "content_id": 8565,
+      "tier": "T4",
+      "weight": 30,
+      "rarity": "黄金",
+      "category": "经济与时代",
+      "description": "本局的全部奖励节点替换为超级次元扑满主题！超级次元扑满会掉落超多战利品！！但它们跑得超快！！！",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/64f3fd2a0e76f3923945c5ef66b6a16d_6136418715245294545.png",
+      "notes": "稳定重评：奖励换高速扑满，追不上实际更差"
+    },
+    "劳务派遣合同": {
+      "content_id": 8564,
+      "tier": "T2",
+      "weight": 70,
+      "rarity": "黄金",
+      "category": "机制与特权",
+      "description": "获得随机星徽，每次进入首领节点时，获得对应羁绊的随机角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/948c5437ec6ef0c1fe92973799d65e43_1804043160381870383.png",
+      "notes": "稳定重评：随机星徽+首领节点定向补人，慢热但稳"
+    },
+    "战争边疆": {
+      "content_id": 8563,
+      "tier": "T4",
+      "weight": 34,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "第三位面的所有战斗节点都替换为遭遇节点。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e5451a157a157a3f1daa784e5d362dcc_6391206299070269485.png",
+      "notes": "稳定重评：3位面战斗全换遭遇，低容错高波动"
+    },
+    "粗星佩佩": {
+      "content_id": 8562,
+      "tier": "T3",
+      "weight": 56,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "获得一个穿戴三个随机星微的佩佩，粗心的佩佩有时候会把星微落在你的物品栏。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4deffec75c58dc0a5da0c549fdda65fa_2538678502433722760.png",
+      "notes": "稳定重评：3星徽佩佩占位，羁绊分散"
+    },
+    "三星佩佩": {
+      "content_id": 8561,
+      "tier": "T3",
+      "weight": 54,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "获得一个穿戴三个随机星微的佩佩。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/edd4da6e9df5729dd92525690026ddf5_1826893379946273293.png",
+      "notes": "稳定重评：占一站位，羁绊难成型"
+    },
+    "轮岗": {
+      "content_id": 8560,
+      "tier": "T4",
+      "weight": 22,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "备战阶段开始时，使一个随机费用的刷新概率翻倍，每个备战阶段重新随机。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/23a10c90eec02866e8a6abb0322ca62c_9128170819908137370.png",
+      "notes": "稳定重评：随机翻倍稀释目标卡池，负收益"
+    },
+    "增发货币": {
+      "content_id": 8559,
+      "tier": "T0",
+      "weight": 90,
+      "rarity": "黄金",
+      "category": "机制与特权",
+      "description": "第一/二/三位面开始时，获得一个6/8/12金币的晶矿。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6c9838b7f2def0e42cea2942f20e5b5e_5016317939492201844.png",
+      "notes": "稳定重评：三位面共26金晶矿，零风险纯经济"
+    },
+    "深井角斗场": {
+      "content_id": 8558,
+      "tier": "T1",
+      "weight": 80,
+      "rarity": "棱彩",
+      "category": "机制与特权",
+      "description": "本局首次达成5连胜时，获得【财富宝钻】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e7f533fc3d48187216aa6e04e395b0de_7851906255978870246.png",
+      "notes": "稳定重评：5连胜送财富宝钻+1人口，需保连胜"
+    },
+    "经济过热": {
+      "content_id": 8557,
+      "tier": "T2",
+      "weight": 66,
+      "rarity": "黄金",
+      "category": "经济与时代",
+      "description": "本局的全部奖励节点替换为次元扑满主题，次元扑满会掉落更多战利品。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/addc57e05935542b88315bf93176a525_662526371242107079.png",
+      "notes": "稳定重评：扑满战利品变多但需追猪，中等波动"
+    },
+    "二手市场": {
+      "content_id": 8556,
+      "tier": "T0",
+      "weight": 88,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "商店刷新20次后，获得30金币和【员工投影仪】。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/b3aea73348942c43fef7a849ffc5ea3a_4607102092287183356.png",
+      "notes": "稳定重评：20刷返30金+员工投影仪，白嫖大额经济"
+    },
+    "人身意外险": {
+      "content_id": 8555,
+      "tier": "T2",
+      "weight": 70.5,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "所有首领节点前都加入一个额外补给阶段。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4bd406d3cba8fbbc8e27f5ebf479ab5_5435121719215912992.png",
+      "notes": "稳定重评：首领前多一次补给，稳定白嫖金币装备"
+    },
+    "过剩经费": {
+      "content_id": 8554,
+      "tier": "T2",
+      "weight": 72,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "补给阶段中，角色会携带两件装备。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/cd9c1745d6adc3917126adda317d2b6a_3609415353027422205.png",
+      "notes": "稳定重评：补给双装，整局多2-3件装备"
+    },
+    "人才引进": {
+      "content_id": 8553,
+      "tier": "T1",
+      "weight": 76.5,
+      "rarity": "黄金",
+      "category": "机制与特权",
+      "description": "开局拥有1个随机4费角色。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/c5c84c04e484c4b95b67112fcd0f81eb_2376608502358983168.png",
+      "notes": "稳定重评：开局1张4费，2位面有战力但随机偏高"
+    },
+    "彩虹时代": {
+      "content_id": 8552,
+      "tier": "T2",
+      "weight": 72,
+      "rarity": "棱彩",
+      "category": "经济与时代",
+      "description": "这局的投资策略均为棱彩品质。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4b6eab5105618c128f2daa8f46f3075_1993492209391323927.png",
+      "notes": "稳定重评：全棱彩但敌方同步拔高，波动大"
+    },
+    "黄金时代": {
+      "content_id": 8551,
+      "tier": "T2",
+      "weight": 64,
+      "rarity": "黄金",
+      "category": "经济与时代",
+      "description": "这局的投资策略均为黄金品质。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d5b65dad6c1331d5dba2c4076c2af70a_8995004974280293202.png",
+      "notes": "稳定重评：全黄金稳但封死棱彩上限"
+    },
+    "白银时代": {
+      "content_id": 8550,
+      "tier": "T4",
+      "weight": 38,
+      "rarity": "白银",
+      "category": "经济与时代",
+      "description": "这局的投资策略均为白银品质，因此敌人难度不会由于选择高品质投资策略而提高。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0426d31ecc15ddb7342644f6643b5599_6835852108986355460.png",
+      "notes": "稳定重评：全白银封死上限，仅敌人不变强作补偿"
+    },
+    "蓝海": {
+      "content_id": 8549,
+      "tier": "T3",
+      "weight": 52,
+      "rarity": "白银",
+      "category": "机制与特权",
+      "description": "进入到一个随机投资环境中，开局额外获得6金币。",
+      "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4471c4f206d8f406f6c6ddab27e20529_1041264404141440643.png",
+      "notes": "稳定重评：随机再进环境+6金，可能抽到陷阱"
+    },
+    "特权阶级": {
+      "content_id": 8548,
+      "tier": "T1",
+      "weight": 77,
+      "rarity": "黄金",
+      "category": "机制与特权",
       "description": "第二位面开始时，获得1个特权武装箱。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/58db4e6acadd91ffed8a3f582365675d_3626214950316595258.png",
-      "notes": "2位面白送特权武装箱，中前期装备质变"
+      "notes": "稳定重评：2位面白送特权武装箱，装备质变"
     },
     "火药味": {
       "content_id": 8547,
       "tier": "T1",
-      "weight": 80.5,
+      "weight": 78.5,
       "rarity": "黄金",
       "category": "机制与特权",
       "description": "开局时获得2个简易武装箱。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/f48f93c612eab431d839b27e18c21e5c_5175011139520177047.png",
-      "notes": "开局2个简易武装箱=早成型一件成装，前期战力最直接"
+      "notes": "稳定重评：开局2简易武装箱=早期成装，最直接"
     },
     "能量概念股": {
       "content_id": 8450,
-      "tier": "T3",
-      "weight": 55,
+      "tier": "T2",
+      "weight": 62,
       "rarity": "白银",
       "category": "概念股",
       "description": "开局时获得【能量】角色和初始简易装备，【能量】角色的刷新概率提高。",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/52c1fb0473f16b601ded34db3b58f524_1680251509300918793.png",
-      "notes": "锁定能量羁绊但主流攻略零主C使用，仅作辅助补位"
+      "notes": "稳定重评：能量无主流主C，仅辅助补位"
     },
     "仙舟舰队邀请": {
       "content_id": 2101,
       "tier": "T3",
-      "weight": 55.5,
+      "weight": 54,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【仙舟舰队星徽】。",
       "icon": "https://act-webstatic.mihoyo.com/darkmatter/hkrpg/prod_gf_cn/item_icon_ubd4re/ae436a589b0754a3d7181084f4610c70.png",
-      "notes": "仙舟星徽纯补位，装备转化体系自带门槛"
+      "notes": "稳定重评：纯补位，装备转化自带门槛"
     }
   },
   "environments": [
@@ -753,8 +753,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/c562f0384ed2917f4d8eed37b7a68e9d_7199801437328242792.png",
       "desc": "开局时获得【反击】角色和初始简易装备，【反击】角色的刷新概率提高。",
       "tier": "T2",
-      "weight": 66,
-      "notes": "锁定反击，5人池厚但缺稳定前排时收益打折"
+      "weight": 71,
+      "notes": "稳定重评：反击5人池厚但依赖前排承伤位，中上稳定"
     },
     {
       "id": 8616,
@@ -764,8 +764,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4c5394bf98614f58fd2e2684295afd12_15805380881225437.png",
       "desc": "开局时获得【欢愉】角色和初始简易装备，【欢愉】角色的刷新概率提高。",
       "tier": "T2",
-      "weight": 76,
-      "notes": "锁定欢愉体系，阿哈叠星上限极高但依赖高费抓取"
+      "weight": 74,
+      "notes": "稳定重评：可带花火/阿哈，需2人成阵且高费偏多"
     },
     {
       "id": 8615,
@@ -775,8 +775,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6d59b7e599166f8fc428929dd6981481_7583233255395097654.png",
       "desc": "开局时获得【召唤】角色和初始简易装备，【召唤】角色的刷新概率提高。",
       "tier": "T2",
-      "weight": 74,
-      "notes": "锁定召唤，克制死龙但缺前排、吃发牌"
+      "weight": 73.5,
+      "notes": "稳定重评：召唤池含昔涟/风堇，成型稳但吃4费"
     },
     {
       "id": 8614,
@@ -786,8 +786,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6c092beb4dbb3bd3a67953524c72955c_7781791950902432354.png",
       "desc": "开局时获得【击破】角色和初始简易装备，【击破】角色的刷新概率提高。",
       "tier": "T3",
-      "weight": 57,
-      "notes": "锁死击破且缺击破核时收益极低，忘归人专辅门槛高"
+      "weight": 55,
+      "notes": "稳定重评：缺击破核时收益极低，忘归人专辅门槛高"
     },
     {
       "id": 8613,
@@ -797,8 +797,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d70c1cecdad079340653a2bc8b0b4c72_3264630310423280070.png",
       "desc": "开局时获得【连击】角色和初始简易装备，【连击】角色的刷新概率提高。",
       "tier": "T1",
-      "weight": 78,
-      "notes": "锁定连击+送角色与散件，版本第一羁绊最快开路"
+      "weight": 78.5,
+      "notes": "稳定重评：版本第一羁绊，锁连击并送角色散件最稳"
     },
     {
       "id": 8612,
@@ -807,9 +807,9 @@
       "rarity": "白银",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d35a86d4ae98ecc80ac2d4c4b88968ad_7580529842508291692.png",
       "desc": "开局时获得【群攻】角色和初始简易装备，【群攻】角色的刷新概率提高。",
-      "tier": "T2",
-      "weight": 75,
-      "notes": "锁定群攻，7人羁绊池厚，克制帕姆王"
+      "tier": "T1",
+      "weight": 77,
+      "notes": "稳定重评：7人池厚且配千冶·刃，泛用群攻"
     },
     {
       "id": 8611,
@@ -819,8 +819,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/66753c879c3b901a66ba02dd11f0a1f8_7436861617864263423.png",
       "desc": "开局时获得【持续伤害】角色和初始简易装备，【持续伤害】角色的刷新概率提高。",
       "tier": "T2",
-      "weight": 72,
-      "notes": "锁定DoT，上分轮椅线但需卡芙卡/海瑟音上限才开"
+      "weight": 70,
+      "notes": "稳定重评：DoT需卡芙卡/海瑟音，上限好但成型晚"
     },
     {
       "id": 8610,
@@ -830,8 +830,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/10ce4f308440e2845d80f62ec2ebe837_2051547338827515502.png",
       "desc": "开局时获得【追击】角色和初始简易装备，【追击】角色的刷新概率提高。",
       "tier": "T2",
-      "weight": 72.5,
-      "notes": "锁定追击，7人池需高费核，前期战力空窗"
+      "weight": 69,
+      "notes": "稳定重评：追击需高费核，前期战力空窗"
     },
     {
       "id": 8609,
@@ -841,8 +841,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/197a819df09d24c09911db42bc59203b_6500423010423689249.png",
       "desc": "开局时获得【千星商会】角色和初始简易装备，【千星商会】角色的刷新概率提高。",
       "tier": "T2",
-      "weight": 70.5,
-      "notes": "商会羁绊自带刷新经济，但前期打不出经济差"
+      "weight": 68,
+      "notes": "稳定重评：自带刷新经济，但前期打不出经济差"
     },
     {
       "id": 8608,
@@ -852,8 +852,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/248159afb2302a313f269580727485ad_6047837925591859879.png",
       "desc": "开局时获得【开拓银轨】角色和初始简易装备，【开拓银轨】角色的刷新概率提高。",
       "tier": "T2",
-      "weight": 68,
-      "notes": "锁定开拓银轨，开拓力体系强但改件/多选操作复杂"
+      "weight": 66,
+      "notes": "稳定重评：体系强但改件/多选操作复杂"
     },
     {
       "id": 8607,
@@ -863,8 +863,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e56496fc5e7f914b48c7990335feb922_5266205884728279286.png",
       "desc": "开局时获得【幻月游戏】角色和初始简易装备，【幻月游戏】角色的刷新概率提高。",
       "tier": "T3",
-      "weight": 56.5,
-      "notes": "愿力积累慢+成员多为高费，只有打亚婆离时值得"
+      "weight": 54,
+      "notes": "稳定重评：幻月已移出主羁绊，愿力慢且多高费，保守"
     },
     {
       "id": 8606,
@@ -874,8 +874,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/cc78fdf1cecf86faf8fa6903407e7abf_7305747817130128104.png",
       "desc": "开局时获得【奇兽花园】角色和初始简易装备，【奇兽花园】角色的刷新概率提高。",
       "tier": "T3",
-      "weight": 47.5,
-      "notes": "奇兽花园缺前排缺斩杀，KB已列陷阱，禁无脑强追"
+      "weight": 46,
+      "notes": "稳定重评：KB陷阱1：缺前排缺斩杀，严禁强追"
     },
     {
       "id": 8605,
@@ -884,9 +884,9 @@
       "rarity": "白银",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/9e06da7a4fa5b4563591739be9f65e8f_8128459142757539385.png",
       "desc": "开局时获得【仙舟舰队】角色和初始简易装备，【仙舟舰队】角色的刷新概率提高。",
-      "tier": "T3",
-      "weight": 54.5,
-      "notes": "锁仙舟且依赖简易装备转化，前期几乎无战力"
+      "tier": "T2",
+      "weight": 58,
+      "notes": "稳定重评：靠简易装备转化，前期几乎无战力"
     },
     {
       "id": 8604,
@@ -896,8 +896,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/dbba486af6582bd2c28953925daec228_8431498583922369651.png",
       "desc": "获得一个【能量星微】。",
       "tier": "T2",
-      "weight": 71.5,
-      "notes": "能量星徽伤害转终结技+回能，配能量体系强、单挂一般"
+      "weight": 69,
+      "notes": "稳定重评：需能量体系转化，单挂收益一般"
     },
     {
       "id": 8603,
@@ -908,7 +908,7 @@
       "desc": "获得一个【反击星徽】。",
       "tier": "T2",
       "weight": 69,
-      "notes": "反击星徽前后排条件增益，需前排承伤位配合"
+      "notes": "稳定重评：需前排承伤位配合才吃满"
     },
     {
       "id": 8602,
@@ -918,8 +918,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7221289f894e5de392bcb9a94120c944_5994244096105916087.png",
       "desc": "获得一个【欢愉星微】。",
       "tier": "T1",
-      "weight": 79,
-      "notes": "欢愉星徽附赠阿哈20%属性与全体极乐漩涡，可打亚婆离专怪"
+      "weight": 80,
+      "notes": "稳定重评：附阿哈属性与极乐漩涡，花火/阿哈体系强"
     },
     {
       "id": 8601,
@@ -928,9 +928,9 @@
       "rarity": "黄金",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/640bf18a35b4ef30822b46f3ef7f9d13_2803216486908275013.png",
       "desc": "获得一个【召唤星微】。",
-      "tier": "T2",
-      "weight": 75.5,
-      "notes": "召唤星徽按友方数量+8%伤害，稳定群体增益"
+      "tier": "T1",
+      "weight": 76,
+      "notes": "稳定重评：按友方数量+8%伤害，稳定群体增益"
     },
     {
       "id": 8600,
@@ -940,8 +940,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/568516e4a85d753ac853be4d7a1599e8_7344181088474489405.png",
       "desc": "获得一个【击破星微】。",
       "tier": "T2",
-      "weight": 67,
-      "notes": "击破星徽+150%击破特攻，需击破核否则浪费槽位"
+      "weight": 63,
+      "notes": "稳定重评：需击破核否则白占槽位"
     },
     {
       "id": 8599,
@@ -951,8 +951,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ac22b5f4056a15087e11b31fd978ec0e_6981780136163277013.png",
       "desc": "获得一个【连击星微】。",
       "tier": "T1",
-      "weight": 82.5,
-      "notes": "连击星徽自带+20%连击率与额外回合+50%伤害，版本主流最强跳板"
+      "weight": 84,
+      "notes": "稳定重评：+20%连击率与额外回合+50%伤害，最强跳板"
     },
     {
       "id": 8598,
@@ -961,9 +961,9 @@
       "rarity": "黄金",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/fcb950cd982147684a403429893c48dd_5344356202893081685.png",
       "desc": "获得一个【群攻星徽】。",
-      "tier": "T2",
-      "weight": 76.5,
-      "notes": "群攻星徽场上每敌人+8%强度，多目标版本强势补位"
+      "tier": "T1",
+      "weight": 77,
+      "notes": "稳定重评：每敌人+8%强度，多目标版本稳"
     },
     {
       "id": 8597,
@@ -973,8 +973,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4d13e86b4082f76a346b678e55011995_2839139864206570503.png",
       "desc": "获得一个【持续伤害星徽】",
       "tier": "T2",
-      "weight": 71,
-      "notes": "DoT星徽附业火，需DOT队才能转化为战力"
+      "weight": 69,
+      "notes": "稳定重评：需DOT队才能转化为战力"
     },
     {
       "id": 8596,
@@ -984,8 +984,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/eb290b9c7055617dfdc635cf7557d8ac_9178761247228115127.png",
       "desc": "获得一个【追击星微】。",
       "tier": "T2",
-      "weight": 73.5,
-      "notes": "追击星徽转化伤害类型+行动提前，需配套追击核才吃满"
+      "weight": 71,
+      "notes": "稳定重评：需配套追击核才吃满"
     },
     {
       "id": 8595,
@@ -995,8 +995,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/816d861b65f141ca3921b36bdf045f68_5490670039222596313.png",
       "desc": "获得一个【黄金大饭店星微】。",
       "tier": "T2",
-      "weight": 58.5,
-      "notes": "4人小众羁绊星徽，餐品改件吃满才有效，泛用性低"
+      "weight": 68,
+      "notes": "稳定重评：4人小众羁绊，餐品改件吃满才有效"
     },
     {
       "id": 8594,
@@ -1006,8 +1006,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7b31a5fd8b0dea87a853a46a2e79b2dd_3332666216510104271.png",
       "desc": "获得一个【梦境交织星徽】。",
       "tier": "T2",
-      "weight": 74.5,
-      "notes": "仅5名成员且多为高费，星徽补位价值高但成型慢"
+      "weight": 70,
+      "notes": "稳定重评：仅5成员且多高费，补位价值高但成型慢"
     },
     {
       "id": 8593,
@@ -1017,8 +1017,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e2d36bfad8e0e5a02e5864447bed0f8e_1546634819240315771.png",
       "desc": "获得一个【小小巨人星微】。",
       "tier": "T1",
-      "weight": 80,
-      "notes": "小小巨人星徽，每点身高+20%强度，全版本最高频辅助羁绊"
+      "weight": 79.5,
+      "notes": "稳定重评：每身高+20%强度，最高频辅助羁绊（缇宝/花火）"
     },
     {
       "id": 8592,
@@ -1028,8 +1028,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/31d613d42aaea113e2d790c485ee9261_443673731269814228.png",
       "desc": "获得一个【星核猎手星徽】",
       "tier": "T2",
-      "weight": 70,
-      "notes": "星核猎手星徽，装备型羁绊可白嫖剧本装备，需2件才开"
+      "weight": 66.5,
+      "notes": "稳定重评：装备型羁绊可白嫖剧本装备，需2件才开（千冶·刃）"
     },
     {
       "id": 8591,
@@ -1039,8 +1039,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/1b01f41e7772fd2b62448f24fc449fa4_5795187981053434911.png",
       "desc": "获得一个【开拓银轨星微】",
       "tier": "T2",
-      "weight": 66.5,
-      "notes": "开拓银轨星徽纯羁绊补位，需自建开拓力体系"
+      "weight": 64,
+      "notes": "稳定重评：纯羁绊补位，需自建开拓力体系"
     },
     {
       "id": 8590,
@@ -1050,8 +1050,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e6f6244df67d188eeab58e1053070e76_3851110757688399036.png",
       "desc": "获得一个【星间旅人星徽】。",
       "tier": "T3",
-      "weight": 46.5,
-      "notes": "星间旅人纯补位，廉价堆叠上限低"
+      "weight": 50,
+      "notes": "稳定重评：廉价堆叠，上限低"
     },
     {
       "id": 8589,
@@ -1061,8 +1061,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0d0b293c83fa6765c38b65775e99e4cd_1618166743778493312.png",
       "desc": "获得一个【幻月游戏星徽】。",
       "tier": "T3",
-      "weight": 56,
-      "notes": "幻月星徽补位，愿力节奏慢，非专怪局不划算"
+      "weight": 52,
+      "notes": "稳定重评：愿力节奏慢，非专怪局不划算"
     },
     {
       "id": 8588,
@@ -1072,8 +1072,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e089048e530c896cd59434439a11259d_6391299152356387203.png",
       "desc": "获得一个【奇兽花园星微】。",
       "tier": "T3",
-      "weight": 47,
-      "notes": "奇兽花园星徽同理，高难A8极易暴毙"
+      "weight": 45,
+      "notes": "稳定重评：高难A8极易暴毙，保守"
     },
     {
       "id": 8586,
@@ -1083,8 +1083,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/2ba4f8caadc8f8307a5b54281c018dd7_5456259559854902517.png",
       "desc": "获得2个【实习生投影仪】。首次同时拥有2个3星1费角色时，获得1个【完美投影仪】。",
       "tier": "T3",
-      "weight": 51,
-      "notes": "2个1费投影仪+完美投影仪条件苛刻，仅低费追星可用"
+      "weight": 52,
+      "notes": "稳定重评：2个1费投影+完美投影条件苛刻"
     },
     {
       "id": 8585,
@@ -1094,8 +1094,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/66454d5270e1fd7ae525647ee0de3de1_7008196563060926911.png",
       "desc": "本局主角光环的刷新价格固定为1金币，并获得6次免费主角光环刷新。",
       "tier": "T3",
-      "weight": 52.5,
-      "notes": "光环刷新1金币+6次免费，被动收益，不改变经济结构"
+      "weight": 56,
+      "notes": "稳定重评：光环1金+6次免费，被动收益有限"
     },
     {
       "id": 8584,
@@ -1104,9 +1104,9 @@
       "rarity": "白银",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/21fa9fa7baee4feafb44c12499fde966_7271650669196906546.png",
       "desc": "第一/二/三位面开始时，分别获得2/3/4次商店免费刷新。",
-      "tier": "T2",
-      "weight": 60,
-      "notes": "三位面共9次免费刷新，约等于18金币，纯增益无风险"
+      "tier": "T1",
+      "weight": 76.5,
+      "notes": "稳定重评：三位面9次免费刷新≈18金，零风险纯增益"
     },
     {
       "id": 8583,
@@ -1116,8 +1116,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/83ca853b3851576facefd6c24084eb33_4449636611369613253.png",
       "desc": "主角光环选择环节提前至1-6和2-4节点。",
       "tier": "T3",
-      "weight": 46,
-      "notes": "光环提前到1-6/2-4，节奏略提前但收益有限"
+      "weight": 44,
+      "notes": "稳定重评：光环节点略提前，收益有限"
     },
     {
       "id": 8582,
@@ -1127,8 +1127,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/635bb69695ff264f8eab16eb0e359f61_3090881894552747370.png",
       "desc": "获取投资策略时，获得（2*已拥有投资策略数）的金币。在3-5节点额外获得一个投资策略。",
       "tier": "T1",
-      "weight": 89.5,
-      "notes": "每拿策略返2×已拥有数金币+3-5多一策，复利型经济核"
+      "weight": 87,
+      "notes": "稳定重评：每策略返金+3-5多一策，复利经济"
     },
     {
       "id": 8581,
@@ -1137,9 +1137,9 @@
       "rarity": "白银",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/137df6a97a51719c601f784eb379fd97_7329614439268279903.png",
       "desc": "开局时，使一个已生成的敌人词缀失效。",
-      "tier": "T4",
-      "weight": 29,
-      "notes": "仅使一个敌人词缀失效，近乎零收益，白占一格环境位"
+      "tier": "T3",
+      "weight": 50,
+      "notes": "稳定重评：仅失效一个词缀，小幅降压"
     },
     {
       "id": 8580,
@@ -1149,8 +1149,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/ff30eef2c93c4f7604f01e837f2f8adc_3928575236664434916.png",
       "desc": "进入新节点时，所有场上角色获得4%前后台强度和2%伤害减免，该效果可叠加。",
       "tier": "T0",
-      "weight": 98,
-      "notes": "每节点全场永久+4%强度/2%减伤，无条件线性滚雪球，零翻车"
+      "weight": 96,
+      "notes": "稳定重评：每节点全场+4%强度/+2%减伤，零翻车线性成长"
     },
     {
       "id": 8579,
@@ -1160,8 +1160,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d716cbd346a1aa7999d27877ac29629a_216241546915909929.png",
       "desc": "开局补给替换为3个随机3费角色。3费角色升至2/3星时，获得11%/33%速度增幅、22%/66%伤害增幅。",
       "tier": "T1",
-      "weight": 78.5,
-      "notes": "补给换3张随机3费，3费升星给速度+伤害增幅，2位面即可成型"
+      "weight": 79.5,
+      "notes": "稳定重评：3张3费+升星攻速增伤，2位面即成型"
     },
     {
       "id": 8578,
@@ -1171,8 +1171,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/1439d558a392d6fd6eece05d4a7443d4_8528119176453283408.png",
       "desc": "在你升到8级后，进入接下来3个节点时，获得12经验。",
       "tier": "T3",
-      "weight": 48.5,
-      "notes": "8级后才发36经验，时点过晚，错过强势期"
+      "weight": 55,
+      "notes": "稳定重评：8级后才发36经验，错过强势期"
     },
     {
       "id": 8577,
@@ -1182,8 +1182,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0a6d3a5595c342197509d1a1a4061e62_5808630422571337569.png",
       "desc": "获得1个随机2星2费角色，进入新节点时，这位角色永久获得随机属性加成。",
       "tier": "T2",
-      "weight": 67.5,
-      "notes": "随机2星2费核+每节点成长，前期能打工但会掉队"
+      "weight": 64,
+      "notes": "稳定重评：随机2星2费成长核，前期打工后期掉队"
     },
     {
       "id": 8576,
@@ -1193,8 +1193,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44e1e01c172f7f9f050b8363cf240803_6120127268591693617.png",
       "desc": "获得1个随机2星1费的输出角色，进入新节点时，这位角色永久获得随机属性加成。",
       "tier": "T3",
-      "weight": 42,
-      "notes": "随机2星1费核+成长，1费核后期必掉队"
+      "weight": 56,
+      "notes": "稳定重评：随机2星1费核，后期必掉队"
     },
     {
       "id": 8575,
@@ -1204,8 +1204,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/974b2434884332c884af820a20155b6e_1371026557450135185.png",
       "desc": "本局在固定节点进行投资策略选择时，左、中、右的选项分别为银金彩品质，并且投资策略刷新次数+2。",
       "tier": "T1",
-      "weight": 83.5,
-      "notes": "每个策略节点必现棱彩选项且刷新+2，白银身价打出棱彩价值"
+      "weight": 86.5,
+      "notes": "稳定重评：策略必现棱彩且刷新+2，可控高上限"
     },
     {
       "id": 8574,
@@ -1215,8 +1215,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0dc646c64647db51763d1acc11199034_5235052660632559175.png",
       "desc": "立刻获得一个【惊喜盒】，倒计时12个节点后礼盒打开，战斗完胜后，倒计时额外减少1点。",
       "tier": "T3",
-      "weight": 38,
-      "notes": "12节点后才开惊喜盒，时点晚且纯随机"
+      "weight": 40,
+      "notes": "稳定重评：12节点后才开随机盒，时点晚"
     },
     {
       "id": 8573,
@@ -1226,8 +1226,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/59c11da630e21c9bf474687acc4bb7a9_4509867455555728711.png",
       "desc": "获得1个2星5费角色，19个节点后才能将其上场。战斗完胜后，上场节点额外提前1点。",
       "tier": "T3",
-      "weight": 53.5,
-      "notes": "2星5费但要19节点解锁，赌5费天胡，常规局多成废牌"
+      "weight": 46,
+      "notes": "稳定重评：2星5费锁19节点，常规局多成废牌"
     },
     {
       "id": 8572,
@@ -1237,8 +1237,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6f648691b043b96add669cdd4e7512e8_3570370443550247373.png",
       "desc": "开局时拥有【蓝钻】和一个【简易武装箱】。",
       "tier": "T1",
-      "weight": 82,
-      "notes": "开局蓝钻(流派星徽素材)+简易武装箱，转职与装备双开"
+      "weight": 80,
+      "notes": "稳定重评：蓝钻流派星徽素材+简易箱，转职装备双开"
     },
     {
       "id": 8571,
@@ -1248,8 +1248,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/71ae8d2fdcc7b762ca5d581f44053c61_920384549413130360.png",
       "desc": "开局时拥有【红钻】和一个【简易武装箱】。",
       "tier": "T1",
-      "weight": 83,
-      "notes": "开局红钻(阵营星徽素材)+简易武装箱，转职方向自由度高"
+      "weight": 81,
+      "notes": "稳定重评：红钻阵营星徽素材+简易箱，方向自由"
     },
     {
       "id": 8570,
@@ -1259,8 +1259,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7dfbfc03adbc3173e62749b585eb2776_1650427130049693530.png",
       "desc": "第三个投资策略是棱彩品质。",
       "tier": "T1",
-      "weight": 84.5,
-      "notes": "第三个策略必为棱彩，成型期强度跃升，但不如头彩即时"
+      "weight": 82,
+      "notes": "稳定重评：第三策略必棱彩，后期稳定跃升"
     },
     {
       "id": 8569,
@@ -1269,9 +1269,9 @@
       "rarity": "棱彩",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/7cebd6b487fa6bbb33bf3dfa15641e93_3305622407631162040.png",
       "desc": "第一个投资策略是棱彩品质。",
-      "tier": "T0",
-      "weight": 93.5,
-      "notes": "首个策略必为棱彩，1-1即定强度天花板，开局直接锁定"
+      "tier": "T1",
+      "weight": 86,
+      "notes": "稳定重评：首策略必棱彩，开局定强度但吃棱彩池随机"
     },
     {
       "id": 8568,
@@ -1281,8 +1281,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/44b92ff671b6185145679142eedaa0ba_8097111298945753161.png",
       "desc": "在2-6节点进行一次额外的投资策略三选一。",
       "tier": "T1",
-      "weight": 81,
-      "notes": "2-6多一次策略三选一，等于白嫖一条成长曲线"
+      "weight": 80,
+      "notes": "稳定重评：2-6多一次策略三选一，白嫖成长曲线"
     },
     {
       "id": 8567,
@@ -1291,9 +1291,9 @@
       "rarity": "白银",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/760f49c5942c46360cd058dcdc31cf03_9191985313390765852.png",
       "desc": "商店中有概率出现2星角色。",
-      "tier": "T2",
-      "weight": 65,
-      "notes": "商店可出2星角色，省复制位，追3星最快通道之一"
+      "tier": "T1",
+      "weight": 78,
+      "notes": "稳定重评：商店出2星，追3星最稳通道"
     },
     {
       "id": 8566,
@@ -1302,9 +1302,9 @@
       "rarity": "黄金",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/17ddec2a22e3a52ea79a1395b13db2e7_3519039190599509808.png",
       "desc": "花费金币进行30次刷新后，获得20金币，之后在本局游戏中，只需要1金币就能刷新。",
-      "tier": "T1",
-      "weight": 91,
-      "notes": "30刷返20金币且此后1金币永久刷新，中后期刷牌经济质变"
+      "tier": "T0",
+      "weight": 88.5,
+      "notes": "稳定重评：30刷返20金且永久1金刷新，中后期质变"
     },
     {
       "id": 8565,
@@ -1314,8 +1314,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/64f3fd2a0e76f3923945c5ef66b6a16d_6136418715245294545.png",
       "desc": "本局的全部奖励节点替换为超级次元扑满主题！超级次元扑满会掉落超多战利品！！但它们跑得超快！！！",
       "tier": "T4",
-      "weight": 31,
-      "notes": "奖励全换高速扑满，AI追不上，实际战利品反不如常态"
+      "weight": 30,
+      "notes": "稳定重评：奖励换高速扑满，追不上实际更差"
     },
     {
       "id": 8564,
@@ -1325,8 +1325,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/948c5437ec6ef0c1fe92973799d65e43_1804043160381870383.png",
       "desc": "获得随机星徽，每次进入首领节点时，获得对应羁绊的随机角色。",
       "tier": "T2",
-      "weight": 73,
-      "notes": "随机星徽+每个首领节点定向补羁绊角色，慢热但很稳"
+      "weight": 70,
+      "notes": "稳定重评：随机星徽+首领节点定向补人，慢热但稳"
     },
     {
       "id": 8563,
@@ -1336,8 +1336,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e5451a157a157a3f1daa784e5d362dcc_6391206299070269485.png",
       "desc": "第三位面的所有战斗节点都替换为遭遇节点。",
       "tier": "T4",
-      "weight": 33,
-      "notes": "3位面战斗全换遭遇，低容错高波动，AI易掉血丢连胜"
+      "weight": 34,
+      "notes": "稳定重评：3位面战斗全换遭遇，低容错高波动"
     },
     {
       "id": 8562,
@@ -1347,8 +1347,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4deffec75c58dc0a5da0c549fdda65fa_2538678502433722760.png",
       "desc": "获得一个穿戴三个随机星微的佩佩，粗心的佩佩有时候会把星微落在你的物品栏。",
       "tier": "T3",
-      "weight": 52,
-      "notes": "送3星徽佩佩，占人口槽，偶尔掉落算小惊喜"
+      "weight": 56,
+      "notes": "稳定重评：3星徽佩佩占位，羁绊分散"
     },
     {
       "id": 8561,
@@ -1358,8 +1358,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/edd4da6e9df5729dd92525690026ddf5_1826893379946273293.png",
       "desc": "获得一个穿戴三个随机星微的佩佩。",
       "tier": "T3",
-      "weight": 50,
-      "notes": "3星徽佩佩占一个站位，羁绊分散难成型"
+      "weight": 54,
+      "notes": "稳定重评：占一站位，羁绊难成型"
     },
     {
       "id": 8560,
@@ -1369,8 +1369,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/23a10c90eec02866e8a6abb0322ca62c_9128170819908137370.png",
       "desc": "备战阶段开始时，使一个随机费用的刷新概率翻倍，每个备战阶段重新随机。",
       "tier": "T4",
-      "weight": 26,
-      "notes": "每回合随机翻倍某费用刷率，直接稀释目标卡池，主动负收益"
+      "weight": 22,
+      "notes": "稳定重评：随机翻倍稀释目标卡池，负收益"
     },
     {
       "id": 8559,
@@ -1379,9 +1379,9 @@
       "rarity": "黄金",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/6c9838b7f2def0e42cea2942f20e5b5e_5016317939492201844.png",
       "desc": "第一/二/三位面开始时，获得一个6/8/12金币的晶矿。",
-      "tier": "T1",
-      "weight": 85.5,
-      "notes": "三位面开场6/8/12金币晶矿(共26)，零风险纯经济最优解之一"
+      "tier": "T0",
+      "weight": 90,
+      "notes": "稳定重评：三位面共26金晶矿，零风险纯经济"
     },
     {
       "id": 8558,
@@ -1390,9 +1390,9 @@
       "rarity": "棱彩",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e7f533fc3d48187216aa6e04e395b0de_7851906255978870246.png",
       "desc": "本局首次达成5连胜时，获得【财富宝钻】。",
-      "tier": "T0",
-      "weight": 92.5,
-      "notes": "5连胜即送财富宝钻(+1人口+金币)，连胜转化为人口优势"
+      "tier": "T1",
+      "weight": 80,
+      "notes": "稳定重评：5连胜送财富宝钻+1人口，需保连胜"
     },
     {
       "id": 8557,
@@ -1402,8 +1402,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/addc57e05935542b88315bf93176a525_662526371242107079.png",
       "desc": "本局的全部奖励节点替换为次元扑满主题，次元扑满会掉落更多战利品。",
       "tier": "T2",
-      "weight": 69.5,
-      "notes": "奖励节点全换扑满，战利品变多但需追猪，中等波动"
+      "weight": 66,
+      "notes": "稳定重评：扑满战利品变多但需追猪，中等波动"
     },
     {
       "id": 8556,
@@ -1412,9 +1412,9 @@
       "rarity": "白银",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/b3aea73348942c43fef7a849ffc5ea3a_4607102092287183356.png",
       "desc": "商店刷新20次后，获得30金币和【员工投影仪】。",
-      "tier": "T1",
-      "weight": 81.5,
-      "notes": "20次刷新兑30金币+员工投影仪，白银档最高单笔经济返利"
+      "tier": "T0",
+      "weight": 88,
+      "notes": "稳定重评：20刷返30金+员工投影仪，白嫖大额经济"
     },
     {
       "id": 8555,
@@ -1424,8 +1424,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4bd406d3cba8fbbc8e27f5ebf479ab5_5435121719215912992.png",
       "desc": "所有首领节点前都加入一个额外补给阶段。",
       "tier": "T2",
-      "weight": 59.5,
-      "notes": "每个首领前多一个补给阶段，稳定白嫖金币与装备"
+      "weight": 70.5,
+      "notes": "稳定重评：首领前多一次补给，稳定白嫖金币装备"
     },
     {
       "id": 8554,
@@ -1435,8 +1435,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/cd9c1745d6adc3917126adda317d2b6a_3609415353027422205.png",
       "desc": "补给阶段中，角色会携带两件装备。",
       "tier": "T2",
-      "weight": 64.5,
-      "notes": "补给角色带双装，3次补给等于多2-3件装备"
+      "weight": 72,
+      "notes": "稳定重评：补给双装，整局多2-3件装备"
     },
     {
       "id": 8553,
@@ -1445,9 +1445,9 @@
       "rarity": "黄金",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/c5c84c04e484c4b95b67112fcd0f81eb_2376608502358983168.png",
       "desc": "开局拥有1个随机4费角色。",
-      "tier": "T2",
-      "weight": 77,
-      "notes": "开局1张随机4费，2位面已有战力，但随机性偏高"
+      "tier": "T1",
+      "weight": 76.5,
+      "notes": "稳定重评：开局1张4费，2位面有战力但随机偏高"
     },
     {
       "id": 8552,
@@ -1456,9 +1456,9 @@
       "rarity": "棱彩",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/e4b6eab5105618c128f2daa8f46f3075_1993492209391323927.png",
       "desc": "这局的投资策略均为棱彩品质。",
-      "tier": "T0",
-      "weight": 96.5,
-      "notes": "全棱彩投资策略，上限最高且全程可滚，短板是吃棱彩池随机"
+      "tier": "T2",
+      "weight": 72,
+      "notes": "稳定重评：全棱彩但敌方同步拔高，波动大"
     },
     {
       "id": 8551,
@@ -1468,8 +1468,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d5b65dad6c1331d5dba2c4076c2af70a_8995004974280293202.png",
       "desc": "这局的投资策略均为黄金品质。",
       "tier": "T2",
-      "weight": 62,
-      "notes": "全黄金策略，稳定但封死棱彩上限，无直接金币"
+      "weight": 64,
+      "notes": "稳定重评：全黄金稳但封死棱彩上限"
     },
     {
       "id": 8550,
@@ -1479,8 +1479,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/0426d31ecc15ddb7342644f6643b5599_6835852108986355460.png",
       "desc": "这局的投资策略均为白银品质，因此敌人难度不会由于选择高品质投资策略而提高。",
       "tier": "T4",
-      "weight": 35,
-      "notes": "全白银策略封死上限，仅敌人不因高品质策略变强作补偿"
+      "weight": 38,
+      "notes": "稳定重评：全白银封死上限，仅敌人不变强作补偿"
     },
     {
       "id": 8549,
@@ -1490,8 +1490,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/4471c4f206d8f406f6c6ddab27e20529_1041264404141440643.png",
       "desc": "进入到一个随机投资环境中，开局额外获得6金币。",
       "tier": "T3",
-      "weight": 54,
-      "notes": "随机再进一个环境+6金币，等于抽奖，可能抽到陷阱环境"
+      "weight": 52,
+      "notes": "稳定重评：随机再进环境+6金，可能抽到陷阱"
     },
     {
       "id": 8548,
@@ -1501,8 +1501,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/58db4e6acadd91ffed8a3f582365675d_3626214950316595258.png",
       "desc": "第二位面开始时，获得1个特权武装箱。",
       "tier": "T1",
-      "weight": 79.5,
-      "notes": "2位面白送特权武装箱，中前期装备质变"
+      "weight": 77,
+      "notes": "稳定重评：2位面白送特权武装箱，装备质变"
     },
     {
       "id": 8547,
@@ -1512,8 +1512,8 @@
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/f48f93c612eab431d839b27e18c21e5c_5175011139520177047.png",
       "desc": "开局时获得2个简易武装箱。",
       "tier": "T1",
-      "weight": 80.5,
-      "notes": "开局2个简易武装箱=早成型一件成装，前期战力最直接"
+      "weight": 78.5,
+      "notes": "稳定重评：开局2简易武装箱=早期成装，最直接"
     },
     {
       "id": 8450,
@@ -1522,20 +1522,20 @@
       "rarity": "白银",
       "icon": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/52c1fb0473f16b601ded34db3b58f524_1680251509300918793.png",
       "desc": "开局时获得【能量】角色和初始简易装备，【能量】角色的刷新概率提高。",
-      "tier": "T3",
-      "weight": 55,
-      "notes": "锁定能量羁绊但主流攻略零主C使用，仅作辅助补位"
+      "tier": "T2",
+      "weight": 62,
+      "notes": "稳定重评：能量无主流主C，仅辅助补位"
     },
     {
       "title": "仙舟舰队邀请",
       "content_id": 2101,
       "tier": "T3",
-      "weight": 55.5,
+      "weight": 54,
       "rarity": "黄金",
       "category": "星徽邀请",
       "description": "获得一个【仙舟舰队星徽】。",
       "icon": "https://act-webstatic.mihoyo.com/darkmatter/hkrpg/prod_gf_cn/item_icon_ubd4re/ae436a589b0754a3d7181084f4610c70.png",
-      "notes": "仙舟星徽纯补位，装备转化体系自带门槛"
+      "notes": "稳定重评：纯补位，装备转化自带门槛"
     }
   ]
 }

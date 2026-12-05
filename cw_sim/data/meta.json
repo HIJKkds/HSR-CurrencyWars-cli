@@ -3,7 +3,7 @@
   "season": "season_2",
   "files": {
     "characters.json": {
-      "bytes": 64083,
+      "bytes": 67386,
       "generated_sha256": "c7cb6a61f31719b2fb0b30c26751b3d007e86b7395bf2a7eb29577d6db66df29",
       "sources": [
         {
@@ -21,7 +21,7 @@
       ]
     },
     "bonds.json": {
-      "bytes": 88184,
+      "bytes": 91271,
       "generated_sha256": "6d5092ed5042fae173661c577c26606bce41da3de8ec43f9aa873bf6fd721e5a",
       "sources": [
         {
@@ -43,7 +43,7 @@
       ]
     },
     "equipment.json": {
-      "bytes": 78506,
+      "bytes": 81021,
       "generated_sha256": "b064164142465e32353fc14df0cf0b2149dab3e760c9d8ac97f619ab8a450d41",
       "sources": [
         {
@@ -57,7 +57,7 @@
       ]
     },
     "economy_tables.json": {
-      "bytes": 3428,
+      "bytes": 3561,
       "generated_sha256": "242f0df00dfb7734f8e925051dbc17c2248d5a97e772405c45223fc138596371",
       "sources": [
         {
@@ -67,7 +67,7 @@
       ]
     },
     "shop_odds.json": {
-      "bytes": 2897,
+      "bytes": 3027,
       "generated_sha256": "e006b80ad65d6c441751beb66c744d5be6932dd3d7c3eed8ca143b843991cb04",
       "sources": [
         {
@@ -77,7 +77,7 @@
       ]
     },
     "stage_flow.json": {
-      "bytes": 12222,
+      "bytes": 12888,
       "generated_sha256": "0ed9d9f4dba32bbea599e1205fb9e2082926bc6423548f81f80a88684dd93a13",
       "sources": [
         {
@@ -87,7 +87,7 @@
       ]
     },
     "combat_benchmark.json": {
-      "bytes": 46070,
+      "bytes": 47527,
       "generated_sha256": "aa88fcdff5ed8aba2ebf00310d2b65a576d96fb9f9b930744f11b8018942def9",
       "sources": [
         {
@@ -97,7 +97,7 @@
       ]
     },
     "affixes.json": {
-      "bytes": 27944,
+      "bytes": 28775,
       "generated_sha256": "2a9f932c0db26937b5618cf8f3726c207c8dad1f8552aac5937894dd664d2db8",
       "sources": [
         {
@@ -111,7 +111,7 @@
       ]
     },
     "bosses.json": {
-      "bytes": 18530,
+      "bytes": 19317,
       "generated_sha256": "c23f0ce620080bf5938c77c0f92fcfd7a27a5839aaa9dfe5f4edd7cd18229e09",
       "sources": [
         {
@@ -121,20 +121,20 @@
       ]
     },
     "modals.json": {
-      "bytes": 148713,
-      "generated_sha256": "60d7785582b2850ecb22b4f5800039cf3167fac67fd29375c8ac7120994fbcae",
+      "bytes": 153447,
+      "generated_sha256": "756b835c1f3a4f00cfb029b107f62603741390753d535bf2ad66c40b3effc959",
       "sources": [
         {
           "path": "investment_environment_weights.json",
-          "sha256": "4ea2012ec84ee0f4ed34a11a12dea8f1f3b068e0d45f114cc2d79ee34fed51cf"
+          "sha256": "80679ceb5416de192252eefc9cf513cb4ac5d2f1ae9a2993d8446c19dd688c46"
         },
         {
           "path": "investment_strategy_weights.json",
-          "sha256": "f718dbcaf889cf58f23a0773cb78aa138d18fa973a0cd74a3161fc58fd29b4d8"
+          "sha256": "9d93d76af90bfce86b59582ceb2fda74a295a8e8b08be2fb3029ae4fafe7a64b"
         },
         {
           "path": "protagonist_halo_weights.json",
-          "sha256": "219ffbee9b0bc1700f070208604a53d3615b2a3caea511fa6a058b0fd8f10743"
+          "sha256": "49298e2a94b90ba9511e7c74eed2176de66659062ed11e9ba491ab0a7abf7d9e"
         },
         {
           "path": "protagonist_halo_rules.yaml",
@@ -151,7 +151,7 @@
       ]
     },
     "community_samples.json": {
-      "bytes": 5147,
+      "bytes": 5404,
       "generated_sha256": "61cef9a625ad01df4107119d513805bf60ef081052bb5bcfda55237f31af0f06",
       "sources": []
     }
@@ -159,7 +159,7 @@
   "issues": [
     "shop_odds_population_estimated_overridden"
   ],
-  "generated_at": "2026-12-04 17:26:42",
+  "generated_at": "2026-12-05 23:50:28",
   "source_root": "autochess/data",
   "independent": true,
   "exporter": "cw_sim.sync_data",
@@ -177,9 +177,9 @@
     "sim/economy_tables.json": "1a9438784cfb9126d8486abc138d3587c3c892564ac772d91420fe081303050a",
     "equipment_synthesis_tree.json": "4bfb63bce4f1fbe8676b354eae6e123fe21c3d8f2c3a8ec7d405c211ac688530",
     "equipment.json": "aecaf9a4b14a64f95f7be7dd70cf7db0d54ba69620fc3d6fad5d8e60bf7dfcc4",
-    "investment_environment_weights.json": "4ea2012ec84ee0f4ed34a11a12dea8f1f3b068e0d45f114cc2d79ee34fed51cf",
-    "investment_strategy_weights.json": "f718dbcaf889cf58f23a0773cb78aa138d18fa973a0cd74a3161fc58fd29b4d8",
-    "protagonist_halo_weights.json": "219ffbee9b0bc1700f070208604a53d3615b2a3caea511fa6a058b0fd8f10743",
+    "investment_environment_weights.json": "80679ceb5416de192252eefc9cf513cb4ac5d2f1ae9a2993d8446c19dd688c46",
+    "investment_strategy_weights.json": "9d93d76af90bfce86b59582ceb2fda74a295a8e8b08be2fb3029ae4fafe7a64b",
+    "protagonist_halo_weights.json": "49298e2a94b90ba9511e7c74eed2176de66659062ed11e9ba491ab0a7abf7d9e",
     "protagonist_halo_rules.yaml": "2e0d9f843eb408ccd743cc2efde626a04feeed326780826e637bf0c47a7cefb6",
     "tea_break_weights.json": "67e0377ab6e442aad3f7f3b99c3302b6c72fef6b248f05895ebe76e88d483a35",
     "chimera_garden_weights.json": "0beb82ffe53a140f71695fd7cc56fb4bceb5594d80257e070863443883d84e69",

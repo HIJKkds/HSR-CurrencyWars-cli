@@ -321,6 +321,42 @@ def _has_affix_ban_modal_signal(ec: StateEvalContext) -> bool:
     if not all_texts: return False
     merged = "".join("".join(str(t).split()) for t in all_texts if t)
     return any(kw in merged for kw in kws if kw) if merged else False
+_OCR_MODAL_FALLBACK_KEYWORDS = ("简易武装箱", "武装箱", "战备箱", "请选择1个", "请选择一个", "请选择")
+
+def _has_special_modal_ocr_fallback_signal(ec: StateEvalContext) -> bool:
+    """OCR fallback when slot_shop cards are unmatched in feature library yet OCR indicates a special/equipment modal."""
+    shop_cards = _get_non_boss_shop_cards(ec)
+    if not (2 <= len(shop_cards) <= 5):
+        return False
+    for c in shop_cards:
+        sim = c.get("similarity")
+        if sim is None and isinstance(c.get("match"), dict):
+            sim = c["match"].get("similarity")
+        try:
+            sim_val = float(sim or 0.0)
+        except (TypeError, ValueError):
+            sim_val = 0.0
+        if sim_val > 1.0:
+            sim_val /= 100.0
+        if sim_val >= 0.40:
+            return False
+    card_texts = [str(_extract_card_text(c, ec.ctx) or "").strip() for c in shop_cards]
+    if sum(1 for t in card_texts if len(t) >= 2) < 2:
+        return False
+    all_texts = _get_cached_all_texts(ec.ctx, ec.extra)
+    merged = "".join("".join(str(t).split()) for t in (all_texts or ()) if t)
+    if any(kw in merged for kw in _OCR_MODAL_FALLBACK_KEYWORDS):
+        return True
+    try:
+        from core.decision.equipment_engine import EquipmentManager
+        eq_mgr = EquipmentManager()
+        matched_eq = sum(1 for t in card_texts if t and eq_mgr.resolve_equipment_name(t))
+        if matched_eq >= 2:
+            return True
+    except Exception:
+        pass
+    return False
+
 def _has_instant_modal_override(ec: StateEvalContext) -> bool:
     if _has_train_shop_strong_signal(ec) or _has_affix_ban_modal_signal(ec): return True
     shop_cnt = _get_non_boss_shop_count(ec)
@@ -328,7 +364,8 @@ def _has_instant_modal_override(ec: StateEvalContext) -> bool:
     ref_c = _get_effective_refresh_count(ec); buy_exp_c = ec.count("btn_buy_exp"); battle_c = ec.count("btn_battle"); confirm_c = ec.count("btn_confirm")
     _, has_modal_confirm_kw = _detect_modal_confirm_signals(ec)
     if confirm_c >= 1: return True
-    if ref_c == 0: return has_modal_confirm_kw or battle_c >= 2
+    if ref_c == 0:
+        return has_modal_confirm_kw or battle_c >= 2 or _has_special_modal_ocr_fallback_signal(ec)
     return ref_c <= 1 and buy_exp_c >= 1 and (has_modal_confirm_kw or battle_c >= 2)
 
 def _eval_shop_decision(ec: StateEvalContext) -> ScorerResult:
@@ -338,13 +375,18 @@ def _eval_shop_decision(ec: StateEvalContext) -> ScorerResult:
     buy_exp_c = ec.count("btn_buy_exp"); shop_cnt = _get_non_boss_shop_count(ec)
     has_gold_anchor = (ec.count("num_gold") >= 1 or buy_exp_c >= 1 or raw_ref_c > ref_c)
     bench_ok = bench_c >= 5 or (bench_c >= 3 and buy_exp_c >= 1 and shop_cnt >= 3)
-    if not (bench_ok and has_gold_anchor and ec.count("btn_battle") >= 1) or ref_c != 1 or not (1 <= shop_cnt <= 5 or buy_exp_c >= 1): return ec.zero_res
-    return ec.score(STATE_SIGNAL_SPECS[StateID.SHOP_DECISION].base_score)
+    if not (bench_ok and has_gold_anchor and ec.count("btn_battle") >= 1): return ec.zero_res
+    if ref_c == 1 and (1 <= shop_cnt <= 5 or buy_exp_c >= 1):
+        return ec.score(STATE_SIGNAL_SPECS[StateID.SHOP_DECISION].base_score)
+    if ref_c == 0 and 2 <= shop_cnt <= 5:
+        return ec.score(0.94)
+    return ec.zero_res
 def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
     if _has_tea_break_partner(ec): return ec.zero_res
     bench_c = ec.count("slot_bench"); front_c = ec.count("slot_front"); ref_c = _get_effective_refresh_count(ec); battle_c = ec.count("btn_battle")
     if _has_train_shop_strong_signal(ec) or _has_affix_ban_modal_signal(ec): return ec.score(0.985)
     has_prep_bg = ((bench_c >= 4 or (bench_c >= 2 and front_c >= 2)) and (ec.count("num_gold") >= 1 or ec.count("btn_buy_exp") >= 1) and battle_c >= 1)
+    has_prep_context = ((bench_c >= 4 or (bench_c >= 2 and front_c >= 2) or ec.count("btn_buy_exp") >= 1) and (ec.count("num_gold") >= 1 or ec.count("btn_buy_exp") >= 1 or bench_c >= 4))
     has_modal_confirm, has_modal_confirm_kw = _detect_modal_confirm_signals(ec)
     if not (2 <= ec.shop_count <= 5 or 2 <= ec.raw_shop_count <= 5): return ec.zero_res
     confirm_c = ec.count("btn_confirm"); buy_exp_c = ec.count("btn_buy_exp")
@@ -353,7 +395,10 @@ def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
             return ec.score(0.97 if (has_modal_confirm_kw or confirm_c >= 1) else 0.96)
         return ec.zero_res
     has_explicit_modal = has_modal_confirm or confirm_c >= 1 or ec.count("slot_special_shop") >= 1
-    if has_explicit_modal and (has_prep_bg or (battle_c >= 2 and ec.has_valid_shop)): return ec.score(0.97 if (has_modal_confirm_kw or confirm_c >= 1) else 0.96)
+    if has_explicit_modal and (has_prep_bg or has_prep_context or (battle_c >= 2 and ec.has_valid_shop)):
+        return ec.score(0.97 if (has_modal_confirm_kw or confirm_c >= 1) else 0.96)
+    if _has_special_modal_ocr_fallback_signal(ec) and (has_prep_context or has_prep_bg or battle_c == 0):
+        return ec.score(0.95)
     return ec.zero_res
 def _eval_supply(ec: StateEvalContext) -> ScorerResult:
     if ec.count("btn_auto_battle") > 0: return ec.zero_res
@@ -400,14 +445,16 @@ def _eval_encounter(ec: StateEvalContext) -> ScorerResult:
 def _eval_protagonist_select(ec: StateEvalContext) -> ScorerResult:
     if _has_train_shop_strong_signal(ec) or _has_affix_ban_modal_signal(ec): return ec.zero_res
     spec = STATE_SIGNAL_SPECS[StateID.PROTAGONIST_SELECT]
-    if ec.any_count(spec.forbidden_classes): return ec.zero_res
+    if ec.any_count(("slot_bench", "btn_buy_exp")): return ec.zero_res
+    all_txt = "".join(str(_get_cached_all_texts(ec.ctx, ec.extra) or "").split())
+    has_protag_kw = ("主角光环" in all_txt or "返回备战界面" in all_txt)
+    if ec.count("num_pop") > 0 and not has_protag_kw: return ec.zero_res
     btn_texts = ["".join(str(_extract_card_text(d, ec.ctx) or "").split()) for d in (getattr(ec.ctx, "detections", ()) or ()) if isinstance(d, dict) and d.get("class_name") in ("btn_battle", "btn_confirm")]
     if any(("选择主角" in bt or "主角选择" in bt) for bt in btn_texts if bt): return ec.zero_res
     shop_cnt = _get_non_boss_shop_count(ec); ref_c = ec.count("btn_refresh")
     if ref_c == 0 and any(("确认选择" in bt or "选择禁用" in bt) for bt in btn_texts if bt):
-        all_txt = "".join(str(_get_cached_all_texts(ec.ctx, ec.extra) or "").split())
-        if "主角光环" not in all_txt and "返回备战界面" not in all_txt: return ec.zero_res
-    has_real_protag_layout = (shop_cnt == 2 and 0 <= ref_c <= 2 and ec.count("slot_front") >= 1 and ec.count("num_gold") >= 1 and ec.count("btn_battle") >= 1)
+        if not has_protag_kw: return ec.zero_res
+    has_real_protag_layout = (shop_cnt == 2 and 0 <= ref_c <= 2 and ec.count("slot_front") >= 1 and ec.count("num_gold") >= 1 and (ec.count("btn_battle") >= 1 or ec.count("btn_confirm") >= 1))
     if not has_real_protag_layout: return ec.zero_res
     return ec.score(0.99 if _match_stage_schedule(ec, "boss_stages") else spec.base_score, ocr_factor = 1.0, keyword = "主角光环")
 StateRuleFn = Callable[[StateEvalContext], ScorerResult]; STATE_RULE_DISPATCH: Dict[StateID, StateRuleFn] = {StateID.SETTLEMENT: _eval_settlement, StateID.TEA_BREAK: _eval_tea_break, StateID.LOBBY: _eval_lobby, StateID.BOSS_PREVIEW: _eval_boss_preview, StateID.ENV_SELECT: _eval_env_select, StateID.STRATEGY_SELECT: _eval_strategy_select, StateID.SHOP_DECISION: _eval_shop_decision, StateID.SPECIAL_MULTI_SELECT: _eval_special_multi_select, StateID.SUPPLY: _eval_supply, StateID.COMBAT: _eval_combat, StateID.ENCOUNTER: _eval_encounter, StateID.PROTAGONIST_SELECT: _eval_protagonist_select,}

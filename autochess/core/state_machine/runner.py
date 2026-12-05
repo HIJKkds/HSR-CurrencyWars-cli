@@ -303,6 +303,8 @@ class CurrencyWarGameRunner:
         # （表现为刚进战斗就误判"已连续滞留"或长时间不按 V），必须与新局一起归零。
         self._auto_battle_ui_since_ts = None
         self._last_auto_v_ts = 0.0
+        self._unknown_since_ts = None
+        self._last_unknown_esc_ts = 0.0
         rec = getattr(self, "_recognizer", None)
         if rec is not None:
             try:
@@ -474,8 +476,8 @@ class CurrencyWarGameRunner:
         MatchLifecycleCoordinator.sync_match_lifecycle_and_partner(self, ctx, skip_perception_update = skip_perception_update)
     def _combat_in_progress_guard(self, ctx: PerceptionContext) -> ActionResult:
         return RunnerGuardMonitor.combat_in_progress_guard(self, ctx)
-    def _check_unknown_timeout_snapshot(self, frame: Any, current_state_val: str) -> None:
-        RunnerGuardMonitor.check_unknown_timeout_snapshot(self, frame, current_state_val)
+    def _check_unknown_timeout_snapshot(self, frame: Any, current_state_val: str, *, has_detections: Optional[bool] = None) -> None:
+        RunnerGuardMonitor.check_unknown_timeout_snapshot(self, frame, current_state_val, has_detections = has_detections)
     def _observe_progress_watchdog(self, ctx: PerceptionContext) -> Any:
         watchdog = getattr(self, "progress_watchdog", None)
         if watchdog is None: return None
@@ -669,7 +671,7 @@ class CurrencyWarGameRunner:
                             self._steady_combat_streak = 0
                         guard_res = self._combat_in_progress_guard(ctx)
                         self.state_machine.current_state = StateID.UNKNOWN
-                        self._check_unknown_timeout_snapshot(frame, "unknown")
+                        self._check_unknown_timeout_snapshot(frame, "unknown", has_detections = bool(dets))
                         unstuck_res = self._maybe_run_unstuck(ctx, "unknown")
                         last_desc = unstuck_res.message if unstuck_res is not None and getattr(unstuck_res, "message", "") else guard_res.message
                         self._emit_tick_status(tick_count, "unknown", last_desc, ctx, self._resolve_current_hp(ctx, self.board_ledger), 0.0)
@@ -700,7 +702,7 @@ class CurrencyWarGameRunner:
                     self.match_quota.note_state(getattr(self.state_machine, "current_state", None))
                     self._sync_match_lifecycle_and_partner(ctx, skip_perception_update = True)
                     current_state_val = self.state_machine.current_state.value if getattr(self.state_machine, "current_state", None) else ""
-                    self._check_unknown_timeout_snapshot(frame, current_state_val or "unknown")
+                    self._check_unknown_timeout_snapshot(frame, current_state_val or "unknown", has_detections = bool(dets))
                     if current_state_val and current_state_val != self._last_state_name:
                         self._last_state_name = current_state_val
                         self.on_state_change(current_state_val)

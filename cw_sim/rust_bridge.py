@@ -20,6 +20,8 @@ from cw_sim.agents import (
     DEFAULT_POLICY_DNA,
     SOFT_BONUS_ROLES,
     SOFT_CARRY_EXEMPT_ROLES,
+    SOFT_EXCELLENT_SUSTAIN_BONUS,
+    SOFT_EXCELLENT_SUSTAIN_ROLES,
     SOFT_EXTRA_ROLE_PENALTIES,
 )
 from cw_sim.card_pool import SharedCardPool
@@ -882,7 +884,9 @@ def compile_bundle(bundle: SimDataBundle) -> Tuple[Dict[str, Any], Dict[str, int
             "flags": cf,
             "source_group_id": group_to_id[pool.source_key(name)],
             "rec_item_ids": rec_ids,
-            "soft_extra_penalty": float(SOFT_EXTRA_ROLE_PENALTIES.get(name, 0.0)),
+            # 优质生存位显式正向权重在 Rust 端以「负惩罚」折算透传（score -= soft_extra_penalty），
+            # 从而在单次桥接内保证 Python 与 Rust 快速引擎对风堇等保活核心给出完全相同的软性先验分。
+            "soft_extra_penalty": float(SOFT_EXTRA_ROLE_PENALTIES.get(name, 0.0) - (SOFT_EXCELLENT_SUSTAIN_BONUS if name in SOFT_EXCELLENT_SUSTAIN_ROLES else 0.0)),
             "aha_bond_override_score": float(AHA_BOND_BASE_SCORE if sp.is_aha else 0.0),
             "specialist": spec_obj,
         })

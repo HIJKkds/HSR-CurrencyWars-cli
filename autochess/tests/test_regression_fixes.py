@@ -977,6 +977,127 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
             self.assertEqual(reply.get("id"), 1)
             self.assertIn("result", reply)
 
+    def test_unknown_esc_fallback_only_with_detections(self):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+        from core.state_machine._runner.guards import RunnerGuardMonitor
+
+        clock = [100.0]
+        executor = MagicMock()
+        executor.is_fused = False
+        runner = SimpleNamespace(
+            executor=executor,
+            board_ledger=None,
+            _unknown_since_ts=None,
+            _last_unknown_esc_ts=0.0,
+            _last_unknown_snap_ts=0.0,
+            _last_combat_activity_ts=0.0,
+            _last_combat_unknown_log_ts=0.0,
+            log=MagicMock(),
+        )
+
+        with patch("core.state_machine._runner.guards.time.monotonic", side_effect=lambda: clock[0]):
+            # First unknown tick starts timer, no ESC
+            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
+            executor.press_esc.assert_not_called()
+
+            # Under 10s -> no ESC
+            clock[0] = 109.5
+            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
+            executor.press_esc.assert_not_called()
+
+            # Over 10s but NO detections -> no ESC
+            clock[0] = 111.0
+            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=False)
+            executor.press_esc.assert_not_called()
+
+            # Over 10s WITH detections -> press ESC once
+            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
+            self.assertEqual(executor.press_esc.call_count, 1)
+
+            # Within 10s cooldown -> no second ESC
+            clock[0] = 115.0
+            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
+            self.assertEqual(executor.press_esc.call_count, 1)
+
+            # Non-unknown state resets timer
+            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "shop_decision", has_detections=True)
+            self.assertIsNone(runner._unknown_since_ts)
+
+    def test_special_multi_select_ocr_fallback_without_confirm_or_battle(self):
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.scorer import MultiModalScorer
+
+        base_dets = [
+            {"class_name": "slot_shop", "box": [300 + i * 260, 180, 520 + i * 260, 420], "conf": 0.96, "similarity": 0.15, "ocr": {"raw_text": name}}
+            for i, name in enumerate(("折叠小刀", "光能电池", "生命之花", "幸运星"))
+        ] + [
+            {"class_name": "slot_bench", "box": [220 + i * 100, 820, 310 + i * 100, 950], "conf": 0.95}
+            for i in range(6)
+        ] + [
+            {"class_name": "slot_front", "box": [400 + i * 120, 560, 500 + i * 120, 700], "conf": 0.95}
+            for i in range(4)
+        ] + [
+            {"class_name": "btn_buy_exp", "box": [120, 820, 210, 950], "conf": 0.98},
+            {"class_name": "num_gold", "box": [1550, 820, 1680, 950], "conf": 0.98},
+        ]
+
+        # Case 1: btn_battle says "选择主角" (not confirm), ref_c == 0
+        dets_with_bg_battle = base_dets + [{"class_name": "btn_battle", "box": [1680, 700, 1900, 800], "conf": 0.95, "ocr": {"raw_text": "选择主角"}}]
+        ctx1 = PerceptionContext(frame=None, detections=dets_with_bg_battle, all_ocr_text="简易武装箱 请选择1个 折叠小刀 光能电池 生命之花 幸运星 选择主角")
+        res1 = MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx1)
+        self.assertGreaterEqual(float(res1), 0.95)
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.PROTAGONIST_SELECT, ctx1)), 0.0)
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.SHOP_DECISION, ctx1)), 0.0)
+
+        # Case 2: No btn_battle at all, ref_c == 0, only OCR on cards
+        ctx2 = PerceptionContext(frame=None, detections=base_dets, all_ocr_text="简易武装箱 请选择1个 折叠小刀 光能电池 生命之花 幸运星")
+        res2 = MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx2)
+        self.assertGreaterEqual(float(res2), 0.95)
+
+    def test_protagonist_select_tolerates_spurious_num_pop_with_protag_ocr(self):
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.scorer import MultiModalScorer
+
+        dets = [
+            {"class_name": "slot_shop", "box": [240, 220, 620, 740], "conf": 0.95, "similarity": 0.12},
+            {"class_name": "slot_shop", "box": [1320, 220, 1700, 740], "conf": 0.94, "similarity": 0.76},
+            {"class_name": "btn_refresh", "box": [280, 750, 480, 810], "conf": 0.88},
+            {"class_name": "btn_refresh", "box": [1360, 750, 1560, 810], "conf": 0.87},
+            {"class_name": "slot_front", "box": [800, 500, 900, 620], "conf": 0.97},
+            {"class_name": "num_gold", "box": [1160, 840, 1400, 910], "conf": 0.96},
+            {"class_name": "btn_battle", "box": [730, 840, 1140, 910], "conf": 0.95, "ocr": {"raw_text": "确认"}},
+            {"class_name": "num_pop", "box": [380, 450, 490, 480], "conf": 0.65, "ocr": {"raw_text": "精英奖励"}},
+        ]
+        ctx_protag = PerceptionContext(frame=None, detections=dets, all_ocr_text="选择一个角色获得主角光环 返回备战界面 苦战寻宝 脆弱杀手 确认")
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.PROTAGONIST_SELECT, ctx_protag)), 0.98)
+
+        # Without protagonist OCR keywords, num_pop still blocks PROTAGONIST_SELECT
+        ctx_no_kw = PerceptionContext(frame=None, detections=dets, all_ocr_text="确认")
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.PROTAGONIST_SELECT, ctx_no_kw)), 0.0)
+
+    def test_shop_decision_tolerates_dimmed_missed_refresh(self):
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.scorer import MultiModalScorer
+
+        dets = [
+            {"class_name": "slot_shop", "box": [300 + i * 250, 80, 530 + i * 250, 320], "conf": 0.98, "similarity": 0.99 if i in (1, 2, 3) else 0.0}
+            for i in range(5)
+        ] + [
+            {"class_name": "slot_bench", "box": [220 + i * 100, 820, 310 + i * 100, 950], "conf": 0.99}
+            for i in range(6)
+        ] + [
+            {"class_name": "btn_buy_exp", "box": [120, 820, 210, 950], "conf": 0.98},
+            {"class_name": "num_gold", "box": [1550, 820, 1680, 950], "conf": 0.98},
+            {"class_name": "btn_battle", "box": [1680, 620, 1900, 720], "conf": 0.96, "ocr": {"raw_text": "出战"}},
+        ]
+        ctx = PerceptionContext(frame=None, detections=dets, all_ocr_text="备战阶段 2-2 购买经验 出战")
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.SHOP_DECISION, ctx)), 0.90)
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx)), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

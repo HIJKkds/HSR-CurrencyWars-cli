@@ -416,7 +416,8 @@ class LineupModelScorer:
                  enable_self_play_prior: bool = False, enable_modal_synergy_prior: bool = True) -> None:
         data_dir = Path(get_data_dir()); self.model_path = Path(model_path) if model_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.onnx")
         self.meta_path = Path(meta_path) if meta_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.meta.json")
-        self.guides_path = Path(guides_path) if guides_path is not None else (data_dir / "ml" / "official_curated_lineups.jsonl")
+        default_distilled = data_dir / "ml" / "llm_distilled_lineups.jsonl"
+        self.guides_path = Path(guides_path) if guides_path is not None else (default_distilled if default_distilled.is_file() else (data_dir / "ml" / "official_curated_lineups.jsonl"))
         self.prior_path = Path(prior_path) if prior_path is not None else (data_dir / "ml" / "models" / "self_play_prior.json")
         self.modal_prior_path = Path(modal_prior_path) if modal_prior_path is not None else (data_dir / "ml" / "models" / "modal_synergy_prior.json"); self.max_pos_bonus = float(max_pos_bonus)
         self.max_neg_penalty = float(max_neg_penalty); self.enabled = bool(enabled); self.enable_self_play_prior = bool(enable_self_play_prior) or _env_flag_enabled(SELF_PLAY_PRIOR_ENV)

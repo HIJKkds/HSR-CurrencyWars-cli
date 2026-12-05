@@ -165,7 +165,16 @@ DEFAULT_POLICY_DNA: Dict[str, float] = {
     "affix_sustain_boost": 18.0, "affix_equip_urgency": 1.0, "encounter_high_risk_hp": 65.0,
 }; DEFAULT_EXCELLENT_SUPPORTS: Tuple[str, ...] = (  "昔涟", "风堇", "星期日", "知更鸟", "知更鸟·晴歌", "缇宝", "藿藿", "花火", "寒鸦", "丹恒·腾荒", "开拓者·欢愉", )
 SOFT_CARRY_EXEMPT_ROLES = frozenset({"瓦尔特", "那刻夏", "景元", "绯英", "大黑塔", "遐蝶"})
-SOFT_BONUS_ROLES = frozenset({"花火", "昔涟", "缇宝", "千冶·刃", "千冶刃"})
+# 优质辅助（花火/昔涟/缇宝/千冶·刃）与优质生存位（风堇）的显式正向权重：
+# 风堇 = 唯一被认定的一线治疗/生存核心（治疗+召唤体系），任何阵容的保活铁三角都值得为其让位，
+# 因此在软性奖励中与顶级辅助同级，并同步通过 rust_bridge 的 CF_SOFT_BONUS 位传递给 Rust 快速引擎（两端同分）。
+SOFT_BONUS_ROLES = frozenset({"花火", "昔涟", "缇宝", "千冶·刃", "千冶刃", "风堇"})
+# 优质生存位（治疗/守护职责）先验白名单：供知识蒸馏与自博弈报告区分「顶级生存」与普通生存。
+# SOFT_EXCELLENT_SUSTAIN_BONUS 是该白名单的显式正向权重（叠加在 SOFT_ROLE_BONUS 之上）：
+# 风堇 = 治疗+召唤体系的一线保活核心，故其综合软性先验达 +30（18+12），与顶级辅助同级甚至更高。
+# rust_bridge 把该加成折算进 soft_extra_penalty 透传给 Rust 快速引擎，保证双引擎同分。
+SOFT_EXCELLENT_SUSTAIN_ROLES = frozenset({"风堇", "藿藿", "灵砂", "白露", "符玄", "砂金"})
+SOFT_EXCELLENT_SUSTAIN_BONUS: float = 12.0
 SOFT_LOW_COST_CARRY_PENALTY: float = 24.0
 SOFT_EXTRA_ROLE_PENALTIES: Dict[str, float] = {"银狼LV.999": 32.0, "银狼": 32.0}
 SOFT_ROLE_BONUS: float = 18.0
@@ -716,6 +725,9 @@ class HeuristicSelfPlayAgent:
             score -= SOFT_EXTRA_ROLE_PENALTIES[role_name]
         if role_name in SOFT_BONUS_ROLES:
             score += SOFT_ROLE_BONUS
+        # 优质生存位显式正向权重（风堇等保活核心）：与 Rust 端 soft_extra_penalty 折算后同分
+        if is_sustain and role_name in SOFT_EXCELLENT_SUSTAIN_ROLES:
+            score += SOFT_EXCELLENT_SUSTAIN_BONUS
         return score
 
     def _score_unit(self, unit: SimUnit, env: Any, *, plane: int, _state: Optional[_EnvState] = None) -> float:

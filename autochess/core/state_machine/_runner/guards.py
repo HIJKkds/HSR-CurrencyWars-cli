@@ -11,6 +11,8 @@ from core.state_machine.context import PerceptionContext
 from core.state_machine.subtasks import click_target
 logger = logging.getLogger("CurrencyWarRunner.Guards")
 UNKNOWN_TIMEOUT_S = 12.0
+UNKNOWN_ESC_TIMEOUT_S = 10.0
+UNKNOWN_ESC_COOLDOWN_S = 10.0
 UNKNOWN_SNAPSHOT_INTERVAL_S = 30.0
 COMBAT_UNKNOWN_GRACE_S = 240.0
 BAD_CASE_MAX_FILES = 30
@@ -105,7 +107,13 @@ class RunnerGuardMonitor:
             runner._auto_battle_ui_since_ts = None
         return ActionResult(success = True, action_type = "combat_running", message = "自动战斗进行中...")
     @staticmethod
-    def check_unknown_timeout_snapshot(runner: Any, frame: Any, current_state_val: str) -> None:
+    def check_unknown_timeout_snapshot(
+        runner: Any,
+        frame: Any,
+        current_state_val: str,
+        *,
+        has_detections: Optional[bool] = None,
+    ) -> None:
         now = time.monotonic()
         if current_state_val != "unknown":
             runner._unknown_since_ts = None
@@ -121,6 +129,17 @@ class RunnerGuardMonitor:
             runner._unknown_since_ts = now
             return
         elapsed = now - float(runner._unknown_since_ts)
+        if has_detections and elapsed >= UNKNOWN_ESC_TIMEOUT_S:
+            last_esc = float(getattr(runner, "_last_unknown_esc_ts", 0.0) or 0.0)
+            if (now - last_esc) >= UNKNOWN_ESC_COOLDOWN_S:
+                executor = getattr(runner, "executor", None)
+                if executor is not None and not getattr(executor, "is_fused", False) and hasattr(executor, "press_esc"):
+                    runner._last_unknown_esc_ts = now
+                    runner.log(f"[兜底脱困] 已连续 {elapsed:.1f}s 未匹配到高置信度对局状态且存在检出目标，尝试按 ESC")
+                    try:
+                        executor.press_esc()
+                    except Exception as exc:
+                        logger.debug("UNKNOWN 超时按 ESC 失败: %s", exc)
         last_snap = float(getattr(runner, "_last_unknown_snap_ts", 0.0) or 0.0)
         if elapsed >= UNKNOWN_TIMEOUT_S and (now - last_snap) >= UNKNOWN_SNAPSHOT_INTERVAL_S:
             runner._last_unknown_snap_ts = now
