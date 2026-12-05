@@ -220,6 +220,12 @@ class AgentBridgeService:
         if not action:
             raise HTTPException(status_code=400, detail={"code": "INVALID_ACTION", "message": "缺少 action"})
         action_norm = action.lower().replace("-", "_")
+        if action_norm == "wait_until" and self._is_native_engine_running() and (not self.is_takeover_active()):
+            return {
+                "ok": False,
+                "reason": "native_engine_running",
+                "error": "Native auto-battle engine is running; avoid wait_until live polling and use cw_coach(command='poll') instead.",
+            }
         eff_dry_req = bool(payload.get("dry_run", False)) or bool(getattr(bridge, "dry_run", False))
         # Play 模式实机控制动作自动声明 Agent 接管：立刻停掉并锁定内置自动对局，杜绝推理模型抢鼠标
         if (not eff_dry_req) and (action_norm not in _NON_TAKEOVER_ACTIONS):
@@ -255,6 +261,13 @@ class AgentBridgeService:
         command = str(payload.get("command") or "poll").strip()
         params = payload.get("params") if isinstance(payload.get("params"), dict) else {
             k: v for k, v in payload.items() if k != "command"}
+        cmd_norm = command.lower().replace("-", "_")
+        if cmd_norm == "capture_milestone" and (not params.get("image_path")) and self._is_native_engine_running() and (not self.is_takeover_active()):
+            return {
+                "ok": False,
+                "reason": "native_engine_running",
+                "error": "Native auto-battle engine is running; live capture_milestone is blocked to prevent concurrent recognizer access (pass image_path or use cw_coach poll).",
+            }
         res = self.ensure_bridge().coach(command, params)
         if isinstance(res, dict) and res.get("ok") and command.lower().replace("-", "_") == "guide":
             guidance = res.get("guidance") or {}

@@ -155,7 +155,7 @@ description: >-
    - `minerals` 非空 → `pickup_mineral({"index": 0})`；
    - `bench` 里有 `clickable_box == true`（武装箱/星徽盲袋/聘用书）→ `click_item({"bench": i})`，开启后若弹三选一立刻走弹窗路由。
 2. **查 SSOT 定阵容方向（开局 & 关键转折点）**：
-   - 不确定的角色/羁绊/装备配方/主流攻略，一律先调 `cw_query`（见第 7 节 17 类），**禁止臆测**。
+   - 不确定的角色/羁绊/装备配方/主流攻略，一律先调 `cw_query`（见第 7 节 18 类），**禁止臆测**。
 3. **打开商店与买卖升人口**：
    - `hud.shop_open == false` 且需要买牌/刷店/买经验 → 先 `cw_act(action="toggle_shop", observe_after=true)`；
    - 多步连续购买可用 `batch` 合并：`cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2}]}, observe_after=true)`；
@@ -213,7 +213,7 @@ description: >-
 3. `batch` **移位句柄护栏**：`bag:*` / `mineral:*` 是按可见顺序连续编号的移位句柄，同一批次里操作多个会导致后续索引前移错拖，默认直接拒绝（`reason="shifting_handle_in_batch"`）。要么拆成多次 `cw_act`，要么显式传 `allow_shifting_handles: true` 自担风险。
 
 ---
-## 7. 赛季知识查询（`cw_query` / `cw query`，共 17 类）
+## 7. 赛季知识查询（`cw_query` / `cw query`，共 18 类）
 
 | kind | 用途 | CLI 写法 |
 | :--- | :--- | :--- |
@@ -413,10 +413,10 @@ cw_coach(
 | 工具 | 作用 |
 | :--- | :--- |
 | `cw_status` | 经**桌面端统一后端 18765**（`/api/v1/agent`）读窗口/前台/管理员/熔断（`fused`）/Tauri 悬浮窗状态，`lite=true` 极简 |
-| `cw_daemon` | `start` 只复用桌面端统一后端（离线回 `desktop_backend_not_running` 引导开桌面端）、`stop` 拒绝强杀托管后端、`status` 报 `unified_api`/`legacy_daemon`/`absent` |
+| `cw_daemon` | `start` 只复用桌面端统一后端、`stop` 拒绝强杀托管后端、`status` 报运行模式、`release` 释放 Agent 实机接管锁 |
 | `cw_observe` | 按需单帧结构化快照（`compact`/`lite`/`fields`/`with_hints`）；战斗/波动期自动带 `hud.do_not_read_image` + `hud.recommended_action` |
 | `cw_act` | 28 个语义动作 + `batch`（`observe_after` 回执即快照） |
 | `cw_config` | 运行期安全/输入/采帧参数（`dry_run` 只能收紧） |
-| `cw_query` | **17 类**只读查询（含跨局经验 `lessons`，`max_chars` 控字数） |
+| `cw_query` | **18 类**只读查询（含 `prior` 蒸馏先验与跨局经验 `lessons`，支持 `limit`/`offset` 分页与 `max_chars` 控字数） |
 | `cw_overlay` | **游戏右上角 Tauri 悬浮窗** `say`（实时 push）/ `clear` / `open` / `close` / `status`（`mode:"tauri_hud"`，零 PyQt 进程） |
 | `cw_coach` | `poll` / `capture_milestone` / `guide` / `clear_guidance` / `record_match` / `stats` / **`lessons` / `record_lesson` / `prune_lessons`**（文本优先 + 公共复盘记忆） |

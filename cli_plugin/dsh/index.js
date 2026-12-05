@@ -69,9 +69,10 @@ export function resolvePaths(config = {}) {
   const allowLegacy = process.env.CW_ALLOW_LEGACY_DAEMON === '1' || config.allowLegacy === true;
   const envPort = process.env.CW_BRIDGE_PORT || process.env.CW_DAEMON_PORT, cfgPort = Number(config.port || 0);
   const legacyMode = allowLegacy && Boolean(config.legacy === true || (envPort && Number(envPort) !== UNIFIED_PORT) || (cfgPort && cfgPort !== UNIFIED_PORT));
-  const host = String(config.host || process.env.CW_BRIDGE_HOST || process.env.CW_DAEMON_HOST || (legacyMode ? LEGACY_HOST : UNIFIED_HOST));
-  const port = legacyMode ? Number(cfgPort || envPort || LEGACY_PORT) : Number(cfgPort || envPort || UNIFIED_PORT);
-  return { workingDir, pythonBin, host, port, explicitEndpoint: Boolean(config.host || config.port || envPort), legacyMode };
+  const host = String(config.host || (legacyMode ? (process.env.CW_BRIDGE_HOST || process.env.CW_DAEMON_HOST || LEGACY_HOST) : UNIFIED_HOST));
+  const port = legacyMode ? Number(cfgPort || envPort || LEGACY_PORT) : UNIFIED_PORT;
+  const explicitEndpoint = legacyMode ? Boolean(config.host || config.port || envPort) : Boolean(config.host);
+  return { workingDir, pythonBin, host, port, explicitEndpoint, legacyMode };
 }
 function readStateFile(workingDir, fileName) {
   const statePath = join(workingDir, 'logs', fileName);

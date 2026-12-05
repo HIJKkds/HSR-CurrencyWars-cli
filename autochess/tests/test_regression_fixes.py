@@ -759,11 +759,20 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
             self.assertEqual(recipes_p["offset"], 5)
             self.assertEqual(len(recipes_p["recipes"]), 10)
 
-            # 5) prior kind returns distilled self_play & modal_synergy priors
+            # 5) prior kind returns all distilled tables including combo_bias & 5 modal cross tables
             pr = bridge.query("prior", limit=10, offset=0)
             self.assertTrue(pr.get("ok"))
             self.assertGreater(pr["self_play"]["role_bias"]["total"], 0)
+            self.assertIn("combo_bias", pr["self_play"])
             self.assertGreater(pr["modal_synergy"]["strategy_bias"]["total"], 0)
+            for mk in ("env_bond_bias", "bond_strategy_bias", "bond_halo_bias", "affix_bond_bias", "affix_role_bias"):
+                self.assertIn(mk, pr["modal_synergy"])
+
+            # 6) wiki rows inside strategy/environment advance with offset
+            w1 = bridge.query("strategy", limit=3, offset=0).get("wiki") or []
+            w2 = bridge.query("strategy", limit=3, offset=3).get("wiki") or []
+            if len(w1) == 3 and len(w2) > 0:
+                self.assertNotEqual(w1[0]["title"], w2[0]["title"])
         finally:
             bridge.close()
 
@@ -776,6 +785,12 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
         res = svc.observe({})
         self.assertFalse(res.get("ok"))
         self.assertEqual(res.get("reason"), "native_engine_running")
+        res_wait = svc.act({"action": "wait_until", "params": {"until": "ready"}})
+        self.assertFalse(res_wait.get("ok"))
+        self.assertEqual(res_wait.get("reason"), "native_engine_running")
+        res_cap = svc.coach({"command": "capture_milestone", "params": {"tag": "check"}})
+        self.assertFalse(res_cap.get("ok"))
+        self.assertEqual(res_cap.get("reason"), "native_engine_running")
 
     def test_dsh_plugin_hygiene_and_contract_sync(self):
         import json
@@ -802,11 +817,23 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
             self.assertNotIn("A:/StarRailAutoChess", txt, rel)
             self.assertNotIn("33867.LING", txt, rel)
 
-        # Contract parity check
+        # Zero stale "17 类" count in SKILL.md
+        skill_md = (repo_root / "cli_plugin" / "dsh" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("17 类", skill_md)
+
+        # Contract parity & schema object check
         contract = json.loads((repo_root / "contract" / "cw-bridge.v1.json").read_text(encoding="utf-8"))
         self.assertIn("/api/v1/agent/release", contract["unified_backend"]["endpoints"])
         self.assertEqual(contract["query_kinds"]["count"], 18)
         self.assertIn("prior", contract["query_kinds"]["http_kinds"])
+        self.assertEqual(len(contract["query_kinds"]["kinds"]), 18)
+        for entry in contract["query_kinds"]["kinds"]:
+            self.assertIsInstance(entry, dict)
+            self.assertIn("kind", entry)
+            self.assertIn("params", entry)
+            self.assertIn("summary", entry)
+        prior_entry = next(e for e in contract["query_kinds"]["kinds"] if e["kind"] == "prior")
+        self.assertIn("offset", prior_entry["params"])
 
 
 if __name__ == "__main__":

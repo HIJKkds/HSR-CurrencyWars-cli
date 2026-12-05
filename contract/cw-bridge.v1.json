@@ -1281,7 +1281,8 @@
         "params": [
           "name",
           "bond",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Role cost, bonds, position, role traits and recommended items."
       },
@@ -1295,7 +1296,9 @@
       {
         "kind": "item",
         "params": [
-          "name"
+          "name",
+          "limit",
+          "offset"
         ],
         "summary": "Item kind, weight, components, craftable builds_into and recommended wearers."
       },
@@ -1303,7 +1306,8 @@
         "kind": "recipe",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Recipe tree for an advanced item, or the advanced items a component builds into."
       },
@@ -1311,7 +1315,8 @@
         "kind": "guides",
         "params": [
           "bond",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Official non-achievement archetypes (some official guides are known baits)."
       },
@@ -1338,7 +1343,8 @@
         "kind": "strategy",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Investment strategy SSOT (weight table + official wiki + high-impact rules)."
       },
@@ -1346,7 +1352,8 @@
         "kind": "environment",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Investment environment SSOT (weight table + official wiki)."
       },
@@ -1354,7 +1361,8 @@
         "kind": "halo",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Protagonist halo SSOT (weight table + declarative rules + user special-rule notes)."
       },
@@ -1362,7 +1370,8 @@
         "kind": "boss",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Plane boss SSOT (bwiki boss table + counter profiles)."
       },
@@ -1370,7 +1379,8 @@
         "kind": "affix",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Enemy affix SSOT (bwiki_affixes.json)."
       },
@@ -1378,7 +1388,8 @@
         "kind": "partner",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "Adventure partner SSOT (partner_rules.yaml + partner_variants.json)."
       },
@@ -1386,7 +1397,8 @@
         "kind": "special_rules",
         "params": [
           "name",
-          "limit"
+          "limit",
+          "offset"
         ],
         "summary": "User special-rule notes + tea-break / chimera / dreamweave / special multi-select weight tables."
       },
@@ -1400,7 +1412,15 @@
         ],
         "summary": "Cross-match public lesson memory (agent_lessons_memory.md): returns a tightly budgeted text digest of past matches (default 1500 chars, hard cap 2400)."
       },
-      "prior"
+      {
+        "kind": "prior",
+        "params": [
+          "name",
+          "limit",
+          "offset"
+        ],
+        "summary": "Distilled self-play and modal synergy priors (role_bias, bond_bias, synergy_bias, combo_bias, env_bias, strategy_bias, halo_bias, env_bond_bias, bond_strategy_bias, bond_halo_bias, affix_bond_bias, affix_role_bias)."
+      }
     ],
     "notes": "HTTP /query and the runtime use snake_case kinds; the CLI subcommands use hyphens (special-rules / blackbox-stats) and cli.py normalises them to snake_case. `max_chars` is honoured only by the text-heavy `lessons` kind.",
     "token_budget": {

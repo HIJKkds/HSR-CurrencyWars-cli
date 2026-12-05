@@ -2223,7 +2223,7 @@ class CurrencyWarsBridge:
     def _ssot_rows(self, repo: Any, doc_name: str, http_kinds: bool = False) -> Any:
         return repo.get_json(doc_name, default={}) or {}
 
-    def _wiki_rows(self, repo: Any, name: str, q: str, lim: int) -> List[Dict[str, Any]]:
+    def _wiki_rows(self, repo: Any, name: str, q: str, lim: int, off: int = 0) -> List[Dict[str, Any]]:
         """官方 wiki 侧（投资策略/环境）行整形与关键词过滤。"""
         rows: List[Dict[str, Any]] = []
         for it in (repo.get_json(name, default=[]) or []):
@@ -2234,7 +2234,8 @@ class CurrencyWarsBridge:
                 continue
             rows.append({"title": str(it.get("title") or "").strip(), "content_id": it.get("content_id"), "rarity": info.get("稀有度"), "source": info.get("来源"),
                          "description": str(info.get("介绍") or "").strip(), "url": str(it.get("url") or "").strip()})
-        return rows[:lim]
+        start = max(0, int(off or 0))
+        return rows[start : start + lim]
 
     @staticmethod
     def _slice_page(items: List[Any], offset: int, lim: int) -> Tuple[List[Any], bool]:
@@ -2277,7 +2278,7 @@ class CurrencyWarsBridge:
         return {"ok": True, "kind": "strategy", "count": len(matched), "total": len(rows),
                 "offset": off, "limit": lim, "has_more": has_more,
                 "tier_summary": weights.get("tier_summary") if isinstance(weights, dict) else None, "strategies": page,
-                "wiki": self._wiki_rows(repo, "sr_wiki_investment_strategies.json", q, lim), "high_impact_rules": rule_rows[off : off + lim]}
+                "wiki": self._wiki_rows(repo, "sr_wiki_investment_strategies.json", q, lim, off), "high_impact_rules": rule_rows[off : off + lim]}
 
     def _ssot_environment(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         weights = self._ssot_rows(repo, "investment_environment_weights.json")
@@ -2310,7 +2311,7 @@ class CurrencyWarsBridge:
                 "tier_summary": weights.get("tier_summary") if isinstance(weights, dict) else None,
                 "rarity_summary": weights.get("rarity_summary") if isinstance(weights, dict) else None,
                 "category_summary": weights.get("category_summary") if isinstance(weights, dict) else None, "environments": page,
-                "wiki": self._wiki_rows(repo, "sr_wiki_investment_environments.json", q, lim)}
+                "wiki": self._wiki_rows(repo, "sr_wiki_investment_environments.json", q, lim, off)}
 
     def _ssot_halo(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
         weights = self._ssot_rows(repo, "protagonist_halo_weights.json")
@@ -2501,6 +2502,7 @@ class CurrencyWarsBridge:
                 "role_bias": _filter_map(sp.get("role_bias")),
                 "bond_bias": _filter_map(sp.get("bond_bias")),
                 "synergy_bias": _filter_map(sp.get("synergy_bias")),
+                "combo_bias": _filter_map(sp.get("combo_bias")),
                 "viable_low_cost_late_carries": list(sp.get("viable_low_cost_late_carries") or []),
                 "weak_late_carry_roles": list(sp.get("weak_late_carry_roles") or []),
             },
@@ -2510,6 +2512,11 @@ class CurrencyWarsBridge:
                 "env_bias": _filter_map(ms.get("env_bias")),
                 "strategy_bias": _filter_map(ms.get("strategy_bias")),
                 "halo_bias": _filter_map(ms.get("halo_bias")),
+                "env_bond_bias": _filter_map(ms.get("env_bond_bias")),
+                "bond_strategy_bias": _filter_map(ms.get("bond_strategy_bias")),
+                "bond_halo_bias": _filter_map(ms.get("bond_halo_bias")),
+                "affix_bond_bias": _filter_map(ms.get("affix_bond_bias")),
+                "affix_role_bias": _filter_map(ms.get("affix_role_bias")),
             },
         }
 
