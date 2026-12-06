@@ -226,6 +226,8 @@ class CombatBidRules:
             pos_type = _eff_pos_type(role_name)
             if pos_type == "前排": return True
             if pos_type == "后排": return False
+            # DUAL_ROLE 非绝对主 C（如镜流配那刻夏）：防高自拐面板在自动战斗中抢走星期日/花火等单体拐，强制优先放后排
+            if _is_dual_sub_carry(role_name): return False
             if combat_scorer is not None and getattr(combat_scorer, "has_guides", False):
                 try:
                     guide_row = combat_scorer.get_guide_row_preference(
@@ -356,9 +358,29 @@ class CombatBidRules:
         def _is_primary_carry(role_name):
             if not primary_carry_role: return False
             raw = str(role_name or "").strip(); return bool(raw) and (engine.resolve_role_name(raw) or raw) == primary_carry_role
+        def _is_dual_sub_carry(role_name):
+            raw = str(role_name or "").strip()
+            if not raw or not engine.is_known_character(raw) or _eff_pos_type(raw) != "前后排": return False
+            if len(req_role_types) < 3: return False
+            carry_tag, sup_tag, sus_tag = req_role_types[0], req_role_types[1], req_role_types[2]
+            try: rtypes = set(engine.get_character_role_types(raw) or ())
+            except Exception: rtypes = set()
+            if carry_tag not in rtypes or sup_tag in rtypes or sus_tag in rtypes: return False
+            if primary_carry_role: return not _is_primary_carry(raw)
+            std_r = engine.resolve_role_name(raw) or raw
+            for slot in occupied_fields:
+                s_role = str(getattr(slot, "role_name", "") or "").strip()
+                if not s_role or not engine.is_known_character(s_role): continue
+                if (engine.resolve_role_name(s_role) or s_role) == std_r: continue
+                try: s_rts = set(engine.get_character_role_types(s_role) or ())
+                except Exception: s_rts = set()
+                if carry_tag not in s_rts: continue
+                if _eff_pos_type(s_role) == "前排": return True
+                if int(getattr(slot, "star", 1) or 1) > 1 and _eff_role_score(s_role) > _eff_role_score(raw): return True
+            return False
         def _front_standing_priority_key(role_name):
-            """站位全序键 (tier_rank, 主羁绊标记, 有效权重)：主 C > 纯前排 > 灵活前后排 > 纯后排。"""; pos_type = _eff_pos_type(role_name)
-            tier_rank = (3 if (pos_type != "后排" and _is_primary_carry(role_name)) else (2 if pos_type == "前排" else (1 if pos_type == "前后排" else 0)))
+            """站位全序键 (tier_rank, 主羁绊标记, 有效权重)：主 C > 纯前排 > 灵活辅/生存 > 灵活副 C > 纯后排。"""; pos_type = _eff_pos_type(role_name)
+            tier_rank = (4 if (pos_type != "后排" and _is_primary_carry(role_name)) else (3 if pos_type == "前排" else (1 if _is_dual_sub_carry(role_name) else (2 if pos_type == "前后排" else 0))))
             return (tier_rank, 1 if _has_main_bond(role_name) else 0, float(_eff_role_score(role_name)))
         def _front_key_strictly_above(key_a, key_b, tol=1e-4):
             if int(key_a[0]) != int(key_b[0]): return int(key_a[0]) > int(key_b[0])
@@ -489,7 +511,7 @@ class CombatBidRules:
                 if pos_type == "后排": return False
                 return True if _is_primary_carry(role_name) else _eff_is_front(role_name, front_row_has_vacancy=True)
             def _front_key(f): return _front_standing_priority_key(f.role_name)
-            back_front_candidates = [f for f in known_back if _can_stand_front(f.role_name)]; misplaced_in_front = [f for f in known_front if _eff_pos_type(f.role_name) == "后排"]
+            back_front_candidates = [f for f in known_back if _can_stand_front(f.role_name)]; misplaced_in_front = [f for f in known_front if _eff_pos_type(f.role_name) == "后排" or _is_dual_sub_carry(f.role_name)]
             if back_front_candidates:
                 best_back = max(back_front_candidates, key=_front_key); score_b, key_b = _eff_role_score(best_back.role_name), _front_standing_priority_key(best_back.role_name)
                 if vacant_front and engine._drag_allowed("unit_row_adjust", best_back.role_name, best_back.center, vacant_front[0].center, probe=True):
@@ -622,7 +644,64 @@ class CombatBidRules:
             cur_gold = int(getattr(ledger, "current_gold", 0) or 0); pop_shortage = max(0, int(ledger.max_capacity) - int(ledger.current_pop))
             if is_opening_save_gold_active(existing_field_count=existing_field_cnt, effective_gold=cur_gold, cur_round=cur_round, max_pop=int(ledger.max_capacity), stage=live_stage, shortage=pop_shortage): return None
             gold_btn, visited, blocked = _shop_gate()
-            if (disable_shop_open or blocked or visited or engine.is_bench_full(ledger) or not (cur_gold >= 3 or engine.check_gold_intention(cur_gold, field_units=occupied_fields)) or gold_btn is None): return None
+            if disable_shop_open or blocked or engine.is_bench_full(ledger) or gold_btn is None: return None
+            if combat_scorer is not None and getattr(combat_scorer, "has_economy_head", False):
+                try:
+                    raw_hp_t55 = getattr(ledger, "current_hp", None)
+                    if raw_hp_t55 is None: raw_hp_t55 = getattr(ledger, "player_hp", 100)
+                    hp_t55 = int(raw_hp_t55 if raw_hp_t55 is not None else 100)
+                    known_f_stars = [max(1, _slot_star(f)) for f in occupied_fields if engine.is_known_character(f.role_name) and not engine.is_placeholder_unit(f)]
+                    avg_st_t55 = (sum(known_f_stars) / float(len(known_f_stars))) if known_f_stars else 1.0
+                    pc_star_t55 = max(known_f_stars, default=1)
+                    if primary_carry_role:
+                        pc_hits = [max(1, _slot_star(u)) for u in occupied_fields + occupied_bench if _is_primary_carry(u.role_name)]
+                        if pc_hits: pc_star_t55 = max(pc_hits)
+                    one_star_map: Dict[str, int] = {}; max_st_map: Dict[str, int] = {}
+                    for u in occupied_fields + occupied_bench:
+                        rn_u = engine._extract_unit_raw_name(u)
+                        if not rn_u or not engine.is_known_character(rn_u): continue
+                        std_u = engine.resolve_role_name(rn_u) or rn_u; st_u = max(1, _slot_star(u))
+                        max_st_map[std_u] = max(max_st_map.get(std_u, 0), st_u)
+                        if st_u == 1: one_star_map[std_u] = one_star_map.get(std_u, 0) + 1
+                    pair_cnt_t55 = sum(1 for rn_k, cnt_k in one_star_map.items() if cnt_k >= 2 and max_st_map.get(rn_k, 1) < 3)
+                    reroll_c_t55 = int(engine.get_effective_reroll_cost()) if hasattr(engine, "get_effective_reroll_cost") else 2
+                    exp_c_t55 = int(engine.get_effective_buy_exp_cost()) if hasattr(engine, "get_effective_buy_exp_cost") else 4
+                    stage_pl_t55 = 1 if eval_stage == "early" else (2 if eval_stage == "mid" else 3)
+                    if not visited:
+                        econ_p = combat_scorer.predict_economy_action(
+                            gold=cur_gold, hp=hp_t55, stage_plane=stage_pl_t55, stage_code=str(live_stage or ""),
+                            current_pop=int(ledger.current_pop), max_pop=int(ledger.max_capacity),
+                            exp_cost=exp_c_t55, reroll_cost=reroll_c_t55,
+                            bench_count=len(occupied_bench), deployable_bench_count=len(deployable_bench),
+                            avg_board_star=avg_st_t55, primary_carry_star=pc_star_t55, pair_count=pair_cnt_t55,
+                            shop_open=False, round_shop_opened=False, allowed_actions=("hold_close", "open_shop"),
+                        )
+                        if isinstance(econ_p, dict):
+                            p_open = float((econ_p.get("probs") or {}).get("open_shop", 0.0) or 0.0)
+                            if econ_p.get("action") == "open_shop" or reroll_c_t55 == 0 or (cur_gold >= 3 and p_open >= 0.40):
+                                return _click(5.5, "shop_open", gold_btn, gold_btn.get("center", (0, 0)), gold_btn.get("box", [0, 0, 0, 0]),
+                                              f"v2.1 model prep open_shop (p={p_open:.2f}, gold={cur_gold}, hp={hp_t55})")
+                            return None
+                    else:
+                        last_exit_g = int(getattr(ledger, "last_shop_exit_gold", -1))
+                        reopens_used = int(getattr(ledger, "model_shop_reopens", 0) or 0)
+                        if last_exit_g >= 0 and cur_gold >= max(4, last_exit_g + 2) and reopens_used < 2:
+                            econ_re = combat_scorer.predict_economy_action(
+                                gold=cur_gold, hp=hp_t55, stage_plane=stage_pl_t55, stage_code=str(live_stage or ""),
+                                current_pop=int(ledger.current_pop), max_pop=int(ledger.max_capacity),
+                                exp_cost=exp_c_t55, reroll_cost=reroll_c_t55,
+                                bench_count=len(occupied_bench), deployable_bench_count=len(deployable_bench),
+                                avg_board_star=avg_st_t55, primary_carry_star=pc_star_t55, pair_count=pair_cnt_t55,
+                                shop_open=False, round_shop_opened=True, allowed_actions=("hold_close", "open_shop"),
+                            )
+                            if isinstance(econ_re, dict) and econ_re.get("action") == "open_shop" and float(econ_re.get("confidence", 0.0) or 0.0) >= 0.55:
+                                return _click(5.5, "shop_open", gold_btn, gold_btn.get("center", (0, 0)), gold_btn.get("box", [0, 0, 0, 0]),
+                                              f"v2.1 model reopen_shop after gold gain ({last_exit_g}->{cur_gold}, conf={float(econ_re.get('confidence', 0.0)):.2f})",
+                                              {"is_model_reopen": True})
+                        return None
+                except Exception as exc:
+                    logger.debug("v2.1 economy head prep open_shop fallback: %s", exc)
+            if visited or not (cur_gold >= 3 or engine.check_gold_intention(cur_gold, field_units=occupied_fields)): return None
             return _click(5.5, "shop_open", gold_btn, gold_btn.get("center", (0, 0)), gold_btn.get("box", [0, 0, 0, 0]), "本回合尚未逛过商店，点击金币展开免费商店")
         def _eval_t58(_c):
             def _special_click(b, reason):

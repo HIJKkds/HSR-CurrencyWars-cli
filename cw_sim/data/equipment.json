@@ -310,31 +310,41 @@
       "name": "分身墨镜",
       "category": "骇客改件",
       "description": "获得时解锁并获得1星专家【银狼】。当【银狼LV.999】和【银狼】同时在场时，她们获得20%速度增幅和20%伤害增幅。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "星核猎手卡带",
       "category": "骇客改件",
       "description": "「星核猎手」羁绊计数+1。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "欢愉卡带",
       "category": "骇客改件",
       "description": "装备者加入「欢愉」羁绊，若装备者已是「欢愉」羁绊内成员，则「欢愉」羁绊计数+1。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "病毒防火墙",
       "category": "骇客改件",
       "description": "所有敌人陷入【脆弱】：受到的伤害提高35%。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "破解芯片",
       "category": "骇客改件",
       "description": "首次穿戴该装备时，会使多个节点变为弱化状态：敌人的生命上限降低10%，伤害降低20%，速度降低10%。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "专家邀请函",
@@ -1066,13 +1076,17 @@
       "name": "数据拷贝仪",
       "category": "骇客改件",
       "description": "装备者每参与3场战斗，获得自身的一个1星复制。任意方式获得装备者时，也有30%概率获得自身的一个1星复制。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "扑满病毒",
       "category": "骇客改件",
       "description": "在非首领节点战斗中，敌人有概率变成扑满，扑满被击杀后会掉落奖励。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "战技点奖券",
@@ -1209,13 +1223,17 @@
       "name": "幻月游戏卡带",
       "category": "骇客改件",
       "description": "装备者每参与2场战斗，获得1个随机3费及以下【幻月游戏】角色。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "管理员手⬛？！",
       "category": "骇客改件",
       "description": "打个响指，你将有限地接管（？）整场货币战争。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "翻飞之币",
@@ -1980,31 +1998,41 @@
       "name": "扑满病毒+",
       "category": "改件",
       "description": "在非首领节点战斗中，敌人有更高概率变成扑满，扑满被击杀后会掉落奖励。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "欢愉卡带+",
       "category": "改件",
       "description": "欢愉羁绊+1。欢愉度提高60%，欢愉伤害增幅提高30%。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "星核猎手卡带+",
       "category": "改件",
       "description": "星核猎手羁绊+1。小队每穿戴1件【剧本装备】，银狼获得18%前台强度。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "幻月游戏卡带+",
       "category": "改件",
       "description": "幻月游戏羁绊+1。装备者每参与2场战斗，获得1个随机【幻月游戏】角色。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     },
     {
       "name": "管理员手套？！",
       "category": "改件",
       "description": "打个响指，你将有限地接管（？）整场货币战争。",
-      "recommended_characters": []
+      "recommended_characters": [
+        "银狼LV.999"
+      ]
     }
   ],
   "meta": {

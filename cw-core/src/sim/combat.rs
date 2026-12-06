@@ -379,6 +379,7 @@ pub fn resolve_battle(
             halo_mask |= 1u64 << target_role;
         }
         let primary_idx = select_primary_carry(bundle, field, halo_mask, plane);
+        let pc_zone: u8 = primary_idx.map(|i| field[i].zone).unwrap_or(ROW_BACK);
         let (pc_uid, pc_role, pc_combat_mask, pc_mech_mask) = match primary_idx {
             Some(idx) => {
                 let u = &field[idx];
@@ -464,6 +465,7 @@ pub fn resolve_battle(
         let mut front_count = 0u32;
         let mut unrelated_pure_carry_count = 0u32;
         let mut unrelated_heavy_carry_count = 0u32;
+        let mut front_subcarry_hijack_count = 0u32;
         let mut extra_hybrid_carry_count = 0u32;
         let mut primary_fit_offensive_adv = 0u32;
         let mut primary_basic_comp = 0u32;
@@ -536,6 +538,13 @@ pub fn resolve_battle(
 
             let is_primary_carry = pc_uid == Some(u.uid);
             let is_extra_pure_carry = is_pure_carry && pc_uid.is_some() && !is_primary_carry;
+            let is_front_subcarry_hijack = is_extra_pure_carry
+                && pc_zone == ROW_FRONT
+                && ch.preferred_row == ROW_BOTH
+                && u.zone == ROW_FRONT;
+            if is_front_subcarry_hijack {
+                front_subcarry_hijack_count += 1;
+            }
             let is_extra_hybrid_carry =
                 is_carry && !is_pure_carry && pc_uid.is_some() && !is_primary_carry;
             let is_unmatched_spec = ui < 32 && (unmatched_spec & (1u32 << ui)) != 0;
@@ -685,7 +694,7 @@ pub fn resolve_battle(
             if ch.preferred_row != ROW_BOTH && u.zone <= ROW_BACK && u.zone != ch.preferred_row {
                 u_dps *= 0.86;
                 u_ehp *= 0.88;
-            } else if u.zone == ROW_FRONT {
+            } else if u.zone == ROW_FRONT && !is_front_subcarry_hijack {
                 u_ehp *= 1.15;
             }
 
@@ -869,6 +878,10 @@ pub fn resolve_battle(
         if extra_hybrid_carry_count >= 4 && plane >= 2 {
             let base: f64 = if plane == 2 { 0.94 } else { 0.90 };
             carry_crowding_mult *= base.powi((extra_hybrid_carry_count - 3) as i32);
+        }
+        if front_subcarry_hijack_count > 0 && has_support {
+            let per_hijack: f64 = if plane == 1 { 0.96 } else if plane == 2 { 0.92 } else { 0.90 };
+            carry_crowding_mult *= per_hijack.powi(front_subcarry_hijack_count as i32);
         }
 
         let mut carry_gear_readiness_mult = 1.0;

@@ -7,7 +7,13 @@ import json, logging, os, re, threading; from pathlib import Path; from typing i
 import numpy as np
 
 from core.decision._duck import _get, _int; from core.decision.mechanics.lineup_commitment import GuideCandidate, LineupCommitmentManager; from core.infra.config import get_data_dir
-from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor; from core.ml.schema import GuideLineupRecord, load_lineup_records_jsonl
+from core.ml.feature_extractor import (
+    ECONOMY_ACTIONS,
+    ECONOMY_FEATURE_NAMES,
+    FEATURE_NAMES,
+    LineupFeatureExtractor,
+    extract_economy_macro_features,
+); from core.ml.schema import GuideLineupRecord, load_lineup_records_jsonl
 
 logger = logging.getLogger("LineupModelScorer")
 
@@ -440,6 +446,8 @@ class LineupModelScorer:
         self.enable_modal_synergy_prior = bool(enable_modal_synergy_prior); self._policy_engine = policy_engine; self._session: Optional[Any] = None; self._meta: Dict[str, Any] = {}
         self._self_play_prior: Dict[str, Any] = {}; self._modal_synergy_prior: Dict[str, Any] = {}; self._parsed_combo_bias: List[Tuple[Tuple[str, ...], float]] = []
         self._weak_late_carries: Set[str] = set(); self._guides: List[GuideLineupRecord] = []; self._extractor: Optional[LineupFeatureExtractor] = None; self._loaded = False; self._available = False
+        self._has_economy_head: bool = False; self._macro_input_name: str = ""; self._economy_output_name: str = ""
+        self._macro_dim: int = 0; self._economy_actions: Tuple[str, ...] = ECONOMY_ACTIONS
         # 懒加载 / 重载 / 推理共用一把可重入锁：避免多线程同时重建 ORT 会话或并发进入推理
         self._lock = threading.RLock(); self._infer_error_warned = False
         self._last_recommended_guide_id = ""; self._last_recommended_guide_title = ""; self._commitment: Optional[LineupCommitmentManager] = None; self._env_tier_cache: Dict[str, str] = {}
@@ -495,11 +503,27 @@ class LineupModelScorer:
             sess_opts = ort.SessionOptions(); sess_opts.intra_op_num_threads = 1; sess_opts.inter_op_num_threads = 1
             self._session = ort.InferenceSession(str(self.model_path), sess_options=sess_opts, providers=["CPUExecutionProvider"]); self._meta = meta; self._self_play_prior = {}
             self._parsed_combo_bias = []; self._weak_late_carries = set()
+            self._has_economy_head = False; self._macro_input_name = ""; self._economy_output_name = ""; self._macro_dim = 0
+            self._economy_actions = ECONOMY_ACTIONS
+            try:
+                s_inputs = self._session.get_inputs(); s_outputs = self._session.get_outputs()
+                if (len(s_inputs) >= 2 and len(s_outputs) >= 2
+                        and list(meta.get("macro_feature_names") or []) == list(ECONOMY_FEATURE_NAMES)):
+                    self._has_economy_head = True
+                    self._macro_input_name = str(s_inputs[1].name)
+                    self._economy_output_name = str(s_outputs[1].name)
+                    self._macro_dim = len(ECONOMY_FEATURE_NAMES)
+                    meta_acts = tuple(str(a) for a in (meta.get("economy_actions") or ()) if str(a))
+                    if len(meta_acts) == len(ECONOMY_ACTIONS):
+                        self._economy_actions = meta_acts
+            except Exception as e_exc:
+                logger.debug("LineupModelScorer economy head probe skipped: %s", e_exc)
+                self._has_economy_head = False
             if self.enable_self_play_prior and self.prior_path.is_file(): self._load_self_play_prior()
             self._extractor = LineupFeatureExtractor(policy_engine=self._policy_engine, guide_records=self._guides); self._available = True
-            logger.info("LineupModelScorer 已就绪 [ONNX=%s, guides=%d, val_ndcg3=%s, self_play_prior=%s]",
+            logger.info("LineupModelScorer 已就绪 [ONNX=%s, guides=%d, val_ndcg3=%s, economy_head=%s, self_play_prior=%s]",
                         self.model_path.name, len(self._guides),
-                        (meta.get("val_metrics") or {}).get("ndcg3"), self.self_play_prior_status)
+                        (meta.get("val_metrics") or {}).get("ndcg3"), self._has_economy_head, self.self_play_prior_status)
         except Exception as exc: logger.warning("加载 ONNX 阵容推理模型失败，自动回退规则模式: %s", exc); self._session = None; self._available = False
         return self._available
 
@@ -535,10 +559,15 @@ class LineupModelScorer:
     def has_guides(self) -> bool:
         self._ensure_loaded(); return bool(self._guides)
 
+    @property
+    def has_economy_head(self) -> bool:
+        return bool(self._ensure_loaded() and self._has_economy_head)
+
     def reload(self) -> bool:
         """重建 ONNX 会话与先验表（持锁串行化，避免与推理线程竞争半初始化状态）。"""
         with self._lock:
             self._loaded = False; self._available = False; self._session = None; self._extractor = None
+            self._has_economy_head = False; self._macro_input_name = ""; self._economy_output_name = ""; self._macro_dim = 0
             self._self_play_prior = {}; self._parsed_combo_bias = []; self._weak_late_carries = set()
             self._infer_error_warned = False
             return self._ensure_loaded()
@@ -833,7 +862,10 @@ class LineupModelScorer:
                     current_pop=current_pop, max_pop=max_pop, main_bond=main_bond, support_bond=support_bond,
                     support_bonds=support_bonds, environment=environment, strategies=strategies, items=items,
                     affixes=eff_affixes, bosses=eff_bosses, lock_context=eff_lock_ctx)
-                logits = self._session.run(["scores"], {"features": feats})[0]
+                feeds: Dict[str, Any] = {"features": feats}
+                if self._has_economy_head and self._macro_input_name and self._macro_dim > 0:
+                    feeds[self._macro_input_name] = np.zeros((1, self._macro_dim), dtype=np.float32)
+                logits = self._session.run(["scores"], feeds)[0]
                 owned_std = (self._resolve_role_names(list(board_roles or ()) + list(bench_roles or ())) if self._self_play_prior else set())
                 char_bonds_map = getattr(pe, "_char_bonds", None) if pe is not None else None; locked_pc = self._resolve_locked_carry(pe, eff_lock_ctx, board_roles, owned_std)
                 eff_main_bond = str(main_bond or (eff_lock_ctx.get("main_bond") if isinstance(eff_lock_ctx, dict) else "") or "").strip()
@@ -866,6 +898,106 @@ class LineupModelScorer:
                 return out
             except Exception as exc:
                 self._log_inference_failure(exc); return {}
+
+    def predict_economy_action(
+        self,
+        *,
+        gold: int,
+        hp: int = 100,
+        stage_plane: Optional[int] = None,
+        stage_code: Optional[str] = None,
+        current_pop: int = 0,
+        max_pop: int = 5,
+        max_level: int = 10,
+        exp_cost: int = 4,
+        reroll_cost: int = 2,
+        bench_count: int = 0,
+        deployable_bench_count: int = 0,
+        avg_board_star: float = 1.0,
+        primary_carry_star: int = 1,
+        pair_count: int = 0,
+        is_boss_or_final: bool = False,
+        is_encounter: bool = False,
+        shop_open: bool = True,
+        round_shop_opened: bool = False,
+        shop_best_card_margin: float = 0.0,
+        shop_buyable_good_count: int = 0,
+        allowed_actions: Optional[Sequence[str]] = None,
+        can_buy_exp_override: Optional[bool] = None,
+        can_refresh_override: Optional[bool] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Run the v2.1 economy head inside lineup_ranker.onnx with hard legality masking."""
+        with self._lock:
+            if not self._ensure_loaded() or not self._has_economy_head or self._session is None:
+                return None
+            try:
+                eff_plane = int(stage_plane) if stage_plane is not None else infer_stage_phase(
+                    stage_code=stage_code, max_pop=max_pop, current_pop=current_pop
+                )["stage_plane"]
+                s_code = str(stage_code or "").strip()
+                is_final_code = s_code.replace("－", "-").replace("—", "-") in ("3-7", "3-8")
+                macro_vec = extract_economy_macro_features(
+                    gold=gold, hp=hp, stage_plane=eff_plane, stage_code=s_code,
+                    current_pop=current_pop, max_pop=max_pop, max_level=max_level,
+                    exp_cost=exp_cost, reroll_cost=reroll_cost,
+                    bench_count=bench_count, deployable_bench_count=deployable_bench_count,
+                    avg_board_star=avg_board_star, primary_carry_star=primary_carry_star,
+                    pair_count=pair_count, is_boss_or_final=(is_boss_or_final or is_final_code),
+                    is_encounter=is_encounter, shop_open=shop_open, round_shop_opened=round_shop_opened,
+                    shop_best_card_margin=shop_best_card_margin,
+                    shop_buyable_good_count=shop_buyable_good_count,
+                )
+                feeds = {
+                    "features": np.zeros((1, len(FEATURE_NAMES)), dtype=np.float32),
+                    self._macro_input_name: macro_vec.reshape(1, -1),
+                }
+                raw_logits = np.asarray(self._session.run([self._economy_output_name], feeds)[0][0], dtype=np.float64)
+                actions = self._economy_actions
+                allowed_set = {str(a) for a in allowed_actions} if allowed_actions is not None else set(actions)
+
+                can_exp = (
+                    bool(can_buy_exp_override)
+                    if can_buy_exp_override is not None
+                    else (bool(shop_open) and (not is_final_code) and int(max_pop) < int(max_level) and int(gold) >= int(exp_cost))
+                )
+                can_ref = (
+                    bool(can_refresh_override)
+                    if can_refresh_override is not None
+                    else (bool(shop_open) and int(gold) >= int(reroll_cost))
+                )
+                can_open = not bool(shop_open)
+                can_buy = bool(shop_open) and int(shop_buyable_good_count) > 0
+
+                legal_flags = {
+                    "hold_close": True,
+                    "buy_exp": can_exp,
+                    "refresh_shop": can_ref,
+                    "open_shop": can_open,
+                    "buy_card": can_buy,
+                }
+                legal_mask = np.array(
+                    [bool(legal_flags.get(a, False) and (a in allowed_set)) for a in actions],
+                    dtype=np.bool_,
+                )
+                if not np.any(legal_mask):
+                    legal_mask[0] = True
+
+                masked_logits = np.where(legal_mask, raw_logits, -1e9)
+                shifted = masked_logits - float(np.max(masked_logits))
+                exps = np.where(legal_mask, np.exp(shifted), 0.0)
+                denom = float(np.sum(exps))
+                probs = (exps / denom) if denom > 0.0 else np.where(legal_mask, 1.0 / float(np.sum(legal_mask)), 0.0)
+                best_idx = int(np.argmax(probs))
+                return {
+                    "action": actions[best_idx],
+                    "confidence": round(float(probs[best_idx]), 4),
+                    "probs": {actions[i]: round(float(probs[i]), 4) for i in range(len(actions))},
+                    "logits": {actions[i]: round(float(raw_logits[i]), 4) for i in range(len(actions))},
+                    "legal_actions": [actions[i] for i in range(len(actions)) if legal_mask[i]],
+                }
+            except Exception as exc:
+                self._log_inference_failure(exc)
+                return None
 
     def _log_inference_failure(self, exc: BaseException) -> None:
         """非预期推理异常提升为 warning（首次定位用），后续同类异常降为 debug 防止刷屏。"""

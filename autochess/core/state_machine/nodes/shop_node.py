@@ -237,6 +237,7 @@ class DecisionMakeNode(BaseStateNode):
             if self.board_ledger:
                 if hasattr(self.board_ledger, "mark_shop_visited"): self.board_ledger.mark_shop_visited(live_stage_now)
                 else: self.board_ledger.round_shop_opened = True
+                self.board_ledger.last_shop_exit_gold = int(getattr(self.board_ledger, "current_gold", 0) or 0)
             return ActionResult(success = True, action_type = "shop_close", message = "点击金币折叠收起商店")
         self._shop_close_wait_count += 1
         if self._shop_close_wait_count >= 4:

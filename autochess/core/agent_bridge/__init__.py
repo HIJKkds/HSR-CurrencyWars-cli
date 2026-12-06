@@ -17,7 +17,15 @@ from core.agent_bridge.protocol import (
     ActionResponse,
     ObservationSnapshot,
 )
-from core.agent_bridge.runtime import CurrencyWarsBridge
+
+
+def __getattr__(name: str):
+    if name == "CurrencyWarsBridge":
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+
+        return CurrencyWarsBridge
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "BRIDGE_SCHEMA_VERSION",

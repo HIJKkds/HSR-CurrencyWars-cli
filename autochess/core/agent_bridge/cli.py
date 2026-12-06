@@ -7,6 +7,7 @@ COACH_SPEC / OVERLAY_SPEC）生成，新增动作或查询 kind 只需追加一�
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import logging
 import sys
@@ -22,7 +23,20 @@ from core.agent_bridge.daemon import ( BridgeHttpClient, make_backend_client, pr
 from core.agent_bridge.overlay_feed import push_file_feed_fallback, read_file_feed_snapshot
 from core.agent_bridge.protocol import ( DEFAULT_DAEMON_HOST, DEFAULT_DAEMON_PORT, UNIFIED_AGENT_PREFIX, UNIFIED_API_HOST, UNIFIED_API_PORT,
 )
-from core.agent_bridge.runtime import CurrencyWarsBridge
+
+
+def _load_bridge_cls() -> Any:
+    """Lazy-import CurrencyWarsBridge only for --direct / offline calls so HTTP CLI avoids cv2/faiss startup."""
+    from core.agent_bridge.runtime import CurrencyWarsBridge
+
+    return CurrencyWarsBridge
+
+
+def _decode_b64_text(raw: Optional[str]) -> str:
+    s = str(raw or "").strip()
+    if not s:
+        return ""
+    return base64.b64decode(s.encode("ascii")).decode("utf-8")
 
 #: Tauri 桌面端右上角悬浮窗承接 Agent 思考与输出的标准文案（overlay 子命令共用）
 TAURI_HUD_MESSAGE = "Agent 思考与输出已直接推送到桌面端右上角 Tauri 悬浮窗（按 F9 显隐）"
@@ -161,8 +175,10 @@ _NAME = [("name", {"nargs": "?", "default": ""})]
 _PROTAGONIST_ARGS = [("--from", "--handle", {"dest": "src_handle", "required": True}), ("--to", {"default": "protagonist:0"})]
 
 ACT_SPEC: Dict[str, tuple] = { "buy": ("购买商店槽位卡牌", _INDEX + _HANDLE),
-    "refresh": ("点击刷新按钮", [("--index", {"type": int, "default": 0})]), "buy-exp": ("点击购买经验", []),
-    "toggle-shop": ("点击金币展开/收起商店", []), "battle": ("点击出战按钮", [("--force", {"action": "store_true"})]),
+    "refresh": ("点击刷新按钮", [("--index", {"type": int, "default": 0})]),
+    "buy-exp": ("点击购买经验", [("--times", {"type": int, "default": 1}), ("--delay", {"type": float, "default": 0.14})]),
+    "toggle-shop": ("点击金币展开/收起商店", [("--settle", {"type": float, "default": 0.35})]),
+    "battle": ("点击出战按钮", [("--force", {"action": "store_true"})]),
     "confirm": ("点击弹窗确认按钮（确认选择/确认）", []),
     "pick-card": ("选择多选弹窗/三选一/奇美拉/补给/茶歇卡片", _INDEX + _HANDLE + [("--confirm", {"action": "store_true"}), ("--delay", {"type": float, "default": 0.22})]),
     "deploy": ("从备战席拖拽部署角色上场", [("--bench", {"type": int, "default": 0}), ("--from", "--handle", {"dest": "src_handle", "default": None}), ("--to", {"default": "front"})]),
@@ -170,20 +186,22 @@ ACT_SPEC: Dict[str, tuple] = { "buy": ("购买商店槽位卡牌", _INDEX + _HAN
     "sell": ("拖拽角色至出售区卖出", [("--target", "--handle", "--from", {"dest": "target", "default": None}), ("--bench", {"type": int, "default": None})]),
     "equip": ("将右侧背包装备/消耗品拖拽给目标角色", [("--bag", {"type": int, "default": 0}), ("--from", "--handle", {"dest": "src_handle", "default": None}), ("--to", "--target", {"dest": "to", "required": True})]),
     "click-item": ("点击开启武装箱/星徽盲袋/聘用书", [("--target", "--handle", "--from", {"dest": "target", "default": None}), ("--bench", {"type": int, "default": None}), ("--bag", {"type": int, "default": None})]),
-    "pickup-mineral": ("拾取掉落晶矿", _INDEX + [("--handle", "--target", {"dest": "handle", "default": None})]), "open-train-shop": ("点击左上角开拓力徽章打开列车商店", []),
+    "pickup-mineral": ("拾取掉落晶矿", _INDEX + [("--handle", "--target", {"dest": "handle", "default": None}), ("--all", {"dest": "pickup_all", "action": "store_true"}), ("--rescan", {"action": "store_true"}), ("--delay", {"type": float, "default": 0.14})]),
+    "pickup-all-minerals": ("Pick up all visible minerals in one call", [("--rescan", {"action": "store_true"}), ("--delay", {"type": float, "default": 0.14})]),
+    "open-train-shop": ("点击左上角开拓力徽章打开列车商店", []),
     "safe-exit": ("点击左下角安全空位退出特殊弹窗", []),
     "click": ("原始坐标点击（默认捕获帧像素坐标）", [("--x", {"type": float, "required": True}), ("--y", {"type": float, "required": True}), ("--normalized", {"action": "store_true"})]),
     "drag": ("原始坐标拟人拖拽", [("--x1", {"type": float, "required": True}), ("--y1", {"type": float, "required": True}), ("--x2", {"type": float, "required": True}), ("--y2", {"type": float, "required": True}), ("--normalized", {"action": "store_true"})]),
     "key": ("硬件扫描码按键（v / esc / space / enter / f / d 等）", [("--key", {"required": True})]),
     "wait": ("等待指定秒数", [("--seconds", {"type": float, "default": 0.35})]),
-    "wait-until": ("由后端在本地低频轮询等待状态翻转（替代数十轮 LLM 空转轮询）", [("--until", {"default": "ready", "choices": ["ready", "in_action_false", "combat_end", "modal", "state_change"]}), ("--timeout", {"type": float, "default": 45.0}), ("--interval", {"type": float, "default": 2.5}), ("--lite", {"action": "store_true"}), ("--fields", {"default": None})]),
+    "wait-until": ("由后端在本地低频轮询等待状态翻转（替代数十轮 LLM 空转轮询）", [("--until", {"default": "ready", "choices": ["ready", "in_action_false", "combat_end", "modal", "state_change"]}), ("--timeout", {"type": float, "default": 45.0}), ("--interval", {"type": float, "default": 2.5}), ("--confirm-frames", {"dest": "confirm_frames", "type": int, "default": 2}), ("--lite", {"action": "store_true"}), ("--fields", {"default": None})]),
     "retract": ("将场上单位拖回备战席（下场，不消耗出售区）", [("--from", "--handle", {"dest": "src_handle", "required": True}), ("--to", {"default": None})]),
     "set-protagonist": ("把指定场上英雄拖入固定主角位 protagonist:0", _PROTAGONIST_ARGS), "set_protagonist": ("set-protagonist 的下划线别名", _PROTAGONIST_ARGS),
     "hover": ("移动鼠标到句柄/坐标并悬停（不点击）", [("--handle", "--target", {"dest": "handle", "default": None}), ("--x", {"type": float, "default": None}), ("--y", {"type": float, "default": None}), ("--normalized", {"action": "store_true"}), ("--hold", {"type": float, "default": 0.0})]),
     "scroll": ("在句柄/坐标处滚动滚轮", [("--handle", "--target", {"dest": "handle", "default": None}), ("--delta", {"type": int, "default": None}), ("--clicks", {"type": int, "default": 0}), ("--x", {"type": float, "default": None}), ("--y", {"type": float, "default": None}), ("--normalized", {"action": "store_true"})]),
     "reset-match": ("新对局开始时清空台账与视觉时序锁", []), "reset-abort": ("解除物理急停熔断锁存态（必须显式 --confirm）", [("--confirm", {"action": "store_true"})]),
     "reset_abort": ("reset-abort 的下划线别名", [("--confirm", {"action": "store_true"})]), "focus": ("显式聚焦《崩坏：星穹铁道》游戏窗口并回读前台状态", []),
-    "batch": ("单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）", [("--json", {"dest": "actions_json", "default": None}), ("--file", {"dest": "actions_file", "default": None}), ("--delay", {"type": float, "default": 0.22}), ("--continue-on-error", {"action": "store_true"}), ("--allow-shifting-handles", {"action": "store_true"})]),
+    "batch": ("单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）", [("--json", {"dest": "actions_json", "default": None}), ("--b64", {"dest": "actions_b64", "default": None}), ("--file", {"dest": "actions_file", "default": None}), ("--delay", {"type": float, "default": 0.22}), ("--continue-on-error", {"action": "store_true"}), ("--allow-shifting-handles", {"action": "store_true"})]),
 }
 
 _OFFSET = [("--offset", {"type": int, "default": 0})]
@@ -219,7 +237,7 @@ OVERLAY_SPEC: Dict[str, tuple] = {
     "open": ("确认/打开桌面端 Tauri 悬浮窗", [("--width", {"type": int, "default": 390}), ("--height", {"type": int, "default": 470}), ("--opacity", {"type": float, "default": 0.92}), ("--no-follow-game", {"dest": "follow_game", "action": "store_false", "default": True})]),
     "close": ("关闭悬浮窗推流", []), "status": ("查看悬浮窗运行状态与当前 feed", []),
     "clear": ("清空悬浮窗内的历史思路记录", []),
-    "say": ("向悬浮窗推送 Agent 当前思考链、下一步思路与输出", [("--thinking", "--thought", {"dest": "thinking", "default": ""}), ("--plan", "--next-plan", {"dest": "next_plan", "default": ""}), ("--output", "--text", {"dest": "output", "default": ""})]),
+    "say": ("向悬浮窗推送 Agent 当前思考链、下一步思路与输出", [("--thinking", "--thought", {"dest": "thinking", "default": ""}), ("--plan", "--next-plan", {"dest": "next_plan", "default": ""}), ("--output", "--text", {"dest": "output", "default": ""}), ("--thinking-b64", "--thought-b64", {"dest": "thinking_b64", "default": ""}), ("--plan-b64", {"dest": "plan_b64", "default": ""}), ("--output-b64", {"dest": "output_b64", "default": ""}), ("--stdin", {"action": "store_true"})]),
 }
 
 #: 旧 daemon start/restart 参数（桌面端托管后仅作兼容保留，绝不自行拉起进程）
@@ -269,7 +287,11 @@ def _build_parser() -> argparse.ArgumentParser:
         ("--observe-full", {"dest": "observe_compact", "action": "store_false", "default": argparse.SUPPRESS}),
         ("--observe-fields", {"dest": "observe_fields", "default": argparse.SUPPRESS}),
         ("--thought", "--thinking", {"dest": "thought", "default": argparse.SUPPRESS}),
-        ("--next-plan", "--plan", {"dest": "next_plan", "default": argparse.SUPPRESS}), ("--output", {"dest": "output_text", "default": argparse.SUPPRESS}),
+        ("--thought-b64", "--thinking-b64", {"dest": "thought_b64", "default": argparse.SUPPRESS}),
+        ("--next-plan", "--plan", {"dest": "next_plan", "default": argparse.SUPPRESS}),
+        ("--next-plan-b64", "--plan-b64", {"dest": "next_plan_b64", "default": argparse.SUPPRESS}),
+        ("--output", {"dest": "output_text", "default": argparse.SUPPRESS}),
+        ("--output-b64", {"dest": "output_b64", "default": argparse.SUPPRESS}),
     ], hidden=True)
 
     sub = p.add_subparsers(dest="command", required=True)
@@ -305,8 +327,12 @@ def _build_parser() -> argparse.ArgumentParser:
         ("--observe-with-hints", "--with-hints", {"dest": "observe_with_hints", "action": "store_true", "default": False}),
         ("--observe-compact", "--compact", {"dest": "observe_compact", "action": "store_true", "default": True}),
         ("--observe-full", {"dest": "observe_compact", "action": "store_false"}), ("--observe-fields", {"dest": "observe_fields", "default": None}),
-        ("--thought", "--thinking", {"dest": "thought", "default": None}), ("--next-plan", "--plan", {"dest": "next_plan", "default": None}),
-        ("--output", {"dest": "output_text", "default": None}), ])
+        ("--thought", "--thinking", {"dest": "thought", "default": None}),
+        ("--thought-b64", "--thinking-b64", {"dest": "thought_b64", "default": None}),
+        ("--next-plan", "--plan", {"dest": "next_plan", "default": None}),
+        ("--next-plan-b64", "--plan-b64", {"dest": "next_plan_b64", "default": None}),
+        ("--output", {"dest": "output_text", "default": None}),
+        ("--output-b64", {"dest": "output_b64", "default": None}), ])
     _add_sub_table(p_act.add_subparsers(dest="act_cmd", required=True), ACT_SPEC, [g, act_extra])
 
     p_q = sub.add_parser("query", parents=[g], help="只读查询赛季 SSOT 角色/羁绊/装备/配方/攻略")
@@ -321,12 +347,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
 #: 动作 -> {argparse dest: (运行时段名, 类型)}；类型 None=原样透传，bool=始终下发
 ACT_PARAMS: Dict[str, Dict[str, tuple]] = { "buy": {"index": ("index", int), "handle": ("handle", None)},
-    "refresh": {"index": ("index", int)}, "battle": {"force": ("force", bool)},
+    "refresh": {"index": ("index", int)},
+    "buy_exp": {"times": ("times", int), "delay": ("delay_s", float)},
+    "toggle_shop": {"settle": ("settle_s", float)},
+    "battle": {"force": ("force", bool)},
     "pick_card": {"index": ("index", int), "handle": ("handle", None), "confirm": ("confirm", bool), "delay": ("delay_s", float)},
     "deploy": {"bench": ("bench", int), "to": ("to", None), "src_handle": ("from", None)}, "swap": {"a": ("a", None), "b": ("b", None)},
     "sell": {"target": ("target", None), "bench": ("bench", int)}, "equip": {"bag": ("bag", int), "to": ("to", None), "src_handle": ("from", None)},
     "click_item": {"target": ("target", None), "bench": ("bench", int), "bag": ("bag", int)},
-    "pickup_mineral": {"index": ("index", int), "handle": ("handle", None)},
+    "pickup_mineral": {"index": ("index", int), "handle": ("handle", None), "pickup_all": ("all", bool), "rescan": ("rescan", bool), "delay": ("delay_s", float)},
+    "pickup_all_minerals": {"rescan": ("rescan", bool), "delay": ("delay_s", float)},
     "click": {"x": ("x", float), "y": ("y", float), "normalized": ("normalized", bool)},
     "drag": {"x1": ("x1", float), "y1": ("y1", float), "x2": ("x2", float), "y2": ("y2", float), "normalized": ("normalized", bool)},
     "key": {"key": ("key", None)}, "wait": {"seconds": ("seconds", float)},
@@ -345,12 +375,19 @@ def _act_params(args: argparse.Namespace) -> tuple:
     if cmd == "wait_until":
         params: Dict[str, Any] = { "until": str(getattr(args, "until", "ready") or "ready"),
             "timeout_s": float(getattr(args, "timeout", 45.0)), "poll_interval_s": float(getattr(args, "interval", 2.5)),
+            "confirm_frames": max(1, int(getattr(args, "confirm_frames", 2) or 2)),
             "compact": bool(getattr(args, "observe_compact", True)), "with_hints": bool(getattr(args, "observe_with_hints", False)),
             "lite": bool(getattr(args, "lite", False)), }
         fields = _parse_fields_arg(getattr(args, "fields", None) or getattr(args, "observe_fields", None))
         if fields:
             params["fields"] = fields
         return cmd, params
+    if cmd == "pickup_all_minerals":
+        return "pickup_mineral", {
+            "all": True,
+            "rescan": bool(getattr(args, "rescan", False)),
+            "delay_s": float(getattr(args, "delay", 0.14)),
+        }
     if cmd == "batch":
         return cmd, _batch_params(args)
     params = {}
@@ -367,10 +404,14 @@ def _act_params(args: argparse.Namespace) -> tuple:
 
 def _batch_params(args: argparse.Namespace) -> Dict[str, Any]:
     raw = getattr(args, "actions_json", None)
-    if getattr(args, "actions_file", None):
+    if getattr(args, "actions_b64", None):
+        raw = _decode_b64_text(getattr(args, "actions_b64", None))
+    elif getattr(args, "actions_file", None):
         raw = Path(args.actions_file).expanduser().read_text(encoding="utf-8")
     elif raw == "-":
         raw = sys.stdin.read()
+    elif isinstance(raw, str) and raw.startswith("@") and len(raw) > 1:
+        raw = Path(raw[1:]).expanduser().read_text(encoding="utf-8")
     if not raw or not str(raw).strip():
         raise ValueError("batch 需要提供 --json JSON数组（或 --json - 从 stdin 读取）或 --file 路径")
     actions = json.loads(raw)
@@ -510,7 +551,7 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
                     st.setdefault("port", backend.get("port"))
             _emit_json(st, pretty=pretty)
             return 0 if st.get("ok") else 1
-        bridge = CurrencyWarsBridge(lazy_vision=True)
+        bridge = _load_bridge_cls()(lazy_vision=True)
         try:
             st = bridge.status(lite=want_lite)
         finally:
@@ -548,7 +589,7 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         if client is not None:
             res = client.post("/observe", _observe_payload(args), timeout_s=45.0)
         else:
-            bridge = CurrencyWarsBridge(lazy_vision=True)
+            bridge = _load_bridge_cls()(lazy_vision=True)
             try:
                 payload = _observe_payload(args)
                 res = bridge.observe(image_path=payload.pop("image_path"), **payload)
@@ -570,9 +611,10 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
                 "observe_after": bool(args.observe_after), "observe_delay_s": float(args.observe_delay),
                 "observe_with_hints": bool(getattr(args, "observe_with_hints", False)), "observe_compact": bool(getattr(args, "observe_compact", True)),
                 "observe_fields": obs_fields, }
-            for attr, key in (("thought", "thinking"), ("next_plan", "next_plan"), ("output_text", "output")):
-                if getattr(args, attr, None):
-                    payload[key] = str(getattr(args, attr))
+            for attr, b64_attr, key in (("thought", "thought_b64", "thinking"), ("next_plan", "next_plan_b64", "next_plan"), ("output_text", "output_b64", "output")):
+                val = _decode_b64_text(getattr(args, b64_attr, None)) if getattr(args, b64_attr, None) else getattr(args, attr, None)
+                if val:
+                    payload[key] = str(val)
             act_timeout = 45.0
             if act_name == "wait_until":
                 act_timeout = max(45.0, float(params.get("timeout_s", 45.0)) + 15.0)
@@ -588,7 +630,7 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         if any(getattr(args, a, None) for a in ("thought", "next_plan", "output_text")):
             push_file_feed_fallback(thinking=str(getattr(args, "thought", "") or ""), next_plan=str(getattr(args, "next_plan", "") or ""),
                                     output=str(getattr(args, "output_text", "") or ""), action=act_name)
-        bridge = CurrencyWarsBridge(dry_run=bool(args.dry_run), lazy_vision=True)
+        bridge = _load_bridge_cls()(dry_run=bool(args.dry_run), lazy_vision=True)
         try:
             res = bridge.execute(act_name, params, dry_run=True if args.dry_run else None, observe_after=bool(args.observe_after),
                                  observe_delay_s=float(args.observe_delay), observe_with_hints=bool(getattr(args, "observe_with_hints", False)),
@@ -612,7 +654,7 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         if client is not None:
             res = client.post("/query", payload, timeout_s=10.0)
         else:
-            bridge = CurrencyWarsBridge(lazy_vision=True)
+            bridge = _load_bridge_cls()(lazy_vision=True)
             try:
                 res = bridge.query( kind, name=name, bond=bond, limit=limit, offset=offset,
                     max_chars=None if max_chars is None else int(max_chars))
@@ -632,7 +674,7 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         if client is not None:
             res = client.post("/coach", {"command": c_cmd, "params": c_params}, timeout_s=20.0)
         else:
-            bridge = CurrencyWarsBridge(lazy_vision=True)
+            bridge = _load_bridge_cls()(lazy_vision=True)
             try:
                 res = bridge.coach(c_cmd, c_params)
             finally:
@@ -684,7 +726,23 @@ def _overlay_reply(args: argparse.Namespace, client: Optional[BridgeHttpClient],
             res = {"ok": True, "cleared": True, "file_cleared": True, "mode": "tauri_hud"}
         _emit_json(res, pretty=pretty)
         return 0 if res.get("ok") else 1
-    payload = {"thinking": str(args.thinking or ""), "next_plan": str(args.next_plan or ""), "output": str(args.output or "")}
+    thinking_txt = _decode_b64_text(getattr(args, "thinking_b64", "")) if getattr(args, "thinking_b64", "") else str(args.thinking or "")
+    plan_txt = _decode_b64_text(getattr(args, "plan_b64", "")) if getattr(args, "plan_b64", "") else str(args.next_plan or "")
+    output_txt = _decode_b64_text(getattr(args, "output_b64", "")) if getattr(args, "output_b64", "") else str(args.output or "")
+    if bool(getattr(args, "stdin", False)):
+        raw_in = sys.stdin.read().strip()
+        if raw_in:
+            try:
+                parsed_in = json.loads(raw_in)
+            except Exception:
+                parsed_in = None
+            if isinstance(parsed_in, dict):
+                thinking_txt = str(parsed_in.get("thinking") or parsed_in.get("thought") or thinking_txt)
+                plan_txt = str(parsed_in.get("next_plan") or parsed_in.get("plan") or plan_txt)
+                output_txt = str(parsed_in.get("output") or parsed_in.get("text") or output_txt)
+            elif not thinking_txt:
+                thinking_txt = raw_in
+    payload = {"thinking": thinking_txt, "next_plan": plan_txt, "output": output_txt}
     if client is not None:
         res = client.post("/overlay/push", payload, timeout_s=3.0)
     else:

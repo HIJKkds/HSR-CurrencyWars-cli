@@ -173,10 +173,11 @@ class ObservationSnapshot:
     annotated_image: Optional[str] = None
     hints: Optional[Dict[str, Any]] = None
     diagnostics: Optional[Dict[str, Any]] = None
+    unknown_fallback: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         out = asdict(self)
-        for key in ("annotated_image", "hints", "diagnostics"):
+        for key in ("annotated_image", "hints", "diagnostics", "unknown_fallback"):
             if out.get(key) is None:
                 out.pop(key, None)
         return out
@@ -191,6 +192,8 @@ def project_snapshot_dict(snap: Dict[str, Any], fields: Sequence[str]) -> Dict[s
     out: Dict[str, Any] = {k: snap[k] for k in ("ok", "frame_id", "unchanged") if k in snap}
     if snap.get("diagnostics") is not None:
         out["diagnostics"] = snap["diagnostics"]
+    if snap.get("unknown_fallback") is not None:
+        out["unknown_fallback"] = snap["unknown_fallback"]
     for raw_path in fields:
         parts = [p for p in str(raw_path or "").strip().split(".") if p]
         if not parts:

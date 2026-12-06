@@ -22,7 +22,12 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from core.ml.dataset_builder import LineupDatasetBuilder, LineupRankingDataset, RankingGroup
-from core.ml.feature_extractor import CONTEXT_DROPOUT_INDICES, FEATURE_NAMES
+from core.ml.feature_extractor import (
+    CONTEXT_DROPOUT_INDICES,
+    ECONOMY_ACTIONS,
+    ECONOMY_FEATURE_NAMES,
+    FEATURE_NAMES,
+)
 from core.ml.schema import GuideLineupRecord, load_lineup_records_jsonl
 
 logger = logging.getLogger("TrainLineupModel")
@@ -30,6 +35,7 @@ DEFAULT_CURATED_OFFICIAL_PATH = PROJECT_ROOT / "data" / "ml" / "official_curated
 DEFAULT_DISTILLED_LINEUPS_PATH = PROJECT_ROOT / "data" / "ml" / "llm_distilled_lineups.jsonl"
 DEFAULT_DISTILLED_KNOWLEDGE_PATH = PROJECT_ROOT / "data" / "ml" / "models" / "llm_distilled_knowledge.json"
 DEFAULT_SELF_PLAY_PAIRS_PATH = PROJECT_ROOT / "data" / "ml" / "self_play_ranking_pairs.jsonl"
+DEFAULT_ECONOMY_DATASET_PATH = PROJECT_ROOT / "data" / "ml" / "economy_trajectories.npz"
 DEFAULT_MODEL_OUT_PATH = PROJECT_ROOT / "data" / "ml" / "models" / "lineup_ranker.onnx"
 DEFAULT_META_OUT_PATH = PROJECT_ROOT / "data" / "ml" / "models" / "lineup_ranker.meta.json"
 
@@ -67,15 +73,21 @@ class _PreLNGatedResBlock(nn.Module):
 
 
 class LineupRankerNet(nn.Module):
-    """带内置输入标准化的 Wide&Deep SwiGLU ResMLP 排序网络。"""
+    """Unified Wide&Deep SwiGLU ResMLP for card ranking (v2.0) and optional macro economy head (v2.1)."""
 
     def __init__(
         self, in_dim: int, hidden_dim: int = 192, num_blocks: int = 3, dropout: float = 0.25,
         mean: Optional[np.ndarray] = None, std: Optional[np.ndarray] = None,
         *, arch: str = "gated_wide_deep", expand_ratio: int = 2,
+        macro_dim: int = 0, economy_actions: int = len(ECONOMY_ACTIONS),
+        macro_hidden_dim: int = 128, macro_num_blocks: int = 2,
+        macro_mean: Optional[np.ndarray] = None, macro_std: Optional[np.ndarray] = None,
     ) -> None:
         super().__init__()
         self.arch = str(arch or "gated_wide_deep").strip().lower()
+        self.in_dim = int(in_dim)
+        self.macro_dim = max(0, int(macro_dim))
+        self.economy_actions = int(economy_actions)
         m_arr = np.zeros((in_dim,), dtype=np.float32) if mean is None else np.asarray(mean, dtype=np.float32)
         s_arr = np.ones((in_dim,), dtype=np.float32) if std is None else np.asarray(std, dtype=np.float32)
         s_arr = np.where(s_arr < 1e-5, 1.0, s_arr)
@@ -97,7 +109,32 @@ class LineupRankerNet(nn.Module):
             nn.Linear(hidden_dim // 2, 1),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if self.macro_dim > 0:
+            mm_arr = np.zeros((self.macro_dim,), dtype=np.float32) if macro_mean is None else np.asarray(macro_mean, dtype=np.float32)
+            ms_arr = np.ones((self.macro_dim,), dtype=np.float32) if macro_std is None else np.asarray(macro_std, dtype=np.float32)
+            ms_arr = np.where(ms_arr < 1e-5, 1.0, ms_arr)
+            self.register_buffer("macro_mean", torch.from_numpy(mm_arr))
+            self.register_buffer("macro_std", torch.from_numpy(ms_arr))
+            mh = max(32, int(macro_hidden_dim))
+            self.macro_input_proj = nn.Sequential(nn.Linear(self.macro_dim, mh), nn.LayerNorm(mh), nn.SiLU())
+            self.macro_blocks = nn.ModuleList([
+                _PreLNGatedResBlock(mh, expand_ratio=2, dropout=min(0.25, float(dropout)))
+                for _ in range(max(1, int(macro_num_blocks)))
+            ])
+            self.macro_final_norm = nn.LayerNorm(mh)
+            self.economy_head = nn.Sequential(
+                nn.Linear(mh, mh // 2), nn.SiLU(), nn.Dropout(min(0.15, float(dropout) * 0.5)),
+                nn.Linear(mh // 2, self.economy_actions),
+            )
+            self.macro_wide_head: Optional[nn.Linear] = nn.Linear(self.macro_dim, self.economy_actions)
+        else:
+            self.macro_input_proj = None
+            self.macro_blocks = None
+            self.macro_final_norm = None
+            self.economy_head = None
+            self.macro_wide_head = None
+
+    def forward_card(self, x: torch.Tensor) -> torch.Tensor:
         x_norm = (x - self.feat_mean) / self.feat_std
         h = self.input_proj(x_norm)
         for blk in self.blocks:
@@ -106,6 +143,205 @@ class LineupRankerNet(nn.Module):
         if self.wide_head is not None:
             out = out + self.wide_head(x_norm).squeeze(-1)
         return out
+
+    def forward_economy(self, macro_x: torch.Tensor) -> torch.Tensor:
+        if self.macro_dim <= 0 or self.macro_input_proj is None or self.economy_head is None:
+            raise RuntimeError("economy head is not enabled on this LineupRankerNet instance")
+        mx_norm = (macro_x - self.macro_mean) / self.macro_std
+        mh = self.macro_input_proj(mx_norm)
+        for blk in self.macro_blocks:
+            mh = blk(mh)
+        logits = self.economy_head(self.macro_final_norm(mh))
+        if self.macro_wide_head is not None:
+            logits = logits + self.macro_wide_head(mx_norm)
+        return logits
+
+    def forward(self, x: torch.Tensor, macro_x: Optional[torch.Tensor] = None) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
+        scores = self.forward_card(x)
+        if macro_x is None:
+            return scores
+        return scores, self.forward_economy(macro_x)
+
+
+class _MultiHeadOnnxWrapper(nn.Module):
+    """Explicit 2-input / 2-output wrapper for clean ONNX opset-17 export."""
+
+    def __init__(self, core_model: LineupRankerNet) -> None:
+        super().__init__()
+        self.core = core_model
+
+    def forward(self, features: torch.Tensor, macro_features: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        return self.core.forward_card(features), self.core.forward_economy(macro_features)
+
+
+def load_card_weights_from_onnx(model: LineupRankerNet, onnx_path: Path) -> int:
+    """Load card-ranking trunk weights verbatim from an existing v2.0/v2.1 ONNX model."""
+    import onnx
+    from onnx import numpy_helper
+
+    om = onnx.load(str(onnx_path))
+    init_map: Dict[str, np.ndarray] = {}
+    for t in om.graph.initializer:
+        arr = numpy_helper.to_array(t)
+        name = str(t.name)
+        if name.startswith("core."):
+            name = name[len("core."):]
+        init_map[name] = arr
+    state = model.state_dict()
+    loaded = 0
+    for k, tensor in list(state.items()):
+        if k.startswith(("macro_", "economy_")):
+            continue
+        if k not in init_map:
+            continue
+        arr = init_map[k]
+        if tuple(arr.shape) != tuple(tensor.shape):
+            continue
+        state[k] = torch.from_numpy(np.array(arr, dtype=np.float32, copy=True)).to(tensor.dtype)
+        loaded += 1
+    model.load_state_dict(state, strict=False)
+    return loaded
+
+
+def evaluate_economy_metrics(
+    logits: np.ndarray, y: np.ndarray, valid_mask: np.ndarray,
+) -> Dict[str, Any]:
+    """Compute masked accuracy, macro-F1, and per-action recall/accuracy for the economy head."""
+    n = int(len(y))
+    if n == 0:
+        return {"accuracy": 0.0, "macro_f1": 0.0, "per_action_acc": {}, "samples": 0}
+    masked = np.where(valid_mask > 0.5, logits, -1e9)
+    preds = np.argmax(masked, axis=1)
+    acc = float(np.mean(preds == y))
+    f1s: List[float] = []
+    per_action: Dict[str, Dict[str, Any]] = {}
+    for cid, cname in enumerate(ECONOMY_ACTIONS):
+        tp = int(np.sum((preds == cid) & (y == cid)))
+        fp = int(np.sum((preds == cid) & (y != cid)))
+        fn = int(np.sum((preds != cid) & (y == cid)))
+        support = tp + fn
+        prec = tp / float(tp + fp) if (tp + fp) > 0 else 0.0
+        rec = tp / float(support) if support > 0 else 0.0
+        f1 = (2.0 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        if support > 0:
+            f1s.append(f1)
+        per_action[cname] = {"support": support, "precision": round(prec, 4), "recall": round(rec, 4), "f1": round(f1, 4)}
+    return {
+        "accuracy": round(acc, 4),
+        "macro_f1": round(float(np.mean(f1s)) if f1s else 0.0, 4),
+        "per_action": per_action,
+        "samples": n,
+    }
+
+
+def train_economy_branch(
+    model: LineupRankerNet,
+    econ_data: Mapping[str, np.ndarray],
+    *,
+    device: torch.device,
+    epochs: int = 60,
+    lr: float = 1.5e-3,
+    weight_decay: float = 1.5e-2,
+    batch_size: int = 512,
+    patience: int = 12,
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """Train the macro economy head on masked advantage-weighted self-play trajectories."""
+    X_tr = np.asarray(econ_data["X_train"], dtype=np.float32)
+    y_tr = np.asarray(econ_data["y_train"], dtype=np.int64)
+    m_tr = np.asarray(econ_data["mask_train"], dtype=np.float32)
+    w_tr = np.asarray(econ_data["w_train"], dtype=np.float32)
+    X_va = np.asarray(econ_data["X_val"], dtype=np.float32)
+    y_va = np.asarray(econ_data["y_val"], dtype=np.int64)
+    m_va = np.asarray(econ_data["mask_val"], dtype=np.float32)
+
+    macro_params = [
+        p for n, p in model.named_parameters()
+        if n.startswith(("macro_", "economy_")) and p.requires_grad
+    ]
+    optimizer = torch.optim.AdamW(macro_params, lr=lr, weight_decay=weight_decay)
+    total_ep = max(1, int(epochs))
+    warmup = max(2, int(round(total_ep * 0.06)))
+
+    def _lr_fn(ep_idx: int) -> float:
+        if ep_idx < warmup:
+            return float(ep_idx + 1) / float(warmup)
+        prog = float(ep_idx - warmup) / float(max(1, total_ep - warmup))
+        return 0.02 + 0.98 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, prog)))
+
+    sched = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=_lr_fn)
+    X_tr_t = torch.from_numpy(X_tr).to(device)
+    y_tr_t = torch.from_numpy(y_tr).to(device)
+    m_tr_t = torch.from_numpy(m_tr > 0.5).to(device)
+    w_tr_t = torch.from_numpy(w_tr).to(device)
+    X_va_t = torch.from_numpy(X_va).to(device)
+
+    rng = np.random.default_rng(seed + 101)
+    n_tr = len(X_tr)
+    bs = max(64, int(batch_size))
+    best_score = -1.0
+    best_ep = 0
+    stale = 0
+    best_econ_state: Optional[Dict[str, torch.Tensor]] = None
+
+    for ep in range(1, total_ep + 1):
+        model.train()
+        perm = rng.permutation(n_tr)
+        for st in range(0, n_tr, bs):
+            idx = torch.from_numpy(perm[st: st + bs]).to(device)
+            xb = X_tr_t[idx]
+            yb = y_tr_t[idx]
+            mb = m_tr_t[idx]
+            wb = w_tr_t[idx]
+            wb = wb / wb.mean().clamp_min(1e-6)
+            xb = xb + torch.randn_like(xb) * 0.008
+            optimizer.zero_grad()
+            logits = model.forward_economy(xb)
+            masked_logits = logits.masked_fill(~mb, -1e4)
+            per_loss = F.cross_entropy(masked_logits, yb, reduction="none")
+            loss = (per_loss * wb).mean()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(macro_params, 1.0)
+            optimizer.step()
+        sched.step()
+
+        model.eval()
+        with torch.no_grad():
+            va_logits = model.forward_economy(X_va_t).detach().cpu().numpy()
+        vm = evaluate_economy_metrics(va_logits, y_va, m_va)
+        score = 0.55 * float(vm["macro_f1"]) + 0.45 * float(vm["accuracy"])
+        if score > best_score + 1e-5:
+            best_score = score
+            best_ep = ep
+            stale = 0
+            best_econ_state = {
+                k: v.detach().cpu().clone()
+                for k, v in model.state_dict().items()
+                if k.startswith(("macro_", "economy_"))
+            }
+        else:
+            stale += 1
+        if ep == 1 or ep % 10 == 0 or ep == total_ep:
+            logger.info("[Econ Ep %3d/%d] val_acc=%.4f val_macro_f1=%.4f score=%.4f (best=%d)",
+                        ep, total_ep, vm["accuracy"], vm["macro_f1"], score, best_ep)
+        if patience > 0 and ep >= max(12, warmup + patience) and stale >= patience:
+            break
+
+    if best_econ_state is not None:
+        full_state = model.state_dict()
+        for k, v in best_econ_state.items():
+            full_state[k] = v.to(full_state[k].device)
+        model.load_state_dict(full_state)
+
+    model.eval()
+    with torch.no_grad():
+        tr_logits = model.forward_economy(X_tr_t).detach().cpu().numpy()
+        va_logits_f = model.forward_economy(X_va_t).detach().cpu().numpy()
+    return {
+        "best_epoch": int(best_ep),
+        "train_metrics": evaluate_economy_metrics(tr_logits, y_tr, m_tr),
+        "val_metrics": evaluate_economy_metrics(va_logits_f, y_va, m_va),
+    }
 
 
 def _build_pairwise_indices(
@@ -443,14 +679,245 @@ def train_and_export_lineup_model(
     return {"model_path": str(out_onnx), "meta_path": str(out_meta), **meta}
 
 
+def _export_and_verify_onnx(
+    model: LineupRankerNet,
+    *,
+    out_onnx: Path,
+    probe_x: np.ndarray,
+    ref_scores: np.ndarray,
+    probe_macro: Optional[np.ndarray] = None,
+    ref_econ_logits: Optional[np.ndarray] = None,
+) -> Dict[str, Any]:
+    """Export single-head (v2.0) or multi-head (v2.1) ONNX and verify ORT parity, stability, and latency."""
+    import onnxruntime as ort
+
+    out_onnx.parent.mkdir(parents=True, exist_ok=True)
+    in_dim = int(model.in_dim)
+    macro_dim = int(model.macro_dim)
+    is_multi = macro_dim > 0
+
+    if is_multi:
+        wrapper = _MultiHeadOnnxWrapper(model).eval()
+        dummy_inputs: Any = (
+            torch.zeros((5, in_dim), dtype=torch.float32),
+            torch.zeros((1, macro_dim), dtype=torch.float32),
+        )
+        export_kwargs: Dict[str, Any] = {
+            "input_names": ["features", "macro_features"],
+            "output_names": ["scores", "economy_logits"],
+            "dynamic_axes": {
+                "features": {0: "batch"},
+                "macro_features": {0: "macro_batch"},
+                "scores": {0: "batch"},
+                "economy_logits": {0: "macro_batch"},
+            },
+            "opset_version": 17,
+        }
+        try:
+            torch.onnx.export(wrapper, dummy_inputs, str(out_onnx), dynamo=False, **export_kwargs)
+        except TypeError:
+            torch.onnx.export(wrapper, dummy_inputs, str(out_onnx), **export_kwargs)
+    else:
+        dummy_input = torch.zeros((5, in_dim), dtype=torch.float32)
+        export_kwargs = {
+            "input_names": ["features"],
+            "output_names": ["scores"],
+            "dynamic_axes": {"features": {0: "batch"}, "scores": {0: "batch"}},
+            "opset_version": 17,
+        }
+        try:
+            torch.onnx.export(model, dummy_input, str(out_onnx), dynamo=False, **export_kwargs)
+        except TypeError:
+            torch.onnx.export(model, dummy_input, str(out_onnx), **export_kwargs)
+
+    sess_opts = ort.SessionOptions()
+    sess_opts.intra_op_num_threads = 1
+    sess_opts.inter_op_num_threads = 1
+    sess = ort.InferenceSession(str(out_onnx), sess_options=sess_opts, providers=["CPUExecutionProvider"])
+
+    def _run_scores(arr: np.ndarray) -> np.ndarray:
+        feeds: Dict[str, np.ndarray] = {"features": arr.astype(np.float32, copy=False)}
+        if is_multi:
+            feeds["macro_features"] = np.zeros((1, macro_dim), dtype=np.float32)
+        return sess.run(["scores"], feeds)[0]
+
+    ort_out = _run_scores(probe_x)
+    max_abs_diff = float(np.max(np.abs(ort_out - ref_scores[: len(probe_x)]))) if len(probe_x) > 0 else 0.0
+    single_diffs = [float(abs(_run_scores(probe_x[i:i + 1])[0] - ort_out[i])) for i in range(min(8, len(probe_x)))]
+    single_vs_batch_diff = max(single_diffs) if single_diffs else 0.0
+    extreme_x = np.array([np.zeros(in_dim), np.ones(in_dim) * 10.0, np.ones(in_dim) * -10.0], dtype=np.float32)
+    extreme_finite = bool(np.all(np.isfinite(_run_scores(extreme_x))))
+
+    econ_max_diff = 0.0
+    econ_extreme_finite = True
+    if is_multi:
+        pm = probe_macro if (probe_macro is not None and len(probe_macro) > 0) else np.zeros((4, macro_dim), dtype=np.float32)
+        ort_econ = sess.run(["economy_logits"], {"features": np.zeros((1, in_dim), dtype=np.float32), "macro_features": pm.astype(np.float32)})[0]
+        if ref_econ_logits is not None and len(pm) > 0:
+            econ_max_diff = float(np.max(np.abs(ort_econ - ref_econ_logits[: len(pm)])))
+        ext_m = np.array([np.zeros(macro_dim), np.ones(macro_dim) * 10.0, np.ones(macro_dim) * -10.0], dtype=np.float32)
+        ext_m_out = sess.run(["economy_logits"], {"features": np.zeros((1, in_dim), dtype=np.float32), "macro_features": ext_m})[0]
+        econ_extreme_finite = bool(np.all(np.isfinite(ext_m_out)))
+
+    bench_x = np.zeros((10, in_dim), dtype=np.float32)
+    bench_feeds: Dict[str, np.ndarray] = {"features": bench_x}
+    bench_outs = ["scores"]
+    if is_multi:
+        bench_feeds["macro_features"] = np.zeros((1, macro_dim), dtype=np.float32)
+        bench_outs = ["scores", "economy_logits"]
+    for _ in range(5):
+        sess.run(bench_outs, bench_feeds)
+    tb = time.perf_counter()
+    for _ in range(50):
+        sess.run(bench_outs, bench_feeds)
+    cpu_latency_ms = round((time.perf_counter() - tb) * 1000.0 / 50.0, 3)
+
+    return {
+        "onnx_size_bytes": int(out_onnx.stat().st_size),
+        "cpu_latency_ms_b10": cpu_latency_ms,
+        "onnx_max_abs_diff": round(max_abs_diff, 7),
+        "single_vs_batch_diff": round(single_vs_batch_diff, 7),
+        "extreme_input_finite": bool(extreme_finite and econ_extreme_finite),
+        "economy_onnx_max_abs_diff": round(econ_max_diff, 7),
+    }
+
+
+def train_and_export_v21_from_card_onnx(
+    *,
+    init_card_onnx_path: Path,
+    economy_dataset_path: Path,
+    model_out_path: Path = DEFAULT_MODEL_OUT_PATH,
+    meta_out_path: Path = DEFAULT_META_OUT_PATH,
+    init_meta_path: Optional[Path] = None,
+    economy_epochs: int = 60,
+    economy_lr: float = 1.5e-3,
+    macro_hidden_dim: int = 128,
+    macro_num_blocks: int = 2,
+    dropout: float = 0.20,
+    patience: int = 12,
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """Upgrade an existing v2.0 card-ranker ONNX to a unified v2.1 multi-head ONNX (bit-exact card parity)."""
+    t0 = time.perf_counter()
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+
+    base_meta_p = Path(init_meta_path) if init_meta_path is not None else init_card_onnx_path.with_suffix(".meta.json")
+    base_meta: Dict[str, Any] = json.loads(base_meta_p.read_text(encoding="utf-8")) if base_meta_p.is_file() else {}
+    in_dim = int(base_meta.get("feature_dim", len(FEATURE_NAMES)))
+    hidden_dim = int(base_meta.get("hidden_dim", 192))
+    num_blocks = int(base_meta.get("num_blocks", 2))
+    expand_ratio = int(base_meta.get("expand_ratio", 2))
+    arch = str(base_meta.get("arch", "gated_wide_deep"))
+
+    econ_npz = np.load(str(economy_dataset_path), allow_pickle=False)
+    econ_data = {k: econ_npz[k] for k in econ_npz.files}
+    X_tr = np.asarray(econ_data["X_train"], dtype=np.float32)
+    macro_dim = int(X_tr.shape[1])
+    if macro_dim != len(ECONOMY_FEATURE_NAMES):
+        raise ValueError(f"economy feature dim mismatch: got {macro_dim}, expected {len(ECONOMY_FEATURE_NAMES)}")
+    macro_mean = X_tr.mean(axis=0).astype(np.float32)
+    macro_std = np.where(X_tr.std(axis=0).astype(np.float32) < 1e-5, 1.0, X_tr.std(axis=0).astype(np.float32))
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = LineupRankerNet(
+        in_dim=in_dim, hidden_dim=hidden_dim, num_blocks=num_blocks, dropout=float(dropout),
+        arch=arch, expand_ratio=expand_ratio,
+        macro_dim=macro_dim, economy_actions=len(ECONOMY_ACTIONS),
+        macro_hidden_dim=int(macro_hidden_dim), macro_num_blocks=int(macro_num_blocks),
+        macro_mean=macro_mean, macro_std=macro_std,
+    )
+    loaded_tensors = load_card_weights_from_onnx(model, init_card_onnx_path)
+    logger.info("Loaded %d card-ranker tensors verbatim from %s", loaded_tensors, init_card_onnx_path.name)
+
+    # Verify card branch matches the original ONNX before training economy branch
+    import onnxruntime as ort
+    orig_sess = ort.InferenceSession(str(init_card_onnx_path), providers=["CPUExecutionProvider"])
+    rng_p = np.random.default_rng(seed)
+    probe_x = rng_p.normal(0.0, 1.0, size=(32, in_dim)).astype(np.float32)
+    orig_feeds: Dict[str, np.ndarray] = {"features": probe_x}
+    if len(orig_sess.get_inputs()) >= 2:
+        orig_feeds[orig_sess.get_inputs()[1].name] = np.zeros((1, macro_dim), dtype=np.float32)
+    orig_scores = orig_sess.run(["scores"], orig_feeds)[0]
+
+    model.eval()
+    with torch.no_grad():
+        init_scores = model.forward_card(torch.from_numpy(probe_x)).numpy()
+    card_init_diff = float(np.max(np.abs(init_scores - orig_scores)))
+    if card_init_diff > 1e-4:
+        raise RuntimeError(f"Card weight transfer parity mismatch: max_abs_diff={card_init_diff}")
+
+    # Freeze card branch and train economy branch
+    for name, p in model.named_parameters():
+        if not name.startswith(("macro_", "economy_")):
+            p.requires_grad_(False)
+    model = model.to(device)
+    econ_report = train_economy_branch(
+        model, econ_data, device=device, epochs=economy_epochs, lr=economy_lr, patience=patience, seed=seed,
+    )
+
+    model = model.to("cpu").eval()
+    X_va_econ = np.asarray(econ_data["X_val"], dtype=np.float32)
+    probe_macro = X_va_econ[: min(64, len(X_va_econ))]
+    with torch.no_grad():
+        ref_scores = model.forward_card(torch.from_numpy(probe_x)).numpy()
+        ref_econ = model.forward_economy(torch.from_numpy(probe_macro)).numpy()
+
+    out_onnx = Path(model_out_path)
+    out_meta = Path(meta_out_path)
+    verify = _export_and_verify_onnx(
+        model, out_onnx=out_onnx, probe_x=probe_x, ref_scores=ref_scores,
+        probe_macro=probe_macro, ref_econ_logits=ref_econ,
+    )
+
+    param_count = int(sum(p.numel() for p in model.parameters()))
+    meta: Dict[str, Any] = dict(base_meta)
+    meta.update({
+        "schema_version": "2.1",
+        "model_type": "LineupRankerNet_v21_MultiHead_SwiGLU_ResMLP",
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "feature_names": list(FEATURE_NAMES),
+        "feature_dim": int(in_dim),
+        "macro_feature_names": list(ECONOMY_FEATURE_NAMES),
+        "macro_feature_dim": int(macro_dim),
+        "economy_actions": list(ECONOMY_ACTIONS),
+        "macro_hidden_dim": int(macro_hidden_dim),
+        "macro_num_blocks": int(macro_num_blocks),
+        "supports_economy_head": True,
+        "param_count": param_count,
+        "onnx_size_bytes": verify["onnx_size_bytes"],
+        "cpu_latency_ms_b10": verify["cpu_latency_ms_b10"],
+        "device_used": str(device),
+        "onnx_max_abs_diff": verify["onnx_max_abs_diff"],
+        "single_vs_batch_diff": verify["single_vs_batch_diff"],
+        "extreme_input_finite": verify["extreme_input_finite"],
+        "economy_onnx_max_abs_diff": verify["economy_onnx_max_abs_diff"],
+        "card_transfer_max_abs_diff": round(card_init_diff, 7),
+        "economy_train_samples": int(len(X_tr)),
+        "economy_val_samples": int(len(X_va_econ)),
+        "economy_best_epoch": int(econ_report["best_epoch"]),
+        "economy_train_metrics": econ_report["train_metrics"],
+        "economy_val_metrics": econ_report["val_metrics"],
+        "economy_elapsed_sec": round(time.perf_counter() - t0, 2),
+    })
+    out_meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"model_path": str(out_onnx), "meta_path": str(out_meta), **meta}
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s][%(levelname)s] %(message)s")
-    p = argparse.ArgumentParser(description="训练货币战争 v2.0 阵容排序模型并导出 ONNX")
+    p = argparse.ArgumentParser(description="Train Currency Wars Lineup Ranker (v2.0 / v2.1 Multi-Head) and export ONNX")
     p.add_argument("--data", type=str, default=str(DEFAULT_DISTILLED_LINEUPS_PATH))
     p.add_argument("--knowledge", type=str, default=str(DEFAULT_DISTILLED_KNOWLEDGE_PATH))
     p.add_argument("--self-play-pairs", type=str, nargs="*", default=[str(DEFAULT_SELF_PLAY_PAIRS_PATH)])
     p.add_argument("--pass-groups", type=str, default="")
     p.add_argument("--self-play-pair-weight", type=float, default=1.15)
+    p.add_argument("--economy-dataset", type=str, default="")
+    p.add_argument("--init-card-onnx", type=str, default="")
+    p.add_argument("--economy-epochs", type=int, default=60)
+    p.add_argument("--economy-lr", type=float, default=1.5e-3)
+    p.add_argument("--macro-hidden-dim", type=int, default=128)
+    p.add_argument("--macro-num-blocks", type=int, default=2)
     p.add_argument("--model-out", type=str, default=str(DEFAULT_MODEL_OUT_PATH))
     p.add_argument("--meta-out", type=str, default=str(DEFAULT_META_OUT_PATH))
     p.add_argument("--arch", type=str, default="gated_wide_deep", choices=["resmlp", "gated_wide_deep"])
@@ -470,9 +937,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--patience", type=int, default=15)
     p.add_argument("--seed", type=int, default=42)
     args = p.parse_args(argv)
+    if str(args.init_card_onnx or "").strip() and str(args.economy_dataset or "").strip():
+        report = train_and_export_v21_from_card_onnx(
+            init_card_onnx_path=Path(args.init_card_onnx),
+            economy_dataset_path=Path(args.economy_dataset),
+            model_out_path=Path(args.model_out),
+            meta_out_path=Path(args.meta_out),
+            economy_epochs=args.economy_epochs,
+            economy_lr=args.economy_lr,
+            macro_hidden_dim=args.macro_hidden_dim,
+            macro_num_blocks=args.macro_num_blocks,
+            dropout=min(0.25, args.dropout),
+            patience=args.patience,
+            seed=args.seed,
+        )
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
     guides = load_lineup_records_jsonl(Path(args.data))
     if not guides:
-        print(f"ERROR: 未在 {args.data} 找到有效攻略记录")
+        print(f"ERROR: no valid guide records found in {args.data}")
         return 1
     k_path = Path(args.knowledge) if str(args.knowledge or "").strip() else None
     sp_paths = [Path(s) for s in (args.self_play_pairs or []) if str(s).strip()]

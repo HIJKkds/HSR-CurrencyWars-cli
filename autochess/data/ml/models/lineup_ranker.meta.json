@@ -1,9 +1,9 @@
 {
-  "schema_version": "2.0",
-  "model_type": "LineupRankerNet_WideDeep_SwiGLU_ResMLP",
+  "schema_version": "2.1",
+  "model_type": "LineupRankerNet_v21_MultiHead_SwiGLU_ResMLP",
   "arch": "gated_wide_deep",
   "expand_ratio": 2,
-  "exported_at": "2026-12-05T19:32:14.930127+00:00",
+  "exported_at": "2026-12-06T04:29:15.571978+00:00",
   "feature_names": [
     "cost_norm",
     "is_role_carry",
@@ -65,10 +65,10 @@
   "feat_noise_std": 0.015,
   "samples_per_stage": 16,
   "negatives_per_group": 8,
-  "param_count": 474485,
-  "onnx_size_bytes": 1903948,
-  "cpu_latency_ms_b10": 0.133,
-  "device_used": "cpu",
+  "param_count": 685569,
+  "onnx_size_bytes": 2755486,
+  "cpu_latency_ms_b10": 0.341,
+  "device_used": "cuda",
   "epochs": 55,
   "best_epoch": 41,
   "best_composite_ndcg3": 0.8546,
@@ -98,7 +98,7 @@
     "mrr": 0.9653,
     "trap_avoid_rate": 0.9992
   },
-  "onnx_max_abs_diff": 1.9e-06,
+  "onnx_max_abs_diff": 2.4e-06,
   "single_vs_batch_diff": 0.0,
   "extreme_input_finite": true,
   "self_play_val_groups": 3473,
@@ -108,5 +108,124 @@
     "ndcg3": 0.7958,
     "mrr": 0.9228,
     "trap_avoid_rate": 0.9849
-  }
+  },
+  "macro_feature_names": [
+    "gold_norm",
+    "gold_mod_10_norm",
+    "interest_tier_norm",
+    "excess_above_interest_norm",
+    "can_buy_exp",
+    "can_refresh",
+    "reroll_cost_norm",
+    "free_refresh_avail",
+    "hp_norm",
+    "hp_danger",
+    "hp_critical",
+    "stage_plane_norm",
+    "stage_round_norm",
+    "level_norm",
+    "is_boss_or_final",
+    "pop_fill_ratio",
+    "has_free_pop_slot",
+    "bench_fill_ratio",
+    "bench_waiting",
+    "avg_board_star_norm",
+    "carry_star_norm",
+    "pair_count_norm",
+    "shop_open",
+    "round_shop_opened",
+    "shop_best_card_score_norm",
+    "shop_buyable_good_ratio"
+  ],
+  "macro_feature_dim": 26,
+  "economy_actions": [
+    "hold_close",
+    "buy_exp",
+    "refresh_shop",
+    "open_shop",
+    "buy_card"
+  ],
+  "macro_hidden_dim": 128,
+  "macro_num_blocks": 2,
+  "supports_economy_head": true,
+  "economy_onnx_max_abs_diff": 3.8e-06,
+  "card_transfer_max_abs_diff": 2.4e-06,
+  "economy_train_samples": 103960,
+  "economy_val_samples": 17372,
+  "economy_best_epoch": 19,
+  "economy_train_metrics": {
+    "accuracy": 0.8852,
+    "macro_f1": 0.8979,
+    "per_action": {
+      "hold_close": {
+        "support": 27315,
+        "precision": 0.9129,
+        "recall": 0.744,
+        "f1": 0.8198
+      },
+      "buy_exp": {
+        "support": 24644,
+        "precision": 0.7851,
+        "recall": 0.9227,
+        "f1": 0.8484
+      },
+      "refresh_shop": {
+        "support": 18811,
+        "precision": 0.8141,
+        "recall": 0.8421,
+        "f1": 0.8279
+      },
+      "open_shop": {
+        "support": 13609,
+        "precision": 0.9963,
+        "recall": 0.9973,
+        "f1": 0.9968
+      },
+      "buy_card": {
+        "support": 19581,
+        "precision": 0.9951,
+        "recall": 0.9986,
+        "f1": 0.9969
+      }
+    },
+    "samples": 103960
+  },
+  "economy_val_metrics": {
+    "accuracy": 0.8745,
+    "macro_f1": 0.8883,
+    "per_action": {
+      "hold_close": {
+        "support": 4548,
+        "precision": 0.8898,
+        "recall": 0.7241,
+        "f1": 0.7984
+      },
+      "buy_exp": {
+        "support": 4070,
+        "precision": 0.7724,
+        "recall": 0.9204,
+        "f1": 0.8399
+      },
+      "refresh_shop": {
+        "support": 3208,
+        "precision": 0.8036,
+        "recall": 0.8176,
+        "f1": 0.8106
+      },
+      "open_shop": {
+        "support": 2274,
+        "precision": 0.9974,
+        "recall": 0.9965,
+        "f1": 0.9969
+      },
+      "buy_card": {
+        "support": 3272,
+        "precision": 0.9936,
+        "recall": 0.9976,
+        "f1": 0.9956
+      }
+    },
+    "samples": 17372
+  },
+  "economy_elapsed_sec": 92.89
 }

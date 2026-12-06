@@ -149,7 +149,7 @@ class _RoleIndex:
 
 class _EnvState: __slots__ = ("plane", "sig", "sig_hash", "units", "n_field", "field", "active_bonds", "by_id",
                  "bonds_by_id", "owned_names", "copies", "three_star", "missing", "sustains", "best_sus",
-                 "owned_has_shield", "owned_has_healer", "ally_units", "halo_targets", "sel_env",
+                 "owned_has_shield", "owned_has_healer", "carry_count", "ally_units", "halo_targets", "sel_env",
                  "env_focus", "env_focus_fs", "active_affixes", "level", "role_scores", "unit_scores",
                  "pc_memo")
 
@@ -163,7 +163,7 @@ DEFAULT_POLICY_DNA: Dict[str, float] = {
     "halo_refresh_threshold": 74.0, "env_bond_steer_weight": 22.0, "env_card_prior_weight": 1.0,
     "strategy_lineup_synergy_weight": 18.0, "halo_lineup_synergy_weight": 24.0, "affix_avoid_weight": 22.0,
     "affix_sustain_boost": 18.0, "affix_equip_urgency": 1.0, "encounter_high_risk_hp": 65.0,
-}; DEFAULT_EXCELLENT_SUPPORTS: Tuple[str, ...] = (  "昔涟", "风堇", "星期日", "知更鸟", "知更鸟·晴歌", "缇宝", "藿藿", "花火", "寒鸦", "丹恒·腾荒", "开拓者·欢愉", )
+}; DEFAULT_EXCELLENT_SUPPORTS: Tuple[str, ...] = (  "昔涟", "千冶·刃", "风堇", "星期日", "知更鸟", "知更鸟·晴歌", "缇宝", "藿藿", "花火", "寒鸦", "丹恒·腾荒", "开拓者·欢愉", )
 SOFT_CARRY_EXEMPT_ROLES = frozenset({"瓦尔特", "那刻夏", "景元", "绯英", "大黑塔", "遐蝶"})
 # 优质辅助（花火/昔涟/缇宝/千冶·刃）与优质生存位（风堇）的显式正向权重：
 # 风堇 = 唯一被认定的一线治疗/生存核心（治疗+召唤体系），任何阵容的保活铁三角都值得为其让位，
@@ -173,9 +173,11 @@ SOFT_BONUS_ROLES = frozenset({"花火", "昔涟", "缇宝", "千冶·刃", "千�
 # SOFT_EXCELLENT_SUSTAIN_BONUS 是该白名单的显式正向权重（叠加在 SOFT_ROLE_BONUS 之上）：
 # 风堇 = 治疗+召唤体系的一线保活核心，故其综合软性先验达 +30（18+12），与顶级辅助同级甚至更高。
 # rust_bridge 把该加成折算进 soft_extra_penalty 透传给 Rust 快速引擎，保证双引擎同分。
-SOFT_EXCELLENT_SUSTAIN_ROLES = frozenset({"风堇", "藿藿", "灵砂", "白露", "符玄", "砂金"})
+SOFT_EXCELLENT_SUSTAIN_ROLES = frozenset({"风堇", "丹恒·腾荒", "藿藿", "灵砂", "白露", "符玄", "砂金"})
 SOFT_EXCELLENT_SUSTAIN_BONUS: float = 12.0
 SOFT_LOW_COST_CARRY_PENALTY: float = 24.0
+SOFT_EXTRA_CARRY_CROWDING_PENALTY: float = 14.0
+SOFT_FRONT_SUBCARRY_CROWDING_PENALTY: float = 10.0
 SOFT_EXTRA_ROLE_PENALTIES: Dict[str, float] = {"银狼LV.999": 32.0, "银狼": 32.0}
 SOFT_ROLE_BONUS: float = 18.0
 
@@ -183,7 +185,7 @@ SOFT_ROLE_BONUS: float = 18.0
 DEFAULT_CARRY_PARTNERS: Dict[str, Tuple[str, ...]] = {
     "遐蝶": ("风堇", "长夜月", "缇宝", "昔涟"), "阿格莱雅": ("星期日", "知更鸟", "知更鸟·晴歌", "藿藿"),
     "万敌": ("风堇", "符玄", "星期日", "藿藿", "缇宝"), "黄泉": ("赛飞儿", "花火", "椒丘", "灵砂"),
-    "那刻夏": ("刻律德菈", "星期日", "寒鸦", "花火", "风堇", "藿藿"),
+    "那刻夏": ("刻律德菈", "星期日", "寒鸦", "花火", "昔涟", "风堇", "藿藿"),
     "瓦尔特": ("刻律德菈", "星期日", "寒鸦", "花火", "灵砂", "风堇"),
     "姬子·启行": ("刻律德菈", "星期日", "藿藿", "知更鸟", "缇宝"),
     "白厄": ("刻律德菈", "星期日", "知更鸟", "藿藿"),
@@ -463,7 +465,7 @@ class HeuristicSelfPlayAgent:
         st = _EnvState(); st.plane = int(plane); st.level = level; st.field = field; st.units = units; n_field = len(field); st.n_field = n_field
         st.sel_env = sel_env; st.env_focus = tuple(raw_focus) if raw_focus else (); st.env_focus_fs = env_focus_fs; st.active_affixes = active_affixes; st.halo_targets = halo_targets
         by_id: Dict[int, SimUnit] = {}; bonds_by_id: Dict[int, Tuple[str, ...]] = {}; owned_names: Set[str] = set(); copies: Dict[str, int] = {}; three_star: Set[str] = set()
-        present: Set[str] = set(); sustains: List[SimUnit] = []; ally_units: List[SimUnit] = []
+        present: Set[str] = set(); sustains: List[SimUnit] = []; ally_units: List[SimUnit] = []; carry_roles: Set[str] = set()
         active_counts: Dict[str, int] = {}; active_seen: Set[str] = set()
         for pos, u in enumerate(units):
             eb = u.effective_bonds if u.emblem_bonds else u.bonds; rts = u.role_types; name = u.role_name; star = u.star
@@ -474,11 +476,12 @@ class HeuristicSelfPlayAgent:
             copies[name] = copies.get(name, 0) + (9 if star >= 3 else (3 if star == 2 else 1))
             if star >= 3: three_star.add(name)
             for rt in rts: present.add(rt)
+            if ("主c" in rts) or ("输出" in rts): carry_roles.add(name)
             is_sus = ("生存" in rts) or ("治疗" in eb) or ("守护" in eb)
             if is_sus: present.add("生存"); sustains.append(u)
             if is_sus or ("辅助" in rts): ally_units.append(u)
         st.active_bonds = active_counts; st.by_id = by_id; st.bonds_by_id = bonds_by_id; st.owned_names = frozenset(owned_names); st.copies = copies; st.three_star = frozenset(three_star)
-        st.missing = frozenset({"主c", "辅助", "生存"} - present); st.sustains = sustains; st.ally_units = ally_units
+        st.missing = frozenset({"主c", "辅助", "生存"} - present); st.sustains = sustains; st.ally_units = ally_units; st.carry_count = len(carry_roles)
         if sustains:
             st.best_sus = max(sustains, key=lambda x: (x.star, x.cost)); has_shield = has_healer = False
             for x in sustains:
@@ -721,6 +724,16 @@ class HeuristicSelfPlayAgent:
         # 9. 角色软性约束：对非豁免 3 费及以下主C 施加软性惩罚；对指定核心辅助施加软性奖励
         if is_carry and spec.cost <= 3 and role_name not in SOFT_CARRY_EXEMPT_ROLES:
             score -= SOFT_LOW_COST_CARRY_PENALTY
+        if (
+            is_carry and plane >= 2 and primary_carry is not None
+            and role_name != pc_name and pc_viable and primary_carry.star >= 2
+            and not partner_matched and not is_support and not is_sustain
+            and owned_copies == 0
+        ):
+            if st.carry_count >= 2:
+                score -= SOFT_EXTRA_CARRY_CROWDING_PENALTY * (1.4 if plane >= 3 else 1.0)
+            if spec.preferred_row == "front":
+                score -= SOFT_FRONT_SUBCARRY_CROWDING_PENALTY
         if role_name in SOFT_EXTRA_ROLE_PENALTIES:
             score -= SOFT_EXTRA_ROLE_PENALTIES[role_name]
         if role_name in SOFT_BONUS_ROLES:

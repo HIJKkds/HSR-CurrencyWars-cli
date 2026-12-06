@@ -28,6 +28,7 @@ struct EnvSnap {
     best_sus_cost: u8,
     owned_has_shield: bool,
     owned_has_healer: bool,
+    carry_count: u8,
     halo_mask: u64,
     eff_affix_start: usize,
     pc_role: Option<u8>,
@@ -94,6 +95,7 @@ impl<'a> HeuristicAgent<'a> {
         let mut best_sus_cost = 0u8;
         let mut owned_has_shield = false;
         let mut owned_has_healer = false;
+        let mut carry_mask = 0u64;
 
         let mut halo_mask = 0u64;
         for &(_, t) in &env.modifiers.selected_halos {
@@ -125,6 +127,7 @@ impl<'a> HeuristicAgent<'a> {
             }
             if (ch.flags & CF_CARRY) != 0 {
                 present_mask |= 1;
+                carry_mask |= rbit;
                 let adv_eq = u
                     .items_slice()
                     .iter()
@@ -198,6 +201,7 @@ impl<'a> HeuristicAgent<'a> {
             best_sus_cost,
             owned_has_shield,
             owned_has_healer,
+            carry_count: carry_mask.count_ones() as u8,
             halo_mask,
             eff_affix_start: Self::eff_affix_start(env),
             pc_role,
@@ -474,6 +478,24 @@ impl<'a> HeuristicAgent<'a> {
         // 9. Soft role constraints
         if is_carry && ch.cost <= 3 && (ch.flags & CF_SOFT_EXEMPT) == 0 {
             score -= 24.0;
+        }
+        if is_carry
+            && plane >= 2
+            && snap.pc_role.is_some()
+            && snap.pc_role != Some(role_id)
+            && snap.pc_viable
+            && snap.pc_star >= 2
+            && !partner_matched
+            && !is_support
+            && (ch.flags & CF_SUSTAIN) == 0
+            && owned_copies == 0
+        {
+            if snap.carry_count >= 2 {
+                score -= 14.0 * if plane >= 3 { 1.4 } else { 1.0 };
+            }
+            if ch.preferred_row == ROW_FRONT {
+                score -= 10.0;
+            }
         }
         score -= ch.soft_extra_penalty;
         if (ch.flags & CF_SOFT_BONUS) != 0 {

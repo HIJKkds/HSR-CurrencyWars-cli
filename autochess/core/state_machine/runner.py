@@ -62,6 +62,8 @@ class CurrencyWarGameRunner:
         self._last_state_name = ""
         self._last_combat_activity_ts: float = 0.0
         self._steady_combat_streak: int = 0
+        self._no_ui_noncombat_streak: int = 0
+        self._last_full_ocr_ts: float = 0.0
         self.hotkey_settings = getattr(GLOBAL_SETTINGS, "hotkey", None)
         self._hotkey_manager = None
         combat_node = self.state_machine.get_state(StateID.COMBAT)
@@ -297,6 +299,8 @@ class CurrencyWarGameRunner:
             except Exception as exc: logger.debug("重置进度看门狗失败: %s", exc)
         self._last_combat_activity_ts = 0.0
         self._steady_combat_streak = 0
+        self._no_ui_noncombat_streak = 0
+        self._last_full_ocr_ts = 0.0
         self._last_combat_unknown_log_ts = 0.0
         self._coach_guidance_mtime = -1.0
         # 跨局残留清理：技能栏闪现计时起点与按 V 冷却戳若不重置，新局首次战斗会继承上一局的时间戳
@@ -304,7 +308,6 @@ class CurrencyWarGameRunner:
         self._auto_battle_ui_since_ts = None
         self._last_auto_v_ts = 0.0
         self._unknown_since_ts = None
-        self._last_unknown_esc_ts = 0.0
         rec = getattr(self, "_recognizer", None)
         if rec is not None:
             try:
@@ -567,6 +570,74 @@ class CurrencyWarGameRunner:
             return rec.process_and_identify(frame, source_name, capture_ms = cap_ms, save_session = False, write_preview_file = False, render_annotations = self._should_render_preview()) or {}
         if hasattr(rec, "recognize"): return rec.recognize(frame) or {}
         return {}
+    def _maybe_enrich_unknown_full_ocr(self, ctx: PerceptionContext, frame: Any, *, min_interval_s: float = 1.5) -> bool:
+        """On-demand full-frame OCR fallback for stable non-combat UNKNOWN frames."""
+        if frame is None or getattr(frame, "size", 0) == 0 or ctx is None:
+            return False
+        extra = getattr(ctx, "extra_info", None)
+        if not isinstance(extra, dict):
+            extra = {}
+            ctx.extra_info = extra
+        if extra.get("_full_frame_ocr_done"):
+            return False
+        dets = getattr(ctx, "detections", None) or ()
+        if any(d.get("class_name") == "btn_auto_battle" for d in dets if isinstance(d, dict)):
+            return False
+        from core.state_machine._runner.guards import combat_window_active
+        if combat_window_active(self):
+            return False
+        now = time.monotonic()
+        if (now - float(getattr(self, "_last_full_ocr_ts", 0.0) or 0.0)) < float(min_interval_s):
+            return False
+        ocr_eng = extra.get("ocr_engine")
+        if ocr_eng is None:
+            rec = getattr(self, "_recognizer", None)
+            ocr_eng = getattr(rec, "ocr_engine", None) if rec is not None else None
+        if ocr_eng is None:
+            try:
+                from core.perception.ocr_engine import get_shared_ocr_engine
+                ocr_eng = get_shared_ocr_engine()
+            except Exception:
+                ocr_eng = None
+        if ocr_eng is None or not callable(getattr(ocr_eng, "recognize_full_frame", None)):
+            return False
+        self._last_full_ocr_ts = now
+        try:
+            tokens = ocr_eng.recognize_full_frame(frame, max_width = 1280, use_cache = True) or []
+        except Exception as exc:
+            logger.debug("UNKNOWN full-frame OCR fallback error: %s", exc)
+            return False
+        extra["_full_frame_ocr_done"] = True
+        if not tokens:
+            return False
+        existing = list(getattr(ctx, "ocr_tokens", None) or ())
+        seen = {
+            (str(t.get("text") or "").strip(), int(round(float((t.get("center") or (0, 0))[0]) / 24.0)), int(round(float((t.get("center") or (0, 0))[1]) / 24.0)))
+            for t in existing if isinstance(t, dict) and t.get("text")
+        }
+        added = 0
+        for tok in tokens:
+            if not isinstance(tok, dict):
+                continue
+            txt = str(tok.get("text") or "").strip()
+            if not txt:
+                continue
+            cx, cy = tok.get("center") or (0, 0)
+            sig = (txt, int(round(float(cx) / 24.0)), int(round(float(cy) / 24.0)))
+            if sig in seen:
+                continue
+            seen.add(sig)
+            existing.append(tok)
+            added += 1
+        ctx.ocr_tokens = existing
+        merged_all = " ".join(str(t.get("text") or "").strip() for t in existing if isinstance(t, dict) and t.get("text"))
+        if merged_all:
+            ctx.all_ocr_text = merged_all
+        extra.pop("_cached_all_texts", None)
+        extra.pop("_cached_has_any_ocr", None)
+        extra["_full_frame_ocr_added"] = added
+        logger.info("UNKNOWN full-frame OCR fallback added %d tokens (total=%d)", added, len(existing))
+        return added > 0 or bool(existing)
     def _invalidate_caches_for_action(self, rec: Any, act_res: Optional[ActionResult], act_type: str) -> None:
         if act_res is None or not getattr(act_res, "success", False) or not act_type: return
         try:
@@ -663,20 +734,28 @@ class CurrencyWarGameRunner:
                     self._sync_match_lifecycle_and_partner(ctx)
                     self._observe_progress_watchdog(ctx)
                     has_interactive_ui = any(d.get("class_name") in _INTERACTIVE_UI_CLASSES for d in dets)
+                    ocr_recovered_no_ui = False
                     if not has_interactive_ui:
                         from core.state_machine._runner.guards import combat_window_active
                         if combat_window_active(self):
                             self._steady_combat_streak += 1
+                            self._no_ui_noncombat_streak = 0
                         else:
                             self._steady_combat_streak = 0
-                        guard_res = self._combat_in_progress_guard(ctx)
-                        self.state_machine.current_state = StateID.UNKNOWN
-                        self._check_unknown_timeout_snapshot(frame, "unknown", has_detections = bool(dets))
-                        unstuck_res = self._maybe_run_unstuck(ctx, "unknown")
-                        last_desc = unstuck_res.message if unstuck_res is not None and getattr(unstuck_res, "message", "") else guard_res.message
-                        self._emit_tick_status(tick_count, "unknown", last_desc, ctx, self._resolve_current_hp(ctx, self.board_ledger), 0.0)
-                        self._stop_event.wait(float(getattr(GLOBAL_SETTINGS.timing, "combat_poll_sleep_s", 0.22) or 0.22))
-                        continue
+                            self._no_ui_noncombat_streak = int(getattr(self, "_no_ui_noncombat_streak", 0) or 0) + 1
+                            if self._no_ui_noncombat_streak >= 2 and self._maybe_enrich_unknown_full_ocr(ctx, frame):
+                                ocr_recovered_no_ui = True
+                        if not ocr_recovered_no_ui:
+                            guard_res = self._combat_in_progress_guard(ctx)
+                            self.state_machine.current_state = StateID.UNKNOWN
+                            self._check_unknown_timeout_snapshot(frame, "unknown", has_detections = bool(dets))
+                            unstuck_res = self._maybe_run_unstuck(ctx, "unknown")
+                            last_desc = unstuck_res.message if unstuck_res is not None and getattr(unstuck_res, "message", "") else guard_res.message
+                            self._emit_tick_status(tick_count, "unknown", last_desc, ctx, self._resolve_current_hp(ctx, self.board_ledger), 0.0)
+                            self._stop_event.wait(float(getattr(GLOBAL_SETTINGS.timing, "combat_poll_sleep_s", 0.22) or 0.22))
+                            continue
+                    else:
+                        self._no_ui_noncombat_streak = 0
                     if any(d.get("class_name") == "btn_auto_battle" for d in dets) and not any(d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in dets):
                         self._steady_combat_streak = 0
                         guard_res = self._combat_in_progress_guard(ctx)
@@ -699,6 +778,12 @@ class CurrencyWarGameRunner:
                         self._emit_tick_status(tick_count, "lobby", msg, ctx, self._resolve_current_hp(ctx, self.board_ledger), 1.0)
                         continue
                     step_report = self.state_machine.step(ctx, executor = self.executor)
+                    if (
+                        getattr(self.state_machine, "current_state", StateID.UNKNOWN) == StateID.UNKNOWN
+                        and getattr(ctx, "is_stable", False)
+                        and self._maybe_enrich_unknown_full_ocr(ctx, frame)
+                    ):
+                        step_report = self.state_machine.step(ctx, executor = self.executor)
                     self.match_quota.note_state(getattr(self.state_machine, "current_state", None))
                     self._sync_match_lifecycle_and_partner(ctx, skip_perception_update = True)
                     current_state_val = self.state_machine.current_state.value if getattr(self.state_machine, "current_state", None) else ""

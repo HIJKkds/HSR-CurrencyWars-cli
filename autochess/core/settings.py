@@ -96,10 +96,10 @@ def _default_economy_policy() -> Dict[str, Any]:
         "default_min_spend_gold": 10, "main_bond_urgency_bonus": 0.0, "final_stage_code": "3-7", "exp_interest_buffer": 4,
         "hp_tiers": {
             "healthy_min": 50, "warning_min": 30, "danger_min": 16, "critical_max": 15,
-            "roll_mult": {"healthy": 1.00, "warning": 1.15, "danger": 1.35, "critical": 1.50},
-            "roll_add": {"healthy": 0.00, "warning": 0.18, "danger": 0.42, "critical": 1.00},
-            "exp_mult": {"healthy": 1.00, "warning": 1.15, "danger": 1.25, "critical": 1.20},
-            "exp_add": {"healthy": 0.00, "warning": 0.14, "danger": 0.28, "critical": 0.45},
+            "roll_mult": {"healthy": 1.00, "warning": 1.25, "danger": 1.50, "critical": 1.75},
+            "roll_add": {"healthy": 0.00, "warning": 0.30, "danger": 0.70, "critical": 1.25},
+            "exp_mult": {"healthy": 1.00, "warning": 1.05, "danger": 0.80, "critical": 0.55},
+            "exp_add": {"healthy": 0.00, "warning": 0.05, "danger": 0.00, "critical": 0.00},
         },
         "plane_multipliers": {"1": {"roll": 0.70, "exp": 0.95}, "2": {"roll": 1.00, "exp": 1.15},
                               "3": {"roll": 1.20, "exp": 1.00}},
@@ -229,10 +229,10 @@ _SPECS: Dict[str, tuple] = {
         ("target_aspect_ratio", 16.0 / 9.0), ("park_cursor_safe_pos", _TF, (0.02, 0.50)),
     ),
     "TimingSettings": (
-        ("modal_card_to_confirm_delay_s", 0.12), ("click_min_delay_ms", 55), ("click_max_delay_ms", 95),
+        ("modal_card_to_confirm_delay_s", 0.22), ("click_min_delay_ms", 55), ("click_max_delay_ms", 95),
         ("click_delay_sigma", 10.0), ("fast_restore_delay_s", 0.012), ("drag_duration_s", 0.22),
         ("drag_steps", 12), ("drag_clip_margin", 40), ("key_press_hold_s", 0.04),
-        ("visual_transition_timeout_s", 0.26), ("visual_transition_poll_interval_s", 0.04), ("runner_loop_tick_target_s", 0.18), ("combat_poll_sleep_s", 0.22),
+        ("visual_transition_timeout_s", 0.85), ("visual_transition_poll_interval_s", 0.06), ("runner_loop_tick_target_s", 0.35), ("combat_poll_sleep_s", 0.30),
     ),
     "StrategySettings": (
         ("role_synergy_score", 25.0), ("main_bond_synergy_score", 30.0), ("sec_bond_synergy_score", 15.0),

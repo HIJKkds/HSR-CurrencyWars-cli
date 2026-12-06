@@ -330,6 +330,78 @@ class RapidOCREngine:
                 if use_cache and cache_key: self._cache_put(cache_key, res)
         return outputs
 
+    def recognize_full_frame(self, image: np.ndarray, *, max_width: int = 1280, use_cache: bool = True) -> List[Dict[str, Any]]:
+        '''全屏 DBNet+Rec OCR（按需用于 UNKNOWN 未知界面的文本/坐标兜底恢复），自带缩放与帧指纹缓存。'''
+        if image is None or not isinstance(image, np.ndarray) or image.size == 0:
+            return []
+        h, w = image.shape[:2]
+        if h <= 0 or w <= 0:
+            return []
+        scale = 1.0
+        target = image
+        if max_width > 0 and w > max_width:
+            scale = float(max_width) / float(w)
+            new_h = max(32, int(round(h * scale)))
+            target = cv2.resize(image, (int(max_width), new_h), interpolation=cv2.INTER_AREA)
+        cache_key = ''
+        if use_cache:
+            fp = compute_roi_cache_fingerprint(target)
+            if fp:
+                cache_key = f'full:{int(max_width)}:{fp}'
+                with self._cache_lock:
+                    full_cache = getattr(self, '_full_frame_cache', None)
+                    if isinstance(full_cache, OrderedDict) and cache_key in full_cache:
+                        full_cache.move_to_end(cache_key)
+                        return [dict(item) for item in full_cache[cache_key]]
+        if self.ocr is None:
+            self.ocr = self._build_rapid_ocr()
+        try:
+            results, _ = self.ocr(target)
+        except Exception as exc:
+            logger.debug('全屏兜底 OCR 推理失败: %s', exc)
+            return []
+        tokens: List[Dict[str, Any]] = []
+        inv = 1.0 / scale if scale > 0 else 1.0
+        for item in (results or ()):
+            if not isinstance(item, (list, tuple)) or len(item) < 3:
+                continue
+            pts, raw_txt, raw_score = item[0], item[1], item[2]
+            txt = str(raw_txt or '').strip()
+            try:
+                score_val = float(raw_score)
+            except (TypeError, ValueError):
+                score_val = 0.0
+            if not txt or score_val < self.text_score_thresh:
+                continue
+            if not isinstance(pts, (list, tuple)) or len(pts) < 4:
+                continue
+            try:
+                xs = [float(p[0]) * inv for p in pts]
+                ys = [float(p[1]) * inv for p in pts]
+                x1 = max(0, min(w - 1, int(round(min(xs)))))
+                y1 = max(0, min(h - 1, int(round(min(ys)))))
+                x2 = max(x1 + 1, min(w, int(round(max(xs)))))
+                y2 = max(y1 + 1, min(h, int(round(max(ys)))))
+            except (TypeError, ValueError, IndexError):
+                continue
+            tokens.append({
+                'text': txt,
+                'score': round(score_val, 3),
+                'box': [x1, y1, x2, y2],
+                'center': (int(round((x1 + x2) * 0.5)), int(round((y1 + y2) * 0.5))),
+            })
+        if use_cache and cache_key:
+            with self._cache_lock:
+                full_cache = getattr(self, '_full_frame_cache', None)
+                if not isinstance(full_cache, OrderedDict):
+                    full_cache = OrderedDict()
+                    self._full_frame_cache = full_cache
+                full_cache[cache_key] = [dict(item) for item in tokens]
+                full_cache.move_to_end(cache_key)
+                while len(full_cache) > 8:
+                    full_cache.popitem(last=False)
+        return tokens
+
     @staticmethod
     def _parse_strict_gold(text: str, clean_confusions: bool = True) -> Optional[int]:
         '''金币严格解析（整串优先，失败再按词元收敛，中文噪声整串拒收）。'''; _, parse_reading = _numeric_types(); raw = str(text or '').strip()

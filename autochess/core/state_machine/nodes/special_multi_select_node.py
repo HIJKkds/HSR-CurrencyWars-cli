@@ -26,6 +26,49 @@ from core.state_machine.nodes.shared_helpers import (_extract_slot_ocr_if_needed
 from core.state_machine.nodes.modals.unknown_modal import pick_leftmost_special_card
 logger = logging.getLogger("StateNodes.SpecialMultiSelect"); _SAFE_EXIT_MAX_STREAK = 6
 def _special_shop_cards(ctx: PerceptionContext) -> List[Dict[str, Any]]: return [d for d in (getattr(ctx, "detections", []) or []) if d.get("class_name") == "slot_shop"]
+def _synthesize_equipment_cards_from_ocr(ctx: PerceptionContext, equipment_mgr: Optional[EquipmentManager]) -> List[Dict[str, Any]]:
+    """When YOLO misses slot_shop cards on an equipment / hacker-mod selection modal, synthesize cards from full-screen OCR tokens."""
+    tokens = list(getattr(ctx, "ocr_tokens", None) or ())
+    if not tokens or equipment_mgr is None:
+        return []
+    res = getattr(ctx, "resolution", (1920, 1080))
+    sw = float(res[0]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[0] > 0 else 1920.0
+    sh = float(res[1]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[1] > 0 else 1080.0
+    synth: List[Dict[str, Any]] = []
+    seen_names: Set[str] = set()
+    for tok in tokens:
+        if not isinstance(tok, dict):
+            continue
+        raw_txt = str(tok.get("text") or tok.get("raw_text") or "").strip()
+        if len(raw_txt) < 2:
+            continue
+        box = tok.get("box")
+        if isinstance(box, (list, tuple)) and len(box) >= 4:
+            x1, y1, x2, y2 = float(box[0]), float(box[1]), float(box[2]), float(box[3])
+            cx, cy = (x1 + x2) * 0.5, (y1 + y2) * 0.5
+        else:
+            c = tok.get("center") or (0.0, 0.0)
+            cx = float(c[0]) if isinstance(c, (list, tuple)) and len(c) >= 1 else 0.0
+            cy = float(c[1]) if isinstance(c, (list, tuple)) and len(c) >= 2 else 0.0
+            x1, y1, x2, y2 = cx - 80.0, cy - 40.0, cx + 80.0, cy + 40.0
+        if cy > 0.0 and not (0.12 * sh <= cy <= 0.88 * sh):
+            continue
+        eq_name = equipment_mgr.resolve_equipment_name(raw_txt)
+        if not eq_name or eq_name in seen_names:
+            continue
+        if any(abs(cx - _det_center(prev)[0]) < 0.06 * sw for prev in synth) and cx > 0.0:
+            continue
+        seen_names.add(eq_name)
+        synth.append({
+            "class_name": "slot_shop",
+            "box": [x1, y1, x2, y2],
+            "center": (int(round(cx)), int(round(cy))),
+            "ocr_text": raw_txt,
+            "text": raw_txt,
+            "_ocr_synthesized": True,
+        })
+    synth.sort(key=lambda c: _det_center(c)[0])
+    return synth if len(synth) >= 2 else []
 def _modal_header_ocr(shop_cards: List[Dict[str, Any]], ctx: PerceptionContext) -> str:
     extra = getattr(ctx, "extra_info", None)
     if isinstance(extra, dict) and "_special_header_ocr" in extra: return str(extra.get("_special_header_ocr") or "")
@@ -55,6 +98,10 @@ def _special_prefs(node: Any) -> Dict[str, Any]:
     return prefs if isinstance(prefs, dict) else {}
 def _build_modal_ctx(node: Any, ctx: PerceptionContext, cards_with_ocr: Optional[List[Tuple[Dict[str, Any], str]]] = None, modal_confirm_btn: Optional[Dict[str, Any]] = None,) -> SpecialModalContext:
     shop_cards = _special_shop_cards(ctx)
+    if len(shop_cards) < 2:
+        ocr_cards = _synthesize_equipment_cards_from_ocr(ctx, getattr(node, "equipment_mgr", None))
+        if len(ocr_cards) >= 2:
+            shop_cards = ocr_cards
     if cards_with_ocr is None: _extract_slot_ocr_if_needed(shop_cards, ctx, force_full_det = True); cards_with_ocr = [(c, resolve_card_option_text(c, ctx) or _get_card_ocr_text(c, ctx)) for c in shop_cards]
     header_ocr = _modal_header_ocr(shop_cards, ctx); all_card_text = "".join("".join(t.split()) for _, t in cards_with_ocr)
     full_ocr = all_card_text + "".join(header_ocr.split()) + "".join(str(getattr(ctx, "all_ocr_text", "") or "").split()); return SpecialModalContext(node = node, ctx = ctx, shop_cards = shop_cards, cards_with_ocr = cards_with_ocr, all_card_text = all_card_text, full_ocr_text = full_ocr, modal_confirm_btn = modal_confirm_btn if modal_confirm_btn is not None else find_modal_confirm_button(ctx), special_cfg = load_modal_config(node._special_db_path, "special_multi_select"), dreamweave_cfg = load_modal_config(node._dreamweave_db_path, "dreamweave"), chimera_cfg = load_modal_config(node._chimera_db_path, "chimera_garden"), ui_keywords = get_special_modal_ui_keywords(), special_prefs = _special_prefs(node),)
@@ -94,7 +141,12 @@ class SpecialMultiSelectStateNode(BaseStateNode):
         mctx = self._build_modal_context(ctx, cards_with_ocr = matched_cards); mctx.chimera_cfg = chimera_cfg
         return ChimeraGardenHandler().execute(mctx, matched_cards, executor)
     def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
-        if not _special_shop_cards(ctx):
+        shop_cards = _special_shop_cards(ctx)
+        if len(shop_cards) < 2:
+            ocr_cards = _synthesize_equipment_cards_from_ocr(ctx, self.equipment_mgr)
+            if len(ocr_cards) >= 2:
+                shop_cards = ocr_cards
+        if not shop_cards:
             try:
                 from core.state_machine.nodes.modals.train_shop import (SHOP_SURFACE_TRAIN, classify_shop_surface, close_train_shop_popup,)
                 if classify_shop_surface(ctx, extra = getattr(ctx, "extra_info", None), shop_cards = [], board_ledger = self.board_ledger, policy_engine = self.policy_engine,) == SHOP_SURFACE_TRAIN: ok_exit, strategy = close_train_shop_popup(executor, ctx, node = self, board_ledger = self.board_ledger, reason = "列车商店无可识别卡面"); return ActionResult(success = ok_exit, action_type = "special_train_shop_exit", message = f"列车商店无 slot_shop 卡面，弹窗专用关闭[{strategy}]退出")

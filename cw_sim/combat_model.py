@@ -419,7 +419,7 @@ class DualAxisCombatModel:
             sup_star = max(1, min(3, int(sup.star))); bonus = float(rule["carry_dps_bonus_by_star"].get(sup_star, 0.30)); bonus += float((rule.get("signature_bonus") or {}).get(best_c.role_name, 0.0))
             specialist_carry_bonus[best_c.uid] = specialist_carry_bonus.get(best_c.uid, 0.0) + bonus; specialist_synergy_hits += 1
         raw_dps = raw_ehp = support_amp_sum = 0.0; has_carry = has_support = has_sustain = False
-        front_count = unrelated_pure_carry_count = unrelated_heavy_carry_count = 0; same_bond_extra_pure_carry_count = extra_hybrid_carry_count = 0
+        front_count = unrelated_pure_carry_count = unrelated_heavy_carry_count = front_subcarry_hijack_count = 0; same_bond_extra_pure_carry_count = extra_hybrid_carry_count = 0
         primary_fit_offensive_adv = primary_basic_comp = primary_carry_star = primary_carry_cost = 0; compatible_support_hits = compatible_sustain_hits = 0
         sustain_entries: List[Tuple[float, float, bool, str]] = []; team_vuln_aura_active = False
         for u in field_units:
@@ -434,6 +434,11 @@ class DualAxisCombatModel:
             shares_carry_bond = bool(primary_combat_bonds and (u_combat_bonds & primary_combat_bonds)); shares_carry_mech = bool(primary_mech_bonds and (u_mech_bonds & primary_mech_bonds))
             is_primary_carry_unit = bool(primary_carry is not None and u.uid == primary_carry.uid)
             is_extra_pure_carry = bool(is_pure_carry and primary_carry is not None and not is_primary_carry_unit)
+            is_front_subcarry_hijack = bool(
+                is_extra_pure_carry and primary_carry is not None and primary_carry.zone == "front"
+                and u.preferred_row == "both" and u.zone == "front"
+            )
+            if is_front_subcarry_hijack: front_subcarry_hijack_count += 1
             is_extra_hybrid_carry = bool(is_carry and not is_pure_carry and primary_carry is not None and not is_primary_carry_unit)
             is_viable_carry_u = self.is_viable_late_carry(u.role_name, c, u.role_types or (), u.effective_bonds)
             if is_primary_carry_unit: u_dps *= (1.48 if is_pure_carry else 1.24) if is_viable_carry_u else (1.35 if is_pure_carry else 1.20); primary_carry_star = st; primary_carry_cost = c
@@ -481,7 +486,7 @@ class DualAxisCombatModel:
                 elif plane == 2: u_dps *= 0.92 if is_primary_carry_unit else 0.94
                 else: u_dps *= 0.88 if is_primary_carry_unit else 0.92
             if u.preferred_row != "both" and u.zone in ("front", "back") and u.zone != u.preferred_row: u_dps *= 0.86; u_ehp *= 0.88
-            elif u.zone == "front": u_ehp *= 1.15
+            elif u.zone == "front" and not is_front_subcarry_hijack: u_ehp *= 1.15
             adv_cnt = fit_adv_cnt = mismatch_adv_cnt = emblem_cnt = sup_fit_cnt = bis_cnt = comp_cnt = 0
             for it in u.equipped_items:
                 if not it or it == "垃圾袋": continue
@@ -533,6 +538,9 @@ class DualAxisCombatModel:
         light_unrel = max(0, unrelated_pure_carry_count - unrelated_heavy_carry_count)
         if light_unrel > 0: per_light = 0.99 if plane == 1 else (0.96 if plane == 2 else 0.93); carry_crowding_mult *= per_light ** light_unrel
         if extra_hybrid_carry_count >= 4 and plane >= 2: carry_crowding_mult *= (0.94 if plane == 2 else 0.90) ** (extra_hybrid_carry_count - 3)
+        if front_subcarry_hijack_count > 0 and has_support:
+            per_hijack = 0.96 if plane == 1 else (0.92 if plane == 2 else 0.90)
+            carry_crowding_mult *= per_hijack ** front_subcarry_hijack_count
         carry_gear_readiness_mult = 1.0
         if primary_carry is not None:
             eff_off = primary_fit_offensive_adv + 0.35 * primary_basic_comp
@@ -586,7 +594,7 @@ class DualAxisCombatModel:
             "sustain_overstack_dps_mult": round(sustain_overstack_dps_mult, 3), "bond_dps_mult": round(bond_dps_mult, 3), "bond_ehp_mult": round(bond_ehp_mult, 3), "bond_dps_mult_raw":
             round(bond_dps_mult_raw, 3), "bond_ehp_mult_raw": round(bond_ehp_mult_raw, 3), "triad_dps_mult": round(triad_dps_mult, 3), "triad_ehp_mult": round(triad_ehp_mult, 3), "active_bond_tiers":
             float(active_bond_tiers), "bond_tier_notes": "|".join(bond_bonus.notes), "specialist_synergy_hits": float(specialist_synergy_hits), "unrelated_pure_carry_count":
-            float(unrelated_pure_carry_count), "extra_hybrid_carry_count": float(extra_hybrid_carry_count), "sustain_count": float(sustain_count), }, }
+            float(unrelated_pure_carry_count), "extra_hybrid_carry_count": float(extra_hybrid_carry_count), "front_subcarry_hijack_count": float(front_subcarry_hijack_count), "sustain_count": float(sustain_count), }, }
 
     def stage_power_base(self, stage_id: str, *, plane: int = 1) -> Tuple[float, float]:
         index: Optional[float] = None; row = self._stage_curve.get(str(stage_id))

@@ -133,7 +133,18 @@ def get_consumable_constraints(item_name: str) -> Optional[Dict[str, Any]]:
 
 
 def get_equipment_role_constraints(item_name: str) -> Optional[Dict[str, Any]]:
-    return _table_spec(item_name, "equipment_role_constraints")
+    spec = _table_spec(item_name, "equipment_role_constraints")
+    if spec is not None: return spec
+    if not item_name or _is_empty_label(item_name): return None
+    cat_table = _cls_cfg().get("equipment_category_role_constraints")
+    if not isinstance(cat_table, dict) or not cat_table: return None
+    clean = str(item_name).strip()
+    mgr = _season_probe(clean)
+    eq = mgr.get_equipment(clean) if mgr is not None else None
+    cat = str(getattr(eq, "category", "") or "").strip() if eq is not None else ""
+    if cat and isinstance(cat_table.get(cat), dict):
+        return {**cat_table[cat], "canonical_name": str(getattr(eq, "name", "") or clean), "category": cat}
+    return None
 
 
 def is_consumable_item(item_name: str) -> bool:

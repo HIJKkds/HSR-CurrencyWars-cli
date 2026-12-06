@@ -960,6 +960,32 @@ impl<'a> SimEnv<'a> {
         false
     }
 
+    fn default_deploy_row(&self, rid: u8, star: u8, exclude_uid: Option<u32>) -> u8 {
+        let ch = &self.bundle.chars[rid as usize];
+        if ch.preferred_row == ROW_BACK {
+            return ROW_BACK;
+        }
+        if ch.preferred_row == ROW_FRONT {
+            return ROW_FRONT;
+        }
+        if ch.preferred_row == ROW_BOTH && (ch.flags & CF_PURE_CARRY) != 0 {
+            for other in &self.field {
+                if exclude_uid == Some(other.uid) {
+                    continue;
+                }
+                let och = &self.bundle.chars[other.role_id as usize];
+                if (och.flags & CF_CARRY) != 0
+                    && (och.preferred_row == ROW_FRONT
+                        || other.star > star
+                        || (other.star == star && (och.flags & CF_PURE_CARRY) != 0))
+                {
+                    return ROW_BACK;
+                }
+            }
+        }
+        ROW_FRONT
+    }
+
     pub fn deploy_unit(&mut self, uid: u32) -> bool {
         if self.field.len() >= self.max_pop() {
             return false;
@@ -979,11 +1005,7 @@ impl<'a> SimEnv<'a> {
             return false;
         }
         let mut u = self.bench.remove(pos);
-        u.zone = if self.bundle.chars[rid as usize].preferred_row == ROW_BACK {
-            ROW_BACK
-        } else {
-            ROW_FRONT
-        };
+        u.zone = self.default_deploy_row(rid, u.star, None);
         u.slot_idx = self.field.len() as u8;
         self.field.push(u);
         true
@@ -1010,11 +1032,7 @@ impl<'a> SimEnv<'a> {
         let mut b = self.bench.remove(bpos);
         let mut f = self.field.remove(fpos);
         let (bs, fs) = (b.slot_idx, f.slot_idx);
-        b.zone = if self.bundle.chars[brid as usize].preferred_row == ROW_BACK {
-            ROW_BACK
-        } else {
-            ROW_FRONT
-        };
+        b.zone = self.default_deploy_row(brid, b.star, Some(field_uid));
         b.slot_idx = fs;
         f.zone = 2;
         f.slot_idx = bs;

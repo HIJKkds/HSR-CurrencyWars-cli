@@ -977,7 +977,7 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
             self.assertEqual(reply.get("id"), 1)
             self.assertIn("result", reply)
 
-    def test_unknown_esc_fallback_only_with_detections(self):
+    def test_unknown_never_presses_esc_fallback(self):
         from types import SimpleNamespace
         from unittest.mock import MagicMock, patch
         from core.state_machine._runner.guards import RunnerGuardMonitor
@@ -989,7 +989,6 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
             executor=executor,
             board_ledger=None,
             _unknown_since_ts=None,
-            _last_unknown_esc_ts=0.0,
             _last_unknown_snap_ts=0.0,
             _last_combat_activity_ts=0.0,
             _last_combat_unknown_log_ts=0.0,
@@ -997,28 +996,13 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         )
 
         with patch("core.state_machine._runner.guards.time.monotonic", side_effect=lambda: clock[0]):
-            # First unknown tick starts timer, no ESC
             RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
             executor.press_esc.assert_not_called()
 
-            # Under 10s -> no ESC
-            clock[0] = 109.5
-            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
-            executor.press_esc.assert_not_called()
-
-            # Over 10s but NO detections -> no ESC
-            clock[0] = 111.0
-            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=False)
-            executor.press_esc.assert_not_called()
-
-            # Over 10s WITH detections -> press ESC once
-            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
-            self.assertEqual(executor.press_esc.call_count, 1)
-
-            # Within 10s cooldown -> no second ESC
+            # Even well past 12s with detections present, ESC must NEVER be pressed
             clock[0] = 115.0
             RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
-            self.assertEqual(executor.press_esc.call_count, 1)
+            executor.press_esc.assert_not_called()
 
             # Non-unknown state resets timer
             RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "shop_decision", has_detections=True)
@@ -1078,6 +1062,13 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         ctx_no_kw = PerceptionContext(frame=None, detections=dets, all_ocr_text="确认")
         self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.PROTAGONIST_SELECT, ctx_no_kw)), 0.0)
 
+        # Dimmed/disabled confirm button before dragging a hero (btn_battle=0, btn_confirm=0) still scores PROTAGONIST_SELECT once full OCR confirms title
+        dets_dimmed_confirm = [d for d in dets if d["class_name"] not in ("btn_battle", "btn_confirm")] + [
+            {"class_name": "slot_front", "box": [905, 421, 1020, 537], "conf": 0.96},
+        ]
+        ctx_dimmed = PerceptionContext(frame=None, detections=dets_dimmed_confirm, all_ocr_text="选择一个角色获得主角光环 返回备战界面 终结火铳 苦战寻宝")
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.PROTAGONIST_SELECT, ctx_dimmed)), 0.98)
+
     def test_shop_decision_tolerates_dimmed_missed_refresh(self):
         from core.state_machine.base import StateID
         from core.state_machine.context import PerceptionContext
@@ -1097,6 +1088,499 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         ctx = PerceptionContext(frame=None, detections=dets, all_ocr_text="备战阶段 2-2 购买经验 出战")
         self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.SHOP_DECISION, ctx)), 0.90)
         self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx)), 0.0)
+
+    def test_env_select_with_enemy_affix_description_not_hijacked_by_special_multi_select(self):
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.scorer import MultiModalScorer
+
+        base_cards = [
+            {"class_name": "slot_shop", "box": [210, 220, 670, 860], "conf": 0.96, "ocr": {"raw_text": "敌后破坏 开局时，使一个已生成的敌人词缀失效。"}},
+            {"class_name": "slot_shop", "box": [730, 220, 1190, 860], "conf": 0.96, "ocr": {"raw_text": "成功经验 在你升到8级后，进入接下来3个节点时，获得12经验。"}},
+            {"class_name": "slot_shop", "box": [1250, 220, 1710, 860], "conf": 0.96, "ocr": {"raw_text": "劳务派遣合同 获得随机星徽，每次进入首领节点时，获得对应羁绊的随机角色。"}},
+            {"class_name": "btn_battle", "box": [890, 950, 1270, 1020], "conf": 0.95, "ocr": {"raw_text": "十确认"}},
+        ]
+        # 1. With refresh button (exact 2026-12-06 11:13:59 screen)
+        ctx_with_ref = PerceptionContext(
+            frame=None,
+            detections=base_cards + [{"class_name": "btn_refresh", "box": [640, 960, 710, 1010], "conf": 0.94}],
+            all_ocr_text="十确认",
+        )
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.ENV_SELECT, ctx_with_ref)), 0.95)
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx_with_ref)), 0.0)
+
+        # 2. Without refresh button (0 refreshes left) still stays ENV_SELECT
+        ctx_no_ref = PerceptionContext(frame=None, detections=base_cards, all_ocr_text="十确认")
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.ENV_SELECT, ctx_no_ref)), 0.95)
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx_no_ref)), 0.0)
+
+        # 3. Genuine affix-ban modal (选择禁用 / 苍龙灌世, no refresh button) still triggers SPECIAL_MULTI_SELECT
+        ctx_real_ban = PerceptionContext(
+            frame=None,
+            detections=[
+                {"class_name": "slot_shop", "box": [240, 240, 620, 720], "conf": 0.95, "ocr": {"raw_text": "侵蚀·随从强化"}},
+                {"class_name": "slot_shop", "box": [760, 240, 1140, 720], "conf": 0.95, "ocr": {"raw_text": "区别对待"}},
+                {"class_name": "btn_battle", "box": [880, 920, 1240, 990], "conf": 0.95, "ocr": {"raw_text": "选择禁用"}},
+            ],
+            all_ocr_text="苍龙灌世 冲洗掉一个敌人词缀 选择禁用",
+        )
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx_real_ban)), 0.98)
+
+    def test_all_hacker_mod_equipment_restricted_to_silver_wolf(self):
+        import json
+        from core.decision.board_ledger import BoardLedger, FieldSlotState, ItemSlotState
+        from core.decision.equipment_engine import EquipmentManager
+        from core.decision.mechanics.equipment_catalog import get_equipment_role_constraints
+
+        eq_items = json.loads((AUTOCHESS_ROOT / "data" / "equipment.json").read_text(encoding="utf-8"))
+        hacker_items = [it["name"] for it in eq_items if it.get("category") in ("骇客改件", "改件")]
+        self.assertGreaterEqual(len(hacker_items), 26)
+
+        em = EquipmentManager()
+        for name in hacker_items + ["bdfhq", "pjxp", "sjkby", "pmbd", "xkmj", "fsmj", "xhlskd", "hykd", "hyyxkd", "glyst"]:
+            c = get_equipment_role_constraints(name)
+            self.assertIsNotNone(c, f"Missing role constraint for hacker mod: {name}")
+            self.assertTrue(em.can_equip_item_on_role(name, "银狼LV.999"), f"银狼LV.999 should be allowed: {name}")
+            self.assertTrue(em.can_equip_item_on_role(name, "银狼"), f"银狼 should be allowed: {name}")
+            self.assertFalse(em.can_equip_item_on_role(name, "那刻夏"), f"那刻夏 must be blocked: {name}")
+            self.assertFalse(em.can_equip_item_on_role(name, "火花"), f"火花 must be blocked: {name}")
+
+        # End-to-end plan_equipment_actions: 病毒防火墙 must NOT be equipped onto 那刻夏 when Silver Wolf is absent
+        ledger_no_sw = BoardLedger()
+        ledger_no_sw.field_slots = [FieldSlotState(slot_id=0, is_occupied=True, role_name="那刻夏", center=(500, 500))]
+        ledger_no_sw.unassigned_items = [ItemSlotState(slot_id=0, item_name="病毒防火墙", center=(100, 300))]
+        self.assertIsNone(em.plan_equipment_actions(ledger_no_sw))
+
+        # When 银狼LV.999 is on board, 病毒防火墙 is equipped exclusively onto 银狼LV.999
+        ledger_with_sw = BoardLedger()
+        ledger_with_sw.field_slots = [
+            FieldSlotState(slot_id=0, is_occupied=True, role_name="那刻夏", center=(500, 500)),
+            FieldSlotState(slot_id=1, is_occupied=True, role_name="银狼LV.999", center=(700, 500)),
+        ]
+        ledger_with_sw.unassigned_items = [ItemSlotState(slot_id=0, item_name="病毒防火墙", center=(100, 300))]
+        actions = em.plan_equipment_actions(ledger_with_sw)
+        self.assertIsNotNone(actions)
+        self.assertEqual(actions[0]["target_role"], "银狼LV.999")
+
+    def test_tea_break_full_ocr_fallback_without_yolo_partner_or_buttons(self):
+        from core.infra.action import ActionExecutor
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.nodes.tea_break_node import TeaBreakStateNode
+        from core.state_machine.scorer import MultiModalScorer
+
+        ocr_tokens = [
+            {"text": "1-8", "box": [814, 80, 937, 126], "center": (875, 103)},
+            {"text": "返回备战界面", "box": [1715, 87, 1868, 122], "center": (1791, 104)},
+            {"text": "菇菇嘎嘎", "box": [904, 183, 1020, 221], "center": (962, 202)},
+            {"text": "嘻嘻，我会满足你的愿望。", "box": [1296, 264, 1574, 294], "center": (1435, 279)},
+            {"text": "准备合影，记录此刻", "box": [1146, 482, 1381, 523], "center": (1263, 502)},
+            {"text": "记录场上与备战席角色，下一个奖励节点获得其", "box": [1149, 541, 1659, 572], "center": (1404, 556)},
+            {"text": "临幕装备最多的同伴", "box": [1149, 650, 1378, 680], "center": (1263, 665)},
+            {"text": "获得1个【那刻夏】。", "box": [1149, 722, 1372, 752], "center": (1260, 737)},
+            {"text": "菇菇兔", "box": [290, 800, 380, 839], "center": (335, 819)},
+            {"text": "返回", "box": [1147, 847, 1203, 875], "center": (1175, 861)},
+        ]
+        # Zero YOLO detections (only full-screen OCR tokens)
+        ctx = PerceptionContext(
+            frame=None, resolution=(1920, 1080), detections=[],
+            ocr_tokens=ocr_tokens, all_ocr_text=" ".join(t["text"] for t in ocr_tokens),
+        )
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.TEA_BREAK, ctx)), 0.95)
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.PROTAGONIST_SELECT, ctx)), 0.0)
+
+        node = TeaBreakStateNode()
+        res = node.step(ctx, ActionExecutor(dry_run=True))
+        self.assertTrue(res.success)
+        self.assertEqual(res.action_type, "tea_break_select_option")
+        self.assertIn("准备合影", res.message)
+
+    def test_hacker_mod_selection_modal_full_ocr_fallback_without_slot_shop(self):
+        from core.infra.action import ActionExecutor
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.nodes.special_multi_select_node import SpecialMultiSelectStateNode
+        from core.state_machine.scorer import MultiModalScorer
+
+        ocr_tokens = [
+            {"text": "请选择1个骇客改件", "box": [780, 140, 1140, 185], "center": (960, 162)},
+            {"text": "病毒防火墙", "box": [340, 460, 560, 505], "center": (450, 482)},
+            {"text": "数据拷贝仪", "box": [850, 460, 1070, 505], "center": (960, 482)},
+            {"text": "破解芯片", "box": [1360, 460, 1580, 505], "center": (1470, 482)},
+            {"text": "确认选择", "box": [860, 920, 1060, 970], "center": (960, 945)},
+        ]
+        ctx = PerceptionContext(
+            frame=None, resolution=(1920, 1080), detections=[],
+            ocr_tokens=ocr_tokens, all_ocr_text=" ".join(t["text"] for t in ocr_tokens),
+        )
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx)), 0.95)
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.ENV_SELECT, ctx)), 0.0)
+
+        node = SpecialMultiSelectStateNode()
+        res = node.step(ctx, ActionExecutor(dry_run=True))
+        self.assertTrue(res.success)
+        self.assertEqual(res.action_type, "special_equip_picked")
+
+    def test_runner_unknown_full_ocr_enrichment_throttled_and_combat_safe(self):
+        import numpy as np
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.runner import CurrencyWarGameRunner
+
+        runner = CurrencyWarGameRunner.__new__(CurrencyWarGameRunner)
+        runner._last_full_ocr_ts = 0.0
+        runner._last_combat_activity_ts = 0.0
+        runner._recognizer = None
+        calls = {"n": 0}
+
+        class _FakeOcr:
+            def recognize_full_frame(self, frame, *, max_width=1280, use_cache=True):
+                calls["n"] += 1
+                return [{"text": "菇菇嘎嘎", "score": 0.99, "box": [900, 180, 1020, 220], "center": (960, 200)}]
+
+        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        # 1. Blocked during auto_battle
+        ctx_combat = PerceptionContext(frame=frame, detections=[{"class_name": "btn_auto_battle"}], extra_info={"ocr_engine": _FakeOcr()})
+        self.assertFalse(runner._maybe_enrich_unknown_full_ocr(ctx_combat, frame))
+        self.assertEqual(calls["n"], 0)
+
+        # 2. Enriches non-combat UNKNOWN frame
+        ctx_unk = PerceptionContext(frame=frame, detections=[], extra_info={"ocr_engine": _FakeOcr(), "_cached_all_texts": ""})
+        self.assertTrue(runner._maybe_enrich_unknown_full_ocr(ctx_unk, frame, min_interval_s=1.5))
+        self.assertEqual(calls["n"], 1)
+        self.assertIn("菇菇嘎嘎", ctx_unk.all_ocr_text)
+        self.assertNotIn("_cached_all_texts", ctx_unk.extra_info)
+
+        # 3. Throttled on immediate next UNKNOWN frame
+        ctx_unk2 = PerceptionContext(frame=frame, detections=[], extra_info={"ocr_engine": _FakeOcr()})
+        self.assertFalse(runner._maybe_enrich_unknown_full_ocr(ctx_unk2, frame, min_interval_s=1.5))
+        self.assertEqual(calls["n"], 1)
+
+    def test_arbiter_blocks_pixel_motion_and_requires_two_frames_on_state_switch(self):
+        import numpy as np
+        from core.state_machine.arbiter import StarStateMachine
+        from core.state_machine.base import BaseStateNode, StateID
+        from core.state_machine.context import PerceptionContext
+
+        class _StubNode(BaseStateNode):
+            def __init__(self, sid, score_fn):
+                super().__init__()
+                self.state_id = sid
+                self._score_fn = score_fn
+            def evaluate_confidence(self, ctx):
+                return self._score_fn(ctx), {}
+
+        sm = StarStateMachine()
+        mode = {"state": StateID.COMBAT}
+        sm.register_node(_StubNode(StateID.COMBAT, lambda _c: 0.95 if mode["state"] == StateID.COMBAT else 0.0))
+        sm.register_node(_StubNode(StateID.SETTLEMENT, lambda _c: 0.95 if mode["state"] == StateID.SETTLEMENT else 0.0))
+
+        f_dark = np.zeros((320, 640, 3), dtype=np.uint8)
+        f_mid = np.full((320, 640, 3), 90, dtype=np.uint8)
+        f_bright = np.full((320, 640, 3), 180, dtype=np.uint8)
+        dets = [{"class_name": "btn_battle"}]
+
+        # Initial frame commits COMBAT
+        sid, _, _, _ = sm.decide(PerceptionContext(frame=f_dark, detections=dets))
+        self.assertEqual(sid, StateID.COMBAT)
+        sm.current_state = StateID.COMBAT
+
+        # Switch to SETTLEMENT while screen is still fading (dark -> mid, MAD=90): blocked by both state-switch gate and motion gate
+        mode["state"] = StateID.SETTLEMENT
+        sid1, _, _, _ = sm.decide(PerceptionContext(frame=f_mid, detections=dets))
+        self.assertEqual(sid1, StateID.UNKNOWN)
+
+        # Even on 2nd consecutive SETTLEMENT frame, large pixel motion (mid -> bright, MAD=90) must STILL block instant-modal bypass
+        sid2, _, _, _ = sm.decide(PerceptionContext(frame=f_bright, detections=dets))
+        self.assertEqual(sid2, StateID.UNKNOWN)
+
+        # Once frame settles (bright -> bright, MAD=0) with streak >= 2, SETTLEMENT passes cleanly
+        sid3, _, _, _ = sm.decide(PerceptionContext(frame=f_bright, detections=dets))
+        self.assertEqual(sid3, StateID.SETTLEMENT)
+
+    def test_wait_for_visual_transition_requires_quiet_settle_after_change(self):
+        import threading
+        import numpy as np
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from core.state_machine._runner.guards import RunnerGuardMonitor
+
+        f0 = np.zeros((320, 640, 3), dtype=np.uint8)
+        f1 = np.full((320, 640, 3), 80, dtype=np.uint8)
+        f2 = np.full((320, 640, 3), 160, dtype=np.uint8)
+        frames = iter([f0, f1, f2, f2, f2, f2])
+        grab_calls = {"n": 0}
+
+        def _grab(**_k):
+            grab_calls["n"] += 1
+            return next(frames, f2), "mem", 0.0
+
+        runner = SimpleNamespace(
+            executor=SimpleNamespace(is_fused=False),
+            _stop_event=threading.Event(),
+            _paused=False,
+            _grab_frame=_grab,
+            recognizer=SimpleNamespace(count_detections=lambda _f: 3),
+        )
+        with patch("core.state_machine._runner.guards.ActionExecutor.check_kill_switch"):
+            ok = RunnerGuardMonitor.wait_for_visual_transition(runner, prev_dets_count=2, timeout=0.9)
+        self.assertTrue(ok)
+        # Must wait through motion (f0->f1->f2) PLUS 2 consecutive quiet frames (>=5 grabs)
+        self.assertGreaterEqual(grab_calls["n"], 5)
+
+
+class TestAgentExperienceOptimizations(unittest.TestCase):
+    def test_cli_lightweight_import_and_new_subcommand_flags(self):
+        import base64
+        import json
+        import subprocess
+        from core.agent_bridge.cli import _build_parser
+
+        # 1. Pure HTTP CLI module must NOT eagerly load faiss/cv2/numpy/torch/onnxruntime
+        probe = (
+            "import sys; sys.path.insert(0, r'" + str(AUTOCHESS_ROOT) + "'); "
+            "import core.agent_bridge.cli; "
+            "heavy = [m for m in ('faiss','cv2','numpy','torch','onnxruntime') if m in sys.modules]; "
+            "print(heavy)"
+        )
+        out = subprocess.check_output([sys.executable, "-c", probe], text=True, timeout=15).strip()
+        self.assertEqual(out, "[]", f"CLI eagerly imported heavy modules: {out}")
+
+        # 2. New CLI flags & subcommands parse cleanly
+        parser = _build_parser()
+        ns_exp = parser.parse_args(["act", "buy-exp", "--times", "5", "--delay", "0.1"])
+        self.assertEqual(ns_exp.act_cmd, "buy-exp")
+        self.assertEqual(ns_exp.times, 5)
+        ns_min = parser.parse_args(["act", "pickup-all-minerals", "--rescan"])
+        self.assertEqual(ns_min.act_cmd, "pickup-all-minerals")
+        self.assertTrue(ns_min.rescan)
+        ns_wu = parser.parse_args(["act", "wait-until", "--until", "modal", "--confirm-frames", "3"])
+        self.assertEqual(ns_wu.confirm_frames, 3)
+        b64_actions = base64.b64encode(json.dumps([{"action": "buy", "index": 0}]).encode("utf-8")).decode("ascii")
+        ns_batch = parser.parse_args(["act", "batch", "--b64", b64_actions])
+        self.assertEqual(ns_batch.actions_b64, b64_actions)
+        ns_ov = parser.parse_args(["overlay", "say", "--stdin"])
+        self.assertTrue(ns_ov.stdin)
+
+        # 3. PowerShell wrapper exists and has zero hardcoded author paths
+        ps1 = REPO_ROOT / "cli_plugin" / "cw.ps1"
+        self.assertTrue(ps1.is_file(), "cli_plugin/cw.ps1 must exist")
+        ps1_txt = ps1.read_text(encoding="utf-8")
+        self.assertNotIn("A:\\StarRailAutoChess", ps1_txt)
+        self.assertNotIn("33867.LING", ps1_txt)
+
+    def test_ledger_sync_dedups_equipped_items_and_preserves_3star_crown(self):
+        from core.decision.board_ledger import BoardLedger
+        from core.decision.mechanics.ledger_sync import LedgerPerceptionSyncer
+        from core.state_machine.context import PerceptionContext
+
+        ledger = BoardLedger()
+        syncer = LedgerPerceptionSyncer()
+        # Frame 1: 3-star carry on front with 2 slot_item detections right beside it
+        hero_det = {
+            "class_name": "slot_front",
+            "name": "那刻夏",
+            "star": 3,
+            "star_probs": {1: 0.02, 2: 0.03, 3: 0.93, 4: 0.02},
+            "is_empty": False,
+            "box": [600, 420, 720, 560],
+            "center": (660, 490),
+        }
+        item_a = {
+            "class_name": "slot_item",
+            "name": "火力风暴潮",
+            "is_empty": False,
+            "box": [606, 550, 634, 578],
+            "center": (620, 564),
+        }
+        item_b = {
+            "class_name": "slot_item",
+            "name": "高周波电锯",
+            "is_empty": False,
+            "box": [644, 550, 672, 578],
+            "center": (658, 564),
+        }
+        ctx1 = PerceptionContext(frame=None, resolution=(1920, 1080), detections=[hero_det, item_a, item_b])
+        syncer.sync_from_perception(ledger, ctx1)
+        occ1 = [s for s in ledger.field_slots if s.is_occupied and s.role_name == "那刻夏"]
+        self.assertEqual(len(occ1), 1)
+        self.assertEqual(occ1[0].star, 3)
+        # Must NEVER double-attach into ["火力风暴潮", "高周波电锯", "火力风暴潮"]
+        self.assertEqual(occ1[0].equipped_items, ["火力风暴潮", "高周波电锯"])
+
+        # Frame 2: crown/halo occludes bottom star ROI -> neutral uniform star_probs & raw star=1
+        hero_occluded = dict(hero_det, star=1, star_probs={1: 0.25, 2: 0.25, 3: 0.25, 4: 0.25})
+        ctx2 = PerceptionContext(frame=None, resolution=(1920, 1080), detections=[hero_occluded, item_a, item_b])
+        syncer.sync_from_perception(ledger, ctx2)
+        occ2 = [s for s in ledger.field_slots if s.is_occupied and s.role_name == "那刻夏"]
+        self.assertEqual(len(occ2), 1)
+        self.assertEqual(occ2[0].star, 3, "3-star crowned carry must not flicker down to 1-star")
+        self.assertEqual(occ2[0].equipped_items, ["火力风暴潮", "高周波电锯"])
+
+    def test_wait_until_rejects_flash_frames_and_requires_confirm_frames(self):
+        from unittest.mock import patch
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge._lock = threading.RLock()
+        bridge._executor = types.SimpleNamespace(is_fused=False)
+        bridge._last_snapshot = {"state": {"id": "combat"}}
+        bridge._last_diagnostics = {}
+        bridge._last_ctx = None
+        bridge._sleep_releasing_lock = lambda _s: None
+
+        snaps = iter([
+            # 1. Black flash during wave transition (brightness < 14) -> ignored
+            {"ok": True, "state": {"id": "shop_decision"}, "hud": {"in_action": False, "is_modal": False},
+             "diagnostics": {"brightness": 5.0}},
+            # 2. Boss ult white overexposure flash (brightness > 235) -> ignored
+            {"ok": True, "state": {"id": "settlement"}, "hud": {"in_action": False, "is_modal": True},
+             "diagnostics": {"brightness": 248.0}},
+            # 3. Single transient zero-OCR settlement frame -> streak=1 < 2 -> NOT returned
+            {"ok": True, "state": {"id": "settlement"}, "hud": {"in_action": False, "is_modal": True},
+             "ocr_summary": "", "modal": {}, "buttons": {}, "diagnostics": {"brightness": 115.0}},
+            # 4. Still in combat -> streak resets to 0
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": True, "auto_combat": True, "is_modal": False},
+             "diagnostics": {"brightness": 110.0}},
+            # 5 & 6. Two consecutive genuine shop_decision frames -> confirmed!
+            {"ok": True, "state": {"id": "shop_decision"}, "hud": {"in_action": False, "is_modal": False},
+             "diagnostics": {"brightness": 120.0}},
+            {"ok": True, "state": {"id": "shop_decision"}, "hud": {"in_action": False, "is_modal": False},
+             "diagnostics": {"brightness": 121.0}},
+        ])
+        bridge.observe = lambda **_k: next(snaps)
+
+        with patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+            res = bridge._act_wait_until({"until": "ready", "timeout_s": 30.0, "poll_interval_s": 0.1, "confirm_frames": 2}, False)
+        self.assertTrue(res.ok)
+        self.assertEqual(res.detail.get("polls"), 6)
+        self.assertEqual(res.detail.get("confirmed_frames"), 2)
+        self.assertEqual(res.detail.get("state_id"), "shop_decision")
+
+    def test_compound_buy_exp_and_pickup_all_minerals_and_post_bag_refresh(self):
+        from unittest.mock import patch
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge._executor = types.SimpleNamespace(is_fused=False)
+        bridge._last_ctx = None
+        bridge._last_frame_dhash = "abc"
+        bridge.ledger = types.SimpleNamespace(current_gold=10)
+        bridge._handle_targets = {
+            "btn:buy_exp": {"center": (300, 960), "box": [260, 930, 340, 990]},
+            "mineral:0": {"center": (900, 500), "box": [880, 480, 920, 520]},
+            "mineral:1": {"center": (500, 500), "box": [480, 480, 520, 520]},
+            "mineral:2": {"center": (700, 500), "box": [680, 480, 720, 520]},
+            "bag:0": {"handle": "bag:0", "name": "折叠小刀", "center": (1820, 300), "box": [1800, 280, 1840, 320]},
+            "bag:1": {"handle": "bag:1", "name": "流星弓", "center": (1820, 360), "box": [1800, 340, 1840, 380]},
+        }
+        bridge._check_foreground_for_live_input = lambda _act, _d: None
+        bridge._has_live_frame_source = lambda: False
+        bridge._resolution = lambda: (1920, 1080)
+
+        clicked_pts = []
+        with patch("core.agent_bridge.runtime.click_target", side_effect=lambda _ex, t, ctx=None: (clicked_pts.append(t["center"]), True)[1]), \
+             patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+            exp_res = bridge._act_buy_exp({"times": 4, "delay_s": 0.05}, False)
+            self.assertTrue(exp_res.ok)
+            self.assertEqual(exp_res.detail.get("clicks_done"), 2)
+            self.assertEqual(exp_res.detail.get("ledger_gold"), 2)
+            self.assertEqual(exp_res.detail.get("gold_note"), "stopped_early_insufficient_gold")
+
+            clicked_pts.clear()
+            min_res = bridge._act_pickup_all_minerals({"delay_s": 0.05}, False)
+            self.assertTrue(min_res.ok)
+            self.assertEqual(min_res.detail.get("picked"), 3)
+            self.assertEqual(clicked_pts, [(500, 500), (700, 500), (900, 500)])
+
+        # Post-drag bag refresh removes stale bag:1 and re-indexes remaining item to bag:0
+        post_bag = bridge._extract_post_bag_from_dets([
+            {"class_name": "slot_item", "name": "流星弓", "is_empty": False, "box": [1800, 280, 1840, 320], "center": (1820, 300)},
+        ], refresh_handles=True)
+        self.assertEqual(len(post_bag), 1)
+        self.assertEqual(post_bag[0]["handle"], "bag:0")
+        self.assertEqual(post_bag[0]["name"], "流星弓")
+        self.assertIn("bag:0", bridge._handle_targets)
+        self.assertNotIn("bag:1", bridge._handle_targets)
+
+    def test_confirm_dialog_text_and_danger_warning(self):
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+        from core.state_machine.context import PerceptionContext
+
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge._recognizer = None
+        ctx = PerceptionContext(
+            frame=None,
+            resolution=(1920, 1080),
+            detections=[{"class_name": "btn_confirm", "box": [1020, 680, 1180, 730], "center": (1100, 705)}],
+            ocr_tokens=[
+                {"text": "提示", "box": [920, 340, 1000, 380], "center": (960, 360)},
+                {"text": "该角色已拥有主角光环，是否替换原有光环？", "box": [660, 460, 1260, 510], "center": (960, 485)},
+                {"text": "毒药专家", "box": [880, 520, 1040, 560], "center": (960, 540)},
+            ],
+        )
+        info = bridge._extract_confirm_dialog_info(
+            ctx, sw=1920, sh=1080, confirm_det=ctx.detections[0], modal_cards=[], run_ocr=True,
+        )
+        self.assertTrue(info.get("is_confirm_dialog"))
+        self.assertIn("是否替换原有光环", info.get("text", ""))
+        self.assertIn("high_risk_confirm_dialog", info.get("danger_warning", ""))
+
+    def test_unknown_stable_fallback_emits_image_and_ocr_but_combat_suppresses(self):
+        import tempfile
+        import numpy as np
+        from unittest.mock import patch
+        from core.agent_bridge.runtime import CurrencyWarsBridge, _apply_observe_projection
+        from core.decision.board_ledger import BoardLedger
+        from core.state_machine.context import PerceptionContext
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+            bridge._capture_dir = Path(tmp)
+            bridge.ledger = BoardLedger()
+            bridge._syncer = types.SimpleNamespace(sync_from_perception=lambda *_a, **_k: None)
+            bridge._handle_targets = {}
+            bridge._last_frame_dhash = ""
+            bridge._last_diagnostics = {"brightness": 120.0, "diff_mean": 0.2, "frame_changed": False, "dhash": "abc"}
+            bridge._last_combat_ts = 0.0
+            bridge.match_quota = types.SimpleNamespace(observe=lambda _c, state_id="": {"enabled": False, "quota_reached": False})
+            bridge._recognizer = types.SimpleNamespace(
+                ocr_engine=types.SimpleNamespace(
+                    recognize_full_frame=lambda _f, max_width=1280, use_cache=True: [
+                        {"text": "神秘按钮", "score": 0.96, "box": [880, 510, 1040, 570], "center": (960, 540)},
+                    ]
+                )
+            )
+            frame = np.full((360, 640, 3), 120, dtype=np.uint8)
+            ctx_unk = PerceptionContext(frame=frame, resolution=(1920, 1080), detections=[], ocr_tokens=[], all_ocr_text="")
+            snap_unk = bridge._build_snapshot(
+                ctx=ctx_unk, report={"all_slots": []}, source="test", latency_ms={"total": 10.0},
+                annotated_image=None, with_hints=False, run_ocr=True,
+            )
+            self.assertEqual(snap_unk.state["id"], "unknown")
+            self.assertIsNotNone(snap_unk.unknown_fallback)
+            fb = snap_unk.unknown_fallback
+            self.assertTrue(Path(fb["image_path"]).is_file(), "unknown_fallback.image_path must be written to disk")
+            self.assertEqual(len(fb["ocr_elements"]), 1)
+            self.assertEqual(fb["ocr_elements"][0]["text"], "神秘按钮")
+            self.assertEqual(fb["ocr_elements"][0]["center"], [960, 540])
+            compact_d = _apply_observe_projection(
+                snap_unk.to_dict(), compact=True, diagnostics_info=bridge._last_diagnostics,
+            )
+            self.assertIn("unknown_fallback", compact_d)
+            self.assertFalse(bool((compact_d.get("diagnostics") or {}).get("do_not_read_image", True)))
+
+            # Auto-combat frame MUST suppress unknown_fallback and enforce do_not_read_image=True
+            ctx_combat = PerceptionContext(
+                frame=frame, resolution=(1920, 1080),
+                detections=[{"class_name": "btn_auto_battle", "box": [1720, 40, 1800, 90], "center": (1760, 65)}],
+                ocr_tokens=[], all_ocr_text="",
+            )
+            snap_combat = bridge._build_snapshot(
+                ctx=ctx_combat, report={"all_slots": []}, source="test", latency_ms={"total": 10.0},
+                annotated_image=None, with_hints=False, run_ocr=True,
+            )
+            self.assertIsNone(snap_combat.unknown_fallback)
+            self.assertTrue(bool(snap_combat.hud.get("do_not_read_image")))
 
 
 if __name__ == "__main__":

@@ -17,11 +17,12 @@ description: >-
 ## 0. 入口唯一判定（先看工具列表，严禁混用）
 
 - **如果你当前已挂载 `cw_daemon` / `cw_observe` / `cw_act` / `cw_coach` 等原生工具（DSH 环境）**：**全程只调用这 8 个 `cw_*` 原生工具**，不要去终端执行 `cw.cmd`！
-- **如果你没有 `cw_*` 原生工具（Antigravity / 独立终端环境）**：**全程调用 PowerShell CLI**：
+- **如果你没有 `cw_*` 原生工具（Antigravity / 独立终端环境）**：**全程优先调用 PowerShell 包装器 `cw.ps1`**（绕过 `cmd.exe` 对 `->`/`&`/`|` 与 JSON 引号的转义破坏，且 CLI 已惰性导入零冷启动延迟）；CMD 环境回退 `cw.cmd`：
   ```powershell
-  $CW = "<repo_root>\cli_plugin\cw.cmd"
-  # 或 Antigravity 插件路径："$env:USERPROFILE\.gemini\config\plugins\currency-wars-cli\scripts\cw.cmd"
+  $CW = "<repo_root>\cli_plugin\cw.ps1"
+  # 或回退："<repo_root>\cli_plugin\cw.cmd" / "$env:USERPROFILE\.gemini\config\plugins\currency-wars-cli\scripts\cw.cmd"
   ```
+  - 传入含特殊字符或长 JSON 时，优先用 `--b64` / `--thought-b64` / `--stdin` / `@file`（例如 `act batch --b64 <base64>` 或 `overlay say --stdin`）。
 - CLI 启动器优先级：环境变量 `CW_REPO_DIR` / `CW_APP_DIR` / `CW_PYTHON` → 内置默认路径 → `python`。
 - **后端唯一**：所有 `cw_*` 工具默认直连桌面端统一后端 `http://127.0.0.1:18765` + `/api/v1/agent`（自动读 `logs/cw_api_server.json` 与 `CW_API_TOKEN`）；
   仅当显式设置 `CW_ALLOW_LEGACY_DAEMON=1` 且指定 `CW_BRIDGE_PORT` 时才允许走旧协议；默认严格走 `18765` 统一后端接管互斥锁。交还桌面端控制权时调用 `cw_daemon(command="release")`。
@@ -37,8 +38,8 @@ description: >-
 
 0. **自动战斗 / 画面波动期 → 绝对禁读图（覆盖以下全部条款，详见第 10 节）**：只要 `hud.auto_combat` / `hud.in_action` / `hud.auto_battle_visible` / `hud.screen_fluctuating` 任一为真或 `state.id == "combat"`，**不读任何截图**，直接 `wait_until(until="combat_end")` 或 `wait_until(until="ready")`。
 1. **所有战略事实都已是文本**：`hud`（含 `shop_surface`）、`board` / `bench` / `shop` / `bag`、`modal.cards[].ocr`、`modal.boss_preview`（首领 / 词缀 / 奇遇伙伴 / 克制对策）、`modal.protagonist_slot`、`buttons.extra`、`ocr_summary`、`hints`。**正常回合不需要看任何截图**。
-2. **只有这三种情况才按需读图**：① `cw_coach(command="poll")` 返回的某条里程碑 `needs_image_review === true`；② 你需要的那段 OCR 文本确实为空；③ `state.id == "unknown"` 持续无法归类（此时先看自动附带的像素 `diagnostics`）。
-3. **`state.id == "unknown"` 会自动附带 `diagnostics`**（`frame_changed` / `diff_mean` / `brightness` / `dhash`）：`brightness < 15` 是黑屏加载、`diff_mean < 1.5` 是静止画面、`diff_mean > 15` 是过场动画——**这些判断都不需要读图**。
+2. **只有这三种情况才按需读图（或看全图 OCR 坐标兜底）**：① `cw_coach(command="poll")` 返回的某条里程碑 `needs_image_review === true`；② 你需要的那段 OCR 文本确实为空；③ 画面稳定且非战斗期但仍落到 `state.id == "unknown"`——此时 `observe` 会自动附带 **`unknown_fallback`**（`image_path` + 全图 `ocr_elements[{text, center, box, score}]`）且 `diagnostics.do_not_read_image == false`：**有多模态能力则直接读 `unknown_fallback.image_path`；纯文本 Agent 直接按 `unknown_fallback.ocr_elements[].center` 定位按钮坐标执行 `click`**。
+3. **`state.id == "unknown"` 会自动附带 `diagnostics`**（`frame_changed` / `diff_mean` / `brightness` / `dhash`）：`brightness < 14` 是黑屏加载、`brightness > 235` 是大招白光过曝、`diff_mean > 15` 是过场动画——这些情况优先等一会（`wait_until(until="ready")`）；**只有在非战斗、非波动且无法归类时**才进入 `unknown_fallback` 读图 / 全图 OCR 兜底。
 
 ### 1.2 JSON-First 与极致省 Token 原则（严禁等待期全量轮询）
 
@@ -122,6 +123,8 @@ description: >-
 | 字段 | 含义 |
 | :--- | :--- |
 | `modal.boss_preview` | `bosses`（本局 3 位面首领）/ `affixes`（全部敌方词缀）/ `partner`（奇遇伙伴）/ `boss_counters`（克制对策、是否需奶需解控），与状态机 `boss_preview_node` 同源解析 |
+| `modal.text` / `modal.danger_warning` | 居中二次确认弹窗正文（如“是否替换原有光环”）与高危覆盖警告标志（`modal.is_confirm_dialog`），无需读图即可避免误覆盖 |
+| `unknown_fallback` | 仅在**稳定非战斗期且无法识别**（`state.id == "unknown"`）时附带：`image_path`（供多模态 Agent 读图）+ `ocr_elements[{text, center, box, score}]`（供纯文本 Agent 定位坐标） |
 | `modal.protagonist_slot` | 固定主角位 `protagonist:0`（最上方 `slot_front`）、`front_handle` 对照、占用角色/星级 |
 | `modal.cards[].refresh_handle` | 该卡片的**单列刷新**按钮句柄 `refresh:j`（按最近水平中心配对） |
 | `buttons.extra` | 未被归类为已知按钮的 `btn_*` 检测（`btn:extra:k`），避免只能靠原始坐标盲点 |
@@ -146,7 +149,7 @@ description: >-
 | **`lobby`** | 货币战争大厅 | 读 `ocr_summary` 与 `buttons`，点开始/继续（`confirm` / `battle` / `click`），进入新对局时调一次 `cw_act(action="reset_match")` 清空旧台账。 |
 | **`shop_decision`** 或 **`combat` 且 `hud.in_action == false`** | **回合备战期**（核心运营阶段） | 按第 5 节标准备战闭环执行：拾矿 → 开箱 → 查知识 → 买牌/升人口/刷店 → 布阵换位 → 穿装备 → 出战。 |
 | **`combat` 且 `hud.in_action == true`** | **战斗行动中** | **严禁点 `battle`**（底层会拦截并返回 `in_action_blocked`），**更严禁读图（见第 10 节铁律）**！若未开自动战斗可 `key({"key": "v"})`；随后**必须 `cw_act(action="wait_until", params={"until": "combat_end", "timeout_s": 45, "poll_interval_s": 2.5})`** 让守护进程本地等待（零空转 Token），画面波动期改用 `until="ready"`。 |
-| **`unknown`** | 过场动画或特殊界面 | **切勿盲点**！先读自动附带的 `diagnostics`（`brightness < 15` 黑屏加载、`diff_mean < 1.5` 静止、`diff_mean > 15` 过场）与 `ocr_summary`/`buttons`；过场可直接 `wait_until(until="ready", timeout_s=15)`；**仅在连续静止未知且 JSON/OCR 无法解释时**才临时 `cw_observe(save_annotated="temp")` 看图兜底。 |
+| **`unknown`** | 过场动画或程序无法识别的未知界面 | **先区分波动期与稳定未知**：若 `hud.screen_fluctuating == true` 或 `brightness < 14` / `brightness > 235` / `diff_mean > 15`，直接 `wait_until(until="ready", timeout_s=15)` 严禁读图；若画面已稳定且返回了 **`unknown_fallback`**（`diagnostics.do_not_read_image == false`），**多模态 Agent 读 `unknown_fallback.image_path`，纯文本 Agent 用 `unknown_fallback.ocr_elements[].center` 定位并 `click`**。 |
 
 ---
 
@@ -182,8 +185,8 @@ description: >-
 | 1 | 窗口聚焦 | `cw_act(action="focus")` | `& $CW act focus` |
 | 2 | 买牌 | `cw_act(action="buy", params={"index": 0}, observe_after=true)` | `& $CW act buy --index 0 --observe-after` |
 | 3 | 刷新（含单列刷新） | `cw_act(action="refresh", params={"index": 0}, observe_after=true)` | `& $CW act refresh --observe-after` |
-| 4 | 买经验 | `cw_act(action="buy_exp", observe_after=true)` | `& $CW act buy-exp --observe-after` |
-| 5 | 开关商店 | `cw_act(action="toggle_shop", observe_after=true)` | `& $CW act toggle-shop --observe-after` |
+| 4 | 买经验（支持连点） | `cw_act(action="buy_exp", params={"times": 4}, observe_after=true)` | `& $CW act buy-exp --times 4 --observe-after` |
+| 5 | 开关商店（含防抖） | `cw_act(action="toggle_shop", params={"settle_s": 0.35}, observe_after=true)` | `& $CW act toggle-shop --observe-after` |
 | 6 | 出战 | `cw_act(action="battle")` | `& $CW act battle` |
 | 7 | 确认 | `cw_act(action="confirm", observe_after=true)` | `& $CW act confirm --observe-after` |
 | 8 | 弹窗选卡 | `cw_act(action="pick_card", params={"index": 1, "confirm": true}, observe_after=true)` | `& $CW act pick-card --index 1 --confirm --observe-after` |
@@ -192,9 +195,9 @@ description: >-
 | 11 | 出售 | `cw_act(action="sell", params={"bench": 4})` / `{"target": "front:1"}` | `& $CW act sell --bench 4` / `--target front:1` |
 | 12 | **撤回下场** | `cw_act(action="retract", params={"from": "front:0", "to": "bench:2"})` | `& $CW act retract --from front:0 --to bench:2` |
 | 13 | **主角光环置位** | `cw_act(action="set_protagonist", params={"from": "front:1"})` | `& $CW act set-protagonist --from front:1`（别名 `set_protagonist`） |
-| 14 | 穿戴装备 | `cw_act(action="equip", params={"bag": 0, "to": "front:0"}, observe_after=true)` | `& $CW act equip --bag 0 --to front:0 --observe-after` |
+| 14 | 穿戴装备（回执带 `post_bag`） | `cw_act(action="equip", params={"bag": 0, "to": "front:0"})`（`detail.post_bag` 内联返回操作后最新背包，免额外 `observe`） | `& $CW act equip --bag 0 --to front:0` |
 | 15 | 开箱 | `cw_act(action="click_item", params={"bench": 8})` | `& $CW act click-item --bench 8` |
-| 16 | 拾矿 | `cw_act(action="pickup_mineral", params={"index": 0})` | `& $CW act pickup-mineral --index 0` |
+| 16 | 拾矿（支持一键全拾） | `cw_act(action="pickup_all_minerals", params={"rescan": true}, observe_after=true)` 或 `pickup_mineral({"index": 0, "all": true})` | `& $CW act pickup-all-minerals --observe-after` |
 | 17 | 列车商店 | `cw_act(action="open_train_shop", observe_after=true)` | `& $CW act open-train-shop --observe-after` |
 | 18 | 安全退弹窗 | `cw_act(action="safe_exit")` | `& $CW act safe-exit` |
 | 19 | **悬停** | `cw_act(action="hover", params={"handle": "front:0", "hold_s": 0.5})` | `& $CW act hover --handle front:0 --hold 0.5` |
@@ -203,7 +206,7 @@ description: >-
 | 22 | 原始坐标拖拽 | `cw_act(action="drag", params={"x1":500,"y1":900,"x2":600,"y2":450})` | `& $CW act drag --x1 500 --y1 900 --x2 600 --y2 450` |
 | 23 | 按键 | `cw_act(action="key", params={"key": "v"})` | `& $CW act key --key v` |
 | 24 | 等待 | `cw_act(action="wait", params={"seconds": 3.0})`（上限 60s） | `& $CW act wait --seconds 3.0` |
-| 25 | **本地条件等待** | `cw_act(action="wait_until", params={"until": "combat_end", "timeout_s": 45, "poll_interval_s": 2.5})`（`timeout_s` ≤ 600，`poll_interval_s` ≤ 10）；战斗判据为三源合一：`in_action` ∨ `auto_battle_visible`（`btn_auto_battle`）∨ `auto_combat` ∨ `state.id=="combat"`，`until="ready"` 还要求 `screen_fluctuating == false` | `& $CW act wait-until --until combat-end --timeout 45` |
+| 25 | **本地条件等待（防闪屏 + 连续帧确认）** | `cw_act(action="wait_until", params={"until": "combat_end", "timeout_s": 180, "poll_interval_s": 2.5, "confirm_frames": 2})`（自动屏蔽黑屏 `<14` / 大招白光过曝 `>235` 闪帧，默认连续 `2` 帧命中才返回） | `& $CW act wait-until --until combat-end --timeout 180 --confirm-frames 2` |
 | 26 | 重置对局台账 | `cw_act(action="reset_match")` | `& $CW act reset-match` |
 | 27 | **熔断恢复** | `cw_act(action="reset_abort", params={"confirm": true})` | `& $CW act reset-abort --confirm`（别名 `reset_abort`） |
 | 28 | 批量原子动作 | `cw_act(action="batch", params={"actions": [{"action":"buy","index":0},{"action":"buy","index":2}], "delay_s": 0.22}, observe_after=true)` | `& $CW act batch --json '[{"action":"buy","index":0}]' --observe-after` |

@@ -21,8 +21,8 @@ import numpy as np
 
 logger = logging.getLogger("TimingCalibrator")
 
-# v2: 权重文件 mtime/size 计入环境签名，且延迟聚合改为去极值稳健估计
-PROFILE_SCHEMA_VERSION = 2
+# v3: 提高切屏防抢跑安全下限（tick>=0.35s, visual_transition_timeout>=0.85s）
+PROFILE_SCHEMA_VERSION = 3
 
 # 允许校准回写的 timing 字段（frozen dataclass 需整体 replace 后重绑）
 _TIMING_FIELDS: Tuple[str, ...] = (
@@ -99,11 +99,11 @@ def compute_calibrated_timing(yolo_p90_ms: float, full_p90_ms: float) -> Dict[st
     yolo_s = max(0.005, float(yolo_p90_ms) / 1000.0)
     full_s = max(yolo_s, float(full_p90_ms) / 1000.0)
 
-    # 下限防抢跑（确保游戏商店/弹窗 UI 逐层渲染完成），上限防响应迟钝
-    tick_target_s = round(min(0.65, max(0.18, full_s * 1.45 + 0.06)), 3)
-    combat_poll_s = round(min(0.60, max(0.22, yolo_s * 1.60 + 0.12)), 3)
-    trans_poll_s = round(min(0.12, max(0.04, yolo_s * 0.60)), 3)
-    trans_timeout_s = round(min(0.90, max(0.26, full_s * 1.80 + 0.18)), 3)
+    # 下限防抢跑（确保游戏商店/弹窗/切屏动画渲染稳定），上限防响应迟钝
+    tick_target_s = round(min(0.75, max(0.35, full_s * 1.60 + 0.12)), 3)
+    combat_poll_s = round(min(0.65, max(0.30, yolo_s * 1.80 + 0.16)), 3)
+    trans_poll_s = round(min(0.12, max(0.06, yolo_s * 0.80)), 3)
+    trans_timeout_s = round(min(1.40, max(0.85, full_s * 2.20 + 0.45)), 3)
 
     if yolo_p90_ms <= 35.0:
         capture_max_fps = 60

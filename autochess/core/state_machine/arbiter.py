@@ -47,6 +47,7 @@ class StarStateMachine:
         self._last_ms_sync_sig: Optional[Tuple[Any, ...]] = None; self._last_override_sig: Optional[Tuple[Any, ...]] = None
         self._last_synced_pe_bonds: Optional[Tuple[str, Tuple[str, ...]]] = None; self._last_synced_pe_match_id: str = ""
         self._last_vector: Optional[Dict[str, int]] = None; self._stable_frames: int = 0
+        self._last_frame_thumb: Optional[Any] = None
         self._inconsistent_streak: int = 0; self.last_best_score: float = 0.0
         self.last_breakdowns: Dict[str, Any] = {}; self._last_candidate_state: StateID = StateID.UNKNOWN
         self._same_candidate_streak: int = 0
@@ -54,6 +55,7 @@ class StarStateMachine:
     def get_state(self, state_id: StateID) -> Optional[BaseStateNode]: return self.nodes.get(state_id)
     def reset_history(self) -> None:
         self._last_vector = None; self._stable_frames = 0
+        self._last_frame_thumb = None
         self._inconsistent_streak = 0; self.last_breakdowns = {}
         self._last_candidate_state = StateID.UNKNOWN; self._same_candidate_streak = 0
     def reset_for_new_match(self, reason: str = "lobby_start") -> None:
@@ -61,12 +63,34 @@ class StarStateMachine:
         reset_match_pipeline(reason, state_machine = self)
     @staticmethod
     def compute_frame_vector(ctx: PerceptionContext) -> Dict[str, int]: return _count_detection_classes(ctx.detections) if ctx and ctx.detections else {}
+    @staticmethod
+    def _extract_frame_thumb(frame: Any) -> Optional[Any]:
+        if frame is None or not hasattr(frame, "shape") or getattr(frame, "size", 0) <= 0:
+            return None
+        try:
+            import numpy as np
+            arr = frame[::16, ::16, 1] if getattr(frame, "ndim", 0) == 3 and frame.shape[2] > 1 else frame[::16, ::16]
+            return np.asarray(arr, dtype=np.int16)
+        except Exception:
+            return None
     def check_interframe_consistency(self, ctx: PerceptionContext) -> bool:
         current_vec = self.compute_frame_vector(ctx); ctx.extra_info["frame_vector"] = current_vec
+        curr_thumb = self._extract_frame_thumb(getattr(ctx, "frame", None))
+        motion_mad = 0.0
+        if curr_thumb is not None and self._last_frame_thumb is not None and curr_thumb.shape == self._last_frame_thumb.shape:
+            try:
+                import numpy as np
+                motion_mad = float(np.mean(np.abs(curr_thumb - self._last_frame_thumb)))
+            except Exception:
+                motion_mad = 0.0
+        if curr_thumb is not None:
+            self._last_frame_thumb = curr_thumb
+        ctx.extra_info["frame_motion_mad"] = round(motion_mad, 3)
+        pixel_moving = motion_mad > 4.5
         if self._last_vector is None:
             self._last_vector = current_vec; self._stable_frames = 1
-            ctx.is_stable = True; ctx.extra_info["is_layout_stable"] = True
-            ctx.extra_info["frame_l1_diff"] = 0; return True
+            ctx.is_stable = not pixel_moving; ctx.extra_info["is_layout_stable"] = not pixel_moving
+            ctx.extra_info["frame_l1_diff"] = 0; return not pixel_moving
         all_classes = set(current_vec.keys()) | set(self._last_vector.keys()); l1_diff = 0
         for c in all_classes:
             diff_c = abs(current_vec.get(c, 0) - self._last_vector.get(c, 0))
@@ -75,8 +99,10 @@ class StarStateMachine:
         ctx.extra_info["frame_l1_diff"] = l1_diff; core_diff = 0
         for core_cls in _CORE_LAYOUT_CLASSES: core_diff += abs(current_vec.get(core_cls, 0) - self._last_vector.get(core_cls, 0))
         ctx.extra_info["frame_core_layout_diff"] = core_diff; self._last_vector = current_vec
-        if l1_diff <= self.max_l1_diff_threshold: self._stable_frames += 1; self._inconsistent_streak = 0
-        else: self._stable_frames = 0; self._inconsistent_streak += 1
+        if l1_diff <= self.max_l1_diff_threshold and not pixel_moving:
+            self._stable_frames += 1; self._inconsistent_streak = 0
+        else:
+            self._stable_frames = 0; self._inconsistent_streak += 1
         is_converged = (self._stable_frames >= self.min_stable_consecutive_frames)
         if not is_converged and self._inconsistent_streak >= 6:
             logger.info("前后帧连续 %d 帧未通过一致性门禁，触发自动放行保护并重置计数", self._inconsistent_streak); self._inconsistent_streak = 0
@@ -104,18 +130,24 @@ class StarStateMachine:
         if modal_node is not None: return modal_node, modal_score, breakdowns
         return best_node, best_score, breakdowns
     def decide(self, ctx: PerceptionContext, enforce_consistency: bool = True) -> Tuple[StateID, Optional[BaseStateNode], float, Dict[str, Any]]:
+        is_first_frame = self._last_vector is None
         best_node, best_score, breakdowns = self.evaluate_all(ctx); self.last_best_score = float(best_score)
         cand_state = best_node.state_id if (best_node and best_score >= self.confidence_threshold) else StateID.UNKNOWN
         if cand_state != StateID.UNKNOWN and cand_state == self._last_candidate_state: self._same_candidate_streak += 1
         else: self._last_candidate_state = cand_state; self._same_candidate_streak = 1 if cand_state != StateID.UNKNOWN else 0
         is_consistent = self.check_interframe_consistency(ctx) if enforce_consistency else True; l1_diff = ctx.extra_info.get("frame_l1_diff", 0)
-        if not is_consistent and self._same_candidate_streak >= 2:
+        motion_mad = float(ctx.extra_info.get("frame_motion_mad", 0.0) or 0.0)
+        if not is_consistent and self._same_candidate_streak >= 2 and motion_mad <= 4.5:
             is_fast_modal = cand_state in _INSTANT_MODAL_STATES and best_score >= 0.90; core_layout_stable = (self._same_candidate_streak >= 2 and best_score >= 0.85 and int(ctx.extra_info.get("frame_core_layout_diff", 999) or 0) <= 1)
             if l1_diff <= 6 or is_fast_modal or core_layout_stable:
                 is_consistent = True; self._inconsistent_streak = 0
                 ctx.is_stable = True; ctx.extra_info["is_layout_stable"] = True
+        if enforce_consistency and not is_first_frame and cand_state != StateID.UNKNOWN and cand_state != self.current_state and self._same_candidate_streak < 2:
+            ctx.is_stable = False; ctx.extra_info["is_layout_stable"] = False
+            logger.info("State switch %s -> %s awaiting 2nd confirmation frame (L1=%s, motion_mad=%.2f)", self.current_state.value, cand_state.value, l1_diff, motion_mad)
+            return StateID.UNKNOWN, None, 0.0, breakdowns
         if enforce_consistency and not is_consistent:
-            diff = ctx.extra_info.get("frame_l1_diff", 0); logger.info("前后帧目标分布差距过大 (L1 diff=%s)，画面处于动画过渡期，拦截状态流转。", diff)
+            diff = ctx.extra_info.get("frame_l1_diff", 0); logger.info("前后帧目标分布差距过大 (L1 diff=%s, motion_mad=%.2f)，画面处于动画过渡期，拦截状态流转。", diff, motion_mad)
             return StateID.UNKNOWN, None, 0.0, breakdowns
         if best_node and best_score >= self.confidence_threshold: return best_node.state_id, best_node, best_score, breakdowns
         return StateID.UNKNOWN, None, best_score, breakdowns

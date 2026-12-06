@@ -236,23 +236,23 @@ economy_policy:
     roll_mult:
       healthy: 1.00
       warning: 1.25
-      danger: 1.45
-      critical: 1.65
+      danger: 1.50
+      critical: 1.75
     roll_add:
       healthy: 0.00
       warning: 0.30
-      danger: 0.65
-      critical: 1.20
+      danger: 0.70
+      critical: 1.25
     exp_mult:
       healthy: 1.00
-      warning: 1.15
-      danger: 1.25
-      critical: 1.20
+      warning: 1.05
+      danger: 0.80
+      critical: 0.55
     exp_add:
       healthy: 0.00
-      warning: 0.14
-      danger: 0.28
-      critical: 0.45
+      warning: 0.05
+      danger: 0.00
+      critical: 0.00
   plane_multipliers:
     "1":
       roll: 0.70
@@ -395,6 +395,36 @@ item_classification:
     "进化改装模块":
       aliases: ["jhgzmk"]
       allowed_roles: ["帕姆王"]
+    "分身墨镜":
+      aliases: ["分身墨镜Max", "fsmj"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "星核猎手卡带":
+      aliases: ["星核猎手卡带Max", "星核猎手卡带+", "xhlskd"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "欢愉卡带":
+      aliases: ["欢愉卡带Max", "欢愉卡带+", "hykd"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "病毒防火墙":
+      aliases: ["病毒防火墙Max", "病毒防火墙LV.1", "病毒防火墙LV.2", "病毒防火墙LV.3", "bdfhq"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "破解芯片":
+      aliases: ["破解芯片LV.1", "破解芯片LV.2", "破解芯片LV.3", "pjxp"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "数据拷贝仪":
+      aliases: ["数据拷贝仪Pro", "数据拷贝仪Max", "数据拷贝仪LV.1", "数据拷贝仪LV.2", "数据拷贝仪LV.3", "sjkby"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "扑满病毒":
+      aliases: ["扑满病毒Pro", "扑满病毒Max", "扑满病毒+", "pmbd"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "炫酷墨镜LV.1":
+      aliases: ["炫酷墨镜", "炫酷墨镜LV.2", "炫酷墨镜LV.3", "炫酷墨镜Max", "xkmj"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "幻月游戏卡带":
+      aliases: ["幻月游戏卡带+", "幻月游戏卡带Max", "hyyxkd"]
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "管理员手⬛？！":
+      aliases: ["管理员手套？！", "管理员手套ProMax", "管理员手套", "glyst", "glyst?"]
+      allowed_roles: ["银狼LV.999", "银狼"]
     "随便骰子":
       aliases: ["sbtz", "随便骰子·特权", "随便骰子特权"]
       require_empty_equipment_slots: true
@@ -403,6 +433,11 @@ item_classification:
       aliases: ["随便骰子特权"]
       require_empty_equipment_slots: true
       occupies_all_slots: true
+  equipment_category_role_constraints:
+    "骇客改件":
+      allowed_roles: ["银狼LV.999", "银狼"]
+    "改件":
+      allowed_roles: ["银狼LV.999", "银狼"]
   wearable_overrides:
     - "红烧狮子头"
     - "hsszt"

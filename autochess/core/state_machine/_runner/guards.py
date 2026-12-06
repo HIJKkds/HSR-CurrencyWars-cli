@@ -11,8 +11,6 @@ from core.state_machine.context import PerceptionContext
 from core.state_machine.subtasks import click_target
 logger = logging.getLogger("CurrencyWarRunner.Guards")
 UNKNOWN_TIMEOUT_S = 12.0
-UNKNOWN_ESC_TIMEOUT_S = 10.0
-UNKNOWN_ESC_COOLDOWN_S = 10.0
 UNKNOWN_SNAPSHOT_INTERVAL_S = 30.0
 COMBAT_UNKNOWN_GRACE_S = 240.0
 BAD_CASE_MAX_FILES = 30
@@ -129,17 +127,6 @@ class RunnerGuardMonitor:
             runner._unknown_since_ts = now
             return
         elapsed = now - float(runner._unknown_since_ts)
-        if has_detections and elapsed >= UNKNOWN_ESC_TIMEOUT_S:
-            last_esc = float(getattr(runner, "_last_unknown_esc_ts", 0.0) or 0.0)
-            if (now - last_esc) >= UNKNOWN_ESC_COOLDOWN_S:
-                executor = getattr(runner, "executor", None)
-                if executor is not None and not getattr(executor, "is_fused", False) and hasattr(executor, "press_esc"):
-                    runner._last_unknown_esc_ts = now
-                    runner.log(f"[unstuck] UNKNOWN state persisted for {elapsed:.1f}s with detections present; pressing ESC")
-                    try:
-                        executor.press_esc()
-                    except Exception as exc:
-                        logger.debug("UNKNOWN timeout ESC press failed: %s", exc)
         last_snap = float(getattr(runner, "_last_unknown_snap_ts", 0.0) or 0.0)
         if elapsed >= UNKNOWN_TIMEOUT_S and (now - last_snap) >= UNKNOWN_SNAPSHOT_INTERVAL_S:
             runner._last_unknown_snap_ts = now
@@ -160,9 +147,11 @@ class RunnerGuardMonitor:
     def wait_for_visual_transition(runner: Any, prev_dets_count: int = 0, timeout: Optional[float] = None, baseline_det_count: Optional[int] = None) -> bool:
         eff_timeout = float(timeout) if timeout is not None else float(GLOBAL_SETTINGS.timing.visual_transition_timeout_s)
         baseline = prev_dets_count if baseline_det_count is None else baseline_det_count
+        min_settle_s = min(0.25, max(0.0, eff_timeout * 0.45))
         start_t = time.time()
         prev_thumb = None
         changed_once = False
+        quiet_streak = 0
         executor = getattr(runner, "executor", None)
         while time.time() - start_t < eff_timeout:
             if getattr(executor, "is_fused", False):
@@ -173,17 +162,28 @@ class RunnerGuardMonitor:
             frame, _, _ = runner._grab_frame(allow_desktop_fallback = False, fallback_timeout = 0.4)
             if frame is None: continue
             curr_thumb = frame[:: 16,:: 16, 1].astype(np.int16) if frame.ndim == 3 and frame.shape[2] > 1 else frame[:: 16,:: 16].astype(np.int16)
-            if prev_thumb is not None:
+            elapsed = time.time() - start_t
+            if prev_thumb is not None and curr_thumb.shape == prev_thumb.shape:
                 mad = float(np.mean(np.abs(curr_thumb - prev_thumb)))
-                if mad > 2.5:
+                if mad > 2.2:
                     changed_once = True
+                    quiet_streak = 0
                     prev_thumb = curr_thumb
                     continue
-                if changed_once and mad < 0.8 and (RunnerGuardMonitor._count_detections(runner, frame) or 0) > 0: return True
+                if mad < 1.2:
+                    quiet_streak += 1
+                else:
+                    quiet_streak = 0
+                if changed_once and quiet_streak >= 2 and elapsed >= min_settle_s:
+                    if (RunnerGuardMonitor._count_detections(runner, frame) or 0) > 0:
+                        return True
             prev_thumb = curr_thumb
-            if not changed_once and (time.time() - start_t) >= 0.20:
+            if not changed_once and elapsed >= max(0.20, min_settle_s):
                 cur_count = RunnerGuardMonitor._count_detections(runner, frame)
-                if cur_count is not None and cur_count != baseline and cur_count > 0: return True
+                if cur_count is not None and cur_count != baseline:
+                    # Transition just started: mark changed_once and wait for pixel quiet_streak >= 2 instead of returning mid-animation
+                    changed_once = True
+                    quiet_streak = 0
         return False
     @staticmethod
     def _ctx_resolution(ctx: PerceptionContext) -> tuple[int, int]:

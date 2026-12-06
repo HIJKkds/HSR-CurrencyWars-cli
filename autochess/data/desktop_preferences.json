@@ -3,7 +3,7 @@
     "theme": "light",
     "auto_show_hud": true,
     "hud_shop_highlight": true,
-    "exit_with_game": false,
+    "exit_with_game": true,
     "hotkeys": {
       "toggle_run": "F7",
       "capture": "F8",

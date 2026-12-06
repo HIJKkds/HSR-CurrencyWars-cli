@@ -30,7 +30,7 @@ if str(AUTOCHESS_ROOT) not in sys.path:
 
 from core.decision.currency_war_policy import CurrencyWarPolicyEngine
 from core.decision.lineup_model_scorer import LineupModelScorer
-from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor
+from core.ml.feature_extractor import ECONOMY_ACTIONS, ECONOMY_FEATURE_NAMES, FEATURE_NAMES, LineupFeatureExtractor
 
 
 class TestLineupRankerV2(unittest.TestCase):
@@ -42,12 +42,17 @@ class TestLineupRankerV2(unittest.TestCase):
         cls.meta = json.loads(cls.meta_path.read_text(encoding="utf-8"))
 
     def test_00_model_loaded_and_v2_contract(self) -> None:
-        self.assertTrue(self.scorer.is_available, "v2.0 ONNX 模型未能正常加载")
-        self.assertEqual(self.meta.get("schema_version"), "2.0")
+        self.assertTrue(self.scorer.is_available, "v2.1 ONNX 模型未能正常加载")
+        self.assertIn(self.meta.get("schema_version"), ("2.0", "2.1"))
         self.assertEqual(list(self.meta.get("feature_names") or []), list(FEATURE_NAMES))
         self.assertLess(float(self.meta.get("onnx_max_abs_diff", 1.0)), 1e-5)
         self.assertLess(float(self.meta.get("single_vs_batch_diff", 1.0)), 1e-5)
         self.assertTrue(bool(self.meta.get("extreme_input_finite", False)))
+        if self.meta.get("schema_version") == "2.1":
+            self.assertTrue(self.scorer.has_economy_head)
+            self.assertEqual(list(self.meta.get("macro_feature_names") or []), list(ECONOMY_FEATURE_NAMES))
+            self.assertEqual(list(self.meta.get("economy_actions") or []), list(ECONOMY_ACTIONS))
+            self.assertLess(float(self.meta.get("economy_onnx_max_abs_diff", 1.0)), 1e-5)
 
     def test_01_batch_matches_single_extraction(self) -> None:
         ext = LineupFeatureExtractor(policy_engine=self.engine)
@@ -116,6 +121,113 @@ class TestLineupRankerV2(unittest.TestCase):
             stage_plane=2, stage_code="2-3", gold=30, hp=85, current_pop=2, max_pop=6, main_bond="连击",
         )
         self.assertLessEqual(scores["桂乃芬"], 0.0, f"利息线边缘无关挂件得分过高: {scores}")
+
+    def test_07_v21_economy_head_stabilize_vs_level_and_masking(self) -> None:
+        """v2.1 经济头：残血 1★ 优先刷新稳血，健康高经济优先买经验，非法动作硬掩码为 0。"""
+        self.assertTrue(self.scorer.has_economy_head)
+        low_hp = self.scorer.predict_economy_action(
+            gold=24, hp=15, stage_plane=2, stage_code="2-4", current_pop=7, max_pop=7,
+            avg_board_star=1.0, primary_carry_star=1, pair_count=2,
+            shop_open=True, round_shop_opened=True,
+            allowed_actions=("hold_close", "buy_exp", "refresh_shop"),
+        )
+        self.assertIsNotNone(low_hp)
+        self.assertEqual(low_hp["action"], "refresh_shop")
+
+        healthy_rich = self.scorer.predict_economy_action(
+            gold=54, hp=88, stage_plane=2, stage_code="2-2", current_pop=6, max_pop=6,
+            bench_count=2, deployable_bench_count=1,
+            avg_board_star=1.8, primary_carry_star=2, pair_count=0,
+            shop_open=True, round_shop_opened=True,
+            allowed_actions=("hold_close", "buy_exp", "refresh_shop"),
+        )
+        self.assertIsNotNone(healthy_rich)
+        self.assertEqual(healthy_rich["action"], "buy_exp")
+
+        prep_first = self.scorer.predict_economy_action(
+            gold=35, hp=80, stage_plane=2, stage_code="2-2", current_pop=6, max_pop=6,
+            avg_board_star=1.4, primary_carry_star=1, pair_count=1,
+            shop_open=False, round_shop_opened=False,
+            allowed_actions=("hold_close", "open_shop"),
+        )
+        self.assertIsNotNone(prep_first)
+        self.assertEqual(prep_first["action"], "open_shop")
+
+        prep_visited = self.scorer.predict_economy_action(
+            gold=20, hp=80, stage_plane=2, stage_code="2-2", current_pop=6, max_pop=6,
+            avg_board_star=1.5, primary_carry_star=2, pair_count=0,
+            shop_open=False, round_shop_opened=True,
+            allowed_actions=("hold_close", "open_shop"),
+        )
+        self.assertIsNotNone(prep_visited)
+        self.assertEqual(prep_visited["action"], "hold_close")
+
+        illegal_exp = self.scorer.predict_economy_action(
+            gold=3, hp=15, stage_plane=2, stage_code="2-4", current_pop=7, max_pop=7,
+            avg_board_star=1.0, primary_carry_star=1, pair_count=2,
+            shop_open=True, round_shop_opened=True,
+            allowed_actions=("hold_close", "buy_exp", "refresh_shop"),
+        )
+        self.assertIsNotNone(illegal_exp)
+        self.assertEqual(float(illegal_exp["probs"]["buy_exp"]), 0.0)
+        self.assertEqual(float(illegal_exp["probs"]["open_shop"]), 0.0)
+
+    def test_08_shop_occlusion_shortage_guard_and_live_model_wiring(self) -> None:
+        """商店遮挡下不得因 current_pop 低报而触发缺人补齐乱买，且残血 2-4 由 v2.1 模型触发 refresh_shop。"""
+        from core.decision.mechanics.ledger_models import FieldSlotState
+        from core.decision.rules.shop_rules import ShopRules
+
+        field = [
+            FieldSlotState(slot_id=i, role_name=nm, star=1, is_occupied=True, center=(400 + i * 80, 450))
+            for i, nm in enumerate(("那刻夏", "雪衣", "寒鸦", "丹恒", "风堇"))
+        ]
+        junk_shop = [
+            {"role_name": "流萤", "cost": 4, "center": (500, 900), "box": [480, 880, 520, 920]},
+            {"role_name": "罗刹", "cost": 3, "center": (650, 900), "box": [630, 880, 670, 920]},
+        ]
+        # Pass occluded current_pop=3 while field actually has 5 occupied units (max_pop=5)
+        plan = ShopRules.plan_shop_decision(
+            self.engine,
+            bench_units=[],
+            shop_cards=junk_shop,
+            field_units=field,
+            current_gold=24,
+            current_pop=3,
+            max_pop=5,
+            player_hp=15,
+            stage="2-4",
+            round_num=9,
+        )
+        acts = plan.get("actions") or []
+        self.assertTrue(acts, "expected a shop decision action")
+        act_types = [a.get("action_type") or a.get("action") for a in acts]
+        self.assertNotIn("buy", act_types, f"occluded current_pop=3 must not trigger shortage filler buy: {plan}")
+        self.assertIn("v2.1 model economy", str(acts[0].get("reason", "")))
+
+        # Mirror last match 2-4 crisis: lv7, 1-star board, HP=15, 24G -> v2.1 model must choose refresh_shop over buy_exp
+        field_lv7 = [
+            FieldSlotState(slot_id=i, role_name=nm, star=1, is_occupied=True, center=(300 + i * 70, 450))
+            for i, nm in enumerate(("那刻夏", "雪衣", "寒鸦", "丹恒", "风堇", "三月七", "佩拉"))
+        ]
+        plan_lv7 = ShopRules.plan_shop_decision(
+            self.engine,
+            bench_units=[],
+            shop_cards=junk_shop,
+            field_units=field_lv7,
+            current_gold=24,
+            current_pop=7,
+            max_pop=7,
+            player_hp=15,
+            stage="2-4",
+            round_num=9,
+        )
+        acts_lv7 = plan_lv7.get("actions") or []
+        self.assertTrue(acts_lv7)
+        self.assertEqual(
+            acts_lv7[0].get("action_type") or acts_lv7[0].get("action"),
+            "refresh_shop",
+            f"low-HP lv7 1-star board should refresh_shop via v2.1 model: {plan_lv7}",
+        )
 
 
 if __name__ == "__main__":

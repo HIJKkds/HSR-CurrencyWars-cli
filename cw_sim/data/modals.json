@@ -84,9 +84,9 @@
     },
     {
       "name": "幻月游戏概念股",
-      "tier": "T3",
+      "tier": "T2",
       "rarity": "白银",
-      "weight": 54.0,
+      "weight": 68.0,
       "category": "概念股",
       "description": "开局时获得【幻月游戏】角色和初始简易装备，【幻月游戏】角色的刷新概率提高。"
     },
@@ -188,9 +188,9 @@
     },
     {
       "name": "梦境交织邀请",
-      "tier": "T2",
+      "tier": "T1",
       "rarity": "黄金",
-      "weight": 70.0,
+      "weight": 80.0,
       "category": "星徽邀请",
       "description": "获得一个【梦境交织星徽】。"
     },
@@ -228,9 +228,9 @@
     },
     {
       "name": "幻月游戏邀请",
-      "tier": "T3",
+      "tier": "T2",
       "rarity": "黄金",
-      "weight": 52.0,
+      "weight": 70.0,
       "category": "星徽邀请",
       "description": "获得一个【幻月游戏星徽】。"
     },
@@ -286,7 +286,7 @@
       "name": "敌后破坏",
       "tier": "T3",
       "rarity": "白银",
-      "weight": 50.0,
+      "weight": 44.0,
       "category": "机制与特权",
       "description": "开局时，使一个已生成的敌人词缀失效。"
     },
@@ -294,7 +294,7 @@
       "name": "进化算法",
       "tier": "T0",
       "rarity": "棱彩",
-      "weight": 96.0,
+      "weight": 92.0,
       "category": "机制与特权",
       "description": "进入新节点时，所有场上角色获得4%前后台强度和2%伤害减免，该效果可叠加。"
     },
@@ -340,9 +340,9 @@
     },
     {
       "name": "命运礼物",
-      "tier": "T3",
+      "tier": "T1",
       "rarity": "白银",
-      "weight": 40.0,
+      "weight": 80.0,
       "category": "机制与特权",
       "description": "立刻获得一个【惊喜盒】，倒计时12个节点后礼盒打开，战斗完胜后，倒计时额外减少1点。"
     },
@@ -476,9 +476,9 @@
     },
     {
       "name": "经济过热",
-      "tier": "T2",
+      "tier": "T1",
       "rarity": "黄金",
-      "weight": 66.0,
+      "weight": 76.0,
       "category": "经济与时代",
       "description": "本局的全部奖励节点替换为次元扑满主题，次元扑满会掉落更多战利品。"
     },
@@ -518,23 +518,23 @@
       "name": "彩虹时代",
       "tier": "T2",
       "rarity": "棱彩",
-      "weight": 72.0,
+      "weight": 68.0,
       "category": "经济与时代",
       "description": "这局的投资策略均为棱彩品质。"
     },
     {
       "name": "黄金时代",
-      "tier": "T2",
+      "tier": "T1",
       "rarity": "黄金",
-      "weight": 64.0,
+      "weight": 76.0,
       "category": "经济与时代",
       "description": "这局的投资策略均为黄金品质。"
     },
     {
       "name": "白银时代",
-      "tier": "T4",
+      "tier": "T2",
       "rarity": "白银",
-      "weight": 38.0,
+      "weight": 66.0,
       "category": "经济与时代",
       "description": "这局的投资策略均为白银品质，因此敌人难度不会由于选择高品质投资策略而提高。"
     },
@@ -662,8 +662,8 @@
     },
     {
       "name": "融合召唤",
-      "tier": "T2",
-      "weight": 70.0,
+      "tier": "T3",
+      "weight": 48.0,
       "rarity": "棱彩",
       "source": "位面[2]",
       "description": "给角色穿戴2件相同进阶装备时，它们会合成为对应的特权装备。获得1个【简易武装箱】。"
@@ -678,8 +678,8 @@
     },
     {
       "name": "分解万物",
-      "tier": "T2",
-      "weight": 62.0,
+      "tier": "T1",
+      "weight": 78.0,
       "rarity": "棱彩",
       "source": "位面[2]",
       "description": "获得一个【物质分解液】，本局游戏中，你的所有进阶装备变成【物质分解液】。它将额外造成3次伤害，对普通/精英及首领敌人分别造成2%/1%生命上限百分比的真实伤害，并使我方小队获得4%伤害减免。"
@@ -702,8 +702,8 @@
     },
     {
       "name": "精密拆装·彩",
-      "tier": "T2",
-      "weight": 72.0,
+      "tier": "T3",
+      "weight": 54.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【精密拆装扳手】和1个【随便骰子·特权】。"
@@ -759,7 +759,7 @@
     {
       "name": "公司军火更新·彩",
       "tier": "T2",
-      "weight": 60.0,
+      "weight": 70.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2]",
       "description": "每次进入新节点时，物品栏里的装备变为同品质的其他装备。获得1件随机特权装备。"
@@ -774,8 +774,8 @@
     },
     {
       "name": "客制化服务",
-      "tier": "T2",
-      "weight": 72.0,
+      "tier": "T3",
+      "weight": 50.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "【随便骰子】会为你的角色随机出其推荐列表中的装备。获得3个【幸运星】。"
@@ -839,7 +839,7 @@
     {
       "name": "欢愉星徽套组",
       "tier": "T1",
-      "weight": 80.0,
+      "weight": 84.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【欢愉星徽】，和1个【火花】，以及1个【高周波电锯】。"
@@ -854,8 +854,8 @@
     },
     {
       "name": "击破星徽套组",
-      "tier": "T1",
-      "weight": 80.0,
+      "tier": "T2",
+      "weight": 68.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【击破星徽】，和1个【忘归人】，以及1个【虫洞掘进钻头】。"
@@ -863,7 +863,7 @@
     {
       "name": "连击星徽套组",
       "tier": "T1",
-      "weight": 80.0,
+      "weight": 84.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【连击星徽】，和1个【那刻夏】，以及1个【高周波电锯】。"
@@ -871,7 +871,7 @@
     {
       "name": "群攻星徽套组",
       "tier": "T1",
-      "weight": 80.0,
+      "weight": 82.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【群攻星徽】，和1个【瓦尔特】，以及1个【高周波电锯】。"
@@ -887,7 +887,7 @@
     {
       "name": "追击星徽套组",
       "tier": "T1",
-      "weight": 80.0,
+      "weight": 84.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【追击星徽】，和1个【托帕&账账】，以及1个【反卫星狙击枪】。"
@@ -903,7 +903,7 @@
     {
       "name": "梦境交织星徽套组",
       "tier": "T1",
-      "weight": 80.0,
+      "weight": 84.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【梦境交织星徽】，和1个【黑天鹅】，以及1个【光速螺旋桨】。"
@@ -911,7 +911,7 @@
     {
       "name": "小小巨人星徽套组",
       "tier": "T1",
-      "weight": 80.0,
+      "weight": 82.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【小小巨人星徽】，和1个【刻律德拉】，以及1个【信心注入器】。"
@@ -943,23 +943,23 @@
     {
       "name": "幻月游戏星徽套组",
       "tier": "T1",
-      "weight": 80.0,
+      "weight": 82.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【幻月游戏星徽】，和1个【火花】，以及1个【高周波电锯】。"
     },
     {
       "name": "奇兽花园星徽套组",
-      "tier": "T1",
-      "weight": 80.0,
+      "tier": "T2",
+      "weight": 64.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【奇兽花园星徽】，和1个【那刻夏】，以及1个【高周波电锯】。"
     },
     {
       "name": "仙舟舰队星徽套组",
-      "tier": "T1",
-      "weight": 80.0,
+      "tier": "T2",
+      "weight": 68.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【仙舟舰队星徽】，和1个【桂乃芬】，以及1个【星航履】。"
@@ -1023,7 +1023,7 @@
     {
       "name": "狸狸的早晨",
       "tier": "T2",
-      "weight": 60.0,
+      "weight": 68.0,
       "rarity": "棱彩",
       "source": "位面[1]",
       "description": "获得7个【狸狸】，进入新节点时，随机给这些狸狸员工穿戴2个随机星徽。"
@@ -1102,8 +1102,8 @@
     },
     {
       "name": "星际和平保险",
-      "tier": "T3",
-      "weight": 46.0,
+      "tier": "T2",
+      "weight": 68.0,
       "rarity": "棱彩",
       "source": "位面[3]",
       "description": "获得等同于你已损失生命数量的金币。战斗后恢复10点小队生命值。"
@@ -1126,8 +1126,8 @@
     },
     {
       "name": "节假日礼盒",
-      "tier": "T4",
-      "weight": 34.0,
+      "tier": "T2",
+      "weight": 72.0,
       "rarity": "棱彩",
       "source": "位面[3]",
       "description": "获得随机的大笔奖励。"
@@ -1158,8 +1158,8 @@
     },
     {
       "name": "决议：娱乐星球",
-      "tier": "T4",
-      "weight": 22.0,
+      "tier": "T2",
+      "weight": 66.0,
       "rarity": "棱彩",
       "source": "位面[1]",
       "description": "你受到的伤害加倍，进入战斗时，若拥有180枚金币，将本局游戏剩余的非首领节点替换为奖励节点。获得50金币。"
@@ -1198,8 +1198,8 @@
     },
     {
       "name": "奋斗协议",
-      "tier": "T3",
-      "weight": 48.0,
+      "tier": "T1",
+      "weight": 80.0,
       "rarity": "棱彩",
       "source": "位面[1]",
       "description": "购买经验值消耗6点小队生命值而非金币。首领战斗结束时回复50点小队生命值。"
@@ -1214,16 +1214,16 @@
     },
     {
       "name": "淘金客",
-      "tier": "T2",
-      "weight": 62.0,
+      "tier": "T1",
+      "weight": 84.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2]",
       "description": "你每次消耗金币刷新商店，都会获得2经验值。"
     },
     {
       "name": "爆晶矿·彩",
-      "tier": "T3",
-      "weight": 40.0,
+      "tier": "T1",
+      "weight": 82.0,
       "rarity": "棱彩",
       "source": "位面[1]",
       "description": "我方小队消灭敌方目标时，有45%概率获得一个战利品晶矿。"
@@ -1286,8 +1286,8 @@
     },
     {
       "name": "买断制",
-      "tier": "T2",
-      "weight": 58.0,
+      "tier": "T4",
+      "weight": 28.0,
       "rarity": "棱彩",
       "source": "位面[1]",
       "description": "你不再获得利息。即刻获得15金币。每次进入新节点时，获得4经验。"
@@ -1334,8 +1334,8 @@
     },
     {
       "name": "商业间谍",
-      "tier": "T2",
-      "weight": 72.0,
+      "tier": "T1",
+      "weight": 82.0,
       "rarity": "棱彩",
       "source": "位面[1]",
       "description": "购买经验的花费减1，升级时刷新商店，并偷取其中最贵的3个角色。"
@@ -1350,8 +1350,8 @@
     },
     {
       "name": "更快，更幸运",
-      "tier": "T2",
-      "weight": 70.0,
+      "tier": "T3",
+      "weight": 52.0,
       "rarity": "棱彩",
       "source": "位面[2],位面[3]",
       "description": "进入战斗时，速度最高的角色及其忆灵速度增幅提高8%，幸运一击率提高12%。每经过20行动值，在另一名我方角色上重复此效果。"
@@ -1390,8 +1390,8 @@
     },
     {
       "name": "榜样的力量·彩",
-      "tier": "T2",
-      "weight": 64.0,
+      "tier": "T1",
+      "weight": 86.0,
       "rarity": "棱彩",
       "source": "位面[1],位面[2],位面[3]",
       "description": "战斗中，伤害统计排名第一的队员成为【榜样】，前/后台强度提高70%。其他队员施放攻击后，对攻击目标造成等同于【榜样]累计伤害1%的真实伤害。"
@@ -1558,8 +1558,8 @@
     },
     {
       "name": "爆晶矿·金",
-      "tier": "T3",
-      "weight": 38.0,
+      "tier": "T1",
+      "weight": 76.0,
       "rarity": "黄金",
       "source": "位面[1]",
       "description": "我方小队消灭敌方目标时，有30%概率获得一个战利品晶矿。"
@@ -1654,8 +1654,8 @@
     },
     {
       "name": "不要小看我们的羁绊",
-      "tier": "T3",
-      "weight": 50.0,
+      "tier": "T1",
+      "weight": 78.0,
       "rarity": "黄金",
       "source": "位面[2]",
       "description": "当你激活8个羁绊并完成一场战斗后，进入节点时获得5个随机星徽。"
@@ -1742,8 +1742,8 @@
     },
     {
       "name": "扩张的代价",
-      "tier": "T4",
-      "weight": 34.0,
+      "tier": "T2",
+      "weight": 68.0,
       "rarity": "棱彩",
       "source": "位面[1]",
       "description": "团队规模上限提高2，我方小队获得4%伤害减免。战斗失败时，受到的小队生命值伤害变为2倍。"
@@ -1934,8 +1934,8 @@
     },
     {
       "name": "欢愉星徽",
-      "tier": "T2",
-      "weight": 74.0,
+      "tier": "T1",
+      "weight": 78.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【欢愉星徽】，和1个【火花】。"
@@ -1951,23 +1951,23 @@
     {
       "name": "击破星徽",
       "tier": "T2",
-      "weight": 74.0,
+      "weight": 62.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【击破星徽】，和1个【忘归人】。"
     },
     {
       "name": "连击星徽",
-      "tier": "T2",
-      "weight": 74.0,
+      "tier": "T1",
+      "weight": 78.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【连击星徽】，和1个【那刻夏】。"
     },
     {
       "name": "群攻星徽",
-      "tier": "T2",
-      "weight": 74.0,
+      "tier": "T1",
+      "weight": 76.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【群攻星徽】，和1个【瓦尔特】。"
@@ -1982,8 +1982,8 @@
     },
     {
       "name": "追击星徽",
-      "tier": "T2",
-      "weight": 74.0,
+      "tier": "T1",
+      "weight": 78.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【追击星徽】，和1个【托帕&账账】。"
@@ -1998,16 +1998,16 @@
     },
     {
       "name": "梦境交织星徽",
-      "tier": "T2",
-      "weight": 74.0,
+      "tier": "T1",
+      "weight": 78.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2].位面[3]",
       "description": "获得1个【梦境交织星徽】，和1个【黑天鹅】。"
     },
     {
       "name": "小小巨人星徽",
-      "tier": "T2",
-      "weight": 74.0,
+      "tier": "T1",
+      "weight": 76.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【小小巨人星徽】，和1个【刻律德菈】。"
@@ -2038,8 +2038,8 @@
     },
     {
       "name": "幻月游戏星徽",
-      "tier": "T2",
-      "weight": 74.0,
+      "tier": "T1",
+      "weight": 76.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【幻月游戏星徽】，和1个【火花】。"
@@ -2047,7 +2047,7 @@
     {
       "name": "奇兽花园星徽",
       "tier": "T2",
-      "weight": 74.0,
+      "weight": 58.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【奇兽花园星徽】，和1个【那刻夏】。"
@@ -2055,7 +2055,7 @@
     {
       "name": "仙舟舰队星徽",
       "tier": "T2",
-      "weight": 74.0,
+      "weight": 62.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "获得1个【仙舟舰队星徽】，和1个【桂乃芬】。"
@@ -2302,8 +2302,8 @@
     },
     {
       "name": "公司军火更新·银",
-      "tier": "T3",
-      "weight": 52.0,
+      "tier": "T2",
+      "weight": 62.0,
       "rarity": "白银",
       "source": "位面[1],位面[2]",
       "description": "每次进入新节点时，你物品栏里的装备变为同品质的其他装备。获得1件随机简易装备。"
@@ -2342,8 +2342,8 @@
     },
     {
       "name": "片场解散",
-      "tier": "T4",
-      "weight": 28.0,
+      "tier": "T3",
+      "weight": 46.0,
       "rarity": "白银",
       "source": "位面[2],位面[3]",
       "description": "你的主角们主角光环全部失效，并获得等同次数的更换主角机会。"
@@ -2470,8 +2470,8 @@
     },
     {
       "name": "爆晶矿・银",
-      "tier": "T4",
-      "weight": 34.0,
+      "tier": "T2",
+      "weight": 66.0,
       "rarity": "白银",
       "source": "位面[1]",
       "description": "我方小队消灭敌方目标时，有20%概率获得一个战利品晶矿。"
@@ -2783,7 +2783,7 @@
     {
       "name": "星魂升华",
       "tier": "T1",
-      "weight": 78.0,
+      "weight": 84.0,
       "rarity": "黄金",
       "source": "位面[1],位面[2],位面[3]",
       "description": "本局游戏中，我方前台角色的星魂提高1阶"
@@ -2966,16 +2966,16 @@
     },
     {
       "name": "黄金垃圾",
-      "tier": "T3",
-      "weight": 52.0,
+      "tier": "T1",
+      "weight": 76.0,
       "rarity": "黄金",
       "source": "位面[2]",
       "description": "获得一个【金垃圾袋】，它提供大量属性和15金币。"
     },
     {
       "name": "好运来",
-      "tier": "T2",
-      "weight": 56.0,
+      "tier": "T0",
+      "weight": 90.0,
       "rarity": "黄金",
       "source": "位面[2],位面[3]",
       "description": "合成与获得进阶装备时，改为获得一个【好运令牌】。获得1件随机简易装备和3金币。"
@@ -3017,8 +3017,8 @@
     {
       "name": "一瞬提拔",
       "halo_id": "halo_002",
-      "tier": "T4",
-      "weight": 36.0,
+      "tier": "T2",
+      "weight": 62.0,
       "suitable_roles": [
         "那刻夏",
         "桂乃芬",
@@ -3406,8 +3406,8 @@
     {
       "name": "命定主角",
       "halo_id": "halo_081",
-      "tier": "T1",
-      "weight": 78.0,
+      "tier": "T0",
+      "weight": 88.0,
       "suitable_roles": [],
       "suitable_bonds": [],
       "max_hp_to_pick": null,
@@ -3858,8 +3858,8 @@
     {
       "name": "毒药专家",
       "halo_id": "halo_040",
-      "tier": "T2",
-      "weight": 62.0,
+      "tier": "T1",
+      "weight": 78.0,
       "suitable_roles": [
         "椒丘",
         "黑天鹅",
@@ -4108,8 +4108,8 @@
     {
       "name": "苦战寻宝",
       "halo_id": "halo_077",
-      "tier": "T3",
-      "weight": 56.0,
+      "tier": "T1",
+      "weight": 78.0,
       "suitable_roles": [
         "风堇",
         "藿藿",
@@ -4256,8 +4256,8 @@
     {
       "name": "遇强则强",
       "halo_id": "halo_043",
-      "tier": "T2",
-      "weight": 66.0,
+      "tier": "T1",
+      "weight": 80.0,
       "suitable_roles": [],
       "suitable_bonds": [],
       "max_hp_to_pick": null,
@@ -4308,8 +4308,8 @@
     {
       "name": "闭关",
       "halo_id": "halo_065",
-      "tier": "T2",
-      "weight": 60.0,
+      "tier": "T1",
+      "weight": 76.0,
       "suitable_roles": [],
       "suitable_bonds": [],
       "max_hp_to_pick": null,
@@ -4355,8 +4355,8 @@
     {
       "name": "领猎人",
       "halo_id": "halo_015",
-      "tier": "T3",
-      "weight": 56.0,
+      "tier": "T2",
+      "weight": 72.0,
       "suitable_roles": [],
       "suitable_bonds": [],
       "max_hp_to_pick": null,
@@ -4403,8 +4403,8 @@
     {
       "name": "高傲巨人",
       "halo_id": "halo_020",
-      "tier": "T3",
-      "weight": 44.0,
+      "tier": "T2",
+      "weight": 64.0,
       "suitable_roles": [],
       "suitable_bonds": [],
       "max_hp_to_pick": null,
@@ -4415,8 +4415,8 @@
     {
       "name": "黑洞引力",
       "halo_id": "halo_061",
-      "tier": "T3",
-      "weight": 56.0,
+      "tier": "T1",
+      "weight": 76.0,
       "suitable_roles": [
         "藿藿",
         "昔涟",
@@ -4442,6 +4442,40 @@
         "state_rules": {},
         "stage_weights": {},
         "description": "领取茶歇奖励界面的开启按钮"
+      },
+      {
+        "name": "准备合影，记录此刻",
+        "weight": 88.0,
+        "aliases": [
+          "准备合影",
+          "记录此刻",
+          "记录场上与备战席角色"
+        ],
+        "partner": "菇菇兔",
+        "state_rules": {},
+        "stage_weights": {
+          "1-": 90.0,
+          "2-": 88.0,
+          "3-": 82.0
+        },
+        "description": "记录场上与备战席角色，下一个奖励节点获得其中所有角色的1星复制。"
+      },
+      {
+        "name": "临摹装备最多的同伴",
+        "weight": 74.0,
+        "aliases": [
+          "临摹装备最多",
+          "临幕装备最多",
+          "临摹装备最多的同伴"
+        ],
+        "partner": "菇菇兔",
+        "state_rules": {},
+        "stage_weights": {
+          "1-": 74.0,
+          "2-": 76.0,
+          "3-": 80.0
+        },
+        "description": "获得1个当前装备最多角色的复制。"
       },
       {
         "name": "骇入敌人数据",
@@ -4728,7 +4762,7 @@
     "env": 72,
     "strategy": 304,
     "halo": 82,
-    "tea_break": 4,
+    "tea_break": 6,
     "chimera": 16
   }
 }

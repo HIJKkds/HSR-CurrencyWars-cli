@@ -43,7 +43,7 @@ class MultiModalScorer:
     @classmethod
     def evaluate_state(cls, state_id: StateID, ctx: PerceptionContext, weights: Optional[FeatureWeightConfig] = None,) -> ScorerResult:
         w_cfg = weights if weights is not None else FeatureWeightConfig(); zero_res = ScorerResult.make(0.0, penalty = float(getattr(w_cfg, "w_exclusion", 1.0)))
-        if not ctx or not ctx.detections: return ScorerResult.make(0.0)
+        if not ctx or (not ctx.detections and not getattr(ctx, "ocr_tokens", None) and not getattr(ctx, "all_ocr_text", "")): return ScorerResult.make(0.0)
         extra = ctx.extra_info if hasattr(ctx, "extra_info") and isinstance(ctx.extra_info, dict) else {}; counts = extra.get("_cached_counts")
         if counts is None: counts = _count_detection_classes(ctx.detections); extra["_cached_counts"] = counts
         res = getattr(ctx, "resolution", (1920, 1080)); sw = float(res[0]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[0] > 0 else 1920.0

@@ -144,6 +144,7 @@ class CombatStateNode(BaseStateNode):
                         if hasattr(self.board_ledger, "mark_shop_visited"): self.board_ledger.mark_shop_visited(cur_stage)
                         else: self.board_ledger.round_shop_opened = True
                     if bidding.get("is_underpop_reopen"): self.board_ledger.underpop_shop_reopens = int(getattr(self.board_ledger, "underpop_shop_reopens", 0) or 0) + 1
+                    if bidding.get("is_model_reopen"): self.board_ledger.model_shop_reopens = int(getattr(self.board_ledger, "model_shop_reopens", 0) or 0) + 1
                     self.board_ledger.needs_recheck_before_battle = True; return ActionResult(success = True, action_type = "shop_open", message = reason)
             elif act_type == "open_train_shop":
                 target = bidding.get("target")

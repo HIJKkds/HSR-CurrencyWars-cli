@@ -1,4 +1,4 @@
-from __future__ import annotations; import random; from typing import Any, Dict, List, Optional, Set, Tuple; from cw_sim.card_pool import SharedCardPool; from cw_sim.combat_model import DualAxisCombatModel
+from __future__ import annotations; import random; from typing import Any, Dict, List, Optional, Set, Tuple; from cw_sim.card_pool import SharedCardPool; from cw_sim.combat_model import DualAxisCombatModel, is_pure_carry_roles
 from cw_sim.data_loader import (SimDataBundle, aha_cost_tier, equip_slot_capacity, is_aha, is_zero_equip_slot_role, load_sim_data); from cw_sim.effect_parser import parse_adventure_effect
 from cw_sim.nodes import generate_stage_mineral_orbs, resolve_modal_node
 from cw_sim.schemas import (CharacterSpec, CombatReport, SimActiveModifiers, SimConfig, SimMatchSummary, SimMineralOrb, SimRealismConfig, SimRoundTrace, SimShopSlot, SimUnit, resolve_realism_config)
@@ -332,6 +332,16 @@ class StandaloneCurrencyWarEnv:
         refund = self.get_sell_refund(unit); self.gold += refund; self.total_gold_earned += refund; self.pool.return_sold_unit(unit.role_name, copies=unit.copies_consumed); self._overflow_items(list(unit.equipped_items))
         unit.equipped_items.clear(); unit.emblem_bonds.clear(); return refund
 
+    def _default_deploy_row(self, unit: SimUnit, *, exclude_uid: Optional[int] = None) -> str:
+        if unit.preferred_row == "back": return "back"
+        if unit.preferred_row == "front": return "front"
+        if unit.preferred_row == "both" and is_pure_carry_roles(unit.role_types, unit.effective_bonds):
+            for other in self.field_units:
+                if exclude_uid is not None and other.uid == exclude_uid: continue
+                if ("主c" in other.role_types or "输出" in other.role_types) and (other.preferred_row == "front" or other.star > unit.star or (other.star == unit.star and is_pure_carry_roles(other.role_types, other.effective_bonds))):
+                    return "back"
+        return "front"
+
     def deploy_unit(self, uid: int, row: Optional[str] = None) -> bool:
         if self.current_pop >= self.max_pop: return False
         unit = next((u for u in self.bench_units if u.uid == uid), None)
@@ -339,7 +349,7 @@ class StandaloneCurrencyWarEnv:
         if self._has_duplicate_on_field(unit.role_name): return False
         if not self._consume_action_budget(): return False
         if float(self.realism_cfg.drag_fail_prob) > 0.0 and self.rng.random() < float(self.realism_cfg.drag_fail_prob): self.penalty_stats["drag_failures"] += 1; return False
-        target_row = row if row in ("front", "back") else ("back" if unit.preferred_row == "back" else "front"); self.bench_units.remove(unit); unit.zone = target_row; unit.slot_idx = len(self.field_units); self.field_units.append(unit)
+        target_row = row if row in ("front", "back") else self._default_deploy_row(unit); self.bench_units.remove(unit); unit.zone = target_row; unit.slot_idx = len(self.field_units); self.field_units.append(unit)
         return True
 
     def replace_field_unit(self, bench_uid: int, field_uid: int) -> bool:
@@ -348,7 +358,7 @@ class StandaloneCurrencyWarEnv:
         if self._has_duplicate_on_field(b.role_name, exclude_uid=f.uid): return False
         if not self._consume_action_budget(): return False
         if float(self.realism_cfg.drag_fail_prob) > 0.0 and self.rng.random() < float(self.realism_cfg.drag_fail_prob): self.penalty_stats["drag_failures"] += 1; return False
-        b_slot, f_slot = b.slot_idx, f.slot_idx; self.bench_units.remove(b); self.field_units.remove(f); b.zone = "back" if b.preferred_row == "back" else "front"; b.slot_idx = f_slot; f.zone = "bench"; f.slot_idx = b_slot
+        b_slot, f_slot = b.slot_idx, f.slot_idx; self.bench_units.remove(b); self.field_units.remove(f); b.zone = self._default_deploy_row(b); b.slot_idx = f_slot; f.zone = "bench"; f.slot_idx = b_slot
         self.field_units.append(b); self.bench_units.append(f); return True
 
     def equip_bag_item(self, bag_idx: int, target_uid: int) -> bool:

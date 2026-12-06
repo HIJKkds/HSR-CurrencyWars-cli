@@ -50,6 +50,124 @@ CONTEXT_DROPOUT_FEATURES: Tuple[str, ...] = (
 )
 CONTEXT_DROPOUT_INDICES: Tuple[int, ...] = tuple(FEATURE_NAMES.index(f) for f in CONTEXT_DROPOUT_FEATURES)
 
+ECONOMY_ACTIONS: Tuple[str, ...] = (
+    "hold_close",
+    "buy_exp",
+    "refresh_shop",
+    "open_shop",
+    "buy_card",
+)
+
+ECONOMY_FEATURE_NAMES: Tuple[str, ...] = (
+    "gold_norm",
+    "gold_mod_10_norm",
+    "interest_tier_norm",
+    "excess_above_interest_norm",
+    "can_buy_exp",
+    "can_refresh",
+    "reroll_cost_norm",
+    "free_refresh_avail",
+    "hp_norm",
+    "hp_danger",
+    "hp_critical",
+    "stage_plane_norm",
+    "stage_round_norm",
+    "level_norm",
+    "is_boss_or_final",
+    "pop_fill_ratio",
+    "has_free_pop_slot",
+    "bench_fill_ratio",
+    "bench_waiting",
+    "avg_board_star_norm",
+    "carry_star_norm",
+    "pair_count_norm",
+    "shop_open",
+    "round_shop_opened",
+    "shop_best_card_score_norm",
+    "shop_buyable_good_ratio",
+)
+
+
+def extract_economy_macro_features(
+    *,
+    gold: int,
+    hp: int = 100,
+    stage_plane: int = 1,
+    stage_code: str = "",
+    current_pop: int = 0,
+    max_pop: int = 5,
+    max_level: int = 10,
+    exp_cost: int = 4,
+    reroll_cost: int = 2,
+    bench_count: int = 0,
+    deployable_bench_count: int = 0,
+    avg_board_star: float = 1.0,
+    primary_carry_star: int = 1,
+    pair_count: int = 0,
+    is_boss_or_final: bool = False,
+    is_encounter: bool = False,
+    shop_open: bool = True,
+    round_shop_opened: bool = False,
+    shop_best_card_margin: float = 0.0,
+    shop_buyable_good_count: int = 0,
+) -> np.ndarray:
+    """Single-source-of-truth 26-dim macro economy feature vector shared by cw_sim and live runtime."""
+    g = max(0, int(gold))
+    h = max(0, min(100, int(hp)))
+    plane = max(1, min(3, int(stage_plane or 1)))
+    cur_p = max(0, int(current_pop))
+    max_p = max(1, int(max_pop))
+    max_lv = max(max_p, int(max_level or 10))
+    e_cost = max(0, int(exp_cost))
+    r_cost = max(0, int(reroll_cost))
+
+    gold_norm = float(np.clip(g / 50.0, 0.0, 2.0))
+    gold_mod_10_norm = float((g % 10) / 9.0)
+    interest_tier = min(5, g // 10)
+    interest_tier_norm = float(interest_tier / 5.0)
+    interest_base = interest_tier * 10
+    excess_above_interest_norm = float(np.clip((g - interest_base) / 10.0, 0.0, 1.0))
+    can_buy_exp = 1.0 if (g >= e_cost and max_p < max_lv and not is_boss_or_final_stage_code(stage_code)) else 0.0
+    can_refresh = 1.0 if g >= r_cost else 0.0
+    reroll_cost_norm = float(np.clip(r_cost / 4.0, 0.0, 1.5))
+    free_refresh_avail = 1.0 if r_cost == 0 else 0.0
+
+    hp_norm = float(np.clip(h / 100.0, 0.0, 1.0))
+    hp_danger = 1.0 if h <= 39 else 0.0
+    hp_critical = 1.0 if h <= 20 else 0.0
+    stage_plane_norm = float(np.clip(plane / 3.0, 0.0, 1.0))
+    stage_round_norm = _parse_stage_round_norm(stage_code, plane)
+    level_norm = float(np.clip(max_p / 10.0, 0.0, 1.2))
+    boss_flag = 1.0 if is_boss_or_final else (0.5 if is_encounter else 0.0)
+
+    pop_fill_ratio = float(np.clip(cur_p / float(max_p), 0.0, 1.5))
+    has_free_pop_slot = 1.0 if cur_p < max_p else 0.0
+    bench_fill_ratio = float(np.clip(max(0, int(bench_count)) / 9.0, 0.0, 1.0))
+    bench_waiting = 1.0 if (int(deployable_bench_count) > 0 and cur_p >= max_p) else 0.0
+    avg_star_n = float(np.clip((float(avg_board_star or 1.0) - 1.0) / 2.0, 0.0, 1.0))
+    carry_star_n = float(np.clip((max(1, int(primary_carry_star or 1)) - 1.0) / 2.0, 0.0, 1.0))
+    pair_cnt_n = float(np.clip(max(0, int(pair_count)) / 4.0, 0.0, 1.0))
+
+    s_open = 1.0 if shop_open else 0.0
+    r_opened = 1.0 if round_shop_opened else 0.0
+    best_margin = float(np.clip(float(shop_best_card_margin), -1.0, 1.5)) if shop_open else 0.0
+    good_ratio = float(np.clip(max(0, int(shop_buyable_good_count)) / 5.0, 0.0, 1.0)) if shop_open else 0.0
+
+    vec = np.array([
+        gold_norm, gold_mod_10_norm, interest_tier_norm, excess_above_interest_norm,
+        can_buy_exp, can_refresh, reroll_cost_norm, free_refresh_avail,
+        hp_norm, hp_danger, hp_critical, stage_plane_norm, stage_round_norm, level_norm, boss_flag,
+        pop_fill_ratio, has_free_pop_slot, bench_fill_ratio, bench_waiting,
+        avg_star_n, carry_star_n, pair_cnt_n,
+        s_open, r_opened, best_margin, good_ratio,
+    ], dtype=np.float32)
+    return np.nan_to_num(vec, nan=0.0, posinf=1.0, neginf=-1.0)
+
+
+def is_boss_or_final_stage_code(stage_code: Any) -> bool:
+    s = str(stage_code or "").strip().replace("－", "-").replace("—", "-")
+    return s in ("3-7", "3-8")
+
 
 def _extract_item_names(raw_items: Any) -> List[str]:
     out: List[str] = []
@@ -602,4 +720,12 @@ class LineupFeatureExtractor:
         return np.vstack([self._extract_one(cand, ctx) for cand in candidates]).astype(np.float32, copy=False)
 
 
-__all__ = ["FEATURE_NAMES", "CONTEXT_DROPOUT_FEATURES", "CONTEXT_DROPOUT_INDICES", "LineupFeatureExtractor"]
+__all__ = [
+    "FEATURE_NAMES",
+    "CONTEXT_DROPOUT_FEATURES",
+    "CONTEXT_DROPOUT_INDICES",
+    "ECONOMY_ACTIONS",
+    "ECONOMY_FEATURE_NAMES",
+    "extract_economy_macro_features",
+    "LineupFeatureExtractor",
+]

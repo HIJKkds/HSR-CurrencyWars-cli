@@ -5,7 +5,7 @@ core/decision/placement_engine.py - 棋盘槽位 60px 容差聚类与前后排�
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.decision.currency_war_policy import CurrencyWarPolicyEngine
 from core.decision.equipment_engine import is_non_basic_equipment
@@ -202,11 +202,50 @@ def resolve_item_owner_slot(
     return best_owner
 
 
+def _item_coord_key(item_det: Dict[str, Any], ix: int, iy: int) -> Tuple[int, ...]:
+    box = item_det.get("box")
+    if isinstance(box, (list, tuple)) and len(box) >= 4:
+        try:
+            return (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
+        except (TypeError, ValueError):
+            pass
+    return (int(ix), int(iy))
+
+
+def _coord_is_duplicate(coord_key: Tuple[int, ...], existing: Sequence[Tuple[int, ...]]) -> bool:
+    if coord_key in existing:
+        return True
+    if len(coord_key) == 4:
+        cx = 0.5 * (coord_key[0] + coord_key[2])
+        cy = 0.5 * (coord_key[1] + coord_key[3])
+        area_a = max(1.0, float((coord_key[2] - coord_key[0]) * (coord_key[3] - coord_key[1])))
+        for prev in existing:
+            if len(prev) == 4:
+                ix1, iy1 = max(coord_key[0], prev[0]), max(coord_key[1], prev[1])
+                ix2, iy2 = min(coord_key[2], prev[2]), min(coord_key[3], prev[3])
+                if ix2 > ix1 and iy2 > iy1:
+                    inter = float((ix2 - ix1) * (iy2 - iy1))
+                    area_b = max(1.0, float((prev[2] - prev[0]) * (prev[3] - prev[1])))
+                    if inter / max(1.0, area_a + area_b - inter) >= 0.45:
+                        return True
+                pcx, pcy = 0.5 * (prev[0] + prev[2]), 0.5 * (prev[1] + prev[3])
+                if math.hypot(cx - pcx, cy - pcy) <= 18.0:
+                    return True
+    return False
+
+
 def _append_item_respecting_cap(
     slot_dict: Dict[str, Any],
     item_name: str,
     max_non_basic: int,
+    *,
+    coord_key: Optional[Tuple[int, ...]] = None,
 ) -> None:
+    if coord_key is not None and coord_key not in ((0, 0), (0, 0, 0, 0)):
+        coords = slot_dict.setdefault("_attached_item_coords", [])
+        if _coord_is_duplicate(coord_key, coords):
+            return
+        coords.append(coord_key)
     eq_list = slot_dict["equipped_items"]
     if not is_non_basic_equipment(item_name):
         eq_list.append(item_name)
@@ -352,7 +391,7 @@ class PlacementManager:
                 clusters, ix, iy, equip_y_min, equip_y_max, half_width_min, half_width_margin
             )
             if best_cl is not None:
-                _append_item_respecting_cap(best_cl, i_name, max_non_basic)
+                _append_item_respecting_cap(best_cl, i_name, max_non_basic, coord_key=_item_coord_key(item_det, ix, iy))
 
         all_y = [cl["center"][1] for cl in clusters]
         min_row_span = max(p_cfg.row_separation_min_span_px, screen_h * p_cfg.row_separation_min_span_ratio)
@@ -370,6 +409,7 @@ class PlacementManager:
                 "is_placeholder": cl.get("is_placeholder", False),
                 "low_confidence": bool(cl.get("low_confidence", False)),
                 "equipped_items": cl["equipped_items"],
+                "_attached_item_coords": list(cl.get("_attached_item_coords", ()) or ()),
             }
             if cl.get("star") is not None:
                 slot_info["star"] = cl["star"]
@@ -466,7 +506,7 @@ class PlacementManager:
                 ) is not None:
                     continue
 
-            _append_item_respecting_cap(best_bench, i_name, max_non_basic)
+            _append_item_respecting_cap(best_bench, i_name, max_non_basic, coord_key=_item_coord_key(item_det, ix, iy))
 
         return bench_entries
 

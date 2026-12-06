@@ -628,10 +628,21 @@ impl ArcFaceOnnxClassifier {
         Ok(results)
     }
 }
-pub struct LineupRankerOnnx { session: Mutex<ort::session::Session>, input_name: String, output_name: String, feature_dim: usize }
+pub struct LineupRankerOnnx {
+    session: Mutex<ort::session::Session>,
+    input_name: String,
+    output_name: String,
+    feature_dim: usize,
+    macro_input_name: Option<String>,
+    macro_dim: usize,
+    economy_output_name: Option<String>,
+}
 impl std::fmt::Debug for LineupRankerOnnx {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("LineupRankerOnnx").field("feature_dim", &self.feature_dim).finish()
+        f.debug_struct("LineupRankerOnnx")
+            .field("feature_dim", &self.feature_dim)
+            .field("macro_dim", &self.macro_dim)
+            .finish()
     }
 }
 impl LineupRankerOnnx {
@@ -642,9 +653,21 @@ impl LineupRankerOnnx {
             ort::value::ValueType::Tensor { shape, .. } if shape.len() >= 2 && shape[1] > 0 => Some(shape[1] as usize), _ => None,
         }; let (feature_dim, input_name) = (model_dim.or(expected_dim).unwrap_or(40), input.name.clone());
         let output_name = session.outputs.first().map(|output| output.name.clone()).unwrap_or_else(|| "scores".to_string());
-        Ok(Self { session: Mutex::new(session), input_name, output_name, feature_dim })
+        let (macro_input_name, macro_dim) = if let Some(m_in) = session.inputs.get(1) {
+            let m_dim = match &m_in.input_type {
+                ort::value::ValueType::Tensor { shape, .. } if shape.len() >= 2 && shape[1] > 0 => shape[1] as usize,
+                _ => 26,
+            };
+            (Some(m_in.name.clone()), m_dim)
+        } else {
+            (None, 0)
+        };
+        let economy_output_name = session.outputs.get(1).map(|o| o.name.clone());
+        Ok(Self { session: Mutex::new(session), input_name, output_name, feature_dim, macro_input_name, macro_dim, economy_output_name })
     }
     pub fn feature_dim(&self) -> usize { self.feature_dim }
+    pub fn macro_dim(&self) -> usize { self.macro_dim }
+    pub fn supports_economy_head(&self) -> bool { self.macro_input_name.is_some() && self.economy_output_name.is_some() }
     pub fn predict(&self, features: &[f32]) -> Result<Vec<f32>, VisionError> {
         if self.feature_dim == 0 || features.len() % self.feature_dim != 0 {
             return Err(VisionError::Inference(format!("特征长度 {} 不是维度 {} 的整数倍", features.len(), self.feature_dim)));
@@ -652,7 +675,13 @@ impl LineupRankerOnnx {
         let rows = features.len() / self.feature_dim; if rows == 0 { return Ok(Vec::new()); }
         let input = ort::value::Tensor::from_array(([rows, self.feature_dim], features.to_vec())).map_err(|err| VisionError::Inference(err.to_string()))?;
         let mut session = lock_session(&self.session, "lineup_ranker");
-        let outputs = session.run(ort::inputs![self.input_name.as_str() => input]).map_err(|err| VisionError::Inference(err.to_string()))?;
+        let outputs = if let Some(ref m_name) = self.macro_input_name {
+            let m_dim = self.macro_dim.max(1);
+            let macro_input = ort::value::Tensor::from_array(([1usize, m_dim], vec![0.0f32; m_dim])).map_err(|err| VisionError::Inference(err.to_string()))?;
+            session.run(ort::inputs![self.input_name.as_str() => input, m_name.as_str() => macro_input]).map_err(|err| VisionError::Inference(err.to_string()))?
+        } else {
+            session.run(ort::inputs![self.input_name.as_str() => input]).map_err(|err| VisionError::Inference(err.to_string()))?
+        };
         let Some(output) = first_output(&outputs) else {
             return Err(VisionError::Inference("阵容排序模型没有返回输出张量".to_string()));
         };

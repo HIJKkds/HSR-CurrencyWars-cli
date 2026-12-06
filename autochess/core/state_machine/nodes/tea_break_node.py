@@ -206,6 +206,78 @@ class TeaBreakStateNode(BaseStateNode):
             score = (2.0 if txt_hit else 0.0) + overlap
             if best is None or score > best[0]: best = (score, b)
         return best[1] if best is not None else None
+    def _synthesize_option_btns_from_ocr(self, ctx: PerceptionContext, cfg: Dict[str, Any], sw: float, sh: float) -> List[Dict[str, Any]]:
+        """When YOLO misses option boxes on TEA_BREAK, cluster right-column OCR tokens into clickable option cards."""
+        tokens = list(getattr(ctx, "ocr_tokens", None) or ())
+        if not tokens:
+            return []
+        return_kws = cfg.get("return_keywords") or _DEFAULT_RETURN_KEYWORDS
+        confirm_kws = cfg.get("confirm_keywords") or _DEFAULT_CONFIRM_KEYWORDS
+        right_tokens: List[Tuple[float, float, float, float, str]] = []
+        for tok in tokens:
+            if not isinstance(tok, dict):
+                continue
+            txt = str(tok.get("text") or tok.get("raw_text") or "").strip()
+            if not txt:
+                continue
+            x1, y1, x2, y2, cx, cy = _box_geometry(tok)
+            if x2 <= x1 or y2 <= y1:
+                continue
+            # Exclude top bar (stage / hp / 返回备战界面) and left-side partner portrait
+            if y1 < sh * 0.22 or cy > sh * 0.93 or x1 < sw * 0.48:
+                continue
+            right_tokens.append((x1, y1, x2, y2, txt))
+        if not right_tokens:
+            return []
+        # If there is a standalone return button token in the lower right column, use its x1 as option-column anchor
+        ret_x1s = [
+            x1 for x1, _y1, _x2, y2, txt in right_tokens
+            if y2 >= sh * 0.55 and len("".join(txt.split())) <= 6 and any(kw and kw in "".join(txt.split()) for kw in return_kws)
+        ]
+        if ret_x1s:
+            anchor_x1 = min(ret_x1s)
+            aligned = [t for t in right_tokens if abs(t[0] - anchor_x1) <= sw * 0.06]
+            if aligned:
+                right_tokens = aligned
+        right_tokens.sort(key=lambda t: (t[1], t[0]))
+        clusters: List[List[Tuple[float, float, float, float, str]]] = []
+        gap_thresh = max(36.0, sh * 0.042)
+        for item in right_tokens:
+            if not clusters:
+                clusters.append([item])
+                continue
+            prev_cluster = clusters[-1]
+            prev_max_y2 = max(t[3] for t in prev_cluster)
+            if (item[1] - prev_max_y2) <= gap_thresh:
+                prev_cluster.append(item)
+            else:
+                clusters.append([item])
+        synth: List[Dict[str, Any]] = []
+        for cl in clusters:
+            x1 = min(t[0] for t in cl)
+            y1 = min(t[1] for t in cl)
+            x2 = max(t[2] for t in cl)
+            y2 = max(t[3] for t in cl)
+            joined = " ".join(t[4] for t in cl).strip()
+            clean = "".join(joined.split())
+            if not clean:
+                continue
+            is_ret_or_conf = any(kw and kw in clean for kw in return_kws) or any(kw and kw in clean for kw in confirm_kws)
+            # Expand narrow button text box rightward to approximate clickable option card width
+            card_x2 = max(x2, min(sw * 0.94, x1 + sw * 0.34))
+            card_y2 = max(y2, min(sh * 0.94, y1 + max(48.0, (y2 - y1) + 12.0)))
+            if len(clean) < 2 and not is_ret_or_conf:
+                continue
+            synth.append({
+                "class_name": "btn_battle",
+                "box": [x1, y1, card_x2, card_y2],
+                "center": (int(round((x1 + card_x2) * 0.5)), int(round((y1 + card_y2) * 0.5))),
+                "ocr_text": joined,
+                "text": joined,
+                "_ocr_synthesized": True,
+            })
+        return synth
+
     def step(self, ctx: PerceptionContext, executor: ActionExecutor) -> ActionResult:
         _reset_three_card_refresh_state(self); cfg = load_tea_break_config()
         sw, sh = get_ctx_resolution(ctx)
@@ -219,6 +291,10 @@ class TeaBreakStateNode(BaseStateNode):
                     if isinstance(extra, dict): extra["_ms_updated_frame_id"] = id(ctx)
                 except Exception: pass
         dets = getattr(ctx, "detections", []) or []; btns = [d for d in dets if d.get("class_name") in ("btn_battle", "btn_confirm")]
+        if len(btns) < 2:
+            ocr_btns = self._synthesize_option_btns_from_ocr(ctx, cfg, sw, sh)
+            if len(ocr_btns) > len(btns):
+                btns = ocr_btns
         btns.sort(key = lambda d: (_box_geometry(d)[5], _box_geometry(d)[4]))
         if not btns:
             self._zero_btn_streak += 1; threshold = int(cfg.get("zero_btn_fallback_frames", 3))

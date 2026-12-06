@@ -21,10 +21,29 @@ def _resolve_spec(bundle: SimDataBundle, role_name: str) -> Optional[Any]:
     for full_name in sorted(bundle.characters):
         if full_name.split('·', 1)[0] == head: return bundle.characters[full_name]
     return None
-def _build_unit(bundle: SimDataBundle, uid: int, role_name: str, star: int, item_count: int) -> SimUnit:
+def _build_unit(bundle: SimDataBundle, uid: int, role_name: str, star: int, item_count: int, *, zone: Optional[str]=None) -> SimUnit:
     spec = _resolve_spec(bundle, role_name); pref_row = spec.preferred_row if spec else 'front'; rec = list(spec.recommended_items) if spec else []
+    eff_zone = zone if zone in ('front', 'back') else ('back' if pref_row == 'back' else 'front')
     return SimUnit(uid=uid, role_name=spec.name if spec else role_name, cost=spec.cost if spec else 3, star=star, bonds=spec.bonds if spec else (), role_types=spec.role_types if spec else (),
-             preferred_row=pref_row, zone='back' if pref_row == 'back' else 'front', slot_idx=uid - 1, equipped_items=[rec[k] if k < len(rec) else f'进阶装备_{k}' for k in range(max(0, int(item_count)))])
+             preferred_row=pref_row, zone=eff_zone, slot_idx=uid - 1, equipped_items=[rec[k] if k < len(rec) else f'进阶装备_{k}' for k in range(max(0, int(item_count)))])
+def _build_sample_units(bundle: SimDataBundle, lineup: Sequence[Dict[str, Any]]) -> List[SimUnit]:
+    entries = list(lineup or ())
+    specs = [_resolve_spec(bundle, str(u.get('role_name') or '')) for u in entries]
+    pc_idx: Optional[int] = None; pc_key: Tuple[int, int, int, int] = (-1, -1, -1, -1)
+    for i, (u, sp) in enumerate(zip(entries, specs)):
+        rts = sp.role_types if sp else ()
+        if ('主c' in rts) or ('输出' in rts):
+            key = (int(u.get('item_count', 0) or 0), int(u.get('star', 2) or 2), int(sp.cost if sp else 3), -i)
+            if key > pc_key:
+                pc_key = key; pc_idx = i
+    units: List[SimUnit] = []
+    for i, (u, sp) in enumerate(zip(entries, specs)):
+        rts = sp.role_types if sp else ()
+        pref_row = sp.preferred_row if sp else 'front'
+        is_carry = ('主c' in rts) or ('输出' in rts)
+        zone = 'back' if (pref_row == 'back' or (pref_row == 'both' and is_carry and pc_idx is not None and i != pc_idx)) else 'front'
+        units.append(_build_unit(bundle, i + 1, str(u.get('role_name') or ''), int(u.get('star', 2) or 2), int(u.get('item_count', 0) or 0), zone=zone))
+    return units
 def _sample_modifiers(bundle: SimDataBundle, sample: Dict[str, Any]) -> SimActiveModifiers:
     mods = SimActiveModifiers(selected_adventure=sample.get('adventure'), selected_env='calibration_env', selected_strategies=['s1', 's2', 's3'], selected_halos=[(f'h{k}', r) for k,
              r in enumerate(sample.get('halo_targets') or [])], active_affixes=list(sample.get('affixes') or []))
@@ -48,6 +67,20 @@ def evaluate_concentration_sweep(bundle: Optional[SimDataBundle]=None, model: Op
     return {'board': '遐蝶3★(主C) + 刃/风堇/昔涟 + 长夜月/火花/灵砂/真珠(1费挂件)', 'item_budget_constant': len({r['total_items'] for r in rows}) == 1, 'total_items': rows[0]['total_items'], 'rows': rows,
              'monotonic_in_win_prob': bool(all((b >= a - 1e-09 for a, b in zip(probs, probs[1:])))), 'scattered_win_prob': probs[0], 'concentrated_win_prob': probs[-1],
              'concentration_spread': round(probs[-1] - probs[0], 4)}
+def evaluate_subcarry_positioning_check(bundle: Optional[SimDataBundle]=None, model: Optional[DualAxisCombatModel]=None) -> Dict[str, Any]:
+    data = bundle or load_sim_data(); cm = model or DualAxisCombatModel(data); rng = random.Random(2026)
+    mods = SimActiveModifiers(selected_env='env', selected_strategies=['s1', 's2'])
+    base_roster = (('那刻夏', 3, 3, 'front'), ('星期日', 2, 1, 'back'), ('花火', 2, 1, 'front'), ('风堇', 2, 1, 'front'), ('昔涟', 2, 1, 'front'), ('寒鸦', 2, 0, 'back'), ('白露', 2, 0, 'back'))
+    front_units = [_build_unit(data, i + 1, n, st, it, zone=z) for i, (n, st, it, z) in enumerate(base_roster)] + [_build_unit(data, 8, '镜流', 2, 0, zone='front')]
+    back_units = [_build_unit(data, i + 1, n, st, it, zone=z) for i, (n, st, it, z) in enumerate(base_roster)] + [_build_unit(data, 8, '镜流', 2, 0, zone='back')]
+    rep_f = cm.resolve_battle(stage_id='3-7', plane=3, node_type='boss', difficulty='A8_20', field_units=front_units, modifiers=mods, rng=rng)
+    rep_b = cm.resolve_battle(stage_id='3-7', plane=3, node_type='boss', difficulty='A8_20', field_units=back_units, modifiers=mods, rng=rng)
+    f_hijack = float(rep_f.breakdown.get('front_subcarry_hijack_count', 0.0) or 0.0)
+    b_hijack = float(rep_b.breakdown.get('front_subcarry_hijack_count', 0.0) or 0.0)
+    dps_gain = round(rep_b.team_dps - rep_f.team_dps, 2)
+    power_gain = round(rep_b.team_power - rep_f.team_power, 2)
+    passed = bool((f_hijack >= 1.0) and (b_hijack == 0.0) and (dps_gain > 0.0) and (power_gain > 0.0) and (rep_b.win_prob >= POS_MIN_WIN_PROB) and (rep_b.win_prob >= rep_f.win_prob - 1e-09))
+    return {'pair': '那刻夏(3★主C前排) + 镜流(2★前后排副C)', 'subcarry_in_front': {'team_dps': rep_f.team_dps, 'team_ehp': rep_f.team_ehp, 'team_power': rep_f.team_power, 'win_prob': rep_f.win_prob, 'front_subcarry_hijack_count': f_hijack}, 'subcarry_in_back': {'team_dps': rep_b.team_dps, 'team_ehp': rep_b.team_ehp, 'team_power': rep_b.team_power, 'win_prob': rep_b.win_prob, 'front_subcarry_hijack_count': b_hijack}, 'dps_gain': dps_gain, 'power_gain': power_gain, 'passed': passed}
 def evaluate_calibration_suite(bundle: Optional[SimDataBundle]=None, model: Optional[DualAxisCombatModel]=None, *, live_log_dir: Optional[Any]=None, live_logs: Optional[Sequence[Dict[str, Any]]]=None,
          live_sim_episodes: int=LIVE_LOG_SIM_EPISODES) -> Dict[str, Any]:
     data = bundle or load_sim_data(); cm = model or DualAxisCombatModel(data); rng = random.Random(2026); specs = list(data.characters.values())
@@ -57,8 +90,7 @@ def evaluate_calibration_suite(bundle: Optional[SimDataBundle]=None, model: Opti
              1) for i, s in enumerate([s for s in specs if s not in carries][:8])]), ('neg_no_sustain_glass', '8 个纯输出 0 生存（无治疗/无守护，EHP 崩溃）', [mk(i, s, 2, 1) for i,
              s in enumerate([s for s in carries if '生存' not in s.role_types][:8])]), ('neg_underpop_5units', '缺人口 5 单位（前排与羁绊全断档）', [mk(i, s, 2, 1) for i, s in enumerate(specs[:5])]),
              ('neg_scattered_items', '装备散乱平摊给 1 费挂件（主 C 裸装，同 12 件总量）', scattered))
-    cases = [('pos', str(s.get('id')), '', [_build_unit(data, i + 1, str(u.get('role_name') or ''), int(u.get('star', 2) or 2), int(u.get('item_count', 0) or 0)) for i,
-             u in enumerate(s.get('lineup') or [])], _sample_modifiers(data, s), str(s.get('difficulty_tier') or 'A8_20')) for s in data.community_samples]
+    cases = [('pos', str(s.get('id')), '', _build_sample_units(data, s.get('lineup') or []), _sample_modifiers(data, s), str(s.get('difficulty_tier') or 'A8_20')) for s in data.community_samples]
     cases += [('neg', name, desc, units, base, 'A8_20') for name, desc, units in neg_cases]; positives: List[Dict[str, Any]] = []; negatives: List[Dict[str, Any]] = []
     for kind, cid, desc, units, mods, diff in cases:
         rep = cm.resolve_battle(stage_id='3-7', plane=3, node_type='boss', difficulty=diff, field_units=units, modifiers=mods, rng=rng)
@@ -71,15 +103,15 @@ def evaluate_calibration_suite(bundle: Optional[SimDataBundle]=None, model: Opti
                      'team_dps': rep.team_dps, 'team_ehp': rep.team_ehp, 'team_power': rep.team_power, 'enemy_power': rep.enemy_power, 'survival_ratio': rep.breakdown.get('survival_ratio'),
                      'survival_factor': rep.breakdown.get('survival_factor'), 'passed': bool(rep.win_prob <= NEG_MAX_WIN_PROB)})
     pos_avg = sum((p['win_prob'] for p in positives)) / max(1, len(positives)); neg_avg = sum((n['win_prob'] for n in negatives)) / max(1, len(negatives)); sep = pos_avg - neg_avg
-    sweep = evaluate_concentration_sweep(data, cm); positives_ok = all((p['passed'] for p in positives)); negatives_ok = all((n['passed'] for n in negatives))
+    sweep = evaluate_concentration_sweep(data, cm); subcarry_check = evaluate_subcarry_positioning_check(data, cm); positives_ok = all((p['passed'] for p in positives)); negatives_ok = all((n['passed'] for n in negatives))
     live_cal = evaluate_live_log_calibration(live_logs, bundle=data, dir_path=live_log_dir, sim_episodes=live_sim_episodes)
-    static_passed = bool(positives_ok and negatives_ok and (pos_avg >= POS_MIN_WIN_PROB) and (neg_avg <= NEG_MAX_WIN_PROB) and (sep >= MIN_SEPARATION_GAP) and sweep['monotonic_in_win_prob'])
+    static_passed = bool(positives_ok and negatives_ok and (pos_avg >= POS_MIN_WIN_PROB) and (neg_avg <= NEG_MAX_WIN_PROB) and (sep >= MIN_SEPARATION_GAP) and sweep['monotonic_in_win_prob'] and subcarry_check['passed'])
     live_verdict = live_cal.get('passed')
     return {'positive_avg_win_prob': round(pos_avg, 4), 'negative_avg_win_prob': round(neg_avg, 4), 'separation_gap': round(sep, 4),
              'worst_positive_win_prob': round(min((p['win_prob'] for p in positives)), 4), 'max_positive_clear_time_ratio': round(max((p['clear_time_ratio'] for p in positives)), 4),
              'worst_negative_win_prob': round(max((n['win_prob'] for n in negatives)), 4), 'thresholds': {'pos_min_win_prob': POS_MIN_WIN_PROB, 'pos_max_clear_time_ratio': POS_MAX_CLEAR_TIME_RATIO,
              'neg_max_win_prob': NEG_MAX_WIN_PROB, 'min_separation_gap': MIN_SEPARATION_GAP}, 'all_positives_passed': bool(positives_ok), 'all_negatives_passed': bool(negatives_ok),
-             'concentration_sweep': sweep, 'calibration_passed': bool(static_passed and (live_verdict is None or bool(live_verdict))), 'calibration_passed_without_live_logs': bool(static_passed),
+             'concentration_sweep': sweep, 'subcarry_positioning': subcarry_check, 'calibration_passed': bool(static_passed and (live_verdict is None or bool(live_verdict))), 'calibration_passed_without_live_logs': bool(static_passed),
              'live_log_calibration': live_cal, 'evidence_sources': {'positive_samples': len(positives), 'negative_samples': len(negatives), 'concentration_sweep_rows': len(sweep.get('rows') or ()),
              'live_match_logs': {'available': bool(live_cal.get('available')), 'matches': int(live_cal.get('matches') or 0), 'records': int(live_cal.get('records') or 0),
              'reason': live_cal.get('reason')}}, 'positives': positives, 'negatives': negatives}

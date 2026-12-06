@@ -61,6 +61,27 @@ def _item_det_coord_key(item_det: Any, center: Tuple[int, int]) -> Tuple[int, ..
     except (TypeError, ValueError, IndexError):
         return (0, 0)
 
+def _coord_overlaps_seen(coord_key: Tuple[int, ...], seen_coords: Set[Tuple[int, ...]]) -> bool:
+    if coord_key in seen_coords:
+        return True
+    if len(coord_key) == 4:
+        cx, cy = 0.5 * (coord_key[0] + coord_key[2]), 0.5 * (coord_key[1] + coord_key[3])
+        area_a = max(1.0, float((coord_key[2] - coord_key[0]) * (coord_key[3] - coord_key[1])))
+        for prev in seen_coords:
+            if len(prev) != 4:
+                continue
+            ix1, iy1 = max(coord_key[0], prev[0]), max(coord_key[1], prev[1])
+            ix2, iy2 = min(coord_key[2], prev[2]), min(coord_key[3], prev[3])
+            if ix2 > ix1 and iy2 > iy1:
+                inter = float((ix2 - ix1) * (iy2 - iy1))
+                area_b = max(1.0, float((prev[2] - prev[0]) * (prev[3] - prev[1])))
+                if inter / max(1.0, area_a + area_b - inter) >= 0.45:
+                    return True
+            if math.hypot(cx - 0.5 * (prev[0] + prev[2]), cy - 0.5 * (prev[1] + prev[3])) <= 18.0:
+                return True
+    return False
+
+
 def _attach_item_to_owner(owner: Any, item_det: Any, max_items: int, seen_coords: Optional[Set[Tuple[int, ...]]] = None) -> None:
     """Attach slot_item to owner.equipped_items, deduplicated by detection box coordinates and capped by max_items."""
     name, center = extract_name_and_center(item_det); items = getattr(owner, "equipped_items", None)
@@ -74,7 +95,7 @@ def _attach_item_to_owner(owner: Any, item_det: Any, max_items: int, seen_coords
             except Exception: pass
     coord_key = _item_det_coord_key(item_det, center)
     if coord_key not in ((0, 0), (0, 0, 0, 0)):
-        if coord_key in seen_coords: return
+        if _coord_overlaps_seen(coord_key, seen_coords): return
         seen_coords.add(coord_key)
     try:
         items.append(name)
@@ -93,13 +114,29 @@ def _nearest_prev(prev_slots: Sequence[Any], center: Tuple[int, int], role_name:
     return min(cands, key=lambda pf: math.hypot(center[0] - pf.center[0], center[1] - pf.center[1]))
 
 def _sync_star(ledger: Any, reg: TraitRegistry, det: Any, name: str, is_occ: bool, matched_prev: Optional[Any], arb_key: str) -> Tuple[int, bool]:
-    """返回 (星级, 是否特殊实体)：特殊实体恒为 0★，普通单位按 star_probs 走贝叶斯仲裁。"""
+    """返回 (星级, 是否特殊实体)：特殊实体恒为 0★，普通单位按 star_probs 走贝叶斯仲裁并防止高星皇冠抖回 1★。"""
     if is_occ and (is_special_role(name, reg) or det.get("is_special_entity", False)): return int(StarLevel.NON_STAR), True
+    prev_star = _safe_ocr_int(getattr(matched_prev, "star", None), None) if matched_prev is not None else None
+    star_probs = det.get("star_probs") if isinstance(det.get("star_probs"), dict) else None
+    is_neutral_star = False
+    max_star_prob = 0.0
+    if star_probs:
+        vals = [float(v) for v in star_probs.values() if isinstance(v, (int, float))]
+        if len(vals) >= 2:
+            max_star_prob = max(vals)
+            if (max_star_prob - min(vals)) < 0.08:
+                is_neutral_star = True
+    if is_occ and is_neutral_star and prev_star is not None and prev_star >= 1:
+        return int(prev_star), False
     star = _safe_ocr_int(det.get("star"), None)
     if star is None or star <= 0: star = _safe_ocr_int(det.get("star_level"), None)
-    if star is None or star <= 0: star = _safe_ocr_int(getattr(matched_prev, "star", 1), None)
+    if star is None or star <= 0: star = prev_star
     if star is None or star <= 0: star = 1
-    if is_occ and det.get("star_probs"): star = ledger.arbiter.arbitrate(arb_key, star, det.get("star_probs", {star: 1.0}), det.get("ocr_match", {star: 1.0}))
+    if is_occ and star_probs: star = ledger.arbiter.arbitrate(arb_key, star, star_probs, det.get("ocr_match", {star: 1.0}))
+    # Same-instance monotonic guard: 3-star crowned carries cannot downgrade to 1-star from halo/crown occlusion.
+    if is_occ and prev_star is not None and prev_star >= 2 and star < prev_star:
+        if prev_star >= 3 or max_star_prob < 0.90:
+            star = int(prev_star)
     return star, False
 
 def _sync_items(det: Any, matched_prev: Optional[Any], shop_open_now: bool) -> Tuple[List[str], bool]:
@@ -122,7 +159,14 @@ class LedgerPerceptionSyncer:
         screen_h = int(res[1]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[1] > 0 else 1080
         gold_ocr = _safe_ocr_int(getattr(ctx, "gold", None), None)
         if gold_ocr is not None: ledger.current_gold = gold_ocr
-        shop_open_now = (sum(1 for d in ctx.detections if d.get("class_name") == "slot_shop") >= GLOBAL_SETTINGS.shop.shop_open_min_cards)
+        slot_shop_cnt = sum(1 for d in ctx.detections if d.get("class_name") == "slot_shop")
+        has_refresh_btn = any(d.get("class_name") == "btn_refresh" for d in ctx.detections)
+        has_exp_btn = any(d.get("class_name") == "btn_buy_exp" for d in ctx.detections)
+        shop_open_now = (
+            slot_shop_cnt >= GLOBAL_SETTINGS.shop.shop_open_min_cards
+            or (slot_shop_cnt >= 1 and (has_refresh_btn or has_exp_btn))
+            or (has_refresh_btn and has_exp_btn)
+        )
         if shop_open_now: ledger._combat_dispatched_in_round = False
         if placement_mgr is not None: pm_cls = placement_mgr
         else: from core.decision.placement_engine import PlacementManager; pm_cls = PlacementManager
@@ -152,13 +196,19 @@ class LedgerPerceptionSyncer:
                     else: inst_id = new_instance_id(r_name)
                 cur_star, is_spec = _sync_star(ledger, reg, p_slot, r_name, is_occ, matched_prev, inst_id or f"field_{idx}_{r_name}")
                 eq_items, vis_synced = _sync_items(p_slot, matched_prev, shop_open_now)
-                ledger.field_slots.append(FieldSlotState(
+                f_slot = FieldSlotState(
                     slot_id=idx, box=p_slot.get("box", [0, 0, 0, 0]), center=c_pt,
                     row=p_slot.get("row", "前排"), role_name=r_name, star=cur_star, is_occupied=is_occ,
                     is_placeholder=is_ph, equipped_items=eq_items, instance_id=inst_id,
                     is_special_entity=is_spec, special_tier=ledger.aha_tier if is_spec else 1,
                     visual_items_synced=vis_synced, low_confidence=bool(p_slot.get("low_confidence", False)),
-                ))
+                )
+                if vis_synced and p_slot.get("_attached_item_coords"):
+                    try:
+                        setattr(f_slot, "_attached_item_coords", {tuple(c) for c in p_slot["_attached_item_coords"]})
+                    except Exception:
+                        pass
+                ledger.field_slots.append(f_slot)
 
         # 2. 人口 / 容量同步（OCR 优先，缺失时回退视觉统计与历史 max_pop）
         extra_info = getattr(ctx, "extra_info", None); ocr_cur_pop = getattr(ctx, "current_pop", None); ocr_max_pop = getattr(ctx, "max_pop", None)
@@ -176,9 +226,22 @@ class LedgerPerceptionSyncer:
                     if not getattr(ledger, "_max_capacity_observed", False) or ms_max_pop > int(ledger.max_capacity): ledger.max_capacity = ms_max_pop; ledger._max_capacity_observed = True
             except Exception:
                 pass
+        prev_cur_pop = int(getattr(ledger, "current_pop", 0) or 0)
+        known_field_pop = (
+            count_effective_population(ledger.field_slots, trait_registry=reg, unit_pop_costs=getattr(ledger, "rule_unit_pop_costs", None))
+            if has_known_field else 0
+        )
         visual_pop = (count_effective_population(ledger.field_slots, trait_registry=reg, unit_pop_costs=getattr(ledger, "rule_unit_pop_costs", None)) if can_update_field else None)
-        if ocr_cur_pop is not None and 0 <= ocr_cur_pop <= ledger.max_capacity: ledger.current_pop = ocr_cur_pop
-        elif visual_pop is not None: ledger.current_pop = visual_pop
+        if ocr_cur_pop is not None and 0 <= ocr_cur_pop <= ledger.max_capacity:
+            if shop_open_now and has_known_field and ocr_cur_pop < known_field_pop <= ledger.max_capacity:
+                ledger.current_pop = max(prev_cur_pop, known_field_pop)
+            else:
+                ledger.current_pop = ocr_cur_pop
+        elif visual_pop is not None:
+            if shop_open_now and prev_cur_pop > visual_pop and prev_cur_pop <= ledger.max_capacity:
+                ledger.current_pop = prev_cur_pop
+            else:
+                ledger.current_pop = visual_pop
 
         # 3. 备战席同步（X 轴排序、几何 slot_item 匹配、UUID/星级继承、商店遮挡冻结）
         if hasattr(pm_cls, "classify_bench_slots"): bench_dets = pm_cls.classify_bench_slots(ctx, screen_w=screen_w, screen_h=screen_h, policy_engine=policy_engine, field_slots=pm_slots)
@@ -203,7 +266,7 @@ class LedgerPerceptionSyncer:
                     else: b_inst_id = new_instance_id(name)
                 b_star, b_is_spec = _sync_star(ledger, reg, bd, name, is_occ, matched_prev_b, b_inst_id or f"bench_{idx + 1}_{name}")
                 b_items, b_vis_synced = _sync_items(bd, matched_prev_b, shop_open_now)
-                new_slots.append(BenchSlotState(
+                b_slot = BenchSlotState(
                     slot_id=idx + 1, box=bd.get("box", [0, 0, 0, 0]), center=center, role_name=name,
                     star=b_star, is_occupied=bool(is_occ), equipped_items=b_items,
                     is_placeholder=bool(bd.get("is_placeholder", False)), instance_id=b_inst_id,
@@ -211,7 +274,13 @@ class LedgerPerceptionSyncer:
                     visual_items_synced=b_vis_synced,
                     optimistic_buy_until=float(getattr(matched_prev_b, "optimistic_buy_until", 0.0) or 0.0) if matched_prev_b else 0.0,
                     low_confidence=bool(bd.get("low_confidence", False)),
-                ))
+                )
+                if b_vis_synced and bd.get("_attached_item_coords"):
+                    try:
+                        setattr(b_slot, "_attached_item_coords", {tuple(c) for c in bd["_attached_item_coords"]})
+                    except Exception:
+                        pass
+                new_slots.append(b_slot)
             new_occ_count = sum(1 for s in new_slots if s.is_occupied and s.role_name and s.role_name != "empty"); now_ts = time.time()
             if shop_open_now and now_ts < ledger._optimistic_buy_until and len(old_occupied) > new_occ_count:
                 diff = len(old_occupied) - new_occ_count; unmatched_old = [ob for ob in old_occupied if not ob.instance_id or ob.instance_id not in used_instance_ids]
@@ -253,10 +322,17 @@ class LedgerPerceptionSyncer:
         right_zone_x = int(screen_w * GLOBAL_SETTINGS.equipment.right_zone_x_ratio); max_items_per_hero = int(GLOBAL_SETTINGS.equipment.max_non_basic_per_hero)
         owner_slots = list(ledger.bench_slots) + list(ledger.field_slots); item_dets = []
         attached_coords: Dict[int, Set[Tuple[int, ...]]] = {}
+        for owner_s in owner_slots:
+            pre_coords = getattr(owner_s, "_attached_item_coords", None)
+            if isinstance(pre_coords, set) and pre_coords:
+                attached_coords[id(owner_s)] = set(pre_coords)
         for d in ctx.detections:
             if not isinstance(d, dict) or d.get("class_name") != "slot_item": continue
             owner = resolve_item_owner_slot(d, owner_slots, screen_w=screen_w, screen_h=screen_h)
-            if owner is not None: _attach_item_to_owner(owner, d, max_items_per_hero, seen_coords=attached_coords.setdefault(id(owner), set()))
+            if owner is not None:
+                if shop_open_now and not bool(getattr(owner, "visual_items_synced", True)):
+                    continue
+                _attach_item_to_owner(owner, d, max_items_per_hero, seen_coords=attached_coords.setdefault(id(owner), set()))
             elif d.get("center", (0, 0))[0] >= right_zone_x: item_dets.append(d)
         item_dets.sort(key=lambda d: (d.get("center", (0, 0))[1], d.get("center", (0, 0))[0])); ledger.item_slots.clear(); ledger.unassigned_items.clear()
         for idx, idet in enumerate(item_dets):

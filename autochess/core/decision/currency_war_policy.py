@@ -667,10 +667,17 @@ class CurrencyWarPolicyEngine:
     def get_role_position_type(self, role_name: str) -> str:
         return SynergyAndRoleRules.get_role_position_type(self, role_name)
 
-    def is_front_row_role(self, role_name: str, front_row_has_vacancy: bool = True) -> bool:
+    def is_front_row_role(self, role_name: str, front_row_has_vacancy: bool = True, *, primary_carry: Optional[str] = None) -> bool:
         pos_type = self.get_role_position_type(role_name)
         if pos_type == "前排": return True
         if pos_type == "后排": return False
+        if primary_carry:
+            std_r = self.resolve_role_name(role_name) or str(role_name or "").strip()
+            std_pc = self.resolve_role_name(primary_carry) or str(primary_carry or "").strip()
+            if std_r and std_pc and std_r != std_pc:
+                req = self.get_missing_lineup_role_types(()) if hasattr(self, "get_missing_lineup_role_types") else ()
+                rtypes = set(self.get_character_role_types(std_r)) if hasattr(self, "get_character_role_types") else set()
+                if len(req) >= 3 and req[0] in rtypes and req[1] not in rtypes and req[2] not in rtypes: return False
         return bool(front_row_has_vacancy)
 
     def _resolve_interest_cap_override_arg(self) -> Optional[int]:

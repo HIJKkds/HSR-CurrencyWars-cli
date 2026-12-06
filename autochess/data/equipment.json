@@ -26,6 +26,9 @@
     "source": null,
     "aliases": [
       "分身墨镜Max"
+    ],
+    "official_recommended_characters": [
+      "银狼LV.999"
     ]
   },
   {
@@ -37,7 +40,9 @@
       "星核猎手卡带Max",
       "星核猎手卡带+"
     ],
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/星核猎手卡带.png"
   },
   {
@@ -49,7 +54,9 @@
       "欢愉卡带Max",
       "欢愉卡带+"
     ],
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/欢愉卡带.png"
   },
   {
@@ -62,6 +69,9 @@
       "病毒防火墙LV.1",
       "病毒防火墙LV.2",
       "病毒防火墙LV.3"
+    ],
+    "official_recommended_characters": [
+      "银狼LV.999"
     ]
   },
   {
@@ -73,6 +83,9 @@
       "破解芯片LV.1",
       "破解芯片LV.2",
       "破解芯片LV.3"
+    ],
+    "official_recommended_characters": [
+      "银狼LV.999"
     ]
   },
   {
@@ -1079,6 +1092,9 @@
       "数据拷贝仪LV.1",
       "数据拷贝仪LV.2",
       "数据拷贝仪LV.3"
+    ],
+    "official_recommended_characters": [
+      "银狼LV.999"
     ]
   },
   {
@@ -1091,7 +1107,9 @@
       "扑满病毒Max",
       "扑满病毒+"
     ],
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/扑满病毒.png"
   },
   {
@@ -1265,7 +1283,9 @@
     "aliases": [
       "幻月游戏卡带+"
     ],
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/幻月游戏卡带.png"
   },
   {
@@ -1275,6 +1295,9 @@
     "source": "",
     "aliases": [
       "管理员手套ProMax"
+    ],
+    "official_recommended_characters": [
+      "银狼LV.999"
     ]
   },
   {
@@ -2185,7 +2208,9 @@
     "category": "改件",
     "description": "在非首领节点战斗中，敌人有更高概率变成扑满，扑满被击杀后会掉落奖励。",
     "source": null,
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/扑满病毒+.png"
   },
   {
@@ -2193,7 +2218,9 @@
     "category": "改件",
     "description": "欢愉羁绊+1。欢愉度提高60%，欢愉伤害增幅提高30%。",
     "source": null,
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/欢愉卡带+.png"
   },
   {
@@ -2201,7 +2228,9 @@
     "category": "改件",
     "description": "星核猎手羁绊+1。小队每穿戴1件【剧本装备】，银狼获得18%前台强度。",
     "source": null,
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/星核猎手卡带+.png"
   },
   {
@@ -2209,7 +2238,9 @@
     "category": "改件",
     "description": "幻月游戏羁绊+1。装备者每参与2场战斗，获得1个随机【幻月游戏】角色。",
     "source": null,
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/幻月游戏卡带+.png"
   },
   {
@@ -2217,7 +2248,9 @@
     "category": "改件",
     "description": "打个响指，你将有限地接管（？）整场货币战争。",
     "source": null,
-    "official_recommended_characters": [],
+    "official_recommended_characters": [
+      "银狼LV.999"
+    ],
     "codex_icon": "codex_equipment_raw/icons/管理员手套？！.png"
   }
 ]

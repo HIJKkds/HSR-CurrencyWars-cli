@@ -54,6 +54,7 @@ class BoardLedger:
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._lock = threading.RLock(); self.field_slots, self.bench_slots, self.item_slots = SlotContainer(), SlotContainer(), SlotContainer(); self.unassigned_items: List[ItemSlotState] = []
         self.current_gold, self.current_pop, self.max_capacity = 0, 0, 5; self._max_capacity_observed = False; self.round_shop_opened, self.underpop_shop_reopens = False, 0
+        self.last_shop_exit_gold: int = -1; self.model_shop_reopens: int = 0
         self.shop_visited_stages: Set[str] = set(); self.last_shop_visited_stage = ""
         self.last_known_stage = ""  # 最近一次已迁移到的真实阶段码（on_stage_advanced 幂等判定）
         self.last_shop_open_ts = 0.0; self.last_combat_started_stage, self.last_combat_started_ts = "", 0.0; self.round_num = 1; self.policy_engine = kwargs.get("policy_engine", None)
@@ -210,7 +211,7 @@ class BoardLedger:
             if not clean_stage or clean_stage == self.last_known_stage: return False
             self.last_known_stage = clean_stage
             if not self.last_shop_visited_stage or clean_stage == self.last_shop_visited_stage: return False
-            self.round_shop_opened, self.shop_open_attempts, self.underpop_shop_reopens = False, 0, 0; return True
+            self.round_shop_opened, self.shop_open_attempts, self.underpop_shop_reopens = False, 0, 0; self.last_shop_exit_gold = -1; self.model_shop_reopens = 0; return True
     def record_shop_open_click(self) -> None:
         """记录一次点击金币展开商店的时间戳（用于动画防抖冷却，避免连点开→关）。"""
         with self._lock:
@@ -223,7 +224,7 @@ class BoardLedger:
     def start_new_round(self) -> None:
         """回合更替状态重置：重置商店展开标志、清空上阵弹回黑名单与乐观买卡时间戳"""
         with self._lock:
-            self.round_shop_opened, self.underpop_shop_reopens = False, 0; self.round_num += 1; self.blocked_deploy_roles.clear(); self._last_deploy_attempt = None
+            self.round_shop_opened, self.underpop_shop_reopens = False, 0; self.last_shop_exit_gold = -1; self.model_shop_reopens = 0; self.round_num += 1; self.blocked_deploy_roles.clear(); self._last_deploy_attempt = None
             self.shop_open_attempts, self.needs_recheck_before_battle = 0, False; self._bench_miss_frames, self._optimistic_buy_until = 0, 0.0; self._combat_dispatched_in_round = False
     def advance_round_on_combat(self) -> bool:
         """点击出战时的幂等回合推进门禁：防止动画延迟同回合重复累加或与战后结算双重累加"""
@@ -453,6 +454,7 @@ class BoardLedger:
         """跨局完整清空台账状态并恢复初始回合/经济/人口指标，广播变更通知"""
         with self._lock:
             self.clear(); self.current_gold, self.current_pop, self.max_capacity = 0, 0, 5; self._max_capacity_observed = False; self.round_shop_opened, self.underpop_shop_reopens = False, 0
+            self.last_shop_exit_gold = -1; self.model_shop_reopens = 0
             self.shop_visited_stages.clear(); self.last_shop_visited_stage = self.last_combat_started_stage = ""; self.last_shop_open_ts = self.last_combat_started_ts = 0.0
             self.round_num, self._bench_miss_frames, self._optimistic_buy_until = 1, 0, 0.0; self.aha_props_inventory.clear(); self._recent_sell_attempts.clear(); self.arbiter.clear()
             self._notify_board_changed()

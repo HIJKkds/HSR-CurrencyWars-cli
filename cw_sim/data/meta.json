@@ -43,8 +43,8 @@
       ]
     },
     "equipment.json": {
-      "bytes": 81021,
-      "generated_sha256": "b064164142465e32353fc14df0cf0b2149dab3e760c9d8ac97f619ab8a450d41",
+      "bytes": 81469,
+      "generated_sha256": "8d9de4f74b6a48f1f68b3fd90d101ea145039088fdbc2216aadf0ffc43a66ee2",
       "sources": [
         {
           "path": "equipment_synthesis_tree.json",
@@ -52,7 +52,7 @@
         },
         {
           "path": "equipment.json",
-          "sha256": "aecaf9a4b14a64f95f7be7dd70cf7db0d54ba69620fc3d6fad5d8e60bf7dfcc4"
+          "sha256": "47bca62f63cb88b0cdfeac11b04904cd273fddb4c199edf320c218f83dff36f9"
         }
       ]
     },
@@ -121,28 +121,28 @@
       ]
     },
     "modals.json": {
-      "bytes": 153447,
-      "generated_sha256": "756b835c1f3a4f00cfb029b107f62603741390753d535bf2ad66c40b3effc959",
+      "bytes": 154436,
+      "generated_sha256": "2071d87931229bf856e00040efc677745375b3f474406aa56727179a6a8a30e3",
       "sources": [
         {
           "path": "investment_environment_weights.json",
-          "sha256": "80679ceb5416de192252eefc9cf513cb4ac5d2f1ae9a2993d8446c19dd688c46"
+          "sha256": "4a05e777df3ab0f902e5098bfb43c89c007330fa24d7bfabfe1832dafcf1daf3"
         },
         {
           "path": "investment_strategy_weights.json",
-          "sha256": "9d93d76af90bfce86b59582ceb2fda74a295a8e8b08be2fb3029ae4fafe7a64b"
+          "sha256": "088a47e8f33641937de3bc23be1df69ba8e17bd951d1bb60244802fd3d01920d"
         },
         {
           "path": "protagonist_halo_weights.json",
-          "sha256": "49298e2a94b90ba9511e7c74eed2176de66659062ed11e9ba491ab0a7abf7d9e"
+          "sha256": "227b29be831f187818e00a9ad3e63d1ed03044a9a55768ad8d2e32070344615d"
         },
         {
           "path": "protagonist_halo_rules.yaml",
-          "sha256": "2e0d9f843eb408ccd743cc2efde626a04feeed326780826e637bf0c47a7cefb6"
+          "sha256": "2dec94d2909779435bf42c33b1d9aca17b6a6b72f52044917e95ea85d6701dd9"
         },
         {
           "path": "tea_break_weights.json",
-          "sha256": "67e0377ab6e442aad3f7f3b99c3302b6c72fef6b248f05895ebe76e88d483a35"
+          "sha256": "a959239e8020c88b4e26379a67fb9cc6684823decb7c0d6fc60a37787a4b0fdc"
         },
         {
           "path": "chimera_garden_weights.json",
@@ -159,7 +159,7 @@
   "issues": [
     "shop_odds_population_estimated_overridden"
   ],
-  "generated_at": "2026-12-05 23:50:28",
+  "generated_at": "2026-12-06 16:22:08",
   "source_root": "autochess/data",
   "independent": true,
   "exporter": "cw_sim.sync_data",
@@ -176,12 +176,12 @@
     "community_lineup_samples/20261201_a8_sss/samples.json": "143a6be6950941685091d79a7ab494551e4d099fc898198d5abef74dd6deadc1",
     "sim/economy_tables.json": "1a9438784cfb9126d8486abc138d3587c3c892564ac772d91420fe081303050a",
     "equipment_synthesis_tree.json": "4bfb63bce4f1fbe8676b354eae6e123fe21c3d8f2c3a8ec7d405c211ac688530",
-    "equipment.json": "aecaf9a4b14a64f95f7be7dd70cf7db0d54ba69620fc3d6fad5d8e60bf7dfcc4",
-    "investment_environment_weights.json": "80679ceb5416de192252eefc9cf513cb4ac5d2f1ae9a2993d8446c19dd688c46",
-    "investment_strategy_weights.json": "9d93d76af90bfce86b59582ceb2fda74a295a8e8b08be2fb3029ae4fafe7a64b",
-    "protagonist_halo_weights.json": "49298e2a94b90ba9511e7c74eed2176de66659062ed11e9ba491ab0a7abf7d9e",
-    "protagonist_halo_rules.yaml": "2e0d9f843eb408ccd743cc2efde626a04feeed326780826e637bf0c47a7cefb6",
-    "tea_break_weights.json": "67e0377ab6e442aad3f7f3b99c3302b6c72fef6b248f05895ebe76e88d483a35",
+    "equipment.json": "47bca62f63cb88b0cdfeac11b04904cd273fddb4c199edf320c218f83dff36f9",
+    "investment_environment_weights.json": "4a05e777df3ab0f902e5098bfb43c89c007330fa24d7bfabfe1832dafcf1daf3",
+    "investment_strategy_weights.json": "088a47e8f33641937de3bc23be1df69ba8e17bd951d1bb60244802fd3d01920d",
+    "protagonist_halo_weights.json": "227b29be831f187818e00a9ad3e63d1ed03044a9a55768ad8d2e32070344615d",
+    "protagonist_halo_rules.yaml": "2dec94d2909779435bf42c33b1d9aca17b6a6b72f52044917e95ea85d6701dd9",
+    "tea_break_weights.json": "a959239e8020c88b4e26379a67fb9cc6684823decb7c0d6fc60a37787a4b0fdc",
     "chimera_garden_weights.json": "0beb82ffe53a140f71695fd7cc56fb4bceb5594d80257e070863443883d84e69",
     "sim/shop_odds.json": "cbf3489717cf80a0ac971a791d4f63883cd91b20fd9383aa5c3666790fd38bff",
     "sim/stage_flow.json": "5033fd1253fa0a45d6284a63a8fdd2e44503e3c67fb9dff1088a83450b540880"

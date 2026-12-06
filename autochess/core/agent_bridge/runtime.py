@@ -235,6 +235,20 @@ def _strip_snapshot_coords(snap: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def _is_extreme_brightness(diag: Optional[Dict[str, Any]]) -> bool:
+    """Detect wave-transition black flashes (< 14) or boss-ult white overexposure (> 235)."""
+    if not isinstance(diag, dict):
+        return False
+    raw = diag.get("brightness")
+    if raw is None:
+        return False
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return False
+    return val < 14.0 or val > 235.0
+
+
 def _apply_observe_projection(full_snap: Dict[str, Any], *, compact: bool = True, lite: bool = False,
                               fields: Optional[Sequence[str]] = None, unchanged: bool = False, diagnostics_info: Optional[Dict[str, Any]] = None,
                               include_diagnostics: bool = False, diagnostics_hint: Optional[str] = None) -> Dict[str, Any]:
@@ -248,6 +262,8 @@ def _apply_observe_projection(full_snap: Dict[str, Any], *, compact: bool = True
         if diagnostics_hint:
             diag["hint"] = str(diagnostics_hint)
             diag["do_not_read_image"] = True
+        elif base.get("unknown_fallback") is not None:
+            diag["do_not_read_image"] = False
         base["diagnostics"] = diag
     if fields:
         return project_snapshot_dict(base, fields)
@@ -1001,6 +1017,53 @@ class CurrencyWarsBridge:
             card["refresh_handle"] = f"refresh:{best_idx}"
 
         modal: Dict[str, Any] = {"title": modal_title or None, "card_count": len(modal_cards), "cards": modal_cards, "has_confirm": confirm_det is not None}
+        dialog_info = self._extract_confirm_dialog_info(ctx, sw=int(sw), sh=int(sh), confirm_det=confirm_det, modal_cards=modal_cards, run_ocr=run_ocr)
+        if dialog_info:
+            modal.update(dialog_info)
+
+        unknown_fallback: Optional[Dict[str, Any]] = None
+        if top_state_id == StateID.UNKNOWN.value and (not auto_combat) and (not screen_fluctuating):
+            frame_ref = getattr(ctx, "frame", None)
+            ocr_elements = self._collect_full_frame_ocr_elements(ctx, frame_ref) if run_ocr else []
+            if ocr_elements and not getattr(ctx, "ocr_tokens", None):
+                try:
+                    ctx.ocr_tokens = [dict(el) for el in ocr_elements]
+                    ctx.all_ocr_text = " ".join(str(el.get("text") or "") for el in ocr_elements if el.get("text"))
+                    rescored: List[Tuple[StateID, float]] = []
+                    for sid in _EVAL_STATES:
+                        try:
+                            res2 = MultiModalScorer.evaluate_state(sid, ctx)
+                            sc2 = float(res2) if res2 is not None else 0.0
+                        except Exception:
+                            sc2 = 0.0
+                        if sc2 > 0.0:
+                            rescored.append((sid, round(sc2, 4)))
+                    rescored.sort(key=lambda pair: pair[1], reverse=True)
+                    if rescored and rescored[0][0] != StateID.UNKNOWN:
+                        state_scores = rescored
+                        top_state_id, top_state_score = rescored[0][0].value, rescored[0][1]
+                        if top_state_id in _MODAL_STATE_IDS:
+                            hud["is_modal"] = True
+                except Exception:
+                    pass
+            if top_state_id == StateID.UNKNOWN.value:
+                fb_image: Optional[str] = annotated_image
+                if fb_image is None and frame_ref is not None and getattr(frame_ref, "size", 0) > 0:
+                    fb_path = resolve_cli_annotated_output_path("unknown_fallback.jpg")
+                    if fb_path is not None and _imwrite_unicode(fb_path, frame_ref):
+                        fb_image = str(fb_path)
+                        self._wrote_ephemeral_capture = True
+                unknown_fallback = {
+                    "reason": "unrecognized_stable_screen",
+                    "image_path": fb_image,
+                    "ocr_elements": ocr_elements[:60],
+                    "ocr_count": len(ocr_elements),
+                    "guidance": (
+                        "Unrecognized stable non-combat screen. "
+                        "Multimodal agents: inspect image_path; "
+                        "text-only agents: locate buttons/text via ocr_elements (text + center) and act with click(x, y)."
+                    ),
+                }
 
         # 主角光环固定位：最上方 y 最小的 slot_front（与 protagonist_node.py 同源），单独注册句柄
         if top_state_id == StateID.PROTAGONIST_SELECT.value:
@@ -1038,7 +1101,87 @@ class CurrencyWarsBridge:
             hud=hud, board={"front": front_list, "back": back_list}, bench=bench_list, shop=shop_list,
             bag=bag_list, minerals=minerals_list, buttons=buttons, modal=modal,
             ocr_summary=str(getattr(ctx, "all_ocr_text", "") or "").strip()[:OCR_SUMMARY_MAX_CHARS],
-            latency_ms=latency_ms, annotated_image=annotated_image, hints=hints)
+            latency_ms=latency_ms, annotated_image=annotated_image, hints=hints, unknown_fallback=unknown_fallback)
+
+    def _collect_full_frame_ocr_elements(self, ctx: PerceptionContext, frame: Optional[np.ndarray]) -> List[Dict[str, Any]]:
+        """Collect structured full-screen OCR elements [{text, center, box, score}] for text-only agent fallback."""
+        tokens: List[Dict[str, Any]] = []
+        raw_existing = getattr(ctx, "ocr_tokens", None) or ()
+        if frame is not None and getattr(frame, "size", 0) > 0 and self._recognizer is not None:
+            ocr_eng = getattr(self._recognizer, "ocr_engine", None)
+            fn = getattr(ocr_eng, "recognize_full_frame", None) if ocr_eng is not None else None
+            if callable(fn):
+                try:
+                    full_toks = fn(frame, max_width=1280, use_cache=True) or ()
+                    if full_toks:
+                        raw_existing = full_toks
+                except Exception as exc:
+                    logger.debug("full-frame OCR fallback error: %s", exc)
+        for tok in raw_existing:
+            if not isinstance(tok, dict):
+                continue
+            txt = str(tok.get("text") or "").strip()
+            if not txt:
+                continue
+            box, center = normalize_box_center(tok)
+            if center == [0, 0] and box == [0, 0, 0, 0]:
+                continue
+            tokens.append({
+                "text": txt,
+                "center": [int(center[0]), int(center[1])],
+                "box": [int(box[0]), int(box[1]), int(box[2]), int(box[3])],
+                "score": round(float(tok.get("score") or tok.get("conf") or 0.0), 3),
+            })
+        tokens.sort(key=lambda item: (item["box"][1] // 24, item["box"][0]))
+        return tokens
+
+    def _extract_confirm_dialog_info(
+        self, ctx: PerceptionContext, *, sw: int, sh: int, confirm_det: Optional[Dict[str, Any]],
+        modal_cards: Sequence[Dict[str, Any]], run_ocr: bool = True,
+    ) -> Dict[str, Any]:
+        """Extract centered confirmation dialog body text and flag high-risk prompts (e.g. halo overwrite)."""
+        if confirm_det is None or len(modal_cards) > 0 or not run_ocr:
+            return {}
+        x_lo, x_hi = sw * 0.16, sw * 0.84
+        y_lo, y_hi = sh * 0.20, sh * 0.80
+        raw_tokens = list(getattr(ctx, "ocr_tokens", None) or ())
+        center_texts: List[Tuple[int, int, str]] = []
+
+        def _collect(tok_list: Sequence[Any]) -> None:
+            for t in tok_list:
+                if not isinstance(t, dict):
+                    continue
+                txt = str(t.get("text") or "").strip()
+                if not txt:
+                    continue
+                _b, c = normalize_box_center(t)
+                cx, cy = float(c[0]), float(c[1])
+                if x_lo <= cx <= x_hi and y_lo <= cy <= y_hi:
+                    center_texts.append((int(cy) // 24, int(cx), txt))
+
+        _collect(raw_tokens)
+        frame = getattr(ctx, "frame", None)
+        if not center_texts and frame is not None and getattr(frame, "size", 0) > 0:
+            _collect(self._collect_full_frame_ocr_elements(ctx, frame))
+        if not center_texts:
+            return {}
+        center_texts.sort(key=lambda item: (item[0], item[1]))
+        dedup_parts: List[str] = []
+        for _ry, _rx, txt in center_texts:
+            if not dedup_parts or dedup_parts[-1] != txt:
+                dedup_parts.append(txt)
+        body = " | ".join(dedup_parts)[:480]
+        if not body:
+            return {}
+        danger_kws = list((get_data_repository().get_ui_keywords("special_multi_select") or {}).get("confirm_dialog_danger_keywords") or ())
+        matched_danger = [kw for kw in danger_kws if kw and kw in body]
+        out: Dict[str, Any] = {
+            "text": body,
+            "is_confirm_dialog": True,
+        }
+        if matched_danger:
+            out["danger_warning"] = f"high_risk_confirm_dialog({','.join(matched_danger[:3])})"
+        return out
 
     def _extract_boss_preview_block(self, ctx: PerceptionContext) -> Dict[str, Any]:
         """首领预览结构化块：首领名 / 敌方词缀 / 奇遇伙伴 / 首领克制对策（复用状态机同源解析）。"""
@@ -1150,9 +1293,12 @@ class CurrencyWarsBridge:
                         seen_pairs.add((a, b))
                         craftable.append({"components": [a, b], "product": prod, "weight": round(float(cat.get_equipment_weight(prod)), 2)})
             craftable.sort(key=lambda x: x["weight"], reverse=True)
-        return { "active_bond_counts": dict(sorted(bond_counts.items(), key=lambda kv: kv[1], reverse=True)),
+        out_hints: Dict[str, Any] = { "active_bond_counts": dict(sorted(bond_counts.items(), key=lambda kv: kv[1], reverse=True)),
             "missing_role_types": missing_roles, "ml_shop_bonus_reference": shop_scores,
             "interest": interest_info, "shop_info": shop_info, "craftable_recipes": craftable[:10], }
+        if bool(hud.get("shop_open", False)):
+            out_hints["shop_occlusion_warning"] = "shop_open may cover edge minerals; close shop to verify remaining drops"
+        return out_hints
 
     # ------------------------------------------------------------------ 动作执行层
     def _resolve_target(self, handle_or_pos: Any) -> Optional[Dict[str, Any]]:
@@ -1232,121 +1378,166 @@ class CurrencyWarsBridge:
             frame = _latest()
         return frame if _valid(frame) else None
 
+    def _extract_post_bag_from_dets(self, dets: Sequence[Dict[str, Any]], *, refresh_handles: bool = True) -> List[Dict[str, Any]]:
+        """Extract ordered right-side bag items from post-drag detections and refresh bag:* handles."""
+        sw, _sh = self._resolution()
+        right_x = int(max(1, sw) * GLOBAL_SETTINGS.equipment.right_zone_x_ratio)
+        raw_bag = [
+            d for d in dets
+            if isinstance(d, dict) and d.get("class_name") == "slot_item"
+            and normalize_box_center(d)[1][0] >= right_x
+            and not bool(d.get("is_empty", False))
+            and str(d.get("name") or "").strip().lower() not in ("", "empty", "none", "null", "空")
+        ]
+        raw_bag.sort(key=lambda d: (normalize_box_center(d)[1][1], normalize_box_center(d)[1][0]))
+        compact_bag: List[Dict[str, Any]] = []
+        if refresh_handles:
+            for k in list(self._handle_targets.keys()):
+                if k.startswith("bag:"):
+                    self._handle_targets.pop(k, None)
+        for idx, it in enumerate(raw_bag):
+            box, center = normalize_box_center(it)
+            iname = str(it.get("name") or "").strip()
+            h = f"bag:{idx}"
+            compact_bag.append({"handle": h, "index": idx, "name": iname, "kind": get_item_kind(iname)})
+            if refresh_handles:
+                self._handle_targets[h] = {
+                    "handle": h, "index": idx, "name": iname, "kind": get_item_kind(iname),
+                    "sim": round(float(it.get("similarity") or 0.0), 4), "box": box, "center": center,
+                }
+        return compact_bag
+
     def _verify_drag_drop(self, act_kind: str, src: Dict[str, Any], dst: Optional[Dict[str, Any]],
-                          pre_ctx: Optional[PerceptionContext], *, settle_s: float = 0.08, result_out: Optional[Dict[str, Any]] = None) -> bool:
-        """实机模式下轻量回读局部槽位状态，确认拖拽确实落地（空帧则跳过并显式标记）。"""
+                          pre_ctx: Optional[PerceptionContext], *, settle_s: float = 0.16, result_out: Optional[Dict[str, Any]] = None) -> bool:
+        """实机模式下两段式轻量回读局部槽位状态，确认拖拽确实落地并回传最新 post_bag。"""
         def _mark_skip(reason: str) -> None:
             if isinstance(result_out, dict):
                 result_out["verification"] = reason
 
         if not self._has_live_frame_source():
             return True
-        if settle_s > 0.0:
-            time.sleep(min(0.5, float(settle_s)))
-        post_frame = self._grab_post_drag_frame()
-        if post_frame is None:
-            _mark_skip("skipped_empty_frame")
-            return True
-        rec = self._recognizer
-        if rec is not None:
-            try:
-                if hasattr(rec, "recognize"):
-                    post_report = rec.recognize(post_frame, run_ocr=False, run_metric=True)
-                else:
-                    post_report = rec.process_and_identify(post_frame, save_session=False, write_preview_file=False, render_annotations=False)
-                dets = list((post_report or {}).get("detections") or ())
-            except Exception:
-                dets = []
-            if not dets:
+
+        def _single_pass(wait_s: float) -> Optional[bool]:
+            if wait_s > 0.0:
+                time.sleep(min(0.6, float(wait_s)))
+            post_frame = self._grab_post_drag_frame()
+            if post_frame is None:
                 _mark_skip("skipped_empty_frame")
-            if dets:
-                alias_map = get_data_repository().get_json("character_alias.json", default={}) or {}
-                season_mgr = get_season_manager()
+                return True
+            rec = self._recognizer
+            if rec is not None:
+                try:
+                    if hasattr(rec, "recognize"):
+                        post_report = rec.recognize(post_frame, run_ocr=False, run_metric=True)
+                    else:
+                        post_report = rec.process_and_identify(post_frame, save_session=False, write_preview_file=False, render_annotations=False)
+                    dets = list((post_report or {}).get("detections") or ())
+                except Exception:
+                    dets = []
+                if not dets:
+                    _mark_skip("skipped_empty_frame")
+                if dets:
+                    if act_kind in ("equip", "sell") and isinstance(result_out, dict):
+                        result_out["post_bag"] = self._extract_post_bag_from_dets(dets, refresh_handles=True)
+                    alias_map = get_data_repository().get_json("character_alias.json", default={}) or {}
+                    season_mgr = get_season_manager()
 
-                def _norm_role(raw_n: Any) -> str:
-                    s = str(raw_n or "").strip()
-                    if not s or s.lower() in ("empty", "none", "null", "空"):
-                        return ""
-                    mapped = alias_map.get(s) or alias_map.get(s.lower())
-                    if mapped:
-                        return str(mapped).strip()
-                    if season_mgr:
-                        res_n = season_mgr.resolve_character_name(s)
-                        if res_n:
-                            return str(res_n).strip()
-                    return s
+                    def _norm_role(raw_n: Any) -> str:
+                        s = str(raw_n or "").strip()
+                        if not s or s.lower() in ("empty", "none", "null", "空"):
+                            return ""
+                        mapped = alias_map.get(s) or alias_map.get(s.lower())
+                        if mapped:
+                            return str(mapped).strip()
+                        if season_mgr:
+                            res_n = season_mgr.resolve_character_name(s)
+                            if res_n:
+                                return str(res_n).strip()
+                        return s
 
-                def _find_nearest(pt: Any, classes: Tuple[str, ...], max_dist: float = 85.0) -> Optional[Dict[str, Any]]:
-                    if not isinstance(pt, (list, tuple)) or len(pt) < 2:
-                        return None
-                    tx, ty = float(pt[0]), float(pt[1])
-                    best_d, best_dist = None, float(max_dist) * float(max_dist)
-                    for d in dets:
-                        if d.get("class_name") not in classes:
-                            continue
-                        c = normalize_box_center(d)[1]
-                        dx, dy = float(c[0]) - tx, float(c[1]) - ty
-                        d2 = dx * dx + dy * dy
-                        if d2 <= best_dist:
-                            best_dist, best_d = d2, d
-                    return best_d
+                    def _find_nearest(pt: Any, classes: Tuple[str, ...], max_dist: float = 85.0) -> Optional[Dict[str, Any]]:
+                        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                            return None
+                        tx, ty = float(pt[0]), float(pt[1])
+                        best_d, best_dist = None, float(max_dist) * float(max_dist)
+                        for d in dets:
+                            if d.get("class_name") not in classes:
+                                continue
+                            c = normalize_box_center(d)[1]
+                            dx, dy = float(c[0]) - tx, float(c[1]) - ty
+                            d2 = dx * dx + dy * dy
+                            if d2 <= best_dist:
+                                best_dist, best_d = d2, d
+                        return best_d
 
-                def _det_empty(d: Dict[str, Any]) -> bool:
-                    return bool(d.get("is_empty", False)) or str(d.get("name") or "").strip().lower() in ( "", "empty", "none", "null", "空")
+                    def _det_empty(d: Dict[str, Any]) -> bool:
+                        return bool(d.get("is_empty", False)) or str(d.get("name") or "").strip().lower() in ( "", "empty", "none", "null", "空")
 
-                src_name = _norm_role(src.get("name"))
-                src_occ = bool(src.get("occupied", bool(src_name)))
-                dst_name = _norm_role(dst.get("name")) if dst else ""
-                dst_occ = bool(dst.get("occupied", bool(dst_name))) if dst else False
+                    src_name = _norm_role(src.get("name"))
+                    src_occ = bool(src.get("occupied", bool(src_name)))
+                    dst_name = _norm_role(dst.get("name")) if dst else ""
+                    dst_occ = bool(dst.get("occupied", bool(dst_name))) if dst else False
 
-                def _moved(src_det: Optional[Dict[str, Any]], dst_det: Optional[Dict[str, Any]]) -> bool:
-                    """通用判定：源槽位变空/换名，或目标槽位出现该角色。"""
-                    src_changed = False
-                    if src_det is not None:
-                        src_changed = _det_empty(src_det) or ( bool(src_name) and _norm_role(src_det.get("name")) != src_name)
-                    dst_changed = False
-                    if dst_det is not None:
-                        post_dst_empty = _det_empty(dst_det)
-                        post_dst_name = _norm_role(dst_det.get("name"))
-                        dst_changed = (post_dst_empty != (not dst_occ)) or (dst_occ and post_dst_name != dst_name) or (
-                            (not dst_occ) and (not post_dst_empty) and post_dst_name == src_name and bool(src_name))
-                    return bool(src_changed or dst_changed)
+                    def _moved(src_det: Optional[Dict[str, Any]], dst_det: Optional[Dict[str, Any]]) -> bool:
+                        """通用判定：源槽位变空/换名，或目标槽位出现该角色。"""
+                        src_changed = False
+                        if src_det is not None:
+                            src_changed = _det_empty(src_det) or ( bool(src_name) and _norm_role(src_det.get("name")) != src_name)
+                        dst_changed = False
+                        if dst_det is not None:
+                            post_dst_empty = _det_empty(dst_det)
+                            post_dst_name = _norm_role(dst_det.get("name"))
+                            dst_changed = (post_dst_empty != (not dst_occ)) or (dst_occ and post_dst_name != dst_name) or (
+                                (not dst_occ) and (not post_dst_empty) and post_dst_name == src_name and bool(src_name))
+                        return bool(src_changed or dst_changed)
 
-                if act_kind == "deploy":
-                    src_det = _find_nearest(src.get("center"), ("slot_bench",))
-                    dst_det = _find_nearest(dst.get("center") if dst else None, ("slot_front",))
-                    if src_det is not None or dst_det is not None:
-                        if src_det is None and any(d.get("class_name") == "slot_bench" for d in dets):
-                            src_det = {"is_empty": True, "name": ""}
-                        return _moved(src_det, dst_det)
-                elif act_kind in ("swap", "retract"):
-                    classes = ("slot_front", "slot_bench")
-                    if act_kind == "swap" and src_occ and dst_occ and src_name and src_name == dst_name:
-                        return verify_local_slot_roi_changed(getattr(pre_ctx, "frame", None), post_frame, src, dst)
-                    src_det = _find_nearest(src.get("center"), classes)
-                    dst_det = _find_nearest(dst.get("center") if dst else None, classes)
-                    if src_det is not None or dst_det is not None:
-                        return _moved(src_det, dst_det)
-                elif act_kind == "sell":
-                    src_det = _find_nearest(src.get("center"), ("slot_bench", "slot_front"))
-                    if src_det is not None:
-                        return bool(_det_empty(src_det) or ( bool(src_name) and _norm_role(src_det.get("name")) != src_name))
-                    if any(d.get("class_name") in ("slot_bench", "slot_front") for d in dets):
-                        return True
-                elif act_kind == "equip":
-                    item_name = str(src.get("name") or "").strip()
-                    sw, _sh = self._resolution()
-                    right_x = int(max(1, sw) * GLOBAL_SETTINGS.equipment.right_zone_x_ratio)
-                    pre_cnt = sum(1 for b in ((self._last_snapshot or {}).get("bag") or ())
-                                  if str(b.get("name") or "").strip() == item_name)
-                    post_bag = [d for d in dets if d.get("class_name") == "slot_item"
-                                and normalize_box_center(d)[1][0] >= right_x and not _det_empty(d)]
-                    src_det = _find_nearest(src.get("center"), ("slot_item",))
-                    if src_det is not None or post_bag or pre_cnt > 0:
-                        post_same = sum(1 for d in post_bag if str(d.get("name") or "").strip() == item_name)
-                        src_changed = (src_det is None) or _det_empty(src_det) or ( str(src_det.get("name") or "").strip() != item_name)
-                        return bool(src_changed or (pre_cnt > 0 and post_same < pre_cnt))
-        return verify_local_slot_roi_changed(getattr(pre_ctx, "frame", None), post_frame, src, None if act_kind == "sell" else dst)
+                    if act_kind == "deploy":
+                        src_det = _find_nearest(src.get("center"), ("slot_bench",))
+                        dst_det = _find_nearest(dst.get("center") if dst else None, ("slot_front",))
+                        if src_det is not None or dst_det is not None:
+                            if src_det is None and any(d.get("class_name") == "slot_bench" for d in dets):
+                                src_det = {"is_empty": True, "name": ""}
+                            return _moved(src_det, dst_det)
+                    elif act_kind in ("swap", "retract"):
+                        classes = ("slot_front", "slot_bench")
+                        if act_kind == "swap" and src_occ and dst_occ and src_name and src_name == dst_name:
+                            return verify_local_slot_roi_changed(getattr(pre_ctx, "frame", None), post_frame, src, dst)
+                        src_det = _find_nearest(src.get("center"), classes)
+                        dst_det = _find_nearest(dst.get("center") if dst else None, classes)
+                        if src_det is not None or dst_det is not None:
+                            return _moved(src_det, dst_det)
+                    elif act_kind == "sell":
+                        pre_bag_total = len((self._last_snapshot or {}).get("bag") or ())
+                        post_bag_list = (result_out.get("post_bag") if isinstance(result_out, dict) else None) or []
+                        src_det = _find_nearest(src.get("center"), ("slot_bench", "slot_front"))
+                        if src_det is not None:
+                            if _det_empty(src_det) or (bool(src_name) and _norm_role(src_det.get("name")) != src_name):
+                                return True
+                            if len(post_bag_list) > pre_bag_total:
+                                return True
+                            return False
+                        if any(d.get("class_name") in ("slot_bench", "slot_front") for d in dets):
+                            return True
+                    elif act_kind == "equip":
+                        item_name = str(src.get("name") or "").strip()
+                        sw, _sh = self._resolution()
+                        right_x = int(max(1, sw) * GLOBAL_SETTINGS.equipment.right_zone_x_ratio)
+                        pre_bag_all = list((self._last_snapshot or {}).get("bag") or ())
+                        pre_cnt = sum(1 for b in pre_bag_all if str(b.get("name") or "").strip() == item_name)
+                        post_bag = [d for d in dets if d.get("class_name") == "slot_item"
+                                    and normalize_box_center(d)[1][0] >= right_x and not _det_empty(d)]
+                        src_det = _find_nearest(src.get("center"), ("slot_item",))
+                        if src_det is not None or post_bag or pre_cnt > 0:
+                            post_same = sum(1 for d in post_bag if str(d.get("name") or "").strip() == item_name)
+                            src_changed = (src_det is None) or _det_empty(src_det) or (str(src_det.get("name") or "").strip() != item_name)
+                            bag_shrank = len(pre_bag_all) > 0 and len(post_bag) < len(pre_bag_all)
+                            return bool(src_changed or (pre_cnt > 0 and post_same < pre_cnt) or bag_shrank)
+            return verify_local_slot_roi_changed(getattr(pre_ctx, "frame", None), post_frame, src, None if act_kind == "sell" else dst)
+
+        if _single_pass(settle_s):
+            return True
+        # Two-stage retry: game equip-synthesis / unit-sell animations often take 220-380ms to settle.
+        return bool(_single_pass(0.22))
 
     def _check_foreground_for_live_input(self, act: str, eff_dry: bool) -> Optional[ActionResponse]:
         """实机键鼠下发前统一校验游戏窗口与前台焦点（绝不允许以 background_msg 绕过）。"""
@@ -1391,7 +1582,7 @@ class CurrencyWarsBridge:
                       ctx: Optional[PerceptionContext], cap_w: int, cap_h: int) -> Tuple[bool, str, Dict[str, Any]]:
         """拟人拖拽 + 落地回读，返回 (ok, reason, meta)。"""
         meta: Dict[str, Any] = {}
-        readback = float(p.get("readback_delay_s", 0.08))
+        readback = float(p.get("readback_delay_s", 0.16))
         ok = drag_safe( self._executor, tuple(src["center"]), tuple(dst["center"]), cap_w, cap_h,
             verify_fn=lambda: self._verify_drag_drop(verify_kind, src, dst, ctx, settle_s=readback, result_out=meta), result_out=meta)
         return ok, ("" if ok else self._normalize_skip_reason(meta.get("reason") or "drag_failed")), meta
@@ -1470,14 +1661,14 @@ class CurrencyWarsBridge:
         "toggle_shop": "_act_toggle_shop", "battle": "_act_battle", "confirm": "_act_confirm",
         "pick_card": "_act_pick_card", "deploy": "_act_deploy", "swap": "_act_swap", "sell": "_act_sell",
         "retract": "_act_retract", "set_protagonist": "_act_set_protagonist", "equip": "_act_equip",
-        "click_item": "_act_click_item", "pickup_mineral": "_act_pickup_mineral",
+        "click_item": "_act_click_item", "pickup_mineral": "_act_pickup_mineral", "pickup_all_minerals": "_act_pickup_all_minerals",
         "open_train_shop": "_act_open_train_shop", "safe_exit": "_act_safe_exit", "click": "_act_click",
         "drag": "_act_drag", "hover": "_act_hover", "scroll": "_act_scroll", "key": "_act_key",
         "wait": "_act_wait", "wait_until": "_act_wait_until", "focus": "_act_focus",
         "reset_match": "_act_reset_match", "reset_abort": "_act_reset_abort", "batch": "_act_batch", }
     #: 需要已建立句柄表（先 observe）的动作
     _HANDLE_ACTIONS = frozenset({ "buy", "refresh", "buy_exp", "toggle_shop", "battle", "confirm", "pick_card", "deploy", "swap",
-        "sell", "equip", "click_item", "pickup_mineral", "open_train_shop", "retract", "set_protagonist", })
+        "sell", "equip", "click_item", "pickup_mineral", "pickup_all_minerals", "open_train_shop", "retract", "set_protagonist", })
 
     def _dispatch_action_locked(self, act: str, p: Dict[str, Any], eff_dry: bool, *, depth: int = 0) -> ActionResponse:
         handler_name = self.HANDLERS.get(act)
@@ -1586,6 +1777,11 @@ class CurrencyWarsBridge:
             return self._r(act, False, "wait_until 的 poll_interval_s 非法（必须是 0.1~10 的有限数字，null 视为默认 2.5s）", d,
                            reason="invalid_params", detail={"until": until, "invalid_param": "poll_interval_s", "raw": repr(raw_poll),
                                                            "expected": "number in [0.1, 10]"})
+        raw_cf = p.get("confirm_frames")
+        confirm_frames = _coerce_int(raw_cf, 2, lo=1, hi=5)
+        if confirm_frames is None:
+            return self._r(act, False, f"Invalid wait_until confirm_frames: {raw_cf!r}", d,
+                           reason="invalid_params", detail={"until": until, "invalid_param": "confirm_frames", "raw": repr(raw_cf)})
         want_compact, want_hints = bool(p.get("compact", True)), bool(p.get("with_hints", False))
         want_lite, want_fields = bool(p.get("lite", False)), p.get("fields")
         if bool(getattr(self._executor, "is_fused", False)):
@@ -1593,15 +1789,21 @@ class CurrencyWarsBridge:
                            detail={"until": until, "timeout_s": timeout_s, "polls": 0, "fused": True})
         if d:
             return self._r(act, True, f"演练模式：模拟本地等待条件 until={until} (timeout={timeout_s:.1f}s)", d,
-                           detail={"until": until, "timeout_s": timeout_s, "poll_interval_s": poll_s, "matched": True, "polls": 0})
+                           detail={"until": until, "timeout_s": timeout_s, "poll_interval_s": poll_s, "confirm_frames": confirm_frames, "matched": True, "polls": 0})
         initial_state = str(((self._last_snapshot or {}).get("state") or {}).get("id") or "")
         t_start = time.monotonic()
         deadline = t_start + timeout_s
         polls = 0
+        match_streak = 0
+        last_matched_sid = ""
         last_snap: Optional[Dict[str, Any]] = None
 
         def _is_matched(snap: Dict[str, Any]) -> bool:
             if not snap or not snap.get("ok"):
+                return False
+            # Reject black wave-transition flashes and boss-ult white overexposure flashes.
+            diag_now = snap.get("diagnostics") or self._last_diagnostics
+            if _is_extreme_brightness(diag_now):
                 return False
             sid = str((snap.get("state") or {}).get("id") or "")
             hud_d = snap.get("hud") or {}
@@ -1639,18 +1841,43 @@ class CurrencyWarsBridge:
                                detail={"until": until, "polls": polls, "elapsed_s": elapsed, "matched": True, "quota_reached": True, "match_quota": mq_snap},
                                observation=raw_snap)
             if _is_matched(raw_snap):
-                if want_hints and self._last_ctx is not None:
-                    final_obs = self.observe(compact=want_compact, with_hints=True, lite=want_lite, fields=want_fields)
-                elif want_lite or want_fields:
-                    final_obs = _apply_observe_projection(self._last_snapshot or raw_snap, compact=want_compact, lite=want_lite, fields=want_fields,
-                                                          diagnostics_info=self._last_diagnostics)
+                sid_cur = str((raw_snap.get("state") or {}).get("id") or "")
+                # Require at least 2 frames for settlement when OCR/confirm is absent (anti white-flash false positive).
+                eff_confirm = confirm_frames
+                if sid_cur == StateID.SETTLEMENT.value and not (
+                    str(raw_snap.get("ocr_summary") or "").strip()
+                    or (raw_snap.get("modal") or {}).get("title")
+                    or (raw_snap.get("buttons") or {}).get("confirm")
+                ):
+                    eff_confirm = max(2, eff_confirm)
+                if match_streak == 0 or sid_cur == last_matched_sid:
+                    match_streak += 1
                 else:
-                    final_obs = raw_snap
-                elapsed = round(time.monotonic() - t_start, 2)
-                sid = str((final_obs.get("state") or {}).get("id") or "")
-                return self._r(act, True, f"等待完成 ({until} -> {sid}, 耗时 {elapsed:.1f}s / {polls} 次检测)", d,
-                               detail={"until": until, "polls": polls, "elapsed_s": elapsed, "matched": True, "state_id": sid},
-                               observation=final_obs)
+                    match_streak = 1
+                last_matched_sid = sid_cur
+                if match_streak >= eff_confirm:
+                    if want_hints and self._last_ctx is not None:
+                        final_obs = self.observe(compact=want_compact, with_hints=True, lite=want_lite, fields=want_fields)
+                    elif want_lite or want_fields:
+                        final_obs = _apply_observe_projection(self._last_snapshot or raw_snap, compact=want_compact, lite=want_lite, fields=want_fields,
+                                                              diagnostics_info=self._last_diagnostics)
+                    else:
+                        final_obs = raw_snap
+                    elapsed = round(time.monotonic() - t_start, 2)
+                    sid = str((final_obs.get("state") or {}).get("id") or "")
+                    return self._r(act, True, f"等待完成 ({until} -> {sid}, 耗时 {elapsed:.1f}s / {polls} 次检测)", d,
+                                   detail={"until": until, "polls": polls, "elapsed_s": elapsed, "matched": True,
+                                           "confirmed_frames": match_streak, "state_id": sid},
+                                   observation=final_obs)
+                remaining_cf = deadline - time.monotonic()
+                if remaining_cf <= 0.0:
+                    break
+                # Short confirmation wait so a transient flash expires before re-checking.
+                self._last_frame_dhash = ""
+                self._sleep_releasing_lock(min(0.6, poll_s, remaining_cf))
+                continue
+            match_streak = 0
+            last_matched_sid = ""
             remaining = deadline - time.monotonic()
             if remaining <= 0.0:
                 break
@@ -1752,26 +1979,54 @@ class CurrencyWarsBridge:
         target = self._resolve_target("btn:buy_exp")
         if not target:
             return self._r(act, False, "当前画面未检测到购买经验按钮 btn:buy_exp", d, reason="button_not_found")
+        times = _coerce_int(p.get("times"), 1, lo=1, hi=30)
+        if times is None:
+            return self._r(act, False, f"Invalid buy_exp times: {p.get('times')!r}", d, reason="invalid_params")
+        delay_s = _coerce_seconds(p.get("delay_s", p.get("delay")), 0.14, 0.03, 1.0)
+        if delay_s is None:
+            delay_s = 0.14
         fg = self._check_foreground_for_live_input(act, d)
         if fg:
             return fg
-        ok = click_target(self._executor, target, ctx=self._last_ctx)
+        clicks_done = 0
         gold_note = ""
-        if ok and not d:
-            # 台账修复：金币未知时归零（绝不 int(None) 崩），已知且 >= 4 才扣减，绝不为负
-            cur_gold = getattr(self.ledger, "current_gold", None)
-            if cur_gold is None:
-                self.ledger.current_gold, gold_note = 0, "unknown_before_clamped_to_zero"
-            else:
-                cur_i = max(0, int(cur_gold))
-                if cur_i >= 4:
-                    self.ledger.current_gold = cur_i - 4
+        for idx in range(times):
+            if bool(getattr(self._executor, "is_fused", False)):
+                return self._r(act, False, f"emergency_abort during buy_exp ({clicks_done}/{times})", d,
+                               reason="emergency_abort", detail={"clicks_done": clicks_done, "requested_times": times})
+            if idx > 0 and not d:
+                cur_g = getattr(self.ledger, "current_gold", None)
+                if cur_g is not None and int(cur_g) < 4:
+                    gold_note = "stopped_early_insufficient_gold"
+                    break
+                time.sleep(delay_s)
+            ok = click_target(self._executor, target, ctx=self._last_ctx)
+            if not ok:
+                if clicks_done == 0:
+                    return self._r(act, False, "点击购买经验", d, reason="click_failed",
+                                   detail={"target": target, "clicks_done": 0, "requested_times": times})
+                break
+            clicks_done += 1
+            if not d:
+                cur_gold = getattr(self.ledger, "current_gold", None)
+                if cur_gold is None:
+                    self.ledger.current_gold, gold_note = 0, "unknown_before_clamped_to_zero"
                 else:
-                    gold_note = "insufficient_gold_no_deduction"
-        detail: Dict[str, Any] = {"target": target, "ledger_gold": getattr(self.ledger, "current_gold", None)}
+                    cur_i = max(0, int(cur_gold))
+                    if cur_i >= 4:
+                        self.ledger.current_gold = cur_i - 4
+                    else:
+                        gold_note = "insufficient_gold_no_deduction"
+        detail: Dict[str, Any] = {
+            "target": target,
+            "clicks_done": clicks_done,
+            "requested_times": times,
+            "ledger_gold": getattr(self.ledger, "current_gold", None),
+        }
         if gold_note:
             detail["gold_note"] = gold_note
-        return self._r(act, ok, "点击购买经验", d, reason="" if ok else "click_failed", detail=detail)
+        msg = "点击购买经验" if times == 1 else f"buy_exp x{clicks_done}/{times}"
+        return self._r(act, clicks_done > 0, msg, d, reason="" if clicks_done > 0 else "click_failed", detail=detail)
 
     def _act_toggle_shop(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "toggle_shop"
@@ -1782,7 +2037,13 @@ class CurrencyWarsBridge:
         if fg:
             return fg
         ok = click_target(self._executor, target, ctx=self._last_ctx)
-        return self._r(act, ok, "点击金币开关商店", d, reason="" if ok else "click_failed", detail={"target": target})
+        settle_s = _coerce_seconds(p.get("settle_s", p.get("settle")), 0.35, 0.0, 1.0)
+        if ok and not d:
+            if settle_s and settle_s > 0.0:
+                time.sleep(settle_s)
+            self._last_frame_dhash = ""
+        return self._r(act, ok, "点击金币开关商店", d, reason="" if ok else "click_failed",
+                       detail={"target": target, "settle_s": settle_s})
 
     def _act_battle(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "battle"
@@ -1926,11 +2187,14 @@ class CurrencyWarsBridge:
             return fg
         cap_w, cap_h, ctx = self._geom()
         sell_pos = resolve_sell_anchor(ctx)
-        ok, reason, _meta = self._drag_between(p, src, {"center": list(sell_pos)}, "sell", ctx, cap_w, cap_h)
+        ok, reason, meta = self._drag_between(p, src, {"center": list(sell_pos)}, "sell", ctx, cap_w, cap_h)
         if ok and not d:
             self.ledger.record_shop_sell(str(src.get("name") or ""), tuple(src["center"]))
+        detail_sell: Dict[str, Any] = {"from": src.get("center"), "to": list(sell_pos)}
+        if isinstance(meta.get("post_bag"), list):
+            detail_sell["post_bag"] = meta["post_bag"]
         return self._r(act, ok, f"出售 {target_h}({src.get('name') or ''})"
-                       + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""), d, reason=reason, detail={"from": src.get("center"), "to": list(sell_pos)})
+                       + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""), d, reason=reason, detail=detail_sell)
 
     def _act_retract(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "retract"
@@ -1989,8 +2253,26 @@ class CurrencyWarsBridge:
         ok, reason, _meta = self._drag_between(p, src, dst, "swap", ctx, cap_w, cap_h)
         if ok and not d:
             self.ledger.record_deploy(str(src.get("name") or ""), tuple(src["center"]), tuple(dst["center"]), is_replacement=bool(dst.get("occupied", False)))
+        detail_proto: Dict[str, Any] = {"from": src.get("center"), "to": dst.get("center")}
+        if ok and (not d) and self._has_live_frame_source() and self._recognizer is not None:
+            time.sleep(0.22)
+            post_f = self._grab_post_drag_frame()
+            if post_f is not None:
+                try:
+                    post_rep = self._recognizer.recognize(post_f, run_ocr=True, run_metric=False)
+                    post_ctx = PerceptionContext.from_recognizer_report(post_f, post_rep)
+                    post_cbtn = find_confirm_button_by_ocr(post_ctx) or find_modal_confirm_button(post_ctx)
+                    p_sw, p_sh = get_ctx_resolution(post_ctx)
+                    dlg = self._extract_confirm_dialog_info(post_ctx, sw=int(p_sw), sh=int(p_sh), confirm_det=post_cbtn, modal_cards=(), run_ocr=True)
+                    if dlg.get("is_confirm_dialog"):
+                        detail_proto["confirm_dialog_detected"] = True
+                        detail_proto["modal_text"] = dlg.get("text", "")
+                        if dlg.get("danger_warning"):
+                            detail_proto["danger_warning"] = dlg["danger_warning"]
+                except Exception:
+                    pass
         return self._r(act, ok, f"主角位就位 {src_h}({src.get('name') or ''}) -> protagonist:0", d,
-                       reason=reason, detail={"from": src.get("center"), "to": dst.get("center")})
+                       reason=reason, detail=detail_proto)
 
     def _act_equip(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "equip"
@@ -2025,10 +2307,15 @@ class CurrencyWarsBridge:
         if fg:
             return fg
         cap_w, cap_h, ctx = self._geom()
-        ok, reason, _meta = self._drag_between(p, src, dst, "equip", ctx, cap_w, cap_h)
+        ok, reason, meta = self._drag_between(p, src, dst, "equip", ctx, cap_w, cap_h)
+        detail_eq: Dict[str, Any] = {
+            "item": src.get("name"), "target_role": dst.get("name"),
+            "from": src.get("center"), "to": dst.get("center"),
+        }
+        if isinstance(meta.get("post_bag"), list):
+            detail_eq["post_bag"] = meta["post_bag"]
         return self._r(act, ok, f"拖拽 {bag_h}【{src.get('name') or ''}】-> {dst_h}【{dst.get('name') or ''}】"
-                       + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""), d, reason=reason, detail={"item": src.get("name"), "target_role": dst.get("name"),
-                                                 "from": src.get("center"), "to": dst.get("center")})
+                       + ("（未落地已拦截脏台账）" if reason == "drag_no_drop" else ""), d, reason=reason, detail=detail_eq)
 
     def _act_click_item(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "click_item"
@@ -2045,8 +2332,54 @@ class CurrencyWarsBridge:
         return self._r(act, ok, f"点击开启特殊物品 {target_h}【{target.get('name') or ''}】", d, reason="" if ok else "click_failed",
                        detail={"handle": target_h, "name": target.get("name"), "center": target.get("center")})
 
+    def _act_pickup_all_minerals(self, p: Dict[str, Any], d: bool) -> ActionResponse:
+        merged = dict(p)
+        merged["all"] = True
+        return self._act_pickup_mineral(merged, d)
+
     def _act_pickup_mineral(self, p: Dict[str, Any], d: bool) -> ActionResponse:
         act = "pickup_mineral"
+        if bool(p.get("all", False)):
+            fg = self._check_foreground_for_live_input(act, d)
+            if fg:
+                return fg
+            delay_s = _coerce_seconds(p.get("delay_s", p.get("delay")), 0.14, 0.03, 1.0) or 0.14
+            want_rescan = bool(p.get("rescan", False))
+            total_picked = 0
+            rescans_done = 0
+            max_passes = 3 if (want_rescan and not d and self._has_live_frame_source()) else 1
+            for pass_idx in range(max_passes):
+                if pass_idx > 0:
+                    time.sleep(0.28)
+                    self._last_frame_dhash = ""
+                    obs_re = self.observe(run_ocr=False, compact=True)
+                    rescans_done += 1
+                    if not obs_re.get("ok"):
+                        break
+                mineral_items = [
+                    (k, v) for k, v in self._handle_targets.items()
+                    if k.startswith("mineral:") and isinstance(v, dict) and v.get("center")
+                ]
+                mineral_items.sort(key=lambda kv: (float(kv[1]["center"][0]), kv[0]))
+                if not mineral_items:
+                    break
+                pass_picked = 0
+                for idx_m, (_mh, m_target) in enumerate(mineral_items):
+                    if bool(getattr(self._executor, "is_fused", False)):
+                        return self._r(act, False, f"emergency_abort during pickup_all ({total_picked} picked)", d,
+                                       reason="emergency_abort", detail={"picked": total_picked, "rescans": rescans_done})
+                    if idx_m > 0 and not d:
+                        time.sleep(delay_s)
+                    if click_target(self._executor, m_target, ctx=self._last_ctx):
+                        total_picked += 1
+                        pass_picked += 1
+                if pass_picked == 0:
+                    break
+            if total_picked == 0:
+                return self._r(act, False, "No drop_mineral targets found on screen", d,
+                               reason="handle_not_found", detail={"picked": 0, "rescans": rescans_done})
+            return self._r(act, True, f"pickup_all_minerals: picked={total_picked}, rescans={rescans_done}", d,
+                           detail={"picked": total_picked, "rescans": rescans_done})
         target_h = str(p.get("handle") or p.get("target") or f"mineral:{int(p.get('index', 0))}")
         target = self._resolve_target(target_h)
         if not target:

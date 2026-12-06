@@ -382,6 +382,81 @@ class CwSimRegressionTests(unittest.TestCase):
         self.assertEqual(rep_enc.breakdown["low_progress_penalty"], 20.0)
         self.assertEqual(rep_boss_p3.breakdown["low_progress_penalty"], 30.0)
 
+    def test_dual_role_subcarry_prefers_backrow_and_front_triggers_hijack_penalty(self):
+        import random
+        from cw_sim.combat_model import DualAxisCombatModel
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.environment import SimConfig, StandaloneCurrencyWarEnv
+        from cw_sim.schemas import SimActiveModifiers
+
+        bundle = load_sim_data()
+        cm = DualAxisCombatModel(bundle)
+        env = StandaloneCurrencyWarEnv(SimConfig(difficulty="A8_20", seed=17), bundle=bundle)
+        anaxa = env._make_unit(bundle.characters["那刻夏"], zone="bench", slot_idx=0)
+        anaxa.star = 3
+        jingliu = env._make_unit(bundle.characters["镜流"], zone="bench", slot_idx=1)
+        jingliu.star = 2
+        sunday = env._make_unit(bundle.characters["星期日"], zone="bench", slot_idx=2)
+        sunday.star = 2
+        bailu = env._make_unit(bundle.characters["白露"], zone="bench", slot_idx=3)
+        bailu.star = 2
+        env.level = 6
+        env.bench_units.extend([anaxa, jingliu, sunday, bailu])
+        self.assertTrue(env.deploy_unit(anaxa.uid))
+        self.assertTrue(env.deploy_unit(jingliu.uid))
+        self.assertEqual(anaxa.zone, "front")
+        self.assertEqual(jingliu.zone, "back")
+
+        mods = SimActiveModifiers()
+        jingliu.zone = "front"
+        rep_front = cm.resolve_battle(
+            stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20",
+            field_units=[anaxa, jingliu, sunday, bailu], modifiers=mods, rng=random.Random(1),
+        )
+        jingliu.zone = "back"
+        rep_back = cm.resolve_battle(
+            stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20",
+            field_units=[anaxa, jingliu, sunday, bailu], modifiers=mods, rng=random.Random(1),
+        )
+        self.assertEqual(rep_front.breakdown["front_subcarry_hijack_count"], 1.0)
+        self.assertEqual(rep_back.breakdown["front_subcarry_hijack_count"], 0.0)
+        self.assertGreater(rep_back.team_dps, rep_front.team_dps)
+        self.assertGreaterEqual(rep_back.team_ehp, rep_front.team_ehp)
+        self.assertGreater(rep_back.team_power, rep_front.team_power)
+
+    def test_calibrator_subcarry_positioning_and_soft_crowding_penalties(self):
+        from cw_sim.agents import HeuristicSelfPlayAgent
+        from cw_sim.calibrator import evaluate_calibration_suite
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.environment import StandaloneCurrencyWarEnv
+        from cw_sim.schemas import SimConfig
+
+        bundle = load_sim_data()
+        cal = evaluate_calibration_suite(bundle, live_logs=[])
+        self.assertTrue(cal["calibration_passed_without_live_logs"])
+        sub_chk = cal["subcarry_positioning"]
+        self.assertTrue(sub_chk["passed"])
+        self.assertEqual(sub_chk["subcarry_in_front"]["front_subcarry_hijack_count"], 1.0)
+        self.assertEqual(sub_chk["subcarry_in_back"]["front_subcarry_hijack_count"], 0.0)
+        self.assertGreater(sub_chk["dps_gain"], 0.0)
+
+        env = StandaloneCurrencyWarEnv(SimConfig(difficulty="A8_20", seed=17), bundle=bundle)
+        env.level = 8
+        anaxa = env._make_unit(bundle.characters["那刻夏"], zone="front", slot_idx=0)
+        anaxa.star = 3
+        jingliu = env._make_unit(bundle.characters["镜流"], zone="back", slot_idx=1)
+        jingliu.star = 2
+        sunday = env._make_unit(bundle.characters["星期日"], zone="back", slot_idx=2)
+        sunday.star = 2
+        env.field_units = [anaxa, jingliu, sunday]
+        agent = HeuristicSelfPlayAgent()
+        st = agent._build_env_state(env, 3)
+        self.assertEqual(st.carry_count, 2)
+        sc_cyrene = agent._score_role("昔涟", env, plane=3, _state=st)
+        sc_feixiao = agent._score_role("飞霄", env, plane=3, _state=st)
+        self.assertGreater(sc_cyrene, sc_feixiao + 50.0)
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -104,6 +104,20 @@ tea_break:
   title_keywords:
     - "幕间茶歇"
     - "幕后茶歇"
+    - "菇菇嘎嘎"
+  prep_return_keywords:
+    - "返回备战界面"
+  partner_fallback_keywords:
+    - "菇菇兔"
+    - "三月兔"
+    - "汪汪丹"
+    - "泡泡狼"
+    - "杨叔"
+    - "准备合影"
+    - "临摹装备"
+    - "临幕装备"
+    - "来杯好茶"
+    - "享用茶歇"
   advance_keywords:
     - "点击空白处继续"
     - "点击继续"
@@ -147,16 +161,31 @@ special_multi_select:
   affix_ban_modal_keywords:
     - "苍龙灌世"
     - "冲洗掉一个敌人词缀"
-    - "敌人词缀"
     - "选择禁用"
     - "汪汪丹"
   ocr_modal_fallback_keywords:
     - "简易武装箱"
     - "武装箱"
     - "战备箱"
+    - "骇客改件"
+    - "选择改件"
+    - "改件升级"
+    - "升级改件"
     - "请选择1个"
     - "请选择一个"
     - "请选择"
+  confirm_dialog_danger_keywords:
+    - "替换原有光环"
+    - "是否替换"
+    - "替换光环"
+    - "覆盖原有"
+    - "原有光环"
+    - "销毁"
+    - "无法恢复"
+    - "不可恢复"
+    - "确认放弃"
+    - "确认解散"
+    - "确认退出"
   ignored_panels:
     keywords:
       - "翡翠"
