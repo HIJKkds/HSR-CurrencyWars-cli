@@ -131,7 +131,7 @@ P(win) = sigmoid( (1 - clear_time_ratio) / σ ) ,  σ = 0.14
 ```
 
 - `clear_time_ratio < 1` 表示能在倒计时内清场；`> 1` 表示超时未清场；
-- 战败扣血：`base_loss(plane) × boss_mult × (1 + 0.65·clamp(clear_time_ratio-0.85, 0, 2)) × M_hp_loss`，钳制在 1~35。
+- 战败扣血（v2.2 校准）：一/二位面基础扣血 `10`，第三位面基础扣血 `15`；Boss 关最低进度要求 `33%`，未达则额外 `+20`（第三位面翻倍为 `+40`）；遭遇关最低进度要求 `25%`，未达则额外 `+15`（第三位面翻倍为 `+30`），整体再乘以 `M_hp_loss`（钳制在 `1~95`）。
 - `CombatReport.breakdown` 额外回传 `t_clear / t_survive / survival_ratio / survival_factor / wipe_gate_active`，
   便于归因"这一把是输出不够还是被团灭"。
 

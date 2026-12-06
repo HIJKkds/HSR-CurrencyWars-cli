@@ -873,8 +873,8 @@ def train_and_export_v21_from_card_onnx(
     param_count = int(sum(p.numel() for p in model.parameters()))
     meta: Dict[str, Any] = dict(base_meta)
     meta.update({
-        "schema_version": "2.1",
-        "model_type": "LineupRankerNet_v21_MultiHead_SwiGLU_ResMLP",
+        "schema_version": "2.2",
+        "model_type": "LineupRankerNet_v22_MultiHead_SwiGLU_ResMLP",
         "exported_at": datetime.now(timezone.utc).isoformat(),
         "feature_names": list(FEATURE_NAMES),
         "feature_dim": int(in_dim),

@@ -86,7 +86,7 @@ class CurrencyWarPolicyEngine:
         self._drag_attempt_counts = self._cooldown_tracker.drag_attempt_counts
         self._drag_attempt_ts = self._cooldown_tracker.drag_attempt_ts
         self._load_data_weights()
-        if self.enable_account_profile: self._auto_load_account_profile(only_if_unset=False)
+        self._auto_load_account_profile(only_if_unset=False)
         self._install_lineup_model()
 
     @property
@@ -118,14 +118,24 @@ class CurrencyWarPolicyEngine:
             self._sell_local.depth = depth
 
     def _auto_load_account_profile(self, *, only_if_unset: bool = False) -> None:
-        """按需加载账号练度档案；默认关闭（D6），仅在 enable_account_profile=True 时由调用方触发。"""
-        if not self.enable_account_profile: return
+        """按需加载账号练度档案：当显式启用或用户已在前端填写有效角色星魂/奇缘配置时自动激活。"""
         if only_if_unset and self.account_profile is not None: return
         try:
             from core.season.lineup_codec import UserAccountProfile
-            self.account_profile = UserAccountProfile.load()
+            prof = UserAccountProfile.load()
+            if self.enable_account_profile or prof.has_active_overrides():
+                self.account_profile = prof
+                self.enable_account_profile = bool(prof.enabled)
+            else:
+                self.account_profile = None
         except Exception:
             pass
+
+    def get_agent_account_context(self) -> str:
+        """返回供 Agent 模式直接注入提示词的用户账号星魂与奇缘星魂摘要。"""
+        if self.account_profile is not None and hasattr(self.account_profile, "build_agent_prompt_summary"):
+            return str(self.account_profile.build_agent_prompt_summary())
+        return "Default all-trial account profile (no eidolon or qiyuan overrides)."
 
     @staticmethod
     def _load_default_high_cost_support_roles() -> Set[str]:

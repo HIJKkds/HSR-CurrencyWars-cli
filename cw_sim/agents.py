@@ -173,12 +173,12 @@ SOFT_BONUS_ROLES = frozenset({"花火", "昔涟", "缇宝", "千冶·刃", "千�
 # SOFT_EXCELLENT_SUSTAIN_BONUS 是该白名单的显式正向权重（叠加在 SOFT_ROLE_BONUS 之上）：
 # 风堇 = 治疗+召唤体系的一线保活核心，故其综合软性先验达 +30（18+12），与顶级辅助同级甚至更高。
 # rust_bridge 把该加成折算进 soft_extra_penalty 透传给 Rust 快速引擎，保证双引擎同分。
-SOFT_EXCELLENT_SUSTAIN_ROLES = frozenset({"风堇", "丹恒·腾荒", "藿藿", "灵砂", "白露", "符玄", "砂金"})
+SOFT_EXCELLENT_SUSTAIN_ROLES = frozenset({"风堇", "丹恒·腾荒"})
 SOFT_EXCELLENT_SUSTAIN_BONUS: float = 12.0
 SOFT_LOW_COST_CARRY_PENALTY: float = 24.0
 SOFT_EXTRA_CARRY_CROWDING_PENALTY: float = 14.0
 SOFT_FRONT_SUBCARRY_CROWDING_PENALTY: float = 10.0
-SOFT_EXTRA_ROLE_PENALTIES: Dict[str, float] = {"银狼LV.999": 32.0, "银狼": 32.0}
+SOFT_EXTRA_ROLE_PENALTIES: Dict[str, float] = {"银狼LV.999": 32.0, "银狼": 32.0, "白厄": 45.0}
 SOFT_ROLE_BONUS: float = 18.0
 
 # 主C ↔ 绑定搭档先验（S2：无 S1 幽灵角色；含刻律德菈专辅体系与欢愉/击破/持续伤害体系）
@@ -191,6 +191,7 @@ DEFAULT_CARRY_PARTNERS: Dict[str, Tuple[str, ...]] = {
     "白厄": ("刻律德菈", "星期日", "知更鸟", "藿藿"),
     "大黑塔": ("刻律德菈", "缇宝", "星期日", "灵砂", "风堇"),
     "镜流": ("刻律德菈", "星期日", "白露", "知更鸟", "风堇"),
+    "绯英": ("爻光", "星神★阿哈", "风堇", "丹恒·腾荒", "花火", "昔涟", "缇宝", "千冶·刃"),
     "银狼LV.999": ("星神★阿哈", "真珠", "爻光", "火花", "风堇"),
     "砂金·戏浪": ("星神★阿哈", "真珠", "爻光", "火花", "缇宝"),
     "不死途": ("千冶·刃", "缇宝", "昔涟", "花火", "知更鸟"),

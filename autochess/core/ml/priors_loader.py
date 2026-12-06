@@ -74,6 +74,9 @@ class DistilledPriorsStore:
         self.special_bond_params: Dict[str, Any] = {}
         self.trap_roles: Set[str] = set()
         self.s_tier_roles: Set[str] = set()
+        self.bonds_viability: Dict[str, Dict[str, Any]] = {}
+        self.role_equip_priority: Dict[str, Dict[str, Any]] = {}
+        self.banned_auto_roles: Set[str] = set()
         self._load_all()
 
     def _read_json(self, filename: str) -> Dict[str, Any]:
@@ -107,6 +110,10 @@ class DistilledPriorsStore:
                 self.bosses[nk] = entry
 
         eq_doc = self._read_json("equipment_tier_priors.json")
+        for rk, rv in (eq_doc.get("role_equipment_priority") or {}).items():
+            rnk = norm_dot(rk)
+            if rnk and isinstance(rv, Mapping):
+                self.role_equip_priority[rnk] = dict(rv)
         raw_items = eq_doc.get("items") or []
         if isinstance(raw_items, list):
             for it in raw_items:
@@ -132,6 +139,12 @@ class DistilledPriorsStore:
                 self.trap_roles.add(nk)
             elif tier == "S":
                 self.s_tier_roles.add(nk)
+            if entry.get("banned_auto_play"):
+                self.banned_auto_roles.add(nk)
+        bv_doc = self._read_json("bond_viability_priors.json")
+        for bk, bv in (bv_doc.get("bonds") or {}).items():
+            if isinstance(bv, Mapping):
+                self.bonds_viability[str(bk).strip()] = dict(bv)
 
     def get_role(self, role_name: Any) -> Dict[str, Any]:
         return self.roles.get(norm_dot(role_name)) or {}
@@ -319,6 +332,135 @@ class DistilledPriorsStore:
             acc += delta * (0.4 + 0.6 * conf)
         return float(np.clip(acc / max(1.0, len(bosses) ** 0.5), -1.0, 1.0))
 
+
+
+    def is_banned_auto_role(self, role_name: Any) -> bool:
+        nk = norm_dot(role_name)
+        return nk in self.banned_auto_roles or nk == "白厄"
+
+    def get_role_equip_priority(self, role_name: Any) -> Dict[str, Any]:
+        return self.role_equip_priority.get(norm_dot(role_name)) or {}
+
+    def compute_bond_viability_score(
+        self, bonds: Sequence[str], *, role_name: Any = None, account_profile: Any = None
+    ) -> float:
+        """计算候选角色所处羁绊的可行性分 [-1.0, 1.0]，严格区分羁绊陷阱与羁绊内强单卡。"""
+        if not bonds:
+            return 0.0
+        rk = norm_dot(role_name) if role_name else ""
+        scores: List[float] = []
+        for b in bonds:
+            bs = str(b or "").strip()
+            ent = self.bonds_viability.get(bs)
+            if not ent:
+                scores.append(0.5)
+                continue
+            unlock_role = str(ent.get("unlock_by_account_role") or "").strip()
+            if unlock_role and account_profile is not None and hasattr(account_profile, "is_bond_unlocked_by_account"):
+                if account_profile.is_bond_unlocked_by_account(bs):
+                    scores.append(0.85)
+                    continue
+            exempt = {norm_dot(x) for x in (ent.get("exempt_strong_units") or ())}
+            base_v = float(ent.get("viability_score", 0.5) or 0.5)
+            if rk and rk in exempt:
+                # 强力单卡不连坐：给中性偏正分，避免因羁绊低分错杀强单卡
+                scores.append(max(0.65, base_v))
+            else:
+                scores.append(base_v)
+        # 取最佳羁绊与平均值的加权，映射至 [-1, 1]
+        val = 0.65 * max(scores) + 0.35 * (sum(scores) / len(scores))
+        return float(max(-1.0, min(1.0, (val - 0.55) * 2.0)))
+
+    def compute_v22_role_features(
+        self,
+        role_name: Any,
+        cand_bonds: Sequence[str],
+        *,
+        board_roles: Sequence[str],
+        bag_items: Sequence[str],
+        board_items: Sequence[str],
+        stage_plane: int,
+        hp: int,
+        primary_carry: str = "",
+        account_profile: Any = None,
+    ) -> Tuple[float, float, float, float, float, float, float]:
+        """返回 7 维 v2.2 语义特征：(account_power_signal, bond_viability_score, is_banned_auto_role,
+        sustain_need_match, aa_synergy_match, equip_priority_match, plane2_hp_pivot_urgency)。"""
+        rk = norm_dot(role_name)
+        rinfo = self.get_role(rk)
+        # 1. account_power_signal
+        acct_sig = 0.0
+        if account_profile is not None and hasattr(account_profile, "compute_model_account_signal"):
+            is_prim = bool(primary_carry and norm_dot(primary_carry) == rk)
+            acct_sig = float(account_profile.compute_model_account_signal(rk, is_primary_carry=is_prim))
+        # 2. bond_viability_score
+        bv_score = self.compute_bond_viability_score(cand_bonds, role_name=rk, account_profile=account_profile)
+        # 3. is_banned_auto_role
+        banned_flag = 1.0 if self.is_banned_auto_role(rk) else 0.0
+        # 4. sustain_need_match
+        board_norms = [norm_dot(x) for x in (board_roles or ()) if x]
+        has_t0_sustain = any(self.get_role(x).get("solo_sustain_grade") == "S_solo" for x in board_norms)
+        has_fragile_carry = any(self.get_role(x).get("sustain_dependency") in ("T0_critical", "T1_bound_hyacine") for x in board_norms)
+        cand_sus_grade = str(rinfo.get("solo_sustain_grade") or "none")
+        cand_sus_dep = str(rinfo.get("sustain_dependency") or "none")
+        if cand_sus_grade == "S_solo":
+            sustain_match = 1.0 if (has_fragile_carry and not has_t0_sustain) else (0.65 if not has_t0_sustain else 0.15)
+        elif cand_sus_dep in ("T0_critical", "T1_bound_hyacine"):
+            sustain_match = 0.35 if has_t0_sustain else (-0.35 if stage_plane >= 2 else 0.0)
+        elif cand_sus_grade == "C_weak" and has_fragile_carry and not has_t0_sustain:
+            sustain_match = -0.30
+        else:
+            sustain_match = 0.0
+        # 5. aa_synergy_match
+        sub_tpl = str(rinfo.get("support_sub_template") or "")
+        prim_k = norm_dot(primary_carry) if primary_carry else ""
+        if not prim_k:
+            for br in board_norms:
+                if self.get_role(br).get("aa_compatibility") in ("high", "medium", "low"):
+                    prim_k = br
+                    break
+        prim_aa = str(self.get_role(prim_k).get("aa_compatibility") or "none") if prim_k else "none"
+        cand_aa = str(rinfo.get("aa_compatibility") or "none")
+        if sub_tpl == "action_advance":
+            aa_match = 0.90 if prim_aa == "high" else (0.20 if prim_aa == "medium" else (-0.35 if prim_aa == "low" else 0.15))
+        elif cand_aa in ("high", "low"):
+            has_aa_sup = any(self.get_role(x).get("support_sub_template") == "action_advance" for x in board_norms)
+            if cand_aa == "high":
+                aa_match = 0.75 if has_aa_sup else 0.10
+            else:
+                aa_match = -0.15 if has_aa_sup else 0.25
+        else:
+            aa_match = 0.0
+        # 6. equip_priority_match
+        eq_prio = self.get_role_equip_priority(rk)
+        prio_list = [norm_dot(x) for x in (eq_prio.get("priority") or ())]
+        avoid_set = {norm_dot(x) for x in (eq_prio.get("avoid") or ())}
+        all_items = [norm_dot(x).replace("·特权", "") for x in list(bag_items or ()) + list(board_items or ()) if x]
+        eq_match = 0.0
+        if prio_list and all_items:
+            best = 0.0
+            for it in all_items:
+                if it in prio_list:
+                    idx = prio_list.index(it)
+                    score = 1.0 if idx == 0 else (0.70 if idx == 1 else 0.45)
+                    if score > best:
+                        best = score
+                elif it in avoid_set and best == 0.0:
+                    best = -0.25
+            eq_match = best
+        # 7. plane2_hp_pivot_urgency
+        lifecycle = str(rinfo.get("carry_lifecycle") or "standard")
+        pivot_urg = 0.0
+        if stage_plane == 2 and hp < 60:
+            pressure = min(1.0, (60 - hp) / 35.0)
+            if lifecycle in ("early_pivot", "early_pivot_unless_high_eidolon"):
+                if not (rk == "流萤" and account_profile is not None and account_profile.is_bond_unlocked_by_account("击破")):
+                    pivot_urg = -0.85 * pressure
+            elif rk in ("风堇", "昔涟", "千冶·刃", "刃", "雪衣", "丹恒·腾荒"):
+                pivot_urg = 0.85 * pressure
+            elif lifecycle == "lock_to_end":
+                pivot_urg = 0.30 * pressure
+        return (acct_sig, bv_score, banned_flag, sustain_match, aa_match, eq_match, pivot_urg)
 
 @lru_cache(maxsize=4)
 def get_priors_store(priors_dir: Optional[str] = None) -> DistilledPriorsStore:

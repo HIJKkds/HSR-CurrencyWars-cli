@@ -433,6 +433,30 @@ item_classification:
       aliases: ["随便骰子特权"]
       require_empty_equipment_slots: true
       occupies_all_slots: true
+    "绝对热量":
+      aliases: ["绝对热量·特权", "绝对热量特权"]
+      unique_per_unit: true
+    "绝对热量·特权":
+      aliases: ["绝对热量特权"]
+      unique_per_unit: true
+    "蓄能帆":
+      aliases: ["蓄能帆·特权", "蓄能帆特权"]
+      unique_per_unit: true
+    "蓄能帆·特权":
+      aliases: ["蓄能帆特权"]
+      unique_per_unit: true
+    "星航履":
+      aliases: ["星航履·特权", "星航履特权"]
+      unique_per_unit: true
+    "星航履·特权":
+      aliases: ["星航履特权"]
+      unique_per_unit: true
+    "未唱名面具":
+      aliases: ["未唱名面具·特权", "未唱名面具特权"]
+      unique_per_unit: true
+    "未唱名面具·特权":
+      aliases: ["未唱名面具特权"]
+      unique_per_unit: true
   equipment_category_role_constraints:
     "骇客改件":
       allowed_roles: ["银狼LV.999", "银狼"]
@@ -491,3 +515,7 @@ item_classification:
     - "3费聘用书"
     - "2费聘用书"
     - "1费聘用书"
+
+equipment_restriction_tokens:
+  emblem_suffix: "星徽"
+  privilege_suffixes: ["·特权", "特权"]

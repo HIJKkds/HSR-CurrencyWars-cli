@@ -126,6 +126,9 @@ class EquipmentReforgeEngine:
                 for u_idx, u in enumerate(field_units):
                     u_name = u.get("role_name", "")
                     if u_name == main_carry_name or u_name in self.locked_equip_roles: continue
+                    if bool(u.get("planned_for_sell") or u.get("will_sell") or u.get("sell_to_reclaim") or u.get("is_disposable")):
+                        logger.info("[Wrench Skip] Unit %s is planned for sale; sell directly to reclaim gear without consuming wrench.", u_name)
+                        continue
                     for it in list(u.get("equipped_items", [])):
                         if it in self.undroppable_items or it not in missing_items: continue
                         if self.transfer_ledger.is_reserved(it, ts=ts, round_num=round_num):
@@ -152,7 +155,7 @@ class EquipmentReforgeEngine:
                 elif desired_bases and base_eq not in desired_bases: soft_non_desired.append(eq_s)
             non_carry_allies = [u for u in field_units if u.get("role_name") and u.get("role_name") != main_carry_name and u.get("role_name") not in self.locked_equip_roles]
             open_ally = next((u for u in non_carry_allies if len(u.get("equipped_items") or []) < max_items_per_hero), None); items_to_evict: List[str] = []
-            if hard_mismatches and (bag_has_upgrade or (len(carry_equipped) >= max_items_per_hero and open_ally is not None)): items_to_evict = list(hard_mismatches)
+            if hard_mismatches: items_to_evict = list(hard_mismatches)
             elif len(carry_equipped) >= max_items_per_hero and soft_non_desired and bag_has_upgrade: items_to_evict = list(soft_non_desired)
             if items_to_evict:
                 need_free = max(2, len(carry_equipped))

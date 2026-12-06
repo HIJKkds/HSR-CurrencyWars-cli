@@ -371,6 +371,17 @@ class StandaloneCurrencyWarEnv:
         # 随便骰子硬约束（对齐 autochess equipment_engine）：只能给 0 件装备的角色穿，且穿戴后占满全部装备栏
         if item_name in dice_items and len(unit.equipped_items) > 0: return False
         if any(it in dice_items for it in unit.equipped_items): return False
+        # v2.2 专属/羁绊限定/唯一装备校验（对齐 autochess equipment_engine）
+        base_item = item_name[:-3] if item_name.endswith("·特权") else item_name
+        _SILVERWOLF_ITEMS = {"分身墨镜", "星核猎手卡带", "欢愉卡带", "病毒防火墙", "破解芯片", "数据拷贝仪", "扑满病毒", "炫酷墨镜LV.1", "幻月游戏卡带", "管理员手⬛？！"}
+        _POMPOM_ITEMS = {"超载能源模块", "进化改装模块"}
+        _UNIQUE_ITEMS = {"绝对热量", "蓄能帆", "星航履", "未唱名面具"}
+        if base_item in _SILVERWOLF_ITEMS and unit.role_name not in ("银狼LV.999", "银狼"): return False
+        if base_item in _POMPOM_ITEMS and unit.role_name != "帕姆王": return False
+        if base_item in _UNIQUE_ITEMS and any((it[:-3] if it.endswith("·特权") else it) == base_item for it in unit.equipped_items): return False
+        if item_name.endswith("星徽") and len(item_name) > 2:
+            emb_bond = item_name[:-2].strip()
+            if item_name in unit.equipped_items or emb_bond in unit.effective_bonds: return False
         can_synth = item_name in basic_set and any( existing in basic_set and tuple(sorted((item_name, existing))) in self.bundle.synthesis_recipes for existing in unit.equipped_items)
         if not can_synth and len(unit.equipped_items) >= self.equip_slots_for(unit): return False
         if not self._consume_action_budget(): return False

@@ -43,12 +43,12 @@ class TestLineupRankerV2(unittest.TestCase):
 
     def test_00_model_loaded_and_v2_contract(self) -> None:
         self.assertTrue(self.scorer.is_available, "v2.1 ONNX 模型未能正常加载")
-        self.assertIn(self.meta.get("schema_version"), ("2.0", "2.1"))
+        self.assertIn(self.meta.get("schema_version"), ("2.0", "2.1", "2.2"))
         self.assertEqual(list(self.meta.get("feature_names") or []), list(FEATURE_NAMES))
         self.assertLess(float(self.meta.get("onnx_max_abs_diff", 1.0)), 1e-5)
         self.assertLess(float(self.meta.get("single_vs_batch_diff", 1.0)), 1e-5)
         self.assertTrue(bool(self.meta.get("extreme_input_finite", False)))
-        if self.meta.get("schema_version") == "2.1":
+        if self.meta.get("schema_version") in ("2.1", "2.2"):
             self.assertTrue(self.scorer.has_economy_head)
             self.assertEqual(list(self.meta.get("macro_feature_names") or []), list(ECONOMY_FEATURE_NAMES))
             self.assertEqual(list(self.meta.get("economy_actions") or []), list(ECONOMY_ACTIONS))

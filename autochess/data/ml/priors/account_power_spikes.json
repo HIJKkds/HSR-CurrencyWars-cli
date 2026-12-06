@@ -1,0 +1,75 @@
+{
+  "schema_version": "2.2",
+  "labels": {
+    "default_empty": "当前为默认全试用账号配置（无额外高星魂或奇缘星魂覆写）。",
+    "default_all_unowned": "当前为默认全试用账号配置（所有配置角色均标记为未拥有/试用）。",
+    "header": "用户自定义账号星魂与奇缘星魂配置（模型推理与 Agent 决策同步生效）：",
+    "eidolon_suffix": "魂",
+    "qiyuan_tag": "奇缘星魂",
+    "sig_lc_tag": "专武",
+    "unlock_bond_fmt": "解锁[{bond}]羁绊",
+    "frontrow_carry": "可前排主C",
+    "qiyuan_long_carry": "可低费一路到底主C",
+    "owned_long_carry": "有本体可低费一路到底主C",
+    "primary_carry_only": "仅绝对主C时生效"
+  },
+  "specs": {
+    "景元": {
+      "qiyuan_boost": 0.55,
+      "high_eidolon_boost": 0.25,
+      "unlock_long_carry_on_qiyuan": true,
+      "note": "本体很弱，有奇缘星魂后质变，可低费主C一路到底"
+    },
+    "丹恒·饮月": {
+      "qiyuan_boost": 0.45,
+      "high_eidolon_boost": 0.35,
+      "only_as_primary_carry": true,
+      "note": "作为绝对主C时高星魂+奇缘星魂极强，作为辅助/挂件时不触发加权"
+    },
+    "流萤": {
+      "high_eidolon_boost": 0.50,
+      "unlocks_bond": "击破",
+      "note": "高星魂解封击破羁绊并显著提权，全试用下击破体系避免强玩"
+    },
+    "瓦尔特": {
+      "owned_boost": 0.35,
+      "high_eidolon_boost": 0.18,
+      "unlock_long_carry_on_owned": true,
+      "note": "有本体练度比无本体强很多，可作为低费主C一路打到底"
+    },
+    "砂金·戏浪": {
+      "high_eidolon_boost": 0.42,
+      "note": "试用已有强度，高星魂强度爆炸"
+    },
+    "姬子·启行": {
+      "high_eidolon_boost": 0.38,
+      "unlock_carry_on_high_eidolon": true,
+      "note": "试用极弱仅作瓦尔特/大黑塔挂件，高星魂可作主C"
+    },
+    "千冶·刃": {
+      "high_eidolon_boost": 0.32,
+      "unlock_frontrow_carry_on_high_eidolon": true,
+      "note": "全试用为强力通用辅助/副C，高星魂可放前排当主C"
+    },
+    "遐蝶": {
+      "high_eidolon_boost": 0.35,
+      "note": "高星魂主C强度显著提升"
+    },
+    "银狼LV.999": {
+      "high_eidolon_boost": 0.35,
+      "note": "全试用远不如绯英，高星魂后主C质变"
+    },
+    "银狼": {
+      "high_eidolon_boost": 0.32,
+      "note": "高星魂显著提权"
+    },
+    "飞霄": {
+      "high_eidolon_boost": 0.34,
+      "note": "具全局成长但全试用偏弱，高星魂质变"
+    },
+    "昔涟": {
+      "high_eidolon_boost": 0.22,
+      "note": "全试用已是顶级通用拐，高星魂更强"
+    }
+  }
+}

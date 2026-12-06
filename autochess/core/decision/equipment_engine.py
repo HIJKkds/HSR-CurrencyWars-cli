@@ -171,17 +171,61 @@ class EquipmentManager:
         """检查目标角色是否已穿戴占满全部装备栏的特殊装备（如随便骰子）。"""
         if not equipped_items: return False
         return any((get_equipment_role_constraints(str(eq or "")) or {}).get("occupies_all_slots", False) for eq in equipped_items)
+    @staticmethod
+    def _equip_rule_tokens() -> Dict[str, Any]:
+        try:
+            from core.season.repository import get_data_repository
+            cfg = (get_data_repository().get_yaml("season_rules.yaml", default={}) or {}).get("equipment_restriction_tokens") or {}
+            return cfg if isinstance(cfg, dict) else {}
+        except Exception:
+            return {}
+    @classmethod
+    def _base_equip_name(cls, name: Any) -> str:
+        s = str(name or "").strip()
+        for suf in (cls._equip_rule_tokens().get("privilege_suffixes") or ()):
+            if s.endswith(suf):
+                s = s[:-len(suf)].strip()
+        return s
+
+
     def can_equip_item_on_role(self, item_name: str, role_name: str, policy_engine: Optional[Any] = None, equipped_items: Optional[Sequence[str]] = None) -> bool:
-        """校验穿戴装备的角色限定与装备栏约束（如专属模块、随便骰子空装备栏硬约束）。"""
+        """校验穿戴装备的角色限定、羁绊限定、唯一性约束与装备栏约束（如骇客改件、黄金大饭店菜品、帕姆王模块、唯一装备、随便骰子）。"""
         if self._is_item_undroppable(item_name): return False
+        constraints = get_equipment_role_constraints(item_name) or {}
         if equipped_items is not None:
             if self.slot_has_all_slot_item(equipped_items): return False
             if self.requires_empty_equipment_slots(item_name) and len(equipped_items) > 0: return False
-        constraints = get_equipment_role_constraints(item_name); allowed = (constraints.get("allowed_roles") or ()) if constraints else ()
-        if not allowed: return True
+            if constraints.get("unique_per_unit", False):
+                target_base = self._base_equip_name(item_name)
+                if target_base and any(self._base_equip_name(eq) == target_base for eq in equipped_items if eq):
+                    return False
         pe = policy_engine or self.policy_engine
         std_role = ((pe.resolve_role_name(role_name) if pe and hasattr(pe, "resolve_role_name") else "") or self.resolve_character_name(role_name) or str(role_name or "").strip())
-        norm_role = _normalize_name(std_role); return any(std_role == ars or (norm_role and norm_role == _normalize_name(ars)) for ars in (str(ar or "").strip() for ar in allowed) if ars)
+        allowed = constraints.get("allowed_roles") or ()
+        if allowed:
+            norm_role = _normalize_name(std_role)
+            if not any(std_role == ars or (norm_role and norm_role == _normalize_name(ars)) for ars in (str(ar or "").strip() for ar in allowed) if ars):
+                return False
+        allowed_bonds = [str(b or "").strip() for b in (constraints.get("allowed_bonds") or ()) if str(b or "").strip()]
+        if allowed_bonds:
+            role_bonds = set(self._get_role_bonds(std_role, policy=pe))
+            for eq in (equipped_items or ()):
+                eq_s = str(eq or "").strip()
+                emblem_sfx = str(self._equip_rule_tokens().get("emblem_suffix") or "")
+                if emblem_sfx and eq_s.endswith(emblem_sfx) and len(eq_s) > len(emblem_sfx):
+                    role_bonds.add(eq_s[:-2].strip())
+            if not any(ab in role_bonds for ab in allowed_bonds):
+                return False
+        # 羁绊星徽硬约束：同角色不能重复穿戴相同星徽，且不能穿戴自身原生已拥有的羁绊星徽
+        clean_it = str(item_name or "").strip()
+        emblem_sfx = str(self._equip_rule_tokens().get("emblem_suffix") or "")
+        if emblem_sfx and clean_it.endswith(emblem_sfx) and len(clean_it) > len(emblem_sfx):
+            emb_bond = clean_it[:-2].strip()
+            if equipped_items and any(str(eq or "").strip() == clean_it for eq in equipped_items):
+                return False
+            if emb_bond and emb_bond in set(self._get_role_bonds(std_role, policy=pe)):
+                return False
+        return True
     def can_use_consumable_on_role(self, item_name: str, role_name: str, policy_engine: Optional[Any] = None, slot: Optional[Any] = None) -> bool:
         """严格校验消耗品是否可用于指定目标角色（费用上限、羁绊限定、特殊实体排斥、主角光环防覆盖）。"""; constraints = self.get_consumable_constraints(item_name)
         if not constraints or constraints.get("target_type") == "widget": return False

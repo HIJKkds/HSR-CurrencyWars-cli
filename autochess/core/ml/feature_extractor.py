@@ -40,6 +40,9 @@ FEATURE_NAMES: Tuple[str, ...] = (
     "has_wrench_or_reclaim", "has_reforge_furnace",
     # --- v2.0 新增: 词缀 / Boss / 环境统一先验 (4 维) ---
     "affix_mechanic_synergy", "affix_pressure_x_early_power", "boss_counter_fit", "env_strat_partner_affinity",
+    # --- v2.2 新增: 账号星魂动态增益、羁绊解耦可行性、白厄禁选、生存/拉条/装备顺位与二位面转阵 (7 维) ---
+    "account_power_signal", "bond_viability_score", "is_banned_auto_role",
+    "sustain_need_match", "aa_synergy_match", "equip_priority_match", "plane2_hp_pivot_urgency",
 )
 
 # 训练期 Modality Dropout 作用列（装备/词缀/Boss/环境上下文缺失时保持推理稳健）
@@ -657,6 +660,12 @@ class LineupFeatureExtractor:
         affix_press_x_early = float(np.clip(affix_press * early_pwr * hp_urgency, 0.0, 1.5))
         boss_fit = self.priors.compute_boss_counter_fit(cand_std, cand_bonds, cand_role_types, ctx["bosses"])
         env_aff = self._compute_env_strat_affinity(cand_std, cand_bonds, ctx)
+        acct_prof = ctx.get("account_profile") if ctx.get("account_profile") is not None else getattr(eng, "account_profile", None)
+        acct_sig, bv_score, banned_flag, sustain_match, aa_match, eq_match, pivot_urg = self.priors.compute_v22_role_features(
+            cand_std, cand_bonds, board_roles=list(ctx.get("unique_board") or ()), bag_items=ctx["bag_items"],
+            board_items=ctx["board_items"], stage_plane=cur_plane, hp=int(ctx.get("hp", 100)),
+            primary_carry=str((ctx.get("lock") or {}).get("primary_carry") or ""), account_profile=acct_prof,
+        )
 
         vec = np.array([
             cost_norm, is_role_carry, is_role_support, is_role_sustain,
@@ -674,6 +683,7 @@ class LineupFeatureExtractor:
             ctx["hp_norm"], ctx["stage_round_norm"],
             scale_fit, rare_fit, norm_fit, has_wrench, has_reforge,
             affix_syn, affix_press_x_early, boss_fit, env_aff,
+            acct_sig, bv_score, banned_flag, sustain_match, aa_match, eq_match, pivot_urg,
         ], dtype=np.float32)
         return np.nan_to_num(vec, nan=0.0, posinf=1.0, neginf=-1.0)
 
@@ -685,6 +695,7 @@ class LineupFeatureExtractor:
         environment: str = "", strategies: Sequence[str] = (), items: Sequence[Any] = (),
         bag_items: Optional[Sequence[Any]] = None, affixes: Sequence[str] = (),
         bosses: Sequence[str] = (), lock_context: Optional[Mapping[str, Any]] = None,
+        account_profile: Optional[Any] = None,
     ) -> np.ndarray:
         ctx = self._build_lineup_context(
             board_roles, bench_roles, stage_plane=stage_plane, stage_code=stage_code,
@@ -694,6 +705,7 @@ class LineupFeatureExtractor:
             affixes=affixes, bosses=bosses,
         )
         ctx["lock"] = self._prepare_lock_context(lock_context)
+        if account_profile is not None: ctx["account_profile"] = account_profile
         return self._extract_one(candidate_role, ctx)
 
     def extract_batch(self, board_roles: Sequence[Any], bench_roles: Sequence[Any], candidate_roles: Sequence[Any],
@@ -717,6 +729,7 @@ class LineupFeatureExtractor:
             bosses=kwargs.get("bosses") or (),
         )
         ctx["lock"] = self._prepare_lock_context(kwargs.get("lock_context"))
+        if "account_profile" in kwargs: ctx["account_profile"] = kwargs.get("account_profile")
         return np.vstack([self._extract_one(cand, ctx) for cand in candidates]).astype(np.float32, copy=False)
 
 

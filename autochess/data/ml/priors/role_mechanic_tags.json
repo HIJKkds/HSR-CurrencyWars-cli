@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "2.2",
   "generated_at": "2026-12-06T02:35:00+08:00",
   "season": "S2",
   "season_name": "入画奇航",
@@ -556,7 +556,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "克拉拉",
@@ -599,7 +607,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T3_tanky",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "雪衣",
@@ -642,7 +658,15 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.95
+      "confidence": 0.95,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "帕姆王",
@@ -682,7 +706,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.9
+      "confidence": 0.9,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "不死途",
@@ -726,7 +758,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.87
+      "confidence": 0.87,
+      "support_sub_template": "single_target_buff",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "卡芙卡",
@@ -769,7 +809,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "翡翠",
@@ -813,7 +861,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.96
+      "confidence": 0.96,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "白厄",
@@ -855,7 +911,17 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "banned_auto",
+      "rigid_partners": [],
+      "banned_auto_play": true,
+      "ban_reason": "需要拖动场上角色至白厄角色卡维持5秒喂食，自动化与小模型极易失误，暂禁选"
     },
     {
       "role_name": "丹恒·饮月",
@@ -898,7 +964,20 @@
         "autochess/data/sr_wiki_bonds.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "high",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": [
+        "花火",
+        "星期日",
+        "刻律德菈",
+        "丹恒·腾荒"
+      ]
     },
     {
       "role_name": "阿格莱雅",
@@ -939,7 +1018,15 @@
         "autochess/data/season_rules.yaml",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "high",
+      "sustain_dependency": "T2_moderate",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "丹恒·腾荒",
@@ -980,7 +1067,15 @@
         "autochess/data/sr_wiki_bonds.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "support_sub_template": "sustain",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "S_solo",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "希露瓦",
@@ -1024,7 +1119,20 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.89
+      "confidence": 0.89,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "high",
+      "sustain_dependency": "T2_moderate",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "lock_to_end",
+      "rigid_partners": [
+        "知更鸟",
+        "卡芙卡",
+        "海瑟音",
+        "星期日"
+      ]
     },
     {
       "role_name": "寒鸦",
@@ -1064,7 +1172,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "support_sub_template": "action_advance",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "砂金·戏浪",
@@ -1105,7 +1221,23 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.83
+      "confidence": 0.83,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "late_carry",
+      "rigid_partners": [
+        "爻光",
+        "星神★阿哈",
+        "风堇",
+        "丹恒·腾荒",
+        "花火",
+        "昔涟",
+        "千冶·刃"
+      ]
     },
     {
       "role_name": "千冶·刃",
@@ -1149,7 +1281,15 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.96
+      "confidence": 0.96,
+      "support_sub_template": "aura",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "姬子·启行",
@@ -1191,7 +1331,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "缇宝",
@@ -1232,7 +1380,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.95
+      "confidence": 0.95,
+      "support_sub_template": "aura",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "昔涟",
@@ -1275,7 +1431,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.96
+      "confidence": 0.96,
+      "support_sub_template": "aura",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "藿藿",
@@ -1318,7 +1482,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.9
+      "confidence": 0.9,
+      "support_sub_template": "sustain",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "A_cond",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "风堇",
@@ -1364,7 +1536,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.98
+      "confidence": 0.98,
+      "support_sub_template": "sustain",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "S_solo",
+      "global_scaling": "in_combat",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "砂金",
@@ -1406,7 +1586,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.83
+      "confidence": 0.83,
+      "support_sub_template": "sustain",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "C_weak",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "刃",
@@ -1451,7 +1639,20 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.96
+      "confidence": 0.96,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T3_tanky",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": [
+        "罗刹",
+        "风堇",
+        "白露",
+        "镜流"
+      ]
     },
     {
       "role_name": "黄泉",
@@ -1493,7 +1694,20 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.87
+      "confidence": 0.87,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "medium",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": [
+        "千冶·刃",
+        "缇宝",
+        "雪衣",
+        "大丽花"
+      ]
     },
     {
       "role_name": "开拓者",
@@ -1535,7 +1749,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "support_sub_template": "action_advance",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "银狼LV.999",
@@ -1576,7 +1798,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.94
+      "confidence": 0.94,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "medium",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "大丽花",
@@ -1618,7 +1848,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "爻光",
@@ -1659,7 +1897,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "遐蝶",
@@ -1699,7 +1945,18 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T1_bound_hyacine",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "lock_to_end",
+      "rigid_partners": [
+        "风堇",
+        "昔涟"
+      ]
     },
     {
       "role_name": "符玄",
@@ -1742,7 +1999,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "sustain",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "A_cond",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "乱破",
@@ -1781,7 +2046,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "medium",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "镜流",
@@ -1821,7 +2094,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.83
+      "confidence": 0.83,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "椒丘",
@@ -1860,7 +2141,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "飞霄",
@@ -1900,7 +2189,20 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "standard",
+      "rigid_partners": [
+        "雪衣",
+        "千冶·刃",
+        "黄泉",
+        "大丽花"
+      ]
     },
     {
       "role_name": "赛飞儿",
@@ -1944,7 +2246,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.91
+      "confidence": 0.91,
+      "support_sub_template": "aura",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "罗刹",
@@ -1984,7 +2294,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "support_sub_template": "sustain",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "A_cond",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "知更鸟·晴歌",
@@ -2025,7 +2343,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "action_advance",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "白露",
@@ -2066,7 +2392,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "sustain",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "A_cond",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "绯英",
@@ -2107,7 +2441,24 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.87
+      "confidence": 0.87,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "lock_to_end",
+      "rigid_partners": [
+        "爻光",
+        "星神★阿哈",
+        "风堇",
+        "丹恒·腾荒",
+        "花火",
+        "昔涟",
+        "缇宝",
+        "千冶·刃"
+      ]
     },
     {
       "role_name": "花火",
@@ -2151,7 +2502,15 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.94
+      "confidence": 0.94,
+      "support_sub_template": "action_advance",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "流萤",
@@ -2191,7 +2550,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "medium",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "early_pivot_unless_high_eidolon",
+      "rigid_partners": []
     },
     {
       "role_name": "海瑟音",
@@ -2236,7 +2603,15 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://act.miyoushe.com/sr/event/currency-wars/index.html"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T2_moderate",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "lock_to_end",
+      "rigid_partners": []
     },
     {
       "role_name": "万敌",
@@ -2279,7 +2654,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.94
+      "confidence": 0.94,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T3_tanky",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "early_pivot",
+      "rigid_partners": []
     },
     {
       "role_name": "知更鸟",
@@ -2321,7 +2704,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "action_advance",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "星期日",
@@ -2365,7 +2756,15 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.89
+      "confidence": 0.89,
+      "support_sub_template": "action_advance",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "云璃",
@@ -2406,7 +2805,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.83
+      "confidence": 0.83,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "early_pivot",
+      "rigid_partners": []
     },
     {
       "role_name": "娜塔莎",
@@ -2449,7 +2856,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "sustain",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "A_cond",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "大黑塔",
@@ -2490,7 +2905,21 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.9
+      "confidence": 0.9,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "high",
+      "sustain_dependency": "T0_critical",
+      "solo_sustain_grade": "none",
+      "global_scaling": "in_combat",
+      "carry_lifecycle": "lock_to_end",
+      "rigid_partners": [
+        "翡翠",
+        "赛飞儿",
+        "千冶·刃",
+        "姬子·启行",
+        "黄泉"
+      ]
     },
     {
       "role_name": "三月七",
@@ -2533,7 +2962,15 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "single_target_buff",
+      "is_universal_support": true,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "桂乃芬",
@@ -2574,7 +3011,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.87
+      "confidence": 0.87,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "真珠",
@@ -2616,7 +3061,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.9
+      "confidence": 0.9,
+      "support_sub_template": "sustain",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "C_weak",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "火花",
@@ -2656,7 +3109,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.91
+      "confidence": 0.91,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "灵砂",
@@ -2700,7 +3161,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "support_sub_template": "sustain",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "C_weak",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "那刻夏",
@@ -2744,7 +3213,21 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.96
+      "confidence": 0.96,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "high",
+      "sustain_dependency": "T2_moderate",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "lock_to_end",
+      "rigid_partners": [
+        "花火",
+        "星期日",
+        "刻律德菈",
+        "寒鸦",
+        "昔涟"
+      ]
     },
     {
       "role_name": "瓦尔特",
@@ -2786,7 +3269,19 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.89
+      "confidence": 0.89,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "high",
+      "sustain_dependency": "T2_moderate",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "lock_to_end_if_owned",
+      "rigid_partners": [
+        "花火",
+        "三月七",
+        "姬子·启行"
+      ]
     },
     {
       "role_name": "波提欧",
@@ -2825,7 +3320,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "cross_round",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "托帕&账账",
@@ -2866,7 +3369,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "刻律德菈",
@@ -2906,7 +3417,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.youtube.com/watch?v=KjOxm6qPFGM"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "support_sub_template": "mechanic_enabler",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "景元",
@@ -2947,7 +3466,15 @@
         "https://www.youtube.com/watch?v=KjOxm6qPFGM",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "lock_to_end_if_qiyuan",
+      "rigid_partners": []
     },
     {
       "role_name": "忘归人",
@@ -2986,7 +3513,15 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.87
+      "confidence": 0.87,
+      "support_sub_template": "flex",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "长夜月",
@@ -3029,7 +3564,15 @@
         "https://www.youtube.com/watch?v=y143IrusyIY",
         "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
       ],
-      "confidence": 0.91
+      "confidence": 0.91,
+      "support_sub_template": "aura",
+      "is_universal_support": false,
+      "aa_compatibility": "none",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     },
     {
       "role_name": "黑天鹅",
@@ -3069,7 +3612,16 @@
         "autochess/data/ml/models/llm_distilled_knowledge.json",
         "https://www.youtube.com/watch?v=y143IrusyIY"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "support_sub_template": "carry",
+      "is_universal_support": false,
+      "aa_compatibility": "low",
+      "sustain_dependency": "none",
+      "solo_sustain_grade": "none",
+      "global_scaling": "none",
+      "carry_lifecycle": "standard",
+      "rigid_partners": []
     }
-  ]
+  ],
+  "updated_at": "2026-12-06T09:29:40Z"
 }

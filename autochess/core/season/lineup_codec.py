@@ -65,11 +65,52 @@ class TacticalBlueprint(LineupScheme):
     """扩展战术蓝图模型：兼容 LineupScheme 并承载外部攻略与米游社卡片信息"""
     name: str = "未命名攻略"; carry: str = ""; tempo_tag: str = "auto"; units: List[BlueprintUnitSpec] = Field(default_factory=list); target_bond_counts: Dict[str, int] = Field(default_factory=dict); source_share_code: Optional[str] = None
 class RoleAccountStatus(BaseModel):
-    """单个角色的玩家账号练度状态"""
-    owned: bool = True; eidolon: int = 0; signature_lightcone: bool = False; investment_score: float = 1.0
+    """单个角色的玩家账号练度与星魂状态（v2.2 支持奇缘星魂）"""
+    owned: bool = True
+    eidolon: int = 0
+    qiyuan_eidolon: bool = False
+    signature_lightcone: bool = False
+    investment_score: float = 1.0
+
+# S2 重点质变角色配置元数据（供模型推理、策略引擎、Agent 提示词与前端工作台共用）
+def _load_account_power_spike_bundle() -> Dict[str, Any]:
+    path = Path(__file__).resolve().parents[2] / "data" / "ml" / "priors" / "account_power_spikes.json"
+    if not path.exists():
+        return {"labels": {}, "specs": {}}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {"labels": {}, "specs": {}}
+    except Exception:
+        return {"labels": {}, "specs": {}}
+
+_ACCOUNT_SPIKE_BUNDLE: Dict[str, Any] = _load_account_power_spike_bundle()
+_ACCOUNT_LABELS: Dict[str, str] = dict(_ACCOUNT_SPIKE_BUNDLE.get("labels") or {})
+ACCOUNT_POWER_SPIKE_SPECS: Dict[str, Dict[str, Any]] = dict(_ACCOUNT_SPIKE_BUNDLE.get("specs") or {})
+
 class UserAccountProfile(BaseModel):
-    """玩家账号角色池练度档案，用于修正过渡主 C 与高费卡评估乘区"""
-    default_unowned_transition_multiplier: float = 0.35; default_owned_multiplier: float = 1.0; characters: Dict[str, RoleAccountStatus] = Field(default_factory=dict)
+    """玩家账号角色池练度与星魂档案（v2.2，同时作用于模型推理与 Agent 模式）"""
+    schema_version: str = "2.0"
+    enabled: bool = True
+    high_eidolon_threshold: int = 2
+    default_unowned_transition_multiplier: float = 0.35
+    default_owned_multiplier: float = 1.0
+    characters: Dict[str, RoleAccountStatus] = Field(default_factory=dict)
+
+    def has_active_overrides(self) -> bool:
+        return bool(self.enabled and self.characters)
+
+    def _get_status(self, role_name: str) -> Optional[RoleAccountStatus]:
+        key = str(role_name or "").replace("•", "·").strip()
+        if not key:
+            return None
+        if key in self.characters:
+            return self.characters[key]
+        norm_key = _NORM_CHAR_RE.sub("", key).lower()
+        for k, v in self.characters.items():
+            if _NORM_CHAR_RE.sub("", str(k or "")).lower() == norm_key:
+                return v
+        return None
+
     @classmethod
     def load(cls, path: Optional[Union[str, Path]] = None) -> "UserAccountProfile":
         """从指定路径或 data/user_account_profile.json 加载账号档案，缺失或空文件时安全回退默认配置"""
@@ -82,19 +123,101 @@ class UserAccountProfile(BaseModel):
         except Exception as e: logger.warning("读取账号档案 %s 失败，使用默认配置: %s", target, e); return cls()
         if not isinstance(data, dict): return cls()
         cleaned = dict(data); raw_chars = cleaned.get("characters")
-        cleaned["characters"] = ({str(k): v for k, v in raw_chars.items() if not str(k).startswith("_") and isinstance(v, (dict, RoleAccountStatus))} if isinstance(raw_chars, dict) else {})
+        cleaned["characters"] = ({str(k).replace("•", "·").strip(): v for k, v in raw_chars.items() if not str(k).startswith("_") and isinstance(v, (dict, RoleAccountStatus))} if isinstance(raw_chars, dict) else {})
         try: return cls(**cleaned)
         except Exception as e: logger.warning("解析账号档案模型失败，使用默认配置: %s", e); return cls()
-    def compute_account_multiplier(self, role_name: str, is_transition_carry: bool = False, is_high_cost_support: bool = False) -> float:
-        """根据账号角色练度计算选牌/过渡评估乘区"""
-        if role_name in self.characters:
-            st = self.characters[role_name]
-            if not st.owned: return 0.90 if is_high_cost_support else float(self.default_unowned_transition_multiplier)
-            base = max(0.5, float(st.investment_score))
-            if st.eidolon >= 2: base += 0.15
-            if st.signature_lightcone: base += 0.10
-            return round(min(2.0, base), 4)
-        return 1.0
+
+    def is_bond_unlocked_by_account(self, bond_name: str) -> bool:
+        """检查某高门槛羁绊（如击破）是否已因用户账号高星魂配置解封。"""
+        if not self.enabled:
+            return False
+        b = str(bond_name or "").strip()
+        thr = max(1, int(self.high_eidolon_threshold or 2))
+        for rname, spec in ACCOUNT_POWER_SPIKE_SPECS.items():
+            if spec.get("unlocks_bond") != b:
+                continue
+            st = self._get_status(rname)
+            if st is not None and st.owned and int(st.eidolon) >= thr:
+                return True
+        return False
+
+    def allows_frontrow_carry(self, role_name: str) -> bool:
+        """检查该角色是否因高星魂解锁前排主C定位（如高星魂千冶·刃）。"""
+        if not self.enabled:
+            return False
+        key = str(role_name or "").replace("•", "·").strip()
+        spec = ACCOUNT_POWER_SPIKE_SPECS.get(key) or {}
+        if not spec.get("unlock_frontrow_carry_on_high_eidolon"):
+            return False
+        st = self._get_status(key)
+        thr = max(1, int(self.high_eidolon_threshold or 2))
+        return bool(st is not None and st.owned and int(st.eidolon) >= thr)
+
+    def compute_model_account_signal(self, role_name: str, *, is_primary_carry: bool = False) -> float:
+        """输出归一化到 [-0.5, 1.0] 的账号练度增益信号，供 ML 模型特征与打分器实时使用。"""
+        if not self.enabled:
+            return 0.0
+        mult = self.compute_account_multiplier(role_name, is_primary_carry=is_primary_carry)
+        return round(max(-0.5, min(1.0, (mult - 1.0) / 1.0)), 4)
+
+    def compute_account_multiplier(self, role_name: str, is_transition_carry: bool = False, is_high_cost_support: bool = False, is_primary_carry: bool = False) -> float:
+        """根据账号角色练度、高星魂与奇缘星魂计算选牌/过渡/模型评估乘区"""
+        if not self.enabled:
+            return 1.0
+        key = str(role_name or "").replace("•", "·").strip()
+        st = self._get_status(key)
+        if st is None:
+            return 1.0
+        if not st.owned:
+            return 0.90 if is_high_cost_support else float(self.default_unowned_transition_multiplier)
+        spec = ACCOUNT_POWER_SPIKE_SPECS.get(key) or {}
+        if spec.get("only_as_primary_carry") and not is_primary_carry:
+            return 1.0
+        thr = max(1, int(self.high_eidolon_threshold or 2))
+        base = max(0.5, float(st.investment_score))
+        if spec.get("owned_boost") and float(st.investment_score) >= 0.95:
+            base += float(spec["owned_boost"])
+        if st.qiyuan_eidolon:
+            base += float(spec.get("qiyuan_boost", 0.25))
+        if int(st.eidolon) >= thr:
+            base += float(spec.get("high_eidolon_boost", 0.15))
+        if st.signature_lightcone:
+            base += 0.10
+        return round(min(2.2, base), 4)
+
+    def build_agent_prompt_summary(self) -> str:
+        """生成面向 Agent 模式的账号星魂/奇缘星魂中文决策摘要。"""
+        L = _ACCOUNT_LABELS
+        if not self.has_active_overrides():
+            return L.get("default_empty", "Default all-trial account profile.")
+        thr = max(1, int(self.high_eidolon_threshold or 2))
+        lines = []
+        for rname, st in sorted(self.characters.items()):
+            if not st.owned:
+                continue
+            tags = [f"{int(st.eidolon)}{L.get('eidolon_suffix', 'E')}"]
+            if st.qiyuan_eidolon:
+                tags.append(L.get("qiyuan_tag", "Qiyuan"))
+            if st.signature_lightcone:
+                tags.append(L.get("sig_lc_tag", "SigLC"))
+            spec = ACCOUNT_POWER_SPIKE_SPECS.get(rname) or {}
+            extra = []
+            if spec.get("unlocks_bond") and int(st.eidolon) >= thr:
+                extra.append(L.get("unlock_bond_fmt", "unlock[{bond}]").format(bond=spec["unlocks_bond"]))
+            if spec.get("unlock_frontrow_carry_on_high_eidolon") and int(st.eidolon) >= thr:
+                extra.append(L.get("frontrow_carry", "frontrow_carry"))
+            if spec.get("unlock_long_carry_on_qiyuan") and st.qiyuan_eidolon:
+                extra.append(L.get("qiyuan_long_carry", "qiyuan_long_carry"))
+            if spec.get("unlock_long_carry_on_owned"):
+                extra.append(L.get("owned_long_carry", "owned_long_carry"))
+            if spec.get("only_as_primary_carry"):
+                extra.append(L.get("primary_carry_only", "primary_carry_only"))
+            suffix = f" ({'; '.join(extra)})" if extra else ""
+            lines.append(f"- {rname}: {'+'.join(tags)}{suffix}")
+        if not lines:
+            return L.get("default_all_unowned", "Default all-trial account profile.")
+        return L.get("header", "Custom account profile:") + "\n" + "\n".join(lines)
+
 class StrategyImportHub:
     """外部攻略与阵容码导入标准化及决策注入中枢"""
     @staticmethod

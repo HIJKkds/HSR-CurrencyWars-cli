@@ -1272,7 +1272,10 @@ pub fn resolve_battle(
     let hp_loss = if won {
         0
     } else {
-        // User-confirmed formula: 10 + node_num * remaining_enemy_ratio + extra 10 * plane on encounter/boss when battle_progress < 25%
+        // User-confirmed formula (v2.2):
+        // - Base HP loss: 10 (planes 1-2), 15 (plane 3), plus node_num * remaining_enemy_ratio
+        // - Boss (node_type == 3) requires >= 33% battle_progress else +20 (x2 on plane 3 => +40)
+        // - Encounter (node_type == 2) requires >= 25% battle_progress else +15 (x2 on plane 3 => +30)
         let node_num = (round_index + 1) as f64;
         let remaining_ratio = if is_inf || clear_time_ratio >= 1e6 {
             1.0
@@ -1280,13 +1283,18 @@ pub fn resolve_battle(
             (1.0 - 1.0 / clear_time_ratio.max(1.0)).clamp(0.05, 1.0)
         };
         let battle_progress = (1.0 - remaining_ratio).clamp(0.0, 1.0);
-        let low_progress_penalty = if (stage.node_type == 2 || stage.node_type == 3) && battle_progress < 0.25 {
-            10.0 * (plane.max(1) as f64)
+        let is_plane3 = plane >= 3;
+        let base_loss = if is_plane3 { 15.0 } else { 10.0 };
+        let penalty_mult = if is_plane3 { 2.0 } else { 1.0 };
+        let low_progress_penalty = if stage.node_type == 3 && battle_progress < 0.33 {
+            20.0 * penalty_mult
+        } else if stage.node_type == 2 && battle_progress < 0.25 {
+            15.0 * penalty_mult
         } else {
             0.0
         };
-        let raw = ((10.0 + node_num * remaining_ratio + low_progress_penalty) * modifiers.hp_loss_mult).round() as i32;
-        raw.clamp(10, 100)
+        let raw = ((base_loss + node_num * remaining_ratio + low_progress_penalty) * modifiers.hp_loss_mult).round() as i32;
+        raw.clamp(base_loss as i32, 100)
     };
 
     BattleOutcome { won, hp_loss }

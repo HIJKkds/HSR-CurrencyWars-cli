@@ -1,0 +1,205 @@
+{
+  "schema_version": "2.2",
+  "generated_at": "2026-12-06T09:29:40Z",
+  "season": "S2_入画奇航",
+  "description": "S2 羁绊独立收益与单卡解耦权重：惩罚硬凑低收益/难成型高阶羁绊，但不连坐削弱羁绊内强力单卡。",
+  "bonds": {
+    "连击": {
+      "tier": "T0",
+      "viability_score": 1.0,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "版本统治级，那刻夏/瓦尔特/饮月核心体系"
+    },
+    "交织梦境": {
+      "tier": "T0",
+      "viability_score": 0.98,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "0 AV 死循环核心副羁绊，牵线花火/黄泉/飞霄质变"
+    },
+    "持续伤害": {
+      "tier": "T0",
+      "viability_score": 0.95,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "全试用前中期最稳打工与通关体系"
+    },
+    "小小巨人": {
+      "tier": "T0",
+      "viability_score": 0.95,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "最强百搭小羁绊（花火/缇宝/藿藿/符玄）"
+    },
+    "欢愉": {
+      "tier": "T1",
+      "viability_score": 0.88,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "爻光+阿哈为核心，全试用优先绯英或后期砂金·戏浪"
+    },
+    "群攻": {
+      "tier": "T1",
+      "viability_score": 0.86,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "大黑塔/黄泉优质副羁绊"
+    },
+    "星核猎手": {
+      "tier": "T1",
+      "viability_score": 0.82,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "提供剧本装备，单卡质量高"
+    },
+    "开拓银轨": {
+      "tier": "T1",
+      "viability_score": 0.8,
+      "high_tier_penalty": -2.0,
+      "avoid_force": false,
+      "note": "前期优质经济打工壳，切忌刻意解锁5费帕姆污染卡池"
+    },
+    "少女乐队": {
+      "tier": "T1_splash",
+      "viability_score": 0.78,
+      "high_tier_penalty": -8.0,
+      "avoid_force": true,
+      "safe_max_tier": 1,
+      "note": "1阶神4阶坑，仅希露瓦主C DoT考虑4阶"
+    },
+    "能量": {
+      "tier": "T2",
+      "viability_score": 0.72,
+      "high_tier_penalty": -3.0,
+      "avoid_force": false,
+      "note": "适配绯英/大招流主C"
+    },
+    "追击": {
+      "tier": "T2",
+      "viability_score": 0.7,
+      "high_tier_penalty": -4.0,
+      "avoid_force": false,
+      "note": "依赖飞霄早期上手或高配"
+    },
+    "反击": {
+      "tier": "T2",
+      "viability_score": 0.68,
+      "high_tier_penalty": -5.0,
+      "avoid_force": false,
+      "note": "核心依赖4费刃，云璃/万敌仅前期打工"
+    },
+    "星城商会": {
+      "tier": "T2",
+      "viability_score": 0.65,
+      "high_tier_penalty": -5.0,
+      "avoid_force": false,
+      "note": "偏后期运营"
+    },
+    "幻月游戏": {
+      "tier": "T3_trap",
+      "viability_score": 0.42,
+      "high_tier_penalty": -12.0,
+      "avoid_force": true,
+      "exempt_strong_units": [
+        "星神★阿哈",
+        "千冶·刃",
+        "绯英",
+        "银狼LV.999"
+      ],
+      "note": "三分支随机且缺独立输出闭环，不值得硬凑高阶，但单卡极强"
+    },
+    "仙舟舰队": {
+      "tier": "T3_trap",
+      "viability_score": 0.45,
+      "high_tier_penalty": -11.0,
+      "avoid_force": true,
+      "safe_max_tier": 2,
+      "exempt_strong_units": [
+        "雪衣",
+        "寒鸦",
+        "桂乃芬",
+        "椒丘"
+      ],
+      "note": "2仙舟可打工，硬凑高阶7仙舟极难成型，单卡雪衣/寒鸦极强"
+    },
+    "奇兽花园": {
+      "tier": "T3_trap",
+      "viability_score": 0.35,
+      "high_tier_penalty": -14.0,
+      "avoid_force": true,
+      "exempt_strong_units": [
+        "那刻夏",
+        "风堇",
+        "海瑟音",
+        "赛飞儿"
+      ],
+      "note": "奇美拉速度慢直伤刮痧且缺副羁绊，严禁硬凑，但单卡那刻夏/风堇/海瑟音/赛飞儿顶级"
+    },
+    "云上五骁": {
+      "tier": "T3_trap",
+      "viability_score": 0.38,
+      "high_tier_penalty": -13.0,
+      "avoid_force": true,
+      "exempt_strong_units": [
+        "刃",
+        "白露",
+        "镜流",
+        "丹恒·饮月",
+        "景元"
+      ],
+      "note": "5骁发力极晚人口占用大，全试用严禁硬凑，单卡刃/白露/镜流可用"
+    },
+    "击破": {
+      "tier": "T3_trap",
+      "viability_score": 0.2,
+      "high_tier_penalty": -22.0,
+      "avoid_force": true,
+      "unlock_by_account_role": "流萤",
+      "exempt_strong_units": [
+        "雪衣",
+        "大丽花"
+      ],
+      "note": "全试用极度垃圾且缺生存，仅在用户配置高星魂流萤时解封；雪衣可独立单挂锁AV"
+    },
+    "治疗": {
+      "tier": "T3_no_force",
+      "viability_score": 0.45,
+      "high_tier_penalty": -12.0,
+      "avoid_force": true,
+      "safe_max_tier": 2,
+      "exempt_strong_units": [
+        "风堇",
+        "藿藿",
+        "罗刹",
+        "白露",
+        "娜塔莎"
+      ],
+      "note": "禁止刻意凑高阶治疗羁绊（挤占输出人口），单挂顶级生存位即可"
+    },
+    "守护": {
+      "tier": "T3_no_force",
+      "viability_score": 0.3,
+      "high_tier_penalty": -15.0,
+      "avoid_force": true,
+      "safe_max_tier": 1,
+      "exempt_strong_units": [
+        "符玄",
+        "真珠"
+      ],
+      "note": "禁止刻意凑守护羁绊（仅存护砂金吃盾且盾薄），单挂符玄防秒杀即可"
+    },
+    "黄金大饭店": {
+      "tier": "T3_trap",
+      "viability_score": 0.35,
+      "high_tier_penalty": -12.0,
+      "avoid_force": true,
+      "exempt_strong_units": [
+        "昔涟",
+        "遐蝶",
+        "万敌"
+      ],
+      "note": "平均费用过高且成员机制割裂，不刻意凑4饭店，但昔涟顶级通用拐"
+    }
+  }
+}

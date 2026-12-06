@@ -217,7 +217,7 @@ class CwSimRegressionTests(unittest.TestCase):
         self.assertEqual(rep1.hp_loss, 11)
         rep23 = cm.resolve_battle(stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20", field_units=[], modifiers=SimActiveModifiers(), rng=random.Random(1), round_index=22)
         self.assertFalse(rep23.won)
-        self.assertEqual(rep23.hp_loss, 63)  # 10 + 23*1.0 + 10*3 (boss progress < 25%)
+        self.assertEqual(rep23.hp_loss, 78)  # 15 (plane 3 base) + 23*1.0 + 40 (plane 3 boss progress < 33% x2)
 
     def test_random_dice_equipment_requires_empty_slots_and_blocks_more_items(self):
         from cw_sim.data_loader import load_sim_data
@@ -376,11 +376,23 @@ class CwSimRegressionTests(unittest.TestCase):
             stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20",
             field_units=[], modifiers=mods, rng=random.Random(1), round_index=22,
         )
+        rep_boss_p2 = cm.resolve_battle(
+            stage_id="2-6", plane=2, node_type="boss", difficulty="A8_20",
+            field_units=[], modifiers=mods, rng=random.Random(1), round_index=13,
+        )
+        rep_enc_p3 = cm.resolve_battle(
+            stage_id="3-5", plane=3, node_type="encounter", difficulty="A8_20",
+            field_units=[], modifiers=mods, rng=random.Random(1), round_index=20,
+        )
         self.assertEqual(rep_combat.hp_loss, 10 + 13)
-        self.assertEqual(rep_enc.hp_loss, 10 + 13 + 10 * 2)
-        self.assertEqual(rep_boss_p3.hp_loss, 10 + 23 + 10 * 3)
-        self.assertEqual(rep_enc.breakdown["low_progress_penalty"], 20.0)
-        self.assertEqual(rep_boss_p3.breakdown["low_progress_penalty"], 30.0)
+        self.assertEqual(rep_enc.hp_loss, 10 + 13 + 15)
+        self.assertEqual(rep_boss_p2.hp_loss, 10 + 14 + 20)
+        self.assertEqual(rep_enc_p3.hp_loss, 15 + 21 + 30)
+        self.assertEqual(rep_boss_p3.hp_loss, 15 + 23 + 40)
+        self.assertEqual(rep_enc.breakdown["low_progress_penalty"], 15.0)
+        self.assertEqual(rep_boss_p2.breakdown["low_progress_penalty"], 20.0)
+        self.assertEqual(rep_enc_p3.breakdown["low_progress_penalty"], 30.0)
+        self.assertEqual(rep_boss_p3.breakdown["low_progress_penalty"], 40.0)
 
     def test_dual_role_subcarry_prefers_backrow_and_front_triggers_hijack_penalty(self):
         import random

@@ -15,8 +15,8 @@ logger = logging.getLogger("WebStudioIO")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 STAGE_PATTERN = re.compile(r"^\d+-\d+$")
 VALID_TIERS = {"T0", "T1", "T2", "T3"}
-SUPPORTED_MODULES = ("aliases", "partners", "stages", "halos", "tea_break", "special_multi", "dreamweave", "overrides")
-EXPORT_FILES = ("character_alias.json", "partner_variants.json", "stage_schedule.json", "protagonist_halo_weights.json", "tea_break_weights.json", "special_multi_select_weights.json", "dreamweave_weights.json", "special_overrides.yaml", "equipment_weights.json", "characters.json", "bonds.json"); DEFAULT_RETURN_KEYWORDS = ["返回", "离开", "不了", "算了", "跳过"]
+SUPPORTED_MODULES = ("aliases", "partners", "stages", "halos", "tea_break", "special_multi", "dreamweave", "overrides", "account_profile")
+EXPORT_FILES = ("character_alias.json", "partner_variants.json", "stage_schedule.json", "protagonist_halo_weights.json", "tea_break_weights.json", "special_multi_select_weights.json", "dreamweave_weights.json", "special_overrides.yaml", "equipment_weights.json", "characters.json", "bonds.json", "user_account_profile.json"); DEFAULT_RETURN_KEYWORDS = ["返回", "离开", "不了", "算了", "跳过"]
 DEFAULT_CONFIRM_KEYWORDS = ["确定", "确认"]; DEFAULT_ADVANCE_KEYWORDS = ["点击空白处继续", "点击继续", "空白处继续", "继续"]
 def _season_dir() -> Optional[Path]:
     try:
@@ -126,7 +126,7 @@ def get_bootstrap_data(project_root: Optional[Path] = None) -> Dict[str, Any]:
     strat_titles = _titles_of(_read_json(resolve_read_file("sr_wiki_investment_strategies.json", project_root), []), "strategies")
     cfgs = {m: load_module_config(m, project_root) for m in SUPPORTED_MODULES}
     eq_weights = _read_json(resolve_read_file("equipment_weights.json", project_root), {})
-    counts = {"aliases": len(_obj(cfgs["aliases"].get("alias_to_canonical"))), "partners": len(_obj(_obj(cfgs["partners"].get("partner_variants")).get("by_variant_id"))), "stages": len(_lst(cfgs["stages"].get("supply_stages"))) + len(_lst(cfgs["stages"].get("boss_stages"))) + len(_lst(cfgs["stages"].get("encounter_stages"))), "halos": len(_obj(cfgs["halos"].get("by_title"))), "tea_break": sum(1 for k in _obj(cfgs["tea_break"].get("by_option")) if not str(k).startswith("TODO_")), "special_multi": len(_obj(_obj(_obj(cfgs["special_multi"].get("train_shop")).get("by_title")))), "dreamweave": len(_obj(cfgs["dreamweave"].get("by_role"))), "overrides": len(_lst(cfgs["overrides"].get("rules"))), "characters": len(characters), "bonds": len(bonds), "equipment": len(equipment), "equipment_weights": len(eq_weights) if isinstance(eq_weights, dict) else 0, "environments": len(env_titles), "strategies": len(strat_titles),}
+    counts = {"aliases": len(_obj(cfgs["aliases"].get("alias_to_canonical"))), "partners": len(_obj(_obj(cfgs["partners"].get("partner_variants")).get("by_variant_id"))), "stages": len(_lst(cfgs["stages"].get("supply_stages"))) + len(_lst(cfgs["stages"].get("boss_stages"))) + len(_lst(cfgs["stages"].get("encounter_stages"))), "halos": len(_obj(cfgs["halos"].get("by_title"))), "tea_break": sum(1 for k in _obj(cfgs["tea_break"].get("by_option")) if not str(k).startswith("TODO_")), "special_multi": len(_obj(_obj(_obj(cfgs["special_multi"].get("train_shop")).get("by_title")))), "dreamweave": len(_obj(cfgs["dreamweave"].get("by_role"))), "overrides": len(_lst(cfgs["overrides"].get("rules"))), "account_profile": len(_obj(cfgs["account_profile"].get("characters"))), "characters": len(characters), "bonds": len(bonds), "equipment": len(equipment), "equipment_weights": len(eq_weights) if isinstance(eq_weights, dict) else 0, "environments": len(env_titles), "strategies": len(strat_titles),}
     return {"characters": characters, "bonds": bonds, "equipment": equipment, "environment_titles": env_titles, "strategy_titles": strat_titles, "gallery_files": _scan_gallery_stems(project_root), "counts": counts}
 def load_module_config(module: str, project_root: Optional[Path] = None) -> Dict[str, Any]:
     """读取指定模块的当前配置（默认值与旧版逐字段一致）。"""
@@ -156,6 +156,29 @@ def load_module_config(module: str, project_root: Optional[Path] = None) -> Dict
     if module == "dreamweave":
         dw = _obj(read("dreamweave_weights.json", {}))
         return {"schema_version": str(dw.get("schema_version", "1.0")), "emblem_keywords": _lst(dw.get("emblem_keywords")) or ["梦境交织星徽", "梦境交织"], "default_unlisted_weight": _num(dw.get("default_unlisted_weight", 50.0), 50.0), "by_role": _obj(dw.get("by_role"))}
+    if module == "account_profile":
+        ap = _obj(read("user_account_profile.json", {}))
+        raw_chars = _obj(ap.get("characters"))
+        clean_chars = {}
+        for k, v in raw_chars.items():
+            ks = _txt(k)
+            if not ks or ks.startswith("_") or not isinstance(v, dict):
+                continue
+            clean_chars[ks] = {
+                "owned": bool(v.get("owned", True)),
+                "eidolon": max(0, min(6, int(_num(v.get("eidolon"), 0)))),
+                "qiyuan_eidolon": bool(v.get("qiyuan_eidolon", False)),
+                "signature_lightcone": bool(v.get("signature_lightcone", False)),
+                "investment_score": round(max(0.5, min(2.0, _num(v.get("investment_score"), 1.0))), 2),
+            }
+        return {
+            "schema_version": str(ap.get("schema_version", "2.0")),
+            "enabled": bool(ap.get("enabled", True)),
+            "high_eidolon_threshold": max(1, min(6, int(_num(ap.get("high_eidolon_threshold"), 2)))),
+            "default_unowned_transition_multiplier": _num(ap.get("default_unowned_transition_multiplier"), 0.35),
+            "default_owned_multiplier": _num(ap.get("default_owned_multiplier"), 1.0),
+            "characters": clean_chars,
+        }
     ov = _obj(_read_yaml(resolve_read_file("special_overrides.yaml", project_root), {}))
     return {"schema_version": str(ov.get("schema_version", "1.0")), "rules": _lst(ov.get("rules"))}
 def _clean_stage_list(key: str, payload: Dict[str, Any]) -> List[str]:
@@ -276,6 +299,31 @@ def save_module_config(module: str, payload: Dict[str, Any], project_root: Optio
         existing = _read_doc("dreamweave_weights.json")
         existing.update({"schema_version": "1.0", "emblem_keywords": _strs(payload.get("emblem_keywords")), "default_unlisted_weight": _num(payload.get("default_unlisted_weight", 50.0), 50.0), "by_role": clean_roles})
         return _commit(_write, "dreamweave_weights.json", existing, len(clean_roles))
+    if module == "account_profile":
+        raw_chars = _req_map(payload, "characters", "account_profile 需要提供对象字段 characters: {角色名: 配置}")
+        clean_chars = {}
+        for k, v in raw_chars.items():
+            ks = _txt(k).replace("•", "·")
+            if not ks or ks.startswith("_") or not isinstance(v, dict):
+                continue
+            clean_chars[ks] = {
+                "owned": bool(v.get("owned", True)),
+                "eidolon": max(0, min(6, int(_num(v.get("eidolon"), 0)))),
+                "qiyuan_eidolon": bool(v.get("qiyuan_eidolon", False)),
+                "signature_lightcone": bool(v.get("signature_lightcone", False)),
+                "investment_score": round(max(0.5, min(2.0, _num(v.get("investment_score"), 1.0))), 2),
+            }
+        prev = _read_doc("user_account_profile.json")
+        doc = {
+            "_comment": prev.get("_comment") or "用户账号角色练度与星魂档案 (v2.2)。同时对模型推理与 Agent 模式生效。",
+            "schema_version": "2.0",
+            "enabled": bool(payload.get("enabled", True)),
+            "high_eidolon_threshold": max(1, min(6, int(_num(payload.get("high_eidolon_threshold"), 2)))),
+            "default_unowned_transition_multiplier": round(max(0.1, min(1.0, _num(payload.get("default_unowned_transition_multiplier"), 0.35))), 2),
+            "default_owned_multiplier": round(max(0.5, min(2.0, _num(payload.get("default_owned_multiplier"), 1.0))), 2),
+            "characters": dict(sorted(clean_chars.items())),
+        }
+        return _commit(_write, "user_account_profile.json", doc, len(clean_chars))
     rules = payload.get("rules")
     if not isinstance(rules, list): raise ValueError("rules 必须为列表")
     from core.decision.special_overrides import SpecialOverrideRegistry

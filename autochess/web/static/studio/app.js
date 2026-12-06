@@ -9,6 +9,7 @@
     tea_break: ["幕间茶歇选项权重", "配置幕间茶歇（幕后茶歇）增益选项的关键词、分位面权重及血量/金币/羁绊动态调权规则，返回默认基准分低于普通增益。", true],
     special_multi: ["特殊多选与织梦权重", "配置列车商店商品定价与优先级、装备选择覆写、安全退出面板关键词以及织梦单角色权重。", true],
     overrides: ["特殊伙伴 / 环境替代规则", "针对特殊机制伙伴或投资环境覆盖经济留钱、刷店抑制、强保/禁买角色等行为，保存前自动经引擎校验。", true],
+    account_profile: ["账号星魂与奇缘星魂配置", "填写个人账号拥有的本体、星魂等级(0-6)与奇缘星魂，保存后同时对模型推理与 Agent 模式实时生效（默认全试用）。", true],
     weights_hub: ["角色 / 装备 / 投资权重工作台", "以下 2 项已有独立的实时调优工作台（另 2 项投资权重已迁至桌面端「策略」页），数据与本中心共用同一本地数据库，点击即可打开。", false],
   };
   const State = {
@@ -97,7 +98,7 @@
     const c = (State.bootstrap && State.bootstrap.counts) || {};
     const map = {
       aliases: c.aliases ?? 0, partners: c.partners ?? 0, stages: c.stages ?? 0, halos: c.halos ?? 0,
-      tea_break: c.tea_break ?? 0, special_multi: (c.special_multi ?? 0) + (c.dreamweave ?? 0), overrides: c.overrides ?? 0,
+      tea_break: c.tea_break ?? 0, special_multi: (c.special_multi ?? 0) + (c.dreamweave ?? 0), overrides: c.overrides ?? 0, account_profile: c.account_profile ?? 0,
     };
     Object.entries(map).forEach(([k, v]) => { const el = $(`badge-${k}`); if (el) el.textContent = String(v); });
   }
@@ -462,6 +463,92 @@
     document.querySelectorAll("[data-del-dw]").forEach((btn) => { btn.onclick = () => { delete dwRoles[btn.dataset.delDw]; markDirty("special_multi"); renderSpecialMultiTab(); }; });
   }
   // ===================== 7. 特殊伙伴 / 环境替代规则 =====================
+
+  const ACCOUNT_KEY_ROLES = [
+    ["景元", "有奇缘星魂后成为强力低费一路到底主C"],
+    ["丹恒·饮月", "仅绝对主C时吃奇缘星魂/高星魂质变"],
+    ["流萤", "高星魂解锁击破羁绊，全试用下击破极弱"],
+    ["瓦尔特", "有本体练度显著变强，可低费一路到底"],
+    ["砂金·戏浪", "试用已有强度，高星魂强度爆炸"],
+    ["姬子·启行", "试用仅作辅助挂件，高星魂可作主C"],
+    ["千冶·刃", "高星魂可放前排当主C"],
+    ["遐蝶", "高星魂主C强度显著提升"],
+    ["银狼LV.999", "全试用远不如绯英，高星魂后质变"],
+    ["飞霄", "具全局成长，高星魂显著质变"],
+    ["昔涟", "顶级通用拐，高星魂更强"],
+  ];
+
+  function renderAccountProfileTab() {
+    const cfg = State.configs.account_profile || { enabled: true, high_eidolon_threshold: 2, characters: {} };
+    cfg.characters = cfg.characters || {};
+    State.configs.account_profile = cfg;
+    const entries = Object.entries(cfg.characters);
+    const quickBtns = ACCOUNT_KEY_ROLES.map(([name, tip]) =>
+      `<button class="btn btn-sm btn-ghost ap-quick-add" data-role="${esc(name)}" title="${esc(tip)}">+ ${esc(name)}</button>`
+    ).join("");
+    const rows = entries.length === 0
+      ? `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">当前为默认「全试用」配置。点击上方快捷按钮或下方添加角色即可自定义星魂/奇缘星魂。</td></tr>`
+      : entries.map(([name, st]) => `
+        <tr data-ap-role="${esc(name)}">
+          <td><strong>${esc(name)}</strong></td>
+          <td><input type="checkbox" class="ap-owned" ${st.owned ? "checked" : ""}></td>
+          <td><input type="number" class="ap-eidolon" min="0" max="6" value="${st.eidolon ?? 0}" style="width:64px;"></td>
+          <td><input type="checkbox" class="ap-qiyuan" ${st.qiyuan_eidolon ? "checked" : ""}></td>
+          <td><input type="checkbox" class="ap-sig" ${st.signature_lightcone ? "checked" : ""}></td>
+          <td><input type="number" class="ap-inv" min="0.5" max="2.0" step="0.1" value="${st.investment_score ?? 1.0}" style="width:72px;"></td>
+          <td><button class="btn btn-sm btn-danger ap-del">移除</button></td>
+        </tr>`).join("");
+    $("content-area").innerHTML = `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">全局开关与高星魂阈值</div>
+            <div class="card-sub">保存后模型推理与 Agent 模式同步读取此配置，无需重新训练模型。</div>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-weight:600;">
+            <input type="checkbox" id="ap-enabled" ${cfg.enabled !== false ? "checked" : ""}> 启用自定义账号配置
+          </label>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="form-field"><label>高星魂判定阈值（默认 2 魂）</label><input type="number" id="ap-thr" min="1" max="6" value="${cfg.high_eidolon_threshold ?? 2}"></div>
+          <div class="form-field"><label>添加任意角色</label><div style="display:flex;gap:8px;"><input type="text" id="ap-new-role" list="dl-characters" placeholder="输入标准角色名"><button class="btn btn-primary btn-sm" id="ap-add-btn">添加</button></div></div>
+        </div>
+        <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span style="font-size:12px;color:var(--muted);">S2 重点质变角色快捷添加：</span>${quickBtns}
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <div class="card-header"><div class="card-title">已配置角色清单（${entries.length}）</div></div>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>角色名</th><th style="width:72px;">自有本体</th><th style="width:88px;">星魂(0-6)</th><th style="width:88px;">奇缘星魂</th><th style="width:72px;">专武</th><th style="width:92px;">练度评分</th><th style="width:76px;">操作</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table></div>
+      </div>`;
+    $("ap-enabled").onchange = (e) => { cfg.enabled = e.target.checked; markDirty("account_profile"); };
+    $("ap-thr").onchange = (e) => { cfg.high_eidolon_threshold = Math.max(1, Math.min(6, parseInt(e.target.value || "2", 10) || 2)); markDirty("account_profile"); };
+    const addRole = (rname) => {
+      const clean = (rname || "").trim();
+      if (!clean) return;
+      if (!cfg.characters[clean]) {
+        cfg.characters[clean] = { owned: true, eidolon: 2, qiyuan_eidolon: clean === "景元" || clean === "丹恒·饮月", signature_lightcone: false, investment_score: 1.2 };
+        markDirty("account_profile");
+        renderAccountProfileTab();
+      }
+    };
+    $("ap-add-btn").onclick = () => addRole($("ap-new-role").value);
+    document.querySelectorAll(".ap-quick-add").forEach((btn) => { btn.onclick = () => addRole(btn.dataset.role); });
+    document.querySelectorAll("tr[data-ap-role]").forEach((tr) => {
+      const rname = tr.dataset.apRole;
+      const st = cfg.characters[rname];
+      tr.querySelector(".ap-owned").onchange = (e) => { st.owned = e.target.checked; markDirty("account_profile"); };
+      tr.querySelector(".ap-eidolon").onchange = (e) => { st.eidolon = Math.max(0, Math.min(6, parseInt(e.target.value || "0", 10) || 0)); markDirty("account_profile"); };
+      tr.querySelector(".ap-qiyuan").onchange = (e) => { st.qiyuan_eidolon = e.target.checked; markDirty("account_profile"); };
+      tr.querySelector(".ap-sig").onchange = (e) => { st.signature_lightcone = e.target.checked; markDirty("account_profile"); };
+      tr.querySelector(".ap-inv").onchange = (e) => { st.investment_score = Math.max(0.5, Math.min(2.0, parseFloat(e.target.value || "1.0") || 1.0)); markDirty("account_profile"); };
+      tr.querySelector(".ap-del").onclick = () => { delete cfg.characters[rname]; markDirty("account_profile"); renderAccountProfileTab(); };
+    });
+  }
+
   function renderOverridesTab() {
     const rules = State.configs.overrides.rules || [];
     if (State.selectedRuleIdx >= rules.length) State.selectedRuleIdx = Math.max(0, rules.length - 1);
@@ -543,6 +630,7 @@
       else if (State.tab === "tea_break") renderTeaBreakTab();
       else if (State.tab === "special_multi") renderSpecialMultiTab();
       else if (State.tab === "overrides") renderOverridesTab();
+      else if (State.tab === "account_profile") renderAccountProfileTab();
       else if (State.tab === "weights_hub") renderWeightsHubTab();
     });
   }

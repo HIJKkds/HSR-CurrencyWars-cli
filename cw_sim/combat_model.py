@@ -765,16 +765,28 @@ class DualAxisCombatModel:
         won = rng.random() < win_prob
         if won: hp_loss = 0
         else:
-            # 用户实机确认公式：失败扣血 = 10 + 当前节点数 * 未消灭比例；遭遇/首领节点最终战斗进度 < 25% 额外扣 10 * 当前阶段数（位面 1/2/3）
+            # 用户实机确认公式 (v2.2)：
+            # - 基础扣血：位面 1/2 为 10，位面 3 为 15；叠加 当前节点数 * 未消灭比例
+            # - 进度未达标惩罚：首领(boss)要求最低进度 33% 否则额外扣 20；遭遇(encounter)要求最低进度 25% 否则额外扣 15
+            # - 第三位面未达进度惩罚翻倍（boss +40 / encounter +30）
             node_num = self._resolve_node_number(stage_id, plane, round_index)
             if t_clear == float("inf") or clear_time_ratio >= 1e6: remaining_ratio = 1.0
             else: remaining_ratio = max(0.05, min(1.0, 1.0 - 1.0 / max(1.0, clear_time_ratio)))
             battle_progress = max(0.0, min(1.0, 1.0 - remaining_ratio))
-            low_progress_penalty = (10.0 * float(max(1, int(plane)))) if (node_type in ("encounter", "boss") and battle_progress < 0.25) else 0.0
-            breakdown["node_num"] = float(node_num); breakdown["remaining_enemy_ratio"] = round(remaining_ratio, 4)
+            plane_i = max(1, int(plane))
+            base_loss = 15.0 if plane_i >= 3 else 10.0
+            plane_penalty_mult = 2.0 if plane_i >= 3 else 1.0
+            if node_type == "boss" and battle_progress < 0.33:
+                low_progress_penalty = 20.0 * plane_penalty_mult
+            elif node_type == "encounter" and battle_progress < 0.25:
+                low_progress_penalty = 15.0 * plane_penalty_mult
+            else:
+                low_progress_penalty = 0.0
+            breakdown["node_num"] = float(node_num); breakdown["base_hp_loss"] = base_loss
+            breakdown["remaining_enemy_ratio"] = round(remaining_ratio, 4)
             breakdown["battle_progress"] = round(battle_progress, 4); breakdown["low_progress_penalty"] = low_progress_penalty
-            hp_loss = int(round((10.0 + float(node_num) * remaining_ratio + low_progress_penalty) * float(modifiers.hp_loss_mult)))
-            hp_loss = max(10, min(100, hp_loss))
+            hp_loss = int(round((base_loss + float(node_num) * remaining_ratio + low_progress_penalty) * float(modifiers.hp_loss_mult)))
+            hp_loss = max(int(base_loss), min(100, hp_loss))
         return CombatReport(won=won, hp_loss=hp_loss, win_prob=round(win_prob, 4), team_dps=round(team_dps, 1), team_ehp=round(team_ehp, 1), team_power=round(team_power, 1), enemy_power=
             round(enemy_power, 1), clear_time_ratio=round(clear_time_ratio, 3), active_bonds=active_bonds, breakdown=breakdown)
 

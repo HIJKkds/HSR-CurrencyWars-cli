@@ -675,6 +675,19 @@ class LineupDatasetBuilder:
                 rel_tr = np.concatenate([rel_tr, prel])
                 g_tr = list(g_tr) + list(pgrps)
 
+        # v22_account_signal_aug: 对 15% 训练集样本随机模拟用户高星魂/奇缘星魂增益，使模型学会动态响应账号配置
+        if len(X_tr) > 0 and "account_power_signal" in FEATURE_NAMES:
+            _acct_idx = FEATURE_NAMES.index("account_power_signal")
+            _ban_idx = FEATURE_NAMES.index("is_banned_auto_role") if "is_banned_auto_role" in FEATURE_NAMES else -1
+            _rng_a = np.random.default_rng(self.seed + 2202)
+            _mask = _rng_a.random(len(X_tr)) < 0.15
+            if _ban_idx >= 0:
+                _mask = _mask & (X_tr[:, _ban_idx] < 0.5)
+            _boosts = _rng_a.uniform(0.30, 0.90, size=int(_mask.sum())).astype(np.float32)
+            X_tr = X_tr.copy(); y_tr = y_tr.copy(); rel_tr = rel_tr.copy()
+            X_tr[_mask, _acct_idx] = _boosts
+            rel_tr[_mask] = np.clip(rel_tr[_mask] + _boosts * 1.15, -1.0, 3.0)
+            y_tr[_mask] = np.clip(y_tr[_mask] + (_boosts >= 0.45).astype(np.float32) * 0.45, 0.0, 1.0)
         return LineupRankingDataset(
             feature_names=FEATURE_NAMES, X_train=X_tr, y_train=y_tr, w_train=w_tr, groups_train=g_tr,
             X_val=X_va, y_val=y_va, w_val=w_va, groups_val=g_va,
