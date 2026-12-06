@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Check, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { Button, EmptyState, Panel, Segmented } from "../components/ui";
 import { apiClient } from "../services/apiClient";
-import { openExternalUrl } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
 import type { WeightItem } from "../types/api";
 import { formatError } from "../utils/format";
@@ -12,8 +11,8 @@ const TAB_OPTIONS = [["environment", "环境"], ["strategy", "策略"], ["aliase
 const SLIDER_COMMIT_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 const costVar = (cost: number): string => `var(--cost-${Math.max(1, Math.min(5, cost || 1))})`;
 export function StrategyPage() {
-  const { seasonCatalog, toggleWishlistHero, updateWeight, showToast } = useAppStore(
-    useShallow((s) => ({ seasonCatalog: s.seasonCatalog, toggleWishlistHero: s.toggleWishlistHero, updateWeight: s.updateWeight, showToast: s.showToast })),
+  const { seasonCatalog, toggleWishlistHero, updateWeight, openStudioTab, showToast } = useAppStore(
+    useShallow((s) => ({ seasonCatalog: s.seasonCatalog, toggleWishlistHero: s.toggleWishlistHero, updateWeight: s.updateWeight, openStudioTab: s.openStudioTab, showToast: s.showToast })),
   );
   const [rightTab, setRightTab] = useState<RightTab>("environment");
   const [keyword, setKeyword] = useState("");
@@ -50,14 +49,7 @@ export function StrategyPage() {
     const q = keyword.trim().toLowerCase();
     return Object.entries(aliases).filter(([k, v]) => !q || k.toLowerCase().includes(q) || v.toLowerCase().includes(q));
   }, [aliases, keyword]);
-  const openStudio = async () => {
-    try {
-      await apiClient.syncAuthToken();
-      await openExternalUrl(apiClient.studioUrl());
-    } catch (e) {
-      showToast(formatError(e, "无法打开高级调参工作台"));
-    }
-  };
+  const openStudio = () => { openStudioTab("account_profile"); };
   const handleAddAlias = async () => {
     const alias = newAlias.trim();
     const target = newTarget.trim();
@@ -149,7 +141,7 @@ export function StrategyPage() {
         title={rightTab === "aliases" ? "简称映射维护" : "投资环境与策略权重"}
         actions={
           <>
-            <Button variant="ghost" size="sm" icon={<ExternalLink className="w-3 h-3" />} onClick={() => void openStudio()} title="高级调参工作台（角色/羁绊/装备/规则）" aria-label="高级调参工作台（角色/羁绊/装备/规则）">高级调参</Button>
+            <Button variant="ghost" size="sm" icon={<SlidersHorizontal className="w-3 h-3" />} onClick={openStudio} title="在桌面端内打开数据中心（账号星魂/角色/羁绊/装备/规则）" aria-label="前往数据中心">数据中心</Button>
             <Segmented<RightTab> value={rightTab} onChange={(next) => { setRightTab(next); setKeyword(""); setWeightLimit(60); setConfirmDeleteKey(null); }} ariaLabel="配置分类" options={TAB_OPTIONS} />
             <label className="field flex items-center gap-1.5 w-28 lg:w-40">
               <Search className="w-3 h-3 shrink-0 text-fg-3" />

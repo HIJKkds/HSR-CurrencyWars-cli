@@ -79,6 +79,7 @@ export class ApiClient {
     return () => { this.tokenListeners.delete(fn); };
   }
   private notifyTokenChange(): void { this.tokenListeners.forEach((fn) => fn(this.authToken)); }
+  getCurrentAuthToken(): string | null { return this.authToken; }
   setAuthToken(token: string | null): void {
     const next = token && token.trim() ? token.trim() : null;
     if (next === this.authToken) return;
@@ -103,7 +104,6 @@ export class ApiClient {
   usesNativeIpc(): boolean { return this.preferNativeIpc; }
   previewUrl(ts: number): string { return this.appendTokenQuery(`${this.baseUrl}/api/v1/engine/preview.jpg?t=${ts}`); }
   getPreviewDataUrl(): Promise<{ ok: boolean; ts: number; data_url: string | null }> { return this.request("/api/v1/engine/preview-data-url"); }
-  studioUrl(): string { return this.appendTokenQuery(`${this.baseUrl}/studio`); }
   private async requestViaNativeIpc<T>(path: string, method: string, bodyStr?: string, timeoutMs = 8000): Promise<T> {
     try {
       const resp = await proxyApiRequest(method, path, bodyStr, timeoutMs);

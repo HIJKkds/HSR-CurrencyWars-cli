@@ -1,13 +1,10 @@
 import { LayoutGrid, Layers, LineChart, Moon, Puzzle, Settings, SlidersHorizontal, Sun, type LucideIcon } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { getRegisteredPages, type PageDefinition } from "../registry/modules";
-import { apiClient } from "../services/apiClient";
-import { openExternalUrl } from "../services/tauriBridge";
 import { useAppStore } from "../store/appStore";
 const ICON_CLS = "w-[18px] h-[18px]";
-const STUDIO_LABEL = "高级调参工作台（角色/羁绊/装备/规则）";
 const RAIL_BTN = "w-full py-2 flex items-center justify-center text-fg-3 transition-colors hover:text-fg hover:bg-[var(--hover)]";
-const ICONS: Record<PageDefinition["icon"], LucideIcon> = { home: LayoutGrid, strategy: Layers, report: LineChart, settings: Settings, plugin: Puzzle };
+const ICONS: Record<PageDefinition["icon"], LucideIcon> = { home: LayoutGrid, strategy: Layers, studio: SlidersHorizontal, report: LineChart, settings: Settings, plugin: Puzzle };
 const renderIcon = (kind: PageDefinition["icon"]) => { const Icon = ICONS[kind] ?? Puzzle; return <Icon className={ICON_CLS} />; };
 export function SideRail() {
   const { activeTab, setActiveTab, theme, setTheme } = useAppStore(
@@ -30,7 +27,6 @@ export function SideRail() {
         })}
       </nav>
       <div className="w-full">
-        <button onClick={() => void openExternalUrl(apiClient.studioUrl())} className={RAIL_BTN} title={STUDIO_LABEL} aria-label={STUDIO_LABEL}><SlidersHorizontal className={ICON_CLS} /></button>
         <button onClick={() => void setTheme(theme === "dark" ? "light" : "dark")} className={RAIL_BTN} title={theme === "dark" ? "切换到浅色主题" : "切换到深色主题"} aria-label="切换主题">
           {theme === "dark" ? <Moon className={ICON_CLS} /> : <Sun className={ICON_CLS} />}
         </button>

@@ -11,9 +11,7 @@ from typing import Any, Callable, List, Optional, Tuple
 
 from fastapi import APIRouter, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
-from urllib.parse import urlencode
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 
 from api.engine_service import EngineService
 from api.event_bus import EventBus
@@ -31,10 +29,6 @@ _REGISTERED_EXTENSIONS: List[Tuple[APIRouter, ExtensionModuleInfo]] = []
 
 #: 唯一允许匿名访问的只读探活端点（供桌面端/CLI 判断后端是否已就绪）。
 HEALTH_PATH = "/api/v1/system/health"
-STUDIO_COOKIE_NAME = "cw_session_token"
-STUDIO_PAGE_PATHS = frozenset({
-    "/studio", "/role-classifier", "/bond-classifier", "/weights", "/equipment", "/special-rules",
-})
 
 #: Bearer / 来源校验失败的错误码（与 contract/cw-bridge.v1.json 一致）。
 ERR_UNAUTHORIZED = "unauthorized"
@@ -54,7 +48,7 @@ def _security_failure(status_code: int, code: str, message: str) -> JSONResponse
 
 def _security_violation(headers: Any, params: Any, token: Optional[str], *, check_bearer: bool = True,
                         check_csrf: bool = False, method: str = "GET", cookies: Optional[Any] = None) -> Optional[Tuple[int, str, str]]:
-    """本地安全校验（HTTP 中间件与 WebSocket 握手共用）：Host / Origin / CSRF / Bearer / HttpOnly Cookie。"""
+    """本地安全校验（HTTP 中间件与 WebSocket 握手共用）：Host / Origin / CSRF / Bearer。"""
     host, origin = headers.get("host"), headers.get("origin")
     if not is_allowed_host(host): return 403, ERR_FORBIDDEN_HOST, f"Host 不在本地回环白名单: {host!r}"
     if not is_allowed_origin(origin): return 403, ERR_FORBIDDEN_ORIGIN, f"Origin 不在允许列表: {origin!r}"
@@ -62,8 +56,7 @@ def _security_violation(headers: Any, params: Any, token: Optional[str], *, chec
     if check_csrf and (not has_custom_auth_header) and is_csrf_simple_post(method, headers.get("content-type"), origin):
         return 403, ERR_FORBIDDEN_ORIGIN, "拒绝跨源简单请求（text/plain POST）"
     if check_bearer and token:
-        cookie_tok = cookies.get(STUDIO_COOKIE_NAME) if cookies is not None else None
-        provided = headers.get("x-cw-token") or params.get("token") or cookie_tok
+        provided = headers.get("x-cw-token") or params.get("token")
         if not verify_bearer_token(token, headers.get("authorization"), provided):
             return 401, ERR_UNAUTHORIZED, "缺少或错误的会话令牌"
     return None
@@ -141,27 +134,17 @@ def create_app(
     app.state.auth_enabled = bool(effective_token)
     @app.middleware("http")
     async def local_security_middleware(request, call_next):
-        """本地回环安全中间件：Host / Origin / CSRF / Bearer / Studio HttpOnly Cookie 校验。"""
+        """本地回环安全中间件：Host / Origin / CSRF / Bearer 校验（纯 JSON API 模式）。"""
         method_up = request.method.upper()
         path = request.url.path
-        is_static_read = method_up in ("GET", "HEAD") and path.startswith("/static/")
-        exempt = method_up == "OPTIONS" or path == HEALTH_PATH or is_static_read
+        exempt = method_up == "OPTIONS" or path == HEALTH_PATH
         violation = _security_violation(request.headers, request.query_params, effective_token,
-                                        check_bearer=not exempt, check_csrf=True, method=request.method,
-                                        cookies=request.cookies)
+                                        check_bearer=not exempt, check_csrf=True, method=request.method)
         if violation is not None:
             status_code, code, message = violation
             response = _security_failure(status_code, code, message)
             if status_code == 401: response.headers["WWW-Authenticate"] = "Bearer"
             return response
-        # 访问 Studio 网页携带 ?token= 时，种下 HttpOnly+SameSite=Strict 会话 Cookie 并 302 重定向至干净路径
-        if effective_token and method_up == "GET" and path in STUDIO_PAGE_PATHS and "token" in request.query_params:
-            remaining = [(k, v) for k, v in request.query_params.multi_items() if k != "token"]
-            clean_url = f"{path}?{urlencode(remaining)}" if remaining else path
-            redirect = RedirectResponse(url=clean_url, status_code=302)
-            redirect.set_cookie(key=STUDIO_COOKIE_NAME, value=effective_token, httponly=True,
-                                samesite="strict", path="/")
-            return redirect
         return await call_next(request)
 
     cors_kwargs = dict(
@@ -188,12 +171,8 @@ def create_app(
     app.include_router(season.router)
     app.include_router(tools.router)
     app.include_router(preferences.router)
-    # D2：Flask :5000 调参工作台已收编进 FastAPI :18765（模板/静态资源复用 web/ 资产）
+    # Data Studio JSON API 路由（原独立 HTML 工作台已合并至 Tauri React 桌面端，此处仅保留 JSON API）
     app.include_router(studio.router)
-
-    _studio_static_dir = Path(__file__).resolve().parent.parent / "web" / "static"
-    if _studio_static_dir.is_dir():
-        app.mount("/static", StaticFiles(directory=str(_studio_static_dir)), name="studio-static")
     studio.bind_runtime(engine_service)
     studio.set_project_root(None)
 

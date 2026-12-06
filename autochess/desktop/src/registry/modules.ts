@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 /** 可扩展页面与命令注册中心：新增页面/命令只需 registerPage / registerCommand */
 export interface PageDefinition {
-  id: string; label: string; icon: "home" | "strategy" | "report" | "settings" | "plugin"; order: number; component: ComponentType;
+  id: string; label: string; icon: "home" | "strategy" | "studio" | "report" | "settings" | "plugin"; order: number; component: ComponentType;
 }
 export interface CommandDefinition { id: string; title: string; hint: string; action: () => void | Promise<void> }
 const pages: PageDefinition[] = [], commands: CommandDefinition[] = [];

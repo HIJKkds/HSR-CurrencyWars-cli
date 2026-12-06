@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""高级调参工作台（Data Studio）路由：6 个 HTML 页面 + 全部 /api/* 数据端点；写盘统一走 ConfigWriteService。"""
+"""高级调参工作台（Data Studio）JSON API 路由：全部 /api/* 数据端点（已统一由 Tauri React 桌面端消费）；写盘统一走 ConfigWriteService。"""
 from __future__ import annotations
-import functools, inspect, json, logging, os, threading, time, urllib.parse
+import inspect, json, logging, os, threading, time, urllib.parse
 from typing import Any, List, Optional
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from core.infra.atomic_io import atomic_write_json as _shared_atomic_write_json
 from core.season.config_write_service import get_config_write_service
 from core.season.recommender import Recommender
@@ -245,13 +245,6 @@ def bg_perception_sync(stop_ev: threading.Event) -> None:
                     if name is not None: shop_characters[idx] = name
         except Exception as e: logger.exception("Perception sync error: %s", e)
         stop_ev.wait(1.0)  # 可被立即唤醒，替代 time.sleep(1.0)
-def _page(template: str, label: str) -> FileResponse:
-    try: return FileResponse(os.path.join(base_dir, "templates", template), media_type="text/html")
-    except Exception as e: raise HTTPException(status_code=500, detail=f"{label} template missing. Error: {str(e)}")
-_PAGES = (("/studio", "data_studio", "studio.html", "Studio"), ("/role-classifier", "role_classifier_page", "role_classifier.html", "Role classifier"),
-          ("/bond-classifier", "bond_classifier_page", "bond_classifier.html", "Bond classifier"), ("/weights", "weight_editor", "weight_editor.html", "Weight editor"),
-          ("/equipment", "equipment_customizer", "equipment_customizer.html", "Equipment customizer"), ("/special-rules", "special_rules_page", "special_rules.html", "Special rules"))
-for _p, _n, _t, _l in _PAGES: router.add_api_route(_p, functools.partial(_page, _t, _l), methods=["GET"], name=_n)
 _VALID_NOTE_STATUS = ("pending", "applied", "ignored")
 _VALID_NOTE_PRIORITY = ("high", "medium", "low")
 _RULE_KEYS = ("target_constraints", "runtime_effects", "override_patch", "bond_biases", "cost_tier_bonuses",

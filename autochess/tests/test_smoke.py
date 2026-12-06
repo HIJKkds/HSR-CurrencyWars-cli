@@ -88,31 +88,40 @@ def test_fastapi_routes_and_workbenches():
     client = TestClient(create_app())
     assert client.get("/api/v1/system/health").status_code == 200
     assert client.get("/api/v1/agent/health").status_code == 200
-    for route in ("/studio", "/role-classifier", "/bond-classifier", "/weights", "/equipment", "/special-rules"):
-        resp = client.get(route)
-        assert resp.status_code == 200, f"Route {route} returned {resp.status_code}"
+    # Legacy standalone HTML page routes have been retired (merged natively into Tauri React desktop)
+    for retired in ("/studio", "/role-classifier", "/bond-classifier", "/weights", "/equipment", "/special-rules"):
+        assert client.get(retired).status_code == 404, f"Retired HTML route {retired} should return 404"
+    # All Studio & workbench JSON APIs remain available for the unified Tauri frontend
+    for api_route in (
+        "/api/studio/bootstrap",
+        "/api/studio/config/account_profile",
+        "/api/role-classifications",
+        "/api/bond-classifications",
+        "/api/weights",
+        "/api/equipment",
+        "/api/special-rule-notes",
+    ):
+        resp = client.get(api_route)
+        assert resp.status_code == 200, f"API route {api_route} returned {resp.status_code}"
 
 
 @pytest.mark.integration
 def test_fastapi_authenticated_studio_cookie_and_origin_guard():
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
-    from api.server import STUDIO_COOKIE_NAME, create_app
+    from api.server import create_app
 
     tok = "a" * 64
     client = TestClient(create_app(auth_token=tok))
     assert client.get("/api/v1/system/health").status_code == 200
     assert client.get("/api/v1/engine/status").status_code == 401
-    # Studio entry with ?token= sets HttpOnly SameSite=Strict cookie and redirects cleanly
-    redir = client.get(f"/studio?token={tok}", follow_redirects=False)
-    assert redir.status_code == 302 and redir.headers["location"] == "/studio"
-    set_cookie = redir.headers.get("set-cookie", "")
-    assert STUDIO_COOKIE_NAME in set_cookie and "httponly" in set_cookie.lower()
-    # Follow-up Studio pages & API calls succeed via session cookie without ?token=
-    assert client.get("/studio").status_code == 200
-    assert client.get("/api/v1/engine/status").status_code == 200
-    # Malicious Origin is still blocked (403) even with valid session cookie
-    assert client.post("/api/v1/engine/stop", headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.get("/api/studio/bootstrap").status_code == 401
+    # Authenticated Tauri X-CW-Token header unlocks both engine and Studio JSON APIs
+    hdr = {"X-CW-Token": tok}
+    assert client.get("/api/v1/engine/status", headers=hdr).status_code == 200
+    assert client.get("/api/studio/bootstrap", headers=hdr).status_code == 200
+    # Malicious Origin is still blocked (403) even with valid token
+    assert client.post("/api/v1/engine/stop", headers={**hdr, "Origin": "https://evil.example"}).status_code == 403
 
 
 @pytest.mark.unit

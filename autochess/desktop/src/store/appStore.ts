@@ -9,6 +9,7 @@ import type {
   AgentFeedState, BackendState, EngineStatus, ExtensionModuleInfo, GameProcessStatus, HotkeyStatus, LogEntry, MatchState,
   SeasonCatalog, ThemeMode, ToolSwitches, UserPreferences, WsEnvelope,
 } from "../types/api";
+import type { StudioTabId } from "../types/studio";
 import { formatError } from "../utils/format";
 import { usePreviewStore } from "./previewStore";
 const INITIAL_GAME: GameProcessStatus = {
@@ -58,7 +59,7 @@ const TARGET_MATCHES_STORAGE_KEY = "cw_target_matches";
 const readInitialDryRun = (): boolean => { try { const v = window.localStorage.getItem(DRY_RUN_STORAGE_KEY); return v === null ? true : v !== "false"; } catch { return true; } };
 const readInitialTargetMatches = (): number => { try { const n = Number(window.localStorage.getItem(TARGET_MATCHES_STORAGE_KEY) || "0"); return Number.isFinite(n) && n >= 0 ? Math.min(999, Math.trunc(n)) : 0; } catch { return 0; } };
 export interface AppState {
-  apiConnected: boolean; activeTab: string; logDrawerOpen: boolean; cmdPaletteOpen: boolean; hudVisible: boolean; toast: string | null;
+  apiConnected: boolean; activeTab: string; studioSubTab: StudioTabId; logDrawerOpen: boolean; cmdPaletteOpen: boolean; hudVisible: boolean; toast: string | null;
   gameStatus: GameProcessStatus; engineStatus: EngineStatus; matchState: MatchState; seasonCatalog: SeasonCatalog | null; preferences: UserPreferences;
   tools: ToolSwitches; logs: LogEntry[]; extensions: ExtensionModuleInfo[]; backendState: BackendState; hotkeyStatuses: HotkeyStatus[];
   agentFeed: AgentFeedState;
@@ -67,7 +68,7 @@ export interface AppState {
   pendingAction: string | null;
   setDryRunMode: (enabled: boolean) => void;
   setTargetMatches: (count: number) => void;
-  bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
+  bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setStudioSubTab: (sub: StudioTabId) => void; openStudioTab: (sub?: StudioTabId) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
   showToast: (msg: string) => void; clearToast: () => void; clearLogs: () => void;
   recheckGame: () => Promise<void>; toggleRun: () => Promise<void>; stopRun: () => Promise<void>; emergencyAbort: () => Promise<void>;
   captureOnce: () => Promise<void>; toggleHud: () => Promise<void>; releaseAgentTakeover: () => Promise<void>; setTheme: (theme: ThemeMode) => Promise<void>;
@@ -272,7 +273,7 @@ export const useAppStore = create<AppState>((set, get) => {
     else SIMPLE_TOPICS[env.topic]?.(env.data);
   };
   return {
-    apiConnected: false, activeTab: "home", logDrawerOpen: false, cmdPaletteOpen: false, hudVisible: false, toast: null,
+    apiConnected: false, activeTab: "home", studioSubTab: "account_profile", logDrawerOpen: false, cmdPaletteOpen: false, hudVisible: false, toast: null,
     gameStatus: INITIAL_GAME, engineStatus: INITIAL_ENGINE, matchState: INITIAL_MATCH, seasonCatalog: null,
     preferences: INITIAL_PREFS, tools: INITIAL_TOOLS, logs: [], extensions: [], backendState: INITIAL_BACKEND_STATE,
     hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED, dryRunMode: readInitialDryRun(), targetMatches: readInitialTargetMatches(), pendingAction: null,
@@ -292,7 +293,10 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ toast: null });
     },
     clearLogs: () => set({ logs: [] }),
-    setActiveTab: (tab) => set({ activeTab: tab }), setLogDrawerOpen: (open) => set({ logDrawerOpen: open }), setCmdPaletteOpen: (open) => set({ cmdPaletteOpen: open }),
+    setActiveTab: (tab) => set({ activeTab: tab }),
+    setStudioSubTab: (sub) => set({ studioSubTab: sub }),
+    openStudioTab: (sub) => set((s) => ({ activeTab: "studio", studioSubTab: sub ?? s.studioSubTab })),
+    setLogDrawerOpen: (open) => set({ logDrawerOpen: open }), setCmdPaletteOpen: (open) => set({ cmdPaletteOpen: open }),
     bootstrap: async () => {
       applyThemeAttr(get().preferences.theme);
       if (!hudListenerAttached) { hudListenerAttached = true; void listenHudVisibility((visible) => set({ hudVisible: visible })).catch(() => {}); }
