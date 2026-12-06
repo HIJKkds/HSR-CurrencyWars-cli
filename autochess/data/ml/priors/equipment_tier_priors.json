@@ -1,0 +1,4772 @@
+{
+  "schema_version": "2.0",
+  "generated_at": "2026-12-06T02:35:00+08:00",
+  "season": "S2",
+  "items": [
+    {
+      "item_name": "财富",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.15,
+      "early_scaling_bonus": 0.0,
+      "plane_decay": [
+        0.5,
+        0.5,
+        0.5
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "描述仅含彩蛋文案无实际战斗数值，Reddit r/CurrencyWarsHSR 2026-11-30帖子确认S2当前不可获取，实战价值极低且低置信度。",
+      "community_sentiment": "S2社区实测目前版本因对应投资策略移除而绝版无法获取的图鉴残留道具。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y8z683/where_does_this_thing_come_from/"
+      ],
+      "confidence": 0.35
+    },
+    {
+      "item_name": "欢愉星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.9,
+      "early_scaling_bonus": 0.82,
+      "plane_decay": [
+        0.98,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "千星商会",
+        "幻月游戏",
+        "群攻"
+      ],
+      "reasoning": "加入【欢愉】羁绊并获得欢愉技【极乐漩涡】，在S2姬子·启行与幻月/欢愉体系中能显著降低高阶欢愉成型门槛。",
+      "community_sentiment": "S2高人气大羁绊流派星徽，自带阿哈20%属性与全体100%欢愉技，助开7欢愉。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "分身墨镜",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.68,
+      "plane_decay": [
+        0.94,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "星核猎手"
+      ],
+      "reasoning": "自带白嫖专家单位并解锁双银狼联动，但强绑定银狼LV.999体系，社区细节样本较少。",
+      "community_sentiment": "直接白嫖1星专家【银狼】并在与银狼LV.999同场时双双+20%速与+20%增伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json"
+      ],
+      "confidence": 0.52
+    },
+    {
+      "item_name": "星核猎手卡带",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.96,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "星核猎手"
+      ],
+      "reasoning": "纯羁绊+1功能改件，体系内实用。",
+      "community_sentiment": "星核猎手羁绊计数+1，节省挂件人口。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.68
+    },
+    {
+      "item_name": "欢愉卡带",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.76,
+      "plane_decay": [
+        0.98,
+        0.96,
+        0.92
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "星核猎手"
+      ],
+      "reasoning": "不附带+版的双欢愉乘区，但作为+1羁绊格仍极具战略弹性。",
+      "community_sentiment": "功能等价欢愉转职（已有欢愉则羁绊+1），助冲高阶欢愉羁绊。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "病毒防火墙",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.38,
+      "plane_decay": [
+        0.85,
+        0.92,
+        0.96
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "独立易伤乘区，任何体系副辅均可直接携带。",
+      "community_sentiment": "骇客改件基础形态，效果同LV.1（全敌35%脆弱）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "破解芯片",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.7,
+      "plane_decay": [
+        0.98,
+        0.9,
+        0.8
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "20%降伤在A8_20高难前期防暴毙很实用。",
+      "community_sentiment": "首次穿戴即弱化多个节点敌人（10%血/20%伤/10%速），即时减压能力强。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json"
+      ],
+      "confidence": 0.68
+    },
+    {
+      "item_name": "专家邀请函",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.75,
+      "plane_decay": [
+        0.98,
+        0.96,
+        0.9
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "点击开启专家邀请函，在S2新增顾问体系下提供高弹性羁绊/经济或机制补强。",
+      "community_sentiment": "S2顾问机制核心道具，4选1专家顾问或金币，可开出强力羁绊/经济联动。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "垃圾袋",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.05,
+      "early_scaling_bonus": 0.0,
+      "plane_decay": [
+        0.3,
+        0.2,
+        0.1
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "无任何战斗加成，仅作为事件/彩蛋产物，实战应尽量避免占用装备格。",
+      "community_sentiment": "纯负面/占格彩蛋道具（无污染、无公害、无用处）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.45
+    },
+    {
+      "item_name": "金垃圾袋",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.22,
+      "early_scaling_bonus": 0.1,
+      "plane_decay": [
+        0.6,
+        0.5,
+        0.4
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "SSOT中类别标记为？？？，描述与黄金垃圾袋一致，社区缺乏实战价值讨论。",
+      "community_sentiment": "黄金垃圾袋的同名异体条目，彩蛋类道具无明确战斗数值。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json"
+      ],
+      "confidence": 0.3
+    },
+    {
+      "item_name": "以太钻头",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.58,
+      "early_scaling_bonus": 0.22,
+      "plane_decay": [
+        0.78,
+        0.88,
+        0.9
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+10%击破效率，权重1.0；因S2击破弱势、分解液与螺旋桨拉胯，优先拿去合成胜利之旗或闪光手榴弹。",
+      "community_sentiment": "偏功能/补位散件，主要合成闪光手榴弹/胜利之旗/行星钻地弹/动能激发剑。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "光能电池",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.88,
+      "early_scaling_bonus": 0.5,
+      "plane_decay": [
+        0.95,
+        1.0,
+        0.98
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+15初始能量，权重1.5；决定全队开局大招轴与核心充能装备，三面全程保值。",
+      "community_sentiment": "S2顶级功能散件，合成永动机/蓄能帆/冷笑话引擎/星航履等T0-T0.5装备。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "和平手枪",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.35,
+      "plane_decay": [
+        0.92,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+10%后台强度，权重1.5；本身合成蓄能帆与电磁弹射器两件T0-T0.5辅助装，泛用性稳健。",
+      "community_sentiment": "泛用副C/辅助散件，合成蓄能帆/电磁弹射器/反卫星狙击枪/未唱名面具。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "幸运星",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.48,
+      "plane_decay": [
+        0.96,
+        0.98,
+        0.94
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+5%幸运一击率，权重1.5；通往多条稀缺幸运乘区与成长装的关键胚子。",
+      "community_sentiment": "高价值暴击散件，合成高周波电锯/冷笑话引擎/反卫星狙击枪/胜利之旗/幻造巨铠。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "item_name": "折叠小刀",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        1.0,
+        0.95,
+        0.88
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+10%前台强度，权重2.0；几乎所有前台主C核心装均需小刀，前期散件抓取极高优先级。",
+      "community_sentiment": "S2最稀缺输出散件之一，合成火力风暴潮/高周波电锯/碎星斩舰刀等核心装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "生命之花",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.7,
+      "early_scaling_bonus": 0.42,
+      "plane_decay": [
+        0.9,
+        0.94,
+        0.92
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+5%生命增幅，权重1.0；S2因反螺旋舞步加入，生命之花不再只是防御胚子，攻防弹性大增。",
+      "community_sentiment": "S2价值回升，可合成新T0反螺旋舞步以及杀红眼/生命之环/热血沸腾拳。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "轮滑鞋",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.9
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+5%速度增幅，权重2.0；S2合成路径从双鞋转向风暴潮/反螺旋/星航履，前期价值极高。",
+      "community_sentiment": "S2核心速度散件，虽双鞋跌落但仍合成火力风暴潮/反螺旋舞步/电磁弹射器/星航履。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.89
+    },
+    {
+      "item_name": "量产型装甲",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.68,
+      "early_scaling_bonus": 0.25,
+      "plane_decay": [
+        0.75,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "基础+5%伤害减免，权重1.0；前期抓位次于输出散件，但二三面高难防暴毙价值显著攀升。",
+      "community_sentiment": "A8_20高难关键生存散件，合成幻造巨铠/流星飞翼/闪光手榴弹/很硬的甲。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "信心注入器",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.73,
+      "early_scaling_bonus": 0.42,
+      "plane_decay": [
+        0.88,
+        0.94,
+        0.95
+      ],
+      "best_archetypes": [
+        "小小巨人",
+        "治疗",
+        "连击",
+        "召唤"
+      ],
+      "reasoning": "折叠小刀+量产型装甲合成，攻防一体单拐功能装，但因消耗折叠小刀通常仅在主C输出装成型或小刀溢出时合成。",
+      "community_sentiment": "S2评T1，单体拉条/增益辅助触发时兼顾+30%前台强度与10%减伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "光能盾牌",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.5,
+      "early_scaling_bonus": 0.25,
+      "plane_decay": [
+        0.7,
+        0.85,
+        0.9
+      ],
+      "best_archetypes": [
+        "双龙吟",
+        "星间旅人",
+        "追击",
+        "守护"
+      ],
+      "reasoning": "光能电池+量产型装甲合成，半血触发600%防御护盾并免疫推条，仅适合砂金/杰帕德等高防盾辅在特定推条词缀下补位，且占用光能电池。",
+      "community_sentiment": "S2评T2，护盾输出体系式微，整体生存性价比不如闪光手榴弹与很硬的甲。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "item_name": "光速螺旋桨",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.36,
+      "early_scaling_bonus": 0.35,
+      "plane_decay": [
+        0.75,
+        0.82,
+        0.8
+      ],
+      "best_archetypes": [
+        "少女乐队",
+        "持续伤害",
+        "击破",
+        "幻月游戏"
+      ],
+      "reasoning": "轮滑鞋+以太钻头合成，每10点速度转2%前台强度/1%后台强度；因S2反重力皮靴退环境且风暴潮/反螺旋舞步全面胜出，优先级大幅下滑。",
+      "community_sentiment": "S2评T3，双鞋玩法没落后几乎无人问津，仅极少数高速转化体系备选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "item_name": "冷笑话引擎",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.91,
+      "early_scaling_bonus": 0.82,
+      "plane_decay": [
+        0.92,
+        0.98,
+        1.0
+      ],
+      "best_archetypes": [
+        "群攻",
+        "开拓银轨",
+        "能量",
+        "梦境交织"
+      ],
+      "reasoning": "幸运星+光能电池合成，施放终结技叠幸运一击率，S2环境5层满后继续叠幸运一击伤害（特权版明确为+16%），长轴大招循环收益极高，中后期上限爆炸。",
+      "community_sentiment": "S2加强后跻身T0，大招流核心（飞霄/黄泉/群攻）必带首选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "item_name": "动能激发剑",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.7,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.88,
+        0.92,
+        0.94
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "云上五骁",
+        "双龙吟",
+        "幻月游戏"
+      ],
+      "reasoning": "折叠小刀+以太钻头合成，回合初+耗点回战技点（每回合最多回3点），对丹恒·饮月等耗点核是质变功能装，对非耗点核几乎无用。",
+      "community_sentiment": "S2评T1，战技点续航极香但通用性较窄，目前主要配5费饮月君等重耗点C。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "反卫星狙击枪",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.58,
+      "plane_decay": [
+        0.94,
+        0.98,
+        0.96
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "追击",
+        "反击",
+        "千星商会"
+      ],
+      "reasoning": "和平手枪+幸运星合成，提供稀缺后台幸运一击伤害（+10%）与后台强度，因后台输出位泛用性略窄于前台电锯，综合定位T0.5。",
+      "community_sentiment": "S2评T0.5，后台版高周波电锯，克拉拉/镜流/后台副C优选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "反重力皮靴",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.42,
+      "early_scaling_bonus": 0.6,
+      "plane_decay": [
+        0.85,
+        0.8,
+        0.72
+      ],
+      "best_archetypes": [
+        "击破",
+        "连击",
+        "奇兽花园",
+        "少女乐队"
+      ],
+      "reasoning": "双轮滑鞋合成，每回合开始叠加15%速度增幅，机制仍为无限成长装；但S2节奏与角色改版后双鞋机会成本过高（占用火力风暴潮/反螺旋舞步/星航履胚子），社区建议非刚需不合。",
+      "community_sentiment": "S1绝对神装，但S2因阿雅/那刻夏不再依赖双鞋而大幅跌落至T3，仅少数高速核可用。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "item_name": "天基轨道炮",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.6,
+      "early_scaling_bonus": 0.35,
+      "plane_decay": [
+        0.9,
+        0.94,
+        0.92
+      ],
+      "best_archetypes": [
+        "追击",
+        "开拓银轨",
+        "千星商会",
+        "群攻"
+      ],
+      "reasoning": "双和平手枪合成，大幅提高后台强度（特权版附带120%独立最终伤害乘区），适合双枪溢出时给追击/后台副C佩戴。",
+      "community_sentiment": "S2评T2，后台版斩舰刀，因后台主C占比少而泛用性下降一档。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "很硬的甲",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.75,
+      "early_scaling_bonus": 0.35,
+      "plane_decay": [
+        0.75,
+        0.92,
+        1.0
+      ],
+      "best_archetypes": [
+        "守护",
+        "星间旅人",
+        "治疗",
+        "追击"
+      ],
+      "reasoning": "双量产型装甲合成，全队常驻18%伤害减免，单治疗队高难生存保障；双治疗成型后优先级会略降，中后期价值高于前期。",
+      "community_sentiment": "S2评T1，通用型全队18%减伤生存装，A8_20单奶阵容补防秒杀极强。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "战场进化手册",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.56,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.55,
+        0.78,
+        1.0
+      ],
+      "best_archetypes": [
+        "云上五骁",
+        "黄金大饭店",
+        "盗火行者",
+        "反击"
+      ],
+      "reasoning": "折叠小刀+光能电池合成，每星级提供10%速度与10%增伤；本质为跨节点升星成长装，1星收益薄弱且消耗小刀+电池两个高价值散件，机会成本高。",
+      "community_sentiment": "S2评T2，1-2星数值偏低，仅追3星低费/中费核心时才发挥最大收益。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "掩体生成枪",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.36,
+      "early_scaling_bonus": 0.25,
+      "plane_decay": [
+        0.78,
+        0.78,
+        0.72
+      ],
+      "best_archetypes": [
+        "治疗",
+        "仙舟舰队",
+        "持续伤害",
+        "星间旅人"
+      ],
+      "reasoning": "和平手枪+生命之花合成，回合开始给前台30%生命护盾，护盾数值在A8_20后期抗压不足，且无独立乘区或功能联动。",
+      "community_sentiment": "S2评T3，S1的护盾反伤玩法在S2基本行不通，性价比偏低。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "斩首行动",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.55,
+      "early_scaling_bonus": 0.3,
+      "plane_decay": [
+        0.7,
+        0.88,
+        0.96
+      ],
+      "best_archetypes": [
+        "持续伤害",
+        "云上五骁",
+        "梦境交织",
+        "仙舟舰队"
+      ],
+      "reasoning": "和平手枪+以太钻头合成，23名角色图鉴推荐但实战在非精英/非首领节点无被动收益；仅作为散件溢出时的Boss特攻过渡装。",
+      "community_sentiment": "S2评T2，即便对Boss吃满40%增伤也不如斩舰刀/电锯/风暴潮，且普通节点白板。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "杀红眼",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.65,
+      "plane_decay": [
+        0.95,
+        0.92,
+        0.82
+      ],
+      "best_archetypes": [
+        "持续伤害",
+        "群攻",
+        "反击",
+        "星间旅人"
+      ],
+      "reasoning": "折叠小刀+生命之花合成，每消灭1名敌人+25%伤害增幅，清杂与多波次节点成长快，但A8_20单体高血量Boss战叠层受限且占用稀缺小刀。",
+      "community_sentiment": "S2社区评T0.5，数值给得多但面对T0三幻神竞争略逊，适合万敌/群攻清杂。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "item_name": "武器大师",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.62,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.95,
+        0.9,
+        0.82
+      ],
+      "best_archetypes": [
+        "小小巨人",
+        "追击",
+        "连击",
+        "幻月游戏"
+      ],
+      "reasoning": "折叠小刀+和平手枪合成，23名角色推荐且前期全队即战力优秀；但在A8_20中后期全队固定+25%强度容易被高倍率稀释，且小刀优先留给风暴潮/电锯。",
+      "community_sentiment": "S2评T2，全队+25%前/后台强度很稳，但占用稀缺折叠小刀导致优先级受限。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "永动机",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.97,
+      "early_scaling_bonus": 0.7,
+      "plane_decay": [
+        0.95,
+        1.0,
+        1.0
+      ],
+      "best_archetypes": [
+        "仙舟舰队",
+        "召唤",
+        "能量",
+        "黄金大饭店"
+      ],
+      "reasoning": "双光能电池合成，进战直接激活终结技且每3次大招再白嫖1次；在A8_20严苛行动值上限下决定0AV启动与生存/爆发轴能否跑通，全周期顶级价值。",
+      "community_sentiment": "S2绝对人权T0启动装，开局满大让昔涟/知更鸟/关键C战力翻倍。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.94
+    },
+    {
+      "item_name": "流星飞翼",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.48,
+      "plane_decay": [
+        0.88,
+        0.94,
+        0.96
+      ],
+      "best_archetypes": [
+        "连击",
+        "召唤",
+        "奇兽花园",
+        "开拓银轨"
+      ],
+      "reasoning": "轮滑鞋+量产型装甲合成，有效缓解连击/奇兽花园/耗点阵容的战技点压力并全队加速，在主C装备成型后是高性价比辅助装。",
+      "community_sentiment": "S2评T1，S2非常缺战技点，开大回1点+全队提速15%的辅助功能装含金量高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "火力风暴潮",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.96,
+      "early_scaling_bonus": 0.92,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "幻月游戏",
+        "追击",
+        "星核猎手",
+        "千星商会"
+      ],
+      "reasoning": "轮滑鞋+折叠小刀合成，每次攻击无限叠加8%前/后台强度；在A8_20长线高压战斗中随出手次数滚雪球，前期合成即可贯穿三面，权重3.0且20名角色核心推荐。",
+      "community_sentiment": "S2公认T0人权输出成长装，飞霄/那刻夏等高频攻击C第一优先级。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/"
+      ],
+      "confidence": 0.93
+    },
+    {
+      "item_name": "热血沸腾拳",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.48,
+      "plane_decay": [
+        0.8,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "云上五骁",
+        "反击",
+        "召唤"
+      ],
+      "reasoning": "幸运星+生命之花合成，生命上限超5000后每1000生命转2%幸运一击率（最高40%），在生命体系中低成本补足独立幸运乘区，但非生命C收益偏低。",
+      "community_sentiment": "S2较上赛季明显加强，评T1，万敌/遐蝶/长夜月/镜流等生命C优选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "物质分解液",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.32,
+      "early_scaling_bonus": 0.25,
+      "plane_decay": [
+        0.65,
+        0.78,
+        0.85
+      ],
+      "best_archetypes": [
+        "奇兽花园",
+        "连击",
+        "群攻",
+        "梦境交织"
+      ],
+      "reasoning": "生命之花+以太钻头合成，虽为最大生命值真伤独立乘区，但严格限制为每回合首次攻击且随机单体3%，无法高频触发，S2社区普遍评价为鸡肋。",
+      "community_sentiment": "S2公认陷阱装T3，每回合仅触发1次随机目标3%真伤，实战收益极低。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "生命之环",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.4,
+      "plane_decay": [
+        0.88,
+        0.95,
+        0.98
+      ],
+      "best_archetypes": [
+        "治疗",
+        "小小巨人",
+        "持续伤害",
+        "星间旅人"
+      ],
+      "reasoning": "双生命之花合成，不占输出散件，全队提血上限在A8_20高难中能直接抬高防一击线并放大生命模型奶/输出收益。",
+      "community_sentiment": "S2评T1，全队生命上限+15%兼顾治疗/防秒杀，风堇/白露专属级好装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "电磁弹射器",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.85,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.92,
+        0.96,
+        0.98
+      ],
+      "best_archetypes": [
+        "小小巨人",
+        "追击",
+        "连击",
+        "能量"
+      ],
+      "reasoning": "轮滑鞋+和平手枪合成，后台进战行动提前50%（特权版100%），解决A8_20开局抢轴与先手启动痛点，基础属性亦优秀。",
+      "community_sentiment": "S2评T0.5，开局抢先手拉条神装，周日/花火/阮梅/知更鸟等极度好用。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "item_name": "痛觉阻断芯片",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.58,
+      "early_scaling_bonus": 0.28,
+      "plane_decay": [
+        0.72,
+        0.88,
+        0.94
+      ],
+      "best_archetypes": [
+        "治疗",
+        "星间旅人",
+        "守护",
+        "小小巨人"
+      ],
+      "reasoning": "生命之花+量产型装甲合成，10名治疗/守护角色推荐，生存收益稳定但相比闪光手榴弹与很硬的甲需依赖先手施放治疗/护盾，防开局秒杀稍逊。",
+      "community_sentiment": "S2评T2，中规中矩的奶/盾辅助生存装，提供治疗/护盾后15%减伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "碎星斩舰刀",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.5,
+      "plane_decay": [
+        0.95,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "反击",
+        "星核猎手",
+        "持续伤害"
+      ],
+      "reasoning": "双折叠小刀合成，S2强化后兼顾增伤与大幅前台强度双乘区（特权版更附带120%独立最终伤害乘区），25名角色最优推荐，但消耗2把小刀合成门槛偏高。",
+      "community_sentiment": "S2大幅加强（增伤+前台强度双区），评T0.5，仅略低于风暴潮与电锯。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "item_name": "绝对热量",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.48,
+      "early_scaling_bonus": 0.3,
+      "plane_decay": [
+        0.78,
+        0.86,
+        0.88
+      ],
+      "best_archetypes": [
+        "治疗",
+        "小小巨人",
+        "仙舟舰队",
+        "持续伤害"
+      ],
+      "reasoning": "生命之花+光能电池合成，全队行动回血+大招回能（唯一装备）；S1曾配合符玄实现无限续航，S2节奏加快且光能电池更优先给永动机/蓄能帆/星航履。",
+      "community_sentiment": "S2较S1优先度下降（T2-T3），后期生存吃紧时可给奶妈补1件，但占电池。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "胜利之旗",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.85,
+        0.95,
+        1.0
+      ],
+      "best_archetypes": [
+        "连击",
+        "幻月游戏",
+        "星核猎手",
+        "小小巨人"
+      ],
+      "reasoning": "幸运星+以太钻头合成，全队+12%幸运一击率且可叠加抵抗4次控制，19名角色推荐；既补全队稀缺幸运暴击乘区又防A8_20强控断轴，中后期极稳。",
+      "community_sentiment": "S2评T1，后期万用光环增伤+4次免控，多余装备必合功能乘区装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "item_name": "蓄能帆",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.92,
+      "early_scaling_bonus": 0.62,
+      "plane_decay": [
+        0.92,
+        0.98,
+        1.0
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "欢愉",
+        "千星商会",
+        "小小巨人"
+      ],
+      "reasoning": "和平手枪+光能电池合成，每经过1点行动值固定回2点能量（唯一装备），大幅加速拉条/增益辅助循环，几乎所有主流A8_20队伍都能稳定消化。",
+      "community_sentiment": "S2辅助T0充能装，周日/花火/知更鸟等拉条与高频开大辅助核心。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "虫洞掘进钻头",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.38,
+      "early_scaling_bonus": 0.3,
+      "plane_decay": [
+        0.85,
+        0.82,
+        0.72
+      ],
+      "best_archetypes": [
+        "击破",
+        "星间旅人",
+        "仙舟舰队",
+        "梦境交织"
+      ],
+      "reasoning": "双以太钻头合成，提供250%击破特攻与大幅削韧效率，属击破独立乘区；但在S2 A8_20环境中击破队上限不足，除专精击破外几乎不主动合成。",
+      "community_sentiment": "S2评T3，击破体系整体弱势（波提欧降费/流萤削弱），仅雪衣等极少数角色可用。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "行星钻地弹",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.63,
+      "early_scaling_bonus": 0.35,
+      "plane_decay": [
+        0.82,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "星核猎手",
+        "持续伤害",
+        "千星商会"
+      ],
+      "reasoning": "以太钻头+光能电池合成，攻击挂35%脆弱易伤，给高频群体辅助佩戴可显著破防A8_20高血量精英与Boss，14名角色推荐，与追逐星辰互补。",
+      "community_sentiment": "S2评T2，与追逐星辰同享35%【脆弱】独立易伤，且配方更省核心散件。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "追逐星辰",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.62,
+      "early_scaling_bonus": 0.35,
+      "plane_decay": [
+        0.82,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "千星商会",
+        "梦境交织",
+        "击破",
+        "群攻"
+      ],
+      "reasoning": "轮滑鞋+幸运星合成，攻击挂35%脆弱易伤，本身为稀缺独立易伤乘区；但因占用轮滑鞋与幸运星两个核心散件，通常仅在多余散件时为副C补1件。",
+      "community_sentiment": "S2评T2，提供35%敌方【脆弱】独立易伤乘区，适合副C/高频角色每局补1件。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "闪光手榴弹",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.3,
+      "plane_decay": [
+        0.65,
+        0.9,
+        1.0
+      ],
+      "best_archetypes": [
+        "追击",
+        "星间旅人",
+        "仙舟舰队",
+        "群攻"
+      ],
+      "reasoning": "量产型装甲+以太钻头合成，敌方全体【虚弱】降伤20%（特权40%），在A8_20敌人伤害极高环境下是防止开局被小怪/Boss秒杀的核心生存功能装。",
+      "community_sentiment": "S2高难A8_20评T1（低难一般），敌方进战降伤20%防暴毙性价比高于光能盾牌。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "item_name": "随便骰子",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": "dice",
+      "power_score": 0.58,
+      "early_scaling_bonus": 0.52,
+      "plane_decay": [
+        0.95,
+        0.82,
+        0.65
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "双幸运星合成，占满3格装备栏每节点随机填2件装备；前期缺装或仙舟/装备数羁绊时弹性不错，但后期会锁死核心C的定向三神装格子且随机方差大。",
+      "community_sentiment": "S2评T2，高度看脸但在仙舟舰队或吃装备数量的体系中前期过渡/凑数优先级高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "高周波电锯",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.98,
+        1.0,
+        0.96
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "云上五骁",
+        "反击",
+        "奇兽花园"
+      ],
+      "reasoning": "折叠小刀+幸运星合成，前台直接提供稀缺的幸运一击伤害乘区（+10%）与幸运一击率/前台强度底子，24名角色最优推荐，除纯DoT外几乎所有前台C通吃。",
+      "community_sentiment": "S2最通用万能T0输出装，开局有幸运星+小刀基本无脑合成。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/"
+      ],
+      "confidence": 0.92
+    },
+    {
+      "item_name": "红钻",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.9,
+      "early_scaling_bonus": 0.7,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.88
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "可定向拼出大羁绊阵营星徽（如千星商会/幻月游戏/仙舟舰队）或合财富宝钻，前期拿到可定型整局上限。",
+      "community_sentiment": "极高战略价值合成胚子，用于合成阵营星徽或与蓝钻合成财富宝钻（人口+1）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "蓝钻",
+      "category": "component",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.9,
+      "early_scaling_bonus": 0.7,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.88
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "可定向拼出核心流派星徽（如欢愉/能量/追击/连击/召唤）或合财富宝钻，前期灵活度极高。",
+      "community_sentiment": "极高战略价值合成胚子，用于合成流派星徽或与红钻合成财富宝钻（人口+1）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "财富宝钻",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.97,
+      "early_scaling_bonus": 0.92,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.94
+      ],
+      "best_archetypes": [
+        "通用",
+        "千星商会",
+        "幻月游戏"
+      ],
+      "reasoning": "红钻+蓝钻合成，直接+1人口突破上限并附带持续经济产出，是高难局突破大羁绊与后期战力天花板的顶级神装。",
+      "community_sentiment": "S2顶级战略功能装，无论穿戴与否团队规模上限+1且每3备战阶段+1金。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "星间旅人星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.66,
+      "plane_decay": [
+        0.92,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "星间旅人",
+        "仙舟舰队",
+        "击破",
+        "小小巨人"
+      ],
+      "reasoning": "加入【星间旅人】羁绊，常规大羁绊拼图，非目标阵容可用冶金炉重铸。",
+      "community_sentiment": "标准阵营星徽，6名角色图鉴推荐，用于补高阶星间旅人羁绊。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.68
+    },
+    {
+      "item_name": "击破星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.64,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.9,
+        0.88,
+        0.8
+      ],
+      "best_archetypes": [
+        "击破",
+        "持续伤害",
+        "星间旅人",
+        "星核猎手"
+      ],
+      "reasoning": "加入【击破】羁绊，仅在走专精击破或雪衣体系时有抓取价值，否则优先用冶金炉重铸。",
+      "community_sentiment": "提供150%击破特攻，但S2击破体系整体偏弱导致优先级靠后。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "item_name": "持续伤害星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.68,
+      "plane_decay": [
+        0.92,
+        0.95,
+        0.94
+      ],
+      "best_archetypes": [
+        "持续伤害",
+        "治疗",
+        "黄金大饭店",
+        "召唤"
+      ],
+      "reasoning": "加入【持续伤害】羁绊，给高频群攻C或辅助佩戴可加速叠毒并凑高阶DoT羁绊。",
+      "community_sentiment": "S2 DoT体系（卡芙卡/希露瓦幸运DoT）表现亮眼，攻击附300%攻击力业火DoT。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "item_name": "治疗星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.58,
+      "plane_decay": [
+        0.85,
+        0.92,
+        0.95
+      ],
+      "best_archetypes": [
+        "治疗",
+        "仙舟舰队",
+        "持续伤害",
+        "奇兽花园"
+      ],
+      "reasoning": "加入【治疗】羁绊，适合高速/高血量功能位在A8_20补续航与开高阶治疗羁绊。",
+      "community_sentiment": "行动为全体前台回10%装备者生命上限血量，高频行动位佩戴可兼职副奶。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.74
+    },
+    {
+      "item_name": "群攻星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.66,
+      "plane_decay": [
+        0.94,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "群攻",
+        "奇兽花园",
+        "反击",
+        "幻月游戏"
+      ],
+      "reasoning": "加入【群攻】羁绊，对大黑塔/群攻体系补羁绊顺手，但单Boss波次加成缩水。",
+      "community_sentiment": "按场上敌人数每名+8%前/后台强度，清杂与多怪波次收益稳健。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "能量星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.85,
+      "early_scaling_bonus": 0.75,
+      "plane_decay": [
+        0.94,
+        0.98,
+        0.96
+      ],
+      "best_archetypes": [
+        "能量",
+        "欢愉",
+        "幻月游戏",
+        "千星商会"
+      ],
+      "reasoning": "加入【能量】羁绊，6名角色推荐，与冷笑话引擎/永动机形成优质循环联动。",
+      "community_sentiment": "强泛用流派星徽，所有伤害视为终结技且开大固定回10能量，适配大招核。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "追击星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.83,
+      "early_scaling_bonus": 0.74,
+      "plane_decay": [
+        0.95,
+        0.96,
+        0.94
+      ],
+      "best_archetypes": [
+        "追击",
+        "幻月游戏",
+        "能量",
+        "仙舟舰队"
+      ],
+      "reasoning": "加入【追击】羁绊，自带10%自拉条并能把非追击大核转入追击联动轴，实用性高。",
+      "community_sentiment": "强机制流派星徽，所有伤害视为追击伤害且行动后拉条10%。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "item_name": "冶金炉",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "reforge",
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.5,
+      "plane_decay": [
+        0.78,
+        0.94,
+        0.98
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "可重铸单件装备或整套角色装备为同类型随机装；S2攻略强调在角色身上堆2-3个非目标星徽后用冶金炉批量重铸追千星商会/高羁绊星徽，中后期翻盘价值极高。",
+      "community_sentiment": "高上限重铸弹性神具，S2社区重点用于把歪出的星徽/废进阶装重铸为目标大羁绊星徽。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "item_name": "员工投影仪",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.68,
+      "plane_decay": [
+        0.92,
+        0.96,
+        0.82
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "可复制3费及以下角色，一二面稳血提星与提前锁3星核心（如阿雅/青雀/千星低费成员）弹性极佳。",
+      "community_sentiment": "中前期节奏利器，加速1-3费核心赌狗追3星或补关键3费羁绊卡。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "好运令牌",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.85,
+      "early_scaling_bonus": 0.65,
+      "plane_decay": [
+        0.95,
+        0.98,
+        0.94
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "对主C或核心辅使用可直接精准摸到火力风暴潮/永动机/电锯等核心装，彻底规避散件合成歪装风险。",
+      "community_sentiment": "极低方差的定向装备获取工具，从目标角色4件推荐进阶装中任选1件。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "完美投影仪",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.94,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.72,
+        0.9,
+        1.0
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "可复制任意费用角色（含5费），在A8_20三面是追3星5费/稳定2星昔涟/银狼LV.999/帕姆王的核心弹性资源；S2千星商店9金买3个甚至可净赚6金。",
+      "community_sentiment": "顶级追高费3星/锁关键5费2星神具，保底亦值5金币。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "拆装扳手",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "wrench",
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.9,
+        0.96,
+        0.92
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "单次取下角色全部装备；在A8_20中可避免为保连胜合出的核心装锁死在1-2费打工仔身上，二三面换核节点价值最高。",
+      "community_sentiment": "高频刚需弹性消耗品，支撑打工过渡向后期高费核无损换装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "特权赋予卡",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.9,
+      "early_scaling_bonus": 0.5,
+      "plane_decay": [
+        0.8,
+        0.95,
+        1.0
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "对已成型T0进阶装备使用收益最大化，建议等核心输出或启动装合成后再升格，中后期收益极高。",
+      "community_sentiment": "单次将核心进阶装升格为特权装备（数值约1.5x~2x），给永动机/风暴潮/反螺旋/电锯质变。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "精密拆装扳手",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "wrench",
+      "power_score": 0.96,
+      "early_scaling_bonus": 0.85,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "允许一面放心给打工C合满成长装/战力装保血连胜，中后期零损耗转移给4-5费主C，大幅提升阵容转阵与装备复用弹性。",
+      "community_sentiment": "顶级永久弹性工具，无限次无损拆装且多余扳手转1金币，彻底消除前期合装顾虑。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "item_name": "特权武装箱",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.75,
+      "plane_decay": [
+        0.96,
+        1.0,
+        1.0
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "从4件特权装备中选1件，前期拿到T0特权成长装可直接起飞，三面亦能补关键特权启动/输出装。",
+      "community_sentiment": "4选1直接获取特权装备，跳过散件合成并自带升格，整局顶级战力爆发。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "简易武装箱",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.68,
+      "plane_decay": [
+        1.0,
+        0.92,
+        0.82
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "从4件简易装备中选1件，前期凑齐T0成装配方弹性极高。",
+      "community_sentiment": "4选1定向补关键散件胚子（小刀/电池/轮滑鞋/幸运星），大幅降低卡散件风险。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "进阶武装箱",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.9
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "从4件进阶装备中选1件，一面摸到火力风暴潮/永动机/高周波电锯可立即确立连胜节奏。",
+      "community_sentiment": "4选1直接获取成装进阶装备，前期稳血与定向补核心装弹性极强。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "阿哈·简易武装箱",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.68,
+      "early_scaling_bonus": 0.65,
+      "plane_decay": [
+        0.98,
+        0.9,
+        0.78
+      ],
+      "best_archetypes": [
+        "欢愉"
+      ],
+      "reasoning": "从4件阿哈简易装备中选1件，服务于阿哈装备合成，泛用度限于欢愉体系。",
+      "community_sentiment": "欢愉/阿哈体系4选1阿哈散件箱。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.6
+    },
+    {
+      "item_name": "星徽秘典",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "emblem_box",
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.88,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.92
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "点击开启从4件星徽中任选1件；S2经济与大羁绊攻略（如千星商会/幻月游戏/7欢愉）指出前期拿到星徽秘典往往直接奠定胜局。",
+      "community_sentiment": "S2社区评为改变对局走向的顶级消耗品，4选1星徽直接决定6千星商会/高阶大羁绊能否成型。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "5费聘用书",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.92,
+      "early_scaling_bonus": 0.6,
+      "plane_decay": [
+        0.88,
+        0.96,
+        1.0
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "点击从4名5费角色中选1名，二面提前摸到可极大加速阵容成型，三面稳定补2星/追3星。",
+      "community_sentiment": "4选1定向找5费核心（昔涟/银狼LV.999/帕姆王等），提前跨人口锁大核。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "4费聘用书",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.62,
+      "plane_decay": [
+        0.95,
+        0.98,
+        0.88
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "点击从4名4费角色中选1名，显著降低D牌找4费主C/核心辅助的方差。",
+      "community_sentiment": "4选1定向找4费核心或关键羁绊紫卡，二面锁血成型利器。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "3费聘用书",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.65,
+      "plane_decay": [
+        0.98,
+        0.92,
+        0.74
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "点击从4名3费角色中选1名，一面提前拿到3费主C能带来明显战力压制。",
+      "community_sentiment": "4选1补3费核心卡，一二面凑羁绊与提星实用。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "item_name": "2费聘用书",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.62,
+      "early_scaling_bonus": 0.62,
+      "plane_decay": [
+        1.0,
+        0.84,
+        0.6
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "点击从4名2费角色中选1名，前期节奏价值高于后期。",
+      "community_sentiment": "一面补2费过渡核心/凑羁绊工具，后期主要用于补尾数或卖钱。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "1费聘用书",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.54,
+      "early_scaling_bonus": 0.58,
+      "plane_decay": [
+        1.0,
+        0.76,
+        0.5
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "点击从4名1费角色中选1名，一面稳血有用，中后期弹性弱。",
+      "community_sentiment": "开局速2星打工或补1费羁绊挂件，后期价值低。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "实习生投影仪",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.68,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        1.0,
+        0.82,
+        0.55
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "仅限1费角色复制，适合开局速2星稳血或1费赌狗追3星，三面价值显著下降。",
+      "community_sentiment": "一面赌1费3星或保连胜提2星的低费节奏工具，后期边际收益衰减明显。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "千星特权卡",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.96,
+      "early_scaling_bonus": 0.85,
+      "plane_decay": [
+        0.95,
+        1.0,
+        1.0
+      ],
+      "best_archetypes": [
+        "千星商会",
+        "通用"
+      ],
+      "reasoning": "与商店刷新强联动，在千星商会/高经济刷店阵容中可产出大量特权装备，将T0成长/启动装数值近乎翻倍，整局上限极高。",
+      "community_sentiment": "顶级永久装备升格器，每刷新15次商店即可多升1件特权装备，后期拉满整队特权装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "item_name": "幻月·主角光环",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.88,
+      "early_scaling_bonus": 0.78,
+      "plane_decay": [
+        0.98,
+        0.96,
+        0.9
+      ],
+      "best_archetypes": [
+        "幻月游戏",
+        "通用"
+      ],
+      "reasoning": "S2新增Plot Armor（主角光环）机制道具，前期尽早赋予核心C可吃满整局机制红利。",
+      "community_sentiment": "S2核心赛季机制消耗品，为角色赋予1次主角光环，可触发强力专属增益或羁绊联动。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "item_name": "开拓·实习生投影仪",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.62,
+      "early_scaling_bonus": 0.68,
+      "plane_decay": [
+        1.0,
+        0.8,
+        0.52
+      ],
+      "best_archetypes": [
+        "开拓银轨"
+      ],
+      "reasoning": "限定1费【开拓银轨】角色复制，前期稳血好用，后期衰减快。",
+      "community_sentiment": "开拓银轨一面低费提星工具。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.68
+    },
+    {
+      "item_name": "开拓·员工投影仪",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.65,
+      "plane_decay": [
+        0.92,
+        0.94,
+        0.8
+      ],
+      "best_archetypes": [
+        "开拓银轨"
+      ],
+      "reasoning": "限定3费及以下【开拓银轨】角色复制，体系内一二面节奏平滑。",
+      "community_sentiment": "开拓银轨体系中前期提星工具，加速3费以下开拓角色成型。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.7
+    },
+    {
+      "item_name": "开拓·完美投影仪",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.88,
+      "early_scaling_bonus": 0.52,
+      "plane_decay": [
+        0.72,
+        0.9,
+        1.0
+      ],
+      "best_archetypes": [
+        "开拓银轨"
+      ],
+      "reasoning": "限定【开拓银轨】任意费用角色复制，在该体系内等价完美投影仪，非开拓体系无法使用。",
+      "community_sentiment": "开拓银轨体系专属完美投影仪，三面追高费开拓核极强。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "阿哈·拆装扳手",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "wrench",
+      "power_score": 0.7,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.85,
+        0.92,
+        0.9
+      ],
+      "best_archetypes": [
+        "欢愉"
+      ],
+      "reasoning": "仅对阿哈指示器生效，可无损取下阿哈装备重新分配，仅在走欢愉阿哈体系时发挥价值。",
+      "community_sentiment": "欢愉/阿哈体系专用拆装工具，提升阿哈专属装调整弹性。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.65
+    },
+    {
+      "item_name": "阿哈·冶金炉",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "reforge",
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.8,
+        0.92,
+        0.94
+      ],
+      "best_archetypes": [
+        "欢愉"
+      ],
+      "reasoning": "对阿哈指示器使用，重铸一件阿哈装备并4选1，极大降低随机歪装风险，限欢愉体系使用。",
+      "community_sentiment": "欢愉体系定向4选1重铸器，方差远低于普通冶金炉。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.65
+    },
+    {
+      "item_name": "阿哈·特权赋予卡",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.8,
+        0.94,
+        0.98
+      ],
+      "best_archetypes": [
+        "欢愉"
+      ],
+      "reasoning": "对阿哈指示器使用，将一件阿哈进阶装备升为特权版，体系内上限可观。",
+      "community_sentiment": "欢愉/阿哈体系专属特权升格卡，强化阿哈进阶装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.62
+    },
+    {
+      "item_name": "奇美拉投影仪",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "recruit",
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.6,
+      "plane_decay": [
+        0.92,
+        0.95,
+        0.88
+      ],
+      "best_archetypes": [
+        "奇兽花园"
+      ],
+      "reasoning": "仅用于奇兽花园组件，定向选1个角色专属奇美拉获得1星复制，体系内稳定提上限。",
+      "community_sentiment": "奇兽花园体系专属奇美拉复制工具，加速专属奇美拉升星。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.6
+    },
+    {
+      "item_name": "奇巧零食",
+      "category": "consumable",
+      "normal_tier": null,
+      "consumable_role": "other",
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.58,
+      "plane_decay": [
+        0.88,
+        0.95,
+        0.94
+      ],
+      "best_archetypes": [
+        "奇兽花园"
+      ],
+      "reasoning": "越后期给高星奇美拉升星收益越高，但严格绑定奇兽花园体系。",
+      "community_sentiment": "奇兽花园体系专属升星道具，直接使选定专属奇美拉提升1星。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml"
+      ],
+      "confidence": 0.6
+    },
+    {
+      "item_name": "数据拷贝仪",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.8,
+      "plane_decay": [
+        1.0,
+        0.92,
+        0.82
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏",
+        "千星商会"
+      ],
+      "reasoning": "前期发育弹性强，适合挂给核心过渡/赌狗角色。",
+      "community_sentiment": "骇客改件基础形态，效果同LV.1（每3战复制自身+30%额外复制）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.74
+    },
+    {
+      "item_name": "扑满病毒",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.82,
+      "plane_decay": [
+        1.0,
+        0.9,
+        0.7
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "千星商会"
+      ],
+      "reasoning": "前期发育不错，但触发概率低于扑满病毒+。",
+      "community_sentiment": "基础打宝经济改件，非首领节点概率刷扑满掉奖励。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.64
+    },
+    {
+      "item_name": "战技点奖券",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.65,
+      "plane_decay": [
+        0.95,
+        0.94,
+        0.88
+      ],
+      "best_archetypes": [
+        "连击",
+        "开拓银轨",
+        "奇兽花园"
+      ],
+      "reasoning": "高频耗点C佩戴时兼具产金发育与爆发额外回合上限，方差偏大但下限不亏。",
+      "community_sentiment": "耗点抽奖功能装，消耗战技点有概率抽额外回合+2点或直接产1金币。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json"
+      ],
+      "confidence": 0.52
+    },
+    {
+      "item_name": "坍缩奇点",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.78,
+      "plane_decay": [
+        0.95,
+        0.92,
+        0.88
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "完美通关永久+2%属性加成，战败-5%；前期强力连胜局收益极佳，但A8_20高压翻车惩罚重，社区讨论相对冷门。",
+      "community_sentiment": "高风险高回报滚雪球成长装，连胜不断叠加属性但战败反扣5%。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.5
+    },
+    {
+      "item_name": "数据体",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.8,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏"
+      ],
+      "reasoning": "越后期原角色属性越高则数据体收益越恐怖，属中后期独立乘区继承装，但社区实测资料较少。",
+      "community_sentiment": "继承原角色60%前/后台强度、幸运一击率与幸运一击伤害的高上限复制装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json"
+      ],
+      "confidence": 0.45
+    },
+    {
+      "item_name": "红烧狮子头",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.85,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.9
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "反击",
+        "云上五骁"
+      ],
+      "reasoning": "越早佩戴越强，兼具永久血量成长与普攻/战技增伤，在生命/烧血/反击C手中三面血量极其夸张。",
+      "community_sentiment": "黄金大饭店核心成长菜品，受击/耗血永久+5生命上限，4饭店时成长翻倍（含已叠层数）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.65
+    },
+    {
+      "item_name": "蝶豆糕",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.48,
+      "plane_decay": [
+        0.9,
+        0.92,
+        0.9
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "召唤",
+        "治疗"
+      ],
+      "reasoning": "适合忆灵/清杂主C兼顾输出与续航，但后期对单Boss战击杀回血触发频率下降。",
+      "community_sentiment": "攻防兼备菜品，提供装备者及忆灵增伤+击杀回前台25%血量。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.6
+    },
+    {
+      "item_name": "迷境烤红薯",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.88,
+      "plane_decay": [
+        1.0,
+        0.95,
+        0.85
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "治疗",
+        "连击"
+      ],
+      "reasoning": "前期提供稳定经验加速拉人口与小队血量容错，战斗中还能对友方技能附带增伤，一二面发育弹性极高。",
+      "community_sentiment": "极强发育+回血功能菜品，进新节点吃红薯给经验与小队血量，4饭店无限吃。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.65
+    },
+    {
+      "item_name": "救世烩面",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.85,
+        0.94,
+        1.0
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "开拓银轨"
+      ],
+      "reasoning": "前台加前台强度、后台加全队增伤；4黄金大饭店下给5费大核佩戴数值极为夸张，后期上限高。",
+      "community_sentiment": "高费核爆伤菜品，4饭店效果直接乘以装备者费用倍数（5费直接5倍）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.65
+    },
+    {
+      "item_name": "明星苏乐达",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.82,
+      "plane_decay": [
+        1.0,
+        0.9,
+        0.75
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "千星商会",
+        "连击"
+      ],
+      "reasoning": "前期给1-2费核心佩戴可极低成本追3星并滚经济，一二面价值远高于三面。",
+      "community_sentiment": "1/2费赌狗神菜，进新节点50%概率白嫖装备者1星复制，4饭店3星再+80%增伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.64
+    },
+    {
+      "item_name": "欢聚套餐",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.62,
+      "plane_decay": [
+        0.88,
+        0.96,
+        1.0
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "追击",
+        "欢愉"
+      ],
+      "reasoning": "4名角色图鉴推荐，4饭店激活后60%幸运一击伤害是极稀缺的全队爆发独立乘区，中后期收益极高。",
+      "community_sentiment": "黄金大饭店强力幸运乘区菜品，全队幸运一击率+4饭店给4人口以上羁绊角色+60%幸运一击伤害。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.68
+    },
+    {
+      "item_name": "超载能源模块",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.88,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.92,
+        0.98,
+        1.0
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "帕姆王"
+      ],
+      "reasoning": "严格限定帕姆王穿戴，兼具独立真伤倍率放大、充能与跨节点资源成长，是帕姆王成型核心。",
+      "community_sentiment": "帕姆王专属核心模块，真伤记录倍率+20%、行动回10能且每节点按星级产10/20/100开拓力。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "进化改装模块",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.85,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.85,
+        0.95,
+        1.0
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "帕姆王"
+      ],
+      "reasoning": "严格限定帕姆王穿戴，等价白嫖1张可复用特权赋予卡，配合T0进阶装收益极高。",
+      "community_sentiment": "帕姆王专属特权化模块，战前将首件进阶装临时变为特权装备。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "领航旗帜",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.7,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.92,
+        0.92,
+        0.88
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "能量"
+      ],
+      "reasoning": "数值扎实但属常规增伤区，适合战技-终结技交替输出位。",
+      "community_sentiment": "常规战技/终结技双30%增伤装，施放战技叠至多30%大招增伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.58
+    },
+    {
+      "item_name": "击云掣电",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.48,
+      "plane_decay": [
+        0.92,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "连击",
+        "云上五骁",
+        "开拓银轨"
+      ],
+      "reasoning": "精准契合饮月等耗点普攻核，提供稀缺幸运爆伤，泛用度较窄。",
+      "community_sentiment": "普攻C特化羁绊装，30%普攻增伤叠加耗点转化至多30%幸运一击伤害。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.6
+    },
+    {
+      "item_name": "无名的证明",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.5,
+      "plane_decay": [
+        0.92,
+        0.96,
+        0.98
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "星间旅人"
+      ],
+      "reasoning": "4名角色图鉴推荐，在A8_20超高血量Boss战中12%斩杀线等价海量有效输出，全周期表现扎实。",
+      "community_sentiment": "强力羁绊输出装，大幅强度叠加12%血线直接斩杀独立机制。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.7
+    },
+    {
+      "item_name": "开拓的鸣笛",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.9,
+        0.96,
+        0.98
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "能量"
+      ],
+      "reasoning": "4名角色图鉴推荐，配合高频开大位可快速叠光轨全队提强并补群体列车伤害。",
+      "community_sentiment": "开拓银轨核心机制装，开大召唤星穹列车撞击全敌并叠【光轨】全队+30%强度。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.7
+    },
+    {
+      "item_name": "炫酷墨镜LV.1",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.66,
+      "early_scaling_bonus": 0.48,
+      "plane_decay": [
+        0.75,
+        0.86,
+        0.9
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏"
+      ],
+      "reasoning": "前期基本白板，数值上限明显低于LV.2/LV.3。",
+      "community_sentiment": "隐藏分达180/240分+15%/30%增伤，过渡型阶梯增伤改件。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.58
+    },
+    {
+      "item_name": "幻月游戏卡带",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.82,
+      "plane_decay": [
+        1.0,
+        0.9,
+        0.72
+      ],
+      "best_archetypes": [
+        "幻月游戏",
+        "星核猎手"
+      ],
+      "reasoning": "无羁绊+1且限3费以下，适合一二面稳步追低中费星级。",
+      "community_sentiment": "每2战白嫖1个3费及以下幻月游戏角色，前期刷卡提星工具。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.68
+    },
+    {
+      "item_name": "管理员手⬛？！",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.75,
+      "plane_decay": [
+        0.95,
+        0.98,
+        1.0
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "与管理员手套？！同属极稀有彩蛋终极改件，SSOT中以乱码名独立建档，缺乏大样本数据故给低置信度。",
+      "community_sentiment": "管理员手套？！的骇客乱码变体条目，描述一致（有限接管整场货币战争）。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json"
+      ],
+      "confidence": 0.38
+    },
+    {
+      "item_name": "翻飞之币",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.8,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.92
+      ],
+      "best_archetypes": [
+        "赛飞儿",
+        "千星商会",
+        "群攻"
+      ],
+      "reasoning": "前期越早登场赛飞儿叠层越高，同时兼顾战斗成长与经济回报。",
+      "community_sentiment": "赛飞儿固有成长装，击杀永久充能提高伤害记录倍率，进首领节点每15充能换1金币。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "反螺旋舞步",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.93,
+      "early_scaling_bonus": 0.88,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.94
+      ],
+      "best_archetypes": [
+        "奇兽花园",
+        "连击",
+        "击破",
+        "仙舟舰队"
+      ],
+      "reasoning": "生命之花+轮滑鞋合成，每次普攻/战技叠加5%伤害增幅，不消耗稀缺折叠小刀即可与火力风暴潮形成乘区互补，极度契合连击/奇兽花园/高频战技C。",
+      "community_sentiment": "S2新晋T0成长装，与火力风暴潮组成双独立乘区无限叠加。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "item_name": "星航履",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.58,
+      "plane_decay": [
+        0.94,
+        0.98,
+        0.96
+      ],
+      "best_archetypes": [
+        "持续伤害",
+        "欢愉",
+        "仙舟舰队",
+        "星核猎手"
+      ],
+      "reasoning": "光能电池+轮滑鞋合成，兼顾高基础速度与每回合稳定回能（唯一装备），18名角色推荐，在DoT/欢愉/仙舟等需高速高频开大体系中表现极佳。",
+      "community_sentiment": "S2新装T0.5，高额速度+每回合固定回10%能量上限，开局开大辅助顶格启动。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "未唱名面具",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.64,
+      "early_scaling_bonus": 0.4,
+      "plane_decay": [
+        0.85,
+        0.92,
+        0.95
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "追击",
+        "千星商会",
+        "星间旅人"
+      ],
+      "reasoning": "量产型装甲+和平手枪合成，按命途分别提供记忆+80%强度、欢愉+40%欢愉度与+40%欢愉增伤（双独立乘区）、其他35%减伤；特化阵容强，泛用度一般。",
+      "community_sentiment": "S2新装特化型装备（T1-T2），欢愉与记忆命途收益极高，通用度受限。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "幻造巨铠",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.75,
+      "plane_decay": [
+        0.95,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "反击",
+        "黄金大饭店",
+        "星间旅人",
+        "机心巧匠"
+      ],
+      "reasoning": "量产型装甲+幸运星合成，受击或耗血即可叠加6%前/后台强度（单次行动限1次），在A8_20高频敌攻与刃/反击体系中叠层极快，但非耗血非受击体系价值有限。",
+      "community_sentiment": "S2新装T0.5，泛用度偏窄但配刃/反击/烧血体系强度极高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "仙舟舰队星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.95,
+        0.95,
+        0.9
+      ],
+      "best_archetypes": [
+        "仙舟舰队",
+        "奇兽花园",
+        "连击",
+        "星间旅人"
+      ],
+      "reasoning": "加入【仙舟舰队】羁绊，5名角色图鉴推荐，常规高价值阵营星徽。",
+      "community_sentiment": "阵营大羁绊拼图，助仙舟体系快速解锁高阶羁绊与装备联动。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "奇兽花园星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.7,
+      "plane_decay": [
+        0.95,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "奇兽花园",
+        "召唤",
+        "黄金大饭店",
+        "群攻"
+      ],
+      "reasoning": "加入【奇兽花园】羁绊，走奇兽体系时前期拿到能加速发育节奏。",
+      "community_sentiment": "奇兽花园阵营拼图，6名角色图鉴推荐，便于凑高阶奇美拉联动。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.7
+    },
+    {
+      "item_name": "幻月游戏星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.8,
+      "plane_decay": [
+        0.98,
+        0.96,
+        0.9
+      ],
+      "best_archetypes": [
+        "幻月游戏",
+        "群攻",
+        "千星商会",
+        "黑市主理人"
+      ],
+      "reasoning": "加入【幻月游戏】羁绊，社区评价欢愉+幻月高风险高回报且爬坡极猛，星徽能提前解锁高阶羁绊并解放挂件位。",
+      "community_sentiment": "S2强势阵营星徽，与欢愉/千星联动成型快、后期爬坡极强。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "开拓银轨星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.95,
+        0.95,
+        0.92
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "幻月游戏",
+        "能量",
+        "治疗"
+      ],
+      "reasoning": "加入【开拓银轨】羁绊，6名角色图鉴推荐，体系内省人口关键拼图。",
+      "community_sentiment": "S2核心阵营之一，助开高阶开拓银轨与列车/帕姆王联动。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "千星商会星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.94,
+      "early_scaling_bonus": 0.9,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.88
+      ],
+      "best_archetypes": [
+        "千星商会",
+        "幻月游戏",
+        "追击",
+        "巡海游侠"
+      ],
+      "reasoning": "加入【千星商会】羁绊；S2攻略指出早期拿到1-2个千星商会星徽可直接无视翡翠锁高阶商店，实现无限金币/投影仪/星徽滚雪球。",
+      "community_sentiment": "S2社区公认顶级经济/上限阵营星徽，前期拿到可低费开高千星甚至6千星无限刷商店。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=g8nlT7zAxo0",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "星核猎手星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.95,
+        0.95,
+        0.92
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏",
+        "开拓银轨",
+        "仙舟舰队"
+      ],
+      "reasoning": "加入【星核猎手】羁绊，5名角色推荐，在银狼/卡芙卡阵容中价值稳健。",
+      "community_sentiment": "助开高阶星核猎手羁绊，与银狼LV.999/剧本装备体系契合度高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "小小巨人星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.68,
+      "plane_decay": [
+        0.92,
+        0.94,
+        0.92
+      ],
+      "best_archetypes": [
+        "小小巨人",
+        "反击",
+        "仙舟舰队",
+        "幻月游戏"
+      ],
+      "reasoning": "加入【小小巨人】羁绊且附带身高转强度被动，在阵营星徽中单件战斗力较强。",
+      "community_sentiment": "自带成长属性（每点身高+20%前/后台强度），给高核心位佩戴数值可观。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "梦境交织星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.66,
+      "plane_decay": [
+        0.92,
+        0.94,
+        0.9
+      ],
+      "best_archetypes": [
+        "梦境交织",
+        "奇兽花园",
+        "仙舟舰队",
+        "击破"
+      ],
+      "reasoning": "加入【梦境交织】羁绊，常规大羁绊拼图，社区专项讨论较少。",
+      "community_sentiment": "标准阵营星徽，6名角色图鉴推荐，用于补高阶梦境交织羁绊。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.66
+    },
+    {
+      "item_name": "黄金大饭店星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.78,
+      "plane_decay": [
+        1.0,
+        0.95,
+        0.88
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "反击",
+        "召唤",
+        "奇兽花园"
+      ],
+      "reasoning": "加入【黄金大饭店】羁绊，6名角色推荐；因4黄金大饭店可令红烧狮子头/烤红薯/欢聚套餐等菜品质变，前期星徽价值突出。",
+      "community_sentiment": "助速开4黄金大饭店触发菜品翻倍/质变效果，前期发育弹性极高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.75
+    },
+    {
+      "item_name": "连击星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.78,
+      "plane_decay": [
+        0.96,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "连击",
+        "追击",
+        "幻月游戏",
+        "巡海游侠"
+      ],
+      "reasoning": "加入【连击】羁绊，6名角色图鉴推荐，给非连击高爆发C（如大黑塔/高费主C）佩戴可凭空多出额外回合与独立增伤。",
+      "community_sentiment": "强力流派星徽，直接提供20%基础连击率与连击额外回合+50%增伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "召唤星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.7,
+      "plane_decay": [
+        0.92,
+        0.96,
+        0.95
+      ],
+      "best_archetypes": [
+        "召唤",
+        "群攻",
+        "黄金大饭店",
+        "奇兽花园"
+      ],
+      "reasoning": "加入【召唤】羁绊，6名角色推荐，高人口+多召唤物阵容中增伤倍率扎实。",
+      "community_sentiment": "按友方目标数每名+8%增伤，多召唤物/忆灵体系下数值可观。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "反击星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.94,
+        0.96,
+        0.95
+      ],
+      "best_archetypes": [
+        "反击",
+        "追击",
+        "小小巨人",
+        "星间旅人"
+      ],
+      "reasoning": "加入【反击】羁绊，前后排效果俱佳，后台30%无视防御更是稀缺减防乘区。",
+      "community_sentiment": "S2反击体系评价回暖，前台受击拉条叠伤（至多200%）、后台给反击王30%无视防御。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "守护星徽",
+      "category": "emblem",
+      "normal_tier": null,
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.6,
+      "plane_decay": [
+        0.85,
+        0.92,
+        0.94
+      ],
+      "best_archetypes": [
+        "守护",
+        "小小巨人",
+        "星间旅人",
+        "反击"
+      ],
+      "reasoning": "加入【守护】羁绊，A8_20高难补生存同时提供一定输出转化，但受限于S2护盾整体热度。",
+      "community_sentiment": "开局200%防御群盾且护盾强度转伤害增幅，适配砂金等高盾辅。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json"
+      ],
+      "confidence": 0.74
+    },
+    {
+      "item_name": "反重力皮靴·特权",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.52,
+      "early_scaling_bonus": 0.64,
+      "plane_decay": [
+        0.85,
+        0.8,
+        0.72
+      ],
+      "best_archetypes": [
+        "击破",
+        "连击",
+        "奇兽花园",
+        "少女乐队"
+      ],
+      "reasoning": "【反重力皮靴】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双轮滑鞋合成，每回合开始叠加15%速度增幅，机制仍为无限成长装；但S2节奏与角色改版后双鞋机会成本过高（占用火力风暴潮/反螺旋舞步/星航履胚子），社区建议非刚需不合。",
+      "community_sentiment": "【反重力皮靴】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S1绝对神装，但S2因阿雅/那刻夏不再依赖双鞋而大幅跌落至T3，仅少数高速核可用。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "火力风暴潮·特权",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.99,
+      "early_scaling_bonus": 0.96,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "幻月游戏",
+        "追击",
+        "星核猎手",
+        "千星商会"
+      ],
+      "reasoning": "【火力风暴潮】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；轮滑鞋+折叠小刀合成，每次攻击无限叠加8%前/后台强度；在A8_20长线高压战斗中随出手次数滚雪球，前期合成即可贯穿三面，权重3.0且20名角色核心推荐。",
+      "community_sentiment": "【火力风暴潮】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2公认T0人权输出成长装，飞霄/那刻夏等高频攻击C第一优先级。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.89
+    },
+    {
+      "item_name": "电磁弹射器·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.57,
+      "plane_decay": [
+        0.92,
+        0.96,
+        0.98
+      ],
+      "best_archetypes": [
+        "小小巨人",
+        "追击",
+        "连击",
+        "能量"
+      ],
+      "reasoning": "【电磁弹射器】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；轮滑鞋+和平手枪合成，后台进战行动提前50%（特权版100%），解决A8_20开局抢轴与先手启动痛点，基础属性亦优秀。",
+      "community_sentiment": "【电磁弹射器】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T0.5，开局抢先手拉条神装，周日/花火/阮梅/知更鸟等极度好用。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "item_name": "追逐星辰·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.37,
+      "plane_decay": [
+        0.82,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "千星商会",
+        "梦境交织",
+        "击破",
+        "群攻"
+      ],
+      "reasoning": "【追逐星辰】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；轮滑鞋+幸运星合成，攻击挂35%脆弱易伤，本身为稀缺独立易伤乘区；但因占用轮滑鞋与幸运星两个核心散件，通常仅在多余散件时为副C补1件。",
+      "community_sentiment": "【追逐星辰】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，提供35%敌方【脆弱】独立易伤乘区，适合副C/高频角色每局补1件。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.81
+    },
+    {
+      "item_name": "反螺旋舞步·特权",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.97,
+      "early_scaling_bonus": 0.92,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.94
+      ],
+      "best_archetypes": [
+        "奇兽花园",
+        "连击",
+        "击破",
+        "仙舟舰队"
+      ],
+      "reasoning": "【反螺旋舞步】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；生命之花+轮滑鞋合成，每次普攻/战技叠加5%伤害增幅，不消耗稀缺折叠小刀即可与火力风暴潮形成乘区互补，极度契合连击/奇兽花园/高频战技C。",
+      "community_sentiment": "【反螺旋舞步】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2新晋T0成长装，与火力风暴潮组成双独立乘区无限叠加。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "流星飞翼·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.5,
+      "plane_decay": [
+        0.88,
+        0.94,
+        0.96
+      ],
+      "best_archetypes": [
+        "连击",
+        "召唤",
+        "奇兽花园",
+        "开拓银轨"
+      ],
+      "reasoning": "【流星飞翼】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；轮滑鞋+量产型装甲合成，有效缓解连击/奇兽花园/耗点阵容的战技点压力并全队加速，在主C装备成型后是高性价比辅助装。",
+      "community_sentiment": "【流星飞翼】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T1，S2非常缺战技点，开大回1点+全队提速15%的辅助功能装含金量高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.81
+    },
+    {
+      "item_name": "光速螺旋桨·特权",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.46,
+      "early_scaling_bonus": 0.37,
+      "plane_decay": [
+        0.75,
+        0.82,
+        0.8
+      ],
+      "best_archetypes": [
+        "少女乐队",
+        "持续伤害",
+        "击破",
+        "幻月游戏"
+      ],
+      "reasoning": "【光速螺旋桨】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；轮滑鞋+以太钻头合成，每10点速度转2%前台强度/1%后台强度；因S2反重力皮靴退环境且风暴潮/反螺旋舞步全面胜出，优先级大幅下滑。",
+      "community_sentiment": "【光速螺旋桨】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T3，双鞋玩法没落后几乎无人问津，仅极少数高速转化体系备选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "item_name": "星航履·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.92,
+      "early_scaling_bonus": 0.6,
+      "plane_decay": [
+        0.94,
+        0.98,
+        0.96
+      ],
+      "best_archetypes": [
+        "持续伤害",
+        "欢愉",
+        "仙舟舰队",
+        "星核猎手"
+      ],
+      "reasoning": "【星航履】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；光能电池+轮滑鞋合成，兼顾高基础速度与每回合稳定回能（唯一装备），18名角色推荐，在DoT/欢愉/仙舟等需高速高频开大体系中表现极佳。",
+      "community_sentiment": "【星航履】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2新装T0.5，高额速度+每回合固定回10%能量上限，开局开大辅助顶格启动。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "碎星斩舰刀·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.52,
+      "plane_decay": [
+        0.95,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "反击",
+        "星核猎手",
+        "持续伤害"
+      ],
+      "reasoning": "【碎星斩舰刀】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双折叠小刀合成，S2强化后兼顾增伤与大幅前台强度双乘区（特权版更附带120%独立最终伤害乘区），25名角色最优推荐，但消耗2把小刀合成门槛偏高。",
+      "community_sentiment": "【碎星斩舰刀】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2大幅加强（增伤+前台强度双区），评T0.5，仅略低于风暴潮与电锯。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "item_name": "武器大师·特权",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.47,
+      "plane_decay": [
+        0.95,
+        0.9,
+        0.82
+      ],
+      "best_archetypes": [
+        "小小巨人",
+        "追击",
+        "连击",
+        "幻月游戏"
+      ],
+      "reasoning": "【武器大师】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；折叠小刀+和平手枪合成，23名角色推荐且前期全队即战力优秀；但在A8_20中后期全队固定+25%强度容易被高倍率稀释，且小刀优先留给风暴潮/电锯。",
+      "community_sentiment": "【武器大师】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，全队+25%前/后台强度很稳，但占用稀缺折叠小刀导致优先级受限。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "高周波电锯·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.99,
+      "early_scaling_bonus": 0.74,
+      "plane_decay": [
+        0.98,
+        1.0,
+        0.96
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "云上五骁",
+        "反击",
+        "奇兽花园"
+      ],
+      "reasoning": "【高周波电锯】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；折叠小刀+幸运星合成，前台直接提供稀缺的幸运一击伤害乘区（+10%）与幸运一击率/前台强度底子，24名角色最优推荐，除纯DoT外几乎所有前台C通吃。",
+      "community_sentiment": "【高周波电锯】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2最通用万能T0输出装，开局有幸运星+小刀基本无脑合成。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "item_name": "杀红眼·特权",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.69,
+      "plane_decay": [
+        0.95,
+        0.92,
+        0.82
+      ],
+      "best_archetypes": [
+        "持续伤害",
+        "群攻",
+        "反击",
+        "星间旅人"
+      ],
+      "reasoning": "【杀红眼】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；折叠小刀+生命之花合成，每消灭1名敌人+25%伤害增幅，清杂与多波次节点成长快，但A8_20单体高血量Boss战叠层受限且占用稀缺小刀。",
+      "community_sentiment": "【杀红眼】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2社区评T0.5，数值给得多但面对T0三幻神竞争略逊，适合万敌/群攻清杂。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.79
+    },
+    {
+      "item_name": "信心注入器·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.81,
+      "early_scaling_bonus": 0.44,
+      "plane_decay": [
+        0.88,
+        0.94,
+        0.95
+      ],
+      "best_archetypes": [
+        "小小巨人",
+        "治疗",
+        "连击",
+        "召唤"
+      ],
+      "reasoning": "【信心注入器】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；折叠小刀+量产型装甲合成，攻防一体单拐功能装，但因消耗折叠小刀通常仅在主C输出装成型或小刀溢出时合成。",
+      "community_sentiment": "【信心注入器】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T1，单体拉条/增益辅助触发时兼顾+30%前台强度与10%减伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "动能激发剑·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.47,
+      "plane_decay": [
+        0.88,
+        0.92,
+        0.94
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "云上五骁",
+        "双龙吟",
+        "幻月游戏"
+      ],
+      "reasoning": "【动能激发剑】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；折叠小刀+以太钻头合成，回合初+耗点回战技点（每回合最多回3点），对丹恒·饮月等耗点核是质变功能装，对非耗点核几乎无用。",
+      "community_sentiment": "【动能激发剑】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T1，战技点续航极香但通用性较窄，目前主要配5费饮月君等重耗点C。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "战场进化手册·特权",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.66,
+      "early_scaling_bonus": 0.59,
+      "plane_decay": [
+        0.55,
+        0.78,
+        1.0
+      ],
+      "best_archetypes": [
+        "云上五骁",
+        "黄金大饭店",
+        "盗火行者",
+        "反击"
+      ],
+      "reasoning": "【战场进化手册】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；折叠小刀+光能电池合成，每星级提供10%速度与10%增伤；本质为跨节点升星成长装，1星收益薄弱且消耗小刀+电池两个高价值散件，机会成本高。",
+      "community_sentiment": "【战场进化手册】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，1-2星数值偏低，仅追3星低费/中费核心时才发挥最大收益。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "item_name": "天基轨道炮·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.71,
+      "early_scaling_bonus": 0.37,
+      "plane_decay": [
+        0.9,
+        0.94,
+        0.92
+      ],
+      "best_archetypes": [
+        "追击",
+        "开拓银轨",
+        "千星商会",
+        "群攻"
+      ],
+      "reasoning": "【天基轨道炮】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双和平手枪合成，大幅提高后台强度（特权版附带120%独立最终伤害乘区），适合双枪溢出时给追击/后台副C佩戴。",
+      "community_sentiment": "【天基轨道炮】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，后台版斩舰刀，因后台主C占比少而泛用性下降一档。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "反卫星狙击枪·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.9,
+      "early_scaling_bonus": 0.6,
+      "plane_decay": [
+        0.94,
+        0.98,
+        0.96
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "追击",
+        "反击",
+        "千星商会"
+      ],
+      "reasoning": "【反卫星狙击枪】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；和平手枪+幸运星合成，提供稀缺后台幸运一击伤害（+10%）与后台强度，因后台输出位泛用性略窄于前台电锯，综合定位T0.5。",
+      "community_sentiment": "【反卫星狙击枪】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T0.5，后台版高周波电锯，克拉拉/镜流/后台副C优选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "掩体生成枪·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.46,
+      "early_scaling_bonus": 0.27,
+      "plane_decay": [
+        0.78,
+        0.78,
+        0.72
+      ],
+      "best_archetypes": [
+        "治疗",
+        "仙舟舰队",
+        "持续伤害",
+        "星间旅人"
+      ],
+      "reasoning": "【掩体生成枪】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；和平手枪+生命之花合成，回合开始给前台30%生命护盾，护盾数值在A8_20后期抗压不足，且无独立乘区或功能联动。",
+      "community_sentiment": "【掩体生成枪】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T3，S1的护盾反伤玩法在S2基本行不通，性价比偏低。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "未唱名面具·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.74,
+      "early_scaling_bonus": 0.42,
+      "plane_decay": [
+        0.85,
+        0.92,
+        0.95
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "追击",
+        "千星商会",
+        "星间旅人"
+      ],
+      "reasoning": "【未唱名面具】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；量产型装甲+和平手枪合成，按命途分别提供记忆+80%强度、欢愉+40%欢愉度与+40%欢愉增伤（双独立乘区）、其他35%减伤；特化阵容强，泛用度一般。",
+      "community_sentiment": "【未唱名面具】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2新装特化型装备（T1-T2），欢愉与记忆命途收益极高，通用度受限。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "斩首行动·特权",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.65,
+      "early_scaling_bonus": 0.32,
+      "plane_decay": [
+        0.7,
+        0.88,
+        0.96
+      ],
+      "best_archetypes": [
+        "持续伤害",
+        "云上五骁",
+        "梦境交织",
+        "仙舟舰队"
+      ],
+      "reasoning": "【斩首行动】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；和平手枪+以太钻头合成，23名角色图鉴推荐但实战在非精英/非首领节点无被动收益；仅作为散件溢出时的Boss特攻过渡装。",
+      "community_sentiment": "【斩首行动】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，即便对Boss吃满40%增伤也不如斩舰刀/电锯/风暴潮，且普通节点白板。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "蓄能帆·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.96,
+      "early_scaling_bonus": 0.64,
+      "plane_decay": [
+        0.92,
+        0.98,
+        1.0
+      ],
+      "best_archetypes": [
+        "开拓银轨",
+        "欢愉",
+        "千星商会",
+        "小小巨人"
+      ],
+      "reasoning": "【蓄能帆】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；和平手枪+光能电池合成，每经过1点行动值固定回2点能量（唯一装备），大幅加速拉条/增益辅助循环，几乎所有主流A8_20队伍都能稳定消化。",
+      "community_sentiment": "【蓄能帆】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2辅助T0充能装，周日/花火/知更鸟等拉条与高频开大辅助核心。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "item_name": "随便骰子·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": "dice",
+      "power_score": 0.68,
+      "early_scaling_bonus": 0.54,
+      "plane_decay": [
+        0.95,
+        0.82,
+        0.65
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "【随便骰子】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双幸运星合成，占满3格装备栏每节点随机填2件装备；前期缺装或仙舟/装备数羁绊时弹性不错，但后期会锁死核心C的定向三神装格子且随机方差大。",
+      "community_sentiment": "【随便骰子】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，高度看脸但在仙舟舰队或吃装备数量的体系中前期过渡/凑数优先级高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.81
+    },
+    {
+      "item_name": "热血沸腾拳·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.5,
+      "plane_decay": [
+        0.8,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "黄金大饭店",
+        "云上五骁",
+        "反击",
+        "召唤"
+      ],
+      "reasoning": "【热血沸腾拳】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；幸运星+生命之花合成，生命上限超5000后每1000生命转2%幸运一击率（最高40%），在生命体系中低成本补足独立幸运乘区，但非生命C收益偏低。",
+      "community_sentiment": "【热血沸腾拳】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2较上赛季明显加强，评T1，万敌/遐蝶/长夜月/镜流等生命C优选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "幻造巨铠·特权",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.79,
+      "plane_decay": [
+        0.95,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "反击",
+        "黄金大饭店",
+        "星间旅人",
+        "机心巧匠"
+      ],
+      "reasoning": "【幻造巨铠】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；量产型装甲+幸运星合成，受击或耗血即可叠加6%前/后台强度（单次行动限1次），在A8_20高频敌攻与刃/反击体系中叠层极快，但非耗血非受击体系价值有限。",
+      "community_sentiment": "【幻造巨铠】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2新装T0.5，泛用度偏窄但配刃/反击/烧血体系强度极高。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "胜利之旗·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.47,
+      "plane_decay": [
+        0.85,
+        0.95,
+        1.0
+      ],
+      "best_archetypes": [
+        "连击",
+        "幻月游戏",
+        "星核猎手",
+        "小小巨人"
+      ],
+      "reasoning": "【胜利之旗】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；幸运星+以太钻头合成，全队+12%幸运一击率且可叠加抵抗4次控制，19名角色推荐；既补全队稀缺幸运暴击乘区又防A8_20强控断轴，中后期极稳。",
+      "community_sentiment": "【胜利之旗】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T1，后期万用光环增伤+4次免控，多余装备必合功能乘区装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "item_name": "冷笑话引擎·特权",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.97,
+      "early_scaling_bonus": 0.86,
+      "plane_decay": [
+        0.92,
+        0.98,
+        1.0
+      ],
+      "best_archetypes": [
+        "群攻",
+        "开拓银轨",
+        "能量",
+        "梦境交织"
+      ],
+      "reasoning": "【冷笑话引擎】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；幸运星+光能电池合成，施放终结技叠幸运一击率，S2环境5层满后继续叠幸运一击伤害（特权版明确为+16%），长轴大招循环收益极高，中后期上限爆炸。",
+      "community_sentiment": "【冷笑话引擎】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2加强后跻身T0，大招流核心（飞霄/黄泉/群攻）必带首选。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "item_name": "生命之环·特权",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.42,
+      "plane_decay": [
+        0.88,
+        0.95,
+        0.98
+      ],
+      "best_archetypes": [
+        "治疗",
+        "小小巨人",
+        "持续伤害",
+        "星间旅人"
+      ],
+      "reasoning": "【生命之环】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双生命之花合成，不占输出散件，全队提血上限在A8_20高难中能直接抬高防一击线并放大生命模型奶/输出收益。",
+      "community_sentiment": "【生命之环】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T1，全队生命上限+15%兼顾治疗/防秒杀，风堇/白露专属级好装。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "痛觉阻断芯片·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.68,
+      "early_scaling_bonus": 0.3,
+      "plane_decay": [
+        0.72,
+        0.88,
+        0.94
+      ],
+      "best_archetypes": [
+        "治疗",
+        "星间旅人",
+        "守护",
+        "小小巨人"
+      ],
+      "reasoning": "【痛觉阻断芯片】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；生命之花+量产型装甲合成，10名治疗/守护角色推荐，生存收益稳定但相比闪光手榴弹与很硬的甲需依赖先手施放治疗/护盾，防开局秒杀稍逊。",
+      "community_sentiment": "【痛觉阻断芯片】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，中规中矩的奶/盾辅助生存装，提供治疗/护盾后15%减伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "物质分解液·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.42,
+      "early_scaling_bonus": 0.27,
+      "plane_decay": [
+        0.65,
+        0.78,
+        0.85
+      ],
+      "best_archetypes": [
+        "奇兽花园",
+        "连击",
+        "群攻",
+        "梦境交织"
+      ],
+      "reasoning": "【物质分解液】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；生命之花+以太钻头合成，虽为最大生命值真伤独立乘区，但严格限制为每回合首次攻击且随机单体3%，无法高频触发，S2社区普遍评价为鸡肋。",
+      "community_sentiment": "【物质分解液】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2公认陷阱装T3，每回合仅触发1次随机目标3%真伤，实战收益极低。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "绝对热量·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.58,
+      "early_scaling_bonus": 0.32,
+      "plane_decay": [
+        0.78,
+        0.86,
+        0.88
+      ],
+      "best_archetypes": [
+        "治疗",
+        "小小巨人",
+        "仙舟舰队",
+        "持续伤害"
+      ],
+      "reasoning": "【绝对热量】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；生命之花+光能电池合成，全队行动回血+大招回能（唯一装备）；S1曾配合符玄实现无限续航，S2节奏加快且光能电池更优先给永动机/蓄能帆/星航履。",
+      "community_sentiment": "【绝对热量】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2较S1优先度下降（T2-T3），后期生存吃紧时可给奶妈补1件，但占电池。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "很硬的甲·特权",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.83,
+      "early_scaling_bonus": 0.37,
+      "plane_decay": [
+        0.75,
+        0.92,
+        1.0
+      ],
+      "best_archetypes": [
+        "守护",
+        "星间旅人",
+        "治疗",
+        "追击"
+      ],
+      "reasoning": "【很硬的甲】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双量产型装甲合成，全队常驻18%伤害减免，单治疗队高难生存保障；双治疗成型后优先级会略降，中后期价值高于前期。",
+      "community_sentiment": "【很硬的甲】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T1，通用型全队18%减伤生存装，A8_20单奶阵容补防秒杀极强。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.81
+    },
+    {
+      "item_name": "闪光手榴弹·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.86,
+      "early_scaling_bonus": 0.32,
+      "plane_decay": [
+        0.65,
+        0.9,
+        1.0
+      ],
+      "best_archetypes": [
+        "追击",
+        "星间旅人",
+        "仙舟舰队",
+        "群攻"
+      ],
+      "reasoning": "【闪光手榴弹】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；量产型装甲+以太钻头合成，敌方全体【虚弱】降伤20%（特权40%），在A8_20敌人伤害极高环境下是防止开局被小怪/Boss秒杀的核心生存功能装。",
+      "community_sentiment": "【闪光手榴弹】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2高难A8_20评T1（低难一般），敌方进战降伤20%防暴毙性价比高于光能盾牌。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "光能盾牌·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.6,
+      "early_scaling_bonus": 0.27,
+      "plane_decay": [
+        0.7,
+        0.85,
+        0.9
+      ],
+      "best_archetypes": [
+        "双龙吟",
+        "星间旅人",
+        "追击",
+        "守护"
+      ],
+      "reasoning": "【光能盾牌】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；光能电池+量产型装甲合成，半血触发600%防御护盾并免疫推条，仅适合砂金/杰帕德等高防盾辅在特定推条词缀下补位，且占用光能电池。",
+      "community_sentiment": "【光能盾牌】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，护盾输出体系式微，整体生存性价比不如闪光手榴弹与很硬的甲。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.79
+    },
+    {
+      "item_name": "虫洞掘进钻头·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.48,
+      "early_scaling_bonus": 0.32,
+      "plane_decay": [
+        0.85,
+        0.82,
+        0.72
+      ],
+      "best_archetypes": [
+        "击破",
+        "星间旅人",
+        "仙舟舰队",
+        "梦境交织"
+      ],
+      "reasoning": "【虫洞掘进钻头】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双以太钻头合成，提供250%击破特攻与大幅削韧效率，属击破独立乘区；但在S2 A8_20环境中击破队上限不足，除专精击破外几乎不主动合成。",
+      "community_sentiment": "【虫洞掘进钻头】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T3，击破体系整体弱势（波提欧降费/流萤削弱），仅雪衣等极少数角色可用。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.81
+    },
+    {
+      "item_name": "行星钻地弹·特权",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.73,
+      "early_scaling_bonus": 0.37,
+      "plane_decay": [
+        0.82,
+        0.92,
+        0.98
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "星核猎手",
+        "持续伤害",
+        "千星商会"
+      ],
+      "reasoning": "【行星钻地弹】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；以太钻头+光能电池合成，攻击挂35%脆弱易伤，给高频群体辅助佩戴可显著破防A8_20高血量精英与Boss，14名角色推荐，与追逐星辰互补。",
+      "community_sentiment": "【行星钻地弹】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T2，与追逐星辰同享35%【脆弱】独立易伤，且配方更省核心散件。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.hoyolab.com/article/45320489",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "永动机·特权",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.99,
+      "early_scaling_bonus": 0.72,
+      "plane_decay": [
+        0.95,
+        1.0,
+        1.0
+      ],
+      "best_archetypes": [
+        "仙舟舰队",
+        "召唤",
+        "能量",
+        "黄金大饭店"
+      ],
+      "reasoning": "【永动机】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；双光能电池合成，进战直接激活终结技且每3次大招再白嫖1次；在A8_20严苛行动值上限下决定0AV启动与生存/爆发轴能否跑通，全周期顶级价值。",
+      "community_sentiment": "【永动机】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2绝对人权T0启动装，开局满大让昔涟/知更鸟/关键C战力翻倍。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/equipment_synthesis_tree.json",
+        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/character_equipment.json",
+        "https://www.youtube.com/watch?v=H4TIVpu2Mds",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1wejrxu/equipment_tier_list/",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1utm3s9/cw_equipment_tier_list_wc_3040/",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "item_name": "黄金垃圾袋",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.25,
+      "early_scaling_bonus": 0.1,
+      "plane_decay": [
+        0.6,
+        0.5,
+        0.4
+      ],
+      "best_archetypes": [
+        "通用"
+      ],
+      "reasoning": "描述无战斗属性，仅可能触发特定成就/异类装备计数，实战几乎不占核心位。",
+      "community_sentiment": "彩蛋/趣味类特殊道具，无明确数值战斗增益，仅作特殊成就或收藏计数。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/season_rules.yaml",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.35
+    },
+    {
+      "item_name": "数据拷贝仪LV.1",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.8,
+      "early_scaling_bonus": 0.8,
+      "plane_decay": [
+        1.0,
+        0.92,
+        0.82
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏",
+        "千星商会"
+      ],
+      "reasoning": "越早装备收益越高，二三面若未升级则边际递减。",
+      "community_sentiment": "前期优质发育改件，每3战送自身1星复制且获取时30%概率双倍。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "item_name": "病毒防火墙LV.1",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.78,
+      "early_scaling_bonus": 0.38,
+      "plane_decay": [
+        0.85,
+        0.92,
+        0.96
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "独立易伤乘区保值，但数值明显低于LV.2/LV.3。",
+      "community_sentiment": "常驻全敌35%脆弱易伤，省去追逐星辰/钻地弹的出手挂debuff条件。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "破解芯片LV.1",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.72,
+      "early_scaling_bonus": 0.65,
+      "plane_decay": [
+        0.96,
+        0.88,
+        0.75
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "仅可生效2次，属于过渡期减压改件。",
+      "community_sentiment": "弱化至多2个后续节点，前期过渡平滑但总次数受限。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "item_name": "数据拷贝仪LV.2",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.88,
+      "early_scaling_bonus": 0.85,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.88
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏",
+        "千星商会"
+      ],
+      "reasoning": "前期拿到可极速追装备者3星并节省大量刷店金币。",
+      "community_sentiment": "强力自我复制骇客改件，每3战送1星复制且获取时45%额外复制。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "病毒防火墙LV.2",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.88,
+      "early_scaling_bonus": 0.42,
+      "plane_decay": [
+        0.85,
+        0.95,
+        1.0
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "常驻全敌独立60%易伤，不占攻击触发条件，泛用极高。",
+      "community_sentiment": "强力全敌60%超级脆弱易伤改件，大幅压缩A8_20输出需求。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.8
+    },
+    {
+      "item_name": "破解芯片LV.2",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.78,
+      "plane_decay": [
+        1.0,
+        0.94,
+        0.84
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "每2战弱化1个非奖励节点，一二面越早戴上收益越高。",
+      "community_sentiment": "持续弱化后续节点敌人15%血/伤/速，高难稳血利器。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "炫酷墨镜LV.2",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.76,
+      "early_scaling_bonus": 0.55,
+      "plane_decay": [
+        0.75,
+        0.88,
+        0.96
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏"
+      ],
+      "reasoning": "常规阶梯增伤成长装，需配合高隐藏分推进。",
+      "community_sentiment": "隐藏分达180/240/300分+20%/40%/60%增伤，偏中后期发力。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.6
+    },
+    {
+      "item_name": "数据拷贝仪LV.3",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.96,
+      "early_scaling_bonus": 0.9,
+      "plane_decay": [
+        1.0,
+        1.0,
+        0.96
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏",
+        "千星商会"
+      ],
+      "reasoning": "Reddit社区高度评价银狼LV.999数据拷贝仪与幻月/千星联动，LV.3每战稳定白嫖1卡，滚经济追高费3星极其恐怖。",
+      "community_sentiment": "S2顶级经济与追3星骇客改件，每参与1场战斗直接送随机队友1星复制。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json",
+        "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y7u0m7/currency_wars_bonds_tier_list_template_i_made/"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "item_name": "病毒防火墙LV.3",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.96,
+      "early_scaling_bonus": 0.45,
+      "plane_decay": [
+        0.85,
+        0.96,
+        1.0
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "无需出手即永久全敌挂70%独立易伤与30%降伤，在A8_20高难中同时解决输出门槛与生存暴毙两大痛点。",
+      "community_sentiment": "顶级攻防一体独立乘区改件，全敌70%超级脆弱+30%超级虚弱。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "破解芯片LV.3",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.85,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.95
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "直接把A8_20全图敌人三维砍掉1/4，大幅降低生存与回合压力，越早拿到覆盖节点越多。",
+      "community_sentiment": "A8_20高难降维打击神级改件，获取即永久弱化全部节点敌人25%血/伤/速。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "item_name": "炫酷墨镜LV.3",
+      "category": "normal",
+      "normal_tier": "scaling_growth",
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.6,
+      "plane_decay": [
+        0.75,
+        0.9,
+        1.0
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "幻月游戏"
+      ],
+      "reasoning": "强绑定隐藏分成长，三面吃满75%增伤数值高但前期启动慢。",
+      "community_sentiment": "解锁高隐藏分上限，达180/240/300分分别+25%/50%/75%增伤。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.62
+    },
+    {
+      "item_name": "扑满病毒+",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.82,
+      "early_scaling_bonus": 0.88,
+      "plane_decay": [
+        1.0,
+        0.94,
+        0.75
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "千星商会"
+      ],
+      "reasoning": "一二面尽早佩戴可滚起大量金币与额外装备，三面临近首领战边际递减。",
+      "community_sentiment": "强力打宝经济改件，非首领节点高概率刷扑满掉落额外奖励。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.68
+    },
+    {
+      "item_name": "欢愉卡带+",
+      "category": "normal",
+      "normal_tier": "rare_multiplier",
+      "consumable_role": null,
+      "power_score": 0.92,
+      "early_scaling_bonus": 0.8,
+      "plane_decay": [
+        0.98,
+        0.98,
+        0.96
+      ],
+      "best_archetypes": [
+        "欢愉",
+        "星核猎手"
+      ],
+      "reasoning": "兼具转职星徽效果与双独立欢愉乘区，欢愉体系顶级神装。",
+      "community_sentiment": "超模羁绊改件，欢愉羁绊+1同时给60%欢愉度与30%欢愉伤害增幅。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.76
+    },
+    {
+      "item_name": "星核猎手卡带+",
+      "category": "normal",
+      "normal_tier": "flat_stat",
+      "consumable_role": null,
+      "power_score": 0.84,
+      "early_scaling_bonus": 0.74,
+      "plane_decay": [
+        0.96,
+        0.96,
+        0.94
+      ],
+      "best_archetypes": [
+        "星核猎手"
+      ],
+      "reasoning": "在银狼主C/星核猎手多剧本装体系中兼具羁绊+1与高额强度加成。",
+      "community_sentiment": "星核猎手羁绊+1且每件剧本装备为银狼提供18%前台强度。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.7
+    },
+    {
+      "item_name": "幻月游戏卡带+",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.88,
+      "early_scaling_bonus": 0.86,
+      "plane_decay": [
+        1.0,
+        0.96,
+        0.88
+      ],
+      "best_archetypes": [
+        "幻月游戏",
+        "星核猎手"
+      ],
+      "reasoning": "极强阵营发育改件，前期拿到可迅速凑齐高阶幻月阵容并白嫖高费卡。",
+      "community_sentiment": "幻月游戏羁绊+1且每2战白嫖1个不限费用随机幻月游戏角色，发育与羁绊双赢。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.74
+    },
+    {
+      "item_name": "管理员手套？！",
+      "category": "normal",
+      "normal_tier": "utility",
+      "consumable_role": null,
+      "power_score": 0.95,
+      "early_scaling_bonus": 0.75,
+      "plane_decay": [
+        0.95,
+        0.98,
+        1.0
+      ],
+      "best_archetypes": [
+        "星核猎手",
+        "通用"
+      ],
+      "reasoning": "获取门槛极高（终极改件），实战机制极为超模但因极低出现率缺乏大样本统计，给中等偏低置信度。",
+      "community_sentiment": "银狼LV.999极稀有终极彩蛋改件，有限度接管整场货币战争。",
+      "evidence_sources": [
+        "SSOT:autochess/data/equipment.json",
+        "SSOT:autochess/data/sr_wiki_equipment_8195.json"
+      ],
+      "confidence": 0.45
+    }
+  ]
+}

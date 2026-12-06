@@ -1,6 +1,6 @@
 # =============================================================================
 # data/high_impact_investment_rules.yaml
-# Layer ① 纯数据配置表：高影响投资环境（72/72）与高影响投资策略（261/304）规则库
+# Layer ① 纯数据配置表：高影响投资环境（72/72）与高影响投资策略（264/304）规则库
 #
 # 数据源红线：100% 严格源自官方百科收录数据：
 #   - data/sr_wiki_investment_environments.json
@@ -16,8 +16,8 @@ summary:
   official_environments_total: 72
   official_strategies_total: 304
   selected_environments_count: 72
-  selected_strategies_count: 261
-  selected_total: 333
+  selected_strategies_count: 264
+  selected_total: 336
   by_category:
     board_and_positioning: 27
     bond_and_roster_bias: 104
@@ -25,11 +25,11 @@ summary:
     economy_and_interest: 28
     equipment_and_emblem: 57
     reroll_and_leveling: 31
-    special_economy_or_streak: 50
+    special_economy_or_streak: 53
   by_impact_level:
     critical: 58
-    high: 207
-    medium: 68
+    high: 209
+    medium: 69
 categories:
   economy_and_interest:
     label: 经济/利息/卖血与金币门槛
@@ -5861,3 +5861,48 @@ rules:
   decision_notes: 击杀敌方 45% 概率掉落战利品晶矿，全场滚雪球产出极高。
   rarity: 棱彩
   source_planes: 位面[1]
+- rule_id: strat_8421_crystal_burst_gold
+  content_id: 8421
+  title: 爆晶矿·金
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 我方小队消灭敌方目标时，有30%概率获得一个战利品晶矿。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    crystal_loot_multiplier_active: true
+  decision_notes: 击杀敌方 30% 概率掉落战利品晶矿且金色仅+3难度，位面1滚雪球性价比极高。
+  rarity: 金色
+  source_planes: 位面[1]
+- rule_id: strat_8307_crystal_burst_silver
+  content_id: 8307
+  title: 爆晶矿・银
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: medium
+  official_description: 我方小队消灭敌方目标时，有20%概率获得一个战利品晶矿。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    crystal_loot_multiplier_active: true
+  decision_notes: 击杀敌方 20% 概率掉落战利品晶矿且白银不额外增加敌方难度，位面1优质经济起步策略。
+  rarity: 银色
+  source_planes: 位面[1]
+- rule_id: strat_8478_holiday_giftbox
+  content_id: 8478
+  title: 节假日礼盒
+  source_type: strategy
+  category: special_economy_or_streak
+  impact_level: high
+  official_description: 获得随机的大笔奖励。
+  override_patch: {}
+  bond_biases: {}
+  cost_tier_bonuses: {}
+  behavior_flags:
+    crystal_loot_multiplier_active: true
+  decision_notes: 棱彩球级高额奖励池（可开出1~2颗财富宝石、完美投影仪+双5费契约、大笔金币或5枚星徽），位面3强力翻盘/提上限选项。
+  rarity: 棱彩
+  source_planes: 位面[3]

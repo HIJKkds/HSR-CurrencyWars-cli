@@ -294,10 +294,11 @@ class PlacementManager:
 
                 name = get_role(d)
                 is_empty = bool(d.get("is_empty", False))
-                known = is_known(name, policy_engine)
-                # 非空但名字缺失/不在赛季角色表内 => 占位符（真实单位占着格子），
+                low_conf = bool(d.get("low_confidence", False))
+                known = (not low_conf) and is_known(name, policy_engine)
+                # 非空但名字缺失/低置信度/不在赛季角色表内 => 占位符（策略特殊单位等，不介入操作），
                 # 不能当作空位参与布阵拖拽（Tier3/Tier6.5 依赖此标记）。
-                is_placeholder = (not is_empty) and (not name or not known)
+                is_placeholder = (not is_empty) and (low_conf or not name or not known)
                 is_occ = bool(name) or is_placeholder
 
                 star_val = d.get("star") if d.get("star") is not None else d.get("star_level")
@@ -308,6 +309,7 @@ class PlacementManager:
                         "box": box, "center": center, "role_name": name,
                         "is_occupied": is_occ,
                         "is_placeholder": is_placeholder,
+                        "low_confidence": low_conf,
                         "equipped_items": list(d.get("equipped_items", [])),
                     }
                     if star_val is not None:
@@ -323,6 +325,7 @@ class PlacementManager:
                         "role_name": name, "is_occupied": True,
                         "box": box, "center": center,
                         "is_placeholder": is_placeholder,
+                        "low_confidence": low_conf,
                     })
                     if star_val is not None:
                         matched["star"] = int(star_val)
@@ -365,6 +368,7 @@ class PlacementManager:
                 "box": cl["box"], "center": cl["center"], "row": row_str,
                 "role_name": cl["role_name"], "is_occupied": cl["is_occupied"],
                 "is_placeholder": cl.get("is_placeholder", False),
+                "low_confidence": bool(cl.get("low_confidence", False)),
                 "equipped_items": cl["equipped_items"],
             }
             if cl.get("star") is not None:
@@ -417,13 +421,17 @@ class PlacementManager:
                 center = _extract_center(d, box)
                 name = get_role(d)
                 is_empty = bool(d.get("is_empty", False))
+                low_conf = bool(d.get("low_confidence", False))
                 is_occ = bool(d.get("is_occupied", False)) or (bool(name) and not is_empty)
+                known = (not low_conf) and cls.is_known_character(name, policy_engine)
                 entry = dict(d)
                 entry["box"] = box
                 entry["center"] = center
                 if not entry.get("role_name") and name:
                     entry["role_name"] = name
                 entry["is_occupied"] = is_occ
+                entry["low_confidence"] = low_conf
+                entry["is_placeholder"] = bool(is_occ and (low_conf or not name or (not known and not d.get("is_clickable_box", False))))
                 entry["equipped_items"] = list(d.get("equipped_items", []) or [])
                 bench_entries.append(entry)
             elif cname == "slot_item" and not d.get("is_empty", False):

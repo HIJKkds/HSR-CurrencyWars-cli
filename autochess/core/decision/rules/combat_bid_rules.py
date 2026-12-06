@@ -143,6 +143,7 @@ class CombatBidRules:
             else: is_occ = bool(getattr(s, "is_occupied", True)) and bool(raw_name or getattr(s, "is_placeholder", False))
             if not is_occ or (raw_name and raw_name.strip().lower() == "empty"): continue
             if _is_fresh_buy_slot(s, raw_name, now_ts) or is_special_protected_unit(s, raw_name): continue
+            if bool(_get(s, "low_confidence", False)) or not raw_name or not engine.is_known_character(raw_name): continue
             if raw_name and (is_functional_item(raw_name) or is_clickable_special_item(raw_name)): continue
             std_check = engine.resolve_role_name(raw_name) or raw_name
             if (leftmost is not None and s is leftmost) or raw_name in ov_protected_raw or std_check in ov_protected_std: continue
@@ -260,8 +261,8 @@ class CombatBidRules:
         if _flag_on(rule_flags, "protect_leftmost_bench_slot", "leftmost_bench_role_driver"):
             with_x = [(extract_slot_center(bs)[0], bs) for bs in occupied_bench if extract_slot_center(bs) != (0, 0)]
             if with_x: leftmost_bench_slot_obj = min(with_x, key=lambda pair: pair[0])[1]
-        deployable_bench = [b for b in occupied_bench if engine.is_known_character(b.role_name) and not _is_already_on_field(b.role_name)]
-        fallback_unknown_bench = [b for b in occupied_bench if b not in deployable_bench and not _is_already_on_field(b.role_name) and str(b.role_name or "").strip().lower() in ("未知角色", "unknown")]
+        deployable_bench = [b for b in occupied_bench if not getattr(b, "low_confidence", False) and engine.is_known_character(b.role_name) and not _is_already_on_field(b.role_name)]
+        fallback_unknown_bench: List[BenchSlotState] = []  # 不认识/低置信度角色（多为策略特殊单位）一律不主动上阵
         def _is_sustain_role(role_name): return bool(role_name) and hasattr(engine, "get_character_role_types") and "生存" in engine.get_character_role_types(role_name)
         def _sustain_cost(role_name): return int(getattr(engine, "_char_costs", {}).get(engine.resolve_role_name(role_name) or role_name, 1) or 1)
         def _is_protected_sustain(role_name):
@@ -547,7 +548,7 @@ class CombatBidRules:
                 st_b = max(1, int(getattr(b_slot, "star", 1) or 1)); sc = _eff_role_score(b_slot.role_name) * st_b if engine.is_known_character(b_slot.role_name) else float(cfg.bench.eviction_unknown_role_score)
                 return (round(sc, 3), -float(extract_slot_center(b_slot)[0]))
             now_ts_t50 = time.time()
-            def _sellable(b): return (b is not leftmost_bench_slot_obj and not _is_fresh_buy_slot(b, b.role_name, now_ts_t50) and not is_special_protected_unit(b, b.role_name) and not _is_ov_protected(b.role_name))
+            def _sellable(b): return (b is not leftmost_bench_slot_obj and not getattr(b, "low_confidence", False) and bool(b.role_name) and engine.is_known_character(b.role_name) and not _is_fresh_buy_slot(b, b.role_name, now_ts_t50) and not is_special_protected_unit(b, b.role_name) and not _is_ov_protected(b.role_name))
             surplus_2star_bench = sorted([b for b in occupied_bench if _sellable(b) and _is_surplus_2star_bench(b)], key=_bench_weight)
             filler_bench = sorted([b for b in occupied_bench if _sellable(b) and not _is_valuable(b.role_name)], key=_bench_weight); bench_full_now = engine.is_bench_full(ledger)
             cur_gold = int(getattr(ledger, "current_gold", 0) or 0); auto_clean_unrelated = bool(getattr(cfg.bench, "auto_clean_unrelated_bench", True))
@@ -590,7 +591,8 @@ class CombatBidRules:
         def _eval_t525(_c):
             item_slots_ref = list(getattr(ledger, "item_slots", []) or [])
             if not (engine.reforge_engine and item_slots_ref and occupied_fields): return None
-            known_carries = [f for f in occupied_fields if engine.is_known_character(f.role_name) and not engine.is_placeholder_unit(f)] or occupied_fields
+            known_carries = [f for f in occupied_fields if not getattr(f, "low_confidence", False) and engine.is_known_character(f.role_name) and not engine.is_placeholder_unit(f)]
+            if not known_carries: return None
             best_carry = max(known_carries, key=lambda f: _eff_role_score(f.role_name), default=None)
             bag_payload = [{"slot_id": idx, "name": getattr(s, "item_name", ""),
                             "item_name": (equipment_mgr.resolve_equipment_name(getattr(s, "item_name", ""))
@@ -629,14 +631,9 @@ class CombatBidRules:
                     return None
                 return _click(5.8, "click_item", {"box": b.box, "center": b.center}, b.center, b.box, reason, {"item_name": b.role_name})
             for b in raw_occupied_bench:
-                if is_functional_item(b.role_name): continue
+                if getattr(b, "low_confidence", False) or is_functional_item(b.role_name): continue
                 if is_clickable_special_item(b.role_name):
                     bid = _special_click(b, f"备战席检出特殊物品【{b.role_name}】，执行点击打开")
-                    if bid is not None: return bid
-            for b in raw_occupied_bench:
-                if (is_functional_item(b.role_name) or engine._is_non_character_label(b.role_name) or is_special_protected_unit(b, b.role_name) or b.role_name in ("未知角色", "unknown", "empty")): continue
-                if not engine.is_known_character(b.role_name):
-                    bid = _special_click(b, f"备战席检出未识别掉落【{b.role_name}】，执行点击打开")
                     if bid is not None: return bid
             return None
         def _eval_t59(_c):

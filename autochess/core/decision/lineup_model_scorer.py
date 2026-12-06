@@ -281,6 +281,7 @@ def build_live_score_kwargs(
     environment: Optional[str] = None, strategies: Optional[Sequence[str]] = None,
     items: Optional[Sequence[str]] = None, locked_guide: Optional[str] = None,
     lock_context: Optional[Mapping[str, Any]] = None, match_state: Optional[Any] = None,
+    hp: Optional[int] = None, affixes: Optional[Sequence[str]] = None, bosses: Optional[Sequence[str]] = None,
 ) -> Dict[str, Any]:
     if ctx is None and ctx_or_engine is not None:
         if _looks_like_ctx(policy_engine) and not _looks_like_ctx(ctx_or_engine): ctx, policy_engine = policy_engine, ctx_or_engine
@@ -365,9 +366,24 @@ def build_live_score_kwargs(
             if pc or fr or sr:
                 resolved_lock_ctx = {"guide_id": resolved_locked_guide, "primary_carry": pc, "final_roles": fr,
                                      "stage_roles": sr, "main_bond": str(getattr(cm_state, "locked_main_bond", "") or "").strip()}
+    raw_hp = _first_not_none([
+        hp, eff_hud.get("hp"), getattr(ctx, "hp", None) if ctx is not None else None,
+        ctx_extra.get("hp"), getattr(eff_ledger, "current_hp", None) if eff_ledger is not None else None,
+        getattr(ms, "hp", None) if ms is not None else None,
+    ])
+    try: resolved_hp = max(0, min(100, int(raw_hp))) if raw_hp is not None else 100
+    except (TypeError, ValueError): resolved_hp = 100
+    eff_affixes_arg = tuple(str(a).strip() for a in (affixes if affixes is not None else _canonical_active_affixes()) if str(a).strip())
+    raw_bosses = bosses
+    if raw_bosses is None and ms is not None:
+        bp_obj = getattr(ms, "boss_preview", None)
+        if isinstance(bp_obj, Mapping): raw_bosses = list(bp_obj.get("bosses") or ())
+        elif bp_obj is not None and hasattr(bp_obj, "bosses"): raw_bosses = list(getattr(bp_obj, "bosses") or ())
+    eff_bosses_arg = tuple(str(b).strip() for b in (raw_bosses or ()) if str(b).strip())
     return {
         "stage_plane": int(phase["stage_plane"]), "stage_code": str(phase["stage_code"] or ""),
-        "gold": int(resolved_gold), "current_pop": int(resolved_cur_pop), "max_pop": int(resolved_max_pop),
+        "gold": int(resolved_gold), "hp": int(resolved_hp), "current_pop": int(resolved_cur_pop), "max_pop": int(resolved_max_pop),
+        "affixes": eff_affixes_arg, "bosses": eff_bosses_arg,
         "main_bond": eff_main_bond, "support_bond": eff_sup_bond, "support_bonds": eff_sup_bonds,
         "environment": str(mctx.get("environment") or env_arg or "").strip(),
         "strategies": tuple(mctx.get("strategies") or ()), "items": tuple(mctx.get("items") or ()),
@@ -798,7 +814,9 @@ class LineupModelScorer:
                          support_bond: Optional[str] = None, support_bonds: Optional[Sequence[str]] = None,
                          environment: str = "", strategies: Sequence[str] = (), items: Sequence[str] = (),
                          locked_guide: Optional[str] = None,
-                         lock_context: Optional[Mapping[str, Any]] = None) -> Dict[str, float]:
+                         lock_context: Optional[Mapping[str, Any]] = None,
+                         hp: int = 100, affixes: Optional[Sequence[str]] = None,
+                         bosses: Optional[Sequence[str]] = None) -> Dict[str, float]:
         if not candidate_roles: return {}
         with self._lock:
             if not self._ensure_loaded() or self._session is None or self._extractor is None: return {}
@@ -807,29 +825,35 @@ class LineupModelScorer:
                 if not known_cands: return {}
                 eff_stage_plane = int(stage_plane) if stage_plane is not None else infer_stage_phase( stage_code=stage_code, max_pop=max_pop, current_pop=current_pop)["stage_plane"]
                 eff_lock_ctx = self._effective_lock_context(lock_context, locked_guide, eff_stage_plane)
+                eff_affixes = tuple(affixes) if affixes is not None else _canonical_active_affixes()
+                eff_bosses = tuple(bosses or ())
                 feats = self._extractor.extract_batch(
                     board_roles=board_roles, bench_roles=bench_roles, candidate_roles=known_cands,
-                    stage_plane=eff_stage_plane, gold=gold, current_pop=current_pop, max_pop=max_pop,
-                    main_bond=main_bond, support_bond=support_bond, support_bonds=support_bonds,
-                    environment=environment, strategies=strategies, items=items, lock_context=eff_lock_ctx)
+                    stage_plane=eff_stage_plane, stage_code=str(stage_code or ""), gold=gold, hp=hp,
+                    current_pop=current_pop, max_pop=max_pop, main_bond=main_bond, support_bond=support_bond,
+                    support_bonds=support_bonds, environment=environment, strategies=strategies, items=items,
+                    affixes=eff_affixes, bosses=eff_bosses, lock_context=eff_lock_ctx)
                 logits = self._session.run(["scores"], {"features": feats})[0]
                 owned_std = (self._resolve_role_names(list(board_roles or ()) + list(bench_roles or ())) if self._self_play_prior else set())
                 char_bonds_map = getattr(pe, "_char_bonds", None) if pe is not None else None; locked_pc = self._resolve_locked_carry(pe, eff_lock_ctx, board_roles, owned_std)
                 eff_main_bond = str(main_bond or (eff_lock_ctx.get("main_bond") if isinstance(eff_lock_ctx, dict) else "") or "").strip()
-                locked_pc_bonds = ((char_bonds_map.get(locked_pc) or ()) if (locked_pc and isinstance(char_bonds_map, dict)) else ()); eff_affixes = _canonical_active_affixes()
-                ab_map = (self._modal_synergy_prior.get("affix_bond_bias") or {}) if self._modal_synergy_prior else {}
-                ar_map = (self._modal_synergy_prior.get("affix_role_bias") or {}) if self._modal_synergy_prior else {}; need_rtypes = bool(eff_affixes or self._self_play_prior); out: Dict[str, float] = {}
+                locked_pc_bonds = ((char_bonds_map.get(locked_pc) or ()) if (locked_pc and isinstance(char_bonds_map, dict)) else ())
+                schema_major = _int(str((self._meta or {}).get("schema_version") or "1").split(".", 1)[0], 1)
+                is_v2_model = schema_major >= 2  # v2.0 已内置词缀/环境/装备统一特征，剥离外部硬加减防双倍叠加
+                ab_map = (self._modal_synergy_prior.get("affix_bond_bias") or {}) if (self._modal_synergy_prior and not is_v2_model) else {}
+                ar_map = (self._modal_synergy_prior.get("affix_role_bias") or {}) if (self._modal_synergy_prior and not is_v2_model) else {}
+                need_rtypes = bool((eff_affixes and not is_v2_model) or self._self_play_prior); out: Dict[str, float] = {}
                 for name, raw_logit in zip(known_cands, logits.tolist()):
                     scaled = float(np.tanh(float(raw_logit) / 2.0)); bonus = scaled * (self.max_pos_bonus if scaled >= 0.0 else self.max_neg_penalty); std_n = _std_role(pe, name)
                     c_bonds = _char_bonds_of(char_bonds_map, std_n, name); c_rtypes = _role_types(pe, std_n or name) if need_rtypes else ()
-                    if self._modal_synergy_prior and environment:
+                    if (not is_v2_model) and self._modal_synergy_prior and environment:
                         eb_map = self._modal_synergy_prior.get("env_bond_bias") or {}
                         if eb_map and c_bonds:
                             eb_vals = [float(eb_map.get(f"{environment}|{b}", 0.0) or 0.0) for b in c_bonds]
                             if eb_vals:
                                 env_scale = 0.40 if eff_stage_plane <= 2 else 0.25; bonus += max(-6.0, min(8.0, max(eb_vals, key=abs) * env_scale))
                                 bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
-                    if eff_affixes:
+                    if (not is_v2_model) and eff_affixes:
                         af_delta = _affix_candidate_delta(pe, std_n, name, c_bonds, c_rtypes, eff_affixes, ab_map, ar_map)
                         if abs(af_delta) >= 0.25: bonus += max(-9.0, min(6.5, af_delta)); bonus = max(-self.max_neg_penalty, min(self.max_pos_bonus, bonus))
                     if self._self_play_prior:

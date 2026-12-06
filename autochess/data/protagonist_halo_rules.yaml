@@ -25,7 +25,9 @@ rules:
     halo_id: "halo_020"
     title: "高傲巨人"
     impact_level: "critical"
-    decision_notes: "持有角色造成 200% 伤害，但上阵占用 2 点团队规模"
+    decision_notes: "持有角色造成 200% 伤害，但上阵占用 2 点团队规模；优先赋予高费单核主C（如那刻夏、瓦尔特）"
+    target_constraints:
+      prefer_main_carry: true
     runtime_effects:
       holder_pop_cost: 2
 
@@ -355,9 +357,10 @@ rules:
     halo_id: "halo_009"
     title: "全阶共鸣"
     impact_level: "high"
-    decision_notes: "上阵同时包含 1/2/3/4/5 费角色时额外获得 35% 幸运一击率，仅限分配给 5 费角色"
+    decision_notes: "上阵同时包含 1/2/3/4/5 费角色时额外获得 35% 幸运一击率，优先分配给 4/5 费核心主C"
     target_constraints:
-      required_cost_tiers: [5]
+      preferred_cost_tiers: [4, 5]
+      prefer_main_carry: true
     runtime_effects:
       behavior_flags:
         prefer_all_cost_tiers_1_to_5: true

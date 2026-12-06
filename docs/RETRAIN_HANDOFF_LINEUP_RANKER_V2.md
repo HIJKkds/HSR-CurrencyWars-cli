@@ -8,12 +8,13 @@
 
 ## 1. 当前 v1.3 模型的瓶颈诊断
 
-对照 `autochess/data/ml/models/lineup_ranker.meta.json` 与 `autochess/core/ml/feature_extractor.py`，当前版本存在 4 个核心短板：
+对照 `autochess/data/ml/models/lineup_ranker.meta.json`、`autochess/core/ml/feature_extractor.py`、`dataset_builder.py` 与 `lineup_model_scorer.py`，当前版本存在以下核心短板：
 
-1. **视觉已识别、但特征层丢失大量关键上下文**：YOLO 与 `BoardLedger` 已稳定识别前后排实际占用、血量（`num_hp`）、精细回合（`num_stage`）、棋子星级、背包与场上装备（普通装 vs 消耗装/徽章）、本局 Boss 与词缀，但 `feature_extractor.py` 压成 40 维向量时丢掉了这些信息。
+1. **视觉已识别、但特征层丢失大量关键上下文**：YOLO 与 `BoardLedger` 已稳定识别前后排实际占用、血量（`num_hp`）、精细回合（`num_stage`）、棋子星级、背包与场上装备（普通装 vs 消耗装/徽章）、本局 Boss 与词缀，但 `feature_extractor.py` 压成 40 维向量时丢掉了这些信息（`board_roles` 更被压成了纯角色名列表，星级与装备归属全部丢失）。
 2. **「差 1 人激活有用羁绊」信噪比低**：现有 `triggers_new_breakpoint` 把所有无关杂羁绊和陷阱羁绊混在一起统计，且统计的是含备战席的总持有量而非「场上此刻差 1 人即可点亮」。
-3. **规则层与模型层割裂**：环境/策略/伙伴加成与单卡静态规则分在模型外硬叠加，且 `base_score_norm` 直接泄露规则分，导致模型在 `best_epoch = 5` 就早停复读规则，而不是自主权衡局势。
+3. **规则层与模型层割裂且存在双倍叠加**：环境/策略/伙伴加成与单卡静态规则分在模型外硬叠加（`lineup_model_scorer.py:825-840`），同时 `base_score_norm` 直接泄露规则分，导致模型在 `best_epoch = 5` 就早停复读规则，而不是自主权衡局势。
 4. **过参数化与分布脱节**：40 维表格特征配 5.42M 参数明显过剩，攻略验证集 `top1_hit = 96.29%`，但真实自博弈验证集仅 `77.67%`（`ndcg3 = 0.7017`）。
+5. **跨源特征缺失与无负组监督**：攻略样本缺少血量/装备/词缀/站位上下文，自博弈样本中 `items=()`、`bench_roles=[]`、`lock_context=None`；且所有训练组必含正样本，模型缺少「全商店都不买（保利息）」的绝对阈值监督。
 
 ---
 
@@ -23,14 +24,16 @@
 
 ### 2.1 强制调研流程（4 步缺一不可）
 
-1. **全量盘点仓库 SSOT 知识库（禁止遗漏）**
-   - 完整读取 `autochess/data/`（或通过 `cw_query` 全 18 类接口）中的全部角色、羁绊、普通装备、消耗品/工具道具、敌方词缀、三阶段 Boss、投资环境、投资策略、奇遇伙伴与现有攻略，**逐条建档，不允许只处理文档里举过的几个例子**。
+1. **全量盘点仓库 SSOT 知识库（禁止遗漏，含特殊羁绊参数）**
+   - 完整读取 `autochess/data/`（或通过 `cw_query` 全 18 类接口）中的全部角色、羁绊、普通装备、消耗品/工具道具、敌方词缀、三阶段 Boss、投资环境、投资策略、主角光环、奇遇伙伴与现有攻略，**逐条建档，不允许只处理文档里举过的几个例子**。
+   - **特别覆盖特殊羁绊参数需求**：如 **奇兽花园招募奇美拉**（`chimera_garden_weights.json`）、**开拓银轨商店 / 列车商店**（`season_rules.yaml`）、**织梦**（`dreamweave_weights.json`）、**幕间茶歇**（`tea_break_weights.json`）等带专属子机制与参数偏好的羁绊，必须在先验中显式建模其联动需求与权重。
 2. **主动联网搜索版本实战风评与高难复盘**
    - 针对当前赛季（Season 2）及高难模式（如 A8_20），主动检索社区（如 NGA、米游社、Bilibili、贴吧、BWiki 讨论区等）关于：
      - **角色真实风评**：区分「纸面机制看似不错但实战出伤慢/卡手/容易暴毙的陷阱卡」与「公认前期打工神卡 / 泛用百搭神辅 / 后期绝对大核」；
      - **装备实战强度梯度**：区分局内成长型装备、稀有独立乘区装备、常规数值装、纯功能装，以及哪些角色能真正吃满高频/成长/特殊乘区；
      - **词缀与环境实战应对**：高难实局中哪些词缀会导致前期暴毙必须提速锁血、哪些词缀反而能被特定机制反向利用（变害为利）；
-     - **消耗品/工具道具的战术价值**：拆装类、重铸类、转职徽章类、随机机制类消耗品分别如何改变前期过渡与后期转阵的容错率。
+     - **消耗品/工具道具的战术价值**：拆装类、重铸类、转职徽章类、随机机制类消耗品分别如何改变前期过渡与后期转阵的容错率；
+     - **投资环境 / 投资策略（含描述不清的彩色策略）/ 主角光环**：对文本描述含糊的彩色投资策略主动查证真实局内效果与社区风评，校准内置权重表。
 3. **机制推演与风评交叉验证**
    - 每一条机制关联必须同时经过 **「文本机制逻辑推演」+「社区实战风评印证」**。若纸面理论与玩家实战风评冲突（例如某角色机制看似契合某词缀，但社区普遍反馈高难扛不住或数值不够），必须如实记录分歧并以实战表现修正评分，不得生搬硬套。
 4. **强制溯源与置信度标注（防敷衍、防幻觉）**
@@ -49,20 +52,23 @@
   - *例（仅启发）*：同样是输出推荐装，具有**局内持续成长属性**的装备（如火力风暴潮、反螺旋皮靴、反重力皮靴、冷笑话引擎等）在 1～2 位面拿到并配给高频输出核心时价值极高，但到 3 位面才来则来不及叠层；而具备**稀缺独立乘区**的装备（如高周波电锯等）往往显著强于单纯加常规攻击/增伤的数值装。请按**全量装备库**重新做机制分层与角色吃满率评估，而非只标这几件。
 - **消耗装备与普通装备的职责隔离**：
   - 消耗品/工具（拆装类、重铸类、徽章类、骰子类等）不直接提供常规面板，但极大改变决策弹性：例如持有拆装类工具会显著降低前期把核心装给打工仔过渡的沉没成本；持有重铸类工具可容忍早期散件/成装不契合主 C；持有转职徽章直接前移羁绊断点。请对所有非普通装备逐一建模其战术弹性。
-- **角色真实生态位（风评校准）**：
+- **特殊羁绊专属参数与角色真实生态位（风评校准）**：
   - 区分「前期强势打工王（1～2 费强过渡）」「全阶段万金油神辅」「极度依赖特定装备/星级/羁绊的后期大核」「高难风评较差/容易卡经济的陷阱卡」。
+  - 针对奇兽花园（奇美拉招募权重）、开拓银轨商店（列车商店权重）等特殊羁绊，显式记录其羁绊联动收益与专属参数需求。
 
-### 2.3 阶段一产出物（3 张结构化先验表，落盘至 `autochess/data/ml/priors/`）
+### 2.3 阶段一产出物与旧先验收口（落盘至 `autochess/data/ml/priors/`）
 
 | 文件 | 核心字段（Schema 要点） | 推理期用途 |
 | :--- | :--- | :--- |
-| `affix_priors.json` | `affix_name`, `plane_pressure: [p1, p2, p3]`, `mechanic_deltas: {tag: float}`, `role_overrides: {role: float}`, `reasoning`, `evidence_sources`, `confidence` | 按 `boss_preview` 识别到的词缀 O(1) 查表汇总 |
-| `equipment_tier_priors.json` | `item_name`, `category: "normal" \| "consumable" \| "emblem"`, `normal_tier: "scaling_growth" \| "rare_multiplier" \| "flat_stat" \| "utility"`, `consumable_role: "wrench" \| "reforge" \| "dice" \| ...`, `power_score`, `early_scaling_bonus`, `reasoning`, `confidence` | 区分普通装分层与消耗装弹性 |
-| `role_mechanic_tags.json` | `role_name`, `mechanic_tags: [...]`, `early_tempo_power`, `late_ceiling_power`, `scaling_equip_affinity`, `rare_mult_affinity`, `community_tier`, `community_sentiment`, `evidence_sources`, `confidence` | 与词缀、装备、阶段压力做点积交互 |
+| `affix_priors.json` | `affix_name`, `plane_pressure: [p1, p2, p3]`, `mechanic_deltas: {tag: float}`, `role_overrides: {role: float}`, `boss_counters`, `reasoning`, `community_sentiment`, `evidence_sources`, `confidence` | 按 `boss_preview` 识别到的词缀与 Boss O(1) 查表汇总 |
+| `equipment_tier_priors.json` | `item_name`, `category: "normal" \| "consumable" \| "emblem"`, `normal_tier: "scaling_growth" \| "rare_multiplier" \| "flat_stat" \| "utility"`, `consumable_role: "wrench" \| "reforge" \| "dice" \| ...`, `power_score`, `early_scaling_bonus`, `reasoning`, `community_sentiment`, `evidence_sources`, `confidence` | 区分普通装分层与消耗装弹性 |
+| `role_mechanic_tags.json` | `role_name`, `mechanic_tags: [...]`, `early_tempo_power`, `late_ceiling_power`, `scaling_equip_affinity`, `rare_mult_affinity`, `special_bond_params`, `community_tier`, `community_sentiment`, `evidence_sources`, `confidence` | 与词缀、装备、阶段压力及特殊羁绊参数做交互 |
+
+> **先验单一真源（SSOT）收口原则**：上述 3 张表落盘后，作为 v2.0 推理与训练的统一先验真源；逐步替代/合并旧的 `autochess/data/ml/models/llm_distilled_knowledge.json` 以及 `lineup_model_scorer.py:23-28` 中硬编码的 `_AFFIX_AVOID_BONDS` / `_AFFIX_AVOID_CARRY_ROW` / `_AFFIX_SURVIVAL_SET`，避免多套先验源互相冲突。
 
 ---
 
-## 3. 阶段二：特征空间重构（v2.0，目标 46～50 维）
+## 3. 阶段二：特征空间重构（v2.0，目标 48～52 维）
 
 ### 3.1 删减与替换的旧特征（消除冗余与规则泄露）
 
@@ -82,17 +88,18 @@
    - `field_triggers_useful_bp`：仅按**当前场上棋子 + 已持有转职徽章**计算，差 1 人立刻激活主/辅/锁定攻略羁绊（排除陷阱羁绊）的新档位时为 `1.0`。
    - `useful_bp_tier_gain`：新激活档位的阶数与质变权重（高档质变 > 2 人凑数，多羁绊同时点亮可叠加）。
    - `has_emblem_for_cand_bond`：是否持有与候选卡羁绊匹配的转职徽章。
-2. **棋盘空间、星级与经济约束（6 维）**
+2. **棋盘空间、星级质量与经济约束（8 维）**
    - `pos_slot_fit`：基于 `BoardLedger` 当前场上前排/后排真实占用比与候选卡站位类型的适配度。
    - `breaks_interest_tier`：显式给出 `gold // 10 > (gold - cost) // 10`（解决神经网络难学取模阶梯函数的问题）。
    - `completes_2star` / `completes_3star`：拆分「差 1 张立刻合 2★（即时锁血）」与「差 1～2 张合 3★ 主 C」。
-   - `bench_fill_ratio`：9 格备战席拥挤度。
+   - `avg_board_star_norm` / `has_2star_frontline`：透传场上棋子星级质量（区分「全员 1★ 残血急需锁血」与「已有 2★ 前排可安心贪经济」），不再在特征入口丢弃 `board_roles` 的星级与装备归属。
+   - `bench_fill_ratio`：备战席拥挤度。
    - `has_free_pop_slot`：由 `num_pop` 计算当前是否存在空余人口位。
 3. **血量与精细回合节奏（2 维）**
    - `hp_norm`：当前血量归一化（残血锁血 vs 满血贪经济）。
    - `stage_round_norm`：由 `num_stage`（如 `1-3`、`2-6`）映射的精细回合进度。
 4. **普通装备分层 vs 消耗装弹性（5 维）**
-   - `scaling_equip_fit`：已持有成长装 × 候选角色成长吃满率 × 位面衰减因子（1～2 位面高、3 位面衰减）。
+   - `scaling_equip_fit`：已持有成长装 × 候选角色成长吃满率 × 位面衰减因子（1～2 位面高、3 位面衰减），区分背包待分配与主 C 已穿戴状态。
    - `rare_mult_equip_fit`：已持有稀缺独立乘区装 × 候选角色适配度。
    - `normal_equip_fit`：常规输出/功能装契合度与锁定主 C 装备槽饱和度（`carry_equip_fill_ratio`）。
    - `has_wrench_or_reclaim`：是否持有拆装类消耗品（降低前期过渡穿装的沉没成本）。
@@ -103,26 +110,30 @@
    - `boss_counter_fit`：本局 3 位面 Boss 机制克制需求匹配度。
    - `env_strat_partner_affinity`：投资环境 + 投资策略 + 奇遇伙伴的统一连续亲和度（替代规则层后处理硬加减）。
 
-> **同源铁律**：`cw_sim` 生成自博弈样本与 `autochess/core/ml/feature_extractor.py` 实机推理必须调用**同一套特征提取函数**，避免任何字段默认值或归一化公式不一致。
+> **同源与防双倍叠加铁律**：
+> 1. `cw_sim` 生成自博弈样本与 `autochess/core/ml/feature_extractor.py` 实机推理必须调用**同一套特征提取函数**，避免任何字段默认值或归一化公式不一致。
+> 2. v2.0 上线后，**必须剥离或大幅降权 `lineup_model_scorer.py:825-835` 中对 `env_bond_bias` 与 `_affix_candidate_delta` 的外部硬加减**（仅保留极端硬禁忌护栏），防止同一份词缀/环境信号在模型内外双倍叠加导致 `bonus` 饱和截断。
 
 ---
 
 ## 4. 阶段三：数据配比与稳定训练超参
 
-### 4.1 训练数据升级
-- **扩充 `cw_sim` 真实自博弈对**：覆盖多难度（重点 A8_20）、多词缀组合、多装备开局，生成至少 **2,000～5,000 组**胜负排序对（远高于当前 518 条），并确保每个样本携带完整上下文（`hp`、`stage`、`front/back` 占用、普通装/消耗装列表、本局词缀与 Boss）。
-- **混合配比**：攻略蒸馏数据与自博弈排序对按 **`55 : 45`** 权重混合训练，不再让静态攻略主导梯度。
-- **严格分组切分**：按 `guide_id` 与自博弈 `match_id` 分组切分训练/验证集，杜绝同局或同攻略跨集泄露。
+### 4.1 训练数据升级与防偏移机制
+- **扩充 `cw_sim` 真实自博弈对**：覆盖多难度（重点 A8_20）、多词缀组合、多装备开局，生成至少 **2,000～5,000 组**胜负排序对（远高于当前 518 条），并确保每个样本携带完整上下文（`episode_id`/`match_id`、`hp`、`stage`、`front/back` 占用、星级、普通装/消耗装列表、本局词缀与 Boss）。
+- **优先反事实同源分叉 & 杜绝先验循环自证**：`cw_sim` 优先导出同盘面买卡 A vs 买卡 B 的胜率/血量差排序对；自博弈标签保留真实胜负与血量梯度，**不再用大模型先验二次篡改或硬过滤自博弈标签**，防止确认偏误。
+- **跨源上下文对齐 + Modality Dropout**：攻略样本构造时按位面合理采样 `hp`、`stage_round`、装备与词缀上下文，避免攻略全 0、自博弈非 0 诱发域捷径；训练期对装备、词缀等上下文列施加 `15%–20%` 的 **Modality Dropout**，确保信息缺失时推理稳健。
+- **显式加入「保利息 / Pass」全负组监督**：在训练集中混入一定比例的全负组（商店无关键卡且买卡会破利息线），配合 Pointwise BCE 校准绝对买/不买阈值，使「利息线守护」真正学稳。
+- **混合配比与严格分组切分**：攻略蒸馏数据与自博弈排序对按 **`55 : 45`** 权重混合训练；严格按 `guide_id` 与自博弈 `episode_id`/`match_id` 分组切分训练/验证集，杜绝同局或同攻略跨集泄露。
 
 ### 4.2 模型容量与训练超参（抗过拟合、稳定收敛）
 
 | 配置项 | 推荐值 | 说明 |
 | :--- | :--- | :--- |
 | 网络结构 | `WideDeep_SwiGLU_ResMLP` | 保持宽深门控残差架构，兼顾线性直连与高阶交互 |
-| 隐藏层与深度 | `hidden_dim = 256`, `num_blocks = 4`, `expand_ratio = 2` | 约 **1.2M～1.6M 参数**（ONNX ~5–6 MB，CPU `batch=5` < 0.5 ms），解决 5.42M 过参数化 |
+| 隐藏层与深度（网格对照） | 主选 `hidden_dim = 128 / 192 / 256`, `num_blocks = 2 ~ 4`, `expand_ratio = 2` | 在 **150K～1.6M 参数**区间做轻量网格对照（不锁死 256×4），选取 `self_play_val` 泛化最优且 CPU 延迟最低的档位 |
 | 优化器与学习率 | `AdamW(lr=1e-3, weight_decay=2e-2)` + 5% 线性 Warmup + Cosine 衰减至 `1e-5` | 避免前期剧烈震荡与过早过拟合 |
-| 正则化 | `dropout = 0.25`，连续特征加 `0.01` 高斯抖动，梯度裁剪 `1.0` | 提升对真实 OCR/识别微小噪声的鲁棒性 |
-| 复合损失 | `0.50 * Pairwise + 0.30 * ListNet(temp=1.0) + 0.20 * Pointwise BCE` | 兼顾组内相对排序与绝对买卖分界 |
+| 正则化 | `dropout = 0.25`，连续特征加 `0.01` 高斯抖动，上下文列 `15%–20%` Modality Dropout，梯度裁剪 `1.0` | 提升对真实 OCR/识别微小噪声与缺字段场景的鲁棒性 |
+| 复合损失 | `0.50 * Pairwise + 0.30 * ListNet(temp=1.0) + 0.20 * Pointwise BCE` | 兼顾组内相对排序与绝对买卖/保利息分界 |
 | **选模与早停标准** | **`0.6 * self_play_val_ndcg3 + 0.4 * guide_val_ndcg3`**，`patience = 15` | 强制以真实自博弈泛化能力为主指标，不再只盯已饱和的攻略验证集 |
 
 ---
@@ -149,9 +160,9 @@
 
 ---
 
-## 6. 明天执行顺序速览
+## 6. 执行顺序速览
 
-1. 启动探路 Agent，按 **第 2 节** 流程全量读取仓库 SSOT 知识库 + 联网调研当前版本角色/装备/词缀风评，生成 3 张带溯源与置信度的先验表并人工抽检关键条目。
-2. 按 **第 3 节** 同步改造 `autochess/core/ml/feature_extractor.py`、`dataset_builder.py` 与 `cw_sim` 特征提取，确保同源。
-3. 用 `cw_sim` 跑新一批多词缀/多装备自博弈排序对（2,000+ 组）。
-4. 按 **第 4 节** 启动训练与 ONNX 导出，跑完 **第 5 节** 全部验收与定向场景回归测试后再替换线上 `lineup_ranker.onnx`。
+1. **阶段一预准备（当前阶段，不启动训练）**：启动多子代理，全量读取仓库 SSOT 知识库（含奇兽花园/开拓银轨等特殊羁绊参数）+ 联网调研当前版本角色/装备/词缀/彩策略风评，生成 3 张带溯源与置信度的先验表，并同步审查/修正内置投资环境、投资策略与主角光环权重。
+2. 按 **第 3 节** 同步改造 `autochess/core/ml/feature_extractor.py`、`dataset_builder.py`、`lineup_model_scorer.py` 与 `cw_sim` 特征提取，确保同源并消除双倍叠加。
+3. 用 `cw_sim` 跑新一批带 `episode_id` 的多词缀/多装备自博弈排序对（2,000+ 组）。
+4. 按 **第 4 节** 启动轻量网格训练与 ONNX 导出，跑完 **第 5 节** 全部验收与定向场景回归测试后再替换线上 `lineup_ranker.onnx`。

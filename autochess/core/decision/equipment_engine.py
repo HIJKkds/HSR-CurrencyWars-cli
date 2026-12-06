@@ -292,7 +292,7 @@ class EquipmentManager:
                             is_functional_item(it.item_name)]
         actionable_count = len(actionable_items); self._tracker.reconcile_pending_equip(actionable_count, self._catalog)
         for b in ledger.bench_slots:
-            if not getattr(b, "is_occupied", False) or not getattr(b, "role_name", ""): continue
+            if not getattr(b, "is_occupied", False) or not getattr(b, "role_name", "") or getattr(b, "low_confidence", False): continue
             b_name = b.role_name.strip()
             if is_functional_item(b_name) or not is_clickable_special_item(b_name): continue
             b_center = getattr(b, "center", (0, 0))

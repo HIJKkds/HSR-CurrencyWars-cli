@@ -1,0 +1,3075 @@
+{
+  "schema_version": "2.0",
+  "generated_at": "2026-12-06T02:35:00+08:00",
+  "season": "S2",
+  "season_name": "入画奇航",
+  "difficulty_target": "A8_20",
+  "total_roles": 61,
+  "ssot_sources": [
+    "autochess/data/characters.json",
+    "autochess/data/bwiki_characters_s2.json",
+    "autochess/data/role_classifications.json",
+    "autochess/data/bonds.json",
+    "autochess/data/sr_wiki_bonds.json",
+    "autochess/data/bond_tiers.json",
+    "autochess/data/bond_classifications.json",
+    "autochess/data/chimera_garden_weights.json",
+    "autochess/data/season_rules.yaml",
+    "autochess/data/dreamweave_weights.json",
+    "autochess/data/partner_rules.yaml",
+    "autochess/data/partner_variants.json",
+    "autochess/data/special_overrides.yaml",
+    "autochess/data/tea_break_weights.json",
+    "autochess/data/ml/models/llm_distilled_knowledge.json"
+  ],
+  "community_sources": [
+    {
+      "title": "What's The NEW Currency Wars Meta? | CN Creator Experience Tier List Analysis (4.7)",
+      "url": "https://www.youtube.com/watch?v=y143IrusyIY",
+      "date": "2026-11-12",
+      "focus": "CN Bilibili 全试用 A8_20/W20 全61角色梯度与机制重做评测"
+    },
+    {
+      "title": "Tips, Bonds, and Affixes: An In-Depth Guide On Currency Wars' Early Game! (4.7)",
+      "url": "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+      "date": "2026-11-26",
+      "focus": "S2 前期打工羁绊、开拓商店经济、奇兽花园奇美拉优先级、全词缀对策"
+    },
+    {
+      "title": "V1 Tier List W20 (Currency War season 2) - r/StarRailStation",
+      "url": "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/",
+      "date": "2026-11-14",
+      "focus": "S2 W20 社区实战风评、陷阱卡与强力组合讨论"
+    },
+    {
+      "title": "崩坏：星穹铁道 货币战争专题展示页 (米游社)",
+      "url": "https://act.miyoushe.com/sr/event/currency-wars/index.html",
+      "date": "2026-11",
+      "focus": "7持续3奇兽海瑟音轮椅、2双龙吟6开拓银轨等官方社区热门配队"
+    }
+  ],
+  "v1_to_v2_reconciliation": {
+    "confirmed_from_v1": [
+      "风堇(S) 仍为全游戏第一单生存核心，后台不死小伊卡+救急奶+20%速+车厘比斯99层增伤无出其右。",
+      "昔涟(S)、千冶·刃(S)、缇宝(S)、花火(S) 四大通用神辅地位完全稳固。",
+      "银狼LV.999(Trap) 在全试用A8_20下依然单核乏力，置顶实战教训(禁止卖2星大黑塔强转银狼)继续有效。",
+      "万敌(Trap)、流萤(Trap)、乱破(C)、波提欧(C) 在S2全试用下依旧弱势。",
+      "大黑塔(A)、绯英(A)、希露瓦(A)、灵砂(A)、藿藿(A) 均保持高下限稳血实力。"
+    ],
+    "updated_from_v1": [
+      "大幅上调至 S 档：雪衣(v1 A->S，冻结25AV+3攻双段无限追击真神)、翡翠(v1 C->S，黑市9金3完美投影仪/1金冶金炉/3星无限经济)、刃(v1 C->S，无限复活+三幻造巨铠99层+专克阴间词缀)、那刻夏(v1 B->S，1费永动叠段数+280%爆伤)、寒鸦(v1 B->S，全队200+速+按需30%连击额外回合)、赛飞儿(v1 B->S，后台不死群攻灵魂刷币+真伤印钞)、丹恒·饮月/腾荒(v1 B/C->S，1人口双位+装备复制+护盾)。",
+      "大幅上调至 A 档：海瑟音(v1 C->A，DoT绝对主C+咕噜鱼儿返能无限开大)、飞霄(v1 C->A，4仙舟升装+追击KO斩杀)、黄泉(v1 C->A，梦境共舞+翻倍前台强度)、忘归人(v1 C->A，雪衣2击破无限削韧开关)、白露(v1 B->A)、娜塔莎(v1 B->A，新增救急奶+30%减伤DoT防反伤)、刻律德菈(v1 B->A，双1费开2连击)、瓦尔特(v1 B->A)、景元(v1 C->A)、不死途(v1 B->A)、克拉拉(v1 B->A)、阿格莱雅(v1 C->A)、知更鸟(v1 C->A)。",
+      "下调至 Trap/C 档：遐蝶(v1 A->Trap，全试用缺伤害且被困于追忆死克)、白厄(v1 B->Trap，吃星魂与吞牌经济)、星神★阿哈(v1 B->Trap，追3星7费性价比陷阱)、帕姆王(v1 B->Trap，500开拓力污染5费卡池)、真珠(v1 B->Trap，锁4欢愉命途且保人弱)、火花(v1 B->Trap，4->1费削废)、长夜月(v1 B->Trap，梦境最差舞伴+伪奶)、知更鸟·晴歌(v1 A->B，S2数值大砍成星魂战士)。"
+    ]
+  },
+  "special_bond_params": {
+    "奇兽花园": {
+      "bond_id": "M21",
+      "breakpoints": [
+        3,
+        5,
+        7,
+        10
+      ],
+      "energy_rule": "每节点获得1点奇美能量；3/5/7层分别每4/3/2点能量可招募1只奇美拉，专属奇美拉可二合一升星，且5层起可免费刷新1次。",
+      "optimal_tier_advice": "实战最优为 3 奇兽花园挂件（如风堇+海瑟音+赛飞儿/那刻夏），不建议强追 7 奇兽花园（角色机制割裂，旧v1自博弈已证实7奇兽为主核胜率极低）。",
+      "ssot_config": {
+        "source": "autochess/data/chimera_garden_weights.json",
+        "default_weight": 60.0,
+        "fallback_only_score_cap": 15.0,
+        "prototype_on_field_bonus": 22.0,
+        "hard_avoid_rules": {
+          "画饼王": "1-6及以前权重90可早拿兑现15节点99金币；1-7及以后节点不足严禁选择(avoid_score=5.0)。",
+          "严酷恶魔": "金币>=40严禁选择(avoid_score=5.0)；仅1-3及以前低金(<=25)换高金(78.0)或低血(<=40且血金差>=15)保命救援(85.0)。",
+          "奇美拉投影仪": "fallback_only=true，权重12.0，仅在其余候选全为避雷项时兜底，绝不盖过常规奇美拉与打工赚金币(72.0)。"
+        },
+        "chimeras": {
+          "咕噜鱼儿": {
+            "base_weight": 76.0,
+            "stage_weights": {
+              "1-": 76.0,
+              "2-": 78.0,
+              "3-": 80.0
+            },
+            "prototype_role": "海瑟音",
+            "prototype_on_field_bonus": 22.0,
+            "effect_1star": "我方小队初始能量提升20。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "海瑟音原型奇美拉；海瑟音在场时给予额外角色协同加成"
+          },
+          "胶糖卷": {
+            "base_weight": 82.0,
+            "stage_weights": {
+              "1-": 80.0,
+              "2-": 83.0,
+              "3-": 86.0
+            },
+            "prototype_role": "长夜月",
+            "prototype_on_field_bonus": 22.0,
+            "effect_1star": "我方小队前/后台强度提升20%。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "长夜月原型奇美拉；长夜月在场时给予额外角色协同加成"
+          },
+          "蜜果羹": {
+            "base_weight": 70.0,
+            "stage_weights": {
+              "1-": 70.0,
+              "2-": 72.0,
+              "3-": 74.0
+            },
+            "prototype_role": "万敌",
+            "prototype_on_field_bonus": 22.0,
+            "effect_1star": "我方小队生命增幅提升10%。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "万敌原型奇美拉（3星为30%，1星基准为10%）；万敌在场时给予额外角色协同加成"
+          },
+          "猫咪神偷": {
+            "base_weight": 75.0,
+            "stage_weights": {
+              "1-": 73.0,
+              "2-": 76.0,
+              "3-": 79.0
+            },
+            "prototype_role": "赛飞儿",
+            "prototype_on_field_bonus": 22.0,
+            "effect_1star": "我方小队幸运一击率提升10%。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "赛飞儿原型奇美拉（3星为30%，1星基准为10%）；赛飞儿在场时给予额外角色协同加成"
+          },
+          "燕麦粥": {
+            "base_weight": 80.0,
+            "stage_weights": {
+              "1-": 78.0,
+              "2-": 82.0,
+              "3-": 85.0
+            },
+            "prototype_role": "阿格莱雅",
+            "prototype_on_field_bonus": 22.0,
+            "effect_1star": "我方小队速度增幅提升10%。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "阿格莱雅原型奇美拉（3星为30%，1星基准为10%）；阿格莱雅在场时给予额外角色协同加成"
+          },
+          "努努斯": {
+            "base_weight": 78.0,
+            "stage_weights": {
+              "1-": 76.0,
+              "2-": 79.0,
+              "3-": 82.0
+            },
+            "prototype_role": "那刻夏",
+            "prototype_on_field_bonus": 22.0,
+            "effect_1star": "我方小队普攻/战技伤害增幅提升16%。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "那刻夏原型奇美拉（3星为48%，1星基准为16%）；那刻夏在场时给予额外角色协同加成"
+          },
+          "车厘比斯": {
+            "base_weight": 68.0,
+            "stage_weights": {
+              "1-": 66.0,
+              "2-": 69.0,
+              "3-": 72.0
+            },
+            "prototype_role": "风堇",
+            "prototype_on_field_bonus": 22.0,
+            "effect_1star": "我方小队治疗/护盾强度提升10%。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "风堇原型奇美拉（3星为30%，1星基准为10%）；风堇在场时给予额外角色协同加成"
+          },
+          "自由之角": {
+            "base_weight": 74.0,
+            "stage_weights": {
+              "1-": 62.0,
+              "2-": 76.0,
+              "3-": 86.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "花园里的奇美拉们都获得了自由，每个奇美拉星级提供4金币，并使自由之角提供10%小队伤害增幅。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "随已收集奇美拉星级放大的中后期收益型奇美拉"
+          },
+          "工作狂": {
+            "base_weight": 84.0,
+            "stage_weights": {
+              "1-": 92.0,
+              "2-": 80.0,
+              "3-": 60.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "每个节点获得2金币。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "前期极强经济引擎，越早拿到收益越高"
+          },
+          "看乐子": {
+            "base_weight": 66.0,
+            "stage_weights": {
+              "1-": 70.0,
+              "2-": 68.0,
+              "3-": 58.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "未完美通关时，获得3次免费刷新。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "保底经济/搜牌补偿型奇美拉"
+          },
+          "画饼王": {
+            "base_weight": 88.0,
+            "stage_weights": {
+              "1-": 90.0,
+              "2-": 5.0,
+              "3-": 5.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "进入15个节点后，获得99金币。",
+            "fallback_only": false,
+            "avoid_from_stage": "1-7",
+            "swap_hp_gold_rule": null,
+            "notes": "1-6及以前可早拿兑现99金币；1-7及以后节点数不足以兑现，严禁选择"
+          },
+          "说怪话": {
+            "base_weight": 72.0,
+            "stage_weights": {
+              "1-": 58.0,
+              "2-": 76.0,
+              "3-": 86.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "你好会运营啊~ 5费概率提高3%。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "中后期拉人口搜5费核心时收益显著"
+          },
+          "急先锋": {
+            "base_weight": 83.0,
+            "stage_weights": {
+              "1-": 76.0,
+              "2-": 84.0,
+              "3-": 90.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "战斗开始时，我方全体和【奇美拉小队】的行动提前100%，倒计时减少20点。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "开局全员拉条100%，高难节点极强战力"
+          },
+          "严酷恶魔": {
+            "base_weight": 35.0,
+            "stage_weights": {},
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "交换你的小队生命值和金币。",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": {
+              "avoid_when_gold_gte": 40,
+              "avoid_score": 5.0,
+              "opening_max_stage": "1-3",
+              "opening_max_gold": 25,
+              "opening_score": 78.0,
+              "low_hp_rescue_max_hp": 40,
+              "low_hp_rescue_min_gold_gap": 15,
+              "low_hp_rescue_score": 85.0
+            },
+            "notes": "金币过多时不选；仅在开局(1-3及以前低金换高金)或血量远低于金币时考虑选择保命"
+          },
+          "让奇美拉去打工赚金币": {
+            "base_weight": 72.0,
+            "stage_weights": {
+              "1-": 78.0,
+              "2-": 74.0,
+              "3-": 62.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "让奇美拉去打工赚金币！",
+            "fallback_only": false,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "奇兽花园通用金币选项，无更优奇美拉或高危避雷时稳定兜底赚金币"
+          },
+          "奇美拉投影仪": {
+            "base_weight": 12.0,
+            "stage_weights": {
+              "1-": 12.0,
+              "2-": 12.0,
+              "3-": 12.0
+            },
+            "prototype_role": null,
+            "prototype_on_field_bonus": null,
+            "effect_1star": "（低优先兜底项）投影出一个奇美拉，收益明显低于直接选择常规奇美拉。",
+            "fallback_only": true,
+            "avoid_from_stage": null,
+            "swap_hp_gold_rule": null,
+            "notes": "低优先级兜底项，一般不选：权重 12.0 远低于任意常规奇美拉(>=35)与「让奇美拉去打工赚金币」(72)，仅当界面没有任何更优奇美拉、或其余候选全为避雷项(画饼王 1-7 后 / 严酷恶魔高金 = 5.0)时才兜底选择；不会盖过正常奇美拉。"
+          }
+        }
+      },
+      "community_priority_ranking": [
+        {
+          "name": "急先锋",
+          "tier": "S+",
+          "reason": "开局全员(含后台与奇美拉小队)100%行动提前，等价全队免费电磁弹射器，20AV代价在99%对局稳赚。"
+        },
+        {
+          "name": "车厘比斯",
+          "tier": "S+",
+          "reason": "风堇在场时每次行动给全队+3%/6%/9%伤害增幅(叠99层=300%~900%)，白嫖无副作用主角光环级增伤。"
+        },
+        {
+          "name": "咕噜鱼儿",
+          "tier": "S+",
+          "reason": "海瑟音DoT流唯一必拿绑定奇美拉：全队初始+20能量+海瑟音每次开大返能，直接闭环无限开大。"
+        },
+        {
+          "name": "说怪话",
+          "tier": "S",
+          "reason": "5费概率+3%，前期即可提前嫖5费(雪衣/翡翠/饮月)，中后期拉人口搜5费神效。"
+        },
+        {
+          "name": "猫咪神偷",
+          "tier": "A+",
+          "reason": "1/2/3星给全队+10%/20%/30%稀有幸运一击率，同时加速赛飞儿奇想币真伤与印钞。"
+        },
+        {
+          "name": "工作狂",
+          "tier": "A+",
+          "reason": "1阶段每节点+2金币稳定经济引擎(1-权重92)，3阶段价值下降。"
+        },
+        {
+          "name": "胶糖卷",
+          "tier": "A",
+          "reason": "全队前后台强度+20%，稀有乘区不易稀释，通用性极佳。"
+        },
+        {
+          "name": "画饼王",
+          "tier": "Conditional",
+          "reason": "仅限1-6及以前早拿赌15节点99金爽局；1-7起严格禁选。"
+        }
+      ]
+    },
+    "开拓银轨": {
+      "bond_id": "M19",
+      "breakpoints": [
+        2,
+        4,
+        6,
+        8,
+        10
+      ],
+      "interaction_mode": "MODAL_SELECTION",
+      "shop_bonus_weight": 25.0,
+      "power_per_node": {
+        "2": 20,
+        "4": 45,
+        "6": 75
+      },
+      "store_pricing_and_econ": {
+        "1_cost_units_welt_march": "15 开拓力 / 张 -> 最优经济转化率(2开拓约1.33金/节点，4开拓约3金/节点)，强烈优先买满变现或追2星打工。",
+        "2_cost_sunday": "35 开拓力 / 张 -> 仅需凑2星星期日时购买，纯变现不如1费卡。",
+        "3_cost_trailblazer": "50 开拓力 / 张 -> 偏贵，但若刷出30开拓力打折「开拓·员工投影仪」复制3费开拓者卖出=10开拓力/金，为全场最高套利。",
+        "buff_upgrades": "属性加成(前后台强度/幸运一击/速度增幅)仅对开拓银轨成员生效，非纯开拓主C(瓦尔特/姬子/饮月或佩开拓星徽)时优先走经济套利而非买属性。",
+        "pom_pom_500_power_warning": "累计消费500开拓力会强制赠送1张5费帕姆王并将其加入5费商店卡池，严重稀释雪衣/翡翠/饮月刷新率；非纯6/8开拓局需刻意控制消费避免过早触及500门槛。"
+      },
+      "exclusive_items": {
+        "超载能源模块": "仅限帕姆王穿戴(season_rules.yaml)",
+        "进化改装模块": "仅限帕姆王穿戴(season_rules.yaml)",
+        "开拓投影仪系列": "开拓·实习生(<=1费)/开拓·员工(<=3费)/开拓·完美(<=5费)，均限定目标为开拓银轨成员且需备战席空位。"
+      }
+    },
+    "梦境交织": {
+      "bond_id": "M14",
+      "breakpoints": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "interaction_mode": "MODAL_SELECTION",
+      "shop_bonus_weight": 25.0,
+      "mechanic": "任选2位梦境交织角色(含佩戴梦境交织星徽者)，初始计6次、累计行动12次触发【共舞】共同攻击；3/4/5层互相提供40%/80%/120%前后台强度(取高项)与20%/40%/60%速度增幅。",
+      "ssot_base_weights": {
+        "大丽花": {
+          "weight": 80.0,
+          "notes": "初始占位权重，待按实战调整"
+        },
+        "花火": {
+          "weight": 80.0,
+          "notes": "初始占位权重，待按实战调整"
+        },
+        "长夜月": {
+          "weight": 70.0,
+          "notes": "初始占位权重，待按实战调整"
+        },
+        "黄泉": {
+          "weight": 80.0,
+          "notes": "初始占位权重，待按实战调整"
+        },
+        "黑天鹅": {
+          "weight": 70.0,
+          "notes": "初始占位权重，待按实战调整"
+        }
+      },
+      "recommended_v2_weights": {
+        "佩戴梦境交织星徽的绝对主C(那刻夏/刃/雪衣)": 100.0,
+        "黄泉": 95.0,
+        "花火": 90.0,
+        "黑天鹅": 78.0,
+        "大丽花": 72.0,
+        "长夜月": 35.0
+      },
+      "practical_advice": "星徽优先级极高：把【梦境交织星徽】给风套那刻夏+花火(50%拉条)可达成无限回合，给刃可配合5动追击形成永动；默认5人中黄泉(白嫖150%+倍率大招)与花火第一优先，严禁把后台长夜月选为共舞对象(后台忆灵无效果)。"
+    },
+    "其他特殊羁绊与奇遇参数": {
+      "黑市主理人": {
+        "owner": "翡翠",
+        "interaction_mode": "MODAL_SELECTION",
+        "shop_bonus_weight": 15.0,
+        "params": "1/2/3星每节点刷新1/2/3件轮换商品+1件无限购买招牌商品；顶级商品：9金买3个完美投影仪(净赚6金或直接追5费3星)、1金冶金炉、星徽秘典、30金财富宝石；3星翡翠解锁无限刷新达成无限金币。"
+      },
+      "双龙吟": {
+        "owners": [
+          "丹恒·饮月",
+          "丹恒·腾荒"
+        ],
+        "twin_unit_rule": "同占1人口(前台饮月自动召唤后台同星级腾荒)；1/2/3星腾荒可穿1/2/3件装备并全额复制给饮月；初始8/12充能，满12触发双1000%基础伤AOE+30%血护盾；可自选加入召唤/连击/治疗/反击羁绊。"
+      },
+      "巡海游侠": {
+        "owner": "不死途",
+        "interaction_mode": "TARGET_ALLY_UNIT",
+        "shop_bonus_weight": 25.0,
+        "excluded_roles": [
+          "不死途"
+        ],
+        "params": "不死途必须站后台，任命1名前台绝对主C为巡海游侠，按1/2/3/4星提供1/2/4/8倍×12%伤害与速度增幅。"
+      },
+      "盗火行者": {
+        "owner": "白厄",
+        "interaction_mode": "TARGET_ALLY_UNIT",
+        "shop_bonus_weight": 25.0,
+        "params": "拖动吞牌转薪火(黄金裔+30%)，盗火行者每动偷3%最大挑战进度(上限18%)；全试用下经济代价过高，不推荐强玩。"
+      },
+      "幻乐之主": {
+        "owner": "星神★阿哈",
+        "params": "欢愉/幻月总星级达12/18由4费升格为5/7费，解锁阿哈神迹与高费商店变牌；全试用只需1星配永动机，禁止追3星。"
+      },
+      "机心巧匠": {
+        "owner": "克拉拉",
+        "params": "上场立即改装史瓦罗，前3次每1节点、后续每2节点触发，每改装+6%增伤；克拉拉必须站前台。"
+      },
+      "黄金大饭店": {
+        "breakpoints": [
+          2,
+          3,
+          4
+        ],
+        "params": "2/3层各发1件招牌菜改件，4层强化；实战仅「迷境烤红薯」(昔涟专属，每节点给经验+血量)具备泛用战略价值，其余菜品偏绑定弱势全试用核。"
+      },
+      "幻月游戏": {
+        "breakpoints": [
+          3,
+          5,
+          7,
+          9
+        ],
+        "params": "每局随机愿力/经验/点名3种规则之一；其中「点名」规则在5幻月游戏时提供额外1个主角光环槽，价值最高；常规局仍不宜作为纯主核强追7/9层。"
+      },
+      "幕间茶歇与奇遇伙伴": {
+        "tea_break_source": "autochess/data/tea_break_weights.json",
+        "tea_break_priority": "开启(90) > 骇入敌人数据/变扑满(85) > 聊一聊(82) > 摇一摇回20血(76，血量<=55自动+20升至96最高优先) >> 返回(10)。",
+        "partner_rules_source": "autochess/data/partner_rules.yaml (11位伙伴 / 49种变体)",
+        "key_partner_rules": "高优关注：汪汪丹(败北保底/洗词缀)、菇菇兔(商店每4秒自动刷新/首刷策略升品)、三月兔(学习最高羁绊星徽/买经验+1)、绯绯狐(补给变星徽/2星卡)、杨叔/三月兔为不可卖特殊实体。"
+      },
+      "special_overrides": {
+        "source": "autochess/data/special_overrides.yaml",
+        "active_rules_count": 0,
+        "notes": "当前仓库 special_overrides.yaml 为空规则列表(schema 1.0)，无额外硬覆盖。"
+      }
+    }
+  },
+  "roles": [
+    {
+      "role_name": "星神★阿哈",
+      "cost": 5,
+      "costs": [
+        4,
+        5,
+        7
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "欢愉",
+        "幻乐之主"
+      ],
+      "mechanic_tags": [
+        "elation_aha",
+        "shop_mod",
+        "econ_gen",
+        "aoe",
+        "lucky_strike",
+        "scaling_cost"
+      ],
+      "early_tempo_power": 0.2,
+      "late_ceiling_power": 0.62,
+      "scaling_equip_affinity": 0.45,
+      "rare_mult_affinity": 0.65,
+      "special_bond_affinity": {
+        "primary_special_bond": "幻乐之主",
+        "affinity_score": 0.9,
+        "notes": "4费起步，欢愉/幻月总星级达12/18升格为5/7费并解锁阿哈神迹；实战只需1星单挂+永动机，切忌强追3星7费陷阱。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "纸面星神牌、实战性价比陷阱：升费与追3星消耗极大，且欢愉体系高难表现偏弱；仅在玩欢愉时单挂1张配永动机开局开大，绝不值得投入经济追星。",
+      "reasoning": "SSOT(season_rules.yaml)定义4/5/7费阶梯(12/18星)及专属阿哈小道具，但社区A8_20全试用实测与旧蒸馏均指出幻月/阿哈高熵难稳、追高星性价比极低，被翡翠3星无限经济全面压制。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "role_name": "克拉拉",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "星间旅人",
+        "反击",
+        "机心巧匠"
+      ],
+      "mechanic_tags": [
+        "counter",
+        "aoe",
+        "taunt",
+        "perma_scaling",
+        "dmg_reduction",
+        "followup"
+      ],
+      "early_tempo_power": 0.45,
+      "late_ceiling_power": 0.84,
+      "scaling_equip_affinity": 0.85,
+      "rare_mult_affinity": 0.72,
+      "special_bond_affinity": {
+        "primary_special_bond": "机心巧匠",
+        "affinity_score": 0.88,
+        "notes": "上场即改装史瓦罗，前3次每1节点触发、后续每2节点触发，每改装+6%增伤；必须站前台当反击王，后台极弱。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "强力前台反击5费主C：即便不吃满史瓦罗改装，面板与反击直伤也足够暴力，穿幻造巨铠+火力风暴潮即可高效清场；但机制功能性略逊于不死刃。",
+      "reasoning": "机心巧匠专属改装提供多方向强化（反击/真实伤害/治疗机/导弹），相比旧v1(B/55.6)显著上调至A档；需注意严禁放后台，且惧怕反击被「反复停滞」词缀拖慢。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/sr_wiki_bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "雪衣",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "仙舟舰队",
+        "击破"
+      ],
+      "mechanic_tags": [
+        "av_freeze",
+        "followup",
+        "high_freq",
+        "break",
+        "infinite_loop",
+        "aoe"
+      ],
+      "early_tempo_power": 0.55,
+      "late_ceiling_power": 0.99,
+      "scaling_equip_affinity": 0.98,
+      "rare_mult_affinity": 0.92,
+      "special_bond_affinity": {
+        "primary_special_bond": "仙舟舰队",
+        "affinity_score": 0.85,
+        "notes": "4仙舟自动升阶推荐装；搭档忘归人开2击破(99层多重韧性条)即可实现每3次队友攻击触发1次双段追击的无限循环。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2 A8_20公认T0真神（全能大核+伪生存）：大招冻结敌方行动值与倒计时25AV（防Boss转阶段拉条、免疫扣AV词缀），每3次削韧攻击触发双段追击，全游戏最强火力风暴潮载体。",
+      "reasoning": "旧v1仅将其标为A档辅助(70.1)严重低估；S2社区W20/A8_20全试用实战公认雪衣同时具备无限追击输出与冻结倒计时伪生存双重神技，拿到即质变。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.95
+    },
+    {
+      "role_name": "帕姆王",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "开拓银轨"
+      ],
+      "mechanic_tags": [
+        "debuff_vuln",
+        "true_dmg",
+        "aoe",
+        "econ_dilute_trap"
+      ],
+      "early_tempo_power": 0.1,
+      "late_ceiling_power": 0.38,
+      "scaling_equip_affinity": 0.35,
+      "rare_mult_affinity": 0.5,
+      "special_bond_affinity": {
+        "primary_special_bond": "开拓银轨",
+        "affinity_score": 0.6,
+        "notes": "需在开拓商店累计消费500开拓力解锁首张，并有专属装备超载能源模块/进化改装模块；但解锁后会进入5费卡池严重稀释雪衣/翡翠/饮月刷新率。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "著名卡池污染陷阱：动作太慢、1星30%易伤与30%记录真伤难以匹配5费定位，且花满500开拓力强行解锁会污染5费商店池；仅凑高开拓银轨羁绊数时无奈挂件。",
+      "reasoning": "结合season_rules.yaml专属模块约束与S2社区评测，帕姆王在非纯6/8开拓体系下解锁弊大于利，较旧v1(B/56.1)下调至Trap。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "role_name": "不死途",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "幻月游戏",
+        "追击",
+        "巡海游侠"
+      ],
+      "mechanic_tags": [
+        "followup",
+        "aoe",
+        "speed_amp",
+        "dmg_amp",
+        "target_buff"
+      ],
+      "early_tempo_power": 0.4,
+      "late_ceiling_power": 0.85,
+      "scaling_equip_affinity": 0.72,
+      "rare_mult_affinity": 0.78,
+      "special_bond_affinity": {
+        "primary_special_bond": "巡海游侠",
+        "affinity_score": 0.92,
+        "notes": "必须在后台触发巡海游侠任命(不可选自身)，按双方星级给前台主C提供12%~96%伤害与速度增幅；本质是便携式巡海游侠增伤插件。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "顶级5费便携增伤挂件（后台专辅）：全试用环境下自身大招直伤一般，但作为后台移动巡海游侠光环可无缝塞进任意单核阵容大幅提速增伤。",
+      "reasoning": "旧v1(B/63.9)与Reddit反馈指出其全试用单核输出不及预期，但S2社区Tier List将其稳定放在A/高阶辅助位，核心价值在于巡海游侠后台任命+幻月/追击双羁绊。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/sr_wiki_bonds.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "role_name": "卡芙卡",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "星核猎手",
+        "持续伤害"
+      ],
+      "mechanic_tags": [
+        "dot",
+        "aoe",
+        "high_freq",
+        "detonate",
+        "dmg_reduction"
+      ],
+      "early_tempo_power": 0.5,
+      "late_ceiling_power": 0.8,
+      "scaling_equip_affinity": 0.78,
+      "rare_mult_affinity": 0.75,
+      "special_bond_affinity": {
+        "primary_special_bond": "星核猎手",
+        "affinity_score": 0.78,
+        "notes": "星核猎手2/3/5发免费剧本进阶装且穿戴双倍生效；持续伤害羁绊自带全队20%减伤，配合海瑟音/希露瓦高频引爆。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "DoT体系强力5费引爆副C/双核：自带高额基础增伤与高频引爆，配合20%减伤与海瑟音降攻在高压反伤局表现稳健；但纯DoT第一输出核仍是海瑟音。",
+      "reasoning": "S2 DoT羁绊(深红荆棘+20%减伤)与海瑟音/希露瓦体系全面复兴，卡芙卡作为5费高倍率引爆手与星核猎手拼图，较旧v1(B/66.6)上调至A档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "role_name": "翡翠",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "千星商会",
+        "群攻",
+        "黑市主理人"
+      ],
+      "mechanic_tags": [
+        "econ_gen",
+        "shop_mod",
+        "aoe",
+        "speed_buff",
+        "crit_dmg_buff",
+        "infinite_econ"
+      ],
+      "early_tempo_power": 0.5,
+      "late_ceiling_power": 0.99,
+      "scaling_equip_affinity": 0.65,
+      "rare_mult_affinity": 0.82,
+      "special_bond_affinity": {
+        "primary_special_bond": "黑市主理人",
+        "affinity_score": 1.0,
+        "notes": "后台开黑市商店：常驻无限商品(1金冶金炉/星徽秘典/30金财富宝石等)+每节点刷新商品(9金买3个完美投影仪=净赚6金或直接追5费3星)；3星无限刷新直接达成无限金币。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2 T0经济真神：黑市商店1金冶金炉、星徽秘典与9金3完美投影仪直接改写游戏规则，同时债主给主C+50速与爆伤，拿到无脑上场滚雪球。",
+      "reasoning": "旧v1(C/54.6)因模拟器未完整建模黑市商店收益而严重误判；S2实机社区一致公认翡翠是全游戏最高上限的经济/爽局引擎。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/sr_wiki_bonds.json",
+        "autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "role_name": "白厄",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "黄金大饭店",
+        "盗火行者"
+      ],
+      "mechanic_tags": [
+        "perma_scaling",
+        "aoe",
+        "unit_sacrifice",
+        "progress_steal",
+        "speed_amp"
+      ],
+      "early_tempo_power": 0.25,
+      "late_ceiling_power": 0.65,
+      "scaling_equip_affinity": 0.75,
+      "rare_mult_affinity": 0.6,
+      "special_bond_affinity": {
+        "primary_special_bond": "盗火行者",
+        "affinity_score": 0.85,
+        "notes": "需持续喂牌转化薪火(黄金裔+30%)，盗火行者每次行动偷3%最大挑战进度(上限18%)；全试用下启动慢、吃经济与星魂。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "全试用环境典型陷阱5费：黄金大饭店与吞牌转化薪火极度依赖高星魂/胡牌经济，全试用低星启动太慢、吃掉经济后极易暴毙，性价比远不如雪衣/翡翠/刃。",
+      "reasoning": "旧v1(B/55.0)未识别其全试用高投入低产出风险；S2 CN全试用榜单与早中期攻略明确点名白厄与万敌/遐蝶同属高星魂依赖型，全试用A8_20不推荐作为主核。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/sr_wiki_bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "丹恒·饮月",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "开拓银轨",
+        "云上五骁",
+        "双龙吟"
+      ],
+      "mechanic_tags": [
+        "twin_unit",
+        "equip_copy",
+        "aoe",
+        "shield",
+        "sp_gen",
+        "bond_flex"
+      ],
+      "early_tempo_power": 0.55,
+      "late_ceiling_power": 0.94,
+      "scaling_equip_affinity": 0.88,
+      "rare_mult_affinity": 0.86,
+      "special_bond_affinity": {
+        "primary_special_bond": "双龙吟",
+        "affinity_score": 0.98,
+        "notes": "1人口白嫖前台饮月+后台同星级腾荒，按星级复制腾荒1/2/3件装备(双倍旗帜/甲/盾)，可自选加入召唤/连击/治疗/反击羁绊；12充能触发高额双属性AOE+30%血护盾。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "买一送一全能5费大核（有强化星魂直接T0）：1人口占双位+复制装备+自由补羁绊+自带高额合击与护盾；全试用无EX星魂时直伤稍逊雪衣/刃，但泛用性与双装备复制依然顶级。",
+      "reasoning": "旧v1(B/56.6)严重低估了双龙吟1人口双单位与装备复制机制；S2社区榜单将其列为最顶级5费之一，同时兼容开拓银轨与云上五骁。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/sr_wiki_bonds.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.92
+    },
+    {
+      "role_name": "阿格莱雅",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "奇兽花园",
+        "连击"
+      ],
+      "mechanic_tags": [
+        "high_freq",
+        "speed_scaling",
+        "combo_extra_turn",
+        "perma_scaling",
+        "single_target"
+      ],
+      "early_tempo_power": 0.4,
+      "late_ceiling_power": 0.86,
+      "scaling_equip_affinity": 0.94,
+      "rare_mult_affinity": 0.78,
+      "special_bond_affinity": {
+        "primary_special_bond": "奇兽花园",
+        "affinity_score": 0.8,
+        "notes": "原型奇美拉「燕麦粥」(1星全队速度增幅+10%，阿格莱雅在场+22权重)；与那刻夏同享奇兽花园+连击双羁绊，可作为连击体系后期5费换核。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "S1神卡升格5费后回归合理A档大核：依然适配反重力皮靴/火力风暴潮的高频连击轮椅，且与1费那刻夏无缝同羁绊换核，但在A8_20全试用下性价比略逊于直接养那刻夏到底。",
+      "reasoning": "旧v1(C/54.8)偏低；结合season_rules.yaml主C定位、奇美拉燕麦粥协同及S2社区实战评测，定位为稳健A档连击5费核。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/chimera_garden_weights.json",
+        "autochess/data/season_rules.yaml",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "role_name": "丹恒·腾荒",
+      "cost": 5,
+      "costs": [
+        5
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "双龙吟"
+      ],
+      "mechanic_tags": [
+        "twin_unit",
+        "shield",
+        "equip_copy",
+        "aoe",
+        "dmg_reduction"
+      ],
+      "early_tempo_power": 0.55,
+      "late_ceiling_power": 0.92,
+      "scaling_equip_affinity": 0.7,
+      "rare_mult_affinity": 0.85,
+      "special_bond_affinity": {
+        "primary_special_bond": "双龙吟",
+        "affinity_score": 0.98,
+        "notes": "由丹恒·饮月在后台免费召唤(共占1人口)，穿戴的1/2/3件功能/生存装(胜利之旗/光能盾牌/绝对热量)会直接复制给前台饮月，提供稀缺护盾抗重踏与永久创伤词缀。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "双龙吟绑定后台神级护盾+装备复制器：不占额外人口即可补足S2极度稀缺的护盾生存，并让光环/护盾装双倍生效。",
+      "reasoning": "与丹恒·饮月共轭绑定，旧v1(C/53.7)拆开单独计分导致严重低估；S2极度缺乏低费盾位，腾荒的免费人口护盾与双倍装备复制价值极高。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/sr_wiki_bonds.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.92
+    },
+    {
+      "role_name": "希露瓦",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "少女乐队",
+        "持续伤害"
+      ],
+      "mechanic_tags": [
+        "dot",
+        "aoe",
+        "detonate",
+        "lucky_strike",
+        "high_freq",
+        "energy_battery"
+      ],
+      "early_tempo_power": 0.62,
+      "late_ceiling_power": 0.85,
+      "scaling_equip_affinity": 0.84,
+      "rare_mult_affinity": 0.88,
+      "special_bond_affinity": {
+        "primary_special_bond": "少女乐队",
+        "affinity_score": 0.9,
+        "notes": "少女乐队1人独奏或4人大合奏(效果3倍)：希露瓦提供全游戏唯一让DoT触发幸运一击(暴击)的机制，是4乐队DoT流的核心乘区开关。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "S2 DoT体系核心乘区开关兼强力4费C：战技可叠百层触电、大招自带引爆与延长触电，更关键是赋予全队DoT固定幸运一击率，搭4少女乐队质变。",
+      "reasoning": "旧v1(S/82.0，sim_clear=63.6%)与S2社区评测高度吻合，属于高下限且功能不可替代的A档强卡。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.89
+    },
+    {
+      "role_name": "寒鸦",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "仙舟舰队",
+        "连击"
+      ],
+      "mechanic_tags": [
+        "speed_buff",
+        "combo_extra_turn",
+        "sp_gen",
+        "debuff_vuln",
+        "atk_buff"
+      ],
+      "early_tempo_power": 0.55,
+      "late_ceiling_power": 0.95,
+      "scaling_equip_affinity": 0.78,
+      "rare_mult_affinity": 0.9,
+      "special_bond_affinity": {
+        "primary_special_bond": "仙舟舰队",
+        "affinity_score": 0.8,
+        "notes": "仙舟舰队+连击双优质羁绊，轻松凑2/4仙舟；大招赋予主C 30%连击率(按需给任意主C额外回合)+全队200+速度+回3战技点+30%易伤。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2万金油4费神辅：叠反重力皮靴后大招给全队提速200+，并赋予主C 30%连击率(白嫖额外回合)+3战技点+30%易伤，除首轮启动略慢外毫无短板。",
+      "reasoning": "旧v1(B/65.1)仅看到辅助标签未体现其S2重做后的全队提速+连击率赋权；S2社区全试用榜单将其列为最顶尖SSS级辅助。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.92
+    },
+    {
+      "role_name": "砂金·戏浪",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "千星商会",
+        "欢愉"
+      ],
+      "mechanic_tags": [
+        "elation_aha",
+        "lucky_strike",
+        "aoe",
+        "high_freq"
+      ],
+      "early_tempo_power": 0.5,
+      "late_ceiling_power": 0.82,
+      "scaling_equip_affinity": 0.84,
+      "rare_mult_affinity": 0.85,
+      "special_bond_affinity": {
+        "primary_special_bond": "千星商会",
+        "affinity_score": 0.82,
+        "notes": "千星商会+欢愉双羁绊，欢愉技能吃100%阿哈属性；叠满幸运一击后具备秒Boss上限，但千星商会6层需将其追3星成本偏高。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "上限极高的幸运一击/欢愉4费C：叠高幸运一击可一击秒杀Boss，但在全试用A8_20下受限于欢愉整体强度与千星商会追3门槛，稳定性不如刃/雪衣/那刻夏。",
+      "reasoning": "结合旧v1(B/64.0，sim_clear=42.9%)与Reddit/YouTube S2评测，属于高爆发但吃胡度的B档主C。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "role_name": "千冶·刃",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "幻月游戏",
+        "星核猎手",
+        "群攻"
+      ],
+      "mechanic_tags": [
+        "aoe",
+        "followup",
+        "high_freq",
+        "equip_scaling_buff",
+        "additional_dmg",
+        "energy_bar"
+      ],
+      "early_tempo_power": 0.65,
+      "late_ceiling_power": 0.97,
+      "scaling_equip_affinity": 0.8,
+      "rare_mult_affinity": 0.94,
+      "special_bond_affinity": {
+        "primary_special_bond": "星核猎手",
+        "affinity_score": 0.85,
+        "notes": "幻月游戏+星核猎手+群攻三优质羁绊；按全队装备总数强化最多装备的主C并附加基于生命上限的附加伤害，且S2改为任意前后台队友攻击均+1满层。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2第一梯队万金油4费神辅/副C：不挑阵容、极高出手频率(前后台攻击均满层充能)，还能给黄泉疯狂叠大招层数，配开拓者轻松开2星核猎手拿免费进阶装。",
+      "reasoning": "旧v1(S+/89.1)与S2社区全试用顶级评分完全一致，依然是全游戏最值得无脑抓的通用4费拼图之一。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "role_name": "姬子·启行",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "开拓银轨",
+        "能量"
+      ],
+      "mechanic_tags": [
+        "aoe",
+        "energy_battery",
+        "followup",
+        "high_freq"
+      ],
+      "early_tempo_power": 0.52,
+      "late_ceiling_power": 0.75,
+      "scaling_equip_affinity": 0.78,
+      "rare_mult_affinity": 0.68,
+      "special_bond_affinity": {
+        "primary_special_bond": "开拓银轨",
+        "affinity_score": 0.82,
+        "notes": "开拓银轨+能量主C，可吃开拓商店专属属性加成；但极度惧怕「能量消逝」词缀，且全试用直伤上限不如饮月/雪衣。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "中规中矩的开拓/能量4费主C：在开拓银轨内战中是无EX饮月时的稳健替代核，配合知更鸟·晴歌/藿藿打能量循环，但遇能量消逝词缀体验大降。",
+      "reasoning": "与旧v1(B/59.5)及S2社区评测一致，稳定落在B档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "role_name": "缇宝",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "小小巨人",
+        "追击"
+      ],
+      "mechanic_tags": [
+        "lucky_strike_dmg",
+        "res_pen",
+        "followup",
+        "aoe",
+        "true_dmg",
+        "dmg_reduction"
+      ],
+      "early_tempo_power": 0.6,
+      "late_ceiling_power": 0.96,
+      "scaling_equip_affinity": 0.65,
+      "rare_mult_affinity": 0.98,
+      "special_bond_affinity": {
+        "primary_special_bond": "小小巨人",
+        "affinity_score": 0.82,
+        "notes": "小小巨人提供敌方易伤+减伤与身高技能强化，追击补KO斩杀；核心价值是极其稀有的全队幸运一击伤害增幅+抗性穿透。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2万金油4费顶级稀有乘区神辅：虽然从2费涨到4费，但提供全游戏极度稀缺的幸运一击伤害与抗性穿透，几乎所有后期阵容都能直接插槽。",
+      "reasoning": "旧v1(S+/97.8)与S2社区全试用顶层评价完全吻合，稀有乘区亲和度全游戏顶尖。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.95
+    },
+    {
+      "role_name": "昔涟",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "黄金大饭店",
+        "召唤"
+      ],
+      "mechanic_tags": [
+        "true_dmg",
+        "max_hp_pct_nuke",
+        "cleanse",
+        "summon",
+        "econ_xp_hp",
+        "chrysos_buff"
+      ],
+      "early_tempo_power": 0.58,
+      "late_ceiling_power": 0.98,
+      "scaling_equip_affinity": 0.72,
+      "rare_mult_affinity": 0.99,
+      "special_bond_affinity": {
+        "primary_special_bond": "黄金大饭店",
+        "affinity_score": 0.92,
+        "notes": "黄金大饭店专属招牌菜「迷境烤红薯」每节点被动给经验与小队血量(大饭店唯一必看菜品)；后台忆灵也能为其充能，与那刻夏/海瑟音/风堇等黄金裔强协同。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "降为4费反而更神的T0万金油真伤辅：1/2星开局与Boss转阶段直接削8%/16%敌方最大生命真伤，叠加40%~56%真伤拐与黄金裔专属强化，预留1件永动机即可质变。",
+      "reasoning": "旧v1(S+/95.4)与S2社区顶层评价高度一致；注意在短AV对局中需配永动机防启动慢。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/sr_wiki_bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "role_name": "藿藿",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "小小巨人",
+        "能量",
+        "治疗"
+      ],
+      "mechanic_tags": [
+        "heal",
+        "emergency_heal",
+        "fatal_prevent",
+        "energy_battery",
+        "dmg_reduction",
+        "true_dmg"
+      ],
+      "early_tempo_power": 0.55,
+      "late_ceiling_power": 0.88,
+      "scaling_equip_affinity": 0.55,
+      "rare_mult_affinity": 0.84,
+      "special_bond_affinity": {
+        "primary_special_bond": "小小巨人",
+        "affinity_score": 0.78,
+        "notes": "小小巨人+能量+治疗三羁绊；S2战技不再直接回血而是挂减伤+真伤，但继承了原符玄的防暴毙致死救急奶(开局1次，大招补充至多2次)。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "强力4费防暴毙功能奶/充能辅：自带免死救急奶+全队充能+真伤减伤，非常适合能量队与高压防秒杀局；但长线纯抬血能力偏弱，高反伤局建议搭第二生存或风堇。",
+      "reasoning": "旧v1(S/82.2)将其列为二号生存位，S2实战确认其功能性极强(防暴毙+充能)但纯奶量不如风堇，稳定定位为A档强力功能生存。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "role_name": "风堇",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "奇兽花园",
+        "召唤",
+        "治疗"
+      ],
+      "mechanic_tags": [
+        "heal",
+        "emergency_heal",
+        "aoe",
+        "summon",
+        "speed_amp",
+        "dmg_amp_stack",
+        "max_hp_buff"
+      ],
+      "early_tempo_power": 0.65,
+      "late_ceiling_power": 0.98,
+      "scaling_equip_affinity": 0.75,
+      "rare_mult_affinity": 0.88,
+      "special_bond_affinity": {
+        "primary_special_bond": "奇兽花园",
+        "affinity_score": 0.96,
+        "notes": "原型奇美拉「车厘比斯」(1星全队治疗/护盾强度+10%，风堇每次行动给全队+3%/6%/9%伤害增幅，最高叠99层=300%~900%白嫖无负作用主角光环级增伤！)。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2断档第一生存神卡：4费可站后台让小伊卡彻底不死且不耗战技点，自带AOE救急奶+全队20%速度增幅+召唤增伤，配车厘比斯奇美拉甚至直接白嫖99层增伤。",
+      "reasoning": "旧v1(S+/100.0)与S2社区实测100%吻合，是A8_20最稳健的唯一真神级单生存解(反伤局务必放后台避免小伊卡被弹死)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/chimera_garden_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "role_name": "砂金",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "生存"
+      ],
+      "bonds": [
+        "星间旅人",
+        "追击",
+        "守护"
+      ],
+      "mechanic_tags": [
+        "shield",
+        "followup",
+        "aoe",
+        "anti_cc",
+        "dmg_reduction"
+      ],
+      "early_tempo_power": 0.48,
+      "late_ceiling_power": 0.72,
+      "scaling_equip_affinity": 0.55,
+      "rare_mult_affinity": 0.65,
+      "special_bond_affinity": {
+        "primary_special_bond": "守护",
+        "affinity_score": 0.7,
+        "notes": "星间旅人+追击+守护三羁绊；S2稀缺的纯护盾位，在「沉重脚步」「永久创伤」词缀局有对策价值，但守护羁绊整体在SSOT标记为辅助/陷阱。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "特定词缀对策护盾位：在S2缺乏低费盾的环境下，砂金是抗「沉重脚步」「永久创伤」的可选项，但综合奶量/功能性明显不如风堇与丹恒·腾荒。",
+      "reasoning": "与旧v1(B/59.7)及bond_classifications(守护=[辅助,陷阱])一致，定位于B档对策生存。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/bond_classifications.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "role_name": "刃",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "云上五骁",
+        "反击"
+      ],
+      "mechanic_tags": [
+        "immortal",
+        "hp_drain",
+        "counter",
+        "followup",
+        "aoe",
+        "taunt",
+        "infinite_loop",
+        "perma_scaling"
+      ],
+      "early_tempo_power": 0.62,
+      "late_ceiling_power": 0.99,
+      "scaling_equip_affinity": 0.96,
+      "rare_mult_affinity": 0.9,
+      "special_bond_affinity": {
+        "primary_special_bond": "反击",
+        "affinity_score": 0.92,
+        "notes": "4费机制怪物：无限复活绝不阵亡，减伤转增伤、受治疗转烧血充能追击，自带1000%嘲讽；三件零冲突「幻造巨铠」(星+甲)轻松叠满99层，专克反伤/永久创伤/亚婆离。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2机制最离谱的4费不死战神大核：词缀越阴间(自我防卫/永久创伤/亚婆离)他越强，一人扛全队伤害还能单人无限循环，装备完全不抢速度靴和电池。",
+      "reasoning": "旧v1(C/52.9)完全未捕捉到4费重做后无限复活+治疗转烧血+三幻造巨铠99层的质变机制；S2社区全试用公认其为最顶级的T0大核之一。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "role_name": "黄泉",
+      "cost": 4,
+      "costs": [
+        4
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "梦境交织",
+        "群攻"
+      ],
+      "mechanic_tags": [
+        "aoe",
+        "high_freq",
+        "insta_kill_mob",
+        "ult_loop",
+        "onfield_strength_double"
+      ],
+      "early_tempo_power": 0.45,
+      "late_ceiling_power": 0.88,
+      "scaling_equip_affinity": 0.86,
+      "rare_mult_affinity": 0.88,
+      "special_bond_affinity": {
+        "primary_special_bond": "梦境交织",
+        "affinity_score": 0.94,
+        "notes": "梦境交织第一优先舞伴(dreamweave_weights=80，建议调至最高95)：共舞直接白嫖150%+倍率大招且随梦境层数放大，1/2/3星前台强度翻倍(210/420/900)并带小怪即死。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "成型极强但偏贵的4费大招流主C：不吃能量免疫「能量消逝」，配千冶·刃与梦境交织可高频无限开大清场；唯独双4费(黄泉+千冶·刃)启动成本较高。",
+      "reasoning": "旧v1(C/53.6)低估了S2梦境交织+群攻灵魂+翻倍前台强度的协同；S2社区确认其配千冶·刃后为顶级清场核，综合评定A档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/dreamweave_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "role_name": "开拓者",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "开拓银轨",
+        "星核猎手",
+        "能量"
+      ],
+      "mechanic_tags": [
+        "elation_aha",
+        "energy_battery",
+        "action_advance",
+        "bond_flex"
+      ],
+      "early_tempo_power": 0.62,
+      "late_ceiling_power": 0.74,
+      "scaling_equip_affinity": 0.55,
+      "rare_mult_affinity": 0.72,
+      "special_bond_affinity": {
+        "primary_special_bond": "开拓银轨",
+        "affinity_score": 0.84,
+        "notes": "开拓银轨+星核猎手+能量三黄金羁绊拼图；在开拓商店用30开拓力买打折「开拓·员工投影仪」复制后卖出可实现10开拓力=1金币的高效变现，搭千冶·刃开2星核猎手白嫖进阶装。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "极佳的3费三羁绊润滑剂/过渡神辅：开拓+星核猎手+能量三轴百搭，前期配合千冶·刃拿免费剧本装非常舒服，后期通常作为羁绊拼图留场。",
+      "reasoning": "与旧v1(B/61.4)及S2社区定位一致，胜在羁绊价值与开拓商店变现套利。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "role_name": "银狼LV.999",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "幻月游戏",
+        "星核猎手",
+        "欢愉"
+      ],
+      "mechanic_tags": [
+        "elation_aha",
+        "high_freq",
+        "debuff_vuln",
+        "single_target"
+      ],
+      "early_tempo_power": 0.42,
+      "late_ceiling_power": 0.6,
+      "scaling_equip_affinity": 0.72,
+      "rare_mult_affinity": 0.65,
+      "special_bond_affinity": {
+        "primary_special_bond": "幻月游戏",
+        "affinity_score": 0.65,
+        "notes": "幻月游戏+星核猎手+欢愉三羁绊；但全试用环境下缺乏高星魂/专武支撑，且火花后台不再触发其战利品箱导致叠层缓慢。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "全试用A8_20典型陷阱主C：看似3费三强羁绊，但全试用单核输出明显乏力，卖掉开局稳血核强转银狼极易暴毙，且全局免控被动无法挡住游戏机制类「陷阱」词缀。",
+      "reasoning": "旧v1(C/19.3，带硬惩罚与置顶实战教训)与S2社区全试用评测双重实锤：无高练度/专武时绝不推荐作为单核，标为Trap。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.94
+    },
+    {
+      "role_name": "大丽花",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "梦境交织",
+        "击破"
+      ],
+      "mechanic_tags": [
+        "break",
+        "debuff_vuln",
+        "speed_amp",
+        "action_advance"
+      ],
+      "early_tempo_power": 0.5,
+      "late_ceiling_power": 0.74,
+      "scaling_equip_affinity": 0.68,
+      "rare_mult_affinity": 0.76,
+      "special_bond_affinity": {
+        "primary_special_bond": "梦境交织",
+        "affinity_score": 0.78,
+        "notes": "梦境交织+击破双羁绊(dreamweave_weights=80)；在「破而后立」词缀局是击破体系刚需辅，但因S2击破整体偏弱，泛用性受限。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "击破体系刚需3费强辅兼梦境拼图：自身机制扎实、可缓解敌人快速恢复韧性的痛点，社区单体评价不差(中上)，但受限于S2击破大盘偏弱，很少作为主C。",
+      "reasoning": "旧v1(C/39.7)因按低费主C惩罚被压低；S2社区将其放在中上辅助档，综合定位B档(体系专辅)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/dreamweave_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "role_name": "爻光",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "千星商会",
+        "欢愉"
+      ],
+      "mechanic_tags": [
+        "elation_aha",
+        "anti_cc",
+        "speed_buff",
+        "energy_battery",
+        "punchline_gen"
+      ],
+      "early_tempo_power": 0.48,
+      "late_ceiling_power": 0.7,
+      "scaling_equip_affinity": 0.62,
+      "rare_mult_affinity": 0.7,
+      "special_bond_affinity": {
+        "primary_special_bond": "千星商会",
+        "affinity_score": 0.75,
+        "notes": "千星商会+欢愉核心笑点发电机，堆高速/回能触发高频阿哈时刻并给欢愉队友解控，对策「恶意讥笑」扣笑点词缀。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "欢愉体系必带3费发条/解控辅：自身不打输出，全靠高速产笑点驱动阿哈时刻并解控；脱离欢愉/千星体系后出场率低。",
+      "reasoning": "旧v1(A/70.2)偏高；S2社区因欢愉整体全试用偏弱而将其置于中下游体系辅(B档)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "role_name": "遐蝶",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "黄金大饭店",
+        "召唤"
+      ],
+      "mechanic_tags": [
+        "summon",
+        "hp_drain",
+        "aoe",
+        "global_passive_revive"
+      ],
+      "early_tempo_power": 0.35,
+      "late_ceiling_power": 0.62,
+      "scaling_equip_affinity": 0.72,
+      "rare_mult_affinity": 0.62,
+      "special_bond_affinity": {
+        "primary_special_bond": "黄金大饭店",
+        "affinity_score": 0.7,
+        "notes": "黄金大饭店+召唤双羁绊；3费全试用数值吃紧，且极度被「困于追忆」(每次召唤扣5AV)词缀天克，除非配雪衣锁倒计时。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "全试用环境典型陷阱主C：脱离高星魂与专配后输出乏力，又被召唤扣AV词缀死克；与白厄/万敌并列黄金大饭店全试用避坑三人组。",
+      "reasoning": "旧v1(A/76.9)将其列为豁免低费主C严重高估；S2 CN全试用榜单将其排在倒数梯队，结合困于追忆词缀风险明确下调至Trap。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "role_name": "符玄",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "小小巨人",
+        "反击",
+        "守护"
+      ],
+      "mechanic_tags": [
+        "dmg_reduction",
+        "heal",
+        "crit_rate_buff",
+        "anti_cc",
+        "counter"
+      ],
+      "early_tempo_power": 0.58,
+      "late_ceiling_power": 0.76,
+      "scaling_equip_affinity": 0.5,
+      "rare_mult_affinity": 0.72,
+      "special_bond_affinity": {
+        "primary_special_bond": "小小巨人",
+        "affinity_score": 0.75,
+        "notes": "小小巨人+反击+守护三羁绊；S2虽把免死移给了藿藿，但依旧是最稳健的3费副生存/减伤挂件。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "稳健的3费副生存/减伤拼图：防暴毙机制移交藿藿后不再能单保高压局，但作为副生存搭配风堇/藿藿或凑小小巨人/反击羁绊依然非常好用。",
+      "reasoning": "旧v1(B/56.4)与Reddit/YouTube S2共识一致，保持B档副生存定位。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "乱破",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "少女乐队",
+        "击破"
+      ],
+      "mechanic_tags": [
+        "break",
+        "aoe",
+        "speed_scaling"
+      ],
+      "early_tempo_power": 0.38,
+      "late_ceiling_power": 0.55,
+      "scaling_equip_affinity": 0.65,
+      "rare_mult_affinity": 0.55,
+      "special_bond_affinity": {
+        "primary_special_bond": "少女乐队",
+        "affinity_score": 0.65,
+        "notes": "少女乐队+击破；当前版本存在后台速度加成未正常生效的Bug，仅作为4少女乐队凑数拼图。"
+      },
+      "community_tier": "C",
+      "community_sentiment": "受击破大盘与后台速度Bug双重拖累的3费C：全试用A8_20基本不拿来做主C，主要价值是补齐4少女乐队给DoT队开3倍合奏。",
+      "reasoning": "旧v1(C/27.7)与S2社区评测高度一致，且S2实机存在后台速度Bug，维持C档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "role_name": "镜流",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "云上五骁",
+        "连击"
+      ],
+      "mechanic_tags": [
+        "hp_drain",
+        "aoe",
+        "combo_extra_turn",
+        "high_freq"
+      ],
+      "early_tempo_power": 0.64,
+      "late_ceiling_power": 0.68,
+      "scaling_equip_affinity": 0.74,
+      "rare_mult_affinity": 0.65,
+      "special_bond_affinity": {
+        "primary_special_bond": "云上五骁",
+        "affinity_score": 0.72,
+        "notes": "云上五骁+连击双羁绊，可顺滑承接景元/星期日/那刻夏的连击体系打前中期过渡，但后期输出上限不及刃与那刻夏。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "不错的前中期3费过渡/打工C：在云上五骁+连击体系中前中期稳血表现亮眼，但后期A8_20伤害明显掉队，需及时换核给刃/饮月/那刻夏。",
+      "reasoning": "旧v1(C/28.1)过度惩罚了其前中期过渡能力；S2早中期攻略肯定其2阶段承接价值，故上调至B档过渡卡。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "role_name": "椒丘",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "仙舟舰队",
+        "持续伤害"
+      ],
+      "mechanic_tags": [
+        "dot",
+        "debuff_vuln",
+        "aoe"
+      ],
+      "early_tempo_power": 0.42,
+      "late_ceiling_power": 0.58,
+      "scaling_equip_affinity": 0.48,
+      "rare_mult_affinity": 0.68,
+      "special_bond_affinity": {
+        "primary_special_bond": "仙舟舰队",
+        "affinity_score": 0.65,
+        "notes": "仙舟舰队+持续伤害双羁绊，全试用下作为3费卡定位尴尬，被更便宜的桂乃芬/海瑟音和更强的卡芙卡/希露瓦挤压。"
+      },
+      "community_tier": "C",
+      "community_sentiment": "存在感偏低的3费DoT/仙舟拼图：虽然提供易伤，但在3费档位既抢不到主C位，又不如2费海瑟音/1费桂乃芬性价比高，仅凑高仙舟/高DoT羁绊时上场。",
+      "reasoning": "旧v1(B/55.0)偏高，S2 CN全试用榜单将其排在底层梯队，下调至C档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.84
+    },
+    {
+      "role_name": "飞霄",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "仙舟舰队",
+        "追击"
+      ],
+      "mechanic_tags": [
+        "followup",
+        "high_freq",
+        "single_target",
+        "ult_loop"
+      ],
+      "early_tempo_power": 0.66,
+      "late_ceiling_power": 0.82,
+      "scaling_equip_affinity": 0.84,
+      "rare_mult_affinity": 0.8,
+      "special_bond_affinity": {
+        "primary_special_bond": "仙舟舰队",
+        "affinity_score": 0.84,
+        "notes": "仙舟舰队+追击双高胜率羁绊主C，4仙舟自动升阶推荐装(永动机/斩首/火力风暴潮)，高频开大触发KO斩杀。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "中后期稳健的3费追击/仙舟主C：高频追击与大招极度契合追击KO斩杀与4仙舟升装红利，是全试用A8_20表现优异的中费主C之一。",
+      "reasoning": "旧v1(C/48.7，但sim_carry_clear=66.7%)因3费硬惩罚公式被压低，实则模拟胜率与S2社区榜单(紧随风堇下方)均证明其具备A档实力。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/season_rules.yaml",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "赛飞儿",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "奇兽花园",
+        "群攻"
+      ],
+      "mechanic_tags": [
+        "true_dmg",
+        "econ_gen",
+        "aoe",
+        "followup",
+        "lucky_strike",
+        "debuff_vuln",
+        "two_equip_slots"
+      ],
+      "early_tempo_power": 0.65,
+      "late_ceiling_power": 0.94,
+      "scaling_equip_affinity": 0.68,
+      "rare_mult_affinity": 0.95,
+      "special_bond_affinity": {
+        "primary_special_bond": "奇兽花园",
+        "affinity_score": 0.9,
+        "notes": "原型奇美拉「猫咪神偷」(1/2/3星全队幸运一击率+10%/20%/30%并加速奇想币叠层)；后台不死+群攻灵魂刷币机制同时产出巨额真伤与Boss前金币，注意仅2装备槽。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2顶级3费后台真伤+印钞神辅：升为3费并可站后台彻底不死，击杀(含群攻灵魂)叠奇想币同步抬高真伤记录与Boss前金币收益，配猫咪神偷还白给全队幸运一击率。",
+      "reasoning": "旧v1(B/67.5)低估了后台不死+群攻灵魂刷币+奇美拉幸运一击的综合强度；S2社区榜单将其推至顶层S档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/chimera_garden_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.91
+    },
+    {
+      "role_name": "罗刹",
+      "cost": 3,
+      "costs": [
+        3
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "星间旅人",
+        "治疗"
+      ],
+      "mechanic_tags": [
+        "heal",
+        "cleanse",
+        "aoe",
+        "hp_drain_synergy"
+      ],
+      "early_tempo_power": 0.52,
+      "late_ceiling_power": 0.68,
+      "scaling_equip_affinity": 0.45,
+      "rare_mult_affinity": 0.55,
+      "special_bond_affinity": {
+        "primary_special_bond": "星间旅人",
+        "affinity_score": 0.65,
+        "notes": "星间旅人+治疗；常规局性价比不如1费灵砂/2费白露/4费风堇，但在「刃」不死反击队中结界每次攻击回血=给刃高频烧血充能，有特化配合。"
+      },
+      "community_tier": "C",
+      "community_sentiment": "常规偏弱、仅刃队特化的3费奶妈：3费价位缺乏团队增伤与免死机制，容易被风堇/藿藿/白露/灵砂替代，但给刃当烧血发条非常好用。",
+      "reasoning": "旧v1(C/42.2)与S2 CN全试用榜单一致，常规评定C档，保留刃队特化标签。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "role_name": "知更鸟·晴歌",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "千星商会",
+        "召唤",
+        "能量"
+      ],
+      "mechanic_tags": [
+        "action_advance",
+        "summon",
+        "energy_battery",
+        "def_shred",
+        "crit_dmg_buff"
+      ],
+      "early_tempo_power": 0.45,
+      "late_ceiling_power": 0.76,
+      "scaling_equip_affinity": 0.6,
+      "rare_mult_affinity": 0.8,
+      "special_bond_affinity": {
+        "primary_special_bond": "千星商会",
+        "affinity_score": 0.78,
+        "notes": "千星商会+召唤+能量三神级羁绊；但S2数值遭腰斩(降防/攻/爆伤大幅下调)且首轮启动极慢，需站前台或穿电磁弹射器，更吃本体星魂。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "S2数值被大砍但羁绊与拉条仍在的2费功能辅：千星+召唤+能量三轴极香，但全试用下拐力大幅缩水且开局慢热，需要电磁弹射器或召唤星徽才好发挥。",
+      "reasoning": "旧v1(A/68.2)略偏乐观；S2实测揭露其增幅数值被砍成星魂战士，综合下调至B档优质羁绊辅。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "白露",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "生存"
+      ],
+      "bonds": [
+        "云上五骁",
+        "连击",
+        "治疗"
+      ],
+      "mechanic_tags": [
+        "heal",
+        "revive",
+        "dmg_reduction",
+        "max_hp_buff"
+      ],
+      "early_tempo_power": 0.72,
+      "late_ceiling_power": 0.78,
+      "scaling_equip_affinity": 0.48,
+      "rare_mult_affinity": 0.62,
+      "special_bond_affinity": {
+        "primary_special_bond": "云上五骁",
+        "affinity_score": 0.8,
+        "notes": "云上五骁+连击+治疗三实用羁绊，2费即可稳定奶住前中期并带复活容错，是风堇到来前的顶级过渡奶与连击/五骁拼图。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "被低估的2费打工/过渡神奶：连击+治疗+云上五骁三轴极其丝滑，开局配景元直接启动五骁，中后期配那刻夏/刃也是极佳的廉价生存位。",
+      "reasoning": "旧v1(B/56.7)偏低；S2社区榜单将其排在较高A档位置，且早中期攻略强调连击与五骁开局均离不开白露。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "绯英",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "幻月游戏",
+        "能量"
+      ],
+      "mechanic_tags": [
+        "aoe",
+        "ult_loop",
+        "high_freq",
+        "energy_battery",
+        "elation_aha"
+      ],
+      "early_tempo_power": 0.72,
+      "late_ceiling_power": 0.84,
+      "scaling_equip_affinity": 0.82,
+      "rare_mult_affinity": 0.76,
+      "special_bond_affinity": {
+        "primary_special_bond": "幻月游戏",
+        "affinity_score": 0.82,
+        "notes": "幻月游戏+能量2费核，早期拿永动机即可强势滚雪球；全试用下比银狼LV.999稳定得多，但惧怕「能量消逝」词缀。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "稳健的2费幻月/能量过渡兼成型C：全试用环境下性价比远胜银狼，早拿永动机即可顺滑锁血吃分，但在A8_20终极上限略逊雪衣/刃/那刻夏。",
+      "reasoning": "旧v1(S+/89.4，sim_clear=100%)略微高估其终盘绝对统治力，S2社区榜单位于中上A/B交界，综合评定A档(高下限稳血核)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "role_name": "花火",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "小小巨人",
+        "梦境交织",
+        "欢愉"
+      ],
+      "mechanic_tags": [
+        "action_advance",
+        "sp_gen",
+        "crit_dmg_buff",
+        "infinite_loop",
+        "elation_aha"
+      ],
+      "early_tempo_power": 0.76,
+      "late_ceiling_power": 0.92,
+      "scaling_equip_affinity": 0.58,
+      "rare_mult_affinity": 0.86,
+      "special_bond_affinity": {
+        "primary_special_bond": "梦境交织",
+        "affinity_score": 0.92,
+        "notes": "小小巨人+梦境交织+欢愉三神级羁绊(dreamweave_weights=80)；站前台50%拉条配风套那刻夏+梦境星徽可直接达成无限回合循环！注意不属于欢愉命途故不计入真珠4欢愉计数。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "2费即插即用万金油神辅：零装备占用也能大幅提速产点，更是那刻夏连击无限流与黄泉梦境队的核心发动机，从1阶段打工到3阶段决赛圈全程不换。",
+      "reasoning": "旧v1(S+/96.9)与S2社区实战(那刻夏+花火+梦境星徽自动获胜)高度一致，稳居S档万金油辅。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/dreamweave_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.94
+    },
+    {
+      "role_name": "流萤",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "星核猎手",
+        "击破"
+      ],
+      "mechanic_tags": [
+        "break",
+        "speed_scaling",
+        "high_freq",
+        "self_heal"
+      ],
+      "early_tempo_power": 0.4,
+      "late_ceiling_power": 0.52,
+      "scaling_equip_affinity": 0.72,
+      "rare_mult_affinity": 0.5,
+      "special_bond_affinity": {
+        "primary_special_bond": "星核猎手",
+        "affinity_score": 0.6,
+        "notes": "5费降至2费后失去抗穿与星核猎手额外大招，击破羁绊也移除了超击破；全试用0星魂吃三双速度鞋依然刮痧，2星魂才可玩。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "全试用A8_20典型情怀陷阱：超击破移除+星核猎手大砍+降2费丢抗穿，全试用无2魂强玩流萤极易刮痧暴毙，仅偶尔凑2星核猎手拿装备后迅速卖掉。",
+      "reasoning": "旧v1(C/50.0)与S2社区(Reddit直呼Super Break is dead、YouTube排倒数第五)完全一致，明确标为Trap。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.92
+    },
+    {
+      "role_name": "海瑟音",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "奇兽花园",
+        "持续伤害"
+      ],
+      "mechanic_tags": [
+        "dot",
+        "aoe",
+        "perma_scaling",
+        "ult_loop",
+        "atk_down_debuff",
+        "high_freq"
+      ],
+      "early_tempo_power": 0.68,
+      "late_ceiling_power": 0.88,
+      "scaling_equip_affinity": 0.86,
+      "rare_mult_affinity": 0.84,
+      "special_bond_affinity": {
+        "primary_special_bond": "奇兽花园",
+        "affinity_score": 0.96,
+        "notes": "原型奇美拉「咕噜鱼儿」(全队初始+20能量+海瑟音每次开大返还能量)是唯一必拿级绑定奇美拉！每次开大永久提升结界物理DoT鱼群倍率，首件必做蓄能帆+永动机，后期转4少女乐队或配昔涟。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "S2 DoT体系绝对第一核心(2费轮椅神卡)：开大永久叠倍率+降敌方15%攻提升生存，拿咕噜鱼儿+蓄能帆后无限开大滚雪球，7持续3奇兽或4少女乐队均是A8_20稳分轮椅。",
+      "reasoning": "旧v1(C/26.3)因机械套用2费主C惩罚而严重误判；S2社区(米游社攻略+YouTube早中期/梯度评测)一致确认海瑟音是DoT无可争议的主C，大幅上调至A档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/chimera_garden_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://act.miyoushe.com/sr/event/currency-wars/index.html"
+      ],
+      "confidence": 0.92
+    },
+    {
+      "role_name": "万敌",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "奇兽花园",
+        "黄金大饭店",
+        "反击"
+      ],
+      "mechanic_tags": [
+        "hp_drain",
+        "counter",
+        "anti_cc",
+        "dmg_amp_slot1"
+      ],
+      "early_tempo_power": 0.35,
+      "late_ceiling_power": 0.45,
+      "scaling_equip_affinity": 0.45,
+      "rare_mult_affinity": 0.45,
+      "special_bond_affinity": {
+        "primary_special_bond": "奇兽花园",
+        "affinity_score": 0.55,
+        "notes": "原型奇美拉「蜜果羹」(1星生命增幅+10%)收益平庸；S2失去永久叠血必须靠黄金大饭店专属菜，后台仅给1号位30%增伤完全不如刃/克拉拉/云璃。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "S2惨遭大砍的头号陷阱卡：失去永久生命叠层后输出与坦度双崩，反击位被刃与克拉拉全面碾压，连CN主播评测都直言全员唯独万敌最难上场。",
+      "reasoning": "旧v1(C/26.9)与S2社区评测(倒数第四、everything's viable except Mydei)高度一致，明确列为Trap。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/chimera_garden_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.94
+    },
+    {
+      "role_name": "知更鸟",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "少女乐队",
+        "追击"
+      ],
+      "mechanic_tags": [
+        "action_advance",
+        "atk_buff",
+        "crit_dmg_buff",
+        "additional_dmg",
+        "energy_battery"
+      ],
+      "early_tempo_power": 0.62,
+      "late_ceiling_power": 0.85,
+      "scaling_equip_affinity": 0.58,
+      "rare_mult_affinity": 0.8,
+      "special_bond_affinity": {
+        "primary_special_bond": "少女乐队",
+        "affinity_score": 0.84,
+        "notes": "少女乐队+追击双高价值羁绊，2费全队拉条+加攻；短AV局需配拳击充能/永动机保证首轮开大，也是4少女乐队DoT流必备拼图。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "经典强力2费全队拉条通辅：性价比极高，兼顾追击与4少女乐队两大强体系，给一件回能装即可让全队在短AV内多打一整轮爆发。",
+      "reasoning": "旧v1(C/54.7)偏低；S2社区榜单将其稳居A档中上，尤其在4少女乐队与追击体系中不可替代。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "星期日",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "幻月游戏",
+        "开拓银轨",
+        "连击"
+      ],
+      "mechanic_tags": [
+        "action_advance",
+        "energy_battery",
+        "crit_rate_buff",
+        "crit_dmg_buff",
+        "summon_aa",
+        "cleanse"
+      ],
+      "early_tempo_power": 0.68,
+      "late_ceiling_power": 0.88,
+      "scaling_equip_affinity": 0.6,
+      "rare_mult_affinity": 0.85,
+      "special_bond_affinity": {
+        "primary_special_bond": "开拓银轨",
+        "affinity_score": 0.85,
+        "notes": "幻月游戏+开拓银轨+连击三顶配羁绊！S2前期即可在开拓商店35开拓力买卡；注意首轮启动慢，强烈建议配电磁弹射器，且有时故意留1星控-1速轴。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "三黄金羁绊2费全能拉条充能辅：连击队(那刻夏/景元/镜流)与开拓队绝对核心拼图，配电磁弹射器解决慢启动后拉条体验极佳。",
+      "reasoning": "旧v1(B/59.8)低估了其三羁绊耦合度与S2拉条充能价值；社区评测一致认可其为A档核心辅助。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.89
+    },
+    {
+      "role_name": "云璃",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "仙舟舰队",
+        "反击"
+      ],
+      "mechanic_tags": [
+        "counter",
+        "taunt",
+        "self_heal",
+        "aoe",
+        "dmg_reduction"
+      ],
+      "early_tempo_power": 0.72,
+      "late_ceiling_power": 0.65,
+      "scaling_equip_affinity": 0.74,
+      "rare_mult_affinity": 0.62,
+      "special_bond_affinity": {
+        "primary_special_bond": "仙舟舰队",
+        "affinity_score": 0.8,
+        "notes": "4仙舟穿简易装备可稳定保底变出火力风暴潮！前期仙舟/反击打工极稳，但因攻击模型偏脆，中后期需让位给刃或克拉拉。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "优秀的前期2费打工卡(仙舟+反击)：4仙舟必变火力风暴潮的机制使其前期稳血极强，但后期坦度与上限不足，定位为前中期优质过渡/反击挂件。",
+      "reasoning": "旧v1(C/44.4)未计入其前期打工与4仙舟保底出火力风暴潮的实战红利，上调至B档前期打工卡。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.83
+    },
+    {
+      "role_name": "娜塔莎",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "星间旅人",
+        "持续伤害",
+        "治疗"
+      ],
+      "mechanic_tags": [
+        "heal",
+        "emergency_heal",
+        "cleanse",
+        "dmg_reduction",
+        "dot"
+      ],
+      "early_tempo_power": 0.74,
+      "late_ceiling_power": 0.72,
+      "scaling_equip_affinity": 0.42,
+      "rare_mult_affinity": 0.6,
+      "special_bond_affinity": {
+        "primary_special_bond": "持续伤害",
+        "affinity_score": 0.82,
+        "notes": "星间旅人(全队+10%减伤)+持续伤害(全队+20%减伤)+治疗三羁绊；S2新增击杀充能救急奶，是DoT队抗「自我防卫」反伤词缀的完美廉价生存。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "S2逆袭的2费打工/DoT专奶：新增击杀充能救急奶+自带星间旅人10%减伤，配合DoT 20%减伤让DoT队硬顶反伤词缀毫不费力，前期极度稳血。",
+      "reasoning": "旧v1(B/60.5)尚未计入S2救急奶与30%减伤DoT防反伤体系，上调至A档(高性价比2费奶)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "大黑塔",
+      "cost": 2,
+      "costs": [
+        2
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "星间旅人",
+        "群攻"
+      ],
+      "mechanic_tags": [
+        "aoe",
+        "perma_scaling",
+        "high_freq",
+        "ult_loop",
+        "crit_dmg_buff"
+      ],
+      "early_tempo_power": 0.78,
+      "late_ceiling_power": 0.82,
+      "scaling_equip_affinity": 0.84,
+      "rare_mult_affinity": 0.76,
+      "special_bond_affinity": {
+        "primary_special_bond": "群攻",
+        "affinity_score": 0.82,
+        "notes": "S2解读层数重做为全员初始42层且永不清除、强化战技再+10层！开局2星大黑塔是顶级稳血核，实机教训明确切忌卖掉天胡2星大黑塔去强转银狼。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "S2重做后极稳的2费打工+吃分主C：解读永不清空大幅提升长线爆发，开局2星即可一路稳血运营到底；唯独遇「反复停滞」词缀吞单次大核伤害时需注意。",
+      "reasoning": "旧v1(A/74.7，sim_clear=64% + 置顶实机教训)与S2社区评测高度吻合，维持A档稳血主C。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "role_name": "三月七",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "开拓银轨",
+        "追击"
+      ],
+      "mechanic_tags": [
+        "followup",
+        "high_freq",
+        "onfield_strength_transfer",
+        "speed_buff",
+        "econ_pivot"
+      ],
+      "early_tempo_power": 0.75,
+      "late_ceiling_power": 0.72,
+      "scaling_equip_affinity": 0.65,
+      "rare_mult_affinity": 0.78,
+      "special_bond_affinity": {
+        "primary_special_bond": "开拓银轨",
+        "affinity_score": 0.86,
+        "notes": "1费开拓银轨+追击核心打工卡：每15开拓力可在开拓商店买1张实现最高效经济变现，同时将自身后台强度永久转化叠加给最强前台主C(武器大师/天基轨道炮滚雪球)。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "前期神级1费开拓打工卡兼强度拐：开拓商店15力换1金的印钞工具人，还能把后台强度不断转化给前台主C(配那刻夏/瓦尔特极强)，后期可按需留场凑追击/开拓。",
+      "reasoning": "旧v1(C/40.1)严重低估了其S2开拓商店经济套利与后台强度永久转化机制，上调至B档强力前期卡。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "桂乃芬",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "仙舟舰队",
+        "持续伤害"
+      ],
+      "mechanic_tags": [
+        "dot",
+        "debuff_vuln",
+        "aoe",
+        "early_bond_enabler"
+      ],
+      "early_tempo_power": 0.8,
+      "late_ceiling_power": 0.62,
+      "scaling_equip_affinity": 0.55,
+      "rare_mult_affinity": 0.7,
+      "special_bond_affinity": {
+        "primary_special_bond": "仙舟舰队",
+        "affinity_score": 0.84,
+        "notes": "与1费灵砂2张1费卡即可激活全游戏最便宜的2仙舟舰队星槎打工伤害！4仙舟穿星徽/散件稳定变「追逐星辰」，前期性价比拉满。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "S2前期第一梯队1费打工神卡：搭灵砂2张1费直接开2仙舟白嫖星槎羁绊伤害，又能无缝过渡到DoT体系挂吞火易伤，前期见到无脑拿。",
+      "reasoning": "旧v1(C/27.8)因当主C惩罚被压到谷底；S2早中期攻略明确肯定1费灵砂+桂乃芬为最廉价高效开局，上调至B档顶级前期打工卡。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "role_name": "真珠",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "幻月游戏",
+        "千星商会",
+        "守护"
+      ],
+      "mechanic_tags": [
+        "shield",
+        "heal",
+        "elation_aha",
+        "def_buff"
+      ],
+      "early_tempo_power": 0.45,
+      "late_ceiling_power": 0.4,
+      "scaling_equip_affinity": 0.35,
+      "rare_mult_affinity": 0.45,
+      "special_bond_affinity": {
+        "primary_special_bond": "千星商会",
+        "affinity_score": 0.62,
+        "notes": "1费幻月+千星+守护三羁绊，但大招必须场上凑齐4名「欢愉命途」角色才触发额外大招(花火不计入!)，且回能慢、保人弱。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "纸面三羁绊、实战极弱的1费陷阱生存：保人能力远不及灵砂/白露，大招特效锁死4欢愉命途(连欢愉羁绊的花火都不算)，除纯千星/欢愉凑羁绊外不建议投入资源。",
+      "reasoning": "旧v1(B/63.0)高估了其三羁绊标签；S2 CN全试用榜单将其列为倒数第二，实锤为Trap。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.9
+    },
+    {
+      "role_name": "火花",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "幻月游戏",
+        "少女乐队",
+        "欢愉"
+      ],
+      "mechanic_tags": [
+        "elation_aha",
+        "speed_amp",
+        "single_target"
+      ],
+      "early_tempo_power": 0.42,
+      "late_ceiling_power": 0.38,
+      "scaling_equip_affinity": 0.42,
+      "rare_mult_affinity": 0.48,
+      "special_bond_affinity": {
+        "primary_special_bond": "少女乐队",
+        "affinity_score": 0.65,
+        "notes": "4费削成1费后丢失AOE与专属欢愉技，后台战技不再触发银狼战利品箱；唯一价值是1/4少女乐队提速挂件与凑幻月/欢愉羁绊。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "S2削废的1费纯羁绊挂件：输出几乎为零、不再给银狼叠箱子，切忌给她穿输出装或追3星，仅在凑4少女乐队/欢愉/幻月羁绊数时白板挂机。",
+      "reasoning": "旧v1(B/63.9)未反映4->1费重做后的机制削弱；S2社区榜单(倒数第三)与Reddit均直言火花几乎不做事，定为Trap。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.91
+    },
+    {
+      "role_name": "灵砂",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助",
+        "生存"
+      ],
+      "bonds": [
+        "仙舟舰队",
+        "群攻",
+        "治疗"
+      ],
+      "mechanic_tags": [
+        "heal",
+        "cleanse",
+        "summon",
+        "aoe",
+        "debuff_vuln",
+        "early_bond_enabler"
+      ],
+      "early_tempo_power": 0.85,
+      "late_ceiling_power": 0.72,
+      "scaling_equip_affinity": 0.5,
+      "rare_mult_affinity": 0.72,
+      "special_bond_affinity": {
+        "primary_special_bond": "仙舟舰队",
+        "affinity_score": 0.88,
+        "notes": "1费仙舟+群攻+治疗三黄金羁绊！与桂乃芬组成全游戏最便宜2仙舟开局，浮元急救改额外回合不再吞拉条，同时轻松开2群攻灵魂，但中后期单保高压局奶量不足需换风堇。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "S2前期第一1费打工神奶：三神级羁绊(仙舟/群攻/治疗)+通用易伤+不卡轴的浮元急救，1阶段稳血无敌；注意2/3阶段单保偏脆，需升级为风堇或补副生存。",
+      "reasoning": "旧v1(A/74.4)与S2早中期攻略高度吻合，前期节奏分拉满，维持A档前期打工神卡。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.92
+    },
+    {
+      "role_name": "那刻夏",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "奇兽花园",
+        "连击"
+      ],
+      "mechanic_tags": [
+        "perma_scaling",
+        "combo_extra_turn",
+        "high_freq",
+        "aoe",
+        "crit_dmg_self",
+        "infinite_loop"
+      ],
+      "early_tempo_power": 0.62,
+      "late_ceiling_power": 0.96,
+      "scaling_equip_affinity": 0.96,
+      "rare_mult_affinity": 0.92,
+      "special_bond_affinity": {
+        "primary_special_bond": "奇兽花园",
+        "affinity_score": 0.78,
+        "notes": "原型奇美拉「努努斯」(普攻/战技增伤+16%/48%)反而易稀释增伤，故那刻夏核心在连击而非强凑奇兽花园；搭刻律德菈(双1费2连击)+花火+梦境星徽/昔涟可直接无限回合打穿A8_20，出装必选2火力风暴潮+1反螺旋舞步。"
+      },
+      "community_tier": "S",
+      "community_sentiment": "S2最强1费永动大核(真·1费战神)：站前台直接吃昔涟与刻律德菈，战技永久叠加额外弹射段数且自带280%爆伤，穿风套+火力风暴潮配连击/花火/梦境星徽直接打穿A8_20，前期略弱后期无敌。",
+      "reasoning": "旧v1(B/60.9)严重低估了S2改站前台+永久叠段数+280%爆伤的逆天上限；S2 CN全试用榜单将其列为最顶级S档大核。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/chimera_garden_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "role_name": "瓦尔特",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "开拓银轨",
+        "群攻"
+      ],
+      "mechanic_tags": [
+        "aoe",
+        "debuff_vuln",
+        "slow_delay",
+        "early_tempo_carry",
+        "econ_pivot"
+      ],
+      "early_tempo_power": 0.84,
+      "late_ceiling_power": 0.76,
+      "scaling_equip_affinity": 0.76,
+      "rare_mult_affinity": 0.74,
+      "special_bond_affinity": {
+        "primary_special_bond": "开拓银轨",
+        "affinity_score": 0.86,
+        "notes": "1费开拓银轨+群攻双强羁绊，群攻羁绊将其弹射单伤转为全AOE，1阶段配三月七/星期日开2开拓打工极强，同时也是开拓商店15力换1金的顶级经济卡。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "S2前期顶级1费打工神卡兼优质减速易伤辅：开局配2开拓+2群攻能轻松连胜锁血，中后期可转型给黄泉/饮月当辅助或开拓商店印钞载体，高星魂甚至能一路C。",
+      "reasoning": "旧v1(B/66.0，豁免低费主C)与S2社区(早中期攻略首推开拓打工C、Reddit强调极重要易伤辅)一致，上调至A档前期打工神卡。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.89
+    },
+    {
+      "role_name": "波提欧",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "星间旅人",
+        "击破"
+      ],
+      "mechanic_tags": [
+        "break",
+        "single_target",
+        "break_effect_team"
+      ],
+      "early_tempo_power": 0.56,
+      "late_ceiling_power": 0.58,
+      "scaling_equip_affinity": 0.62,
+      "rare_mult_affinity": 0.58,
+      "special_bond_affinity": {
+        "primary_special_bond": "星间旅人",
+        "affinity_score": 0.62,
+        "notes": "1费星间旅人+击破，叠优势口袋给全队加击破特攻，但纯对单且S2击破弱势，后期乏力。"
+      },
+      "community_tier": "C",
+      "community_sentiment": "前期勉强能打工、后期吃瘪的1费对单击破卡：在AOE主导的S2环境下纯对单清场太慢，且受「破而后立」与击破整体弱势限制，基本不作为终盘核。",
+      "reasoning": "旧v1(C/49.5，sim_carry_clear=34%)与S2社区共识一致，维持C档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.85
+    },
+    {
+      "role_name": "托帕&账账",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c",
+        "辅助"
+      ],
+      "bonds": [
+        "千星商会",
+        "追击"
+      ],
+      "mechanic_tags": [
+        "followup",
+        "debuff_vuln",
+        "single_target",
+        "high_freq"
+      ],
+      "early_tempo_power": 0.64,
+      "late_ceiling_power": 0.62,
+      "scaling_equip_affinity": 0.62,
+      "rare_mult_affinity": 0.68,
+      "special_bond_affinity": {
+        "primary_special_bond": "千星商会",
+        "affinity_score": 0.78,
+        "notes": "1费千星商会+追击，因千星商会卡刷新率不随等级下降，较容易追3星激活1层千星商会(刷店给经验)，前期也可给追击队打工。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "中规中矩的1费千星/追击打工兼挂件：自身输出平庸，但作为千星商会最廉价的3星点火器以及前期追击易伤挂件有一定实用价值。",
+      "reasoning": "旧v1(C/26.8)因当主C惩罚压得过低；作为1费追击/千星工具人定位B档(非主C)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/bonds.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.82
+    },
+    {
+      "role_name": "刻律德菈",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "小小巨人",
+        "连击"
+      ],
+      "mechanic_tags": [
+        "combo_extra_turn",
+        "skill_copy",
+        "speed_buff",
+        "atk_buff"
+      ],
+      "early_tempo_power": 0.72,
+      "late_ceiling_power": 0.82,
+      "scaling_equip_affinity": 0.55,
+      "rare_mult_affinity": 0.82,
+      "special_bond_affinity": {
+        "primary_special_bond": "连击",
+        "affinity_score": 0.88,
+        "notes": "1费小小巨人+连击！开局和1费那刻夏直接凑2连击起飞，复制战技与那刻夏完美契合；首轮较慢，推荐给电磁弹射器。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "连击体系(尤其是那刻夏)必带的1费超值专辅：双1费开2连击且附带小小巨人全队减伤易伤，配电磁弹射器开局立即启动，从头用到尾。",
+      "reasoning": "旧v1(B/56.9)未突出其与1费那刻夏的黄金开局与终盘耦合度；S2社区早中期攻略强推，上调至A档体系神辅。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+      ],
+      "confidence": 0.88
+    },
+    {
+      "role_name": "景元",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "主c"
+      ],
+      "bonds": [
+        "云上五骁",
+        "召唤"
+      ],
+      "mechanic_tags": [
+        "summon",
+        "aoe",
+        "anti_cc",
+        "burst_scaling"
+      ],
+      "early_tempo_power": 0.72,
+      "late_ceiling_power": 0.82,
+      "scaling_equip_affinity": 0.82,
+      "rare_mult_affinity": 0.76,
+      "special_bond_affinity": {
+        "primary_special_bond": "云上五骁",
+        "affinity_score": 0.84,
+        "notes": "1费云上五骁+召唤，自带常驻免控(免疫过热/冰冻词缀)；有4.7强化星魂(EX Eidolon)叠加50层神君+连击星徽/主角光环时直接起飞，无EX星魂时也是合格前期打工C。"
+      },
+      "community_tier": "A",
+      "community_sentiment": "EX星魂第一优先大核 / 无EX星魂合格1费打工卡：自带免控不怕冻结词缀，搭白露即可开启云上五骁，吃连击星徽或EX星魂后后期清屏能力惊人。",
+      "reasoning": "旧v1(C/49.6，虽在豁免名单但权重偏低)低估了其免控特性与4.7强化星魂潜力；综合评定A档(注意遇「反复停滞」词缀防吞神君一击)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.youtube.com/watch?v=KjOxm6qPFGM",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.86
+    },
+    {
+      "role_name": "忘归人",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "星间旅人",
+        "击破"
+      ],
+      "mechanic_tags": [
+        "break",
+        "toughness_ignore",
+        "def_shred",
+        "multi_toughness_enabler"
+      ],
+      "early_tempo_power": 0.62,
+      "late_ceiling_power": 0.82,
+      "scaling_equip_affinity": 0.48,
+      "rare_mult_affinity": 0.8,
+      "special_bond_affinity": {
+        "primary_special_bond": "击破",
+        "affinity_score": 0.88,
+        "notes": "1费星间旅人+击破；虽然击破队本身弱，但忘归人是「雪衣+忘归人」2击破99层多重韧性无限追击引擎的唯一最廉价点火器！"
+      },
+      "community_tier": "A",
+      "community_sentiment": "雪衣无限追击流的1费黄金搭档：单看击破队出场率不高，但只要抓到5费雪衣，1费忘归人立刻化身全游戏最具性价比的2击破无限削韧开关。",
+      "reasoning": "旧v1(C/53.2)仅按传统击破队估分；S2雪衣+忘归人组合直接拉高其战略地位至A档特化神辅。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.87
+    },
+    {
+      "role_name": "长夜月",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "前后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "奇兽花园",
+        "梦境交织",
+        "召唤"
+      ],
+      "mechanic_tags": [
+        "summon",
+        "hp_drain",
+        "minor_heal",
+        "anti_cc"
+      ],
+      "early_tempo_power": 0.42,
+      "late_ceiling_power": 0.42,
+      "scaling_equip_affinity": 0.4,
+      "rare_mult_affinity": 0.48,
+      "special_bond_affinity": {
+        "primary_special_bond": "奇兽花园",
+        "affinity_score": 0.72,
+        "notes": "原型奇美拉「胶糖卷」(全队前后台强度+20%，权重82)本身很强，且后台忆灵能给昔涟充能；但本体在梦境交织(dreamweave_weights=70)中站后台共舞完全无效果，是最差舞伴，应尽快替换。"
+      },
+      "community_tier": "Trap",
+      "community_sentiment": "1费三羁绊过渡跳板、绝非战斗力：忆灵机制锁血且伤害低、梦境共舞效果全队最差、伪治疗奶量微乎其微，仅用于前期凑3奇兽/昔涟充能，中后期必换。",
+      "reasoning": "旧v1(B/57.8)偏高；Reddit直言Evernight is unplayable，YouTube评测确认其为梦境最差舞伴与最弱伪奶，定为Trap(纯前期羁绊垫脚石)。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/chimera_garden_weights.json",
+        "autochess/data/dreamweave_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY",
+        "https://www.reddit.com/r/StarRailStation/comments/1xvrizl/v1_tier_list_w20_currency_war_season_2/"
+      ],
+      "confidence": 0.91
+    },
+    {
+      "role_name": "黑天鹅",
+      "cost": 1,
+      "costs": [
+        1
+      ],
+      "position": "后排",
+      "ssot_role_types": [
+        "辅助"
+      ],
+      "bonds": [
+        "梦境交织",
+        "持续伤害"
+      ],
+      "mechanic_tags": [
+        "dot",
+        "debuff_vuln",
+        "aoe",
+        "def_shred"
+      ],
+      "early_tempo_power": 0.6,
+      "late_ceiling_power": 0.68,
+      "scaling_equip_affinity": 0.55,
+      "rare_mult_affinity": 0.74,
+      "special_bond_affinity": {
+        "primary_special_bond": "梦境交织",
+        "affinity_score": 0.76,
+        "notes": "1费梦境交织+持续伤害(dreamweave_weights=70)：共舞触发全屏AOE并挂20%+全体易伤(随梦境层数放大)，比长夜月强得多，是DoT前期凑3持续的廉价易伤辅。"
+      },
+      "community_tier": "B",
+      "community_sentiment": "5费降至1费的实用易伤/DoT拼图：自身速度较慢不再是主C，但1费白嫖梦境全体易伤共舞+凑DoT羁绊性价比不错，属于合格B档体系辅。",
+      "reasoning": "旧v1(B/62.5)与S2社区定位一致，维持B档。",
+      "evidence_sources": [
+        "autochess/data/characters.json",
+        "autochess/data/dreamweave_weights.json",
+        "autochess/data/ml/models/llm_distilled_knowledge.json",
+        "https://www.youtube.com/watch?v=y143IrusyIY"
+      ],
+      "confidence": 0.85
+    }
+  ]
+}

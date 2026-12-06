@@ -776,8 +776,18 @@ class SlotMetricMatcher:
             if match_quality is not None:
                 det["match"]["match_quality"] = dict(match_quality)
             return
-        if is_arcface_reject:
+        is_board_low_conf = False
+        if cname in _BOARD_SLOT_CLASSES:
+            if is_arcface_top:
+                cos_v = float(top.get("cos_top1", 1.0) or 0.0)
+                p_v = float(top.get("arcface_prob", sim) or 0.0)
+                dec_v = str(top.get("decision") or "")
+                is_board_low_conf = (dec_v == "uncertain" and (cos_v < 0.48 or p_v < 0.72)) or (cos_v < 0.44)
+            else:
+                is_board_low_conf = (sim < (0.58 if is_clickable_box else 0.52))
+        if is_arcface_reject or is_board_low_conf:
             det["is_empty"] = False
+            det["is_clickable_box"] = False
             det["name"] = "unknown"
             det["low_confidence"] = True
             det["match"] = cls.make_match_dict("unknown", "unknown", "unknown", sim, cat, False, tmpl_path)

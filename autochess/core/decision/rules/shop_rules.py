@@ -68,7 +68,7 @@ def _shop_result(action_type: str, reason: str, **extra: Any) -> Dict[str, Any]:
 def _click_special_item(engine: Any, slots: Any, reason_fmt: str) -> Optional[Dict[str, Any]]:
     for slot in slots or ():
         cid = getattr(slot, "character_id", None) or getattr(slot, "role_name", ""); bbox = getattr(slot, "bbox", None) or getattr(slot, "box", None)
-        if _slot_empty(slot) or not is_clickable_special_item(cid) or not bbox: continue
+        if _slot_empty(slot) or getattr(slot, "low_confidence", False) or not is_clickable_special_item(cid) or not bbox: continue
         center = getattr(slot, "center", (0, 0))
         if not engine._click_allowed(center, whitelist=True, probe=True): continue
         slot_id, commit, reason = getattr(slot, "slot_id", 0), getattr(engine, "commit_click", None), reason_fmt.format(cid)

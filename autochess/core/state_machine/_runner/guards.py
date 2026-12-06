@@ -253,7 +253,7 @@ class RunnerGuardMonitor:
             return ActionResult(success = ok, action_type = "unstuck_L2", message = f"{reason} -> 软放行状态[{state_value}]执行结果: {detail}")
         if level == 3 and action == "click_safe_blank":
             primary = (target or {}).get("ratio") or (0.08, 0.88)
-            fallback = (target or {}).get("fallback_ratio") or (0.50, 0.86)
+            fallback = (target or {}).get("fallback_ratio") or (0.04, 0.50)
             if RunnerGuardMonitor._click_ratio_point(runner, ctx, primary) or RunnerGuardMonitor._click_ratio_point(runner, ctx, fallback):
                 return ActionResult(success = True, action_type = "unstuck_L3", message = f"{reason} -> 已点击安全空白点")
             return ActionResult(success = False, action_type = "unstuck_L3", message = f"{reason}，但安全空白点点击失败")

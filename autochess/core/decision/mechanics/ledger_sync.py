@@ -157,7 +157,7 @@ class LedgerPerceptionSyncer:
                     row=p_slot.get("row", "前排"), role_name=r_name, star=cur_star, is_occupied=is_occ,
                     is_placeholder=is_ph, equipped_items=eq_items, instance_id=inst_id,
                     is_special_entity=is_spec, special_tier=ledger.aha_tier if is_spec else 1,
-                    visual_items_synced=vis_synced,
+                    visual_items_synced=vis_synced, low_confidence=bool(p_slot.get("low_confidence", False)),
                 ))
 
         # 2. 人口 / 容量同步（OCR 优先，缺失时回退视觉统计与历史 max_pop）
@@ -205,10 +205,12 @@ class LedgerPerceptionSyncer:
                 b_items, b_vis_synced = _sync_items(bd, matched_prev_b, shop_open_now)
                 new_slots.append(BenchSlotState(
                     slot_id=idx + 1, box=bd.get("box", [0, 0, 0, 0]), center=center, role_name=name,
-                    star=b_star, is_occupied=bool(is_occ), equipped_items=b_items, instance_id=b_inst_id,
+                    star=b_star, is_occupied=bool(is_occ), equipped_items=b_items,
+                    is_placeholder=bool(bd.get("is_placeholder", False)), instance_id=b_inst_id,
                     is_special_entity=b_is_spec, special_tier=ledger.aha_tier if b_is_spec else 1,
                     visual_items_synced=b_vis_synced,
                     optimistic_buy_until=float(getattr(matched_prev_b, "optimistic_buy_until", 0.0) or 0.0) if matched_prev_b else 0.0,
+                    low_confidence=bool(bd.get("low_confidence", False)),
                 ))
             new_occ_count = sum(1 for s in new_slots if s.is_occupied and s.role_name and s.role_name != "empty"); now_ts = time.time()
             if shop_open_now and now_ts < ledger._optimistic_buy_until and len(old_occupied) > new_occ_count:

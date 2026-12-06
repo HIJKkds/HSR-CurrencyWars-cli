@@ -46,13 +46,13 @@ class _SlotStateMixin:
 class FieldSlotState(_SlotStateMixin):
     slot_id: int = 0; box: List[int] = field(default_factory=lambda: [0, 0, 0, 0]); center: Tuple[int, int] = (0, 0); row: str = "前排"; role_name: str = ""; star: int = 1; is_occupied: bool = False
     equipped_items: List[str] = field(default_factory=list); is_placeholder: bool = False; instance_id: str = ""; is_special_entity: bool = False; special_tier: int = 1
-    visual_items_synced: bool = False; optimistic_buy_until: float = 0.0
+    visual_items_synced: bool = False; optimistic_buy_until: float = 0.0; low_confidence: bool = False
 
 @dataclass
 class BenchSlotState(_SlotStateMixin):
     slot_id: int = 0; box: List[int] = field(default_factory=lambda: [0, 0, 0, 0]); center: Tuple[int, int] = (0, 0); role_name: str = ""; star: int = 1
-    is_occupied: bool = False; equipped_items: List[str] = field(default_factory=list); instance_id: str = ""; is_special_entity: bool = False; special_tier: int = 1
-    visual_items_synced: bool = False; optimistic_buy_until: float = 0.0
+    is_occupied: bool = False; equipped_items: List[str] = field(default_factory=list); is_placeholder: bool = False; instance_id: str = ""; is_special_entity: bool = False; special_tier: int = 1
+    visual_items_synced: bool = False; optimistic_buy_until: float = 0.0; low_confidence: bool = False
 
 @dataclass
 class ItemSlotState:
