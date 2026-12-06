@@ -166,3 +166,76 @@
 2. 按 **第 3 节** 同步改造 `autochess/core/ml/feature_extractor.py`、`dataset_builder.py`、`lineup_model_scorer.py` 与 `cw_sim` 特征提取，确保同源并消除双倍叠加。
 3. 用 `cw_sim` 跑新一批带 `episode_id` 的多词缀/多装备自博弈排序对（2,000+ 组）。
 4. 按 **第 4 节** 启动轻量网格训练与 ONNX 导出，跑完 **第 5 节** 全部验收与定向场景回归测试后再替换线上 `lineup_ranker.onnx`。
+
+---
+
+## 7. v2.1 → v2.2 重训准备：实机复盘、仿真校准与软性惩罚维护（2026-12）
+
+> 说明：当前线上权重已升级至 **v2.1 Multi-Head**（51 维选牌头 + 26 维宏观经济头 `economy_actions = [hold_close, buy_exp, refresh_shop, open_shop, buy_card]`，`lineup_ranker.meta.json` `schema_version = "2.1"`）。准备发起新一轮重训前，已完成以下仿真器数据校验、站位防抢拐建模、软性惩罚对齐与前置门禁维护。
+
+### 7.1 实机复盘闭环（知识库 + 在线站位 + 仿真内核）
+
+- **公共知识库与长期记忆更新**：
+  - `autochess/data/knowledge/currency_wars_s2_kb.json` 与 `autochess/data/knowledge/agent_lessons_memory.md` 已同步记录：
+    - `昔涟` 对 `那刻夏` / `黄金裔` 体系提供定向拉条与充能增益，优先级高于泛用挂件或无关 1★ 外部输出（如 `3-7` 终局勿买 1★ `飞霄` 稀释阵容）；
+    - `千冶·刃` 常规全队增益优于 `藿藿`（仅在差 1 人开 `4 小小巨人` 等关键羁绊时优先补 `藿藿`）；
+    - `3-7` 终局决战阶段强制零保息全搜战力。
+- **`DUAL_ROLE`（前后排）非绝对主 C 防抢拐站位闭环**：
+  - 在线决策（`autochess/core/decision/currency_war_policy.py`、`shop_rules.py`、`combat_bid_rules.py`）：已锁定绝对主 C 时，将同属主 C 但 `position = 前后排` 的非绝对主 C（如 `镜流` 配 `那刻夏`）强制置入后排，避免自动战斗 AI 因自拐高面板把 `星期日` / `花火` 等单体拐错判给副 C。
+  - 双端仿真同步（`cw_sim/combat_model.py` & `cw_sim/environment.py` ↔ `cw-core/src/sim/combat.rs` & `cw-core/src/sim/env.rs`）：
+    - `deploy_unit` / `replace_field_unit` 默认将非主 C 且 `preferred_row == "both"` 的纯主 C 落位到 `back`；
+    - 战斗评估新增 `front_subcarry_hijack_count`，当非主 C 且 `preferred_row == "both"` 的副 C 仍站前排且场上存在辅助拐时，施加输出抢拐折损（1 / 2 / ≥3 名分别 `×0.96 / 0.92 / 0.90`）并取消前排 `1.15×` 免费 EHP 红利。
+
+### 7.2 仿真器数据校验与校准基线维护（`cw_sim/sync_data.py` & `cw_sim/calibrator.py`）
+
+1. **SSOT 快照重同步**：已重跑 `cw_sim/sync_data.py` 刷新 `cw_sim/data/` 全部 11 份快照与 `meta.json`，消除先前 `equipment.json`、`modals.json` 及权重指纹漂移，`python cw_sim/sync_data.py --check` 验证全绿（`OK: 11 rebuilt artifacts match on-disk content + fingerprints + hard rules`）。
+2. **新增副 C 站位反事实校准项（`evaluate_subcarry_positioning_check`）**：
+   - 纳入 `cw_sim/calibrator.py` 的 `evaluate_calibration_suite()` 静态门禁（`static_passed` 强约束）；
+   - 在 A8_20 `3-7` Boss 样本（`那刻夏 3★(3装)` + `镜流 2★` + 辅助/生存核心）上验证：
+     - `镜流` 在前排：`front_subcarry_hijack_count = 1.0`，`team_dps = 2432.5`，`team_power = 1786.6`，`win_prob = 0.9658`；
+     - `镜流` 移至后排：`front_subcarry_hijack_count = 0.0`，`team_dps = 2702.8 (+270.3)`，`team_power = 1907.2 (+120.6)`，`win_prob = 0.9767`；
+   - 同步为 `community_samples.json` 正样本装配 `_build_sample_units`（遵循与 `_default_deploy_row` 一致的非主 C 前后排置后逻辑）。
+3. **当前全量校准实测基线（`python -m cw_sim.cli calibrate`）**：
+   - `positive_avg_win_prob = 0.9508`（最弱正样本 `0.9304 ≥ 0.85`，最大清场时间比 `0.637 ≤ 0.80`）
+   - `negative_avg_win_prob = 0.0`（5 类反例全 `0.0 ≤ 0.35`）
+   - `separation_gap = 0.9508 ≥ 0.70`
+   - `concentration_sweep`：单调递增，`0.0 → 0.9412`（`spread = 0.9412`）
+   - `live_log_calibration`：`passed = true`（`max_ks = 0.1962 ≤ 0.35`、`bias_score = 0.0725 ≤ 0.45`、`combat_win_rate_gap = 0.0523 ≤ 0.20`）
+
+### 7.3 软性惩罚与角色先验维护（Python ↔ Rust `agent.rs` 双端同分）
+
+已在 `cw_sim/agents.py`、`cw_sim/rust_bridge.py` 与 `cw-core/src/sim/agent.rs` 同步落地以下规则（已重新编译 `cw_sim_fast` Release 二进制并验证通过）：
+
+- **`DEFAULT_EXCELLENT_SUPPORTS` 补全**：加入 `千冶·刃`，经 `rust_bridge.py` 写入 `CF_EXCELLENT_SUPPORT` 标志位；
+- **`DEFAULT_CARRY_PARTNERS["那刻夏"]` 补全**：加入 `昔涟`，经 `default_cp_mask` 透传至 Rust 快速引擎；
+- **`SOFT_EXCELLENT_SUSTAIN_ROLES` 对齐**：加入 `丹恒·腾荒`，与 `autochess/core/ml/dataset_builder.py` 的 `DEFAULT_PREMIUM_SUSTAIN` 保持一致；
+- **晚期主C拥挤与纯前排副C软性惩罚**：
+  - `SOFT_EXTRA_CARRY_CROWDING_PENALTY = 14.0`：当 `plane >= 2`、已锁定合格主 C 且已 ≥ 2★、场上已有 ≥ 2 名不同主 C 时，对未持有的非绑定、非功能位额外主 C 施加软惩罚（`plane == 3` 时按 `1.4×` 即 `-19.6` 抑制终局稀释）；
+  - `SOFT_FRONT_SUBCARRY_CROWDING_PENALTY = 10.0`：上述条件下对 `preferred_row == "front"` 且无法退后排的非绑定副 C 追加 `-10.0` 惩罚；
+  - `cw-core/src/sim/agent.rs` 在 `EnvSnap` 中新增 `carry_count: u8` 并在 `score_role` 实现完全镜像的分支与数值；
+- **既有 Stage-2 低费主C纪律保持不变**：`镜流`、`飞霄`、`万敌` 等仍维持于非豁免惩罚集合，不纳入 `SOFT_CARRY_EXEMPT_ROLES`。
+
+### 7.4 新一轮重训前置校验与执行清单
+
+在仓库根目录 `<repo_root>` 下按顺序执行（`PYTHONUTF8=1`，`PYTHONPATH="<repo_root>;<repo_root>\autochess"`）：
+
+1. **工程与仿真校验前置门禁**：
+   - `YOLO\.venv\Scripts\python.exe cw_sim/sync_data.py --check`
+   - `YOLO\.venv\Scripts\python.exe -m cw_sim.cli calibrate`
+   - `YOLO\.venv\Scripts\python.exe scripts/verify_llm_stage2_priors.py`
+   - `YOLO\.venv\Scripts\python.exe scripts/ast_guard.py --check`
+   - `YOLO\.venv\Scripts\python.exe scripts/ast_guard.py --check-prod-paths`
+   - `YOLO\.venv\Scripts\python.exe autochess/tools/verify_data.py --strict`
+   - `YOLO\.venv\Scripts\pytest.exe cw_sim/tests/test_cw_sim.py autochess/tests/test_lineup_ranker_v2.py -q`
+2. **（若修改了 Rust 仿真源码）重编高速引擎**：
+   - `cd cw-core ; cargo build --release --bin cw_sim_fast`
+3. **刷新自博弈训练样本与蒸馏产物（按需）**：
+   - 阶段二自博弈课程：`YOLO\.venv\Scripts\python.exe scripts/run_stage2_training.py`
+   - 导出与知识蒸馏：`YOLO\.venv\Scripts\python.exe scripts/sync_stage2_outputs.py`、`scripts/distill_stage2_knowledge.py`
+   - 产物质检：`YOLO\.venv\Scripts\python.exe scripts/qa_llm_distilled_artifacts.py` 与 `scripts/verify_distilled_artifacts.py`（注意：`verify_distilled_artifacts.py` 要求 `llm_distilled_lineups.jsonl` 中同时包含正结构记录与 `carry_penalized` 模拟记录，重跑蒸馏流程即可自动满足）
+   - 宏观经济轨迹（v2.1 双头）：`YOLO\.venv\Scripts\python.exe autochess/core/ml/economy_dataset.py`
+4. **启动 `lineup_ranker` 重训与 ONNX 导出**：
+   - 全量重训选牌头：`YOLO\.venv\Scripts\python.exe autochess/core/ml/train_lineup_model.py`（支持 `--self-play-pairs` / `--pass-groups` / `--hidden-dim 192 --num-blocks 2`）
+   - 联合/迁移微调宏观经济头（v2.1 Multi-Head）：传入 `--init-card-onnx autochess/data/ml/models/lineup_ranker.onnx --economy-dataset autochess/data/ml/economy_trajectories.npz`
+5. **上线前验收**：确认 `lineup_ranker.meta.json` 导出误差 `< 1e-5`、自博弈与攻略验证集指标均不退化、且 `test_lineup_ranker_v2.py` 全绿后再覆盖生产权重。
+

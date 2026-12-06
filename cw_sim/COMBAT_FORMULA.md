@@ -238,3 +238,22 @@ P(win) = sigmoid( (1 - clear_time_ratio) / σ ) ,  σ = 0.14
    若后续引入逐节点敌方可解释爆发倍率，应改为按节点动态取值；
 3. 装备集中度只区分"件数归属"，尚未区分"BiS 契合 vs 非契合"在散装侧的边际收益；
 4. 自博弈的跨进程可复现性依赖 PYTHONHASHSEED（集合遍历序），做 A/B 对照时应在同一进程内完成。
+
+---
+
+## 7. v2.1 增量校准确认（前后排副 C 防抢拐与全链路校准，2026-12）
+
+在 v2 双轴崩溃模型基础上，针对实机对局发现的「前后排灵活主 C 站前排抢走单体拐」与数据快照漂移问题，已补充以下双端同步改造与校准门禁：
+
+1. **前排灵活副 C 抢拐惩罚（Python `combat_model.py` ↔ Rust `combat.rs`）**：
+   - 当主 C 已锁定，但另一名 `preferred_row = "both"` 的纯主 C 站入前排且场上存在辅助拐时，记录 `front_subcarry_hijack_count`，对整队输出按站错人数施加 `0.96 / 0.92 / 0.90` 乘区惩罚，并取消该前排副 C 的 `1.15×` 免费前排 EHP 红利。
+   - `StandaloneCurrencyWarEnv._default_deploy_row`（及 Rust `env.rs` `default_deploy_row`）在部署和替换时默认将该类副 C 置入后排 `back`。
+2. **校准套件新增 `subcarry_positioning` 与 `_build_sample_units`（`cw_sim/calibrator.py`）**：
+   - `evaluate_subcarry_positioning_check` 以 A8_20 `3-7` 首领战（`那刻夏 3★(3装)` + `镜流 2★`）对照 `镜流` 站前排与站后排，验证：`front_subcarry_hijack_count` 由 `1.0 → 0.0`，`team_dps` 由 `2432.5 → 2702.8 (+270.3)`，`team_power` 由 `1786.6 → 1907.2 (+120.6)`，`win_prob` 由 `0.9658 → 0.9767`，并作为硬门禁并入 `static_passed`。
+   - 社区正样本 `_build_sample_units` 同步按「锁定主 C 优先占推荐位、其余 `both` 型主 C 置后排」布阵。
+3. **当前实测基线（运行 `python cw_sim/sync_data.py && python -m cw_sim.cli calibrate`）**：
+   - `sync_data --check`：11 份快照 + `meta.json` 指纹与硬规则全通过；
+   - `positive_avg_win_prob = 0.9508`（最弱正样本 `0.9304`，最大 `clear_time_ratio = 0.637`）；
+   - `negative_avg_win_prob = 0.0`、`separation_gap = 0.9508`、`concentration_sweep` 单调 `spread = 0.9412`；
+   - `live_log_calibration`：`passed = true`（`max_ks = 0.1962`、`bias_score = 0.0725`、`combat_win_rate_gap = 0.0523`）。
+
