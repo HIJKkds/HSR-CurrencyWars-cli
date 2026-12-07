@@ -54,9 +54,9 @@ let wishlistBaseline: string[] | null = null;
 const pendingWeightTimers = new Map<string, number>();
 const committedWeights = new Map<string, number>();
 const weightRequestSeq = new Map<string, number>();
-const DRY_RUN_STORAGE_KEY = "cw_dry_run_mode";
+const DRY_RUN_STORAGE_KEY = "cw_test_mode";
 const TARGET_MATCHES_STORAGE_KEY = "cw_target_matches";
-const readInitialDryRun = (): boolean => { try { const v = window.localStorage.getItem(DRY_RUN_STORAGE_KEY); return v === null ? true : v !== "false"; } catch { return true; } };
+const readInitialDryRun = (): boolean => { try { return window.localStorage.getItem(DRY_RUN_STORAGE_KEY) === "true"; } catch { return false; } };
 const readInitialTargetMatches = (): number => { try { const n = Number(window.localStorage.getItem(TARGET_MATCHES_STORAGE_KEY) || "0"); return Number.isFinite(n) && n >= 0 ? Math.min(999, Math.trunc(n)) : 0; } catch { return 0; } };
 export interface AppState {
   apiConnected: boolean; activeTab: string; studioSubTab: StudioTabId; logDrawerOpen: boolean; cmdPaletteOpen: boolean; hudVisible: boolean; toast: string | null;
@@ -356,7 +356,7 @@ export const useAppStore = create<AppState>((set, get) => {
         return toast(engineStatus.block_reason || "Agent 正在接管操控，内置自动对局已隔离（请先释放接管）");
       }
       if (engineStatus.state === "idle" && !dryRunMode && !gameStatus.is_admin) {
-        return toast("当前未以管理员身份运行，实机模式无法模拟键鼠（请以管理员重启或切换为演练模式）");
+        return toast("当前未以管理员身份运行，自动模式无法模拟键鼠（请以管理员重启或切换为测试模式）");
       }
       set({ pendingAction: "toggleRun" });
       try {

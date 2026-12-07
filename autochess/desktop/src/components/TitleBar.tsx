@@ -171,7 +171,7 @@ export function TitleBar() {
               }
               setDryRunMode(true);
             }}
-            title={effectiveDryRun ? "当前为演练模式（仅识别与决策，不控制键鼠）；点击切换为实机模式" : "当前为实机模式（真实控制键鼠）；点击切换为演练模式"}
+            title={effectiveDryRun ? "当前为测试模式（仅识别与决策，不控制键鼠）；点击切换为自动模式" : "当前为自动模式（真实控制键鼠）；点击切换为测试模式"}
             className="h-7 px-2 rounded-md text-[11px] font-medium shrink-0 transition-colors disabled:opacity-50"
             style={{
               background: effectiveDryRun ? "var(--warn-soft)" : "var(--inset)",
@@ -179,7 +179,7 @@ export function TitleBar() {
               border: "1px solid var(--border)",
             }}
           >
-            {effectiveDryRun ? "演练模式" : "实机模式"}
+            {effectiveDryRun ? "测试模式" : "自动模式"}
           </button>
           <Button
             variant="primary"
@@ -191,7 +191,7 @@ export function TitleBar() {
                   : !gameStatus.detected ? "请先启动《崩坏：星穹铁道》"
                     : isTransitioning ? engineStatus.text || "引擎状态切换中，请稍候"
                       : agentTakeover ? engineStatus.block_reason || "Agent 接管中，已隔离内置自动对局"
-                        : effectiveDryRun ? `演练模式开始 / 暂停 (${toggleRunKey})`
+                        : effectiveDryRun ? `测试模式开始 / 暂停 (${toggleRunKey})`
                           : `开始 / 暂停自动对局 (${toggleRunKey})`
             }
             icon={isTransitioning ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : isRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -244,14 +244,14 @@ export function TitleBar() {
             style={{ background: "var(--raised)", border: "1px solid var(--border-top)", boxShadow: "var(--shadow-pop)" }}
             role="dialog"
             aria-modal="true"
-            aria-label={confirmModal === "live" ? "确认切换为实机模式" : "确认退出程序"}
+            aria-label={confirmModal === "live" ? "确认切换为自动模式" : "确认退出程序"}
           >
             <div className="text-[13px] font-semibold text-fg">
-              {confirmModal === "live" ? "切换为实机模式" : "退出程序确认"}
+              {confirmModal === "live" ? "切换为自动模式" : "退出程序确认"}
             </div>
             <p className="text-[12px] text-fg-2 leading-relaxed">
               {confirmModal === "live"
-                ? `关闭演练模式后将真实控制键鼠操作游戏（随时可按 ${abortKey} 急停），确认切换为实机模式？`
+                ? `关闭测试模式后将真实控制键鼠操作游戏（随时可按 ${abortKey} 急停），确认切换为自动模式？`
                 : "当前自动对局正在运行或已暂停，退出程序将同时停止后台服务，确认继续退出？"}
             </p>
             <div className="flex items-center justify-end gap-2 pt-1">

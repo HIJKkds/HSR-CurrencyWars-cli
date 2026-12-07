@@ -81,8 +81,8 @@ function hudStatus(
   foreground: boolean,
 ) {
   if (!apiConnected) return { color: "var(--hud-danger)", label: "服务已断开", pulse: false, badge: "" };
-  if (agentActive) return { color: agentDryRun ? "var(--hud-warn)" : "var(--hud-ok)", label: "Agent 接管中", pulse: !agentDryRun, badge: agentDryRun ? "[演练]" : "" };
-  const engineBadge = engineStatus.dry_run ? "[演练]" : "";
+  if (agentActive) return { color: agentDryRun ? "var(--hud-warn)" : "var(--hud-ok)", label: "Agent 接管中", pulse: !agentDryRun, badge: agentDryRun ? "[测试]" : "" };
+  const engineBadge = engineStatus.dry_run ? "[测试]" : "";
   if (!detected) return { color: "var(--hud-warn)", label: "等待游戏", pulse: false, badge: engineBadge };
   const st = engineStatus.state;
   const rawText = (engineStatus.text ?? "").trim();

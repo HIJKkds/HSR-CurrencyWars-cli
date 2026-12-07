@@ -70,7 +70,7 @@ export function GameGateBanner() {
       desc: "本地后端服务尚未就绪，连接成功后自动解锁控制；也可手动重试。", action: recheckButton("重新连接"),
     } : null,
     needsAdmin ? {
-      key: "admin", tone: "danger", icon: ShieldAlert, title: "需要管理员权限", desc: "游戏以高权限运行时，模拟鼠标/键盘会被系统拦截（实机模式已锁定）。",
+      key: "admin", tone: "danger", icon: ShieldAlert, title: "需要管理员权限", desc: "游戏以高权限运行时，模拟鼠标/键盘会被系统拦截（自动模式已锁定，可切换为测试模式）。",
       action: actionBtn(elevating ? "拉起授权…" : "以管理员重启", () => void handleRelaunchAdmin(), elevating, "primary"),
     } : null,
     apiConnected && !gameStatus.detected ? {

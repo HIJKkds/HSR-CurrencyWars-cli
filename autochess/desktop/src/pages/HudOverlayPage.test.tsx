@@ -46,11 +46,11 @@ describe("HudOverlayPage：渲染场景", () => {
     render(<HudOverlayPage />);
     expect(screen.getByText("服务已断开")).toBeTruthy();
   });
-  it("引擎运行态展示 [演练]、定量局数进度、急停/异常态、达标暂停与底部急停提示", () => {
+  it("引擎运行态展示 [测试]、定量局数进度、急停/异常态、达标暂停与底部急停提示", () => {
     seedStore({ engineStatus: makeEngine("running", { dry_run: true, target_matches: 5, matches_started: 2 }) });
     render(<HudOverlayPage />);
     expect(screen.getByText("自动运行中")).toBeTruthy();
-    expect(screen.getByText("[演练]")).toBeTruthy();
+    expect(screen.getByText("[测试]")).toBeTruthy();
     expect(screen.getByText("第 2/5 局")).toBeTruthy();
     expect(screen.getByText("Shift+Esc 急停 · F7 暂停")).toBeTruthy();
     cleanup();
@@ -87,7 +87,7 @@ describe("HudOverlayPage：渲染场景", () => {
     seedStore({ agentFeed: makeFeed(), engineStatus: makeEngine("idle") });
     render(<HudOverlayPage />);
     const panel = screen.getByTestId("hud-agent-feed");
-    expect(panel).toBeTruthy(); expect(screen.getByText("Agent 接管中")).toBeTruthy(); expect(screen.queryByText("[演练]")).toBeNull();
+    expect(panel).toBeTruthy(); expect(screen.getByText("Agent 接管中")).toBeTruthy(); expect(screen.queryByText("[测试]")).toBeNull();
     expect(screen.getByText("F9 显隐 · Agent 接管中")).toBeTruthy();
     expect(screen.getByText("🎯 下一步计划")).toBeTruthy(); expect(screen.getByText("优先补二星输出，锁定 4 费核心")).toBeTruthy();
     expect(screen.getByText("💭 思考")).toBeTruthy(); expect(screen.getByText("敌方二星前排偏多，先保血量再存利息")).toBeTruthy();
@@ -103,10 +103,10 @@ describe("HudOverlayPage：渲染场景", () => {
     expect(panel.lastElementChild?.lastElementChild?.lastElementChild).toBe(latestRow);
     expect(screen.queryByText("优先补前排")).toBeNull();
   });
-  it("dry_run 带 [演练] 标签；内置引擎运行时绝不接管", () => {
+  it("dry_run 带 [测试] 标签；内置引擎运行时绝不接管", () => {
     seedStore({ agentFeed: makeFeed({ hud: { ...makeFeed().hud, dry_run: true } }), engineStatus: makeEngine("idle") });
     render(<HudOverlayPage />);
-    expect(screen.getByText("Agent 接管中")).toBeTruthy(); expect(screen.getByText("[演练]")).toBeTruthy();
+    expect(screen.getByText("Agent 接管中")).toBeTruthy(); expect(screen.getByText("[测试]")).toBeTruthy();
     cleanup();
     seedStore({ agentFeed: makeFeed(), engineStatus: makeEngine("running") });
     render(<HudOverlayPage />);

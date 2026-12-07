@@ -480,7 +480,7 @@ export function StudioPage() {
       </aside>
 
       <section className="lg:col-span-9 xl:col-span-10 space-y-3 min-w-0">
-        <header className="surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <header className="surface-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-[15px] font-semibold text-fg">{activeMeta.label}</h1>
@@ -497,14 +497,14 @@ export function StudioPage() {
               刷新数据
             </Button>
             <Button
-              variant="primary"
+              variant={isDirty ? "primary" : "secondary"}
               size="sm"
               icon={<Save className="w-3 h-3" />}
               kbd="Ctrl+S"
-              disabled={saving || loading}
+              disabled={saving || loading || !isDirty}
               onClick={() => void saveActiveTab()}
             >
-              {saving ? "保存中…" : "保存当前页"}
+              {saving ? "保存中…" : isDirty ? "保存当前页" : "已保存"}
             </Button>
           </div>
         </header>

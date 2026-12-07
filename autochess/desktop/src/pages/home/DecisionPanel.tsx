@@ -42,7 +42,7 @@ export function DecisionPanel({
   const statusLabel = !apiConnected
     ? "服务未连接"
     : agentActive
-      ? `Agent 接管中${agentFeed.hud?.dry_run ? " [演练]" : ""}`
+      ? `Agent 接管中${agentFeed.hud?.dry_run ? " [测试]" : ""}`
       : isOffline
         ? "离线测试模式"
         : engineStatus.text;
