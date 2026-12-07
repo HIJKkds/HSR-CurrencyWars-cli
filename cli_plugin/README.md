@@ -111,7 +111,7 @@ $CW = "<repo_root>\cli_plugin\cw.cmd"
 | **OpenAI Codex CLI** | `~/.codex/config.toml` (`[mcp_servers.currency-wars]`) + `AGENTS.md` + `~/.agents/skills/currency-wars-cli/SKILL.md` | `codex mcp add currency-wars -- node cli_plugin/mcp/server.mjs` |
 | **Google Antigravity** | `~/.gemini/config/mcp_config.json` (`mcpServers.currency-wars`) + `~/.agents/skills/currency-wars-cli/SKILL.md` | `node cli_plugin/install_agent_plugins.mjs --targets antigravity` |
 | **DeepSeek Harness (DSH)** | 原生 Cordis 插件 (`dsh-currency-wars`) + `~/.agents/skills/currency-wars-cli/SKILL.md` | `node cli_plugin/dsh/install_dsh_plugin.mjs` |
-| **Cursor / Windsurf** | 标准 MCP stdio（直接复用仓库根目录 `.mcp.json`） | 在 MCP 设置中指向 `node cli_plugin/mcp/server.mjs` |
+| **Grok Build / Windsurf** | 标准 MCP stdio（直接复用仓库根目录 `.mcp.json`） | 在 MCP 设置中指向 `node cli_plugin/mcp/server.mjs` |
 
 > 支持 `--dry-run` 预览安装变更，以及 `--targets dsh,antigravity,claude,codex` 按需指定目标平台；所有已有配置文件在修改前自动生成带时间戳的 `.bak-*` 备份。
 
