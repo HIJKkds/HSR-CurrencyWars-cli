@@ -19,7 +19,7 @@
 
 - **内置全自动对局**：YOLOv11 + ArcFace + PP-OCRv4 本地视觉感知，`ScreenStateRouter v3` 界面路由 + **58 维双头 ONNX 模型**（买牌排序 + 经济决策），支持**定量打 N 局**自动暂停与**演练模式**零风险试用。
 - **一体化原生桌面端**：Tauri v2 桌面端统一托管本地后端（`127.0.0.1:18765`）、实时预览、原生策略/账号练度调参台、战报复盘与游戏右上角穿透 HUD（`F9` 显隐）。
-- **多平台 AI Agent 协同**：内置标准 **MCP stdio 服务**与 **DSH 原生插件**，兼容 Claude Code / Codex CLI / Antigravity / DSH / Cursor，提供 **8 个 `cw_*` 工具**、**30 个语义动作**与 **19 类 SSOT 知识查询**。
+- **多平台 AI Agent 协同**：内置标准 **MCP stdio 服务**与 **DSH 原生插件**，兼容 Claude Code / Codex CLI / Antigravity / DSH / Grok Build，提供 **8 个 `cw_*` 工具**、**30 个语义动作**与 **19 类 SSOT 知识查询**。
 - **Rust 原生加速 & 无头仿真器**：`cw-core` 提供低延迟截屏与拟人输入；`cw_sim` 支持无游戏窗口的高难基准评测与蒸馏训练。
 
 ## 快速安装与启动
