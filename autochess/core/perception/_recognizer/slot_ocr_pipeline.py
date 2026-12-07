@@ -18,6 +18,31 @@ from core.settings import GLOBAL_SETTINGS
 logger = logging.getLogger("LiveGameRecognizer")
 
 _RE_POPULATION_SLASH = re.compile(r"([0-9OoSsB]{1,2})\s*[/\\／|Il!]\s*([0-9OoSsB]{1,2})")
+_RE_EXP_PROGRESS_SLASH = re.compile(r"([0-9OoSsB]{1,3})\s*[/\\／|Il!]\s*([0-9OoSsB]{1,3})")
+
+
+def parse_exp_progress(text: str) -> Optional[Dict[str, Any]]:
+    """从 btn_buy_exp 区域 OCR 文本解析经验进度 (current/max) 及升级所需点击次数（每次 +4 经验）。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    for m in _RE_EXP_PROGRESS_SLASH.finditer(raw):
+        c_raw = m.group(1).translate(_OCR_CONFUSION_TRANS)
+        m_raw = m.group(2).translate(_OCR_CONFUSION_TRANS)
+        if not (c_raw.isdigit() and m_raw.isdigit()):
+            continue
+        cur_v, max_v = int(c_raw), int(m_raw)
+        if 2 <= max_v <= 120 and 0 <= cur_v < max_v:
+            needed = max(0, max_v - cur_v)
+            clicks = (needed + 3) // 4
+            return {
+                "current": cur_v,
+                "max": max_v,
+                "needed": needed,
+                "clicks_to_level": clicks,
+                "raw_text": raw,
+            }
+    return None
 _RE_DIGITS = re.compile(r"\d+")
 _RE_CJK = re.compile(r"[\u4e00-\u9fff]")
 _RE_NUMERIC_TOKEN = re.compile(r"^(?=.*\d)[0-9OoIl|!SsB]+$")
@@ -510,6 +535,38 @@ class SlotOcrPipeline:
                 det["text"] = det["ocr_text"] = clean_btn_text
                 _attach_ocr(det, "btn_battle", clean_btn_text)
                 ocr_results.append({"class_name": "btn_battle", "box": det["box"], "text": clean_btn_text, "score": btn_score})
+            elif cname == "btn_buy_exp":
+                exp_text, exp_score = _text_pair(idx_d, det["box"], mode="text", det_skip_override=False)
+                clean_exp_text = str(exp_text or "").strip()
+                exp_prog = parse_exp_progress(clean_exp_text)
+                if exp_prog is None and det_skip:
+                    # 兜底：若 btn_buy_exp 框偏紧漏掉上方进度条，向外小幅扩展 18% 高度再读一次
+                    bx = det.get("box")
+                    if isinstance(bx, (list, tuple)) and len(bx) >= 4:
+                        bh = max(12.0, float(bx[3]) - float(bx[1]))
+                        bw = max(12.0, float(bx[2]) - float(bx[0]))
+                        pad_box = [
+                            max(0, int(bx[0] - bw * 0.08)),
+                            max(0, int(bx[1] - bh * 0.25)),
+                            min(fw_frame, int(bx[2] + bw * 0.08)),
+                            min(fh_frame, int(bx[3] + bh * 0.12)),
+                        ]
+                        fb_txt, fb_sc = cls.ocr_roi_cached(owner, frame, pad_box, mode="text", det_skip_override=False)
+                        fb_prog = parse_exp_progress(str(fb_txt or ""))
+                        if fb_prog is not None:
+                            clean_exp_text, exp_score, exp_prog = str(fb_txt or "").strip(), fb_sc, fb_prog
+                det["text"] = det["ocr_text"] = clean_exp_text
+                _attach_ocr(det, "btn_buy_exp", clean_exp_text)
+                if exp_prog is not None:
+                    det["exp_progress"] = exp_prog
+                    extra_updates["exp_progress"] = exp_prog
+                ocr_results.append({
+                    "class_name": "btn_buy_exp",
+                    "box": det["box"],
+                    "text": clean_exp_text,
+                    "score": exp_score,
+                    "exp_progress": exp_prog,
+                })
             elif cname == "num_hp":
                 box = det["box"]
                 fh, fw = frame.shape[:2]

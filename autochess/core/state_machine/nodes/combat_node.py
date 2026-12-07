@@ -1,4 +1,5 @@
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 from core.decision.board_ledger import BoardLedger
@@ -114,9 +115,24 @@ class CombatStateNode(BaseStateNode):
             bidding = self.policy_engine.evaluate_combat_action_bidding(self.board_ledger, ctx, self.equipment_mgr); act_type = bidding.get("action_type")
             reason = bidding.get("reason") or bidding.get("message", "")
             if act_type == "mineral_pickup":
-                target = bidding.get("target")
-                if not target or not click_target(executor, target, ctx = ctx): return ActionResult(success = False, action_type = "mineral_click_failed", message = "晶矿目标无效或点击失败",)
-                self.board_ledger.needs_recheck_before_battle = True; return ActionResult(success = True, action_type = "mineral_picked", message = reason or "拾取晶矿")
+                targets = [t for t in (bidding.get("targets") or []) if t]
+                if not targets and bidding.get("target"):
+                    targets = [bidding.get("target")]
+                if not targets:
+                    return ActionResult(success = False, action_type = "mineral_click_failed", message = "mineral_pickup target invalid",)
+                picked_cnt = 0
+                for idx_m, target in enumerate(targets[:12]):
+                    if hasattr(executor, "guard_kill_switch"):
+                        executor.guard_kill_switch()
+                    if click_target(executor, target, ctx = ctx):
+                        picked_cnt += 1
+                        if idx_m + 1 < len(targets):
+                            time.sleep(0.11)
+                if picked_cnt <= 0:
+                    return ActionResult(success = False, action_type = "mineral_click_failed", message = "mineral_pickup click failed",)
+                self.board_ledger.needs_recheck_before_battle = True
+                msg_pick = f"batch mineral_picked x{picked_cnt}" if picked_cnt > 1 else (reason or "mineral_picked")
+                return ActionResult(success = True, action_type = "mineral_picked", message = msg_pick)
             elif act_type in ("field_low_score_sell", "bench_cleanup_sell", "role_replacement_sell"):
                 from_pt = bidding.get("from_pos", (0, 0)); to_pt = bidding.get("to_pos", (0, 0))
                 if _drag_safe(executor, from_pt, to_pt, cap_w, cap_h): self.board_ledger.record_shop_sell(bidding.get("role_name", ""), from_pt, refund = GLOBAL_SETTINGS.economy.shop_sell_refund,); self.board_ledger.needs_recheck_before_battle = True

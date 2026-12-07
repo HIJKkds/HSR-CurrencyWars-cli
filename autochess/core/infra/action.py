@@ -416,6 +416,18 @@ class ActionExecutor:
 
     # ------------------------------------------------------------- 熔断键 / 输入底层
     @staticmethod
+    def is_cursor_in_failsafe_corner() -> bool:
+        """检测当前物理光标是否位于屏幕极左上角 Fail-Safe 触发区 (<=vx+2, <=vy+2)。"""
+        try:
+            if user32 is None:
+                return False
+            vx, vy, _vw, _vh = ActionExecutor._get_screen_metrics()
+            pt = wintypes.POINT()
+            return bool(user32.GetCursorPos(ctypes.byref(pt)) and pt.x <= (vx + 2) and pt.y <= (vy + 2))
+        except Exception:
+            return False
+
+    @staticmethod
     def check_kill_switch():
         """失控应急熔断检测 (Pause/Break, Shift+ESC, 或光标极左上角 <=2, <=2)"""
         try:

@@ -50,7 +50,7 @@ AFFORDANCE_TO_INDEX: Dict[str, int] = {name: i for i, name in enumerate(AFFORDAN
 _STATE_TO_AFFORDANCE: Dict[str, str] = {
     StateID.COMBAT.value: "board_prep",
     StateID.SHOP_DECISION.value: "board_prep",
-    StateID.ARMAMENT_BOX.value: "board_prep",
+    StateID.ARMAMENT_BOX.value: "card_modal_pick",
     StateID.ENV_SELECT.value: "card_modal_pick",
     StateID.STRATEGY_SELECT.value: "card_modal_pick",
     StateID.PROTAGONIST_SELECT.value: "card_modal_pick",
@@ -164,7 +164,7 @@ def infer_affordance_from_agent_action(
     if act == "battle" and st in ("lobby", "settlement", "boss_preview"):
         return "confirm_advance"
     if act == "confirm" and st in (
-        "env_select", "strategy_select", "supply", "encounter", "protagonist_select", "special_multi_select",
+        "env_select", "strategy_select", "supply", "encounter", "protagonist_select", "armament_box", "special_multi_select",
     ):
         return "card_modal_pick"
     if act in (

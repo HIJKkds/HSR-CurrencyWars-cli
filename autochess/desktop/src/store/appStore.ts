@@ -7,7 +7,7 @@ import {
 import { EventStreamClient } from "../services/wsClient";
 import type {
   AgentFeedState, BackendState, EngineStatus, ExtensionModuleInfo, GameProcessStatus, HotkeyStatus, LogEntry, MatchState,
-  SeasonCatalog, ThemeMode, ToolSwitches, UserPreferences, WsEnvelope,
+  SavedMatchSession, SeasonCatalog, ThemeMode, ToolSwitches, UserPreferences, WsEnvelope,
 } from "../types/api";
 import type { StudioTabId } from "../types/studio";
 import { formatError } from "../utils/format";
@@ -63,11 +63,15 @@ export interface AppState {
   gameStatus: GameProcessStatus; engineStatus: EngineStatus; matchState: MatchState; seasonCatalog: SeasonCatalog | null; preferences: UserPreferences;
   tools: ToolSwitches; logs: LogEntry[]; extensions: ExtensionModuleInfo[]; backendState: BackendState; hotkeyStatuses: HotkeyStatus[];
   agentFeed: AgentFeedState;
+  savedSession: SavedMatchSession | null;
   dryRunMode: boolean;
   targetMatches: number;
   pendingAction: string | null;
   setDryRunMode: (enabled: boolean) => void;
   setTargetMatches: (count: number) => void;
+  refreshSavedSession: () => Promise<void>;
+  resumeSavedSession: () => Promise<void>;
+  deleteSavedSession: () => Promise<void>;
   bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setStudioSubTab: (sub: StudioTabId) => void; openStudioTab: (sub?: StudioTabId) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
   showToast: (msg: string) => void; clearToast: () => void; clearLogs: () => void;
   recheckGame: () => Promise<void>; toggleRun: () => Promise<void>; stopRun: () => Promise<void>; emergencyAbort: () => Promise<void>;
@@ -114,7 +118,7 @@ export const useAppStore = create<AppState>((set, get) => {
     if (hydrateInFlight) return hydrateInFlight;
     hydrateInFlight = (async () => {
       try {
-        const [gameRes, engRes, matchRes, catRes, prefsRes, toolsRes, logsRes, extRes, feedRes] = await Promise.allSettled([
+        const [gameRes, engRes, matchRes, catRes, prefsRes, toolsRes, logsRes, extRes, feedRes, sessRes] = await Promise.allSettled([
           apiClient.getGameStatus(true),
           apiClient.getEngineStatus(),
           apiClient.getMatchState(),
@@ -124,6 +128,7 @@ export const useAppStore = create<AppState>((set, get) => {
           apiClient.getLogs(80),
           apiClient.getExtensions(),
           apiClient.getAgentFeed(),
+          apiClient.getSavedSession(),
         ]);
         const coreFailed = gameRes.status === "rejected" && engRes.status === "rejected" && matchRes.status === "rejected";
         if (coreFailed) {
@@ -157,6 +162,7 @@ export const useAppStore = create<AppState>((set, get) => {
         if (logsRes.status === "fulfilled") patch.logs = logsRes.value.logs;
         if (extRes.status === "fulfilled") patch.extensions = extRes.value.extensions;
         if (feedRes.status === "fulfilled") patch.agentFeed = feedRes.value;
+        if (sessRes.status === "fulfilled") patch.savedSession = sessRes.value;
         applySnapshot(patch);
         authErrorNotified = false;
         return true;
@@ -253,8 +259,12 @@ export const useAppStore = create<AppState>((set, get) => {
     "game.status": (data) => applySnapshot({ gameStatus: data as GameProcessStatus }),
     "engine.status": (data) => {
       const next = data as EngineStatus;
+      const prevState = get().engineStatus.state;
       checkQuotaReached(next);
       applySnapshot({ engineStatus: next });
+      if (next.state === "idle" && prevState !== "idle") {
+        void get().refreshSavedSession();
+      }
     },
     "engine.state": (data) => applySnapshot({ matchState: data as MatchState }),
     "tools.updated": (data) => set({ tools: data as ToolSwitches }),
@@ -276,7 +286,7 @@ export const useAppStore = create<AppState>((set, get) => {
     apiConnected: false, activeTab: "home", studioSubTab: "account_profile", logDrawerOpen: false, cmdPaletteOpen: false, hudVisible: false, toast: null,
     gameStatus: INITIAL_GAME, engineStatus: INITIAL_ENGINE, matchState: INITIAL_MATCH, seasonCatalog: null,
     preferences: INITIAL_PREFS, tools: INITIAL_TOOLS, logs: [], extensions: [], backendState: INITIAL_BACKEND_STATE,
-    hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED, dryRunMode: readInitialDryRun(), targetMatches: readInitialTargetMatches(), pendingAction: null,
+    hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED, savedSession: null, dryRunMode: readInitialDryRun(), targetMatches: readInitialTargetMatches(), pendingAction: null,
     setDryRunMode: (enabled) => { try { window.localStorage.setItem(DRY_RUN_STORAGE_KEY, String(Boolean(enabled))); } catch {} set({ dryRunMode: Boolean(enabled) }); },
     setTargetMatches: (count) => {
       const clamped = Number.isFinite(count) ? Math.max(0, Math.min(999, Math.trunc(count))) : 0;
@@ -369,7 +379,41 @@ export const useAppStore = create<AppState>((set, get) => {
       } catch (e) { toastError(e, "操作失败"); }
       finally { set({ pendingAction: null }); }
     },
-    stopRun: () => engineOp(() => apiClient.stopEngine(), "已停止自动对局", "停止失败"), emergencyAbort: () => engineOp(() => apiClient.abortEngine(), "已执行紧急停止", "紧急停止失败"),
+    stopRun: () => engineOp(() => apiClient.stopEngine(), "已停止自动对局", "停止失败").finally(() => { void get().refreshSavedSession(); }),
+    emergencyAbort: () => engineOp(() => apiClient.abortEngine(), "已执行紧急停止", "紧急停止失败").finally(() => { void get().refreshSavedSession(); }),
+    refreshSavedSession: async () => {
+      try { set({ savedSession: await apiClient.getSavedSession() }); }
+      catch { /* 忽略轻量刷新失败 */ }
+    },
+    resumeSavedSession: async () => {
+      const { apiConnected, gameStatus, engineStatus, preferences, agentFeed, dryRunMode, targetMatches, pendingAction } = get();
+      if (pendingAction || engineStatus.state !== "idle") return;
+      if (!apiConnected) return toast("正在连接本地后端服务，请稍候");
+      if (!gameStatus.detected) return toast("请先启动《崩坏：星穹铁道》");
+      if (agentFeed.takeover === true || !engineStatus.can_start) {
+        return toast(engineStatus.block_reason || "Agent 正在接管操控，请先释放接管");
+      }
+      if (!dryRunMode && !gameStatus.is_admin) {
+        return toast("当前未以管理员身份运行，实机模式无法模拟键鼠（请以管理员重启或切换为演练模式）");
+      }
+      set({ pendingAction: "resumeSavedSession" });
+      try {
+        set({ engineStatus: await apiClient.startEngine(dryRunMode, targetMatches, true) });
+        toast("已加载最近对局进度并继续自动对局");
+        if (preferences.auto_show_hud && !hudUserHidden) applyHudResult(await setHudVisible(true));
+      } catch (e) { toastError(e, "从存档继续失败"); }
+      finally { set({ pendingAction: null }); }
+    },
+    deleteSavedSession: async () => {
+      if (get().pendingAction) return;
+      set({ pendingAction: "deleteSavedSession" });
+      try {
+        await apiClient.deleteSavedSession();
+        set({ savedSession: { exists: false } });
+        toast("已删除最近一局存档");
+      } catch (e) { toastError(e, "删除存档失败"); }
+      finally { set({ pendingAction: null }); }
+    },
     captureOnce: async () => {
       if (get().pendingAction) return;
       if (!get().apiConnected) return toast("正在连接本地后端服务，请稍候");

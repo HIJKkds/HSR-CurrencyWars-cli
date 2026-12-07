@@ -10,6 +10,7 @@
    - `cw_observe` 默认 `compact=true`、`with_hints=false`，正常回合只读结构化 JSON/OCR，不读截图；
    - 自动战斗或画面波动期（`hud.auto_combat` / `hud.in_action` / `hud.auto_battle_visible` / `hud.screen_fluctuating` / `state.id == "combat"`）严禁读图，直接调用 `cw_act(action="wait_until", params={"until": "combat_end"})` 或 `until="ready"`（内置闪黑/过曝门禁与多帧连续确认）；
    - **无法识别稳定态兜底**：当非战斗稳定帧出现 `state.id == "unknown"` 且返回 `unknown_fallback` 时，具备视觉能力的 Agent 应读取 `unknown_fallback.image_path` 确认画面；纯文本 Agent 应读取 `unknown_fallback.ocr_elements`（含每段文本与像素中心坐标 `center`）并用 `click(x, y)` 定位操作。
+   - **未识别 `slot_shop` 标注区 OCR 兜底**：若识别模型无法辨认某个 `slot_shop`（`needs_ocr: true` / `hud.shop_ocr_hint`）且程序未执行 OCR，可针对其标注框 `box` 执行一次 OCR（如 `cw_observe(run_ocr=true)` 或局部标注区 OCR）。
    - **高危二次确认弹窗**：`modal.text` / `modal.danger_warning` 会显式透出居中确认框正文（如替换已有光环提示），确认前务必先读 `modal.text`。
    - 知识库按需查询（强引导）：开局先查 `cw_query(kind="lessons", max_chars=1500)`，锁定主 C 后直接调 1 次 **`cw_query(kind="playbook", name="<主C>")`** 拿齐站位/搭档限制/BIS散件配方/光环与首领词缀红线，再按需查其余场景表（共 19 类，支持 `limit`/`offset` 分页与 `next_queries` 链式引导）。
 4. **双轨隔离**：实机 `cw_act` 会自动接管并停止内置自动引擎；交还控制权时调用 `cw_daemon(command="release")`。在内置自动模式运行期间监考时，使用无侵入的 `cw_coach(command="poll")` 与 `cw_coach(command="guide")`。

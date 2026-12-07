@@ -124,8 +124,24 @@ class EquipmentReforgeEngine:
             if free_bag_slots < 2: logger.warning(f"【拆装扳手守卫】背包剩余空槽 ({free_bag_slots}) < 2，拒绝执行拆解以防溢出掉地！")
             else:
                 for u_idx, u in enumerate(field_units):
-                    u_name = u.get("role_name", "")
-                    if u_name == main_carry_name or u_name in self.locked_equip_roles: continue
+                    u_name = str(u.get("role_name", "") or "").strip()
+                    if not u_name or u_name == main_carry_name or u_name in self.locked_equip_roles: continue
+                    if bool(u.get("is_placeholder") or u.get("low_confidence") or u.get("is_special_entity")): continue
+                    try:
+                        from core.decision.mechanics.traits import get_trait_registry
+                        if get_trait_registry().is_equipment_locked(u_name):
+                            continue
+                    except Exception:
+                        pass
+                    try:
+                        from core.season.manager import get_season_manager
+                        smgr = get_season_manager()
+                        if smgr is not None:
+                            resolved_u = smgr.resolve_character_name(u_name)
+                            if smgr.get_character(u_name) is None and (not resolved_u or smgr.get_character(resolved_u) is None):
+                                continue
+                    except Exception:
+                        pass
                     if bool(u.get("planned_for_sell") or u.get("will_sell") or u.get("sell_to_reclaim") or u.get("is_disposable")):
                         logger.info("[Wrench Skip] Unit %s is planned for sale; sell directly to reclaim gear without consuming wrench.", u_name)
                         continue

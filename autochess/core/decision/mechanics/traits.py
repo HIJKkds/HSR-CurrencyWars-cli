@@ -37,6 +37,8 @@ class UnitTraitSpec:
     keywords: Tuple[str, ...] = ()
     is_special_entity: bool = False
     protected_from_sell: bool = False
+    unmovable: bool = False
+    equipment_locked: bool = False
     bypass_star_roi: bool = False
     non_star: bool = False
     wildcard_synergy: str = ""
@@ -216,6 +218,8 @@ class TraitRegistry:
             "keywords",
             "is_special_entity",
             "protected_from_sell",
+            "unmovable",
+            "equipment_locked",
             "bypass_star_roi",
             "non_star",
             "wildcard_synergy",
@@ -225,6 +229,8 @@ class TraitRegistry:
             "default_tier",
         }
         is_special = bool(cfg.get("is_special_entity", False))
+        protected_sell = bool(cfg.get("protected_from_sell", is_special))
+        default_locked = bool(is_special and protected_sell)
         thresholds = _parse_tier_thresholds(cfg.get("tier_thresholds"))
         try:
             default_tier = int(cfg.get("default_tier", 4 if thresholds else 1))
@@ -241,7 +247,9 @@ class TraitRegistry:
             aliases=_clean_str_tuple(cfg.get("aliases")),
             keywords=_clean_str_tuple(cfg.get("keywords")),
             is_special_entity=is_special,
-            protected_from_sell=bool(cfg.get("protected_from_sell", is_special)),
+            protected_from_sell=protected_sell,
+            unmovable=bool(cfg.get("unmovable", default_locked)),
+            equipment_locked=bool(cfg.get("equipment_locked", default_locked)),
             bypass_star_roi=bool(cfg.get("bypass_star_roi", is_special)),
             non_star=bool(cfg.get("non_star", is_special)),
             wildcard_synergy=str(cfg.get("wildcard_synergy") or "").strip(),
@@ -284,6 +292,18 @@ class TraitRegistry:
         spec = self.get_trait(role_name)
         if spec is not None:
             return bool(spec.protected_from_sell)
+        return bool(is_special)
+
+    def is_unmovable(self, role_name: str, *, is_special: bool = False) -> bool:
+        spec = self.get_trait(role_name)
+        if spec is not None:
+            return bool(spec.unmovable or (spec.is_special_entity and spec.protected_from_sell))
+        return bool(is_special)
+
+    def is_equipment_locked(self, role_name: str, *, is_special: bool = False) -> bool:
+        spec = self.get_trait(role_name)
+        if spec is not None:
+            return bool(spec.equipment_locked or (spec.is_special_entity and spec.protected_from_sell))
         return bool(is_special)
 
     def calculate_special_tier(self, team_total_stars: int, role_name: str = "") -> int:

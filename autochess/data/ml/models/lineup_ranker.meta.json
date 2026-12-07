@@ -3,7 +3,7 @@
   "model_type": "LineupRankerNet_v22_MultiHead_SwiGLU_ResMLP",
   "arch": "gated_wide_deep",
   "expand_ratio": 2,
-  "exported_at": "2026-12-07T09:22:21.915558+00:00",
+  "exported_at": "2026-12-07T12:22:25.791111+00:00",
   "feature_names": [
     "cost_norm",
     "is_role_carry",
@@ -74,12 +74,12 @@
   "negatives_per_group": 6,
   "param_count": 1158440,
   "onnx_size_bytes": 4648594,
-  "cpu_latency_ms_b10": 0.902,
+  "cpu_latency_ms_b10": 0.342,
   "device_used": "cuda",
   "epochs": 55,
-  "best_epoch": 3,
-  "best_composite_ndcg3": 0.8843,
-  "elapsed_sec": 22.65,
+  "best_epoch": 6,
+  "best_composite_ndcg3": 0.8525,
+  "elapsed_sec": 18.06,
   "data_source": "llm_distilled_lineups.jsonl",
   "ssot_priors_v2_used": true,
   "distilled_knowledge_used": true,
@@ -87,34 +87,34 @@
   "pass_groups_used": false,
   "train_guides": 126,
   "val_guides": 32,
-  "train_samples": 40910,
-  "val_samples": 7510,
-  "train_groups": 5347,
+  "train_samples": 42117,
+  "val_samples": 7532,
+  "train_groups": 5532,
   "val_groups": 950,
   "train_metrics": {
-    "top1_hit": 0.9581,
-    "top3_hit": 0.9959,
-    "ndcg3": 0.93,
-    "mrr": 0.9765,
-    "trap_avoid_rate": 0.9984
+    "top1_hit": 0.9886,
+    "top3_hit": 0.9998,
+    "ndcg3": 0.959,
+    "mrr": 0.9942,
+    "trap_avoid_rate": 0.9998
   },
   "val_metrics": {
-    "top1_hit": 0.9874,
-    "top3_hit": 0.9979,
-    "ndcg3": 0.9804,
-    "mrr": 0.9923,
-    "trap_avoid_rate": 1.0
+    "top1_hit": 0.9726,
+    "top3_hit": 0.9947,
+    "ndcg3": 0.974,
+    "mrr": 0.9842,
+    "trap_avoid_rate": 0.9979
   },
   "onnx_max_abs_diff": 1.4e-06,
   "single_vs_batch_diff": 0.0,
   "extreme_input_finite": true,
-  "self_play_val_groups": 549,
+  "self_play_val_groups": 580,
   "self_play_val_metrics": {
-    "top1_hit": 0.8634,
-    "top3_hit": 0.9945,
-    "ndcg3": 0.8203,
-    "mrr": 0.9243,
-    "trap_avoid_rate": 0.9951
+    "top1_hit": 0.8052,
+    "top3_hit": 0.9828,
+    "ndcg3": 0.7715,
+    "mrr": 0.8917,
+    "trap_avoid_rate": 0.9564
   },
   "macro_feature_names": [
     "gold_norm",
@@ -155,84 +155,84 @@
   "macro_hidden_dim": 128,
   "macro_num_blocks": 2,
   "supports_economy_head": true,
-  "economy_onnx_max_abs_diff": 4.8e-06,
+  "economy_onnx_max_abs_diff": 3.8e-06,
   "card_transfer_max_abs_diff": 1.4e-06,
   "economy_train_samples": 157765,
   "economy_val_samples": 25529,
-  "economy_best_epoch": 22,
+  "economy_best_epoch": 11,
   "economy_train_metrics": {
-    "accuracy": 0.8865,
-    "macro_f1": 0.8993,
+    "accuracy": 0.8721,
+    "macro_f1": 0.8865,
     "per_action": {
       "hold_close": {
         "support": 41159,
-        "precision": 0.9087,
-        "recall": 0.7483,
-        "f1": 0.8207
+        "precision": 0.8108,
+        "recall": 0.7936,
+        "f1": 0.8021
       },
       "buy_exp": {
         "support": 37330,
-        "precision": 0.7798,
-        "recall": 0.9367,
-        "f1": 0.8511
+        "precision": 0.8017,
+        "recall": 0.8739,
+        "f1": 0.8362
       },
       "refresh_shop": {
         "support": 29126,
-        "precision": 0.8344,
-        "recall": 0.8257,
-        "f1": 0.8301
+        "precision": 0.8378,
+        "recall": 0.768,
+        "f1": 0.8014
       },
       "open_shop": {
         "support": 20525,
-        "precision": 0.9975,
-        "recall": 0.9981,
-        "f1": 0.9978
+        "precision": 0.9985,
+        "recall": 0.996,
+        "f1": 0.9972
       },
       "buy_card": {
         "support": 29625,
-        "precision": 0.996,
-        "recall": 0.9976,
-        "f1": 0.9968
+        "precision": 0.9956,
+        "recall": 0.9954,
+        "f1": 0.9955
       }
     },
     "samples": 157765
   },
   "economy_val_metrics": {
-    "accuracy": 0.8779,
-    "macro_f1": 0.8916,
+    "accuracy": 0.8683,
+    "macro_f1": 0.8832,
     "per_action": {
       "hold_close": {
         "support": 6635,
-        "precision": 0.8969,
-        "recall": 0.7249,
-        "f1": 0.8018
+        "precision": 0.8118,
+        "recall": 0.7696,
+        "f1": 0.7901
       },
       "buy_exp": {
         "support": 5963,
-        "precision": 0.7653,
-        "recall": 0.9333,
-        "f1": 0.841
+        "precision": 0.7894,
+        "recall": 0.8801,
+        "f1": 0.8323
       },
       "refresh_shop": {
         "support": 4763,
-        "precision": 0.8248,
-        "recall": 0.8163,
-        "f1": 0.8205
+        "precision": 0.8306,
+        "recall": 0.7722,
+        "f1": 0.8003
       },
       "open_shop": {
         "support": 3319,
-        "precision": 0.9991,
-        "recall": 0.9982,
-        "f1": 0.9986
+        "precision": 0.9994,
+        "recall": 0.9955,
+        "f1": 0.9974
       },
       "buy_card": {
         "support": 4849,
-        "precision": 0.9944,
-        "recall": 0.9975,
-        "f1": 0.996
+        "precision": 0.9949,
+        "recall": 0.9965,
+        "f1": 0.9957
       }
     },
     "samples": 25529
   },
-  "economy_elapsed_sec": 115.76
+  "economy_elapsed_sec": 77.76
 }

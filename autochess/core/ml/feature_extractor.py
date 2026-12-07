@@ -199,7 +199,8 @@ def _extract_unit_meta(unit: Any) -> Tuple[int, str, List[str]]:
         return star, zone, items
     star = max(1, min(3, int(getattr(unit, "star", getattr(unit, "star_level", 1)) or 1)))
     zone = str(getattr(unit, "zone", getattr(unit, "row", getattr(unit, "slot_type", ""))) or "").strip().lower()
-    items = _extract_item_names(getattr(unit, "items", getattr(unit, "equipments", None)))
+    raw_eqs = getattr(unit, "items", None) or getattr(unit, "equipments", None) or getattr(unit, "equipped_items", None)
+    items = _extract_item_names(raw_eqs)
     return star, zone, items
 
 
@@ -300,7 +301,15 @@ class LineupFeatureExtractor:
         }
 
     def _resolve_role(self, unit_or_name: Any) -> str:
-        raw = unit_or_name if isinstance(unit_or_name, str) else extract_slot_role_name(unit_or_name)
+        if isinstance(unit_or_name, str):
+            raw = unit_or_name
+        else:
+            raw = extract_slot_role_name(unit_or_name)
+            if not raw:
+                if isinstance(unit_or_name, Mapping):
+                    raw = str(unit_or_name.get("role") or "").strip()
+                else:
+                    raw = str(getattr(unit_or_name, "role", "") or "").strip()
         clean = norm_dot(raw)
         if not clean or clean.lower() == "empty":
             return ""
@@ -583,13 +592,19 @@ class LineupFeatureExtractor:
                 ) else 0.0
             except Exception:
                 is_unrelated_external_carry = 0.0
+        emblem_bonds_set: Set[str] = set(ctx["emblem_bonds"] or ())
+        has_emblem_for_cand_bond = 1.0 if bool(emblem_bonds_set & cand_bond_set) else 0.0
+        # 持有某羁绊转职星徽（如梦境交织星徽）且候选卡兼具辅助职能并能凑出该星徽羁绊时，不视为无关外挂主 C
+        if is_unrelated_external_carry > 0.5 and has_emblem_for_cand_bond > 0.5 and is_role_support > 0.5:
+            is_unrelated_external_carry = 0.0
         board_carry_saturation = float(np.clip(float(ctx["board_carry_count"]) / 3.0, 0.0, 1.0))
 
-        # 有用羁绊即时激活（仅按场上 + 星徽，过滤陷阱与无关杂羁绊）
+        # 有用羁绊即时激活（按场上 + 已持有转职星徽，过滤陷阱与无关杂羁绊）
         useful_bonds: Set[str] = set(eff_sups)
         if eff_main:
             useful_bonds.add(eff_main)
         useful_bonds.update(lock.get("lock_bonds") or ())
+        useful_bonds.update(emblem_bonds_set)
         useful_bonds = {b for b in useful_bonds if b and not eng.is_trap_bond(b)}
         already_on_board_unique = bool(cand_std and cand_std in ctx["unique_board"])
         field_bond_counts: Dict[str, int] = ctx["field_bond_counts"]
@@ -612,7 +627,6 @@ class LineupFeatureExtractor:
                         tier_w = (tidx + 1.0) / float(max(1, len(bps)))
                         useful_bp_tier_gain += 0.35 + 0.65 * tier_w
         useful_bp_tier_gain = float(np.clip(useful_bp_tier_gain, 0.0, 1.0))
-        has_emblem_for_cand_bond = 1.0 if bool(ctx["emblem_bonds"] & cand_bond_set) else 0.0
 
         # 泛用辅助率与冗余挂件
         global_guide_flex_rate = float(self._role_flex_rate.get(cand_std, 0.0)) if cand_std else 0.0

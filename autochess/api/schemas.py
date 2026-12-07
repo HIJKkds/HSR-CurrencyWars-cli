@@ -138,6 +138,33 @@ class UserPreferencesPatch(BaseModel):  # 偏好增量更新补丁（全部字�
 class EngineStartRequest(BaseModel):
     dry_run: bool = False
     target_matches: int = Field(default=0, ge=0, le=999)
+    resume_session: bool = False
+
+
+class SavedSessionUnit(BaseModel):
+    role_name: str = ""
+    star: int = 1
+    items: List[str] = Field(default_factory=list)
+
+
+class SavedMatchSession(BaseModel):
+    """最近 1 局持久化对局进度摘要（用于首页展示「继续上次对局」与「手动删除存档」）。"""
+    exists: bool = False
+    match_id: str = ""
+    status: str = ""
+    stage: str = ""
+    round_num: int = 1
+    hp: Optional[int] = None
+    gold: Optional[int] = None
+    current_pop: Optional[int] = None
+    max_pop: Optional[int] = None
+    main_bond: str = ""
+    secondary_bonds: List[str] = Field(default_factory=list)
+    locked_primary_carry: str = ""
+    field_roles: List[SavedSessionUnit] = Field(default_factory=list)
+    environments: List[str] = Field(default_factory=list)
+    strategies: List[str] = Field(default_factory=list)
+    updated_at: float = 0.0
 
 
 class LocalImageTestRequest(BaseModel):

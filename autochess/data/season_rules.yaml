@@ -148,6 +148,8 @@ role_traits:
     keywords: ["杨叔"]
     is_special_entity: true
     protected_from_sell: true
+    unmovable: true
+    equipment_locked: true
     bypass_star_roi: true
     bypass_star_synthesis: true
     non_star: true
@@ -159,6 +161,21 @@ role_traits:
     keywords: ["三月兔"]
     is_special_entity: true
     protected_from_sell: true
+    unmovable: true
+    equipment_locked: true
+    bypass_star_roi: true
+    bypass_star_synthesis: true
+    non_star: true
+    exclude_from_team_stars: true
+    preferred_row: "BACK"
+  "佩佩":
+    canonical_id: "pp"
+    aliases: ["pp", "奇遇伙伴·佩佩"]
+    keywords: ["佩佩"]
+    is_special_entity: true
+    protected_from_sell: true
+    unmovable: true
+    equipment_locked: true
     bypass_star_roi: true
     bypass_star_synthesis: true
     non_star: true
@@ -180,6 +197,7 @@ bond_special_interactions:
   "梦境交织":
     interaction_mode: "MODAL_SELECTION"
     shop_bonus_weight: 25.0
+    carry_priority_emblem: "梦境交织星徽"
     trigger_keywords:
       - "梦境交织"
       - "共舞"

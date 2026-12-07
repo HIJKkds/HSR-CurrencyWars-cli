@@ -59,6 +59,9 @@ class CurrencyWarGameRunner:
         self._pending_cleanup_on_exit = False
         self.match_quota = MatchQuotaTracker(target_matches=int(kwargs.get("target_matches", 0) or 0))
         self.on_quota_paused = kwargs.get("on_quota_paused")
+        self.on_failsafe_paused = kwargs.get("on_failsafe_paused")
+        self._failsafe_latched: bool = False
+        self._failsafe_reason: str = ""
         self._last_state_name = ""
         self._last_combat_activity_ts: float = 0.0
         self._steady_combat_streak: int = 0
@@ -181,21 +184,66 @@ class CurrencyWarGameRunner:
         if existing is not None and existing.is_alive(): return
         self._kill_switch_thread = threading.Thread(target = self._kill_switch_sentinel_loop, daemon = True, name = "CurrencyWarKillSwitchSentinel")
         self._kill_switch_thread.start()
+    @staticmethod
+    def _is_cursor_failsafe_reason(reason: str) -> bool:
+        s = str(reason or "")
+        return "Fail-Safe" in s or "(0, 0)" in s
+
+    def _enter_failsafe_pause(self, reason: str) -> None:
+        self._latch_executor_fuse(reason)
+        notify = False
+        with self._lifecycle_lock:
+            if not self._failsafe_latched:
+                notify = True
+            self._failsafe_latched = True
+            self._failsafe_reason = str(reason or "Fail-Safe")
+            self._paused = True
+            self._pause_event.clear()
+        if notify:
+            self.log(f"[Fail-Safe Paused] {reason} (in-match memory preserved; move cursor away from (0,0) and Resume)")
+            cb = getattr(self, "on_failsafe_paused", None)
+            if callable(cb):
+                try:
+                    cb(self._failsafe_reason)
+                except Exception as exc:
+                    logger.debug("on_failsafe_paused callback error: %s", exc)
+
     def _kill_switch_sentinel_loop(self) -> None:
         executor, stop_event = self.executor, self._stop_event
         probe = getattr(executor, "guard_kill_switch", None)
         if not callable(probe): probe = getattr(executor, "check_kill_switch", None)
         while not stop_event.is_set():
+            if self._failsafe_latched:
+                try:
+                    if hasattr(ActionExecutor, "is_cursor_in_failsafe_corner") and not ActionExecutor.is_cursor_in_failsafe_corner():
+                        ActionExecutor.check_kill_switch()
+                except EmergencyAbortException as exc:
+                    if not self._is_cursor_failsafe_reason(str(exc)):
+                        logger.critical("Kill-switch hard abort while failsafe-paused: %s", exc)
+                        self._latch_executor_fuse(str(exc))
+                        break
+                except Exception:
+                    pass
+                stop_event.wait(0.15)
+                continue
             try:
                 if callable(probe): probe()
                 if getattr(executor, "is_fused", False):
-                    logger.critical("【急停监视】检测到执行器熔断锁存态(%s)，主控立即停机。", getattr(executor, "fused_reason", ""))
+                    fused_reason = str(getattr(executor, "fused_reason", "") or "")
+                    if self._is_cursor_failsafe_reason(fused_reason):
+                        self._enter_failsafe_pause(fused_reason)
+                        continue
+                    logger.critical("Executor fused (%s); stopping runner.", fused_reason)
                     break
             except EmergencyAbortException as exc:
-                logger.critical("【急停监视】捕获物理急停信号，锁存熔断并停机: %s", exc)
+                if self._is_cursor_failsafe_reason(str(exc)):
+                    logger.critical("Cursor Fail-Safe latched; pausing runner with memory preserved: %s", exc)
+                    self._enter_failsafe_pause(str(exc))
+                    continue
+                logger.critical("Kill-switch hard abort latched; stopping runner: %s", exc)
                 self._latch_executor_fuse(str(exc))
                 break
-            except Exception as exc: logger.debug("急停监视线程探测异常: %s", exc)
+            except Exception as exc: logger.debug("Kill-switch sentinel probe error: %s", exc)
             stop_event.wait(0.05)
         if stop_event.is_set(): return
         try: self.log("🛑【物理急停】独立监视线程已触发硬停机。")
@@ -273,12 +321,26 @@ class CurrencyWarGameRunner:
         self.log("⏸【货币战争全自动对局】已暂停！")
     def resume(self) -> None:
         reset_quota = False
+        recovered_failsafe = False
         with self._lifecycle_lock:
+            exec_obj = getattr(self, "executor", None)
+            if bool(getattr(self, "_failsafe_latched", False)) or bool(getattr(exec_obj, "is_fused", False)):
+                if hasattr(ActionExecutor, "is_cursor_in_failsafe_corner") and ActionExecutor.is_cursor_in_failsafe_corner():
+                    raise RuntimeError("Cursor is still in Fail-Safe corner (0, 0); move mouse away before resuming.")
+                if exec_obj is not None and hasattr(exec_obj, "reset_abort"):
+                    exec_obj.reset_abort()
+                self._failsafe_latched = False
+                self._failsafe_reason = ""
+                recovered_failsafe = True
             if getattr(self, "match_quota", None) is not None and self.match_quota.quota_reached:
                 self.match_quota.reset()
                 reset_quota = True
             self._paused = False
             self._pause_event.set()
+        if recovered_failsafe:
+            self._start_kill_switch_sentinel()
+            self.log("[Fail-Safe Resumed] Executor fuse cleared; resumed match with full in-match memory preserved.")
+            return
         if reset_quota:
             self.log(f"Match quota reset for a new batch (target_matches={self.match_quota.target_matches}).")
         self.log("▶️【货币战争全自动对局】已恢复运行！")
@@ -318,13 +380,15 @@ class CurrencyWarGameRunner:
     def _restore_session_if_available(self) -> bool:
         store = self.session_store
         if store is None or not hasattr(store, "load_recoverable_session"): return False
-        try: snapshot = store.load_recoverable_session()
+        try: snapshot = store.load_recoverable_session(max_age_sec = 86400.0)
         except Exception as exc:
             logger.warning("load recoverable session failed: %s", exc)
             return False
         if not isinstance(snapshot, dict) or not snapshot: return False
         try:
-            restored = bool(store.restore_to_runtime(board_ledger = self.board_ledger, policy_engine = self.policy_engine, production_ledger = getattr(self.state_machine, "production_ledger", None), snapshot = snapshot))
+            combat_node = self.state_machine.get_state(StateID.COMBAT) if self.state_machine is not None else None
+            eq_mgr = getattr(combat_node, "equipment_mgr", None) if combat_node is not None else None
+            restored = bool(store.restore_to_runtime(board_ledger = self.board_ledger, policy_engine = self.policy_engine, production_ledger = getattr(self.state_machine, "production_ledger", None), equipment_mgr = eq_mgr, snapshot = snapshot))
         except Exception as exc:
             logger.warning("restore_to_runtime failed: %s", exc)
             return False
@@ -673,8 +737,13 @@ class CurrencyWarGameRunner:
             while not self._stop_event.is_set():
                 if not self._pause_event.is_set():
                     self._stop_event.wait(0.2)
+                    if self._failsafe_latched:
+                        continue
                     try: self._probe_kill_switch()
                     except EmergencyAbortException as exc:
+                        if self._is_cursor_failsafe_reason(str(exc)):
+                            self._enter_failsafe_pause(str(exc))
+                            continue
                         logger.critical("【暂停态硬中断】暂停期间检测到物理急停: %s", exc)
                         self._latch_executor_fuse(str(exc))
                         self.log(f"🛑【暂停态硬中断】暂停期间收到物理急停，已熔断并停机: {exc}")
@@ -826,6 +895,10 @@ class CurrencyWarGameRunner:
                         elapsed = time.time() - t_start
                         self._stop_event.wait(max(0.05, GLOBAL_SETTINGS.timing.runner_loop_tick_target_s - elapsed))
                 except EmergencyAbortException as e:
+                    if self._is_cursor_failsafe_reason(str(e)):
+                        logger.critical("Cursor Fail-Safe received in loop; pausing with memory preserved: %s", e)
+                        self._enter_failsafe_pause(str(e))
+                        continue
                     logger.critical("【硬中断停机】收到系统级安全熔断信号: %s", e)
                     self._latch_executor_fuse(str(e))
                     self.log(f"🛑【硬中断停机】自动化流程已强制终止: {e}")
@@ -841,6 +914,22 @@ class CurrencyWarGameRunner:
             try: self.capture_device.stop()
             except Exception: pass
             RunnerTelemetryHook.complete_match_on_exit(self)
+            try:
+                store = getattr(self, "session_store", None)
+                if store is not None and not getattr(GLOBAL_MATCH_STATE, "is_match_ended", False):
+                    combat_node = self.state_machine.get_state(StateID.COMBAT) if self.state_machine is not None else None
+                    eq_mgr = getattr(combat_node, "equipment_mgr", None) if combat_node is not None else None
+                    store.sync_from_runtime(
+                        board_ledger = self.board_ledger,
+                        policy_engine = self.policy_engine,
+                        production_ledger = getattr(self.state_machine, "production_ledger", None),
+                        synergy_engine = getattr(self.state_machine, "synergy_engine", None),
+                        equipment_mgr = eq_mgr,
+                        current_state = self._last_state_name or "",
+                    )
+                    store.flush()
+            except Exception as exc:
+                logger.debug("flush session snapshot on exit failed: %s", exc)
             self._reap_kill_switch_sentinel()
             need_deferred_cleanup = False
             with self._lifecycle_lock:

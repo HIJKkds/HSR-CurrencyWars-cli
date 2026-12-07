@@ -12,6 +12,8 @@ _FALLBACK_UNAVAILABLE_KEYWORDS: Tuple[str, ...] = ("当前情况下不可调", "
 def collect_dreamweave_roles_and_weights(dw_cfg: Dict[str, Any], *, ui_keywords: Optional[Dict[str, Any]] = None, special_prefs: Optional[Dict[str, Any]] = None, policy_engine: Any = None, board_ledger: Any = None, equipment_mgr: Any = None,) -> Tuple[Set[str], Dict[str, float], float]:
     dw_kw = (ui_keywords or {}).get("dreamweave") or {}; by_role = dw_cfg.get("by_role") or {}
     default_w = float(dw_cfg.get("default_unlisted_weight", 50.0) or 50.0); emblem_kws = list(dw_cfg.get("emblem_keywords") or dw_kw.get("emblem_keywords") or _FALLBACK_EMBLEM_KEYWORDS)
+    emblem_carry_w = float(dw_cfg.get("emblem_primary_carry_weight", 150.0) or 150.0)
+    emblem_holder_w = float(dw_cfg.get("emblem_holder_weight", 108.0) or 108.0)
     try: trait_defaults = get_trait_registry().get_dreamweave_default_roles()
     except Exception: trait_defaults = ()
     base_defaults = trait_defaults or tuple(dw_kw.get("default_roles") or _FALLBACK_DREAMWEAVE_ROLES); weights: Dict[str, float] = {}
@@ -22,16 +24,54 @@ def collect_dreamweave_roles_and_weights(dw_cfg: Dict[str, Any], *, ui_keywords:
         allowed_roles.add(rn)
         if isinstance(meta, dict): weights[rn] = float(meta.get("weight", default_w) or default_w)
         elif isinstance(meta, (int, float)): weights[rn] = float(meta)
+    emblem_holders: Set[str] = set()
     if board_ledger is not None and hasattr(board_ledger, "get_roles_with_item_keyword"):
         for rn in board_ledger.get_roles_with_item_keyword(emblem_kws):
             res = resolve_role_name(policy_engine, rn)
-            if res: allowed_roles.add(res)
+            if res:
+                allowed_roles.add(res)
+                emblem_holders.add(res)
     if equipment_mgr is not None:
         by_role_mem = getattr(equipment_mgr, "_hero_equipped_items_by_role", None) or {}
         for rn, items in by_role_mem.items():
             if any(any(kw in str(it or "") for kw in emblem_kws) for it in (items or [])):
                 res = resolve_role_name(policy_engine, rn)
-                if res: allowed_roles.add(res)
+                if res:
+                    allowed_roles.add(res)
+                    emblem_holders.add(res)
+    try:
+        from core.state_machine.match_state import GLOBAL_MATCH_STATE
+        fc_map = getattr(GLOBAL_MATCH_STATE, "_field_characters_cache", None) or {}
+        for rn, rec in fc_map.items():
+            rec_items = getattr(rec, "equipments", ()) or ()
+            if any(any(kw in str(it or "") for kw in emblem_kws) for it in rec_items):
+                res = resolve_role_name(policy_engine, rn)
+                if res:
+                    allowed_roles.add(res)
+                    emblem_holders.add(res)
+    except Exception:
+        pass
+    # 佩戴梦境交织星徽的角色（尤其绝对主 C）可在共舞时获得额外回合，运行时自动赋予最高共舞权重
+    locked_carry = ""
+    if policy_engine is not None:
+        for attr in ("get_locked_primary_carry", "locked_primary_carry", "primary_carry"):
+            raw_c = getattr(policy_engine, attr, None)
+            val_c = raw_c() if callable(raw_c) else raw_c
+            if val_c:
+                locked_carry = resolve_role_name(policy_engine, str(val_c)) or str(val_c).strip()
+                break
+    for holder in emblem_holders:
+        is_primary = bool(locked_carry and holder == locked_carry)
+        if not is_primary and policy_engine is not None:
+            try:
+                if hasattr(policy_engine, "is_main_bond_carry") and policy_engine.is_main_bond_carry(holder):
+                    is_primary = True
+                elif hasattr(policy_engine, "get_character_role_types") and any(str(rt).strip().lower().endswith("c") for rt in (policy_engine.get_character_role_types(holder) or ())):
+                    is_primary = True
+            except Exception:
+                pass
+        target_w = emblem_carry_w if is_primary else emblem_holder_w
+        weights[holder] = max(float(weights.get(holder, 0.0) or 0.0), target_w)
     prefs = special_prefs if isinstance(special_prefs, dict) else {}
     for r_name in prefs.get("dreamweave_bonus_roles") or ():
         res = resolve_role_name(policy_engine, str(r_name))

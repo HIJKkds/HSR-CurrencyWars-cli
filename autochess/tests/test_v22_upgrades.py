@@ -148,6 +148,85 @@ class TestV22Upgrades(unittest.TestCase):
         )["景元"]
         self.assertGreater(boosted_jy, base_jy)
 
+    def test_dreamweave_emblem_carry_dahlia_sparkle_end_to_end(self):
+        """梦境交织星徽端到端验证：装备引擎优先给绝对主C、共舞弹窗选[主C+大丽花/花火]、58维推理模型强抬升大丽花与花火。"""
+        import json
+        from core.decision.board_ledger import BoardLedger
+        from core.decision.currency_war_policy import CurrencyWarPolicyEngine
+        from core.decision.equipment_engine import EquipmentManager
+        from core.decision.lineup_model_scorer import LineupModelScorer
+        from core.decision.mechanics.ledger_models import FieldSlotState, ItemSlotState
+        from core.ml.feature_extractor import FEATURE_NAMES
+        from core.state_machine.nodes.modals.dreamweave import collect_dreamweave_roles_and_weights
+
+        pe = CurrencyWarPolicyEngine()
+
+        # 1. 装备引擎：背包有梦境交织星徽时，优先给绝对主C（阿格莱雅）佩戴，而非塞给辅助（星期日）
+        ledger_eq = BoardLedger()
+        ledger_eq.round_num = 8
+        ledger_eq.update_field_slot(0, role_name="阿格莱雅", star=2, is_occupied=True, equipped_items=[], row="front", center=(400, 420))
+        ledger_eq.update_field_slot(1, role_name="星期日", star=2, is_occupied=True, equipped_items=[], row="front", center=(520, 420))
+        ledger_eq.add_unassigned_item(ItemSlotState(slot_id=0, item_name="梦境交织星徽", center=(90, 320)))
+        pe.lineup_commitment.state.locked_primary_carry = "阿格莱雅"
+        eq_mgr = EquipmentManager()
+        eq_actions = eq_mgr.plan_equipment_actions(ledger_eq, policy_engine=pe, require_two_frame_confirm=False)
+        self.assertTrue(eq_actions, "应规划装备梦境交织星徽")
+        self.assertEqual(eq_actions[0].get("item_name"), "梦境交织星徽")
+        self.assertEqual(eq_actions[0].get("target_role"), "阿格莱雅")
+
+        # 2. 状态机共舞弹窗：绝对主C佩戴梦境交织星徽后，权重排序 绝对主C(150) > 大丽花(115) > 花火(98) > 黑天鹅(75) > 长夜月(40)
+        ledger_dw = BoardLedger()
+        ledger_dw.update_field_slot(0, role_name="阿格莱雅", star=2, is_occupied=True, equipped_items=["梦境交织星徽"], row="front")
+        ledger_dw.update_field_slot(1, role_name="大丽花", star=2, is_occupied=True, equipped_items=[], row="front")
+        ledger_dw.update_field_slot(2, role_name="花火", star=2, is_occupied=True, equipped_items=[], row="front")
+        dw_cfg = json.loads((Path(__file__).resolve().parents[1] / "data" / "dreamweave_weights.json").read_text(encoding="utf-8"))
+        allowed, weights, default_w = collect_dreamweave_roles_and_weights(
+            dw_cfg, policy_engine=pe, board_ledger=ledger_dw,
+        )
+        self.assertIn("阿格莱雅", allowed)
+        self.assertGreater(weights.get("阿格莱雅", default_w), weights.get("大丽花", default_w))
+        self.assertGreater(weights.get("大丽花", default_w), weights.get("花火", default_w))
+        self.assertGreater(weights.get("花火", default_w), weights.get("黑天鹅", default_w))
+        self.assertGreater(weights.get("黑天鹅", default_w), weights.get("长夜月", default_w))
+        top2_with_dahlia = sorted(["阿格莱雅", "大丽花", "花火", "长夜月"], key=lambda r: weights.get(r, default_w), reverse=True)[:2]
+        top2_with_sparkle = sorted(["阿格莱雅", "花火", "黑天鹅", "长夜月"], key=lambda r: weights.get(r, default_w), reverse=True)[:2]
+        self.assertEqual(top2_with_dahlia, ["阿格莱雅", "大丽花"])
+        self.assertEqual(top2_with_sparkle, ["阿格莱雅", "花火"])
+
+        # 3. 58维特征提取器与实装 ONNX 推理模型：穿在主C（FieldSlotState.equipped_items）或背包均触发星徽条件增益
+        scorer = LineupModelScorer(policy_engine=pe)
+        self.assertTrue(scorer.is_available)
+        board_with_obj = [
+            FieldSlotState(slot_id=0, role_name="阿格莱雅", star=2, is_occupied=True, equipped_items=["梦境交织星徽", "高周波电锯"], row="front"),
+            FieldSlotState(slot_id=1, role_name="星期日", star=2, is_occupied=True, equipped_items=[], row="front"),
+            FieldSlotState(slot_id=2, role_name="风堇", star=2, is_occupied=True, equipped_items=[], row="front"),
+            FieldSlotState(slot_id=3, role_name="昔涟", star=2, is_occupied=True, equipped_items=[], row="front"),
+        ]
+        board_no_obj = [
+            FieldSlotState(slot_id=0, role_name="阿格莱雅", star=2, is_occupied=True, equipped_items=["高周波电锯"], row="front"),
+            FieldSlotState(slot_id=1, role_name="星期日", star=2, is_occupied=True, equipped_items=[], row="front"),
+            FieldSlotState(slot_id=2, role_name="风堇", star=2, is_occupied=True, equipped_items=[], row="front"),
+            FieldSlotState(slot_id=3, role_name="昔涟", star=2, is_occupied=True, equipped_items=[], row="front"),
+        ]
+        feats_on = scorer._extractor.extract_batch(
+            board_with_obj, [], ["大丽花", "花火"], stage_plane=2, stage_code="2-5", gold=30, hp=80, current_pop=4, max_pop=6,
+        )
+        self.assertEqual(feats_on[0, FEATURE_NAMES.index("has_emblem_for_cand_bond")], 1.0)
+        self.assertEqual(feats_on[0, FEATURE_NAMES.index("field_triggers_useful_bp")], 1.0)
+        self.assertEqual(feats_on[0, FEATURE_NAMES.index("is_unrelated_external_carry")], 0.0)
+
+        cands = ["大丽花", "花火", "长夜月", "黑天鹅", "真珠"]
+        sc_on = scorer.score_candidates(board_with_obj, [], cands, stage_plane=2, stage_code="2-5", gold=30, hp=80, current_pop=4, max_pop=6)
+        sc_bag = scorer.score_candidates(board_no_obj, [], cands, stage_plane=2, stage_code="2-5", gold=30, hp=80, current_pop=4, max_pop=6, items=["梦境交织星徽"])
+        sc_no = scorer.score_candidates(board_no_obj, [], cands, stage_plane=2, stage_code="2-5", gold=30, hp=80, current_pop=4, max_pop=6)
+
+        self.assertGreater(sc_on["大丽花"], sc_no["大丽花"] + 20.0)
+        self.assertGreater(sc_bag["大丽花"], sc_no["大丽花"] + 20.0)
+        self.assertGreater(sc_on["花火"], sc_no["花火"] + 10.0)
+        self.assertGreater(sc_on["大丽花"], sc_on["花火"])
+        self.assertGreater(sc_on["花火"], sc_on["长夜月"])
+        self.assertGreater(sc_on["大丽花"], sc_on["黑天鹅"])
+
 
 if __name__ == "__main__":
     unittest.main()

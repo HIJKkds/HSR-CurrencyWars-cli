@@ -7,6 +7,25 @@ export interface GameProcessStatus {
 /** 引擎运行态：starting/stopping 为启停过渡态，UI 必须禁用相关按钮并渲染过渡文案（与后端 EngineStatus Literal 对齐） */
 export type EngineState = "idle" | "starting" | "running" | "stopping" | "paused" | "aborted" | "error";
 export interface EngineStatus { state: EngineState; text: string; dry_run: boolean; can_start: boolean; block_reason: string | null; target_matches?: number; matches_started?: number; quota_reached?: boolean }
+export interface SavedSessionUnit { role_name: string; star: number; items: string[] }
+export interface SavedMatchSession {
+  exists: boolean;
+  match_id?: string;
+  status?: string;
+  stage?: string;
+  round_num?: number;
+  hp?: number | null;
+  gold?: number | null;
+  current_pop?: number | null;
+  max_pop?: number | null;
+  main_bond?: string;
+  secondary_bonds?: string[];
+  locked_primary_carry?: string;
+  field_roles?: SavedSessionUnit[];
+  environments?: string[];
+  strategies?: string[];
+  updated_at?: number;
+}
 export interface RosterUnit { id: string; name: string; cost: number; costs: number[]; star: number; star_label: string; zone: "board" | "bench"; position: string; items: string[] }
 export interface ActiveBondItem { id: string; name: string; count: number; active_tier: number; next_tier: number; thresholds: number[]; is_single: boolean }
 export interface MatchState {

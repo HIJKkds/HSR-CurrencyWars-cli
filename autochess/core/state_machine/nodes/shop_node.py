@@ -102,6 +102,7 @@ class DecisionMakeNode(BaseStateNode):
             plan = self.policy_engine.plan_shop_decision(bench_units = self.board_ledger.bench_slots, shop_cards = list(candidates), field_units = self.board_ledger.field_slots, current_gold = self.board_ledger.current_gold, current_pop = self.board_ledger.current_pop, max_pop = self.board_ledger.max_capacity, ctx = cur_ctx, round_num = getattr(self.board_ledger, "round_num", 1), board_ledger = self.board_ledger, player_hp = live_hp, stage = live_stage,); actions_list = plan.get("actions")
             if actions_list is None and (plan.get("action") or plan.get("action_type")): actions_list = [plan]
             now = time.time()
+            batch_buys: List[Dict[str, Any]] = []
             for act in actions_list or ():
                 act_type = act.get("action_type") or act.get("action")
                 if act_type and is_action_suppressed(suppressed_actions, act_type): self._log_suppression_skip(str(act_type), suppressed_actions); continue
@@ -109,34 +110,70 @@ class DecisionMakeNode(BaseStateNode):
                     idx = int(act.get("shop_index", 0)); rname = act.get("role_name", "")
                     fail_key = (idx, rname); cnt = self._shop_slot_fail_counts.get(fail_key, 0)
                     if has_real_frame and (cnt >= 2 or (self._last_shop_click_key == fail_key and (now - self._last_shop_click_ts) < 0.45)): continue
-                    if (not bool(act.get("immediate_merge", False)) and self.policy_engine is not None and self.board_ledger is not None):
+                    if (not bool(act.get("immediate_merge", False)) and not batch_buys and self.policy_engine is not None and self.board_ledger is not None):
                         try:
                             if self.policy_engine.is_bench_full(self.board_ledger): continue
                         except Exception: pass
-                    return {"action_type": "buy", "raw_act": act, "cost": int(act.get("cost", 1)), "continue_loop": False,}
+                    batch_buys.append(act)
+                    continue
+                if batch_buys:
+                    break
                 if act_type in ("bench_cleanup_sell", "unit_sell", "click_item"): return {"action_type": act_type, "raw_act": act, "cost": 0, "continue_loop": False,}
                 if act_type == "refresh_shop" and refresh_btn: return {"action_type": "refresh_shop", "raw_act": act, "cost": 0, "continue_loop": False,}
                 if act_type == "buy_exp" and exp_btn: return {"action_type": "buy_exp", "raw_act": act, "cost": 0, "continue_loop": False,}
                 if act_type == "shop_close": return {"stop": True, "reason": "shop_close"}
+            if batch_buys:
+                return {"action_type": "buy", "raw_act": batch_buys[0], "batch_acts": batch_buys, "cost": sum(int(a.get("cost", 1)) for a in batch_buys), "continue_loop": False,}
             if suppressed_actions: return {"stop": True, "reason": "suppressed_no_action"}
             return {"stop": True, "reason": "no_shop_action"}
         def _action_runner(plan: Dict[str, Any], cur_ctx: PerceptionContext, exe: ActionExecutor,) -> bool:
             act_type = plan.get("action_type"); act = plan.get("raw_act") or {}
             if act_type == "buy":
-                idx = int(act.get("shop_index", 0)); rname = act.get("role_name", "")
-                fail_key = (idx, rname); cnt = self._shop_slot_fail_counts.get(fail_key, 0)
-                target_card = shop_cards[idx] if (0 <= idx < len(shop_cards)) else shop_cards[0]
-                if not click_target(exe, target_card, ctx = cur_ctx): outcome_holder["result"] = ActionResult(success = False, action_type = "shop_buy_failed", message = f"购买【{rname}】目标坐标无效或点击失败，跳过记账",); return False
-                self._shop_slot_fail_counts[fail_key] = cnt + 1; self._last_shop_click_key = fail_key
-                self._last_shop_click_ts = time.time(); placed = False
-                is_immediate_merge = bool(act.get("immediate_merge", False))
-                if self.board_ledger:
-                    try: placed = self.board_ledger.record_shop_buy(rname, cost = int(act.get("cost", 1)), allow_merge = is_immediate_merge,)
-                    except TypeError: placed = self.board_ledger.record_shop_buy(rname, cost = int(act.get("cost", 1)))
-                if not placed:
-                    self._shop_slot_fail_counts[fail_key] = max(2, cnt + 1); outcome_holder["result"] = ActionResult(success = False, action_type = "shop_buy_ineffective", message = f"购买【{rname}】无效（备战席无空位落子），本帧止损避免满席硬点",)
-                    return False
-                msg = f"购买角色【{rname}】" + (f" ({act.get('reason')})" if act.get("reason") else ""); outcome_holder["result"] = ActionResult(success = True, action_type = "shop_buy", message = msg)
+                batch_acts = list(plan.get("batch_acts") or ([act] if act else []))
+                bought_names: List[str] = []
+                last_reason = ""
+                for b_i, b_act in enumerate(batch_acts[:5]):
+                    if hasattr(exe, "guard_kill_switch"):
+                        exe.guard_kill_switch()
+                    idx = int(b_act.get("shop_index", 0)); rname = b_act.get("role_name", "")
+                    fail_key = (idx, rname); cnt = self._shop_slot_fail_counts.get(fail_key, 0)
+                    cost_b = int(b_act.get("cost", 1) or 0)
+                    is_immediate_merge = bool(b_act.get("immediate_merge", False))
+                    if b_i > 0 and self.board_ledger is not None:
+                        if int(getattr(self.board_ledger, "current_gold", 0) or 0) < cost_b:
+                            break
+                        if not is_immediate_merge and self.policy_engine is not None:
+                            try:
+                                if self.policy_engine.is_bench_full(self.board_ledger):
+                                    break
+                            except Exception:
+                                pass
+                    target_card = shop_cards[idx] if (0 <= idx < len(shop_cards)) else shop_cards[0]
+                    if not click_target(exe, target_card, ctx = cur_ctx):
+                        if not bought_names:
+                            outcome_holder["result"] = ActionResult(success = False, action_type = "shop_buy_failed", message = f"购买【{rname}】目标坐标无效或点击失败，跳过记账",)
+                            return False
+                        break
+                    self._shop_slot_fail_counts[fail_key] = cnt + 1; self._last_shop_click_key = fail_key
+                    self._last_shop_click_ts = time.time(); placed = False
+                    if self.board_ledger:
+                        try: placed = self.board_ledger.record_shop_buy(rname, cost = cost_b, allow_merge = is_immediate_merge,)
+                        except TypeError: placed = self.board_ledger.record_shop_buy(rname, cost = cost_b)
+                    if not placed:
+                        self._shop_slot_fail_counts[fail_key] = max(2, cnt + 1)
+                        if not bought_names:
+                            outcome_holder["result"] = ActionResult(success = False, action_type = "shop_buy_ineffective", message = f"购买【{rname}】无效（备战席无空位落子），本帧止损避免满席硬点",)
+                            return False
+                        break
+                    bought_names.append(rname)
+                    last_reason = str(b_act.get("reason") or "")
+                    if b_i + 1 < len(batch_acts):
+                        time.sleep(0.11)
+                if len(bought_names) > 1:
+                    msg = f"batch shop_buy x{len(bought_names)}: {', '.join(bought_names)}"
+                else:
+                    msg = f"shop_buy [{bought_names[0]}]" + (f" ({last_reason})" if last_reason else "")
+                outcome_holder["result"] = ActionResult(success = True, action_type = "shop_buy", message = msg)
                 return True
             if act_type in ("bench_cleanup_sell", "unit_sell"):
                 self._shop_slot_fail_counts.clear(); from_pt = act.get("from_pos", (0, 0))
@@ -180,9 +217,38 @@ class DecisionMakeNode(BaseStateNode):
                 if self.board_ledger: self.board_ledger.current_gold = max(0, self.board_ledger.current_gold - reroll_cost)
                 outcome_holder["result"] = ActionResult(success = True, action_type = "shop_refreshed", message = act.get("reason", "金币意向判定通过：刷新商店寻找角色"),); return True
             if act_type == "buy_exp" and exp_btn:
-                if not click_target(exe, exp_btn, ctx = cur_ctx): outcome_holder["result"] = ActionResult(success = False, action_type = "buy_exp_failed", message = "购买经验按钮坐标无效或点击失败，跳过扣费",); return False
-                if self.board_ledger: buy_exp_cost = _resolve_buy_exp_cost(self.policy_engine); self.board_ledger.current_gold = max(0, self.board_ledger.current_gold - buy_exp_cost)
-                outcome_holder["result"] = ActionResult(success = True, action_type = "buy_exp", message = act.get("reason", "金币意向判定通过：购买经验升级人口"),); return True
+                target_times = max(1, min(6, int(act.get("times", 1) or 1)))
+                buy_exp_cost = _resolve_buy_exp_cost(self.policy_engine)
+                clicked_times = 0
+                for t_i in range(target_times):
+                    if hasattr(exe, "guard_kill_switch"):
+                        exe.guard_kill_switch()
+                    if t_i > 0 and self.board_ledger is not None:
+                        if int(getattr(self.board_ledger, "current_gold", 0) or 0) < buy_exp_cost:
+                            break
+                    if not click_target(exe, exp_btn, ctx = cur_ctx):
+                        if clicked_times == 0:
+                            outcome_holder["result"] = ActionResult(success = False, action_type = "buy_exp_failed", message = "购买经验按钮坐标无效或点击失败，跳过扣费",)
+                            return False
+                        break
+                    clicked_times += 1
+                    if self.board_ledger:
+                        self.board_ledger.current_gold = max(0, self.board_ledger.current_gold - buy_exp_cost)
+                        ep = getattr(self.board_ledger, "exp_progress", None)
+                        if isinstance(ep, dict) and ep.get("max"):
+                            new_cur = int(ep.get("current", 0) or 0) + 4
+                            max_v = int(ep.get("max", 0) or 0)
+                            if new_cur >= max_v:
+                                self.board_ledger.exp_progress = None
+                            else:
+                                rem = max_v - new_cur
+                                self.board_ledger.exp_progress = {**ep, "current": new_cur, "needed": rem, "clicks_to_level": (rem + 3) // 4}
+                    if t_i + 1 < target_times:
+                        time.sleep(0.11)
+                base_reason = act.get("reason", "buy_exp")
+                msg_exp = f"batch buy_exp x{clicked_times} ({base_reason})" if clicked_times > 1 else base_reason
+                outcome_holder["result"] = ActionResult(success = True, action_type = "buy_exp", message = msg_exp,)
+                return True
             return False
         flow = BudgetPurchaseLoopFlow(budget_reader = _budget_reader, scanner = lambda _c: shop_cards, planner = _planner, action_runner = _action_runner, max_iterations = 1, stop_on_insufficient_budget = False, idle_action_type = "shop_close", done_action_type = "shop_action_done", failed_action_type = "shop_action_failed",)
         flow.run_detailed(ctx, executor); return outcome_holder.get("result")

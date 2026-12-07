@@ -303,7 +303,7 @@ class MatchSessionStore:
             elif isinstance(val, dict): serialized_syn[str(key)] = fast_copy(val)
             else: serialized_syn[str(key)] = str(val)
         return serialized_syn
-    def sync_from_runtime(self, board_ledger: Any = None, policy_engine: Any = None, production_ledger: Any = None, synergy_engine: Any = None, current_state: str = "",) -> Dict[str, Any]:
+    def sync_from_runtime(self, board_ledger: Any = None, policy_engine: Any = None, production_ledger: Any = None, synergy_engine: Any = None, equipment_mgr: Any = None, current_state: str = "",) -> Dict[str, Any]:
         with self._lock:
             if current_state: self._state["current_state"] = str(current_state)
             try: self._sync_from_match_state_locked(None)
@@ -320,6 +320,23 @@ class MatchSessionStore:
             if policy_engine is not None:
                 self._state["main_bond"] = str(getattr(policy_engine, "main_bond", "") or "")
                 self._state["secondary_bonds"] = [str(b) for b in (getattr(policy_engine, "secondary_bonds", []) or []) if b]
+                cm = getattr(policy_engine, "lineup_commitment", None)
+                cm_st = getattr(cm, "state", None) if cm is not None else None
+                if cm_st is not None:
+                    self._state["lineup_commitment"] = {
+                        "locked_guide_id": str(getattr(cm_st, "locked_guide_id", "") or ""),
+                        "locked_primary_carry": str(getattr(cm_st, "locked_primary_carry", "") or ""),
+                        "locked_main_bond": str(getattr(cm_st, "locked_main_bond", "") or ""),
+                        "target_core_roles": list(getattr(cm_st, "target_core_roles", ()) or ()),
+                        "stage_roles": list(getattr(cm_st, "stage_roles", ()) or ()),
+                    }
+            if equipment_mgr is not None:
+                eq_by_role = getattr(equipment_mgr, "_hero_equipped_items_by_role", None)
+                if isinstance(eq_by_role, dict) and eq_by_role:
+                    self._state["hero_equipped_items_by_role"] = {
+                        str(k): [str(it) for it in (v or ()) if str(it or "").strip()]
+                        for k, v in eq_by_role.items() if str(k or "").strip() and v
+                    }
             if synergy_engine is not None:
                 raw_syn = (synergy_engine.get_active_synergies() if hasattr(synergy_engine, "get_active_synergies") else getattr(synergy_engine, "_active_synergies", {}))
                 self._state["active_synergies"] = self._serialize_active_synergies(raw_syn)
@@ -340,8 +357,70 @@ class MatchSessionStore:
         if ledger is None: return
         if isinstance(snap, dict) and snap and hasattr(ledger, "restore_from_snapshot"): ledger.restore_from_snapshot(snap)
         elif "round_num" in data and hasattr(ledger, "round_num"): ledger.round_num = int(data.get("round_num") or 1)
-    def restore_to_runtime(self, board_ledger: Any = None, policy_engine: Any = None, production_ledger: Any = None, snapshot: Optional[Dict[str, Any]] = None,) -> bool:
-        data = fast_copy(snapshot) if snapshot is not None else self.load_recoverable_session()
+    def get_saved_session_summary(self, max_age_sec: float = 86400.0) -> Dict[str, Any]:
+        data = self.load_recoverable_session(max_age_sec = max_age_sec)
+        if not isinstance(data, dict):
+            return {"exists": False}
+        bl = data.get("board_ledger") if isinstance(data.get("board_ledger"), dict) else {}
+        raw_fields = bl.get("field_slots") if isinstance(bl.get("field_slots"), list) else []
+        field_roles: List[Dict[str, Any]] = []
+        for s in raw_fields:
+            if isinstance(s, dict) and s.get("is_occupied") and s.get("role_name"):
+                field_roles.append({
+                    "role_name": str(s.get("role_name") or ""),
+                    "star": max(1, int(s.get("star", 1) or 1)),
+                    "items": [str(it) for it in (s.get("equipped_items") or ()) if str(it or "").strip()],
+                })
+        cm_d = data.get("lineup_commitment") if isinstance(data.get("lineup_commitment"), dict) else {}
+        stage_s = str(data.get("stage") or "").strip()
+        round_n = int(data.get("round_num") or 1)
+        main_b = str(data.get("main_bond") or cm_d.get("locked_main_bond") or "").strip()
+        locked_c = str(cm_d.get("locked_primary_carry") or "").strip()
+        envs = [str(x) for x in (data.get("investment_environments") or ()) if str(x or "").strip()]
+        strats = [str(x) for x in (data.get("investment_strategies") or ()) if str(x or "").strip()]
+        # 仅当包含真实对局进度（关卡/回合>1/场上棋子/主羁绊/策略/环境）时才呈现为可续打存档
+        has_progress = bool(stage_s or round_n > 1 or field_roles or main_b or locked_c or envs or strats)
+        if not has_progress:
+            return {"exists": False}
+        return {
+            "exists": True,
+            "match_id": str(data.get("match_id") or ""),
+            "status": str(data.get("status") or "in_progress"),
+            "stage": stage_s,
+            "round_num": round_n,
+            "hp": data.get("hp"),
+            "gold": data.get("gold") if data.get("gold") is not None else bl.get("current_gold"),
+            "current_pop": data.get("current_pop") if data.get("current_pop") is not None else (bl.get("current_pop") or len(field_roles)),
+            "max_pop": data.get("max_pop") if data.get("max_pop") is not None else bl.get("max_capacity"),
+            "main_bond": main_b,
+            "secondary_bonds": [str(b) for b in (data.get("secondary_bonds") or ()) if str(b or "").strip()],
+            "locked_primary_carry": locked_c,
+            "field_roles": field_roles,
+            "environments": envs,
+            "strategies": strats,
+            "updated_at": float(data.get("updated_at") or 0.0),
+        }
+
+    def delete_saved_session(self) -> bool:
+        self._flush_peer_stores(); self.flush()
+        deleted = False
+        with self._lock:
+            with self._io_lock:
+                for fp in (self.state_file, self.events_file):
+                    try:
+                        if fp.exists():
+                            fp.unlink()
+                            deleted = True
+                    except Exception as exc:
+                        logger.warning("delete session file failed (%s): %s", fp, exc)
+            self._state = self._build_default_state()
+            self._dirty = False
+            self._dirty_seq = self._flushed_seq = self._written_seq = 0
+            self._last_synced_rt_sig = None
+        return deleted
+
+    def restore_to_runtime(self, board_ledger: Any = None, policy_engine: Any = None, production_ledger: Any = None, equipment_mgr: Any = None, snapshot: Optional[Dict[str, Any]] = None,) -> bool:
+        data = fast_copy(snapshot) if snapshot is not None else self.load_recoverable_session(max_age_sec = 86400.0)
         if not isinstance(data, dict) or not data: return False
         with self._lock:
             raw_ap = data.get("assigned_partner"); raw_p = data.get("partner")
@@ -362,6 +441,22 @@ class MatchSessionStore:
             if policy_engine is not None:
                 if "main_bond" in data: policy_engine.main_bond = str(data.get("main_bond") or "")
                 if isinstance(data.get("secondary_bonds"), list): policy_engine.secondary_bonds = [str(b) for b in data["secondary_bonds"] if b]
+                cm_data = data.get("lineup_commitment")
+                cm = getattr(policy_engine, "lineup_commitment", None)
+                cm_st = getattr(cm, "state", None) if cm is not None else None
+                if isinstance(cm_data, dict) and cm_st is not None:
+                    if cm_data.get("locked_guide_id"): cm_st.locked_guide_id = str(cm_data["locked_guide_id"])
+                    if cm_data.get("locked_primary_carry"): cm_st.locked_primary_carry = str(cm_data["locked_primary_carry"])
+                    if cm_data.get("locked_main_bond"): cm_st.locked_main_bond = str(cm_data["locked_main_bond"])
+                    if isinstance(cm_data.get("target_core_roles"), list): cm_st.target_core_roles = tuple(str(r) for r in cm_data["target_core_roles"] if r)
+                    if isinstance(cm_data.get("stage_roles"), list): cm_st.stage_roles = tuple(str(r) for r in cm_data["stage_roles"] if r)
+            if equipment_mgr is not None:
+                eq_by_role = data.get("hero_equipped_items_by_role")
+                if isinstance(eq_by_role, dict) and hasattr(equipment_mgr, "_hero_equipped_items_by_role"):
+                    equipment_mgr._hero_equipped_items_by_role = {
+                        str(k): [str(it) for it in (v or ()) if str(it or "").strip()]
+                        for k, v in eq_by_role.items() if str(k or "").strip() and isinstance(v, list)
+                    }
             return True
     @staticmethod
     def _safe_int(value: Any, default: int) -> int:

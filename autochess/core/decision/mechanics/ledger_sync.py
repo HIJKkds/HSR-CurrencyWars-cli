@@ -212,6 +212,9 @@ class LedgerPerceptionSyncer:
         screen_h = int(res[1]) if isinstance(res, (tuple, list)) and len(res) >= 2 and res[1] > 0 else 1080
         gold_ocr = _safe_ocr_int(getattr(ctx, "gold", None), None)
         if gold_ocr is not None: ledger.current_gold = gold_ocr
+        extra_info_ctx = getattr(ctx, "extra_info", None)
+        if isinstance(extra_info_ctx, dict) and isinstance(extra_info_ctx.get("exp_progress"), dict):
+            ledger.exp_progress = dict(extra_info_ctx["exp_progress"])
         slot_shop_cnt = sum(1 for d in ctx.detections if d.get("class_name") == "slot_shop")
         has_refresh_btn = any(d.get("class_name") == "btn_refresh" for d in ctx.detections)
         has_exp_btn = any(d.get("class_name") == "btn_buy_exp" for d in ctx.detections)

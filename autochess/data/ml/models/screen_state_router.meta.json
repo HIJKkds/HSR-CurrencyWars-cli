@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "model_type": "ScreenStateRouterNet_DualHead_ResMLP",
-  "exported_at": "2026-12-07T05:36:23.893808+00:00",
+  "exported_at": "2026-12-07T12:01:39.922114+00:00",
   "feature_dim": 148,
   "feature_names": [
     "yolo_slot_front_count_norm",
@@ -184,31 +184,33 @@
   "max_entropy": 0.72,
   "device_used": "cuda",
   "epochs": 90,
-  "best_epoch": 58,
-  "elapsed_sec": 16.07,
-  "train_samples": 1272,
-  "val_samples": 317,
+  "best_epoch": 75,
+  "elapsed_sec": 21.9,
+  "train_samples": 1367,
+  "val_samples": 335,
   "train_sources": {
-    "coach_milestone_gt": 62,
-    "bad_case_verified": 7,
-    "live_match_capture": 52,
-    "yolo_v16_silver": 355,
-    "yolo_v16_board": 147,
-    "shadow_hard_negative": 77,
-    "agent_action_verified": 527,
-    "agent_unknown_resolution": 45
+    "coach_milestone_gt": 57,
+    "bad_case_verified": 8,
+    "live_match_capture": 49,
+    "yolo_v16_silver": 366,
+    "yolo_v16_board": 146,
+    "synthetic_armament_box": 45,
+    "synthetic_protagonist_select": 41,
+    "shadow_hard_negative": 84,
+    "agent_action_verified": 528,
+    "agent_unknown_resolution": 43
   },
   "train_metrics": {
-    "state_acc": 0.9764,
-    "state_macro_f1": 0.9439,
-    "affordance_acc": 0.9631,
-    "ece": 0.0315,
+    "state_acc": 0.9894,
+    "state_macro_f1": 0.979,
+    "affordance_acc": 0.9685,
+    "ece": 0.0332,
     "per_class": {
       "lobby": {
-        "support": 8,
-        "precision": 0.4,
-        "recall": 1.0,
-        "f1": 0.5714
+        "support": 7,
+        "precision": 0.8571,
+        "recall": 0.8571,
+        "f1": 0.8571
       },
       "boss_preview": {
         "support": 18,
@@ -218,15 +220,15 @@
       },
       "env_select": {
         "support": 14,
-        "precision": 0.875,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1": 0.9333
+        "f1": 1.0
       },
       "strategy_select": {
         "support": 42,
         "precision": 1.0,
-        "recall": 0.9524,
-        "f1": 0.9756
+        "recall": 1.0,
+        "f1": 1.0
       },
       "supply": {
         "support": 17,
@@ -235,28 +237,34 @@
         "f1": 1.0
       },
       "encounter": {
-        "support": 17,
+        "support": 18,
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0
       },
       "protagonist_select": {
-        "support": 29,
+        "support": 70,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "armament_box": {
+        "support": 45,
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0
       },
       "combat": {
-        "support": 308,
+        "support": 309,
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0
       },
       "settlement": {
-        "support": 152,
-        "precision": 1.0,
-        "recall": 0.9211,
-        "f1": 0.9589
+        "support": 155,
+        "precision": 0.9935,
+        "recall": 0.9935,
+        "f1": 0.9935
       },
       "tea_break": {
         "support": 9,
@@ -265,36 +273,36 @@
         "f1": 1.0
       },
       "shop_decision": {
-        "support": 249,
-        "precision": 0.992,
+        "support": 254,
+        "precision": 0.9961,
         "recall": 1.0,
-        "f1": 0.996
+        "f1": 0.998
       },
       "special_multi_select": {
-        "support": 81,
-        "precision": 0.9024,
-        "recall": 0.9136,
-        "f1": 0.908
+        "support": 82,
+        "precision": 0.9487,
+        "recall": 0.9024,
+        "f1": 0.925
       },
       "unknown": {
-        "support": 286,
-        "precision": 0.9893,
-        "recall": 0.972,
-        "f1": 0.9806
+        "support": 285,
+        "precision": 0.9825,
+        "recall": 0.986,
+        "f1": 0.9842
       }
     }
   },
   "val_metrics": {
-    "state_acc": 0.9481,
-    "state_macro_f1": 0.8872,
-    "affordance_acc": 0.9243,
-    "ece": 0.0103,
+    "state_acc": 0.9479,
+    "state_macro_f1": 0.9266,
+    "affordance_acc": 0.9343,
+    "ece": 0.0237,
     "per_class": {
       "lobby": {
-        "support": 2,
-        "precision": 0.5,
+        "support": 3,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1": 0.6667
+        "f1": 1.0
       },
       "boss_preview": {
         "support": 4,
@@ -305,14 +313,14 @@
       "env_select": {
         "support": 4,
         "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0
+        "recall": 0.75,
+        "f1": 0.8571
       },
       "strategy_select": {
         "support": 11,
-        "precision": 1.0,
+        "precision": 0.9167,
         "recall": 1.0,
-        "f1": 1.0
+        "f1": 0.9565
       },
       "supply": {
         "support": 4,
@@ -327,56 +335,62 @@
         "f1": 1.0
       },
       "protagonist_select": {
-        "support": 7,
-        "precision": 1.0,
-        "recall": 0.7143,
-        "f1": 0.8333
-      },
-      "combat": {
-        "support": 75,
+        "support": 18,
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0
       },
+      "armament_box": {
+        "support": 11,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "combat": {
+        "support": 74,
+        "precision": 0.961,
+        "recall": 1.0,
+        "f1": 0.9801
+      },
       "settlement": {
         "support": 38,
-        "precision": 0.9722,
-        "recall": 0.9211,
-        "f1": 0.9459
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
       },
       "tea_break": {
         "support": 2,
-        "precision": 0.6667,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1": 0.8
+        "f1": 1.0
       },
       "shop_decision": {
-        "support": 66,
-        "precision": 1.0,
-        "recall": 0.9545,
-        "f1": 0.9767
+        "support": 61,
+        "precision": 0.9833,
+        "recall": 0.9672,
+        "f1": 0.9752
       },
       "special_multi_select": {
         "support": 20,
-        "precision": 0.75,
-        "recall": 0.9,
-        "f1": 0.8182
+        "precision": 0.7143,
+        "recall": 0.75,
+        "f1": 0.7317
       },
       "unknown": {
-        "support": 71,
-        "precision": 0.9306,
-        "recall": 0.9437,
-        "f1": 0.9371
+        "support": 72,
+        "precision": 0.9286,
+        "recall": 0.9028,
+        "f1": 0.9155
       }
     }
   },
   "val_no_visual_metrics": {
-    "state_acc": 0.9318,
-    "state_macro_f1": 0.8181,
-    "affordance_acc": 0.9148
+    "state_acc": 0.9049,
+    "state_macro_f1": 0.8161,
+    "affordance_acc": 0.9015
   },
   "onnx_size_bytes": 358037,
-  "onnx_max_abs_diff": 2.86e-06,
+  "onnx_max_abs_diff": 1.91e-06,
   "extreme_input_finite": true,
-  "cpu_latency_ms_b1": 0.0336
+  "cpu_latency_ms_b1": 0.0376
 }

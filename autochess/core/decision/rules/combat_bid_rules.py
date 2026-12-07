@@ -263,7 +263,20 @@ class CombatBidRules:
         if _flag_on(rule_flags, "protect_leftmost_bench_slot", "leftmost_bench_role_driver"):
             with_x = [(extract_slot_center(bs)[0], bs) for bs in occupied_bench if extract_slot_center(bs) != (0, 0)]
             if with_x: leftmost_bench_slot_obj = min(with_x, key=lambda pair: pair[0])[1]
-        deployable_bench = [b for b in occupied_bench if not getattr(b, "low_confidence", False) and engine.is_known_character(b.role_name) and not _is_already_on_field(b.role_name)]
+        def _is_unmovable(slot_obj: Any) -> bool:
+            if getattr(slot_obj, "low_confidence", False) or getattr(slot_obj, "is_special_entity", False):
+                return True
+            rn_u = str(getattr(slot_obj, "role_name", "") or "").strip()
+            if not rn_u:
+                return True
+            if is_special_protected_unit(slot_obj, rn_u):
+                return True
+            try:
+                from core.decision.mechanics.traits import get_trait_registry
+                return bool(get_trait_registry().is_unmovable(rn_u))
+            except Exception:
+                return False
+        deployable_bench = [b for b in occupied_bench if not _is_unmovable(b) and engine.is_known_character(b.role_name) and not _is_already_on_field(b.role_name)]
         fallback_unknown_bench: List[BenchSlotState] = []  # 不认识/低置信度角色（多为策略特殊单位）一律不主动上阵
         def _is_sustain_role(role_name): return bool(role_name) and hasattr(engine, "get_character_role_types") and "生存" in engine.get_character_role_types(role_name)
         def _sustain_cost(role_name): return int(getattr(engine, "_char_costs", {}).get(engine.resolve_role_name(role_name) or role_name, 1) or 1)
@@ -401,9 +414,28 @@ class CombatBidRules:
             if not (evict and engine._drag_allowed("bench_cleanup_sell", engine._extract_unit_raw_name(evict), extract_slot_center(evict), sell_pos, probe=True)): return None
             name = engine._extract_unit_raw_name(evict); return _drag(0.5, "bench_cleanup_sell", name, extract_slot_center(evict), sell_pos, f"备战席满员，优先出售权重最低角色【{name}】(多个最低选最靠右)腾位", slot=evict)
         def _eval_t10(_c):
-            mineral = _detection(ctx, "drop_mineral")
-            if not (mineral and engine._click_allowed(extract_slot_center(mineral), whitelist=True, cooldown_s=0.8, probe=True)): return None
-            return _click(1, "mineral_pickup", mineral, mineral.get("center", (0, 0)), mineral.get("box", [0, 0, 0, 0]), "拾取掉落晶矿")
+            raw_minerals = [
+                d for d in (getattr(ctx, "detections", None) or ())
+                if isinstance(d, dict) and d.get("class_name") == "drop_mineral"
+            ]
+            if not raw_minerals:
+                return None
+            # 按置信度去重（相距 <= 24px 视为同一颗），再按从左到右排序用于序列化连点
+            deduped: List[Dict[str, Any]] = []
+            for m in sorted(raw_minerals, key=lambda d: -float(d.get("conf", d.get("confidence", 0.0)) or 0.0)):
+                pt = extract_slot_center(m)
+                if pt == (0, 0):
+                    continue
+                if any(abs(pt[0] - extract_slot_center(ex)[0]) <= 24 and abs(pt[1] - extract_slot_center(ex)[1]) <= 24 for ex in deduped):
+                    continue
+                if engine._click_allowed(pt, whitelist=True, cooldown_s=0.8, probe=True):
+                    deduped.append(m)
+            if not deduped:
+                return None
+            deduped.sort(key=lambda d: (extract_slot_center(d)[0], extract_slot_center(d)[1]))
+            first = deduped[0]
+            msg = f"批量连续拾取 {len(deduped)} 颗掉落晶矿" if len(deduped) > 1 else "拾取掉落晶矿"
+            return _click(1, "mineral_pickup", first, first.get("center", (0, 0)), first.get("box", [0, 0, 0, 0]), msg, {"targets": deduped})
         def _eval_t15(_c):
             if ledger.current_pop < ledger.max_capacity: return None
             can_sell_field = (len(occupied_fields) > 1 or len(raw_occupied_bench) > 0 or ledger.current_gold >= cfg.economy.min_gold_to_sell_field)
@@ -460,6 +492,52 @@ class CombatBidRules:
                               f"场上未满人口({ledger.current_pop}/{ledger.max_capacity})且备战席无可上阵非重名角色，点击金币展开商店补人",
                               {"tier": 3, "is_underpop_reopen": bool(visited)})
             return None
+        loo_swap_cache: Dict[int, Tuple[float, float]] = {}
+
+        def _loo_swap_pair_scores(victim_slot: Any, incoming_slot: Any) -> Tuple[float, float]:
+            """Symmetric leave-one-out swap scoring via the 58-dim lineup model."""
+            ckey = id(victim_slot)
+            if ckey in loo_swap_cache:
+                return loo_swap_cache[ckey]
+            v_role = str(getattr(victim_slot, "role_name", "") or "").strip()
+            in_role = str(getattr(incoming_slot, "role_name", "") or "").strip()
+            v_base = float(engine._score_role_effective(v_role, stage=eval_stage))
+            in_base = float(engine._score_role_effective(in_role, stage=eval_stage))
+            v_ml = 0.0
+            in_ml = 0.0
+            if combat_scorer is not None and getattr(combat_scorer, "is_available", False):
+                try:
+                    board_loo = [f for f in field_slots if f is not victim_slot]
+                    bench_loo = [b for b in bench_slots if b is not incoming_slot]
+                    gold_v = getattr(ledger, "current_gold", None)
+                    extra_kw = {
+                        "ctx": ctx, "ledger": ledger,
+                        "gold": int(gold_v) if gold_v is not None else None,
+                        "current_pop": max(0, _occupied_count(field_slots) - 1),
+                        "max_pop": max_cap,
+                        "stage_plane": 1 if eval_stage == "early" else (2 if eval_stage == "mid" else 3),
+                    }
+                    v_eqs = []
+                    if equipment_mgr is not None and hasattr(equipment_mgr, "get_hero_equipped_items"):
+                        try: v_eqs = [str(x).strip() for x in (equipment_mgr.get_hero_equipped_items(victim_slot) or ()) if str(x).strip()]
+                        except Exception: v_eqs = []
+                    if not v_eqs:
+                        v_eqs = [str(x).strip() for x in (getattr(victim_slot, "equipped_items", ()) or ()) if str(x).strip()]
+                    if v_eqs:
+                        extra_kw["items"] = tuple(v_eqs)
+                    loo_bonuses = _lineup_bonuses(engine, combat_scorer, board_loo, bench_loo, [v_role, in_role], lambda: extra_kw)
+                    v_std = engine.resolve_role_name(v_role) or v_role
+                    in_std = engine.resolve_role_name(in_role) or in_role
+                    v_ml = float(loo_bonuses.get(v_std, 0.0) or 0.0)
+                    in_ml = float(loo_bonuses.get(in_std, 0.0) or 0.0)
+                except Exception:
+                    v_ml = float(combat_model_bonuses.get(engine.resolve_role_name(v_role) or v_role, 0.0) or 0.0)
+                    in_ml = float(combat_model_bonuses.get(engine.resolve_role_name(in_role) or in_role, 0.0) or 0.0)
+            v_star_delta = (max(1, _slot_star(victim_slot)) - max(1, _slot_star(incoming_slot))) * 15.0
+            res_pair = ((v_base + v_ml + v_star_delta), (in_base + in_ml))
+            loo_swap_cache[ckey] = res_pair
+            return res_pair
+
         def _eval_t40(_c):
             if not (ledger.current_pop >= ledger.max_capacity or not vacant_fields) or "unit_replacement" in disabled_actions: return None
             bench_valuable = [b for b in deployable_bench if b is not leftmost_bench_slot_obj
@@ -479,9 +557,10 @@ class CombatBidRules:
             def _replace_prio(f):
                 unsafe_front = 1 if (len(occupied_front) <= 1 and f.row == "前排" and not prefer_front) else 0; sole_role_guard = 1 if _breaks_sole_role_coverage(f, best_bench.role_name) else 0
                 best_sustain_guard = 1 if (_is_protected_sustain(f.role_name) and not ( _is_sustain_role(best_bench.role_name) and _sustain_cost(best_bench.role_name) > _sustain_cost(f.role_name))) else 0
-                return (sole_role_guard, best_sustain_guard, unsafe_front, 0 if f.row == target_row else 1, _eff_role_score(f.role_name))
+                v_sc, _in_sc = _loo_swap_pair_scores(f, best_bench)
+                return (sole_role_guard, best_sustain_guard, unsafe_front, 0 if f.row == target_row else 1, v_sc)
             known_occupied = [f for f in occupied_fields if engine.is_known_character(f.role_name)
-                              and not engine.is_placeholder_unit(f) and not _is_ov_protected(f.role_name)
+                              and not engine.is_placeholder_unit(f) and not _is_unmovable(f) and not _is_ov_protected(f.role_name)
                               and not engine.is_same_character(f.role_name, best_bench.role_name)]
             if _is_sustain_role(best_bench.role_name):
                 bench_s_cost = _sustain_cost(best_bench.role_name); weaker = [f for f in known_occupied if _is_sustain_role(f.role_name) and _sustain_cost(f.role_name) < bench_s_cost]
@@ -499,13 +578,14 @@ class CombatBidRules:
                 replaceable = [f for f in known_occupied if not (_has_main_bond(f.role_name) and not _has_main_bond(best_bench.role_name)) and not _breaks_sole_role_coverage(f, best_bench.role_name)]
                 if replaceable:
                     lowest_field = sorted(replaceable, key=_replace_prio)[0]
-                    if ((_has_main_bond(best_bench.role_name) and not _has_main_bond(lowest_field.role_name)) or _eff_role_score(best_bench.role_name) > _eff_role_score(lowest_field.role_name)):
+                    v_loo_sc, in_loo_sc = _loo_swap_pair_scores(lowest_field, best_bench)
+                    if ((_has_main_bond(best_bench.role_name) and not _has_main_bond(lowest_field.role_name)) or in_loo_sc > v_loo_sc):
                         if engine._drag_allowed("unit_replacement", best_bench.role_name, best_bench.center, lowest_field.center, probe=True):
                             return _drag(4, "unit_replacement", best_bench.role_name, best_bench.center, lowest_field.center, f"择优替换：备战席高优【{best_bench.role_name}】替换场上【{lowest_field.role_name}】")
             return None
         def _eval_t42(_c):
-            known_front = [f for f in occupied_front if not engine.is_placeholder_unit(f) and engine.is_known_character(f.role_name)]
-            known_back = [f for f in occupied_fields if f.row == "后排" and not engine.is_placeholder_unit(f) and engine.is_known_character(f.role_name)]
+            known_front = [f for f in occupied_front if not engine.is_placeholder_unit(f) and not _is_unmovable(f) and engine.is_known_character(f.role_name)]
+            known_back = [f for f in occupied_fields if f.row == "后排" and not engine.is_placeholder_unit(f) and not _is_unmovable(f) and engine.is_known_character(f.role_name)]
             def _can_stand_front(role_name):
                 pos_type = _eff_pos_type(role_name)
                 if pos_type == "前排": return True

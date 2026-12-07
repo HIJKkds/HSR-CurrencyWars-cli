@@ -66,6 +66,8 @@ description: >-
 2. `with_hints=true` 只在备战期首次规划开启，弹窗/战斗/结算全部关闭。
 3. 战斗/过场等待全部交给本地 `wait_until`（默认 `confirm_frames=2` 防黑屏/白光闪帧，点出战后内置 `4.5s` 进战宽限期防抢跑）；手动轮询必须用 `cw_observe(lite=true)`。
 4. 常规回合严禁传 `save_annotated` 或调用看图工具。
+5. **未识别 `slot_shop` 标注区 OCR 兜底**：如果视觉识别模型无法辨认某个 `slot_shop`（`shop[].needs_ocr == true` / `name` 为 `"unknown"` 或空，快照会保留该卡标注框 `box` 并附带 `hud.shop_ocr_hint`），且当前程序未执行 OCR（如 `run_ocr=false` 或 `ocr` 为空），可执行一次针对该标注区域的 OCR（优先调 `cw_observe(run_ocr=true)`，或仅对该 `box` 标注区域执行一次局部 OCR），无需整屏盲目看图。
+6. **特殊不可动/不可卸装单位与未知角色红线**：`杨叔`（`ys`）、`三月兔`（`syt`）、`佩佩`（`pp`）属于不可移动、不可出售、装备不可卸下的特殊单位，严禁对其执行移动/下场/换位/出售/拆装；对于识别模型不认识的角色（`unknown` / 未知角色）直接跳过不处理。
 
 ---
 

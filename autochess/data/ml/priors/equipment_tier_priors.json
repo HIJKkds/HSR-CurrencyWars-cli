@@ -3489,31 +3489,32 @@
       "category": "emblem",
       "normal_tier": null,
       "consumable_role": null,
-      "power_score": 0.74,
-      "early_scaling_bonus": 0.66,
+      "power_score": 0.92,
+      "early_scaling_bonus": 0.85,
       "plane_decay": [
-        0.92,
-        0.94,
-        0.9
+        0.96,
+        0.98,
+        0.95
       ],
       "best_archetypes": [
+        "通用绝对主C",
         "梦境交织",
-        "奇兽花园",
-        "仙舟舰队",
-        "击破"
+        "连击",
+        "欢愉",
+        "开拓银轨"
       ],
-      "reasoning": "加入【梦境交织】羁绊，常规大羁绊拼图，社区专项讨论较少。",
-      "community_sentiment": "标准阵营星徽，6名角色图鉴推荐，用于补高阶梦境交织羁绊。",
+      "reasoning": "佩戴梦境交织星徽的角色可在梦境交织共舞触发时获得额外回合；优先给绝对主C佩戴，并搭配梦境交织里动得最快且使舞伴共舞效果+100%的大丽花或通用强辅花火，收益极高。",
+      "community_sentiment": "S2顶级跨体系质变星徽：绝对主C佩戴+大丽花/花火组成2梦境交织可高频触发额外回合。",
       "evidence_sources": [
         "SSOT:autochess/data/equipment.json",
-        "SSOT:autochess/data/equipment_synthesis_tree.json",
-        "SSOT:autochess/data/equipment_weights.json",
+        "SSOT:autochess/data/bonds.json",
+        "SSOT:autochess/data/dreamweave_weights.json",
         "SSOT:autochess/data/character_equipment.json"
       ],
-      "confidence": 0.66,
+      "confidence": 0.92,
       "is_in_combat_scaling": false,
       "unique_per_unit": false,
-      "equip_role_scope": "flex"
+      "equip_role_scope": "carry"
     },
     {
       "item_name": "黄金大饭店星徽",

@@ -146,59 +146,117 @@ class SlotMetricMatcher:
             elif isinstance(chars, list):
                 for meta in chars:
                     _add(meta)
-            # 保留奇遇伙伴后排常驻召唤单位（如杨叔 ys.png、三月兔 syt.png）及备战席可点击武装箱/聘用书，
+            # 保留奇遇伙伴后排常驻召唤单位（如杨叔 ys.png、三月兔 syt.png、佩佩 pp.png）及备战席可点击武装箱/聘用书，
             # 避免被当季商店角色白名单误裁剪
-            roster.update({"ys", "杨叔", "奇遇伙伴·杨叔", "syt", "三月兔", "奇遇伙伴·三月兔"})
+            roster.update({"ys", "杨叔", "奇遇伙伴·杨叔", "syt", "三月兔", "奇遇伙伴·三月兔", "pp", "佩佩", "奇遇伙伴·佩佩"})
             roster.update(GLOBAL_SETTINGS.equipment.clickable_special_items)
             return roster if roster else None
         except Exception:
             return None
 
     @staticmethod
+    def _scan_gallery_categories(gallery_dir: Any) -> Tuple[str, ...]:
+        try:
+            from pathlib import Path
+
+            gdir = Path(str(gallery_dir or ""))
+            if gdir.is_dir():
+                return tuple(sorted(p.name for p in gdir.iterdir() if p.is_dir()))
+        except Exception:
+            pass
+        return ()
+
+    @staticmethod
+    def _build_deep_metric_engine(owner: Any) -> Any:
+        dm_cfg = GLOBAL_SETTINGS.deep_metric
+        roster_filter = (
+            SlotMetricMatcher._build_active_roster_filter()
+            if bool(getattr(dm_cfg, "prune_inactive_gallery", True)) else None
+        )
+        kwargs: Dict[str, Any] = {
+            "gallery_dir": str(owner.gallery_dir),
+            "device": owner.device,
+            "backbone_type": owner.backbone_type,
+            "gemm_accel": bool(dm_cfg.gemm_accel),
+            "cluster_sim_threshold": float(dm_cfg.cluster_sim_threshold),
+            "min_cluster_samples": int(dm_cfg.min_cluster_samples),
+            "fuse_color_score": bool(dm_cfg.fuse_color_score),
+            "color_score_weight": float(dm_cfg.color_score_weight),
+            "cpu_threads": int(getattr(owner, "cpu_threads", 4)),
+            "hnsw_m": int(getattr(dm_cfg, "hnsw_m", 32)),
+            "hnsw_ef_search": int(getattr(dm_cfg, "hnsw_ef_search", 64)),
+            "active_roster_filter": roster_filter,
+        }
+        eng = None
+        try:
+            eng = DeepMetricEngine(**kwargs)
+        except TypeError:
+            for opt_key in ("active_roster_filter", "hnsw_m", "hnsw_ef_search", "cpu_threads"):
+                kwargs.pop(opt_key, None)
+                try:
+                    eng = DeepMetricEngine(**kwargs)
+                    break
+                except TypeError:
+                    continue
+        owner._last_metric_cfg_sig = (
+            bool(dm_cfg.gemm_accel),
+            float(dm_cfg.cluster_sim_threshold),
+            int(dm_cfg.min_cluster_samples),
+            bool(dm_cfg.fuse_color_score),
+            float(dm_cfg.color_score_weight),
+        )
+        return eng
+
+    @classmethod
+    def ensure_metric_engine(cls, owner: Any) -> Any:
+        """按需懒加载 DeepMetricEngine（线程安全，仅首次触发 ArcFace 回退/低置信度复核时初始化）。"""
+        eng = getattr(owner, "metric_engine", None)
+        if eng is not None:
+            return eng
+        if not getattr(owner, "_metric_engine_lazy_pending", False):
+            return None
+        lock = owner._get_cache_lock() if hasattr(owner, "_get_cache_lock") else None
+        if lock is not None:
+            lock.acquire()
+        try:
+            eng = getattr(owner, "metric_engine", None)
+            if eng is not None:
+                return eng
+            if not getattr(owner, "_metric_engine_lazy_pending", False):
+                return None
+            owner._metric_engine_lazy_pending = False
+            try:
+                eng = cls._build_deep_metric_engine(owner)
+                owner.metric_engine = eng
+                logger.info("按需懒加载 DeepMetricEngine 完成（由 ArcFace 低置信度/新模板回退触发）")
+            except Exception as exc:
+                logger.warning(f"DeepMetricEngine 按需懒加载失败: {exc}")
+                owner.metric_engine = None
+            return owner.metric_engine
+        finally:
+            if lock is not None:
+                lock.release()
+
+    @staticmethod
     def init_metric_engine(owner: Any) -> None:
         if not getattr(owner, "enable_metric", True):
             return
+        owner._lazy_gallery_cats = SlotMetricMatcher._scan_gallery_categories(getattr(owner, "gallery_dir", None))
+        # 先初始化轻量 L2 闭集 ArcFace（~114ms）；就绪后将 88MB DINOv2 DeepMetricEngine 延迟到首次回退再按需加载
+        SlotMetricMatcher._init_arcface_classifier(owner)
+        import os as _os
+        force_eager = str(_os.environ.get("CW_EAGER_DEEP_METRIC", "") or "").strip().lower() in ("1", "true", "yes", "on")
+        if getattr(owner, "arcface_classifier", None) is not None and not force_eager:
+            owner.metric_engine = None
+            owner._metric_engine_lazy_pending = True
+            logger.info("DeepMetricEngine 已切换为按需懒加载（主力 ArcFace 就绪，启动期跳过 ~88MB DINOv2 预加载）")
+            return
+        owner._metric_engine_lazy_pending = False
         try:
-            dm_cfg = GLOBAL_SETTINGS.deep_metric
-            roster_filter = (
-                SlotMetricMatcher._build_active_roster_filter()
-                if bool(getattr(dm_cfg, "prune_inactive_gallery", True)) else None
-            )
-            kwargs: Dict[str, Any] = {
-                "gallery_dir": str(owner.gallery_dir),
-                "device": owner.device,
-                "backbone_type": owner.backbone_type,
-                "gemm_accel": bool(dm_cfg.gemm_accel),
-                "cluster_sim_threshold": float(dm_cfg.cluster_sim_threshold),
-                "min_cluster_samples": int(dm_cfg.min_cluster_samples),
-                "fuse_color_score": bool(dm_cfg.fuse_color_score),
-                "color_score_weight": float(dm_cfg.color_score_weight),
-                "cpu_threads": int(getattr(owner, "cpu_threads", 4)),
-                "hnsw_m": int(getattr(dm_cfg, "hnsw_m", 32)),
-                "hnsw_ef_search": int(getattr(dm_cfg, "hnsw_ef_search", 64)),
-                "active_roster_filter": roster_filter,
-            }
-            try:
-                owner.metric_engine = DeepMetricEngine(**kwargs)
-            except TypeError:
-                for opt_key in ("active_roster_filter", "hnsw_m", "hnsw_ef_search", "cpu_threads"):
-                    kwargs.pop(opt_key, None)
-                    try:
-                        owner.metric_engine = DeepMetricEngine(**kwargs)
-                        break
-                    except TypeError:
-                        continue
-            owner._last_metric_cfg_sig = (
-                bool(dm_cfg.gemm_accel),
-                float(dm_cfg.cluster_sim_threshold),
-                int(dm_cfg.min_cluster_samples),
-                bool(dm_cfg.fuse_color_score),
-                float(dm_cfg.color_score_weight),
-            )
+            owner.metric_engine = SlotMetricMatcher._build_deep_metric_engine(owner)
         except Exception as exc:
             logger.warning(f"DeepMetricEngine 初始化失败: {exc}")
             owner.metric_engine = None
-        SlotMetricMatcher._init_arcface_classifier(owner)
 
     @staticmethod
     def _init_arcface_classifier(owner: Any) -> None:
@@ -816,6 +874,8 @@ class SlotMetricMatcher:
             friendly_name = "杨叔"
         elif "syt" in lower_names:
             friendly_name = "三月兔"
+        elif "pp" in lower_names:
+            friendly_name = "佩佩"
         # 保留 None 语义（degenerate 单候选）供名牌复核门控判断，禁止 float(None)
         raw_margin = top.get("margin")
         margin: Optional[float] = None if raw_margin is None else safe_margin(raw_margin)
@@ -885,7 +945,11 @@ class SlotMetricMatcher:
     ) -> Tuple[bool, Dict[str, Any]]:
         extra_updates: Dict[str, Any] = {}
         lock = owner._get_cache_lock()
-        gallery_cats = getattr(getattr(owner.metric_engine, "gallery", None), "categories", ()) if owner.metric_engine else ()
+        gallery_cats = (
+            getattr(getattr(owner.metric_engine, "gallery", None), "categories", ())
+            if owner.metric_engine
+            else getattr(owner, "_lazy_gallery_cats", ())
+        )
         cats_sig = (id(gallery_cats), len(gallery_cats))
         with lock:
             if getattr(owner, "_cached_gallery_cats_sig", None) != cats_sig:
@@ -905,7 +969,8 @@ class SlotMetricMatcher:
         metric_applied = False
         arcface_clf = getattr(owner, "arcface_classifier", None)
         has_metric_engine = getattr(owner, "metric_engine", None) is not None
-        if run_metric and (arcface_clf is not None or has_metric_engine) and slot_crops:
+        can_lazy_metric = bool(getattr(owner, "_metric_engine_lazy_pending", False))
+        if run_metric and (arcface_clf is not None or has_metric_engine or can_lazy_metric) and slot_crops:
             if has_metric_engine:
                 cls.sync_metric_config(owner)
             metric_applied = True
@@ -995,9 +1060,9 @@ class SlotMetricMatcher:
                         logger.warning("ArcFace 批量推理异常，自动回退 DeepMetricEngine: %s", exc)
                         new_metric_results = [None] * len(crops_to_query)
                         prefetched_var_results = None
-                    # 对 ArcFace 报低置信/OOD 的极少数非闭集槽位（如闭集外稀有装备），自动用
+                    # 对 ArcFace 报低置信/OOD 的极少数非闭集槽位（如闭集外稀有装备或新增特殊伙伴 pp.png），自动按需懒加载并用
                     # DeepMetricEngine 二次复核
-                    if any(x is not None for x in new_metric_results) and has_metric_engine:
+                    if any(x is not None for x in new_metric_results) and (has_metric_engine or can_lazy_metric):
                         fb_idxs: List[int] = []
                         for qi, q_res in enumerate(new_metric_results):
                             sc_q = slot_classes_to_query[qi] if qi < len(slot_classes_to_query) else ""
@@ -1008,7 +1073,7 @@ class SlotMetricMatcher:
                             cos0 = float(top0.get("cos_top1", 0.0) or 0.0)
                             p0 = float(top0.get("arcface_prob", 0.0) or 0.0)
                             # 装备槽可能存在新/稀有图鉴外图标；非空棋盘/备战席槽若被闭集 ArcFace 判 empty
-                            # 或低 cos（如新增奇遇伙伴召唤物 syt.png），自动回退检索新增模板
+                            # 或低 cos（如新增奇遇伙伴召唤物 syt.png / pp.png），自动回退检索新增模板
                             is_sp0 = bool(top0.get("is_clickable_box", False)) or str(top0.get("category") or "") == "specials"
                             if is_sp0 and cos0 >= 0.46:
                                 continue
@@ -1019,10 +1084,18 @@ class SlotMetricMatcher:
                             elif sc_q not in SHOP_CARD_CLASSES and top0.get("name") != "empty" and cos0 < 0.46:
                                 fb_idxs.append(qi)
                         if fb_idxs:
+                            if not has_metric_engine:
+                                has_metric_engine = cls.ensure_metric_engine(owner) is not None
+                                if has_metric_engine:
+                                    cls.sync_metric_config(owner)
                             try:
-                                fb_res_list = _query_batch(
-                                    owner, [crops_to_query[qi] for qi in fb_idxs], [cats_to_query[qi] for qi in fb_idxs],
-                                    top_k=3, min_similarity=0.35, multiscale=False, fuse_color=fuse_color,
+                                fb_res_list = (
+                                    _query_batch(
+                                        owner, [crops_to_query[qi] for qi in fb_idxs], [cats_to_query[qi] for qi in fb_idxs],
+                                        top_k=3, min_similarity=0.35, multiscale=False, fuse_color=fuse_color,
+                                    )
+                                    if has_metric_engine
+                                    else []
                                 )
                             except Exception:
                                 fb_res_list = []
@@ -1044,8 +1117,13 @@ class SlotMetricMatcher:
                                 if is_fb_clickable:
                                     if fb_sim >= 0.58 and (cur_cos < 0.45 or fb_sim > cur_sim + 0.08):
                                         new_metric_results[qi] = fb_res
-                                elif fb_sim >= 0.72 and fb_sim > cur_sim + 0.08:
+                                elif (str(cur_top.get("name") or "").strip().lower() == "empty" and fb_sim >= 0.68) or (fb_sim >= 0.72 and fb_sim > cur_sim + 0.08):
                                     new_metric_results[qi] = fb_res
+                if (not new_metric_results or all(x is None for x in new_metric_results)) and (has_metric_engine or can_lazy_metric):
+                    if not has_metric_engine:
+                        has_metric_engine = cls.ensure_metric_engine(owner) is not None
+                        if has_metric_engine:
+                            cls.sync_metric_config(owner)
                 if (not new_metric_results or all(x is None for x in new_metric_results)) and has_metric_engine:
                     # 原有自适应两段式特征检索回退通道
                     new_metric_results = _query_batch(

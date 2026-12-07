@@ -55,7 +55,11 @@ def _get_empty_placeholders() -> Tuple[str, ...]:
 def _is_special_protagonist_excluded(role_name: str, det: Optional[Dict[str, Any]] = None) -> bool:
     clean = (role_name or "").strip()
     if not clean or clean.lower() in _get_empty_placeholders(): return True
-    try: return bool(get_trait_registry().is_special_entity(clean))
+    if isinstance(det, dict) and (bool(det.get("low_confidence", False)) or bool(det.get("is_placeholder", False)) or bool(det.get("is_special_entity", False))):
+        return True
+    try:
+        reg = get_trait_registry()
+        return bool(reg.is_special_entity(clean) or reg.is_unmovable(clean))
     except Exception: return False
 class ProtagonistSelectStateNode(BaseStateNode):
     state_id = getattr(StateID, "PROTAGONIST_SELECT", StateID.UNKNOWN)
@@ -358,6 +362,8 @@ class ProtagonistSelectStateNode(BaseStateNode):
             for fs in front_slots:
                 is_protag = fs is protagonist_slot; rn = self._resolve_role_name(extract_slot_role_name(fs))
                 if _is_special_protagonist_excluded(rn, fs): continue
+                if self.policy_engine is not None and hasattr(self.policy_engine, "is_known_character") and not self.policy_engine.is_known_character(rn):
+                    continue
                 if is_protag: protagonist_slot_role = rn
                 field_units.append({"det": fs, "role_name": rn, "score": self._score_role(rn), "center": _det_center(fs), "is_protagonist_slot": is_protag,})
         if self.policy_engine is not None and field_units:

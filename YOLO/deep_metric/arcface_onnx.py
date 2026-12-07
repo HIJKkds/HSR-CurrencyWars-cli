@@ -129,11 +129,12 @@ class ArcFaceSlotClassifier:
                 self.empty_index = int(em.get("empty_index", 1)); self.empty_threshold = float(em.get("empty_threshold", 0.50))
             except Exception: pass
         try:
+            # 40KB 64x64 空槽二分类头极轻量，固定运行在 CPUExecutionProvider（避免 GPU 拷贝与额外显存上下文开销）
             so = ort.SessionOptions(); so.intra_op_num_threads, so.inter_op_num_threads = min(4, max(1, int(threads))), 1
             so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
             if any((p[0] if isinstance(p, tuple) else p) == "DmlExecutionProvider" for p in providers):
                 so.enable_mem_pattern = False; so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-            self.empty_sess = ort.InferenceSession(str(cand_onnx), so, providers=list(providers))
+            self.empty_sess = ort.InferenceSession(str(cand_onnx), so, providers=["CPUExecutionProvider"])
             self.empty_input_name = self.empty_sess.get_inputs()[0].name
         except Exception: self.empty_sess = None
 

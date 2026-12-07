@@ -218,7 +218,11 @@ def _compute_frame_fingerprint(frame: Optional[np.ndarray], prev_thumb: Optional
 def _strip_snapshot_coords(snap: Dict[str, Any]) -> Dict[str, Any]:
     """剥离快照内所有语义槽位与按钮的冗余像素 box/center（不影响内部句柄表）。"""
     def _strip(item: Any) -> Any:
-        return {k: v for k, v in item.items() if k not in ("box", "center")} if isinstance(item, dict) else item
+        if not isinstance(item, dict):
+            return item
+        if item.get("needs_ocr"):
+            return {k: v for k, v in item.items() if k != "center"}
+        return {k: v for k, v in item.items() if k not in ("box", "center")}
 
     out = dict(snap)
     if isinstance(snap.get("board"), dict):
@@ -969,9 +973,13 @@ class CurrencyWarsBridge:
             phase_str = "prep"
         else:
             phase_str = "unknown"
+        exp_prog = extra.get("exp_progress") if isinstance(extra, dict) else None
+        if not isinstance(exp_prog, dict):
+            exp_prog = next((d.get("exp_progress") for d in dets if isinstance(d, dict) and d.get("class_name") == "btn_buy_exp" and isinstance(d.get("exp_progress"), dict)), None)
         hud: Dict[str, Any] = { "stage": stage_code or None, "phase": phase_str, "gold": int(gold_val) if gold_val is not None else None,
             "hp": int(hp_val) if hp_val is not None else None, "current_pop": int(cur_pop) if cur_pop is not None else None,
             "max_pop": int(max_pop) if max_pop is not None else None, "trailblaze_power": int(tp_power) if tp_power is not None else None,
+            "exp_progress": exp_prog,
             "modal_title": modal_title or None, "in_action": bool(in_action),
             "shop_open": bool(shop_open), "is_modal": bool(is_modal_state), "shop_surface": None,
             "auto_battle_visible": bool(auto_battle_visible), "auto_combat": bool(auto_combat),
@@ -1026,7 +1034,7 @@ class CurrencyWarsBridge:
 
         raw_shop = [d for d in dets if d.get("class_name") == "slot_shop"]
         raw_shop.sort(key=lambda d: (normalize_box_center(d)[1][0], normalize_box_center(d)[1][1]))
-        if raw_shop and getattr(ctx, "frame", None) is not None:
+        if run_ocr and raw_shop and getattr(ctx, "frame", None) is not None:
             if any(not resolve_card_option_text(c, ctx) for c in raw_shop):
                 # extract_slots_ocr_if_needed 仅接受两个位置参数（旧实现误传关键字导致补齐永久失败）
                 try:
@@ -1035,6 +1043,7 @@ class CurrencyWarsBridge:
                     logger.warning("卡面 OCR 按需补齐失败（已降级为无 OCR 文本）: %s", exc)
         shop_list: List[Dict[str, Any]] = []
         modal_cards: List[Dict[str, Any]] = []
+        unrecognized_shop_slots: List[Dict[str, Any]] = []
         for idx, c in enumerate(raw_shop):
             box, center = normalize_box_center(c)
             name = str(c.get("name") or "")
@@ -1045,14 +1054,24 @@ class CurrencyWarsBridge:
             if cost_val is None and not is_empty and season_mgr:
                 ch_cfg = season_mgr.get_character(name)
                 cost_val = getattr(ch_cfg, "cost", None) if ch_cfg is not None else None
+            # 识别模型无法辨认的非空 slot_shop 且未获取到 OCR 文本时，标记 needs_ocr 并保留标注框 box 供 Agent 定向 OCR
+            is_unrecognized_slot = (
+                (not is_empty)
+                and (name.strip().lower() in ("", "unknown") or bool(c.get("low_confidence", False)))
+            )
+            needs_slot_ocr = bool(is_unrecognized_slot and not ocr_txt)
             if not is_modal_state or has_buy_exp:
                 shop_entry = {"handle": f"shop:{idx}", "index": idx, "name": "" if is_empty else name,
                               "cost": int(cost_val) if cost_val is not None else None, "empty": is_empty,
                               "sim": round(sim, 4), "ocr": ocr_txt[:SHOP_OCR_MAX_CHARS] if ocr_txt else "", "box": box, "center": center}
+                if needs_slot_ocr:
+                    shop_entry["needs_ocr"] = True
                 shop_list.append(shop_entry)
                 handles[f"shop:{idx}"] = shop_entry
             card_entry = {"handle": f"card:{idx}", "index": idx, "name": "" if is_empty else name,
                           "ocr": ocr_txt[:CARD_OCR_MAX_CHARS] if ocr_txt else "", "sim": round(sim, 4), "box": box, "center": center}
+            if needs_slot_ocr:
+                card_entry["needs_ocr"] = True
             # 弹窗选项卡（武装箱/开拓商店/骇客改件）视觉常返回 unknown，自动用 OCR 匹配装备词库回填名称与简短效果
             if (is_modal_state or not shop_open) and ocr_txt and str(card_entry.get("name") or "").strip().lower() in ("", "empty", "unknown"):
                 try:
@@ -1068,11 +1087,26 @@ class CurrencyWarsBridge:
                             card_entry["effect"] = eff_desc[:120]
                 except Exception:
                     pass
+            if needs_slot_ocr:
+                unrecognized_shop_slots.append({
+                    "handle": f"shop:{idx}" if (not is_modal_state or has_buy_exp) else f"card:{idx}",
+                    "box": box,
+                    "sim": round(sim, 4),
+                })
             # 正常备战商店态不再把 5 张卡重复塞入 modal.cards（防误判弹窗并省 Token），
             # 但句柄表始终保留 card:i 以兼容未判别弹窗时的 pick_card 兜底。
             if is_modal_state or not shop_open:
                 modal_cards.append(card_entry)
             handles[f"card:{idx}"] = card_entry
+        if unrecognized_shop_slots:
+            hud["shop_ocr_hint"] = {
+                "slots": unrecognized_shop_slots,
+                "run_ocr": bool(run_ocr),
+                "guidance": (
+                    "存在识别模型无法辨认且无 OCR 文本的 slot_shop；"
+                    "程序未执行 OCR 时，可针对上述 slots[].box 标注区域执行一次 OCR（如 cw_observe(run_ocr=true) 或对标注框做局部 OCR）。"
+                ),
+            }
 
         if raw_shop or any(d.get("class_name") == "slot_special_shop" for d in dets):
             try:
@@ -2654,7 +2688,16 @@ class CurrencyWarsBridge:
             return self._r(act, False, f"未找到目标战场槽位 {dst_h}", d, reason="handle_not_found")
         pos_warning = ""
         src_role_name = str(src.get("name") or "").strip()
+        dst_role_name = str(dst.get("name") or "").strip()
         dst_handle_str = str(dst.get("handle") or dst_h).strip().lower()
+        for _chk_rn in (src_role_name, dst_role_name):
+            if _chk_rn:
+                try:
+                    from core.decision.mechanics.traits import get_trait_registry
+                    if get_trait_registry().is_unmovable(_chk_rn):
+                        return self._r(act, False, f"「{_chk_rn}」属于不可移动的特殊单位，已拦截部署/替换", d, skipped=True, reason="unmovable_unit")
+                except Exception:
+                    pass
         if src_role_name:
             try:
                 smgr = get_season_manager()
@@ -2689,6 +2732,14 @@ class CurrencyWarsBridge:
         src, dst = self._resolve_target(a_h), self._resolve_target(b_h)
         if not src or not dst:
             return self._r(act, False, f"换位句柄无效: a={a_h}, b={b_h}", d, reason="handle_not_found")
+        for _chk_rn in (str(src.get("name") or "").strip(), str(dst.get("name") or "").strip()):
+            if _chk_rn:
+                try:
+                    from core.decision.mechanics.traits import get_trait_registry
+                    if get_trait_registry().is_unmovable(_chk_rn):
+                        return self._r(act, False, f"「{_chk_rn}」属于不可移动的特殊单位，已拦截换位", d, skipped=True, reason="unmovable_unit")
+                except Exception:
+                    pass
         fg = self._check_foreground_for_live_input(act, d)
         if fg:
             return fg
@@ -2743,6 +2794,14 @@ class CurrencyWarsBridge:
             return self._r(act, False, f"retract 仅支持场上单位句柄（front:i / back:i），收到 {src_h}", d, reason="invalid_source")
         if not bool(src.get("occupied", bool(src.get("name")))):
             return self._r(act, False, f"源槽位 {src_h} 为空，无需下场", d, reason="source_empty")
+        _retract_rn = str(src.get("name") or "").strip()
+        if _retract_rn:
+            try:
+                from core.decision.mechanics.traits import get_trait_registry
+                if get_trait_registry().is_unmovable(_retract_rn):
+                    return self._r(act, False, f"「{_retract_rn}」属于不可移动的特殊单位，已拦截下场", d, skipped=True, reason="unmovable_unit")
+            except Exception:
+                pass
         dst_h = str(p.get("to") or p.get("dst") or "").strip().lower()
         if dst_h:
             dst = self._resolve_target(dst_h)
@@ -2790,6 +2849,14 @@ class CurrencyWarsBridge:
                     break
         if not src:
             return self._r(act, False, f"未找到待置入主角位的单位 {raw_src or src_h}", d, reason="handle_not_found")
+        _proto_rn = str(src.get("name") or "").strip()
+        if _proto_rn:
+            try:
+                from core.decision.mechanics.traits import get_trait_registry
+                if get_trait_registry().is_unmovable(_proto_rn):
+                    return self._r(act, False, f"「{_proto_rn}」属于不可移动的特殊单位，禁止置入主角位", d, skipped=True, reason="unmovable_unit")
+            except Exception:
+                pass
         dst_h = str(p.get("to") or "protagonist:0").strip().lower()
         dst = self._resolve_target(dst_h)
         if not dst:
@@ -2835,6 +2902,13 @@ class CurrencyWarsBridge:
             return self._r(act, False, f"穿戴装备句柄无效: from={bag_h}, to={dst_h}", d, reason="handle_not_found")
         item_name = str(src.get("name") or "").strip()
         role_name = str(dst.get("name") or "").strip()
+        if role_name:
+            try:
+                from core.decision.mechanics.traits import get_trait_registry
+                if get_trait_registry().is_equipment_locked(role_name):
+                    return self._r(act, False, f"「{role_name}」属于特殊单位（装备不可穿戴/卸下），已拦截操作", d, skipped=True, reason="equipment_locked_unit")
+            except Exception:
+                pass
         equipped_items = list(dst.get("items") or [])
         em = self._ensure_equip_manager()
         # 可点击宝箱/特殊道具必须走 click_item 点击开启，绝不能被拖拽（拖拽会误触其它目标）

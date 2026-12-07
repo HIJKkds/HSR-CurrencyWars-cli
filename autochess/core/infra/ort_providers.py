@@ -14,6 +14,8 @@ logger = logging.getLogger("OrtProviders")
 
 _PROBE_LOCK = threading.Lock()
 _CUDA_ORT_USABLE: Optional[bool] = None
+_CUDA_DLL_DIRS_REGISTERED: bool = False
+_CUDA_DLL_HANDLES: List[Any] = []
 _DECISION_LOG_LOCK = threading.Lock()
 _LOGGED_DECISIONS: set = set()
 _CUDA_PROVIDER = "CUDAExecutionProvider"
@@ -21,6 +23,78 @@ _DML_PROVIDER = "DmlExecutionProvider"
 _OPENVINO_PROVIDER = "OpenVINOExecutionProvider"
 _CPU_PROVIDER = "CPUExecutionProvider"
 _GPU_PROVIDERS = frozenset({_CUDA_PROVIDER, _DML_PROVIDER})
+
+
+def _register_bundled_cuda_dll_dirs() -> None:
+    """通用 Windows CUDA/cuDNN 运行库发现：自动将当前 Python 环境内的 torch/lib、nvidia/*/bin 与 CUDA_PATH/bin 加入 DLL 搜索路径（零硬编码路径）。"""
+    global _CUDA_DLL_DIRS_REGISTERED
+    if _CUDA_DLL_DIRS_REGISTERED or os.name != "nt":
+        return
+    _CUDA_DLL_DIRS_REGISTERED = True
+    try:
+        import site
+        from pathlib import Path
+
+        cand_dirs: List[Path] = []
+        seen: set = set()
+
+        def _add_dir(p: Path) -> None:
+            try:
+                rp = p.resolve()
+            except Exception:
+                rp = p
+            key = str(rp).lower()
+            if key in seen or not rp.is_dir():
+                return
+            seen.add(key)
+            cand_dirs.append(rp)
+
+        sp_roots: List[Path] = []
+        try:
+            for sp in site.getsitepackages():
+                sp_roots.append(Path(sp))
+        except Exception:
+            pass
+        try:
+            usp = site.getusersitepackages()
+            if usp:
+                sp_roots.append(Path(usp))
+        except Exception:
+            pass
+        for root in sp_roots:
+            if not root.is_dir():
+                continue
+            _add_dir(root / "torch" / "lib")
+            nv_root = root / "nvidia"
+            if nv_root.is_dir():
+                for sub in sorted(nv_root.iterdir()):
+                    if sub.is_dir():
+                        _add_dir(sub / "bin")
+                        _add_dir(sub / "lib")
+        for env_key in ("CUDA_PATH", "CUDA_HOME", "CUDNN_PATH"):
+            val = str(os.environ.get(env_key, "") or "").strip()
+            if val:
+                base = Path(val)
+                _add_dir(base / "bin")
+                _add_dir(base / "bin" / "x64")
+        cur_path = os.environ.get("PATH", "")
+        cur_parts = {p.strip().lower() for p in cur_path.split(os.pathsep) if p.strip()}
+        prepend: List[str] = []
+        add_dll_dir = getattr(os, "add_dll_directory", None)
+        for d in cand_dirs:
+            ds = str(d)
+            if callable(add_dll_dir):
+                try:
+                    _CUDA_DLL_HANDLES.append(add_dll_dir(ds))
+                except OSError:
+                    pass
+            if ds.lower() not in cur_parts:
+                prepend.append(ds)
+                cur_parts.add(ds.lower())
+        if prepend:
+            os.environ["PATH"] = os.pathsep.join(prepend) + (os.pathsep + cur_path if cur_path else "")
+    except Exception:
+        pass
 
 
 def _provider_name(provider: Any) -> str:
@@ -64,6 +138,7 @@ def _log_decision(device: Any, decision: str, message: str, *, level: int = logg
 def _probe_cuda_dlls() -> bool:
     if os.name != "nt":
         return True
+    _register_bundled_cuda_dll_dirs()
     import ctypes
     try:
         import onnxruntime as ort

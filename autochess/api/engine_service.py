@@ -277,7 +277,39 @@ class EngineService:
         self.add_log(f"已达到定量目标局数 ({started}/{target})，自动暂停运行（点击继续将开启新一轮计数）", "success")
         self._notify_status()
 
-    def start(self, dry_run: bool = False, target_matches: int = 0) -> EngineStatus:
+    def _on_runner_failsafe_paused(self, reason: str) -> None:
+        with self._lock:
+            if self._engine_state in ("running", "paused"):
+                self._engine_state = "paused"
+                self._engine_text = "急停暂停（移开鼠标点继续可无损恢复）"
+        self.add_log(f"物理急停触发（{reason}），已锁存键鼠并保留全部局内记忆；移开鼠标后点击「继续」或按 F7 即可恢复。", "warning")
+        self._notify_status()
+
+    def get_saved_session(self) -> Dict[str, Any]:
+        """读取最近 1 局可续打的持久化对局进度摘要。"""
+        from core.state_machine._session.store import MatchSessionStore
+        store = MatchSessionStore()
+        try:
+            return store.get_saved_session_summary()
+        finally:
+            store.close()
+
+    def delete_saved_session(self) -> Dict[str, Any]:
+        """手动删除本地保存的最近 1 局进度快照（引擎运行/暂停中拒绝删除）。"""
+        with self._lock:
+            if self._engine_state in ("running", "starting", "paused", "stopping"):
+                raise RuntimeError("引擎正在运行或暂停中，请先彻底停止对局后再删除存档")
+        from core.state_machine._session.store import MatchSessionStore
+        store = MatchSessionStore()
+        try:
+            deleted = bool(store.delete_saved_session())
+        finally:
+            store.close()
+        if deleted:
+            self.add_log("已手动删除最近一局的持久化存档", "info")
+        return {"ok": True, "deleted": deleted}
+
+    def start(self, dry_run: bool = False, target_matches: int = 0, resume_session: bool = False) -> EngineStatus:
         """启动自动对局（idle -> starting -> running / error）；重活在锁外执行以免阻塞轮询。"""
         self._require_no_agent_takeover()
         self._require_game_running()
@@ -314,7 +346,9 @@ class EngineService:
                 dry_run=bool(dry_run), on_log=self._on_runner_log, on_preview=self._on_runner_preview,
                 on_status_change=self._on_runner_status_change, on_state_change=self._on_runner_state_change,
                 has_preview_subscribers=self.event_bus.has_subscribers,
-                target_matches=self._target_matches, on_quota_paused=self._on_runner_quota_paused)
+                target_matches=self._target_matches, on_quota_paused=self._on_runner_quota_paused,
+                on_failsafe_paused=self._on_runner_failsafe_paused,
+                auto_restore_session=bool(resume_session))
             runner.start()
         except Exception as e:
             # 异常回滚：构造成功或半启动的 Runner 必须当场回收，绝不泄漏线程/捕获句柄
@@ -342,7 +376,7 @@ class EngineService:
         self.settings_adapter.register_runner(runner)
         runner_engine = getattr(runner, "policy_engine", None)
         if runner_engine is not None: self.settings_adapter.register_policy_engine(runner_engine)
-        self.add_log("已开始自动对局", "success")
+        self.add_log("已从最近存档恢复进度并继续自动对局" if resume_session else "已开始自动对局", "success")
         return self._publish_status(self.get_engine_status())
     def pause(self) -> EngineStatus:
         with self._lock:
@@ -359,8 +393,14 @@ class EngineService:
         with self._lock:
             self._require_no_agent_takeover()
             if self._runner is not None and hasattr(self._runner, "resume"):
-                try: self._runner.resume()
-                except Exception as e: logger.warning("恢复引擎异常: %s", e)
+                try:
+                    self._runner.resume()
+                except RuntimeError as e:
+                    msg = "鼠标仍在屏幕极左上角 (0, 0)，请先移开鼠标后再点击「继续」恢复运行" if "Fail-Safe corner" in str(e) else str(e)
+                    self.add_log(msg, "warning")
+                    raise RuntimeError(msg) from e
+                except Exception as e:
+                    logger.warning("恢复引擎异常: %s", e)
             if self._runner is not None:
                 self._engine_state, self._engine_text = "running", "运行中"
                 self.add_log("已恢复运行", "success")

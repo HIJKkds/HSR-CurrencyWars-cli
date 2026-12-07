@@ -80,11 +80,32 @@ def _check_ort_providers() -> Dict[str, Any]:
         import onnxruntime as ort  # type: ignore
 
         providers = list(ort.get_available_providers() or [])
-        has_gpu = any(p in providers for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "TensorrtExecutionProvider"))
+        ort_ver = str(getattr(ort, "__version__", "") or "")
+        cuda_listed = "CUDAExecutionProvider" in providers
+        cuda_usable = False
+        if cuda_listed:
+            try:
+                sys.path.insert(0, str(REPO_ROOT / "autochess"))
+                from core.infra.ort_providers import is_cuda_ort_usable  # type: ignore
+
+                cuda_usable = bool(is_cuda_ort_usable())
+            except Exception:
+                cuda_usable = False
+        dml_listed = "DmlExecutionProvider" in providers
+        if cuda_listed and not cuda_usable:
+            ort_major_minor = tuple(int(x) for x in ort_ver.split(".")[:2] if x.isdigit())
+            need_cuda = "CUDA 13 (e.g. nvidia-cublas / CUDA 13 toolkit) or switch to onnxruntime-gpu<1.24 for CUDA 12" if ort_major_minor >= (1, 24) else "CUDA 12 runtime DLLs (cublasLt64_12.dll / cuDNN 9)"
+            return {
+                "name": "accelerator",
+                "status": "warn",
+                "detail": f"ONNXRuntime {ort_ver} lists CUDAExecutionProvider but runtime DLLs are missing (will fall back to {'DirectML' if dml_listed else 'CPU'})",
+                "hint": f"To enable NVIDIA GPU acceleration, install matching {need_cuda}.",
+            }
+        has_gpu = cuda_usable or dml_listed or ("TensorrtExecutionProvider" in providers and cuda_usable)
         return {
             "name": "accelerator",
             "status": "ok" if has_gpu else "warn",
-            "detail": f"ONNXRuntime providers: {', '.join(providers) or 'none'}",
+            "detail": f"ONNXRuntime {ort_ver} providers: {', '.join(providers) or 'none'}",
             "hint": "" if has_gpu else "Running on CPU only; install onnxruntime-gpu (NVIDIA) or onnxruntime-directml (AMD/Intel) for lower latency.",
         }
     except Exception:

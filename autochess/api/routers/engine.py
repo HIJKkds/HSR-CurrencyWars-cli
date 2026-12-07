@@ -88,9 +88,22 @@ def get_logs(request: Request, limit: int = 100):
 def _agent_busy(detail_code: str, exc: Exception) -> HTTPException:
     return HTTPException(status_code=409, detail={"code": detail_code, "message": str(exc)})
 
+@router.get("/session")
+def get_saved_session(request: Request):
+    return request.app.state.ctx.engine_service.get_saved_session()
+
+
+@router.delete("/session")
+def delete_saved_session(request: Request):
+    try:
+        return request.app.state.ctx.engine_service.delete_saved_session()
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail={"code": "ENGINE_ACTIVE", "message": str(e)})
+
+
 @router.post("/start")
 def start_engine(request: Request, body: EngineStartRequest = EngineStartRequest()):
-    try: return request.app.state.ctx.engine_service.start(dry_run=body.dry_run, target_matches=body.target_matches).model_dump()
+    try: return request.app.state.ctx.engine_service.start(dry_run=body.dry_run, target_matches=body.target_matches, resume_session=body.resume_session).model_dump()
     except AgentTakeoverActiveError as e: raise _agent_busy("AGENT_TAKEOVER_ACTIVE", e)
     except GameNotRunningError as e: raise _agent_busy("GAME_NOT_RUNNING", e)
     except Exception as e:
@@ -105,6 +118,8 @@ def resume_engine(request: Request):
     try: return request.app.state.ctx.engine_service.resume().model_dump()
     except AgentTakeoverActiveError as e: raise _agent_busy("AGENT_TAKEOVER_ACTIVE", e)
     except GameNotRunningError as e: raise _agent_busy("GAME_NOT_RUNNING", e)
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail={"code": "FAILSAFE_CURSOR_AT_CORNER", "message": str(e)})
 
 @router.post("/stop")
 def stop_engine(request: Request):

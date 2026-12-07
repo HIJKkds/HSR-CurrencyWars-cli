@@ -193,6 +193,14 @@ class EquipmentManager:
     def can_equip_item_on_role(self, item_name: str, role_name: str, policy_engine: Optional[Any] = None, equipped_items: Optional[Sequence[str]] = None) -> bool:
         """校验穿戴装备的角色限定、羁绊限定、唯一性约束与装备栏约束（如骇客改件、黄金大饭店菜品、帕姆王模块、唯一装备、随便骰子）。"""
         if self._is_item_undroppable(item_name): return False
+        try:
+            from core.decision.mechanics.traits import get_trait_registry
+            _treg = get_trait_registry()
+            _raw_r = str(role_name or "").strip()
+            if _raw_r and _treg.is_equipment_locked(_raw_r):
+                return False
+        except Exception:
+            pass
         constraints = get_equipment_role_constraints(item_name) or {}
         if equipped_items is not None:
             if self.slot_has_all_slot_item(equipped_items): return False
@@ -234,12 +242,13 @@ class EquipmentManager:
         pe = policy_engine or self.policy_engine; raw_role = str(role_name or "").strip()
         if not raw_role or raw_role.lower() == "empty": return False
         std_role = ((pe.resolve_role_name(raw_role) if pe and hasattr(pe, "resolve_role_name") else "") or self.resolve_character_name(raw_role) or raw_role)
-        if constraints.get("exclude_special_entity", True):
-            if slot is not None and getattr(slot, "is_special_entity", False): return False
-            try:
-                from core.decision.mechanics.traits import get_trait_registry; registry = get_trait_registry()
-                if registry.is_protected_from_sell(std_role) or registry.is_protected_from_sell(raw_role): return False
-            except Exception: pass
+        try:
+            from core.decision.mechanics.traits import get_trait_registry; registry = get_trait_registry()
+            if (registry.is_equipment_locked(std_role) or registry.is_equipment_locked(raw_role)
+                    or (constraints.get("exclude_special_entity", True) and (registry.is_protected_from_sell(std_role) or registry.is_protected_from_sell(raw_role)))):
+                return False
+        except Exception: pass
+        if not self.is_known_character(raw_role, policy=pe): return False
         max_cost = constraints.get("max_cost")
         if max_cost is not None:
             max_cost_i = _int(max_cost, 5); role_cost = self._get_role_cost(std_role, policy=pe)
@@ -355,12 +364,20 @@ class EquipmentManager:
                 if not getattr(s, "is_occupied", False) or not getattr(s, "role_name", ""): continue
                 for eq in self.get_hero_equipped_items(s): transfer_ledger.on_target_equipped(eq, s.role_name)
         except Exception as exc: logger.debug("同步神装定向转移预留失败: %s", exc)
-        raw_candidates = [s for s in ledger.field_slots if s.is_occupied and s.role_name and s.center != (0, 0) and not getattr(s, "is_placeholder", False) and
+        def _is_equip_locked(slot_obj: Any) -> bool:
+            if getattr(slot_obj, "is_special_entity", False) or getattr(slot_obj, "low_confidence", False):
+                return True
+            try:
+                from core.decision.mechanics.traits import get_trait_registry
+                return bool(get_trait_registry().is_equipment_locked(str(getattr(slot_obj, "role_name", "") or "").strip()))
+            except Exception:
+                return False
+        raw_candidates = [s for s in ledger.field_slots if s.is_occupied and s.role_name and s.center != (0, 0) and not getattr(s, "is_placeholder", False) and not _is_equip_locked(s) and
                           self.is_known_character(s.role_name, policy=pe) and not self.is_slot_full_non_basic(s) and _center_grid(s.center) not in self._suspect_full]
         eval_candidates: List[Tuple[Any, bool]] = [(s, True) for s in raw_candidates]
         consumable_candidates: List[Tuple[Any, bool]] = ( [(s, True) for s in ledger.field_slots if s.is_occupied and s.role_name and s.center != (0, 0) and not getattr(s, "is_placeholder",
-            False) and self.is_known_character(s.role_name, policy=pe)] + [(b, False) for b in ledger.bench_slots if b.is_occupied and b.role_name and b.center != (0, 0) and not getattr(b, "is_placeholder",
-            False) and not is_functional_item(b.role_name) and not is_clickable_special_item(b.role_name) and self.is_known_character(b.role_name, policy=pe)])
+            False) and not _is_equip_locked(s) and self.is_known_character(s.role_name, policy=pe)] + [(b, False) for b in ledger.bench_slots if b.is_occupied and b.role_name and b.center != (0, 0) and not getattr(b, "is_placeholder",
+            False) and not _is_equip_locked(b) and not is_functional_item(b.role_name) and not is_clickable_special_item(b.role_name) and self.is_known_character(b.role_name, policy=pe)])
         for it in actionable_items:
             if is_clickable_special_item(it.item_name) and self._tracker.mark_click_tried(_center_grid(it.center)):
                 return [_make_click_action(it.center, _slot_box(it, it.center), it.item_name, "装备栏特殊物品")]
@@ -397,12 +414,34 @@ class EquipmentManager:
                 if raw_c and len(raw_c) == 2: comps_cache[adv_name] = (self.resolve_equipment_name(raw_c[0]) or raw_c[0], self.resolve_equipment_name(raw_c[1]) or raw_c[1])
                 else: comps_cache[adv_name] = raw_c
             return comps_cache[adv_name]
+        carry_priority_emblems: Set[str] = set()
+        try:
+            from core.season.repository import get_data_repository
+            _sr_cfg = get_data_repository().get_yaml("season_rules.yaml", default={}) or {}
+            _bsi = _sr_cfg.get("bond_special_interactions") or {}
+            if isinstance(_bsi, dict):
+                for _bmeta in _bsi.values():
+                    if isinstance(_bmeta, dict):
+                        _cpe = str(_bmeta.get("carry_priority_emblem") or "").strip()
+                        if _cpe:
+                            carry_priority_emblems.add(_cpe)
+        except Exception:
+            pass
+        def _is_carry_priority_emblem(item_n: str) -> bool:
+            if not carry_priority_emblems: return False
+            s_it = str(item_n or "").strip()
+            return bool(s_it in carry_priority_emblems or self._base_equip_name(s_it) in carry_priority_emblems)
         def _emblem_bonus(item_n: str, hero_n: str) -> float:
             try:
                 from core.season.manager import get_season_manager; mgr = get_season_manager()
                 if mgr and pe and hasattr(pe, "get_character_bonds"):
                     ebond = mgr.get_emblem_bond(item_n)
-                    if ebond: return 5000.0 if ebond not in pe.get_character_bonds(hero_n) else -5000.0
+                    if ebond:
+                        if ebond in pe.get_character_bonds(hero_n):
+                            return -5000.0
+                        if _is_carry_priority_emblem(item_n) and primary_carry_name and _is_same_hero(hero_n, primary_carry_name):
+                            return 32000.0
+                        return 5000.0
             except Exception: pass
             return 0.0
         def _is_same_hero(a: str, b: str) -> bool:
@@ -492,6 +531,10 @@ class EquipmentManager:
                 if not is_it_basic:
                     if total_items >= max_nb: continue
                     is_emblem_it = _is_emblem_gear(it_name)
+                    if is_pure_sup and _is_carry_priority_emblem(it_name) and primary_carry_name and not primary_carry_full:
+                        # 绝对主 C 未满装时，保留梦境交织星徽这类主 C 质变星徽不给辅助抢戴
+                        if any(is_f and _is_same_hero(o.role_name, primary_carry_name) and self.can_equip_item_on_role(it_name, o.role_name, policy_engine=pe, equipped_items=_equipped_of(o)) for o, is_f in eval_candidates):
+                            continue
                     if is_pure_sup and not is_emblem_it and (it_name in carry_opt_advs or base_it in carry_opt_advs): continue
                     matched = it_name if it_name in optimal_advs else ( base_it if base_it in optimal_advs else "")
                     if matched:

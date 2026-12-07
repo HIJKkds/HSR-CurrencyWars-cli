@@ -44,8 +44,8 @@ DEFAULT_ECONOMY_OUT_PATH = PROJECT_ROOT / "data" / "ml" / "economy_trajectories.
 # Diverse economy archetypes spanning healthy econ, low-HP stabilization, pair reroll, and tempo push.
 ECONOMY_ARCHETYPES: Dict[str, Dict[str, float]] = {
     "balanced_smart": {
-        "interest_floor_early": 20.0,
-        "interest_floor_mid": 30.0,
+        "interest_floor_early": 30.0,
+        "interest_floor_mid": 40.0,
         "interest_floor_late": 10.0,
         "panic_hp_threshold": 36.0,
         "exp_aggressiveness": 0.62,
@@ -75,7 +75,7 @@ ECONOMY_ARCHETYPES: Dict[str, Dict[str, float]] = {
     },
     "fast_8_econ": {
         "interest_floor_early": 30.0,
-        "interest_floor_mid": 40.0,
+        "interest_floor_mid": 50.0,
         "interest_floor_late": 20.0,
         "panic_hp_threshold": 30.0,
         "exp_aggressiveness": 0.78,
@@ -561,6 +561,71 @@ def _collect_chunk_worker(payload: Dict[str, Any]) -> Dict[str, Any]:
     return {"episodes": episodes_out}
 
 
+def apply_interest_awareness_shaping(
+    X: np.ndarray,
+    y: np.ndarray,
+    w: np.ndarray,
+) -> np.ndarray:
+    """Smooth AWR interest-efficiency weight shaping on the 26-dim macro economy dataset.
+
+    Teaches the neural economy head to naturally prefer interest preservation when HP is
+    healthy (hp >= 55) and gold is still building (< 50) in planes 1-2, while keeping full
+    aggression for low-HP stabilization (hp < 45), 50+ surplus gold, plane 3, or boss/final.
+    """
+    out = np.asarray(w, dtype=np.float32).copy()
+    if X.ndim != 2 or X.shape[1] < 24 or len(out) != len(X):
+        return out
+    gold_norm = X[:, 0]
+    excess_int = X[:, 3]
+    free_ref = X[:, 7] > 0.5
+    hp_norm = X[:, 8]
+    plane_12 = X[:, 11] <= 0.70
+    not_boss = X[:, 14] < 0.75
+    no_free_pop = X[:, 16] < 0.5
+    shop_open = X[:, 22] > 0.5
+    round_opened = X[:, 23] > 0.5
+
+    healthy_mid = (hp_norm >= 0.55) & plane_12 & not_boss
+
+    # 1) Healthy HP + low/mid gold (< 50): gently prefer interest preservation over blind rerolls
+    m_low_roll = healthy_mid & shop_open & (~free_ref) & (gold_norm < 0.60) & (y == ACTION_REFRESH_SHOP)
+    out[m_low_roll] *= 0.25
+    m_mid_break_roll = (
+        healthy_mid & shop_open & (~free_ref)
+        & (gold_norm >= 0.60) & (gold_norm < 1.0) & (excess_int < 0.30)
+        & (y == ACTION_REFRESH_SHOP)
+    )
+    out[m_mid_break_roll] *= 0.25
+
+    m_low_hold = healthy_mid & shop_open & (~free_ref) & (gold_norm < 0.60) & (y == ACTION_HOLD_CLOSE)
+    out[m_low_hold] *= 1.75
+    m_mid_hold = healthy_mid & shop_open & (~free_ref) & (gold_norm >= 0.60) & (gold_norm < 1.0) & (excess_int < 0.30) & (y == ACTION_HOLD_CLOSE)
+    out[m_mid_hold] *= 1.75
+
+    m_exp_break = healthy_mid & shop_open & (gold_norm < 1.0) & (excess_int < 0.40) & (y == ACTION_BUY_EXP)
+    out[m_exp_break] *= 0.65
+
+    # 2) Above 50-gold interest cap (>= 52g): spend surplus above 50 on EXP / rolling instead of over-hoarding
+    m_surplus_spend = shop_open & (gold_norm >= 1.04) & ((y == ACTION_BUY_EXP) | (y == ACTION_REFRESH_SHOP))
+    out[m_surplus_spend] *= 1.35
+    m_surplus_hold = shop_open & (gold_norm >= 1.04) & (y == ACTION_HOLD_CLOSE)
+    out[m_surplus_hold] *= 0.65
+
+    # 3) Low-HP stabilization (hp <= 35, gold >= 10): keep crisp urgency to roll/spend rather than dying with gold
+    m_low_hp_roll = shop_open & (hp_norm <= 0.35) & (gold_norm >= 0.20) & (y == ACTION_REFRESH_SHOP)
+    out[m_low_hp_roll] *= 1.40
+    m_low_hp_hold = shop_open & (hp_norm <= 0.35) & (gold_norm >= 0.20) & (y == ACTION_HOLD_CLOSE)
+    out[m_low_hp_hold] *= 0.70
+
+    # 4) Prep phase reopen_shop after small gold gain at healthy HP & < 40g
+    m_reopen_waste = healthy_mid & (~shop_open) & round_opened & no_free_pop & (gold_norm < 0.80) & (y == ACTION_OPEN_SHOP)
+    out[m_reopen_waste] *= 0.45
+    m_reopen_hold = healthy_mid & (~shop_open) & round_opened & no_free_pop & (gold_norm < 0.80) & (y == ACTION_HOLD_CLOSE)
+    out[m_reopen_hold] *= 1.35
+
+    return np.clip(out, 0.05, 12.0).astype(np.float32)
+
+
 def collect_economy_dataset(
     *,
     episodes: int = 960,
@@ -679,6 +744,7 @@ def collect_economy_dataset(
         if counts[cid] > 0:
             cls_scale[cid] = float(np.clip(math.sqrt(mean_c / float(counts[cid])), 0.55, 2.20))
     w_train = (w_train * cls_scale[y_train]).astype(np.float32)
+    w_train = apply_interest_awareness_shaping(X_train, y_train, w_train)
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)

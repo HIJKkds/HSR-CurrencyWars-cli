@@ -477,9 +477,9 @@ class LineupDatasetBuilder:
                 if not pos_cands or not neg_cands:
                     continue
                 common = sorted(win_set & lose_set)
-                board_role_names = common if len(common) >= 2 else [r for r in win_roles if r not in set(pos_cands)]
-                if not board_role_names:
-                    continue
+                # 仅在双方确有共同棋盘（>=2 名共享角色）时把共享角色作为棋盘上下文；
+                # 当两套阵容毫无交集（common < 2）时不再把 winner 剩余角色泄漏进上下文，避免自对弈噪声污染特征分布。
+                board_role_names = common if len(common) >= 2 else []
                 board_ctx_units = [win_unit_by_role.get(r, {"role": r, "star": 1}) for r in board_role_names]
                 bench_ctx = list(item.get("winner_bench") or ())
                 bag_ctx = list(item.get("winner_bag_items") or item.get("items") or ())
@@ -494,7 +494,7 @@ class LineupDatasetBuilder:
                         best_bc = int(cnt or 0); main_bond = bns
                 sup_bonds = tuple(str(bn).strip() for bn in wb.keys() if str(bn).strip() in self._support_bond_pool and str(bn).strip() != main_bond)
                 max_pop = max(len(win_roles), int(wm.get("level") or (4 if plane == 1 else (7 if plane == 2 else 9))))
-                cur_pop = min(max_pop, len(board_ctx_units))
+                cur_pop = min(max_pop, len(board_ctx_units) if board_ctx_units else max(1, len(win_roles) - len(pos_cands)))
                 gold = int(wm.get("gold") if wm.get("gold") is not None else (item.get("gold") or (15 if plane == 1 else 28)))
                 hp = int(wm.get("hp") if wm.get("hp") is not None else 85)
                 stage_code = str(item.get("stage_id") or "")
