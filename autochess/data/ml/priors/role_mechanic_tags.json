@@ -1840,7 +1840,7 @@
       },
       "community_tier": "A",
       "community_sentiment": "梦境交织体系动得最快的3费强辅兼追击引擎：一旦持有梦境交织星徽给绝对主C佩戴，抓大丽花可最快触发共舞额外回合与+100%共舞增幅；无星徽时仍是中上功能辅。",
-      "reasoning": "结合实战高阶玩法：梦境交织星徽赋予绝对主C额外回合，大丽花凭全梦境最高行动频率与+100%舞伴共舞增幅成为顶级星徽联动引擎，上调至A档。",,
+      "reasoning": "结合实战高阶玩法：梦境交织星徽赋予绝对主C额外回合，大丽花凭全梦境最高行动频率与+100%舞伴共舞增幅成为顶级星徽联动引擎，上调至A档。",
       "evidence_sources": [
         "autochess/data/characters.json",
         "autochess/data/dreamweave_weights.json",

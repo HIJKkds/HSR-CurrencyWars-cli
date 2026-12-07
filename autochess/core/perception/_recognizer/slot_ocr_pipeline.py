@@ -539,7 +539,7 @@ class SlotOcrPipeline:
                 exp_text, exp_score = _text_pair(idx_d, det["box"], mode="text", det_skip_override=False)
                 clean_exp_text = str(exp_text or "").strip()
                 exp_prog = parse_exp_progress(clean_exp_text)
-                if exp_prog is None and det_skip:
+                if exp_prog is None:
                     # 兜底：若 btn_buy_exp 框偏紧漏掉上方进度条，向外小幅扩展 18% 高度再读一次
                     bx = det.get("box")
                     if isinstance(bx, (list, tuple)) and len(bx) >= 4:

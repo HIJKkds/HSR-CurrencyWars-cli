@@ -492,11 +492,11 @@ class CombatBidRules:
                               f"场上未满人口({ledger.current_pop}/{ledger.max_capacity})且备战席无可上阵非重名角色，点击金币展开商店补人",
                               {"tier": 3, "is_underpop_reopen": bool(visited)})
             return None
-        loo_swap_cache: Dict[int, Tuple[float, float]] = {}
+        loo_swap_cache: Dict[Tuple[int, int], Tuple[float, float]] = {}
 
         def _loo_swap_pair_scores(victim_slot: Any, incoming_slot: Any) -> Tuple[float, float]:
             """Symmetric leave-one-out swap scoring via the 58-dim lineup model."""
-            ckey = id(victim_slot)
+            ckey = (id(victim_slot), id(incoming_slot))
             if ckey in loo_swap_cache:
                 return loo_swap_cache[ckey]
             v_role = str(getattr(victim_slot, "role_name", "") or "").strip()
@@ -575,7 +575,12 @@ class CombatBidRules:
                 if engine._drag_allowed("unit_replacement", best_bench.role_name, best_bench.center, victim.center, probe=True):
                     return _drag(4, "unit_replacement", best_bench.role_name, best_bench.center, victim.center, f"主力/辅助同排优先替换：备战席【{best_bench.role_name}】替换场上无关角色【{victim.role_name}】")
             elif known_occupied:
-                replaceable = [f for f in known_occupied if not (_has_main_bond(f.role_name) and not _has_main_bond(best_bench.role_name)) and not _breaks_sole_role_coverage(f, best_bench.role_name)]
+                has_loo_model = bool(combat_scorer is not None and getattr(combat_scorer, "is_available", False))
+                replaceable = [
+                    f for f in known_occupied
+                    if (has_loo_model or not (_has_main_bond(f.role_name) and not _has_main_bond(best_bench.role_name)))
+                    and not _breaks_sole_role_coverage(f, best_bench.role_name)
+                ]
                 if replaceable:
                     lowest_field = sorted(replaceable, key=_replace_prio)[0]
                     v_loo_sc, in_loo_sc = _loo_swap_pair_scores(lowest_field, best_bench)
@@ -759,7 +764,7 @@ class CombatBidRules:
                         )
                         if isinstance(econ_p, dict):
                             p_open = float((econ_p.get("probs") or {}).get("open_shop", 0.0) or 0.0)
-                            if econ_p.get("action") == "open_shop" or reroll_c_t55 == 0 or (cur_gold >= 3 and p_open >= 0.40):
+                            if econ_p.get("action") == "open_shop" or reroll_c_t55 == 0:
                                 return _click(5.5, "shop_open", gold_btn, gold_btn.get("center", (0, 0)), gold_btn.get("box", [0, 0, 0, 0]),
                                               f"v2.1 model prep open_shop (p={p_open:.2f}, gold={cur_gold}, hp={hp_t55})")
                             return None
@@ -775,7 +780,7 @@ class CombatBidRules:
                                 avg_board_star=avg_st_t55, primary_carry_star=pc_star_t55, pair_count=pair_cnt_t55,
                                 shop_open=False, round_shop_opened=True, allowed_actions=("hold_close", "open_shop"),
                             )
-                            if isinstance(econ_re, dict) and econ_re.get("action") == "open_shop" and float(econ_re.get("confidence", 0.0) or 0.0) >= 0.55:
+                            if isinstance(econ_re, dict) and econ_re.get("action") == "open_shop":
                                 return _click(5.5, "shop_open", gold_btn, gold_btn.get("center", (0, 0)), gold_btn.get("box", [0, 0, 0, 0]),
                                               f"v2.1 model reopen_shop after gold gain ({last_exit_g}->{cur_gold}, conf={float(econ_re.get('confidence', 0.0)):.2f})",
                                               {"is_model_reopen": True})

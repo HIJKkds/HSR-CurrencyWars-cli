@@ -575,15 +575,16 @@ def apply_interest_awareness_shaping(
     out = np.asarray(w, dtype=np.float32).copy()
     if X.ndim != 2 or X.shape[1] < 24 or len(out) != len(X):
         return out
-    gold_norm = X[:, 0]
-    excess_int = X[:, 3]
-    free_ref = X[:, 7] > 0.5
-    hp_norm = X[:, 8]
-    plane_12 = X[:, 11] <= 0.70
-    not_boss = X[:, 14] < 0.75
-    no_free_pop = X[:, 16] < 0.5
-    shop_open = X[:, 22] > 0.5
-    round_opened = X[:, 23] > 0.5
+    _idx = {name: i for i, name in enumerate(MACRO_FEATURE_NAMES)}
+    gold_norm = X[:, _idx.get("gold_norm", 0)]
+    excess_int = X[:, _idx.get("excess_above_interest", 3)]
+    free_ref = X[:, _idx.get("free_refresh_avail", 7)] > 0.5
+    hp_norm = X[:, _idx.get("hp_norm", 8)]
+    plane_12 = X[:, _idx.get("stage_plane_norm", 11)] <= 0.70
+    not_boss = X[:, _idx.get("is_boss_or_final", 14)] < 0.75
+    no_free_pop = X[:, _idx.get("has_free_pop_slot", 16)] < 0.5
+    shop_open = X[:, _idx.get("shop_open", 22)] > 0.5
+    round_opened = X[:, _idx.get("round_shop_opened", 23)] > 0.5
 
     healthy_mid = (hp_norm >= 0.55) & plane_12 & not_boss
 

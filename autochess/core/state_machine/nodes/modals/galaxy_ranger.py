@@ -31,11 +31,22 @@ class GalaxyRangerHandler:
         gr_kw = modal_ctx.ui_keywords.get("galaxy_ranger") or {}; bond_name = str(gr_kw.get("bond_name") or _FALLBACK_BOND_NAME)
         excluded_set = {resolve_role_name(pe, str(r)) or str(r).strip() for r in (prefs.get("ranger_excluded_roles") or ()) if str(r).strip()}; preferred_set = {resolve_role_name(pe, str(r)) or str(r).strip() for r in (prefs.get("ranger_preferred_roles") or ()) if str(r).strip()}
         pool = [pair for pair in matched if (resolve_role_name(pe, pair[1]) or pair[1]) not in excluded_set and pair[1] not in excluded_set] or matched
+        ml_bonuses: Dict[str, float] = {}
+        lm_scorer = getattr(pe, "lineup_model_scorer", None) if pe is not None else None
+        if lm_scorer is not None and getattr(lm_scorer, "is_available", False) and bl is not None:
+            try:
+                board_r = [str(getattr(u, "role_name", "") or "").strip() for u in (getattr(bl, "field_slots", ()) or ()) if getattr(u, "is_occupied", False) and getattr(u, "role_name", "")]
+                bench_r = [str(getattr(u, "role_name", "") or "").strip() for u in (getattr(bl, "bench_slots", ()) or ()) if getattr(u, "is_occupied", False) and getattr(u, "role_name", "")]
+                cand_r = [r for _, r in pool if r]
+                ml_bonuses = lm_scorer.score_candidates(board_r, bench_r, cand_r, ctx=ctx, ledger=bl) or {}
+            except Exception:
+                ml_bonuses = {}
         def _score_ranger_role(role: str) -> float:
             if pe is None: sc = 100.0
             elif hasattr(pe, "_score_role_effective"): sc = float(pe._score_role_effective(role))
             else: sc = float(pe.calculate_role_score(role))
             std_r = resolve_role_name(pe, role) or role
+            sc += float(ml_bonuses.get(role, ml_bonuses.get(std_r, 0.0)) or 0.0)
             if role in preferred_set or std_r in preferred_set: sc += 500.0
             return sc
         role_by_id = {id(card): role for card, role in pool}; picked_roles: List[str] = []

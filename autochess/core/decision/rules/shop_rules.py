@@ -154,7 +154,8 @@ class ShopRules:
         stage: Optional[str] = None, occupied_field_units: List[Any], deployable_bench_std_names: Set[str],
         eff_tempo: str, settings: Any,
         bench_count: int = 0, primary_carry_star: int = 1, pair_count: int = 0,
-        best_card_margin: float = -0.5, exp_progress: Optional[Mapping[str, Any]] = None,
+        best_card_margin: float = -0.5, shop_buyable_good_count: int = 0,
+        exp_progress: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
         rm, ov = engine.runtime_modifiers, engine.special_overrides; ov_suppress = getattr(ov, "suppress_reroll_below_target", None) if ov is not None else None
         suppress_reroll = bool(ov_suppress) if ov_suppress is not None else ( bool(getattr(rm, "suppress_reroll_below_target", False)) if rm is not None else False)
@@ -209,28 +210,17 @@ class ShopRules:
                 surplus_clicks = max(surplus_clicks, max(0, (effective_gold - fast_floor) // c))
             return max(1, min(6, exp_clicks_needed, max_affordable, max(1, surplus_clicks)))
 
-        if suppress_reroll and max_p < target_level and player_hp > safe_hp_floor and not is_final_stage:
-            if max_p < max_level_limit and effective_gold >= 4 and exp_mult > 0.0 and _intent(exp_mult, "exp"):
-                return _shop_result("buy_exp", f"速高人口策略({eff_tempo})低于目标等级({max_p}/{target_level})且血量安全({player_hp}>{safe_hp_floor})：优先购买经验升级", times=_compute_buy_exp_times())
-            if reroll_cost == 0: return _shop_result("refresh_shop", "触发免费刷新(reroll_cost=0)：白嫖刷新商店", reroll_cost=0)
-            return _shop_result("shop_close", f"速高人口策略({eff_tempo})低于目标等级({max_p}/{target_level})：抑制低级搜牌留钱升人口")
         is_fast_tempo = bool(suppress_reroll and target_level > max_p); effective_cur_p = int(cur_p) if cur_p is not None else len(occupied_field_units); field_full = effective_cur_p >= max_p > 0
-        bench_waiting = len(deployable_bench_std_names) > 0 and effective_cur_p >= max_p; can_try_buy_exp = ((not is_final_stage) and not (hp_tier == "critical" and max_p >= 9)
-                           and max_p < max_level_limit and effective_gold >= 4 and exp_mult > 0.0
-                           and (max_p < 9 or is_fast_tempo or field_full or bench_waiting or exp_mult >= 1.25))
-        exp_extra_weight = 0.18 if bench_waiting else 0.0
-        if reroll_cost == 0:
-            if (can_try_buy_exp and exp_mult > 1.0 and (is_fast_tempo or field_full or bench_waiting) and _intent(exp_mult, "exp", exp_extra_weight)):
-                return _shop_result("buy_exp", "金币意向判定通过且买经验权重偏高：优先购买经验升级人口", times=_compute_buy_exp_times())
-            return _shop_result("refresh_shop", "触发免费刷新(reroll_cost=0)：直接白嫖刷新商店", reroll_cost=0)
+        bench_waiting = len(deployable_bench_std_names) > 0 and effective_cur_p >= max_p
+        exp_cost_val = 4
+        if hasattr(engine, "get_effective_buy_exp_cost"):
+            exp_cost_val = max(0, int(engine.get_effective_buy_exp_cost() or 4))
+        can_buy_exp_legal = (not is_final_stage) and max_p < max_level_limit and effective_gold >= exp_cost_val and exp_mult > 0.0
         known_field_stars = [max(1, _unit_star(u)) for u in occupied_field_units if engine._extract_unit_raw_name(u) and not engine.is_placeholder_unit(u)]
         avg_board_star = (sum(known_field_stars) / float(len(known_field_stars))) if known_field_stars else 1.0
         lm_scorer = getattr(engine, "lineup_model_scorer", None)
         if lm_scorer is not None and getattr(lm_scorer, "has_economy_head", False):
             try:
-                exp_cost_val = 4
-                if hasattr(engine, "get_effective_buy_exp_cost"):
-                    exp_cost_val = max(0, int(engine.get_effective_buy_exp_cost() or 4))
                 is_boss_node = bool(stage_info is not None and (stage_info.is_boss or stage_info.is_final))
                 is_enc_node = bool(stage_info is not None and stage_info.is_encounter)
                 stage_plane_val = int(stage_info.plane) if stage_info is not None else (1 if max_p <= 5 else (2 if max_p <= 7 else 3))
@@ -254,9 +244,9 @@ class ShopRules:
                     shop_open=True,
                     round_shop_opened=True,
                     shop_best_card_margin=float(best_card_margin),
-                    shop_buyable_good_count=0,
+                    shop_buyable_good_count=int(max(0, shop_buyable_good_count)),
                     allowed_actions=("hold_close", "buy_exp", "refresh_shop"),
-                    can_buy_exp_override=bool(can_try_buy_exp),
+                    can_buy_exp_override=bool(can_buy_exp_legal),
                     can_refresh_override=bool(effective_gold >= reroll_cost),
                 )
                 if isinstance(econ, dict):
@@ -267,15 +257,27 @@ class ShopRules:
                         f"v2.1 model economy(act={act_choice}, conf={conf:.2f}, gold={effective_gold}, "
                         f"exp={float(probs.get('buy_exp', 0.0)):.2f}, roll={float(probs.get('refresh_shop', 0.0)):.2f}, "
                         f"hold={float(probs.get('hold_close', 0.0)):.2f}, hp={player_hp}, pop={effective_cur_p}/{max_p}, "
-                        f"star={avg_board_star:.2f}, pairs={pair_count})"
+                        f"star={avg_board_star:.2f}, pairs={pair_count}, good={shop_buyable_good_count})"
                     )
-                    if act_choice == "buy_exp" and can_try_buy_exp:
+                    if act_choice == "buy_exp" and can_buy_exp_legal:
                         return _shop_result("buy_exp", diag, times=_compute_buy_exp_times(exp_cost_val))
                     if act_choice == "refresh_shop" and effective_gold >= reroll_cost:
                         return _shop_result("refresh_shop", diag, reroll_cost=reroll_cost)
                     return _shop_result("shop_close", diag)
             except Exception as exc:
-                logger.debug("v2.1 economy head shop inference fallback: %s", exc)
+                logger.debug("v2.2 economy head shop inference fallback: %s", exc)
+        if suppress_reroll and max_p < target_level and player_hp > safe_hp_floor and not is_final_stage:
+            if max_p < max_level_limit and effective_gold >= 4 and exp_mult > 0.0 and _intent(exp_mult, "exp"):
+                return _shop_result("buy_exp", f"速高人口策略({eff_tempo})低于目标等级({max_p}/{target_level})且血量安全({player_hp}>{safe_hp_floor})：优先购买经验升级", times=_compute_buy_exp_times())
+            if reroll_cost == 0: return _shop_result("refresh_shop", "触发免费刷新(reroll_cost=0)：白嫖刷新商店", reroll_cost=0)
+            return _shop_result("shop_close", f"速高人口策略({eff_tempo})低于目标等级({max_p}/{target_level})：抑制低级搜牌留钱升人口")
+        can_try_buy_exp = (can_buy_exp_legal and not (hp_tier == "critical" and max_p >= 9)
+                           and (max_p < 9 or is_fast_tempo or field_full or bench_waiting or exp_mult >= 1.25))
+        exp_extra_weight = 0.18 if bench_waiting else 0.0
+        if reroll_cost == 0:
+            if (can_try_buy_exp and exp_mult > 1.0 and (is_fast_tempo or field_full or bench_waiting) and _intent(exp_mult, "exp", exp_extra_weight)):
+                return _shop_result("buy_exp", "金币意向判定通过且买经验权重偏高：优先购买经验升级人口", times=_compute_buy_exp_times())
+            return _shop_result("refresh_shop", "触发免费刷新(reroll_cost=0)：直接白嫖刷新商店", reroll_cost=0)
         weak_board_stars = bool(known_field_stars and avg_board_star < 1.45)
         low_hp_roll_urgency = bool(
             (hp_tier == "critical" and max_p >= 5 and not bench_waiting)
@@ -620,6 +622,12 @@ class ShopRules:
                 if owned_star_counts.get(std_u, {}).get(1, 0) >= 2 and owned_max_star.get(std_u, 1) < 3:
                     seen_pair_stds.add(std_u)
         best_margin = ((float(scored_cards[0]["score"]) - float(buy_threshold)) / 35.0) if scored_cards else -0.5
+        buyable_good_cnt = sum(
+            1 for it in scored_cards
+            if (not it.get("is_bench_stalled_max"))
+            and int(it.get("cost", 0) or 0) <= int(effective_gold)
+            and (float(it.get("score", 0.0) or 0.0) >= float(buy_threshold) or bool(it.get("is_wishlist")))
+        )
         exp_progress_ctx = None
         if isinstance(getattr(ctx_obj, "extra_info", None), Mapping):
             exp_progress_ctx = ctx_obj.extra_info.get("exp_progress")
@@ -633,7 +641,8 @@ class ShopRules:
                                                  bench_count=int(bench_occupied),
                                                  primary_carry_star=int(primary_carry_star),
                                                  pair_count=len(seen_pair_stds),
-                                                 best_card_margin=min(0.0, float(best_margin)),
+                                                 best_card_margin=float(best_margin),
+                                                 shop_buyable_good_count=int(buyable_good_cnt),
                                                  exp_progress=exp_progress_ctx)
 
 def score_cards_with_matcher(

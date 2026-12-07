@@ -434,7 +434,7 @@ class LineupModelScorer:
     def __init__(self, policy_engine: Optional[Any] = None, *, model_path: Optional[Path] = None,
                  meta_path: Optional[Path] = None, guides_path: Optional[Path] = None,
                  prior_path: Optional[Path] = None, modal_prior_path: Optional[Path] = None,
-                 max_pos_bonus: float = 45.0, max_neg_penalty: float = 25.0, enabled: bool = True,
+                 max_pos_bonus: float = 65.0, max_neg_penalty: float = 45.0, enabled: bool = True,
                  enable_self_play_prior: bool = False, enable_modal_synergy_prior: bool = True) -> None:
         data_dir = Path(get_data_dir()); self.model_path = Path(model_path) if model_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.onnx")
         self.meta_path = Path(meta_path) if meta_path is not None else (data_dir / "ml" / "models" / "lineup_ranker.meta.json")
@@ -876,7 +876,7 @@ class LineupModelScorer:
                 ar_map = (self._modal_synergy_prior.get("affix_role_bias") or {}) if (self._modal_synergy_prior and not is_v2_model) else {}
                 need_rtypes = bool((eff_affixes and not is_v2_model) or self._self_play_prior); out: Dict[str, float] = {}
                 for name, raw_logit in zip(known_cands, logits.tolist()):
-                    scaled = float(np.tanh(float(raw_logit) / 2.0)); bonus = scaled * (self.max_pos_bonus if scaled >= 0.0 else self.max_neg_penalty); std_n = _std_role(pe, name)
+                    scaled = float(np.tanh(float(raw_logit) / 2.5)); bonus = scaled * (self.max_pos_bonus if scaled >= 0.0 else self.max_neg_penalty); std_n = _std_role(pe, name)
                     c_bonds = _char_bonds_of(char_bonds_map, std_n, name); c_rtypes = _role_types(pe, std_n or name) if need_rtypes else ()
                     if (not is_v2_model) and self._modal_synergy_prior and environment:
                         eb_map = self._modal_synergy_prior.get("env_bond_bias") or {}

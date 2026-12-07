@@ -100,11 +100,12 @@ class TestBatchEconomyFailsafeAndRouter(unittest.TestCase):
 
         paused_reasons = []
         exe = ActionExecutor(dry_run=True)
-        runner = CurrencyWarGameRunner(
-            dry_run=True,
-            executor=exe,
-            on_failsafe_paused=lambda r: paused_reasons.append(r),
-        )
+        with patch("core.state_machine.runner.get_shared_capture", return_value=MagicMock()):
+            runner = CurrencyWarGameRunner(
+                dry_run=True,
+                executor=exe,
+                on_failsafe_paused=lambda r: paused_reasons.append(r),
+            )
         runner._board_ledger = ledger
         runner._running = True
 

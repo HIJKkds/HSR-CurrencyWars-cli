@@ -117,8 +117,8 @@ class CurrencyWarGameRunner:
                 return
             if self._running: return
             if hasattr(self.executor, "reset_abort"): self.executor.reset_abort()
-            if self.auto_restore_session: self._restore_session_if_available()
-            if getattr(GLOBAL_MATCH_STATE, "is_match_ended", False) and not self.auto_restore_session:
+            restored_session = bool(self._restore_session_if_available()) if self.auto_restore_session else False
+            if getattr(GLOBAL_MATCH_STATE, "is_match_ended", False) and not restored_session:
                 GLOBAL_MATCH_STATE.reset_for_new_match("runner_start")
                 self._reset_runtime_for_new_match()
                 self._last_match_id = str(getattr(GLOBAL_MATCH_STATE, "match_id", "") or "")

@@ -176,7 +176,21 @@ def check_aliases(data_dir: Path) -> CheckResult:
     equipment_domain, tree_domain = _name_set(equipment, filename="equipment.json"), _synthesis_tree_names(tree_doc)
     partner_domain = {canonical_name(v.get("partner_name")) for v in variants.values() if _is_map(v)} if _is_map(variants := partner_doc.get("by_variant_id")) else set()
     partner_domain.discard("")
-    domain = characters_domain | bonds_domain | tree_domain | partner_domain | equipment_domain
+    special_units_domain: Set[str] = set()
+    try:
+        import yaml as _yaml
+        sr_path = data_dir / "season_rules.yaml"
+        if sr_path.is_file():
+            sr_doc = _yaml.safe_load(sr_path.read_text(encoding="utf-8")) or {}
+            if _is_map(sr_doc) and _is_map(sr_doc.get("role_traits")):
+                special_units_domain = {
+                    canonical_name(k)
+                    for k, v in sr_doc["role_traits"].items()
+                    if _is_map(v) and v.get("is_special_entity") and canonical_name(k)
+                }
+    except Exception:
+        pass
+    domain = characters_domain | bonds_domain | tree_domain | partner_domain | equipment_domain | special_units_domain
     dangling: List[str] = []; equipment_targets = empty_slot_targets = 0
     for raw_key, raw_target in aliases.items():
         key, target = str(raw_key or "").strip(), canonical_name(raw_target)

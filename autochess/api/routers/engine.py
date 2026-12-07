@@ -90,7 +90,14 @@ def _agent_busy(detail_code: str, exc: Exception) -> HTTPException:
 
 @router.get("/session")
 def get_saved_session(request: Request):
-    return request.app.state.ctx.engine_service.get_saved_session()
+    raw = request.app.state.ctx.engine_service.get_saved_session()
+    if raw is None:
+        return None
+    try:
+        from api.schemas import SavedMatchSession
+        return SavedMatchSession.model_validate(raw).model_dump()
+    except Exception:
+        return raw
 
 
 @router.delete("/session")
@@ -106,6 +113,8 @@ def start_engine(request: Request, body: EngineStartRequest = EngineStartRequest
     try: return request.app.state.ctx.engine_service.start(dry_run=body.dry_run, target_matches=body.target_matches, resume_session=body.resume_session).model_dump()
     except AgentTakeoverActiveError as e: raise _agent_busy("AGENT_TAKEOVER_ACTIVE", e)
     except GameNotRunningError as e: raise _agent_busy("GAME_NOT_RUNNING", e)
+    except RuntimeError as e:
+        raise HTTPException(status_code=409, detail={"code": "FAILSAFE_CURSOR_AT_CORNER", "message": str(e)})
     except Exception as e:
         raise HTTPException(status_code=500, detail={"code": "ENGINE_START_FAILED", "message": str(e)})
 

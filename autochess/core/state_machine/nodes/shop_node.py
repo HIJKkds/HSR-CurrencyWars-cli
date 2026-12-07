@@ -169,6 +169,9 @@ class DecisionMakeNode(BaseStateNode):
                     last_reason = str(b_act.get("reason") or "")
                     if b_i + 1 < len(batch_acts):
                         time.sleep(0.11)
+                if not bought_names:
+                    outcome_holder["result"] = ActionResult(success = False, action_type = "shop_buy_empty", message = "no shop buy actions executed")
+                    return False
                 if len(bought_names) > 1:
                     msg = f"batch shop_buy x{len(bought_names)}: {', '.join(bought_names)}"
                 else:

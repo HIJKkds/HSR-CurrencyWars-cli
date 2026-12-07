@@ -191,7 +191,7 @@ _SPECS: Dict[str, tuple] = {
         ("main_bond_multiplier", 1.0), ("secondary_bond_multiplier", 1.0), ("main_bond_role_bonus", 35.0),
         ("support_bond_role_bonus", 25.0), ("main_bond_carry_bonus", 65.0), ("missing_role_type_bonus", 25.0),
         ("required_lineup_role_types", _T, ("主c", "辅助", "生存")), ("use_lineup_model", True),
-        ("lineup_model_max_bonus", 35.0), ("lineup_model_max_penalty", 20.0),
+        ("lineup_model_max_bonus", 65.0), ("lineup_model_max_penalty", 45.0),
         ("client_override_bond_weight", 50.0), ("client_override_char_bonus", 1000.0),
         ("candidate_main_bonds", _T, _DEFAULT_CANDIDATE_MAIN_BONDS),
         ("high_cost_support_roles", _T, _load_high_cost_support_roles()),
