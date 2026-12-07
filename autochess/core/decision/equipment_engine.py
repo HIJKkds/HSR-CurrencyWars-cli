@@ -113,6 +113,8 @@ class EquipmentManager:
         return self._tracker.verify_bag_item_stability(current_items, self._catalog, require_two_frame_confirm=require_two_frame_confirm)
     def resolve_equipment_name(self, item_name: str = "", *, raw_label_or_text: Optional[str] = None) -> str:
         return self._catalog.resolve_equipment_name(item_name, raw_label_or_text=raw_label_or_text)
+    def match_known_equipment(self, text: str = "") -> str:
+        return self._catalog.match_known_equipment(text)
     def resolve_character_name(self, role_name: str = "", policy: Optional[Any] = None, *, raw_label_or_text: Optional[str] = None) -> str:
         return self._catalog.resolve_character_name(role_name, policy=policy, raw_label_or_text=raw_label_or_text, default_policy=self.policy_engine)
     def get_official_recommended_roles(self, item_name: str) -> List[str]: return self._catalog.get_official_recommended_roles(item_name)

@@ -338,7 +338,23 @@ class ProtagonistSelectStateNode(BaseStateNode):
         if not shop_cards: return ActionResult(success = False, action_type = "protagonist_no_cards", message = "主角光环选择界面未检出 slot_shop")
         _extract_slot_ocr_if_needed(shop_cards, ctx); protagonist_slot: Optional[Dict[str, Any]] = None; protagonist_slot_role = ""; field_units: List[Dict[str, Any]] = []
         if front_slots:
-            protagonist_slot = min(front_slots, key = lambda d: _det_center(d)[1])
+            sw, sh = get_ctx_resolution(ctx)
+            anchor_cx, anchor_cy = float(sw) * 0.501, float(sh) * 0.443
+            centered = [
+                fs for fs in front_slots
+                if abs(float(_det_center(fs)[0]) - float(sw) * 0.50) <= float(sw) * 0.12
+                and float(sh) * 0.30 <= float(_det_center(fs)[1]) <= float(sh) * 0.56
+            ]
+            if centered:
+                protagonist_slot = min(
+                    centered,
+                    key=lambda d: (
+                        ((float(_det_center(d)[0]) - anchor_cx) / max(1.0, float(sw))) ** 2
+                        + ((float(_det_center(d)[1]) - anchor_cy) / max(1.0, float(sh))) ** 2
+                    ),
+                )
+            else:
+                protagonist_slot = min(front_slots, key = lambda d: _det_center(d)[1])
             for fs in front_slots:
                 is_protag = fs is protagonist_slot; rn = self._resolve_role_name(extract_slot_role_name(fs))
                 if _is_special_protagonist_excluded(rn, fs): continue

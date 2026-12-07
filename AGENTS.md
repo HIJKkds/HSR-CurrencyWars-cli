@@ -11,7 +11,7 @@
    - 自动战斗或画面波动期（`hud.auto_combat` / `hud.in_action` / `hud.auto_battle_visible` / `hud.screen_fluctuating` / `state.id == "combat"`）严禁读图，直接调用 `cw_act(action="wait_until", params={"until": "combat_end"})` 或 `until="ready"`（内置闪黑/过曝门禁与多帧连续确认）；
    - **无法识别稳定态兜底**：当非战斗稳定帧出现 `state.id == "unknown"` 且返回 `unknown_fallback` 时，具备视觉能力的 Agent 应读取 `unknown_fallback.image_path` 确认画面；纯文本 Agent 应读取 `unknown_fallback.ocr_elements`（含每段文本与像素中心坐标 `center`）并用 `click(x, y)` 定位操作。
    - **高危二次确认弹窗**：`modal.text` / `modal.danger_warning` 会显式透出居中确认框正文（如替换已有光环提示），确认前务必先读 `modal.text`。
-   - 知识库按需查询：开局先查 `cw_query(kind="lessons", max_chars=1500)` + `cw_query(kind="kb", name="index")`，再按需拉取单章或对应场景表（共 18 类，支持 `limit`/`offset` 分页与 `kind="prior"` 蒸馏先验）。
+   - 知识库按需查询（强引导）：开局先查 `cw_query(kind="lessons", max_chars=1500)`，锁定主 C 后直接调 1 次 **`cw_query(kind="playbook", name="<主C>")`** 拿齐站位/搭档限制/BIS散件配方/光环与首领词缀红线，再按需查其余场景表（共 19 类，支持 `limit`/`offset` 分页与 `next_queries` 链式引导）。
 4. **双轨隔离**：实机 `cw_act` 会自动接管并停止内置自动引擎；交还控制权时调用 `cw_daemon(command="release")`。在内置自动模式运行期间监考时，使用无侵入的 `cw_coach(command="poll")` 与 `cw_coach(command="guide")`。
 5. **安全红线**：`dry_run` 单调收紧；`reset_abort` 需显式 `confirm: true`；遵守「随便骰子」零装备规则与受保护角色禁卖守卫。
 6. **定量对局与结束评判**：可通过 `cw_config(target_matches=n)`（`0` 表示无限）设定目标局数（启动默认计入第 1 局，大厅首次检测到的开始按钮不重复计数）。会话结束评判为以下任一条件满足：① 用户主动终止；② `cw_observe` 返回 `hud.match_quota.quota_reached === true`（或 `cw_act(action="battle")` / `wait_until` 返回 `reason="match_quota_reached"`）。达标后应立即停止继续开局、记录本批战报并调用 `cw_daemon(command="release")` 交还控制权。

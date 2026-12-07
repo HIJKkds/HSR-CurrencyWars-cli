@@ -396,6 +396,36 @@ class EquipmentCatalog:
             self.resolve_equip_cache[clean] = res
             return res
 
+    def match_known_equipment(self, text: str = "") -> str:
+        """Return canonical equipment name ONLY when text matches a known season equipment; empty string otherwise."""
+        clean = str(text or "").strip()
+        if len(clean) < 2 or clean.lower() == "empty":
+            return ""
+        cand = self.resolve_equipment_name(clean)
+        if not cand:
+            return ""
+        norm_cand = normalize_equip_name(cand)
+        with self._lock:
+            if (
+                cand in self.basic_items
+                or cand in self.advanced_items
+                or cand in self.equipment_weights
+                or cand in self.codex_item_to_roles
+                or norm_cand in self.norm_canon_items
+                or norm_cand in self.norm_basic_items
+                or norm_cand in self.norm_advanced_items
+                or norm_cand in self.norm_eq_weights
+            ):
+                return cand
+        try:
+            from core.season.manager import get_season_manager
+            mgr = get_season_manager()
+            if mgr is not None and (mgr.get_equipment(cand) is not None or mgr.get_equipment(clean) is not None):
+                return cand
+        except Exception:
+            pass
+        return ""
+
     def _norm_role_match(self, value: Any) -> str:
         norm = normalize_equip_name(value)
         return next((c for c in self.character_preferences if normalize_equip_name(c) == norm), "")

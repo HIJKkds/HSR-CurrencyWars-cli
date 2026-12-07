@@ -15,7 +15,7 @@
 
 ### 1.2 双轨架构：自治引擎与 Agent 插件彻底解耦
 系统同时支持两种运行范式，并共享同一套视觉感知、赛季 SSOT 数据与安全执行底座：
-1. **自治对局引擎（内置状态机 + 40 维 ML 排序器）**：由 `autochess/core/state_machine/`、`autochess/core/decision/` 与 Tauri v2 桌面端（`autochess/desktop/` + `autochess/api/`）构成，适合全自动托管与后台挂机。
+1. **自治对局引擎（内置状态机 + 58 维双头策略模型 + 场景理解路由器）**：由 `autochess/core/state_machine/`、`autochess/core/decision/` 与统一 Tauri v2 桌面端（`autochess/desktop/` + `autochess/api/`）构成，适合全自动托管与后台挂机。策略层由 `lineup_ranker.onnx` 驱动，状态/交互理解层正通过 **Agent → 本地模型蒸馏飞轮** 逐步从 `state_rules.py` 演进为 `screen_state_router.onnx`（详见 [SCREEN_STATE_ROUTER_ARCHITECTURE.md](SCREEN_STATE_ROUTER_ARCHITECTURE.md)）。
 2. **外部 AI Agent 决策接口层（`autochess/core/agent_bridge/`）**：
    - **插件负责「眼与手」**：截屏、YOLO + ArcFace + DeepMetric + 星级模板 + PP-OCRv4 全套视觉感知、多模态状态判定、语义句柄映射（`front:i` / `back:i` / `bench:i` / `shop:i` / `bag:i` / `card:i` / `btn:*`）、赛季知识库只读查询与拟人键鼠操控。
    - **Agent 负责「大脑」**：只消费紧凑 JSON 快照并下发语义动作（支持 `observe_after` 与原子 `batch`），通过常驻本地守护进程实现零冷启动（单帧 `< 150ms`），同时原生适配 **Antigravity CLI 插件（`currency-wars-cli`）** 与 **DeepSeek Harness 原生 Cordis 插件（`dsh-currency-wars`，7 个原生 `cw_*` 工具）**。
@@ -111,3 +111,4 @@
 - 决策与控制中枢说明：[../autochess/README.md](../autochess/README.md)
 - 视觉感知底座说明：[../YOLO/README.md](../YOLO/README.md)
 - 模型重训交接手册：[RETRAIN_HANDOFF_YOLO_V15.md](RETRAIN_HANDOFF_YOLO_V15.md)、[RETRAIN_HANDOFF_ARCFACE_V2.md](RETRAIN_HANDOFF_ARCFACE_V2.md)
+- 双模式场景理解路由器与 Agent 蒸馏演进路线：[SCREEN_STATE_ROUTER_ARCHITECTURE.md](SCREEN_STATE_ROUTER_ARCHITECTURE.md)

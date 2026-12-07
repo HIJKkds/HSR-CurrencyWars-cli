@@ -952,15 +952,76 @@
       "summary": "Pick up a dropped mineral."
     },
     {
-      "name": "open_train_shop",
-      "params": {},
+      "name": "roll_and_buy",
+      "params": {
+        "targets": {
+          "type": "string[]|string",
+          "required": true,
+          "description": "Target character names to buy while rolling in regular shop."
+        },
+        "max_rolls": {
+          "type": "integer (0..50)",
+          "default": 10
+        },
+        "min_gold": {
+          "type": "integer (0..999)",
+          "default": 0
+        },
+        "max_buys": {
+          "type": "integer (0..50)",
+          "default": 0
+        },
+        "stop_on_hit": {
+          "type": "boolean",
+          "default": false
+        },
+        "use_hotkeys": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use hardware scancodes 1-5 (buy) and D (refresh) in regular shop with click fallback."
+        }
+      },
+      "handle_domains": [
+        "shop",
+        "refresh"
+      ],
+      "preconditions": [
+        "observed",
+        "regular shop open"
+      ],
+      "summary": "Atomically roll and buy target units in regular shop using 1-5/D hotkeys."
+    },
+    {
+      "name": "advance",
+      "params": {
+        "force": {
+          "type": "boolean",
+          "default": false
+        }
+      },
       "handle_domains": [
         "btn"
       ],
       "preconditions": [
         "observed"
       ],
-      "summary": "Open the train shop via the trailblaze badge."
+      "summary": "Settlement/continue advance alias (prefers btn:confirm, falls back to btn:battle)."
+    },
+    {
+      "name": "open_train_shop",
+      "params": {
+        "auto_close_shop": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "handle_domains": [
+        "btn"
+      ],
+      "preconditions": [
+        "observed"
+      ],
+      "summary": "Open the train shop via the trailblaze badge (auto-closes open regular shop first to avoid misbuys)."
     },
     {
       "name": "safe_exit",
@@ -1267,7 +1328,7 @@
     }
   ],
   "actions_legend": {
-    "count": 28,
+    "count": 30,
     "names": [
       "focus",
       "buy",
@@ -1275,6 +1336,7 @@
       "buy_exp",
       "toggle_shop",
       "battle",
+      "advance",
       "confirm",
       "pick_card",
       "deploy",
@@ -1285,6 +1347,7 @@
       "equip",
       "click_item",
       "pickup_mineral",
+      "roll_and_buy",
       "open_train_shop",
       "safe_exit",
       "hover",
@@ -1300,9 +1363,10 @@
     ]
   },
   "query_kinds": {
-    "count": 18,
+    "count": 19,
     "http_kinds": [
       "summary",
+      "playbook",
       "role",
       "bond",
       "item",
@@ -1330,6 +1394,14 @@
         "kind": "summary",
         "params": [],
         "summary": "Season asset overview (character / item / bond / recipe counts)."
+      },
+      {
+        "kind": "playbook",
+        "params": [
+          "name",
+          "bond"
+        ],
+        "summary": "One-call primary-carry compendium (carry position, support positions, top guides, BIS expanded recipes, halos, active boss/affix counters and redlines)."
       },
       {
         "kind": "role",

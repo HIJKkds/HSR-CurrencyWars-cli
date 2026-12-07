@@ -115,8 +115,10 @@ def _select_hud_single_line_box(cname: str, box: Sequence[float]) -> List[int]:
     x1, y1, x2, y2 = [int(round(float(v))) for v in box[:4]]
     aspect = max(1.0, float(y2 - y1)) / max(1.0, float(x2 - x1))
     if cname == "num_gold" and aspect >= 0.85:
-        # 商店折叠金币按钮：中段 (y∈[0.34,0.72], x∈[0.30,0.98]) 为单行大号金币数字
-        return _crop_sub_box(box, 0.30, 0.34, 0.98, 0.72)
+        # 商店折叠金币按钮：放宽横向裁剪并右扩 4px，防止两位/三位数金币（如 68）个位被截断成 6
+        sub = _crop_sub_box(box, 0.22, 0.30, 1.00, 0.76)
+        sub[2] = sub[2] + 4
+        return sub
     if cname == "num_stage" and aspect >= 0.45:
         # 阶段栏两行（上行「备战阶段」，下行「1-7」）：裁下半单行
         return _crop_sub_box(box, 0.05, 0.45, 0.95, 0.98)

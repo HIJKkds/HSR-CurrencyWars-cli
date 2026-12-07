@@ -20,11 +20,21 @@ Semantics:
 """
 from __future__ import annotations
 
+import json
 import re
 import threading
+import time
+from pathlib import Path
 from typing import Any, Dict, Optional, Sequence, Tuple
 
+from core.infra.config import get_data_dir
 from core.season.repository import get_data_repository
+
+DEFAULT_QUOTA_TTL_S = 4 * 3600.0
+
+
+def default_match_quota_path() -> Path:
+    return Path(get_data_dir()) / "runtime_match_quota.json"
 
 _CLEAN_RE = re.compile(r"[\s「」『』“”\"'《》【】\[\]()（）:：·•・,，。!！\?？]+")
 
@@ -112,9 +122,18 @@ def _normalize_state_id(state_id: Any) -> str:
 class MatchQuotaTracker:
     """Thread-safe quantitative match counter using rising-edge lobby start detection."""
 
-    def __init__(self, target_matches: int = 0, *, leave_frames: int = 2) -> None:
+    def __init__(
+        self,
+        target_matches: int = 0,
+        *,
+        leave_frames: int = 2,
+        persist_path: Optional[Path | str] = None,
+        ttl_s: float = DEFAULT_QUOTA_TTL_S,
+    ) -> None:
         self._lock = threading.RLock()
         self._leave_frames = max(1, int(leave_frames))
+        self._persist_path: Optional[Path] = Path(persist_path) if persist_path is not None else None
+        self._ttl_s: float = float(ttl_s)
         self.target_matches: int = max(0, int(target_matches or 0))
         self.matches_started: int = 1
         self.lobby_start_seen_count: int = 0
@@ -123,6 +142,47 @@ class MatchQuotaTracker:
         self._first_lobby_exempt_available: bool = True
         self._in_lobby_edge: bool = False
         self._non_lobby_streak: int = 0
+        if self._persist_path is not None and self.target_matches == 0:
+            self._load_persisted()
+
+    def _load_persisted(self) -> None:
+        if self._persist_path is None or not self._persist_path.exists():
+            return
+        try:
+            data = json.loads(self._persist_path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                return
+            saved_ts = float(data.get("updated_at") or 0.0)
+            if self._ttl_s > 0.0 and (time.time() - saved_ts) > self._ttl_s:
+                return
+            self.target_matches = max(0, int(data.get("target_matches") or 0))
+            self.matches_started = max(1, int(data.get("matches_started") or 1))
+            self.lobby_start_seen_count = max(0, int(data.get("lobby_start_seen_count") or 0))
+            self.quota_reached = bool(data.get("quota_reached", False))
+            self.stop_reason = str(data.get("stop_reason") or "")
+            self._first_lobby_exempt_available = bool(data.get("first_lobby_exempt_available", True))
+        except Exception:
+            return
+
+    def _save_persisted(self) -> None:
+        if self._persist_path is None:
+            return
+        try:
+            self._persist_path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "updated_at": round(time.time(), 3),
+                "target_matches": int(self.target_matches),
+                "matches_started": int(self.matches_started),
+                "lobby_start_seen_count": int(self.lobby_start_seen_count),
+                "quota_reached": bool(self.quota_reached),
+                "stop_reason": str(self.stop_reason or ""),
+                "first_lobby_exempt_available": bool(self._first_lobby_exempt_available),
+            }
+            tmp = self._persist_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(self._persist_path)
+        except Exception:
+            return
 
     def reset(self, target_matches: Optional[int] = None) -> Dict[str, Any]:
         """Reset counters for a fresh run (counts initial match as 1)."""
@@ -136,6 +196,7 @@ class MatchQuotaTracker:
             self._first_lobby_exempt_available = True
             self._in_lobby_edge = False
             self._non_lobby_streak = 0
+            self._save_persisted()
             return self.snapshot()
 
     def set_target(self, target_matches: int, *, reset_counters: bool = True) -> Dict[str, Any]:
@@ -148,6 +209,7 @@ class MatchQuotaTracker:
             if self.target_matches <= 0:
                 self.quota_reached = False
                 self.stop_reason = ""
+            self._save_persisted()
             return self.snapshot()
 
     def note_state(self, state_id: Any) -> Dict[str, Any]:
@@ -157,10 +219,15 @@ class MatchQuotaTracker:
         """
         norm_state = _normalize_state_id(state_id)
         with self._lock:
+            changed = False
             if norm_state in _IN_MATCH_STATE_IDS:
+                if self._first_lobby_exempt_available:
+                    changed = True
                 self._first_lobby_exempt_available = False
                 self._in_lobby_edge = False
                 self._non_lobby_streak = 0
+            if changed:
+                self._save_persisted()
             return self.snapshot()
 
     def observe(
@@ -178,8 +245,11 @@ class MatchQuotaTracker:
             has_lobby_btn = find_lobby_start_button(ctx) is not None
 
         with self._lock:
+            changed = False
             if not has_lobby_btn:
                 if norm_state in _IN_MATCH_STATE_IDS:
+                    if self._first_lobby_exempt_available:
+                        changed = True
                     self._first_lobby_exempt_available = False
                     self._in_lobby_edge = False
                     self._non_lobby_streak = 0
@@ -188,6 +258,8 @@ class MatchQuotaTracker:
                     if self._non_lobby_streak >= self._leave_frames:
                         self._in_lobby_edge = False
                         self._non_lobby_streak = 0
+                if changed:
+                    self._save_persisted()
                 return self.snapshot(lobby_start_visible=False)
 
             # Lobby start button is visible on this frame
@@ -195,6 +267,7 @@ class MatchQuotaTracker:
             if not self._in_lobby_edge:
                 self._in_lobby_edge = True
                 self.lobby_start_seen_count += 1
+                changed = True
                 if self._first_lobby_exempt_available:
                     self._first_lobby_exempt_available = False
                 else:
@@ -203,6 +276,8 @@ class MatchQuotaTracker:
                         self.stop_reason = "target_matches_reached"
                     else:
                         self.matches_started += 1
+            if changed:
+                self._save_persisted()
 
             return self.snapshot(lobby_start_visible=True)
 

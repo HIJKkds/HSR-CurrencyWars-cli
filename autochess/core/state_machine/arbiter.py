@@ -51,6 +51,8 @@ class StarStateMachine:
         self._inconsistent_streak: int = 0; self.last_best_score: float = 0.0
         self.last_breakdowns: Dict[str, Any] = {}; self._last_candidate_state: StateID = StateID.UNKNOWN
         self._same_candidate_streak: int = 0
+        self.enable_router_shadow: bool = bool(kwargs.get("enable_router_shadow", True))
+        self.last_router_shadow: Optional[Dict[str, Any]] = None
     def register_node(self, node: BaseStateNode) -> None: self.nodes[node.state_id] = node
     def get_state(self, state_id: StateID) -> Optional[BaseStateNode]: return self.nodes.get(state_id)
     def reset_history(self) -> None:
@@ -149,8 +151,44 @@ class StarStateMachine:
         if enforce_consistency and not is_consistent:
             diff = ctx.extra_info.get("frame_l1_diff", 0); logger.info("前后帧目标分布差距过大 (L1 diff=%s, motion_mad=%.2f)，画面处于动画过渡期，拦截状态流转。", diff, motion_mad)
             return StateID.UNKNOWN, None, 0.0, breakdowns
-        if best_node and best_score >= self.confidence_threshold: return best_node.state_id, best_node, best_score, breakdowns
+        if best_node and best_score >= self.confidence_threshold:
+            self._run_router_shadow(ctx, best_node.state_id, float(best_score))
+            return best_node.state_id, best_node, best_score, breakdowns
+        self._run_router_shadow(ctx, StateID.UNKNOWN, float(best_score))
         return StateID.UNKNOWN, None, best_score, breakdowns
+    def _run_router_shadow(self, ctx: PerceptionContext, rule_state: StateID, rule_score: float) -> None:
+        if not self.enable_router_shadow or ctx is None:
+            return
+        try:
+            from core.state_machine.distill_recorder import get_screen_distill_recorder
+            from core.state_machine.scene_features import extract_scene_features
+            from core.state_machine.screen_router import get_screen_state_router
+
+            router = get_screen_state_router()
+            if not router.is_available:
+                return
+            feats = extract_scene_features(ctx, include_visual=(getattr(ctx, "frame", None) is not None))
+            pred = router.predict_features(feats)
+            if pred is None:
+                return
+            pred_dict = pred.to_dict()
+            self.last_router_shadow = pred_dict
+            extra = getattr(ctx, "extra_info", None)
+            if isinstance(extra, dict):
+                extra["router_shadow"] = pred_dict
+            counts = extra.get("_cached_counts") if isinstance(extra, dict) else None
+            if counts is None:
+                counts = _count_detection_classes(getattr(ctx, "detections", None) or [])
+            get_screen_distill_recorder().record_shadow_event(
+                features=feats,
+                rule_state=rule_state.value,
+                rule_score=rule_score,
+                router_pred=pred_dict,
+                yolo_counts=counts,
+                source="local_shadow",
+            )
+        except Exception as exc:
+            logger.debug("ScreenStateRouter shadow skipped: %s", exc)
     def _sync_policy_bonds_to_match_state(self) -> None:
         pe = getattr(self, "policy_engine", None)
         if pe is None: return

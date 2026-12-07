@@ -113,8 +113,29 @@ def _nearest_prev(prev_slots: Sequence[Any], center: Tuple[int, int], role_name:
     if not cands: return None
     return min(cands, key=lambda pf: math.hypot(center[0] - pf.center[0], center[1] - pf.center[1]))
 
+def _has_protagonist_halo(role_name: str) -> bool:
+    if not role_name:
+        return False
+    try:
+        from core.state_machine.match_state import GLOBAL_MATCH_STATE
+        halos = getattr(GLOBAL_MATCH_STATE, "protagonist_halos", None)
+        if isinstance(halos, dict) and role_name in halos:
+            return True
+        if isinstance(halos, (list, tuple, set)) and role_name in halos:
+            return True
+        for attr in ("protagonist_role", "halo_roles"):
+            val = getattr(GLOBAL_MATCH_STATE, attr, None)
+            if isinstance(val, str) and val == role_name:
+                return True
+            if isinstance(val, (dict, list, tuple, set)) and role_name in val:
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def _sync_star(ledger: Any, reg: TraitRegistry, det: Any, name: str, is_occ: bool, matched_prev: Optional[Any], arb_key: str) -> Tuple[int, bool]:
-    """返回 (星级, 是否特殊实体)：特殊实体恒为 0★，普通单位按 star_probs 走贝叶斯仲裁并防止高星皇冠抖回 1★。"""
+    """Return (star, is_special): special entities stay 0-star; debounce halo-badge 2->3 spikes and crown 3->1 flickers."""
     if is_occ and (is_special_role(name, reg) or det.get("is_special_entity", False)): return int(StarLevel.NON_STAR), True
     prev_star = _safe_ocr_int(getattr(matched_prev, "star", None), None) if matched_prev is not None else None
     star_probs = det.get("star_probs") if isinstance(det.get("star_probs"), dict) else None
@@ -133,10 +154,45 @@ def _sync_star(ledger: Any, reg: TraitRegistry, det: Any, name: str, is_occ: boo
     if star is None or star <= 0: star = prev_star
     if star is None or star <= 0: star = 1
     if is_occ and star_probs: star = ledger.arbiter.arbitrate(arb_key, star, star_probs, det.get("ocr_match", {star: 1.0}))
-    # Same-instance monotonic guard: 3-star crowned carries cannot downgrade to 1-star from halo/crown occlusion.
-    if is_occ and prev_star is not None and prev_star >= 2 and star < prev_star:
+    streaks = getattr(ledger, "_star_transition_streaks", None)
+    if not isinstance(streaks, dict):
+        streaks = {}
+        try:
+            setattr(ledger, "_star_transition_streaks", streaks)
+        except Exception:
+            pass
+    # Upward jump guard: protagonist halo corner badges can flicker a 2-star unit as 3-star for 1 frame;
+    # require strong probability or 2 consecutive frames before locking into 3-star+.
+    if is_occ and prev_star is not None and prev_star in (1, 2) and star >= 3:
+        prob_cur = float(star_probs.get(star, star_probs.get(str(star), 0.0)) or 0.0) if star_probs else 0.0
+        has_halo = bool(det.get("has_protagonist_halo", False) or _has_protagonist_halo(name))
+        tr_key = (arb_key, "up", int(star))
+        cnt = int(streaks.get(tr_key, 0)) + 1
+        streaks[tr_key] = cnt
+        if has_halo:
+            allow_up = (prob_cur >= 0.92 and cnt >= 2) or cnt >= 3
+        else:
+            allow_up = (prob_cur >= 0.90) or (cnt >= 2)
+        if not allow_up:
+            return int(prev_star), False
+        streaks.pop(tr_key, None)
+    elif is_occ and prev_star is not None and prev_star >= 2 and star < prev_star:
+        # Downward monotonic guard: 3-star crowned carries cannot flicker down to 1-star,
+        # but allow recovering 3->2 if two consecutive high-confidence 2-star frames contradict a false 3-star lock.
+        prob_down = float(star_probs.get(star, star_probs.get(str(star), 0.0)) or 0.0) if star_probs else 0.0
+        if prev_star == 3 and star == 2 and prob_down >= 0.85:
+            tr_key = (arb_key, "down", 2)
+            cnt = int(streaks.get(tr_key, 0)) + 1
+            streaks[tr_key] = cnt
+            if cnt >= 2:
+                streaks.pop(tr_key, None)
+                return 2, False
+            return 3, False
         if prev_star >= 3 or max_star_prob < 0.90:
             star = int(prev_star)
+    else:
+        for k_stale in [k for k in list(streaks.keys()) if isinstance(k, tuple) and k[0] == arb_key]:
+            streaks.pop(k_stale, None)
     return star, False
 
 def _sync_items(det: Any, matched_prev: Optional[Any], shop_open_now: bool) -> Tuple[List[str], bool]:

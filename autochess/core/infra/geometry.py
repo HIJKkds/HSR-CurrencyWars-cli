@@ -17,6 +17,8 @@ from core.settings import GLOBAL_SETTINGS
 
 logger = logging.getLogger("Geometry")
 user32 = ctypes.windll.user32 if hasattr(ctypes, "windll") else None
+dwmapi = getattr(ctypes, "windll", None) and getattr(ctypes.windll, "dwmapi", None)
+_DWMWA_EXTENDED_FRAME_BOUNDS = 9
 
 
 class WINDOWPLACEMENT(ctypes.Structure):
@@ -57,15 +59,28 @@ class WindowGeometry:
         cli_rect: Tuple[int, int, int, int],
         client_origin: Tuple[int, int],
         desktop_size: Tuple[int, int],
+        dwm_rect: Optional[Tuple[int, int, int, int]] = None,
     ):
         self.hwnd, self.win_rect, self.cli_rect = hwnd, win_rect, cli_rect
         self.client_origin, self.desktop_size = client_origin, desktop_size
         self.win_width, self.win_height = win_rect[2] - win_rect[0], win_rect[3] - win_rect[1]
         self.cli_width, self.cli_height = cli_rect[2] - cli_rect[0], cli_rect[3] - cli_rect[1]
+        if dwm_rect is not None and (dwm_rect[2] - dwm_rect[0]) > 0 and (dwm_rect[3] - dwm_rect[1]) > 0:
+            self.dwm_rect: Tuple[int, int, int, int] = (
+                int(dwm_rect[0]), int(dwm_rect[1]), int(dwm_rect[2]), int(dwm_rect[3])
+            )
+        else:
+            self.dwm_rect = self.win_rect
+        self.dwm_width = self.dwm_rect[2] - self.dwm_rect[0]
+        self.dwm_height = self.dwm_rect[3] - self.dwm_rect[1]
         self.border_left = max(0, client_origin[0] - win_rect[0])
         self.title_bar_height = max(0, client_origin[1] - win_rect[1])
         self.border_right = max(0, self.win_rect[2] - (self.client_origin[0] + self.cli_width))
         self.border_bottom = max(0, self.win_rect[3] - (self.client_origin[1] + self.cli_height))
+        self.dwm_border_left = max(0, client_origin[0] - self.dwm_rect[0])
+        self.dwm_title_bar_height = max(0, client_origin[1] - self.dwm_rect[1])
+        self.dwm_border_right = max(0, self.dwm_rect[2] - (self.client_origin[0] + self.cli_width))
+        self.dwm_border_bottom = max(0, self.dwm_rect[3] - (self.client_origin[1] + self.cli_height))
 
     def __repr__(self):
         return (
@@ -115,12 +130,27 @@ class CoordinateTransformer:
         if vw <= 0 or vh <= 0:
             vw = user32.GetSystemMetrics(0)
             vh = user32.GetSystemMetrics(1)
+        dwm_rect_tuple: Optional[Tuple[int, int, int, int]] = None
+        if dwmapi is not None and not user32.IsIconic(hwnd) and rc_win.left > -30000:
+            try:
+                rc_dwm = wintypes.RECT()
+                hr = dwmapi.DwmGetWindowAttribute(
+                    wintypes.HWND(hwnd),
+                    ctypes.c_uint(_DWMWA_EXTENDED_FRAME_BOUNDS),
+                    ctypes.byref(rc_dwm),
+                    ctypes.sizeof(rc_dwm),
+                )
+                if hr == 0 and (rc_dwm.right - rc_dwm.left) > 0 and (rc_dwm.bottom - rc_dwm.top) > 0:
+                    dwm_rect_tuple = (int(rc_dwm.left), int(rc_dwm.top), int(rc_dwm.right), int(rc_dwm.bottom))
+            except Exception:
+                dwm_rect_tuple = None
         return WindowGeometry(
             hwnd=hwnd,
             win_rect=(rc_win.left, rc_win.top, rc_win.right, rc_win.bottom),
             cli_rect=(rc_cli.left, rc_cli.top, rc_cli.right, rc_cli.bottom),
             client_origin=(pt_origin.x, pt_origin.y),
             desktop_size=(vw, vh),
+            dwm_rect=dwm_rect_tuple,
         )
 
     @classmethod
@@ -148,20 +178,30 @@ class CoordinateTransformer:
     ) -> Tuple[int, int]:
         """在已取得的窗口几何上执行捕获帧→屏幕坐标换算（纯计算，不重复查询窗口）"""
         if cap_w is not None and cap_h is not None and cap_w > 0 and cap_h > 0:
-            is_window_framed = abs(cap_h - geom.win_height) < abs(cap_h - geom.cli_height)
-            if is_window_framed:
-                scale_x = geom.win_width / float(cap_w)
-                scale_y = geom.win_height / float(cap_h)
-                screen_x = geom.win_rect[0] + int(round(cap_x * scale_x))
-                screen_y = geom.win_rect[1] + int(round(cap_y * scale_y))
+            # WGC captures DWMWA_EXTENDED_FRAME_BOUNDS (no invisible Win10/11 shadow borders),
+            # whereas BitBlt captures GetClientRect. Match against the closest surface height.
+            dist_dwm = abs(cap_h - geom.dwm_height)
+            dist_win = abs(cap_h - geom.win_height)
+            dist_cli = abs(cap_h - geom.cli_height)
+            if min(dist_dwm, dist_win) < dist_cli:
+                if dist_dwm <= dist_win and geom.dwm_width > 0 and geom.dwm_height > 0:
+                    scale_x = geom.dwm_width / float(cap_w)
+                    scale_y = geom.dwm_height / float(cap_h)
+                    screen_x = geom.dwm_rect[0] + int(round(cap_x * scale_x))
+                    screen_y = geom.dwm_rect[1] + int(round(cap_y * scale_y))
+                else:
+                    scale_x = geom.win_width / float(cap_w)
+                    scale_y = geom.win_height / float(cap_h)
+                    screen_x = geom.win_rect[0] + int(round(cap_x * scale_x))
+                    screen_y = geom.win_rect[1] + int(round(cap_y * scale_y))
             else:
                 scale_x = geom.cli_width / float(cap_w)
                 scale_y = geom.cli_height / float(cap_h)
                 screen_x = geom.client_origin[0] + int(round(cap_x * scale_x))
                 screen_y = geom.client_origin[1] + int(round(cap_y * scale_y))
         else:
-            is_window_framed = geom.win_height > geom.cli_height + 10
-            base_x, base_y = (geom.win_rect[0], geom.win_rect[1]) if is_window_framed else geom.client_origin
+            is_window_framed = geom.dwm_height > geom.cli_height + 10
+            base_x, base_y = (geom.dwm_rect[0], geom.dwm_rect[1]) if is_window_framed else geom.client_origin
             screen_x = base_x + int(round(cap_x))
             screen_y = base_y + int(round(cap_y))
         return screen_x, screen_y
@@ -225,19 +265,26 @@ class CoordinateTransformer:
         if not geom:
             return int(round(cap_x)), int(round(cap_y))
         if cap_w > 0 and cap_h > 0:
-            is_window_framed = abs(cap_h - geom.win_height) < abs(cap_h - geom.cli_height)
+            dist_dwm = abs(cap_h - geom.dwm_height)
+            dist_win = abs(cap_h - geom.win_height)
+            dist_cli = abs(cap_h - geom.cli_height)
+            is_window_framed = min(dist_dwm, dist_win) < dist_cli
+            use_dwm = dist_dwm <= dist_win
         else:
-            is_window_framed = geom.win_height > geom.cli_height + 10
+            is_window_framed = geom.dwm_height > geom.cli_height + 10
+            use_dwm = True
         if not is_window_framed:
             scale_x = (geom.cli_width / float(cap_w)) if cap_w > 0 else 1.0
             scale_y = (geom.cli_height / float(cap_h)) if cap_h > 0 else 1.0
             return int(round(cap_x * scale_x)), int(round(cap_y * scale_y))
-        rel_x = max(0, cap_x - geom.border_left)
-        rel_y = max(0, cap_y - geom.title_bar_height)
-        border_r = getattr(geom, "border_right", 0)
-        border_b = getattr(geom, "border_bottom", 0)
-        valid_cap_w = max(1, (cap_w - geom.border_left - border_r) if cap_w > 0 else geom.cli_width)
-        valid_cap_h = max(1, (cap_h - geom.title_bar_height - border_b) if cap_h > 0 else geom.cli_height)
+        b_left = getattr(geom, "dwm_border_left", geom.border_left) if use_dwm else geom.border_left
+        b_top = getattr(geom, "dwm_title_bar_height", geom.title_bar_height) if use_dwm else geom.title_bar_height
+        b_right = getattr(geom, "dwm_border_right", getattr(geom, "border_right", 0)) if use_dwm else getattr(geom, "border_right", 0)
+        b_bottom = getattr(geom, "dwm_border_bottom", getattr(geom, "border_bottom", 0)) if use_dwm else getattr(geom, "border_bottom", 0)
+        rel_x = max(0, cap_x - b_left)
+        rel_y = max(0, cap_y - b_top)
+        valid_cap_w = max(1, (cap_w - b_left - b_right) if cap_w > 0 else geom.cli_width)
+        valid_cap_h = max(1, (cap_h - b_top - b_bottom) if cap_h > 0 else geom.cli_height)
         scale_x = geom.cli_width / float(valid_cap_w)
         scale_y = geom.cli_height / float(valid_cap_h)
         return int(round(rel_x * scale_x)), int(round(rel_y * scale_y))

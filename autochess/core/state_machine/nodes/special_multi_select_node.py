@@ -53,7 +53,7 @@ def _synthesize_equipment_cards_from_ocr(ctx: PerceptionContext, equipment_mgr: 
             x1, y1, x2, y2 = cx - 80.0, cy - 40.0, cx + 80.0, cy + 40.0
         if cy > 0.0 and not (0.12 * sh <= cy <= 0.88 * sh):
             continue
-        eq_name = equipment_mgr.resolve_equipment_name(raw_txt)
+        eq_name = equipment_mgr.match_known_equipment(raw_txt)
         if not eq_name or eq_name in seen_names:
             continue
         if any(abs(cx - _det_center(prev)[0]) < 0.06 * sw for prev in synth) and cx > 0.0:

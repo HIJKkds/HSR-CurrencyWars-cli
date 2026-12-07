@@ -385,7 +385,7 @@ def _has_special_modal_ocr_fallback_signal(ec: StateEvalContext) -> bool:
     try:
         from core.decision.equipment_engine import EquipmentManager
         eq_mgr = EquipmentManager()
-        matched_eq = sum(1 for t in card_texts if t and eq_mgr.resolve_equipment_name(t))
+        matched_eq = sum(1 for t in card_texts if t and eq_mgr.match_known_equipment(t))
         if matched_eq >= 2:
             return True
     except Exception:
@@ -430,6 +430,9 @@ def _has_ocr_equipment_modal_signal(ec: StateEvalContext) -> bool:
         return False
     modal_kws = _ui_kw("special_multi_select", "ocr_modal_fallback_keywords")
     has_modal_kw = bool(modal_kws and any(kw in merged for kw in modal_kws if kw))
+    # Avoid hijacking normal live prep/combat board when no explicit modal keyword is present
+    if ec.count("slot_bench") >= 4 and ec.count("slot_front") >= 4 and ec.count("btn_battle") >= 1 and not has_modal_kw:
+        return False
     # Avoid colliding with normal SUPPLY stage when multiple slot_item boxes are shown without explicit modal keyword
     if ec.count("slot_item") >= 2 and ec.count("slot_bench") == 0 and ec.count("slot_front") == 0 and not has_modal_kw:
         return False
@@ -459,7 +462,7 @@ def _has_ocr_equipment_modal_signal(ec: StateEvalContext) -> bool:
             cy = float(c[1]) if isinstance(c, (list, tuple)) and len(c) >= 2 else 0.0
         if cy > 0.0 and not (0.12 * sh <= cy <= 0.88 * sh):
             continue
-        eq_name = eq_mgr.resolve_equipment_name(raw_txt)
+        eq_name = eq_mgr.match_known_equipment(raw_txt)
         if not eq_name or eq_name in seen_names:
             continue
         if any(abs(cx - prev_cx) < 0.06 * sw for prev_cx, _ in matched_cols) and cx > 0.0:

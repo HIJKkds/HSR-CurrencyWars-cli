@@ -834,9 +834,10 @@ class TestPluginAndAgentBridgeAuditFixes(unittest.TestCase):
         # Contract parity & schema object check
         contract = json.loads((repo_root / "contract" / "cw-bridge.v1.json").read_text(encoding="utf-8"))
         self.assertIn("/api/v1/agent/release", contract["unified_backend"]["endpoints"])
-        self.assertEqual(contract["query_kinds"]["count"], 18)
+        self.assertEqual(contract["query_kinds"]["count"], 19)
+        self.assertIn("playbook", contract["query_kinds"]["http_kinds"])
         self.assertIn("prior", contract["query_kinds"]["http_kinds"])
-        self.assertEqual(len(contract["query_kinds"]["kinds"]), 18)
+        self.assertEqual(len(contract["query_kinds"]["kinds"]), 19)
         for entry in contract["query_kinds"]["kinds"]:
             self.assertIsInstance(entry, dict)
             self.assertIn("kind", entry)
@@ -1221,6 +1222,42 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         self.assertTrue(res.success)
         self.assertEqual(res.action_type, "special_equip_picked")
 
+    def test_prep_screen_hud_ocr_tokens_never_hijacked_as_special_multi_select(self):
+        from core.decision.equipment_engine import EquipmentManager
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.scorer import MultiModalScorer
+
+        em = EquipmentManager()
+        self.assertEqual(em.match_known_equipment("i0/3"), "")
+        self.assertEqual(em.match_known_equipment("出战"), "")
+        self.assertEqual(em.match_known_equipment("1-1"), "")
+        self.assertTrue(bool(em.match_known_equipment("火力风暴潮")))
+        self.assertTrue(bool(em.match_known_equipment("分身墨镜")))
+
+        dets = (
+            [{"class_name": "slot_front", "box": [600 + i * 90, 420, 680 + i * 90, 520]} for i in range(6)]
+            + [{"class_name": "slot_bench", "box": [400 + i * 90, 860, 480 + i * 90, 960]} for i in range(9)]
+            + [
+                {"class_name": "btn_battle", "box": [1652, 745, 1920, 830], "ocr_text": "出战"},
+                {"class_name": "btn_buy_exp", "box": [229, 857, 367, 1052]},
+                {"class_name": "num_pop", "box": [835, 251, 1034, 334], "ocr_text": "i0/3"},
+                {"class_name": "num_gold", "box": [1550, 860, 1700, 1020], "ocr_text": "3"},
+            ]
+        )
+        ocr_tokens = [
+            {"text": "1-1", "box": [450, 60, 520, 100], "center": (485, 80)},
+            {"text": "i0/3", "box": [835, 251, 1034, 334], "center": (934, 292)},
+            {"text": "出战", "box": [1652, 745, 1920, 830], "center": (1786, 787)},
+            {"text": "购买经验", "box": [229, 857, 367, 920], "center": (298, 888)},
+        ]
+        ctx = PerceptionContext(
+            frame=None, resolution=(1920, 1080), detections=dets,
+            ocr_tokens=ocr_tokens, all_ocr_text="1-1 i0/3 3 80 出战",
+        )
+        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx)), 0.0)
+        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.COMBAT, ctx)), 0.95)
+
     def test_runner_unknown_full_ocr_enrichment_throttled_and_combat_safe(self):
         import numpy as np
         from core.state_machine.context import PerceptionContext
@@ -1581,6 +1618,605 @@ class TestAgentExperienceOptimizations(unittest.TestCase):
             )
             self.assertIsNone(snap_combat.unknown_fallback)
             self.assertTrue(bool(snap_combat.hud.get("do_not_read_image")))
+
+    def test_prep_combat_state_not_auto_combat_and_combat_end_ignores_unknown_glitches(self):
+        from unittest.mock import patch
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+        from core.decision.board_ledger import BoardLedger
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.match_quota import MatchQuotaTracker
+
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge._executor = types.SimpleNamespace(is_fused=False)
+        bridge._last_ctx = None
+        bridge._last_snapshot = None
+        bridge._last_diagnostics = {"brightness": 120.0, "dhash": "1111"}
+        bridge._last_combat_ts = 0.0
+        bridge._last_combat_dhash = ""
+        bridge._recognizer = None
+        bridge._handle_targets = {}
+        bridge.ledger = BoardLedger()
+        bridge.match_quota = MatchQuotaTracker(target_matches=0)
+        bridge._sleep_releasing_lock = lambda _s: None
+
+        # 1. Closed-shop prep board (state.id == "combat", btn_battle ready, not in_action) -> auto_combat MUST be False
+        dets = [
+            {"class_name": "slot_front", "conf": 0.9, "box": [400 + i * 100, 420, 480 + i * 100, 520], "center": (440 + i * 100, 470)}
+            for i in range(6)
+        ] + [
+            {"class_name": "slot_bench", "conf": 0.9, "box": [320 + i * 100, 740, 400 + i * 100, 840], "center": (360 + i * 100, 790)}
+            for i in range(6)
+        ] + [
+            {"class_name": "btn_battle", "conf": 0.92, "box": [1620, 830, 1840, 920], "center": (1730, 875), "ocr_text": "出战"},
+            {"class_name": "num_gold", "conf": 0.9, "box": [1260, 950, 1340, 995], "center": (1300, 972)},
+        ]
+        ctx_prep = PerceptionContext(resolution=(1920, 1080), detections=dets, ocr_tokens=[{"text": "出战", "box": [1620, 830, 1840, 920], "center": (1730, 875)}], all_ocr_text="出战")
+        snap_prep = bridge._build_snapshot(
+            ctx=ctx_prep, report={"all_slots": []}, source="test", latency_ms={"total": 5.0},
+            annotated_image=None, with_hints=False, run_ocr=True,
+        )
+        self.assertEqual(snap_prep.state["id"], "combat")
+        self.assertFalse(bool(snap_prep.hud.get("auto_combat")))
+        self.assertFalse(bool(snap_prep.hud.get("do_not_read_image")))
+
+        # 2. wait_until(combat_end) ignores mid-battle unknown frames & exits on closed-shop prep board
+        snaps = iter([
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": True, "auto_combat": True, "is_modal": False}, "buttons": {}, "diagnostics": {"brightness": 115.0}},
+            # Transient mid-battle unknown frame (no modal, no battle button) -> MUST NOT match
+            {"ok": True, "state": {"id": "unknown"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {}, "diagnostics": {"brightness": 110.0}},
+            {"ok": True, "state": {"id": "unknown"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {}, "diagnostics": {"brightness": 112.0}},
+            # Combat finished -> closed-shop prep board (state=combat, auto_combat=False, battle button ready) x2 -> match!
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {"battle": {"handle": "btn:battle"}}, "diagnostics": {"brightness": 120.0}},
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {"battle": {"handle": "btn:battle"}}, "diagnostics": {"brightness": 121.0}},
+        ])
+        bridge.observe = lambda **_k: next(snaps)
+        with patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+            res = bridge._act_wait_until({"until": "combat_end", "poll_interval_s": 0.1, "confirm_frames": 2}, False)
+        self.assertTrue(res.ok)
+        self.assertEqual(res.detail.get("polls"), 5)
+        self.assertEqual(res.detail.get("state_id"), "combat")
+
+    def test_protagonist_slot_prefers_centered_halo_over_upper_board_front(self):
+        from unittest.mock import patch
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+        from core.decision.board_ledger import BoardLedger
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.match_quota import MatchQuotaTracker
+
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge._last_diagnostics = {"brightness": 120.0, "dhash": "2222"}
+        bridge._last_combat_ts = 0.0
+        bridge._last_combat_dhash = ""
+        bridge._recognizer = None
+        bridge._handle_targets = {}
+        bridge.ledger = BoardLedger()
+        bridge.match_quota = MatchQuotaTracker(target_matches=0)
+
+        # Off-center front:2 at (1032, 440) has smaller y than real centered halo slot at (962, 478)
+        dets = [
+            {"class_name": "slot_front", "conf": 0.9, "box": [992, 400, 1072, 480], "center": (1032, 440), "name": "藿藿"},
+            {"class_name": "slot_front", "conf": 0.9, "box": [922, 438, 1002, 518], "center": (962, 478), "name": ""},
+            {"class_name": "slot_shop", "conf": 0.9, "box": [500, 220, 740, 560], "center": (620, 390)},
+            {"class_name": "slot_shop", "conf": 0.9, "box": [1180, 220, 1420, 560], "center": (1300, 390)},
+        ]
+        ctx = PerceptionContext(resolution=(1920, 1080), detections=dets)
+        with patch("core.agent_bridge.runtime.MultiModalScorer.evaluate_state", side_effect=lambda sid, _c: 0.98 if sid == StateID.PROTAGONIST_SELECT else 0.0):
+            snap = bridge._build_snapshot(
+                ctx=ctx, report={"all_slots": []}, source="test", latency_ms={"total": 5.0},
+                annotated_image=None, with_hints=False, run_ocr=False,
+            )
+        self.assertEqual(snap.state["id"], "protagonist_select")
+        pslot = snap.modal.get("protagonist_slot") or {}
+        self.assertEqual(pslot.get("center"), [962, 478])
+
+    def test_click_item_verifies_box_open_and_deploy_auto_closes_shop(self):
+        from unittest.mock import patch
+        import numpy as np
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge._executor = types.SimpleNamespace(is_fused=False)
+        static_frame = np.full((1080, 1920, 3), 100, dtype=np.uint8)
+        bridge._last_ctx = types.SimpleNamespace(frame=static_frame, resolution=(1920, 1080))
+        bridge._last_frame_dhash = "xyz"
+        bridge._last_snapshot = {"hud": {"shop_open": True}}
+        bridge.ledger = types.SimpleNamespace(record_deploy=lambda *a, **k: None)
+        bridge._handle_targets = {
+            "bench:0": {"handle": "bench:0", "name": "简易武装箱", "clickable_box": True, "center": [500, 790], "box": [460, 750, 540, 830]},
+            "back:0": {"handle": "back:0", "name": "", "occupied": False, "center": [600, 720], "box": [560, 680, 640, 760]},
+            "btn:gold": {"handle": "btn:gold", "center": [1300, 972], "box": [1260, 950, 1340, 995]},
+        }
+        bridge._check_foreground_for_live_input = lambda _a, _d: None
+        bridge._has_live_frame_source = lambda: True
+        bridge._grab_post_drag_frame = lambda: static_frame.copy()
+        bridge._resolution = lambda: (1920, 1080)
+        bridge._geom = lambda: (1920, 1080, bridge._last_ctx)
+
+        # 1. click_item on unchanged frame -> retries then fails with box_not_opened
+        with patch("core.agent_bridge.runtime.click_target", return_value=True), \
+             patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+            res_box = bridge._act_click_item({"target": "bench:0"}, False)
+        self.assertFalse(res_box.ok)
+        self.assertEqual(res_box.reason, "box_not_opened")
+        self.assertEqual(res_box.detail.get("attempts"), 2)
+
+        # 2. deploy to back:0 while shop_open=True -> auto-closes shop before drag
+        clicks = []
+        with patch("core.agent_bridge.runtime.click_target", side_effect=lambda _ex, t, ctx=None: (clicks.append(t.get("handle")), True)[1]), \
+             patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+            bridge._drag_between = lambda *a, **k: (True, "", {})
+            res_dep = bridge._act_deploy({"from": "bench:0", "to": "back:0"}, False)
+        self.assertTrue(res_dep.ok)
+        self.assertTrue(res_dep.detail.get("auto_closed_shop"))
+        self.assertEqual(clicks, ["btn:gold"])
+
+    def test_match_quota_persists_across_reconnect(self):
+        import tempfile
+        from core.state_machine.match_quota import MatchQuotaTracker
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            qpath = Path(tmpdir) / "quota.json"
+            q1 = MatchQuotaTracker(target_matches=0, persist_path=qpath)
+            q1.set_target(3, reset_counters=True)
+            q1.observe(None, state_id="combat", lobby_btn_override=False)
+            q1.observe(None, state_id="lobby", lobby_btn_override=True)
+            self.assertEqual(q1.target_matches, 3)
+            self.assertEqual(q1.matches_started, 2)
+
+            # Simulate backend reconnect / fresh process
+            q2 = MatchQuotaTracker(target_matches=0, persist_path=qpath)
+            self.assertEqual(q2.target_matches, 3)
+            self.assertEqual(q2.matches_started, 2)
+            self.assertFalse(q2.quota_reached)
+
+    def test_dwm_extended_frame_bounds_zero_offset_wgc_mapping(self):
+        from core.infra.geometry import CoordinateTransformer, WindowGeometry
+
+        # Exact live Star Rail windowed geometry on 125% DPI monitor
+        geom = WindowGeometry(
+            hwnd=1,
+            win_rect=(791, 137, 2729, 1264),
+            cli_rect=(0, 0, 1920, 1080),
+            client_origin=(800, 175),
+            desktop_size=(2560, 1600),
+            dwm_rect=(799, 137, 2721, 1256),
+        )
+        # WGC 1922x1119 maps 1:1 onto dwm_rect with zero shadow stretch
+        self.assertEqual(CoordinateTransformer._to_screen(geom, 960, 930, cap_w=1922, cap_h=1119), (1759, 1067))
+        # BitBlt 1920x1080 maps 1:1 onto client_origin
+        self.assertEqual(CoordinateTransformer._to_screen(geom, 960, 892, cap_w=1920, cap_h=1080), (1760, 1067))
+
+    def test_observe_dropout_rescan_refresh_dedup_gold_conflict_and_phase(self):
+        from unittest.mock import patch
+        from core.agent_bridge.protocol import ObservationSnapshot
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+        from core.decision.board_ledger import BoardLedger
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.match_quota import MatchQuotaTracker
+
+        # 1. Dropout rescan triggers for shop_open + empty shop[] and prep + empty front[]
+        s_bad_shop = ObservationSnapshot(state={"id": "shop_decision"}, hud={"shop_open": True, "is_modal": False, "auto_combat": False}, shop=[])
+        s_ok_shop = ObservationSnapshot(state={"id": "shop_decision"}, hud={"shop_open": True, "is_modal": False, "auto_combat": False}, shop=[{"handle": "shop:0"}])
+        self.assertTrue(CurrencyWarsBridge._needs_dropout_rescan(s_bad_shop))
+        self.assertFalse(CurrencyWarsBridge._needs_dropout_rescan(s_ok_shop))
+        self.assertTrue(CurrencyWarsBridge._rescan_improved(s_bad_shop, s_ok_shop))
+
+        s_bad_front = ObservationSnapshot(state={"id": "combat"}, hud={"shop_open": False, "is_modal": False, "auto_combat": False}, board={"front": [], "back": []}, bench=[{"handle": "bench:0"}])
+        self.assertTrue(CurrencyWarsBridge._needs_dropout_rescan(s_bad_front))
+
+        # 2. Overlapping btn_refresh dedup + 1-to-1 card refresh_handle pairing + gold_conflict + hud.phase
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge._last_diagnostics = {"brightness": 120.0, "dhash": "3333"}
+        bridge._last_combat_ts = 0.0
+        bridge._last_combat_dhash = ""
+        bridge._recognizer = None
+        bridge._handle_targets = {}
+        bridge.ledger = BoardLedger()
+        bridge.ledger.current_gold = 23
+        bridge.match_quota = MatchQuotaTracker(target_matches=0)
+
+        dets = [
+            # 3 overlapping duplicate detections of the same left refresh button -> must dedup to 1 refresh:0
+            {"class_name": "btn_refresh", "conf": 0.92, "box": [440, 760, 520, 810], "center": (480, 785)},
+            {"class_name": "btn_refresh", "conf": 0.85, "box": [445, 762, 525, 812], "center": (485, 787)},
+            {"class_name": "btn_refresh", "conf": 0.78, "box": [442, 758, 522, 808], "center": (482, 783)},
+            # 3 modal cards spread across x=480, 960, 1440 -> ONLY card:0 should get refresh:0
+            {"class_name": "slot_shop", "conf": 0.9, "box": [360, 300, 600, 700], "center": (480, 500), "ocr_text": "卡A"},
+            {"class_name": "slot_shop", "conf": 0.9, "box": [840, 300, 1080, 700], "center": (960, 500), "ocr_text": "卡B"},
+            {"class_name": "slot_shop", "conf": 0.9, "box": [1320, 300, 1560, 700], "center": (1440, 500), "ocr_text": "卡C"},
+            # Conflicting gold OCR (239) vs ctx.gold (23)
+            {"class_name": "num_gold", "conf": 0.9, "box": [1260, 950, 1340, 995], "center": (1300, 972), "extracted_value": 23, "ocr_text": "239"},
+        ]
+        ctx = PerceptionContext(resolution=(1920, 1080), detections=dets)
+        with patch("core.agent_bridge.runtime.MultiModalScorer.evaluate_state", side_effect=lambda sid, _c: 0.95 if sid == StateID.STRATEGY_SELECT else 0.0):
+            snap = bridge._build_snapshot(
+                ctx=ctx, report={"all_slots": []}, source="test", latency_ms={"total": 5.0},
+                annotated_image=None, with_hints=False, run_ocr=True,
+            )
+        self.assertEqual(len(snap.buttons.get("refresh_all") or []), 1)
+        cards = snap.modal.get("cards") or []
+        self.assertEqual(cards[0].get("refresh_handle"), "refresh:0")
+        self.assertNotIn("refresh_handle", cards[1])
+        self.assertNotIn("refresh_handle", cards[2])
+        self.assertTrue(bool(snap.hud.get("gold_conflict")))
+        self.assertEqual((snap.hud.get("gold_candidates") or {}).get("btn_ocr"), 239)
+        self.assertEqual(snap.hud.get("phase"), "modal")
+
+    def test_wait_until_combat_end_post_battle_grace_and_auto_focus(self):
+        import time as _t
+        from unittest.mock import patch
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+
+        bridge = CurrencyWarsBridge.__new__(CurrencyWarsBridge)
+        bridge.require_foreground = True
+        bridge._auto_focus_on_input = True
+        bridge._last_snapshot = None
+        bridge._last_diagnostics = {"brightness": 120.0}
+        bridge._last_battle_click_ts = _t.monotonic()
+        bridge._sleep_releasing_lock = lambda _s: None
+
+        # 1. Auto-focus recovers foreground before rejecting
+        fg_state = {"fg": False, "calls": 0}
+        def _is_fg(hwnd=None):
+            return fg_state["fg"]
+        def _ensure_fg(hwnd=None, auto_focus=False):
+            fg_state["calls"] += 1
+            if auto_focus:
+                fg_state["fg"] = True
+                return True
+            return False
+        bridge._executor = types.SimpleNamespace(
+            is_fused=False,
+            get_game_hwnd=lambda: 12345,
+            is_game_foreground=_is_fg,
+            ensure_foreground_focus=_ensure_fg,
+        )
+        with patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+            self.assertIsNone(bridge._check_foreground_for_live_input("buy", False))
+        self.assertEqual(fg_state["calls"], 1)
+
+        # 2. Post-battle grace window prevents instant exit on pre-battle combat/prep frames before battle starts
+        snaps = iter([
+            # Pre-battle frames right after clicking battle (<4.5s, saw_combat=False) -> MUST NOT match
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {"battle": {"handle": "btn:battle"}}, "diagnostics": {"brightness": 120.0}},
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {"battle": {"handle": "btn:battle"}}, "diagnostics": {"brightness": 120.0}},
+            # Battle actually begins -> sets saw_combat=True
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": True, "auto_combat": True, "is_modal": False}, "buttons": {}, "diagnostics": {"brightness": 115.0}},
+            # Battle ends -> returns to prep board x2 -> NOW matches!
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {"battle": {"handle": "btn:battle"}}, "diagnostics": {"brightness": 120.0}},
+            {"ok": True, "state": {"id": "combat"}, "hud": {"in_action": False, "auto_combat": False, "is_modal": False}, "buttons": {"battle": {"handle": "btn:battle"}}, "diagnostics": {"brightness": 120.0}},
+        ])
+        bridge.observe = lambda **_k: next(snaps)
+        with patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+            res = bridge._act_wait_until({"until": "combat_end", "poll_interval_s": 0.1, "confirm_frames": 2}, False)
+        self.assertTrue(res.ok)
+        self.assertEqual(res.detail.get("polls"), 5)
+
+    def test_playbook_query_next_queries_affix_risk_blackbox_conf_and_extra_btn_coords(self):
+        from core.agent_bridge.coach_monitor import compute_blackbox_empirical_stats
+        from core.agent_bridge.runtime import CurrencyWarsBridge, _strip_snapshot_coords
+
+        bridge = CurrencyWarsBridge(lazy_vision=True, dry_run=True)
+        # 1. Playbook index & specific carry one-call compendium
+        pb_idx = bridge.query("playbook")
+        self.assertTrue(pb_idx.get("ok"))
+        self.assertEqual(pb_idx.get("mode"), "index")
+        self.assertGreater(pb_idx.get("count", 0), 5)
+
+        pb = bridge.query("playbook", name="阿格莱雅")
+        self.assertTrue(pb.get("ok"))
+        self.assertEqual((pb.get("carry") or {}).get("name"), "阿格莱雅")
+        self.assertIsInstance(pb.get("support_positions"), dict)
+        self.assertGreater(len(pb.get("bis_recipes") or []), 0)
+        self.assertIsInstance(pb.get("redlines"), list)
+        self.assertIn("next_queries", pb)
+
+        # 2. Affix includes risk_level & next_queries
+        af = bridge.query("affix", limit=5)
+        self.assertTrue(af.get("ok"))
+        self.assertIn("next_queries", af)
+        if af.get("affixes"):
+            self.assertIn(af["affixes"][0].get("risk_level"), ("high", "medium", "low"))
+
+        # 3. blackbox_stats tags low_sample confidence
+        bb = compute_blackbox_empirical_stats([
+            {"primary_carry": "阿格莱雅", "main_bond": "连击", "cleared": True, "rank_grade": "SSS", "final_hp": 80, "bosses": ["可可利亚"], "affixes": ["首领强化"]},
+        ])
+        self.assertEqual(bb["by_carry"]["阿格莱雅"]["confidence"], "low_sample")
+
+        # 4. Compact mode preserves buttons.extra[].center while stripping regular buttons
+        stripped = _strip_snapshot_coords({
+            "buttons": {
+                "battle": {"handle": "btn:battle", "box": [1, 2, 3, 4], "center": [2, 3]},
+                "extra": [{"handle": "btn:extra:0", "ocr": "关闭", "box": [1800, 50, 1880, 100], "center": [1840, 75]}],
+            }
+        })
+        self.assertNotIn("center", stripped["buttons"]["battle"])
+        self.assertEqual(stripped["buttons"]["extra"][0]["center"], [1840, 75])
+        self.assertNotIn("box", stripped["buttons"]["extra"][0])
+
+    def test_record_match_lesson_protection_and_ssot_query_polish(self):
+        import tempfile
+        from core.agent_bridge.coach_monitor import (
+            compute_blackbox_empirical_stats,
+            read_agent_lessons,
+            record_agent_lesson,
+            record_coach_match,
+        )
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+
+        # 1. record_coach_match formats list key_lessons cleanly & never overwrites curated record_agent_lesson
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mpath = Path(tmpdir) / "matches.jsonl"
+            spath = Path(tmpdir) / "stats.json"
+            lpath = Path(tmpdir) / "lessons.md"
+
+            # First: curated lesson for match_curated
+            cur = record_agent_lesson(
+                "精修教训：绯英锁主C不贪多余副C",
+                match_id="match_curated",
+                primary_carry="绯英",
+                main_bond="欢愉",
+                outcome="cleared",
+                rank_grade="SSS",
+                lessons_path=lpath,
+            )
+            self.assertTrue(cur.get("ok"))
+
+            # Subsequent record_coach_match for same match_id with list key_lessons MUST NOT clobber curated entry
+            r1 = record_coach_match(
+                {
+                    "match_id": "match_curated",
+                    "primary_carry": "绯英",
+                    "main_bond": "欢愉",
+                    "cleared": True,
+                    "rank_grade": "SSS",
+                    "final_hp": 72,
+                    "key_lessons": ["粗糙条目A", "粗糙条目B"],
+                },
+                memory_path=mpath,
+                stats_path=spath,
+                lessons_path=lpath,
+            )
+            self.assertTrue(r1.get("ok"))
+            self.assertTrue((r1.get("public_lesson") or {}).get("skipped"))
+            self.assertEqual((r1.get("public_lesson") or {}).get("reason"), "existing_match_lesson")
+
+            # New match_id with list key_lessons -> joins cleanly with '；', never Python list repr
+            r2 = record_coach_match(
+                {
+                    "match_id": "match_new",
+                    "primary_carry": "阿格莱雅",
+                    "main_bond": "连击",
+                    "cleared": True,
+                    "rank_grade": "SS",
+                    "final_hp": 64,
+                    "key_lessons": ["开局锁连击阿格莱雅", "光环优先选攻速"],
+                },
+                memory_path=mpath,
+                stats_path=spath,
+                lessons_path=lpath,
+            )
+            self.assertTrue(r2.get("ok"))
+            self.assertFalse(bool((r2.get("public_lesson") or {}).get("skipped")))
+
+            les = read_agent_lessons(lessons_path=lpath)
+            by_mid = {e["match_id"]: e["lesson"] for e in les.get("entries") or []}
+            self.assertEqual(by_mid.get("match_curated"), "精修教训：绯英锁主C不贪多余副C")
+            self.assertEqual(by_mid.get("match_new"), "开局锁连击阿格莱雅；光环优先选攻速")
+            self.assertNotIn("['", by_mid.get("match_new", ""))
+
+            # compute_blackbox_empirical_stats also formats list key_lessons cleanly
+            bb = compute_blackbox_empirical_stats([
+                {"match_id": "m1", "primary_carry": "阿格莱雅", "cleared": True, "key_lessons": ["要点1", "要点2"]},
+            ])
+            self.assertEqual(bb["recent_lessons"][0]["lesson"], "要点1；要点2")
+
+        # 2. SSOT query polish: prior_bias inline, boss critical-first, item equipment-first
+        bridge = CurrencyWarsBridge(lazy_vision=True, dry_run=True)
+        try:
+            st = bridge.query("strategy", name="专家招募", limit=5)
+            self.assertTrue(st.get("ok"))
+            st_rows = st.get("strategies") or []
+            self.assertGreater(len(st_rows), 0)
+            self.assertIn("prior_bias", st_rows[0])
+            self.assertTrue(any(isinstance(r.get("prior_bias"), float) for r in st_rows))
+
+            ev = bridge.query("environment", name="群攻概念股", limit=5)
+            self.assertTrue(ev.get("ok"))
+            ev_rows = ev.get("environments") or []
+            self.assertGreater(len(ev_rows), 0)
+            self.assertIsInstance(ev_rows[0].get("prior_bias"), float)
+
+            hl = bridge.query("halo", name="五冕之王", limit=5)
+            self.assertTrue(hl.get("ok"))
+            hl_rows = hl.get("halos") or []
+            self.assertGreater(len(hl_rows), 0)
+            self.assertIsInstance(hl_rows[0].get("prior_bias"), float)
+
+            # Bosses without active match surface critical bosses first on page 1
+            bs = bridge.query("boss", name="all", limit=5)
+            self.assertTrue(bs.get("ok"))
+            bs_rows = bs.get("bosses") or []
+            self.assertGreaterEqual(len(bs_rows), 3)
+            self.assertEqual((bs_rows[0].get("counter") or {}).get("severity"), "critical")
+            self.assertEqual((bs_rows[1].get("counter") or {}).get("severity"), "critical")
+            self.assertEqual((bs_rows[2].get("counter") or {}).get("severity"), "critical")
+
+            # Item full catalog leads with craftable equipment rather than clickable contracts
+            its = bridge.query("item", name="", limit=10)
+            self.assertTrue(its.get("ok"))
+            first_items = its.get("items") or []
+            self.assertEqual(len(first_items), 10)
+            self.assertTrue(all(x.get("kind") == "equipment" for x in first_items))
+            self.assertFalse(any("聘用书" in str(x.get("name") or "") for x in first_items))
+        finally:
+            bridge.close()
+
+    def test_catgirl_round2_cli_aliases_modal_ocr_shop_open_gold_debounce_star_and_roll_and_buy(self):
+        import numpy as np
+        from unittest.mock import patch
+        from core.agent_bridge.cli import _act_params, _build_parser
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+        from core.decision.board_ledger import BoardLedger
+        from core.decision.mechanics.ledger_sync import LedgerPerceptionSyncer
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.match_quota import MatchQuotaTracker
+
+        # 1. CLI alias parity: equipment + --name, sell --unit, equip --item, advance, overlay say positional, roll-and-buy
+        parser = _build_parser()
+        ns_q1 = parser.parse_args(["query", "equipment", "--name", "追逐星辰"])
+        self.assertEqual(ns_q1.query_cmd, "equipment")
+        self.assertEqual(ns_q1.name_opt, "追逐星辰")
+        ns_q2 = parser.parse_args(["query", "item", "追逐星辰"])
+        self.assertEqual(ns_q2.name, "追逐星辰")
+
+        cmd_sell, p_sell = _act_params(parser.parse_args(["act", "sell", "--unit", "bench:2"]))
+        self.assertEqual(cmd_sell, "sell")
+        self.assertEqual(p_sell.get("target"), "bench:2")
+        cmd_eq, p_eq = _act_params(parser.parse_args(["act", "equip", "--item", "bag:1", "--to", "front:0"]))
+        self.assertEqual(cmd_eq, "equip")
+        self.assertEqual(p_eq.get("from"), "bag:1")
+        cmd_adv, _ = _act_params(parser.parse_args(["act", "advance"]))
+        self.assertEqual(cmd_adv, "advance")
+        cmd_rb, p_rb = _act_params(parser.parse_args(["act", "roll-until", "--targets", "阿格莱雅,瓦尔特", "--max-rolls", "8", "--min-gold", "30"]))
+        self.assertEqual(cmd_rb, "roll_until")
+        self.assertEqual(p_rb.get("max_rolls"), 8)
+        self.assertEqual(p_rb.get("min_gold"), 30)
+        ns_say = parser.parse_args(["overlay", "say", "本回合稳血连胜"])
+        self.assertEqual(ns_say.text_pos, "本回合稳血连胜")
+
+        # 2. Halo-badge 2->3 star spike guard (single noisy frame cannot lock 2-star into 3-star)
+        ledger = BoardLedger()
+        syncer = LedgerPerceptionSyncer()
+        welt_2 = {"class_name": "slot_front", "name": "瓦尔特", "star": 2, "star_probs": {1: 0.05, 2: 0.90, 3: 0.05}, "is_empty": False, "box": [600, 420, 720, 560], "center": (660, 490)}
+        syncer.sync_from_perception(ledger, PerceptionContext(frame=None, resolution=(1920, 1080), detections=[welt_2]))
+        self.assertEqual(ledger.field_slots[0].star, 2)
+        welt_spike = dict(welt_2, star=3, star_probs={1: 0.02, 2: 0.38, 3: 0.60}, has_protagonist_halo=True)
+        syncer.sync_from_perception(ledger, PerceptionContext(frame=None, resolution=(1920, 1080), detections=[welt_spike]))
+        self.assertEqual(ledger.field_slots[0].star, 2, "Single halo-badge 2->3 spike must not lock 2-star to 3-star")
+
+        # 3. shop_open=False on closed-shop prep board even when btn_buy_exp is present + gold single-digit truncation debounce
+        bridge = CurrencyWarsBridge(lazy_vision=True, dry_run=True)
+        try:
+            self.assertTrue(bridge.query("equipment", name="追逐星辰").get("ok"))
+            dets_closed = [
+                {"class_name": "slot_front", "conf": 0.9, "box": [400 + i * 100, 420, 480 + i * 100, 520], "center": (440 + i * 100, 470)}
+                for i in range(4)
+            ] + [
+                {"class_name": "slot_bench", "conf": 0.9, "box": [320 + i * 100, 740, 400 + i * 100, 840], "center": (360 + i * 100, 790)}
+                for i in range(4)
+            ] + [
+                {"class_name": "btn_battle", "conf": 0.92, "box": [1620, 830, 1840, 920], "center": (1730, 875), "ocr_text": "出战"},
+                {"class_name": "btn_buy_exp", "conf": 0.9, "box": [230, 860, 360, 1040], "center": (295, 950)},
+                {"class_name": "num_gold", "conf": 0.9, "box": [1260, 950, 1340, 995], "center": (1300, 972), "extracted_value": 69, "ocr_text": "69"},
+            ]
+            ctx_closed = PerceptionContext(resolution=(1920, 1080), detections=dets_closed, ocr_tokens=[{"text": "出战", "box": [1620, 830, 1840, 920], "center": (1730, 875)}], all_ocr_text="出战")
+            snap1 = bridge._build_snapshot(ctx=ctx_closed, report={"all_slots": []}, source="test", latency_ms={"total": 5.0}, annotated_image=None, with_hints=False, run_ocr=True)
+            self.assertFalse(bool(snap1.hud.get("shop_open")), "Closed-shop prep board with btn_buy_exp must report shop_open=False")
+            self.assertEqual(snap1.hud.get("gold"), 69)
+
+            # Next frame during rapid reroll truncates 69 -> 6: single glitch frame must be debounced!
+            ctx_glitch = PerceptionContext(resolution=(1920, 1080), detections=dets_closed[:-1] + [{"class_name": "num_gold", "conf": 0.9, "box": [1260, 950, 1340, 995], "center": (1300, 972), "extracted_value": 6, "ocr_text": "6"}], all_ocr_text="出战")
+            snap2 = bridge._build_snapshot(ctx=ctx_glitch, report={"all_slots": []}, source="test", latency_ms={"total": 5.0}, annotated_image=None, with_hints=False, run_ocr=True)
+            self.assertTrue(bool(snap2.hud.get("gold_debounced")))
+            self.assertEqual(snap2.hud.get("raw_ocr_gold"), 6)
+            self.assertEqual(snap2.hud.get("gold"), 69)
+
+            # 4. modal.cards auto-enriches unknown equipment names & effect from OCR catalog
+            dets_modal = [
+                {"class_name": "slot_shop", "conf": 0.9, "name": "unknown", "box": [360, 300, 620, 700], "center": (490, 500), "ocr_text": "追逐星辰\n暴击率提升"},
+                {"class_name": "slot_shop", "conf": 0.9, "name": "unknown", "box": [840, 300, 1100, 700], "center": (970, 500), "ocr_text": "未唱名面具\n伤害提升"},
+                {"class_name": "btn_confirm", "conf": 0.9, "box": [860, 880, 1060, 940], "center": (960, 910), "ocr_text": "确认选择"},
+            ]
+            ctx_modal = PerceptionContext(resolution=(1920, 1080), detections=dets_modal, all_ocr_text="进阶武装箱 追逐星辰 未唱名面具 确认选择")
+            with patch("core.agent_bridge.runtime.MultiModalScorer.evaluate_state", side_effect=lambda sid, _c: 0.96 if sid == StateID.SPECIAL_MULTI_SELECT else 0.0):
+                snap_m = bridge._build_snapshot(ctx=ctx_modal, report={"all_slots": []}, source="test", latency_ms={"total": 5.0}, annotated_image=None, with_hints=False, run_ocr=True)
+            mcards = snap_m.modal.get("cards") or []
+            self.assertEqual(mcards[0].get("name"), "追逐星辰")
+            self.assertEqual(mcards[0].get("name_source"), "ocr_catalog")
+            self.assertEqual(mcards[1].get("name"), "未唱名面具")
+
+            # 5. Long Boss combat OCR fallback promotes unknown Sam frame to combat/in_combat
+            self.assertTrue(bridge._matches_combat_ocr_fallback("「星核猎手」萨姆 总伤害 128400 敌方行动中", dets=[], confirm_det=None))
+            self.assertFalse(bridge._matches_combat_ocr_fallback("胜利 结算 总伤害 128400 下一页", dets=[], confirm_det=None))
+
+            # 6. protagonist_select exposes live mini_board handles (mini:i) and refreshes matching role coords
+            dets_proto = [
+                {"class_name": "slot_front", "conf": 0.9, "box": [922, 438, 1002, 518], "center": (962, 478), "name": ""},
+                {"class_name": "slot_front", "conf": 0.9, "box": [700, 620, 780, 700], "center": (740, 660), "name": "千冶·刃"},
+                {"class_name": "slot_shop", "conf": 0.9, "box": [500, 220, 740, 560], "center": (620, 390)},
+                {"class_name": "slot_shop", "conf": 0.9, "box": [1180, 220, 1420, 560], "center": (1300, 390)},
+            ]
+            ctx_proto = PerceptionContext(resolution=(1920, 1080), detections=dets_proto)
+            with patch("core.agent_bridge.runtime.MultiModalScorer.evaluate_state", side_effect=lambda sid, _c: 0.98 if sid == StateID.PROTAGONIST_SELECT else 0.0):
+                snap_p = bridge._build_snapshot(ctx=ctx_proto, report={"all_slots": []}, source="test", latency_ms={"total": 5.0}, annotated_image=None, with_hints=False, run_ocr=False)
+            mini = snap_p.modal.get("mini_board") or []
+            self.assertEqual(len(mini), 1)
+            self.assertEqual(mini[0].get("handle"), "mini:0")
+            self.assertEqual(mini[0].get("name"), "千冶·刃")
+            self.assertEqual(mini[0].get("center"), [740, 660])
+
+            # 7. open_train_shop auto-closes regular shop first; roll_and_buy uses 1-5 + D hotkeys; buy_exp falls back to F
+            keys_pressed = []
+            bridge._executor = types.SimpleNamespace(
+                is_fused=False,
+                press_key=lambda vk: (keys_pressed.append(vk), {"skipped": False})[1],
+            )
+            bridge._check_foreground_for_live_input = lambda _a, _d: None
+            bridge._has_live_frame_source = lambda: False
+            bridge._last_snapshot = {
+                "ok": True,
+                "hud": {"shop_open": True, "is_modal": False, "shop_surface": "regular_shop", "gold": 20},
+                "shop": [
+                    {"handle": "shop:0", "index": 0, "name": "佩拉", "cost": 1, "empty": False, "center": [500, 900]},
+                    {"handle": "shop:1", "index": 1, "name": "阿格莱雅", "cost": 1, "empty": False, "center": [700, 900]},
+                ],
+            }
+            bridge._handle_targets = {
+                "btn:gold": {"handle": "btn:gold", "center": [1300, 972]},
+                "btn:special_shop": {"handle": "btn:special_shop", "center": [260, 120]},
+                "btn:battle": {"handle": "btn:battle", "center": [1730, 875]},
+                "refresh:0": {"handle": "refresh:0", "center": [1500, 900]},
+            }
+            # roll_and_buy buys slot 1 via key '2' (0x32), presses 'D' (0x44), observes next page and stops on hit/max_rolls
+            next_page = {
+                "ok": True,
+                "hud": {"shop_open": True, "is_modal": False, "shop_surface": "regular_shop", "gold": 17},
+                "shop": [{"handle": "shop:0", "index": 0, "name": "瓦尔特", "cost": 5, "empty": False, "center": [500, 900]}],
+            }
+            bridge.observe = lambda **_k: next_page
+            with patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+                rb_res = bridge._act_roll_and_buy({"targets": ["阿格莱雅", "瓦尔特"], "max_rolls": 1, "min_gold": 0}, False)
+            self.assertTrue(rb_res.ok)
+            self.assertEqual(rb_res.detail.get("rolls_done"), 1)
+            self.assertEqual(rb_res.detail.get("bought_count"), 2)
+            self.assertEqual(keys_pressed, [0x32, 0x44, 0x31])
+
+            # buy_exp with shop closed (no btn:buy_exp) falls back to hotkey F (0x46)
+            keys_pressed.clear()
+            bridge._last_snapshot = {"ok": True, "hud": {"phase": "prep", "shop_open": False, "is_modal": False, "auto_combat": False}}
+            bridge.ledger.current_gold = 20
+            with patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+                exp_f = bridge._act_buy_exp({"times": 2}, False)
+            self.assertTrue(exp_f.ok)
+            self.assertEqual(exp_f.detail.get("hotkey"), "f")
+            self.assertEqual(keys_pressed, [0x46, 0x46])
+
+            # open_train_shop auto-closes regular shop before clicking btn:special_shop
+            clicks = []
+            bridge._last_snapshot = {"ok": True, "hud": {"shop_open": True, "shop_surface": "regular_shop"}, "shop": [{"handle": "shop:0"}]}
+            with patch("core.agent_bridge.runtime.click_target", side_effect=lambda _ex, t, ctx=None: (clicks.append(t.get("handle")), True)[1]), \
+                 patch("core.agent_bridge.runtime.time.sleep", return_value=None):
+                ts_res = bridge._act_open_train_shop({}, False)
+            self.assertTrue(ts_res.ok)
+            self.assertTrue(ts_res.detail.get("auto_closed_regular_shop"))
+            self.assertEqual(clicks, ["btn:gold", "btn:special_shop"])
+        finally:
+            bridge.close()
 
 
 if __name__ == "__main__":

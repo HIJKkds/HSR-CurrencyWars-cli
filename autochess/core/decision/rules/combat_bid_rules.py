@@ -358,6 +358,7 @@ class CombatBidRules:
         def _is_primary_carry(role_name):
             if not primary_carry_role: return False
             raw = str(role_name or "").strip(); return bool(raw) and (engine.resolve_role_name(raw) or raw) == primary_carry_role
+        req_role_types = tuple(getattr(cfg.bench, "required_lineup_role_types", ()) or ())
         def _is_dual_sub_carry(role_name):
             raw = str(role_name or "").strip()
             if not raw or not engine.is_known_character(raw) or _eff_pos_type(raw) != "前后排": return False

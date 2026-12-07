@@ -506,9 +506,18 @@ def agent_overlay_open(request: Request, _payload: Dict[str, Any] = Body(default
     return {"ok": True, **_HUD, "feed_seq": int(snap.get("seq") or 0)}
 
 @router.post("/overlay/close")
-def agent_overlay_close(request: Request, _payload: Dict[str, Any] = Body(default_factory=dict)):
-    return {"ok": True, "mode": "tauri_hud", "stopped": False,
-            "message": "Tauri 悬浮窗由桌面端托管，无需关闭独立进程；按 F9 可随时显隐"}
+def agent_overlay_close(request: Request, payload: Dict[str, Any] = Body(default_factory=dict)):
+    body = dict(payload or {})
+    service = _svc(request)
+    should_clear = body.get("clear", True) is not False
+    cleared = False
+    if should_clear:
+        service.feed.clear()
+        service.publish_feed()
+        cleared = True
+    return {"ok": True, "mode": "tauri_hud", "stopped": False, "cleared": cleared,
+            "message": "已清空本局悬浮窗播报（Tauri 悬浮窗由桌面端托管，按 F9 可随时显隐/折叠）" if cleared
+            else "Tauri 悬浮窗由桌面端托管，无需关闭独立进程；按 F9 可随时显隐"}
 
 @router.post("/release")
 def agent_release(request: Request, payload: Dict[str, Any] = Body(default_factory=dict)):

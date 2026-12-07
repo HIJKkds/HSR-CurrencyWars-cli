@@ -1,13 +1,24 @@
 {
   "ok": true,
-  "total_matches": 1,
+  "total_matches": 2,
   "overall": {
     "clears": 1,
-    "clear_rate": 1.0,
+    "clear_rate": 0.5,
     "sss_rate": 0.0,
     "avg_final_hp": 0.0
   },
   "by_carry": {
+    "绯英": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
     "阿格莱雅": {
       "n": 1,
       "clears": 1,
@@ -17,10 +28,156 @@
       "avg_hp": 0.0
     }
   },
-  "by_affix": {},
-  "by_boss": {},
-  "by_carry_x_affix": {},
-  "by_main_bond": {},
-  "top_failure_causes": {},
-  "recent_lessons": []
+  "by_affix": {
+    "后台熄火": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "成长的烦恼": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "正当防卫": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "首领强化": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    }
+  },
+  "by_boss": {
+    "丰饶玄鹿": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "堕神之血•亚婆离": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "火花大会@Official": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    }
+  },
+  "by_carry_x_affix": {
+    "绯英 | 后台熄火": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "绯英 | 成长的烦恼": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "绯英 | 正当防卫": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    },
+    "绯英 | 首领强化": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    }
+  },
+  "by_main_bond": {
+    "幻月游戏": {
+      "n": 1,
+      "clears": 0,
+      "clear_rate": 0.0,
+      "wilson_lb": 0.0,
+      "sss_rate": 0.0,
+      "avg_hp": 0.0,
+      "top_failures": {
+        "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+      }
+    }
+  },
+  "top_failure_causes": {
+    "前期主羁绊摇摆(欢愉→千星商会)，低星阵容丢血过多，位面2 2-2 生命归零": 1
+  },
+  "recent_lessons": [
+    {
+      "match_id": "match_20261206_231749",
+      "carry": "绯英",
+      "cleared": false,
+      "grade": "C",
+      "lesson": "['开局就锁幻月游戏绯英主C', '3-4级保20息，5-6级D绯英', '不要为亚婆离硬转体系']"
+    }
+  ]
 }

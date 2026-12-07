@@ -26,10 +26,23 @@ combat:
   battle_start_keywords:
     - "出战"
     - "战斗"
+    - "出路"
+    - "出线"
+    - "出站"
+    - "出戟"
   battle_in_action_keywords:
     - "敌方行动中"
     - "我方行动中"
     - "行动中"
+  in_combat_ocr_keywords:
+    - "敌方行动中"
+    - "我方行动中"
+    - "总伤害"
+    - "伤害统计"
+    - "行动值"
+    - "敌方回合"
+    - "自动战斗"
+    - "星核猎手"
 
 encounter:
   feature_keywords:
@@ -144,6 +157,10 @@ protagonist:
 special_multi_select:
   bg_battle_exclude_keywords:
     - "出战"
+    - "出路"
+    - "出线"
+    - "出站"
+    - "出戟"
     - "主角选择"
     - "选择主角"
     - "返回备战界面"

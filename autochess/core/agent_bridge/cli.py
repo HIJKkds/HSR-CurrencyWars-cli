@@ -171,44 +171,60 @@ def _parse_fields_arg(raw: Optional[str]) -> Optional[List[str]]:
 # ---------------------------------------------------------------------------
 _INDEX = [("--index", {"type": int, "default": 0})]
 _HANDLE = [("--handle", "--target", {"dest": "handle", "default": None})]
-_NAME = [("name", {"nargs": "?", "default": ""})]
-_PROTAGONIST_ARGS = [("--from", "--handle", {"dest": "src_handle", "required": True}), ("--to", {"default": "protagonist:0"})]
+_NAME = [("name", {"nargs": "?", "default": ""}), ("--name", "-n", {"dest": "name_opt", "default": ""})]
+_PROTAGONIST_ARGS = [("--from", "--handle", "--unit", {"dest": "src_handle", "required": True}), ("--to", {"default": "protagonist:0"})]
+_ROLL_BUY_ARGS = [
+    ("--targets", "--units", {"dest": "targets", "required": True}),
+    ("--max-rolls", "--rolls", {"dest": "max_rolls", "type": int, "default": 10}),
+    ("--min-gold", "--stop-gold", {"dest": "min_gold", "type": int, "default": 0}),
+    ("--max-buys", {"dest": "max_buys", "type": int, "default": 0}),
+    ("--stop-on-hit", {"dest": "stop_on_hit", "action": "store_true"}),
+    ("--no-hotkeys", {"dest": "use_hotkeys", "action": "store_false", "default": True}),
+    ("--settle", {"type": float, "default": 0.32}),
+    ("--buy-delay", {"dest": "buy_delay", "type": float, "default": 0.12}),
+]
 
-ACT_SPEC: Dict[str, tuple] = { "buy": ("购买商店槽位卡牌", _INDEX + _HANDLE),
-    "refresh": ("点击刷新按钮", [("--index", {"type": int, "default": 0})]),
-    "buy-exp": ("点击购买经验", [("--times", {"type": int, "default": 1}), ("--delay", {"type": float, "default": 0.14})]),
+ACT_SPEC: Dict[str, tuple] = { "buy": ("购买商店槽位卡牌", _INDEX + _HANDLE + [("--use-hotkey", {"dest": "use_hotkey", "action": "store_true"})]),
+    "refresh": ("点击刷新按钮", [("--index", {"type": int, "default": 0}), ("--use-hotkey", {"dest": "use_hotkey", "action": "store_true"})]),
+    "buy-exp": ("点击购买经验（关店备战期自动走 F 快捷键）", [("--times", {"type": int, "default": 1}), ("--delay", {"type": float, "default": 0.14}), ("--use-hotkey", {"dest": "use_hotkey", "action": "store_true"})]),
     "toggle-shop": ("点击金币展开/收起商店", [("--settle", {"type": float, "default": 0.35})]),
     "battle": ("点击出战按钮", [("--force", {"action": "store_true"})]),
+    "advance": ("结算翻页/继续推进别名（优先 confirm，否则 battle）", [("--force", {"action": "store_true"})]),
     "confirm": ("点击弹窗确认按钮（确认选择/确认）", []),
     "pick-card": ("选择多选弹窗/三选一/奇美拉/补给/茶歇卡片", _INDEX + _HANDLE + [("--confirm", {"action": "store_true"}), ("--delay", {"type": float, "default": 0.22})]),
-    "deploy": ("从备战席拖拽部署角色上场", [("--bench", {"type": int, "default": 0}), ("--from", "--handle", {"dest": "src_handle", "default": None}), ("--to", {"default": "front"})]),
+    "deploy": ("从备战席拖拽部署角色上场", [("--bench", {"type": int, "default": 0}), ("--from", "--handle", "--unit", {"dest": "src_handle", "default": None}), ("--to", {"default": "front"})]),
     "swap": ("交换场上两个槽位站位", [("--a", {"required": True}), ("--b", {"required": True})]),
-    "sell": ("拖拽角色至出售区卖出", [("--target", "--handle", "--from", {"dest": "target", "default": None}), ("--bench", {"type": int, "default": None})]),
-    "equip": ("将右侧背包装备/消耗品拖拽给目标角色", [("--bag", {"type": int, "default": 0}), ("--from", "--handle", {"dest": "src_handle", "default": None}), ("--to", "--target", {"dest": "to", "required": True})]),
-    "click-item": ("点击开启武装箱/星徽盲袋/聘用书", [("--target", "--handle", "--from", {"dest": "target", "default": None}), ("--bench", {"type": int, "default": None}), ("--bag", {"type": int, "default": None})]),
+    "sell": ("拖拽角色至出售区卖出", [("--target", "--handle", "--unit", "--from", {"dest": "target", "default": None}), ("--bench", {"type": int, "default": None})]),
+    "equip": ("将右侧背包装备/消耗品拖拽给目标角色", [("--bag", {"type": int, "default": 0}), ("--from", "--handle", "--item", {"dest": "src_handle", "default": None}), ("--to", "--target", {"dest": "to", "required": True})]),
+    "click-item": ("点击开启武装箱/星徽盲袋/聘用书", [("--target", "--handle", "--item", "--from", {"dest": "target", "default": None}), ("--bench", {"type": int, "default": None}), ("--bag", {"type": int, "default": None})]),
     "pickup-mineral": ("拾取掉落晶矿", _INDEX + [("--handle", "--target", {"dest": "handle", "default": None}), ("--all", {"dest": "pickup_all", "action": "store_true"}), ("--rescan", {"action": "store_true"}), ("--delay", {"type": float, "default": 0.14})]),
     "pickup-all-minerals": ("Pick up all visible minerals in one call", [("--rescan", {"action": "store_true"}), ("--delay", {"type": float, "default": 0.14})]),
-    "open-train-shop": ("点击左上角开拓力徽章打开列车商店", []),
+    "roll-and-buy": ("常规商店原子级批量 D 牌并购买目标棋子（快捷键 1-5 + D）", _ROLL_BUY_ARGS),
+    "roll-until": ("roll-and-buy 的别名", _ROLL_BUY_ARGS),
+    "open-train-shop": ("点击左上角开拓力徽章打开列车商店（常规商店展开时自动先收起防误买）", []),
     "safe-exit": ("点击左下角安全空位退出特殊弹窗", []),
     "click": ("原始坐标点击（默认捕获帧像素坐标）", [("--x", {"type": float, "required": True}), ("--y", {"type": float, "required": True}), ("--normalized", {"action": "store_true"})]),
     "drag": ("原始坐标拟人拖拽", [("--x1", {"type": float, "required": True}), ("--y1", {"type": float, "required": True}), ("--x2", {"type": float, "required": True}), ("--y2", {"type": float, "required": True}), ("--normalized", {"action": "store_true"})]),
-    "key": ("硬件扫描码按键（v / esc / space / enter / f / d 等）", [("--key", {"required": True})]),
+    "key": ("硬件扫描码按键（1-5 / d / f / v / esc / space / enter 等）", [("--key", {"required": True})]),
     "wait": ("等待指定秒数", [("--seconds", {"type": float, "default": 0.35})]),
     "wait-until": ("由后端在本地低频轮询等待状态翻转（替代数十轮 LLM 空转轮询）", [("--until", {"default": "ready", "choices": ["ready", "in_action_false", "combat_end", "modal", "state_change"]}), ("--timeout", {"type": float, "default": 45.0}), ("--interval", {"type": float, "default": 2.5}), ("--confirm-frames", {"dest": "confirm_frames", "type": int, "default": 2}), ("--lite", {"action": "store_true"}), ("--fields", {"default": None})]),
-    "retract": ("将场上单位拖回备战席（下场，不消耗出售区）", [("--from", "--handle", {"dest": "src_handle", "required": True}), ("--to", {"default": None})]),
-    "set-protagonist": ("把指定场上英雄拖入固定主角位 protagonist:0", _PROTAGONIST_ARGS), "set_protagonist": ("set-protagonist 的下划线别名", _PROTAGONIST_ARGS),
+    "retract": ("将场上单位拖回备战席（下场，不消耗出售区）", [("--from", "--handle", "--unit", {"dest": "src_handle", "required": True}), ("--to", {"default": None})]),
+    "set-protagonist": ("把指定场上/迷你棋盘英雄拖入固定主角位 protagonist:0", _PROTAGONIST_ARGS), "set_protagonist": ("set-protagonist 的下划线别名", _PROTAGONIST_ARGS),
     "hover": ("移动鼠标到句柄/坐标并悬停（不点击）", [("--handle", "--target", {"dest": "handle", "default": None}), ("--x", {"type": float, "default": None}), ("--y", {"type": float, "default": None}), ("--normalized", {"action": "store_true"}), ("--hold", {"type": float, "default": 0.0})]),
     "scroll": ("在句柄/坐标处滚动滚轮", [("--handle", "--target", {"dest": "handle", "default": None}), ("--delta", {"type": int, "default": None}), ("--clicks", {"type": int, "default": 0}), ("--x", {"type": float, "default": None}), ("--y", {"type": float, "default": None}), ("--normalized", {"action": "store_true"})]),
     "reset-match": ("新对局开始时清空台账与视觉时序锁", []), "reset-abort": ("解除物理急停熔断锁存态（必须显式 --confirm）", [("--confirm", {"action": "store_true"})]),
     "reset_abort": ("reset-abort 的下划线别名", [("--confirm", {"action": "store_true"})]), "focus": ("显式聚焦《崩坏：星穹铁道》游戏窗口并回读前台状态", []),
-    "batch": ("单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）", [("--json", {"dest": "actions_json", "default": None}), ("--b64", {"dest": "actions_b64", "default": None}), ("--file", {"dest": "actions_file", "default": None}), ("--delay", {"type": float, "default": 0.22}), ("--continue-on-error", {"action": "store_true"}), ("--allow-shifting-handles", {"action": "store_true"})]),
+    "batch": ("单次 CLI 调用顺序执行多步动作（减少 Agent 往返延迟）", [("--json", {"dest": "actions_json", "default": None}), ("--b64", {"dest": "actions_b64", "default": None}), ("--stdin", {"dest": "actions_stdin", "action": "store_true"}), ("--file", {"dest": "actions_file", "default": None}), ("--delay", {"type": float, "default": 0.22}), ("--continue-on-error", {"action": "store_true"}), ("--allow-shifting-handles", {"action": "store_true"})]),
 }
 
 _OFFSET = [("--offset", {"type": int, "default": 0})]
 QUERY_SPEC: Dict[str, tuple] = { "summary": ("赛季资产总览", []),
+    "playbook": ("主 C 一站式合订本（站位/搭档前后排限制/BIS散件配方/光环/红线/本局首领词缀对策，1次替代6~8次查询）", _NAME + [("--bond", {"default": ""})]),
     "role": ("查询角色费用、羁绊、站位、定位与推荐装备", _NAME + [("--bond", {"default": ""}), ("--limit", {"type": int, "default": 65})] + _OFFSET), "bond": ("查询羁绊档位、分类与成员名单", _NAME),
-    "item": ("查询装备分类、权重、合成原料与推荐穿戴角色", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET), "recipe": ("查询成装配方或散件可合成成装列表", _NAME + [("--limit", {"type": int, "default": 12})] + _OFFSET),
-    "guides": ("查询非刷成就官方高权攻略阵容", [("--bond", {"default": ""}), ("--limit", {"type": int, "default": 5})] + _OFFSET), "kb": ("查询 S2 货币战争结构化核心机制知识库", _NAME),
+    "item": ("查询装备分类、权重、合成原料与推荐穿戴角色", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET),
+    "equipment": ("item 的装备查询别名", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET),
+    "recipe": ("查询成装配方或散件可合成成装列表", _NAME + [("--limit", {"type": int, "default": 12})] + _OFFSET),
+    "guides": ("查询非刷成就官方高权攻略阵容", _NAME + [("--bond", {"default": ""}), ("--limit", {"type": int, "default": 5})] + _OFFSET), "kb": ("查询 S2 货币战争结构化核心机制知识库", _NAME),
     "dossier": ("查询高难精选主 C 实战档案", _NAME), "blackbox-stats": ("查询多局真实对局汇总的黑箱经验胜率表", []),
     "strategy": ("查询投资策略 SSOT（权重表 + 官方 wiki + 高影响规则）", _NAME + [("--limit", {"type": int, "default": 8})] + _OFFSET),
     "environment": ("查询投资环境 SSOT（权重表 + 官方 wiki）", _NAME + [("--limit", {"type": int, "default": 8})] + _OFFSET),
@@ -237,7 +253,7 @@ OVERLAY_SPEC: Dict[str, tuple] = {
     "open": ("确认/打开桌面端 Tauri 悬浮窗", [("--width", {"type": int, "default": 390}), ("--height", {"type": int, "default": 470}), ("--opacity", {"type": float, "default": 0.92}), ("--no-follow-game", {"dest": "follow_game", "action": "store_false", "default": True})]),
     "close": ("关闭悬浮窗推流", []), "status": ("查看悬浮窗运行状态与当前 feed", []),
     "clear": ("清空悬浮窗内的历史思路记录", []),
-    "say": ("向悬浮窗推送 Agent 当前思考链、下一步思路与输出", [("--thinking", "--thought", {"dest": "thinking", "default": ""}), ("--plan", "--next-plan", {"dest": "next_plan", "default": ""}), ("--output", "--text", {"dest": "output", "default": ""}), ("--thinking-b64", "--thought-b64", {"dest": "thinking_b64", "default": ""}), ("--plan-b64", {"dest": "plan_b64", "default": ""}), ("--output-b64", {"dest": "output_b64", "default": ""}), ("--stdin", {"action": "store_true"})]),
+    "say": ("向悬浮窗推送 Agent 当前思考链、下一步思路与输出（支持直接位置参数文本）", [("text_pos", {"nargs": "?", "default": ""}), ("--thinking", "--thought", {"dest": "thinking", "default": ""}), ("--plan", "--next-plan", {"dest": "next_plan", "default": ""}), ("--output", "--text", {"dest": "output", "default": ""}), ("--thinking-b64", "--thought-b64", {"dest": "thinking_b64", "default": ""}), ("--plan-b64", {"dest": "plan_b64", "default": ""}), ("--output-b64", {"dest": "output_b64", "default": ""}), ("--stdin", {"action": "store_true"})]),
 }
 
 #: 旧 daemon start/restart 参数（桌面端托管后仅作兼容保留，绝不自行拉起进程）
@@ -346,17 +362,20 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 #: 动作 -> {argparse dest: (运行时段名, 类型)}；类型 None=原样透传，bool=始终下发
-ACT_PARAMS: Dict[str, Dict[str, tuple]] = { "buy": {"index": ("index", int), "handle": ("handle", None)},
-    "refresh": {"index": ("index", int)},
-    "buy_exp": {"times": ("times", int), "delay": ("delay_s", float)},
+ACT_PARAMS: Dict[str, Dict[str, tuple]] = { "buy": {"index": ("index", int), "handle": ("handle", None), "use_hotkey": ("use_hotkey", bool)},
+    "refresh": {"index": ("index", int), "use_hotkey": ("use_hotkey", bool)},
+    "buy_exp": {"times": ("times", int), "delay": ("delay_s", float), "use_hotkey": ("use_hotkey", bool)},
     "toggle_shop": {"settle": ("settle_s", float)},
     "battle": {"force": ("force", bool)},
+    "advance": {"force": ("force", bool)},
     "pick_card": {"index": ("index", int), "handle": ("handle", None), "confirm": ("confirm", bool), "delay": ("delay_s", float)},
     "deploy": {"bench": ("bench", int), "to": ("to", None), "src_handle": ("from", None)}, "swap": {"a": ("a", None), "b": ("b", None)},
     "sell": {"target": ("target", None), "bench": ("bench", int)}, "equip": {"bag": ("bag", int), "to": ("to", None), "src_handle": ("from", None)},
     "click_item": {"target": ("target", None), "bench": ("bench", int), "bag": ("bag", int)},
     "pickup_mineral": {"index": ("index", int), "handle": ("handle", None), "pickup_all": ("all", bool), "rescan": ("rescan", bool), "delay": ("delay_s", float)},
     "pickup_all_minerals": {"rescan": ("rescan", bool), "delay": ("delay_s", float)},
+    "roll_and_buy": {"targets": ("targets", None), "max_rolls": ("max_rolls", int), "min_gold": ("min_gold", int), "max_buys": ("max_buys", int), "stop_on_hit": ("stop_on_hit", bool), "use_hotkeys": ("use_hotkeys", bool), "settle": ("settle_s", float), "buy_delay": ("buy_delay_s", float)},
+    "roll_until": {"targets": ("targets", None), "max_rolls": ("max_rolls", int), "min_gold": ("min_gold", int), "max_buys": ("max_buys", int), "stop_on_hit": ("stop_on_hit", bool), "use_hotkeys": ("use_hotkeys", bool), "settle": ("settle_s", float), "buy_delay": ("buy_delay_s", float)},
     "click": {"x": ("x", float), "y": ("y", float), "normalized": ("normalized", bool)},
     "drag": {"x1": ("x1", float), "y1": ("y1", float), "x2": ("x2", float), "y2": ("y2", float), "normalized": ("normalized", bool)},
     "key": {"key": ("key", None)}, "wait": {"seconds": ("seconds", float)},
@@ -406,6 +425,8 @@ def _batch_params(args: argparse.Namespace) -> Dict[str, Any]:
     raw = getattr(args, "actions_json", None)
     if getattr(args, "actions_b64", None):
         raw = _decode_b64_text(getattr(args, "actions_b64", None))
+    elif getattr(args, "actions_stdin", False):
+        raw = sys.stdin.read()
     elif getattr(args, "actions_file", None):
         raw = Path(args.actions_file).expanduser().read_text(encoding="utf-8")
     elif raw == "-":
@@ -618,6 +639,8 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
             act_timeout = 45.0
             if act_name == "wait_until":
                 act_timeout = max(45.0, float(params.get("timeout_s", 45.0)) + 15.0)
+            elif act_name in ("roll_and_buy", "roll_until"):
+                act_timeout = max(45.0, float(params.get("max_rolls", 10)) * 2.5 + 25.0)
             elif act_name == "wait":
                 act_timeout = max(45.0, float(params.get("seconds", 0.3)) + 15.0)
             res = client.post("/act", payload, timeout_s=act_timeout)
@@ -641,9 +664,12 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         return 0 if res.get("ok") else 1
 
     if command == "query":
-        # CLI 子命令用连字符（special-rules），运行时统一用下划线 kind
+        # CLI 子命令用连字符（special-rules），运行时统一用下划线 kind；equipment 映射为 item
         kind = str(args.query_cmd).strip().lower().replace("-", "_")
-        name, bond = str(getattr(args, "name", "") or ""), str(getattr(args, "bond", "") or "")
+        if kind in ("equipment", "equip", "items"):
+            kind = "item"
+        name = str(getattr(args, "name_opt", "") or getattr(args, "name", "") or "")
+        bond = str(getattr(args, "bond", "") or "")
         limit = int(getattr(args, "limit", 10) or 10)
         offset = max(0, int(getattr(args, "offset", 0) or 0))
         max_chars = getattr(args, "max_chars", None)
@@ -708,9 +734,16 @@ def _overlay_reply(args: argparse.Namespace, client: Optional[BridgeHttpClient],
         return 0 if res.get("ok") else 1
     if cmd == "close":
         if client is not None:
-            res = client.post("/overlay/close", {}, timeout_s=3.0)
+            res = client.post("/overlay/close", {"clear": True}, timeout_s=3.0)
         else:
-            res = {"ok": True, "mode": "tauri_hud", "stopped": False, "message": "Tauri 悬浮窗由桌面端托管，无需关闭独立进程；按 F9 可随时显隐"}
+            from core.agent_bridge.overlay_feed import get_overlay_feed_path
+            from core.infra.atomic_io import atomic_write_json
+
+            feed_p = get_overlay_feed_path()
+            if feed_p.is_file():
+                atomic_write_json(feed_p, {"ok": True, "seq": 0, "latest_next_plan": "", "hud": {}, "entries": []})
+            res = {"ok": True, "mode": "tauri_hud", "stopped": False, "cleared": True,
+                   "message": "已清空本局悬浮窗播报（Tauri 悬浮窗由桌面端托管，按 F9 可随时显隐/折叠）"}
         _emit_json(res, pretty=pretty)
         return 0 if res.get("ok") else 1
     if cmd == "clear":
@@ -729,6 +762,9 @@ def _overlay_reply(args: argparse.Namespace, client: Optional[BridgeHttpClient],
     thinking_txt = _decode_b64_text(getattr(args, "thinking_b64", "")) if getattr(args, "thinking_b64", "") else str(args.thinking or "")
     plan_txt = _decode_b64_text(getattr(args, "plan_b64", "")) if getattr(args, "plan_b64", "") else str(args.next_plan or "")
     output_txt = _decode_b64_text(getattr(args, "output_b64", "")) if getattr(args, "output_b64", "") else str(args.output or "")
+    pos_txt = str(getattr(args, "text_pos", "") or "").strip()
+    if pos_txt and not output_txt:
+        output_txt = pos_txt
     if bool(getattr(args, "stdin", False)):
         raw_in = sys.stdin.read().strip()
         if raw_in:

@@ -436,7 +436,8 @@ def compute_blackbox_empirical_stats(records: Optional[Sequence[Dict[str, Any]]]
         tot = len(items)
         clears = sum(1 for c, _s, _h, _f in items if c)
         sss = sum(1 for _c, s, _h, _f in items if s)
-        out = {"n": tot, "clears": clears, "clear_rate": round(clears / tot, 4), "wilson_lb": _wilson_lower_bound(clears, tot), "sss_rate": round(sss / tot, 4),
+        conf = "high" if tot >= 10 else ("medium" if tot >= 5 else "low_sample")
+        out = {"n": tot, "confidence": conf, "clears": clears, "clear_rate": round(clears / tot, 4), "wilson_lb": _wilson_lower_bound(clears, tot), "sss_rate": round(sss / tot, 4),
                "avg_hp": round(sum(h for _c, _s, h, _f in items) / tot, 1)}
         fails = Counter(f for c, _s, _h, f in items if (not c) and f)
         if fails: out["top_failures"] = dict(fails.most_common(3))
@@ -468,7 +469,7 @@ def compute_blackbox_empirical_stats(records: Optional[Sequence[Dict[str, Any]]]
             by_affix[a].append(entry)
             if carry: by_cx[f"{carry} | {a}"].append(entry)
         for b in bosses: by_boss[b].append(entry)
-        lesson_txt = str(r.get("key_lessons") or r.get("lesson") or "").strip()
+        lesson_txt = _normalize_lesson_text(r.get("key_lessons") or r.get("lesson"))
         if lesson_txt:
             lessons.append({"match_id": r.get("match_id", ""), "carry": carry, "cleared": cleared, "grade": grade, "lesson": lesson_txt})
     return {"ok": True, "total_matches": n, "overall": {"clears": clears_all, "clear_rate": round(clears_all / n, 4), "sss_rate": round(sss_all / n, 4), "avg_final_hp": round(hp_sum / n, 1)},
@@ -495,12 +496,12 @@ def record_coach_match(record: Dict[str, Any], *, memory_path: Optional[Path] = 
         stats = compute_blackbox_empirical_stats(existing)
         atomic_write_json(spath, stats, indent=2)
     public_lesson: Optional[Dict[str, Any]] = None
-    lesson_txt = str(rec.get("key_lessons") or rec.get("lesson") or "").strip()
+    lesson_txt = _normalize_lesson_text(rec.get("key_lessons") or rec.get("lesson"))
     should_sync = bool(sync_public_lessons) and bool(lesson_txt)
     if should_sync and memory_path is not None and lessons_path is None: should_sync = False  # 不污染真实记忆
     if should_sync:
         public_lesson = record_agent_lesson(lesson_txt, match_id=mid, primary_carry=str(rec.get("primary_carry") or "").strip(), main_bond=str(rec.get("main_bond") or "").strip(),
-            outcome="cleared" if bool(rec.get("cleared")) else "failed", rank_grade=str(rec.get("rank_grade") or "").strip(), pinned=False, lessons_path=lessons_path)
+            outcome="cleared" if bool(rec.get("cleared")) else "failed", rank_grade=str(rec.get("rank_grade") or "").strip(), pinned=False, lessons_path=lessons_path, overwrite_existing=False)
     return {"ok": True, "match_id": mid, "replaced": replaced, "total_matches": stats["total_matches"], "overall": stats["overall"], "stats_path": str(spath), "public_lesson": public_lesson}
 
 
@@ -517,8 +518,16 @@ _AGENT_LESSONS_HEADER: Tuple[str, ...] = ("# 跨对局公共复盘经验记忆�
     "> **写入规范**：开局用 read_agent_lessons() 读一次（建议 max_chars=1500）；" "每局结算用 record_agent_lesson() 精炼写入 1 条 <=140 字的可复用教训。\n" "> **真实性**：只记录真实发生过的对局结论，严禁编造对局、编造数值或写入未经实战验证的猜想。\n"
     "> **文件顺序即优先级**：置顶条目在前，其余按更新时间倒序；新增/淘汰均由 record_agent_lesson() 自动维护。\n" "> 手工编辑请保持下方 9 列表格结构（# / 置顶 / 更新时间 / 对局 / 主C / 主羁绊 / 结果 / 段位 / 教训），置顶列填 ★ 即视为置顶。\n\n" "## 记忆条目\n"
     % (AGENT_LESSON_ENTRY_MAX_CHARS, AGENT_LESSONS_MAX_ENTRIES, AGENT_LESSONS_DEFAULT_MAX_CHARS, AGENT_LESSONS_HARD_MAX_CHARS)).split("\n")
+def _normalize_lesson_text(value: Any) -> str:
+    """将字符串或字符串列表规范为干净的单行中文复盘文本，绝不写入 Python list repr。"""
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        parts = [str(x).strip() for x in value if str(x or "").strip()]
+        return "；".join(parts)
+    return str(value).strip()
 def _lesson_cell(value: Any) -> str:
-    return " ".join(str(value if value is not None else "").replace("|", "／").replace("\r", " ").replace("\n", " ").split()).strip()
+    return " ".join(_normalize_lesson_text(value).replace("|", "／").replace("\r", " ").replace("\n", " ").split()).strip()
 def _render_agent_lessons_md(entries: Sequence[Dict[str, Any]]) -> str:
     lines = list(_AGENT_LESSONS_HEADER) + list(_LESSON_TABLE_HEAD)
     rows = list(entries or ())
@@ -597,7 +606,8 @@ def read_agent_lessons(*, lessons_path: Optional[Path] = None, query: str = "", 
         text, clipped = text[:eff_max], True
     return {"ok": True, "path": str(path), "total_entries": len(all_entries), "returned_entries": len(picked), "char_count": len(text), "max_chars": eff_max, "entry_max_chars": AGENT_LESSON_ENTRY_MAX_CHARS,
             "max_entries": AGENT_LESSONS_MAX_ENTRIES, "truncated": bool(clipped), "entries": picked, "text": text}
-def record_agent_lesson(lesson: str, *, match_id: str = "", primary_carry: str = "", main_bond: str = "", outcome: str = "", rank_grade: str = "", pinned: bool = False, lessons_path: Optional[Path] = None,
+def record_agent_lesson(lesson: Any, *, match_id: str = "", primary_carry: str = "", main_bond: str = "", outcome: str = "", rank_grade: str = "", pinned: bool = False, lessons_path: Optional[Path] = None,
+    overwrite_existing: bool = True,
 ) -> Dict[str, Any]:
     path = _pick_path(lessons_path, get_agent_lessons_path)
     body = _lesson_cell(lesson)
@@ -611,7 +621,12 @@ def record_agent_lesson(lesson: str, *, match_id: str = "", primary_carry: str =
         entries = _load_agent_lesson_entries(path)
         replaced = False
         for i, old in enumerate(entries):
-            if (bool(mid) and str(old.get("match_id") or "") == mid) or str(old.get("lesson") or "") == body:
+            same_mid = bool(mid) and str(old.get("match_id") or "") == mid
+            same_body = str(old.get("lesson") or "") == body
+            if same_mid and not overwrite_existing:
+                return {"ok": True, "path": str(path), "entry": dict(old), "replaced": False, "skipped": True,
+                        "reason": "existing_match_lesson", "truncated": False, "pruned_count": 0, "total_entries": len(entries)}
+            if same_mid or same_body:
                 entries[i], replaced = entry, True
                 break
         if not replaced: entries.append(entry)
