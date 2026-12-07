@@ -79,7 +79,7 @@ YOLO\.venv\Scripts\python.exe autochess\api_server.py --host 127.0.0.1 --port 18
 ```
 
 **常见问题：**
-- **鼠标不动**：确认标题栏已从「演练模式」切到「实机模式」、已**以管理员身份运行**（避免 Windows UIPI 拦截）、且游戏窗口处于前台。
+- **启动后鼠标不动**：确认标题栏已从「演练模式」切到「实机模式」、已**以管理员身份运行**（避免 Windows UIPI 拦截）、且游戏窗口处于前台。
 - **A 卡 / 核显支持**：无 CUDA 时 ONNXRuntime 会自动回退 DirectML 或 CPU。
 
 **开发者验证（CI 门禁）：**
@@ -97,4 +97,4 @@ PYTHONPATH=autochess:YOLO:. python -m unittest autochess.tests.test_lineup_ranke
 
 ---
 
-本项目仅供学习、计算机视觉与 AI Agent 决策研究交流，遵循 [MIT License](LICENSE) 开源；仅采用纯视觉识别与标准系统输入接口，不含任何内存修改或封包篡改功能。
+本项目仅供学习、计算机视觉与 AI Agent 决策研究交流，遵循 [MIT License](LICENSE) 开源；仅采用纯视觉识别与标准系统输入接口，不含任何内存修改或封包篡改功能；对使用本项目程序进行游戏导致的任何意外后果概不负责。
