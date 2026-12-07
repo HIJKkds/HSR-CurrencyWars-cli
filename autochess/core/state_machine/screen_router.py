@@ -134,52 +134,54 @@ class ScreenStateRouter:
         with self._lock:
             if self._load_attempted:
                 return
-            self._load_attempted = True
-            if not self.model_path.exists():
-                self._load_error = "model_not_found"
-                return
             try:
-                if self.meta_path.exists():
-                    meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
-                    self.temperature = float(meta.get("temperature", 1.0) or 1.0)
-                    if self._explicit_abstain_conf is None:
-                        self.abstain_confidence = float(meta.get("abstain_confidence", self.abstain_confidence))
-                    if self._explicit_max_entropy is None:
-                        self.max_entropy = float(meta.get("max_entropy", self.max_entropy))
-                    if isinstance(meta.get("state_labels"), list) and meta["state_labels"]:
-                        self.state_labels = tuple(str(x) for x in meta["state_labels"])
-                    if isinstance(meta.get("affordance_labels"), list) and meta["affordance_labels"]:
-                        self.affordance_labels = tuple(str(x) for x in meta["affordance_labels"])
-                    self.feature_dim = int(meta.get("feature_dim", SCENE_FEATURE_DIM))
-                    self.model_version = str(meta.get("schema_version", "1.0"))
-            except Exception as exc:
-                logger.debug("Router meta load warning: %s", exc)
+                if not self.model_path.exists():
+                    self._load_error = "model_not_found"
+                    return
+                try:
+                    if self.meta_path.exists():
+                        meta = json.loads(self.meta_path.read_text(encoding="utf-8"))
+                        self.temperature = float(meta.get("temperature", 1.0) or 1.0)
+                        if self._explicit_abstain_conf is None:
+                            self.abstain_confidence = float(meta.get("abstain_confidence", self.abstain_confidence))
+                        if self._explicit_max_entropy is None:
+                            self.max_entropy = float(meta.get("max_entropy", self.max_entropy))
+                        if isinstance(meta.get("state_labels"), list) and meta["state_labels"]:
+                            self.state_labels = tuple(str(x) for x in meta["state_labels"])
+                        if isinstance(meta.get("affordance_labels"), list) and meta["affordance_labels"]:
+                            self.affordance_labels = tuple(str(x) for x in meta["affordance_labels"])
+                        self.feature_dim = int(meta.get("feature_dim", SCENE_FEATURE_DIM))
+                        self.model_version = str(meta.get("schema_version", "1.0"))
+                except Exception as exc:
+                    logger.debug("Router meta load warning: %s", exc)
 
-            try:
-                import onnxruntime as ort
+                try:
+                    import onnxruntime as ort
 
-                opts = ort.SessionOptions()
-                opts.intra_op_num_threads = 1
-                opts.inter_op_num_threads = 1
-                opts.log_severity_level = 3
-                sess = ort.InferenceSession(
-                    str(self.model_path),
-                    sess_options=opts,
-                    providers=["CPUExecutionProvider"],
-                )
-                self._input_name = sess.get_inputs()[0].name
-                self._session = sess
-                self._load_error = None
-                logger.info(
-                    "Loaded ScreenStateRouter ONNX (%s, dim=%d, T=%.3f)",
-                    self.model_path.name,
-                    self.feature_dim,
-                    self.temperature,
-                )
-            except Exception as exc:
-                self._session = None
-                self._load_error = f"ort_load_failed: {exc}"
-                logger.warning("Failed to load ScreenStateRouter ONNX: %s", exc)
+                    opts = ort.SessionOptions()
+                    opts.intra_op_num_threads = 1
+                    opts.inter_op_num_threads = 1
+                    opts.log_severity_level = 3
+                    sess = ort.InferenceSession(
+                        str(self.model_path),
+                        sess_options=opts,
+                        providers=["CPUExecutionProvider"],
+                    )
+                    self._input_name = sess.get_inputs()[0].name
+                    self._session = sess
+                    self._load_error = None
+                    logger.info(
+                        "Loaded ScreenStateRouter ONNX (%s, dim=%d, T=%.3f)",
+                        self.model_path.name,
+                        self.feature_dim,
+                        self.temperature,
+                    )
+                except Exception as exc:
+                    self._session = None
+                    self._load_error = f"ort_load_failed: {exc}"
+                    logger.warning("Failed to load ScreenStateRouter ONNX: %s", exc)
+            finally:
+                self._load_attempted = True
 
     def predict_features(self, features: np.ndarray) -> Optional[RouterPrediction]:
         self._ensure_loaded()

@@ -3,11 +3,7 @@ import { Plus, Search, Trash2 } from "lucide-react";
 import { Button, Panel } from "../../components/ui";
 import type { HaloEntry, HalosConfig, TeaBreakConfig, TeaBreakEntry } from "../../types/studio";
 
-const splitCsv = (raw: string): string[] =>
-  raw
-    .split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+import { CsvInput } from "./CsvInput";
 
 const toNum = (raw: string, fallback: number): number => {
   if (!raw.trim() || Number.isNaN(Number(raw))) return fallback;
@@ -178,18 +174,18 @@ export function HalosEditor({ config, allCharacterNames, allBondNames, onChange,
                     />
                   </td>
                   <td className="py-2 px-2.5">
-                    <input
+                    <CsvInput
                       list="studio-dl-halo-chars"
-                      value={(item.suitable_roles || []).join(", ")}
-                      onChange={(e) => patchHalo(title, { suitable_roles: splitCsv(e.target.value) })}
+                      values={item.suitable_roles}
+                      onChangeValues={(suitable_roles) => patchHalo(title, { suitable_roles })}
                       className="field w-full"
                     />
                   </td>
                   <td className="py-2 px-2.5">
-                    <input
+                    <CsvInput
                       list="studio-dl-halo-bonds"
-                      value={(item.suitable_bonds || []).join(", ")}
-                      onChange={(e) => patchHalo(title, { suitable_bonds: splitCsv(e.target.value) })}
+                      values={item.suitable_bonds}
+                      onChangeValues={(suitable_bonds) => patchHalo(title, { suitable_bonds })}
                       className="field w-full"
                     />
                   </td>
@@ -461,11 +457,11 @@ export function TeaBreakEditor({ config, allBondNames, onChange, onNotify }: Tea
                               onChange={(e) => patchOption(title, (p) => ({ ...p, state_rules: { ...p.state_rules, low_gold_bonus: toNum(e.target.value, 0) } }))}
                               className="field h-6 w-12 px-1 text-center font-mono-code num"
                             />
-                            <input
+                            <CsvInput
                               list="studio-dl-tb-bonds"
                               placeholder="偏好羁绊…"
-                              value={(sr.preferred_bonds || []).join(", ")}
-                              onChange={(e) => patchOption(title, (p) => ({ ...p, state_rules: { ...p.state_rules, preferred_bonds: splitCsv(e.target.value) } }))}
+                              values={sr.preferred_bonds}
+                              onChangeValues={(preferred_bonds) => patchOption(title, (p) => ({ ...p, state_rules: { ...p.state_rules, preferred_bonds } }))}
                               className="field h-6 flex-1 min-w-[90px] px-1.5"
                             />
                             <span>加</span>
@@ -480,10 +476,10 @@ export function TeaBreakEditor({ config, allBondNames, onChange, onNotify }: Tea
                       </td>
                       <td className="py-2 px-2">
                         <div className="space-y-1">
-                          <input
+                          <CsvInput
                             placeholder="OCR别名（逗号分隔）"
-                            value={(item.aliases || []).join(", ")}
-                            onChange={(e) => patchOption(title, (p) => ({ ...p, aliases: splitCsv(e.target.value) }))}
+                            values={item.aliases}
+                            onChangeValues={(aliases) => patchOption(title, (p) => ({ ...p, aliases }))}
                             className="field h-6 w-full px-1.5"
                           />
                           <input

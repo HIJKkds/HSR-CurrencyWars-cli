@@ -94,7 +94,9 @@ def _active_backend(args: argparse.Namespace) -> Dict[str, Any]:
 
 def _backend_client(args: argparse.Namespace) -> Optional[BridgeHttpClient]:
     backend = _active_backend(args)
-    return None if backend.get("mode") == "absent" else make_backend_client(backend)
+    if backend.get("mode") == "absent" or not bool(backend.get("reachable", True)):
+        return None
+    return make_backend_client(backend)
 
 
 def _desktop_backend_hint() -> Dict[str, Any]:
@@ -506,8 +508,9 @@ def _daemon_reply(args: argparse.Namespace, backend: Dict[str, Any], pretty: boo
     host = str(backend.get("host") or UNIFIED_API_HOST)
     port = int(backend.get("port") or UNIFIED_API_PORT)
     cmd = str(args.daemon_cmd)
+    is_reachable = backend.get("mode") != "absent" and bool(backend.get("reachable", True))
     if cmd == "status":
-        if backend.get("mode") != "absent":
+        if is_reachable:
             st = make_backend_client(backend).health(timeout_s=1.0) or {}
             if st:
                 _emit_json({"ok": True, "running": True, "mode": backend.get("mode"), "unified_backend": backend.get("mode") == "unified_api", "host": host,
@@ -517,7 +520,7 @@ def _daemon_reply(args: argparse.Namespace, backend: Dict[str, Any], pretty: boo
                     "hint": "请先打开货币战争桌面端（CurrencyWarDesktop）启动唯一后端", "state_file": read_daemon_state()}, pretty=pretty)
         return 0
     if cmd == "release":
-        if backend.get("mode") == "absent":
+        if not is_reachable:
             _emit_json(_desktop_backend_hint(), pretty=pretty)
             return 1
         res = make_backend_client(backend).post("/release", {"reason": str(getattr(args, "reason", "cli_release") or "cli_release")}, timeout_s=5.0)
@@ -527,7 +530,7 @@ def _daemon_reply(args: argparse.Namespace, backend: Dict[str, Any], pretty: boo
         _emit_json({"ok": True, "stopped": False, "mode": backend.get("mode"), "unified_backend": True,
                     "message": "统一后端由桌面端托管：请直接关闭货币战争桌面端（CurrencyWarDesktop）以停止后端"}, pretty=pretty)
         return 0
-    if backend.get("mode") != "absent":
+    if is_reachable:
         _emit_json({"ok": True, "already_running": True, "unified_backend": True, "host": host, "port": port, "api_prefix": UNIFIED_AGENT_PREFIX,
                     "message": f"已连接桌面端统一后端 ({host}:{port})，无需再起独立守护进程"}, pretty=pretty)
         return 0

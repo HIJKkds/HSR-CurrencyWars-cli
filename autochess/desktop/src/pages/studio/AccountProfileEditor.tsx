@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button, EmptyState, Panel, Switch } from "../../components/ui";
 import type { AccountProfileConfig, AccountRoleStatus } from "../../types/studio";
@@ -21,6 +21,43 @@ interface Props {
   config: AccountProfileConfig;
   allCharacterNames: string[];
   onChange: (next: AccountProfileConfig) => void;
+}
+
+function InvestmentScoreInput({ value, onCommit }: { value: number; onCommit: (next: number) => void }) {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+  return (
+    <input
+      type="number"
+      min={0.5}
+      max={2.0}
+      step={0.1}
+      value={focused ? draft : value}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(String(value));
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const parsed = Number.parseFloat(raw);
+        if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 2.0) {
+          onCommit(parsed);
+        }
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        const parsed = Number.parseFloat(e.target.value);
+        const clamped = Number.isFinite(parsed) ? Math.max(0.5, Math.min(2.0, parsed)) : 1.0;
+        setDraft(String(clamped));
+        onCommit(clamped);
+      }}
+      className="field w-20 text-center font-mono-code num"
+    />
+  );
 }
 
 export function AccountProfileEditor({ config, allCharacterNames, onChange }: Props) {
@@ -205,18 +242,9 @@ export function AccountProfileEditor({ config, allCharacterNames, onChange }: Pr
                         </div>
                       </td>
                       <td className="py-2 px-2 text-center">
-                        <input
-                          type="number"
-                          min={0.5}
-                          max={2.0}
-                          step={0.1}
+                        <InvestmentScoreInput
                           value={st.investment_score ?? 1.0}
-                          onChange={(e) =>
-                            patchRole(name, {
-                              investment_score: Math.max(0.5, Math.min(2.0, parseFloat(e.target.value || "1.0") || 1.0)),
-                            })
-                          }
-                          className="field w-20 text-center font-mono-code num"
+                          onCommit={(score) => patchRole(name, { investment_score: score })}
                         />
                       </td>
                       <td className="py-2 pl-2 text-right">

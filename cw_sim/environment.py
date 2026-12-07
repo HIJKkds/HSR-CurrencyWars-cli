@@ -1,4 +1,4 @@
-from __future__ import annotations; import random; from typing import Any, Dict, List, Optional, Set, Tuple; from cw_sim.card_pool import SharedCardPool; from cw_sim.combat_model import DualAxisCombatModel, is_pure_carry_roles
+from __future__ import annotations; from functools import lru_cache; from pathlib import Path; import random; from typing import Any, Dict, List, Optional, Set, Tuple; from cw_sim.card_pool import SharedCardPool; from cw_sim.combat_model import DualAxisCombatModel, is_pure_carry_roles
 from cw_sim.data_loader import (SimDataBundle, aha_cost_tier, equip_slot_capacity, is_aha, is_zero_equip_slot_role, load_sim_data); from cw_sim.effect_parser import parse_adventure_effect
 from cw_sim.nodes import generate_stage_mineral_orbs, resolve_modal_node
 from cw_sim.schemas import (CharacterSpec, CombatReport, SimActiveModifiers, SimConfig, SimMatchSummary, SimMineralOrb, SimRealismConfig, SimRoundTrace, SimShopSlot, SimUnit, resolve_realism_config)
@@ -9,6 +9,75 @@ _INT_KEYS = (("interest_cap_delta", "interest_cap_delta"), ("round_gold_bonus", 
 _FLAG_KEYS = ("exp_cost_delta", "exp_cost_delta_lv8", "exp_cost_hp", "sold_out_chance", "craft_fail_chance", "refresh_cost_restore_refreshes", "supply_role_gold")
 
 def _canonical_role_name(name: str) -> str: return str(name or "").replace("•", "·").strip()
+
+
+def _norm_item_key(name: str) -> str:
+    return str(name or "").replace("•", "·").replace("・", "·").replace(" ", "").strip().lower()
+
+
+@lru_cache(maxsize=2)
+def _load_season_equipment_constraints() -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[str, str]]:
+    """Sync equipment_role_constraints & equipment_category_role_constraints directly from season_rules.yaml."""
+    by_item: Dict[str, Dict[str, Any]] = {}
+    by_cat: Dict[str, Dict[str, Any]] = {}
+    item_categories: Dict[str, str] = {}
+    repo_root = Path(__file__).resolve().parents[1]
+    rules_p = repo_root / "autochess" / "data" / "season_rules.yaml"
+    if rules_p.is_file():
+        try:
+            import yaml
+            raw = yaml.safe_load(rules_p.read_text(encoding="utf-8")) or {}
+            eq_sec = (raw.get("item_classification") or raw.get("equipment")) if isinstance(raw, dict) else None
+            if isinstance(eq_sec, dict):
+                raw_rc = eq_sec.get("equipment_role_constraints") or {}
+                if isinstance(raw_rc, dict):
+                    for canonical, cfg in raw_rc.items():
+                        if not isinstance(cfg, dict):
+                            continue
+                        entry = dict(cfg)
+                        entry["_canonical"] = str(canonical).strip()
+                        by_item[_norm_item_key(canonical)] = entry
+                        for alias in cfg.get("aliases") or ():
+                            ak = _norm_item_key(alias)
+                            if ak:
+                                by_item.setdefault(ak, entry)
+                raw_cc = eq_sec.get("equipment_category_role_constraints") or {}
+                if isinstance(raw_cc, dict):
+                    for cat_name, cfg in raw_cc.items():
+                        if isinstance(cfg, dict):
+                            by_cat[str(cat_name).strip()] = dict(cfg)
+        except Exception:
+            pass
+    equip_json = repo_root / "autochess" / "data" / "equipment.json"
+    if equip_json.is_file():
+        try:
+            import json
+            rows = json.loads(equip_json.read_text(encoding="utf-8"))
+            if isinstance(rows, list):
+                for row in rows:
+                    if isinstance(row, dict) and row.get("name") and row.get("category"):
+                        item_categories[_norm_item_key(str(row["name"]))] = str(row["category"]).strip()
+        except Exception:
+            pass
+    return by_item, by_cat, item_categories
+
+
+def _resolve_sim_equip_constraints(item_name: str, bundle: SimDataBundle) -> Dict[str, Any]:
+    by_item, by_cat, item_cats = _load_season_equipment_constraints()
+    raw = str(item_name or "").strip()
+    base = raw[:-3].strip() if raw.endswith("·特权") else raw
+    merged: Dict[str, Any] = {}
+    cat_name = item_cats.get(_norm_item_key(raw)) or item_cats.get(_norm_item_key(base))
+    if not cat_name:
+        meta = bundle.advanced_items.get(raw) or bundle.advanced_items.get(base)
+        if isinstance(meta, dict):
+            cat_name = str(meta.get("category") or "").strip()
+    if cat_name and cat_name in by_cat:
+        merged.update(by_cat[cat_name])
+    direct = by_item.get(_norm_item_key(raw)) or by_item.get(_norm_item_key(base))
+    if direct:
+        merged.update(direct)
+    return merged
 
 def _empty_penalty_stats() -> Dict[str, int]: return {"auto_affixes": 0, "shop_ocr_misses": 0, "drag_failures": 0, "modal_misreads": 0, "minerals_missed": 0, "budget_cutoffs": 0, "equip_misplaces": 0}
 
@@ -367,18 +436,30 @@ class StandaloneCurrencyWarEnv:
         if unit is None: unit = next((u for u in self.bench_units if u.uid == target_uid), None)
         if unit is None or self.equip_slots_for(unit) <= 0: return False
         item_name = self.bag_items[bag_idx]; basic_set = set(self.bundle.basic_items)
-        dice_items = {"随便骰子", "随便骰子·特权"}
-        # 随便骰子硬约束（对齐 autochess equipment_engine）：只能给 0 件装备的角色穿，且穿戴后占满全部装备栏
-        if item_name in dice_items and len(unit.equipped_items) > 0: return False
-        if any(it in dice_items for it in unit.equipped_items): return False
-        # v2.2 专属/羁绊限定/唯一装备校验（对齐 autochess equipment_engine）
-        base_item = item_name[:-3] if item_name.endswith("·特权") else item_name
-        _SILVERWOLF_ITEMS = {"分身墨镜", "星核猎手卡带", "欢愉卡带", "病毒防火墙", "破解芯片", "数据拷贝仪", "扑满病毒", "炫酷墨镜LV.1", "幻月游戏卡带", "管理员手⬛？！"}
-        _POMPOM_ITEMS = {"超载能源模块", "进化改装模块"}
-        _UNIQUE_ITEMS = {"绝对热量", "蓄能帆", "星航履", "未唱名面具"}
-        if base_item in _SILVERWOLF_ITEMS and unit.role_name not in ("银狼LV.999", "银狼"): return False
-        if base_item in _POMPOM_ITEMS and unit.role_name != "帕姆王": return False
-        if base_item in _UNIQUE_ITEMS and any((it[:-3] if it.endswith("·特权") else it) == base_item for it in unit.equipped_items): return False
+        # 同步 season_rules.yaml 的完整装备约束（零装备/占满槽位、专属角色、限定羁绊、唯一装备、分类限制、星徽去重）
+        c_new = _resolve_sim_equip_constraints(item_name, self.bundle)
+        if c_new.get("require_empty_equipment_slots", False) and len(unit.equipped_items) > 0:
+            return False
+        for eq in unit.equipped_items:
+            if _resolve_sim_equip_constraints(eq, self.bundle).get("occupies_all_slots", False):
+                return False
+        if c_new.get("unique_per_unit", False):
+            base_new = str(c_new.get("_canonical") or (item_name[:-3] if item_name.endswith("·特权") else item_name)).strip()
+            for eq in unit.equipped_items:
+                eq_c = _resolve_sim_equip_constraints(eq, self.bundle)
+                base_eq = str(eq_c.get("_canonical") or (eq[:-3] if eq.endswith("·特权") else eq)).strip()
+                if base_new and base_eq == base_new:
+                    return False
+        allowed_roles = [str(r).strip() for r in (c_new.get("allowed_roles") or ()) if str(r).strip()]
+        if allowed_roles:
+            unit_norm = _norm_item_key(unit.role_name)
+            if not any(_norm_item_key(ar) == unit_norm for ar in allowed_roles):
+                return False
+        allowed_bonds = [str(b).strip() for b in (c_new.get("allowed_bonds") or ()) if str(b).strip()]
+        if allowed_bonds:
+            eff_bonds = set(unit.effective_bonds)
+            if not any(ab in eff_bonds for ab in allowed_bonds):
+                return False
         if item_name.endswith("星徽") and len(item_name) > 2:
             emb_bond = item_name[:-2].strip()
             if item_name in unit.equipped_items or emb_bond in unit.effective_bonds: return False

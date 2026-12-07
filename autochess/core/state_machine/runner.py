@@ -758,6 +758,8 @@ class CurrencyWarGameRunner:
                         self._no_ui_noncombat_streak = 0
                     if any(d.get("class_name") == "btn_auto_battle" for d in dets) and not any(d.get("class_name") in _NON_AUTO_INTERACTIVE_CLASSES for d in dets):
                         self._steady_combat_streak = 0
+                        self.state_machine.current_state = StateID.COMBAT
+                        self.match_quota.note_state(StateID.COMBAT)
                         guard_res = self._combat_in_progress_guard(ctx)
                         self._check_unknown_timeout_snapshot(frame, "combat")
                         if guard_res.message: self.log(f"[combat] {guard_res.action_type}: {guard_res.message}")

@@ -284,6 +284,8 @@ class EngineService:
         # 启动新 Runner 前先彻底释放截图/图片测试遗留的缓存识别器，杜绝两份识别器同时驻留显存
         self._discard_cached_recognizer()
         with self._lock:
+            # 锁内二次校验 Agent 接管态，彻底关闭 start() 与 claim_takeover() 的 TOCTOU 窗口
+            self._require_no_agent_takeover()
             self._reap_stopping_runner_locked()
             if self._stopping_runner is not None:
                 return self.get_engine_status()  # 旧线程仍存活：硬拦截重入
@@ -468,6 +470,8 @@ class EngineService:
         """对当前游戏窗口执行一次截图与识别测试（需游戏已启动且引擎空闲无 Agent 接管）"""
         self._require_no_agent_takeover()
         with self._lock:
+            # 锁内二次校验 Agent 接管态，彻底关闭 start() 与 claim_takeover() 的 TOCTOU 窗口
+            self._require_no_agent_takeover()
             self._reap_stopping_runner_locked()
             if self._engine_state != "idle" or self._runner is not None or self._stopping_runner is not None:
                 raise RuntimeError(f"对局引擎当前非空闲态 ({self._engine_state})，请先停止对局后再执行单步截图识别")

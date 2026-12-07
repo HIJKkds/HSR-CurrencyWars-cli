@@ -979,6 +979,16 @@
           "type": "boolean",
           "default": true,
           "description": "Use hardware scancodes 1-5 (buy) and D (refresh) in regular shop with click fallback."
+        },
+        "settle_s": {
+          "type": "number (0.12..1.5)",
+          "default": 0.32,
+          "description": "Delay after each refresh before rescanning the shop."
+        },
+        "buy_delay_s": {
+          "type": "number (0.05..0.6)",
+          "default": 0.12,
+          "description": "Delay between consecutive slot buys on the same shop page."
         }
       },
       "handle_domains": [

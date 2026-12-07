@@ -476,7 +476,10 @@ async def studio_get_config(module: str):
 @router.post("/api/studio/config/{module}")
 async def studio_save_config(module: str, request: Request):
     if (csrf_error := check_csrf(request)): return csrf_error
-    payload = await _read_json(request)
+    try:
+        payload = await _read_json(request)
+    except _PayloadTooLargeError as pte:
+        return _bad(str(pte), 413)
     if not isinstance(payload, dict): return _bad("Invalid JSON format: Root must be an object")
     try:
         with file_write_lock: res = studio_io.save_module_config(module, payload,
@@ -487,10 +490,14 @@ async def studio_save_config(module: str, request: Request):
     except ValueError as ve: return _bad(str(ve))
     except Exception as e: return _resp({"success": False, "error": str(e)}, 500)
 async def studio_export_zip(request: Request):
-    return Response(content=studio_io.build_export_zip_bytes(project_root=_project_root_override_value),
+    zip_bytes = studio_io.build_export_zip_bytes(project_root=_project_root_override_value)
+    filename = f"currency_war_config_{time.strftime('%Y%m%d_%H%M%S')}.zip"
+    if str(request.query_params.get("encoding") or "").strip().lower() == "base64":
+        import base64
+        return {"success": True, "filename": filename, "content_base64": base64.b64encode(zip_bytes).decode("ascii")}
+    return Response(content=zip_bytes,
                     media_type="application/zip",
-                    headers={"Content-Disposition": "attachment; filename=currency_war_config_"
-                                                    f"{time.strftime('%Y%m%d_%H%M%S')}.zip"})
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
 _route("/api/studio/export_zip", "studio_export_zip", studio_export_zip)
 async def _save_investment_weights(request: Request, filename: str, key: str, tier_checks: bool):
     try: header_len = int(request.headers.get("Content-Length", 0))

@@ -454,7 +454,8 @@ class DistilledPriorsStore:
         if stage_plane == 2 and hp < 60:
             pressure = min(1.0, (60 - hp) / 35.0)
             if lifecycle in ("early_pivot", "early_pivot_unless_high_eidolon"):
-                if not (rk == "流萤" and account_profile is not None and account_profile.is_bond_unlocked_by_account("击破")):
+                is_unlocked_fn = getattr(account_profile, "is_bond_unlocked_by_account", None) if account_profile is not None else None
+                if not (rk == "流萤" and callable(is_unlocked_fn) and is_unlocked_fn("击破")):
                     pivot_urg = -0.85 * pressure
             elif rk in ("风堇", "昔涟", "千冶·刃", "刃", "雪衣", "丹恒·腾荒"):
                 pivot_urg = 0.85 * pressure

@@ -123,6 +123,15 @@ class AgentBridgeService:
     def claim_takeover(self, *, reason: str = "agent_act") -> Dict[str, Any]:
         """进入外部 Agent 实机接管态，并自动安全停止任何运行中的内置自动对局（绝不关闭 18765）。"""
         reason_str = str(reason or "agent_act")
+        # 先在锁内置位 _takeover_active，杜绝停止内置引擎的空窗期内被并发 start() 绕过（TOCTOU 防护）
+        with self._lock:
+            already = bool(self._takeover_active)
+            prev_since = self._takeover_since
+            prev_reason = self._takeover_reason
+            self._takeover_active = True
+            if not already:
+                self._takeover_since = round(time.time(), 3)
+            self._takeover_reason = reason_str
         stopped_engine = False
         es = self.engine_service
         if es is not None:
@@ -140,6 +149,10 @@ class AgentBridgeService:
                 cur_state = getattr(es, "_engine_state", "idle")
                 cur_stopping = getattr(es, "_stopping_runner", None)
                 if cur_state != "idle" or cur_stopping is not None:
+                    with self._lock:
+                        self._takeover_active = already
+                        self._takeover_since = prev_since
+                        self._takeover_reason = prev_reason
                     self._publish_engine_status()
                     return {
                         "ok": False,
@@ -153,11 +166,6 @@ class AgentBridgeService:
                 if hasattr(es, "add_log"):
                     try: es.add_log("外部 Agent 已接管操控，内置自动对局已自动停止并隔离", "info")
                     except Exception: pass
-        with self._lock:
-            already = bool(self._takeover_active)
-            self._takeover_active = True
-            if not already: self._takeover_since = round(time.time(), 3)
-            self._takeover_reason = reason_str
         self._publish_engine_status()
         if not already or stopped_engine: self.publish_feed()
         return {
@@ -336,7 +344,7 @@ class AgentBridgeService:
             self.publish_feed()
         return res
     def query(self, payload: Dict[str, Any]) -> Dict[str, Any]:
-        limit_val = _parse_int(payload.get("limit"), default=10, name="limit", lo=1, hi=200)
+        limit_val = _parse_int(payload.get("limit"), default=10, name="limit", lo=1, hi=500)
         offset_val = _parse_int(payload.get("offset"), default=0, name="offset", lo=0)
         raw_mc = payload.get("max_chars")
         max_chars_val = None if raw_mc is None else _parse_int(raw_mc, default=0, name="max_chars", lo=1)

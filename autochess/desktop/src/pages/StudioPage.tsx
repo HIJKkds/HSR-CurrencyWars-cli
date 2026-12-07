@@ -372,9 +372,16 @@ export function StudioPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [saveActiveTab]);
 
+  const saveSpecialRulesRef = useRef(saveSpecialRules);
+  saveSpecialRulesRef.current = saveSpecialRules;
+
   useEffect(
     () => () => {
-      if (autosaveTimerRef.current !== null) window.clearTimeout(autosaveTimerRef.current);
+      if (autosaveTimerRef.current !== null) {
+        window.clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+        void saveSpecialRulesRef.current(true).catch(() => {});
+      }
     },
     [],
   );

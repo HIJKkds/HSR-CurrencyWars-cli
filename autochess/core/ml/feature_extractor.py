@@ -468,7 +468,7 @@ class LineupFeatureExtractor:
             "stage_plane": eff_plane, "stage_plane_norm": float(np.clip(eff_plane / 3.0, 0.0, 1.0)),
             "stage_round_norm": _parse_stage_round_norm(stage_code, eff_plane),
             "gold": eff_gold, "gold_norm": float(np.clip(eff_gold / 50.0, 0.0, 2.0)),
-            "hp_norm": float(np.clip(eff_hp / 100.0, 0.0, 1.0)),
+            "hp": eff_hp, "hp_norm": float(np.clip(eff_hp / 100.0, 0.0, 1.0)),
             "pop_fill_ratio": float(np.clip(eff_cur_pop / float(eff_max_pop), 0.0, 1.5)),
             "environment": str(environment or "").strip(),
             "strategies": tuple(str(s).strip() for s in (strategies or ()) if str(s).strip()),

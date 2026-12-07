@@ -2,6 +2,27 @@
 
 All notable changes to **HSR-CurrencyWars-cli** are documented in this file.
 
+## [1.1.0] - 2026-12-07
+
+全面升级至 **v2.2 双头 58 维阵容排序 + 经济决策模型**、**ScreenStateRouter v3 画面路由**、**原生 Tauri React Studio 整合**与 **Agent Bridge 30 动作 / 19 类查询**，并完成 23 项全仓 P1/P2/P3 深度审计清零与模型重训。
+
+### ✨ 核心新特性
+- **58 维双头 ONNX 模型（`lineup_ranker.onnx` v2.2）**：
+  - 在 51 维基础上新增 7 维 S2 深度先验特征（账号星魂强度 `account_power_signal`、羁绊强度 `bond_viability_score`、禁用自动角色标记 `is_banned_auto_role`、生存需求匹配、普攻协同、装备优先级与 `plane2_hp_pivot_urgency`），联合 26 维宏观经济头（`economy_head`）。
+  - 修复第 57 维 `plane2_hp_pivot_urgency` 因上下文漏写 `"hp"` 导致的恒为 `0` 缺陷、`v22_account_signal_aug` 标签截断上限（`3.0 → 4.5`）及稀疏条件特征归一化方差下限保护，并基于全量 9 份对局/蒸馏 pairs 重训导出：攻略验证 `top1_hit = 0.9863 / ndcg3 = 0.9799 / trap_avoid = 1.0`，自博弈验证 `top1_hit = 0.8634 (+2.0%) / ndcg3 = 0.8201 / mrr = 0.9240`，经济头验证 `accuracy = 0.8779 / macro_f1 = 0.8916`。
+- **ScreenStateRouter v3 独立画面状态分类器**：
+  - 引入轻量 `screen_state_router.onnx`，与规则兜底融合提升复杂弹窗、长战斗与过场帧归类稳定性，并新增战斗 OCR 特征归类与光环角标星级防误读守卫。
+- **原生 Tauri React Studio 全面统一**：
+  - 将独立 HTML Studio 页面完全收口至原生 Tauri + React 应用（含账号星魂配置、特殊多选覆盖、主角光环/茶歇、别名/伙伴/阶段与一键 ZIP 导出），并退役独立旧版 HTML 页面。
+- **Agent Bridge & MCP 插件升级（30 语义动作 / 19 类查询）**：
+  - 新增 `roll_and_buy` 原子批量搜买原语（支持常规商店 `1~5` / `d` / `f` 快捷键加速）、`cw overlay clear` 轻量清空播报、以及 `cw_query(kind="playbook", name="<主C>")` 一步拉齐主 C 站位/搭档/BIS/光环与首领红线。
+  - 兼容 `equipment`/`--name`/`--unit`/`--item`/`advance` 等高频 CLI 别名，`strategy` 直接附带 `prior_bias`，`record_match` 不再覆盖精修公共经验条目，HTTP `/query` `limit` 上限统一对齐至 `500`。
+
+### 🛡️ 23 项审计加固（4×P1 + 10×P2 + 9×P3）
+- **安全与并发**：彻底移除 `ClickMode.BACKGROUND_MSG` 旁路并补全 `park_cursor_safely` 急停前置检查；修复 `ClickMode.FAST_RESTORE` 吞掉 `SendInput` 失败的问题；修复 `ScreenStateRouter._ensure_loaded` 双重检查锁竞态；消除 `claim_takeover()` 与 `EngineService.start()` 的 TOCTOU 互斥空窗。
+- **状态机与坐标**：修复 `ledger_sync._has_protagonist_halo` 误读不存在属性导致的光环 2★→3★ 防闪烁守卫失效；`btn_auto_battle` 快路径同步更新 `current_state` 与 `match_quota`；修复 `CoordinateTransformer.capture_to_client` 在跨分辨率/DPI 缩放下先扣边框再缩放引起的坐标偏移。
+- **Studio 与仿真器**：修复 `apiClient.parseErrorPayload` 丢弃 `error` 文案、CSV 输入框输入逗号被吞（新增 `CsvInput.tsx`）、投资倍率无法输入 `0.5`、`rule_id` 无法清空、Tab 卸载丢弃 `special_rules` 防抖保存、以及 Tauri 环境下 ZIP 导出 IPC base64 兜底与 413 响应；`cw_sim` 改为直接从 `season_rules.yaml` 动态加载全量装备角色/羁绊/分类约束；CI `verify.yml` 扩展为全量 `pytest` + 前端 `vitest run`。
+
 ## [1.0.0] - 2026-12-05
 
 首个公开稳定发布版本，覆盖《崩坏：星穹铁道》「货币战争：入画奇航」（S2 / V4.7）全流程视觉自动化、AI Agent 协同控制、Rust 原生数据面与无头仿真训练闭环。

@@ -2218,6 +2218,76 @@ class TestAgentExperienceOptimizations(unittest.TestCase):
         finally:
             bridge.close()
 
+    def test_p1_p2_p3_audit_fixes_regression(self):
+        from unittest.mock import patch
+        from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor
+        from core.decision.mechanics.ledger_sync import _has_protagonist_halo
+        from core.infra.action import ActionExecutor, ClickMode, EmergencyAbortException
+        from core.infra.geometry import CoordinateTransformer, WindowGeometry
+        from core.state_machine.match_state import GLOBAL_MATCH_STATE
+        from cw_sim.environment import StandaloneCurrencyWarEnv
+        from cw_sim.schemas import SimUnit
+
+        # P1-1: 58-dim feature #57 plane2_hp_pivot_urgency responds to low HP in plane 2 (no longer stuck at 0.0)
+        fe = LineupFeatureExtractor()
+        idx_piv = FEATURE_NAMES.index("plane2_hp_pivot_urgency")
+        vec_low = fe.extract_candidate_features(
+            ["阿格莱雅"], [], "风堇",
+            stage_plane=2, hp=25, gold=30, current_pop=5, max_pop=6,
+        )
+        vec_high = fe.extract_candidate_features(
+            ["阿格莱雅"], [], "风堇",
+            stage_plane=2, hp=90, gold=30, current_pop=5, max_pop=6,
+        )
+        self.assertGreater(float(vec_low[idx_piv]), 0.5)
+        self.assertEqual(float(vec_high[idx_piv]), 0.0)
+
+        # P1-2: _has_protagonist_halo queries GLOBAL_MATCH_STATE.get_roles_with_protagonist_halo()
+        with patch.object(type(GLOBAL_MATCH_STATE), "get_roles_with_protagonist_halo", return_value={"瓦尔特"}):
+            self.assertTrue(_has_protagonist_halo("瓦尔特"))
+            self.assertFalse(_has_protagonist_halo("佩拉"))
+
+        # P1-4: ActionExecutor rejects deprecated BACKGROUND_MSG and park_cursor_safely checks guard_kill_switch
+        ex = ActionExecutor(dry_run=True, require_foreground=False)
+        rec_bg = ex.click(100, 100, mode=ClickMode.BACKGROUND_MSG)
+        self.assertTrue(rec_bg.get("skipped"))
+        self.assertEqual(rec_bg.get("reason"), "background_msg_deprecated")
+
+        ex_live = ActionExecutor(dry_run=False, require_foreground=False)
+        with patch.object(ex_live, "guard_kill_switch", side_effect=EmergencyAbortException("abort")):
+            with self.assertRaises(EmergencyAbortException):
+                ex_live.park_cursor_safely(hwnd=1)
+
+        # P2-4: HTTP agent router query limit allows up to 500 (not truncated at 200)
+        from api.routers.agent import AgentBridgeService
+        svc = AgentBridgeService(engine_service=None, persist_feed=False)
+        seen_lim = {}
+        svc._bridge = types.SimpleNamespace(query=lambda *a, **k: (seen_lim.update(k), {"ok": True})[1])
+        res_q = svc.query({"kind": "strategy", "limit": 350, "offset": 0})
+        self.assertTrue(res_q.get("ok"))
+        self.assertEqual(seen_lim.get("limit"), 350)
+
+        # P2-5: CLI _backend_client treats reachable=False as absent
+        from core.agent_bridge.cli import _backend_client
+        with patch("core.agent_bridge.cli._active_backend", return_value={"mode": "unified_api", "reachable": False, "host": "127.0.0.1", "port": 18765}):
+            self.assertIsNone(_backend_client(types.SimpleNamespace(host="127.0.0.1", port=18765)))
+
+        # P2-8: capture_to_client scales capture coords into window pixels before subtracting borders
+        geom = WindowGeometry(
+            hwnd=1, win_rect=(100, 100, 2036, 1227), cli_rect=(0, 0, 1920, 1080),
+            client_origin=(108, 138), desktop_size=(2560, 1600), dwm_rect=(107, 100, 2029, 1219),
+        )
+        # 1.5x DPI-scaled capture (2904x1691) of 1936x1127 window frame: top client point (100, 20) -> win (108, 58) -> cap (162.0, 87.0)
+        cx_dpi, cy_dpi = CoordinateTransformer.capture_to_client(162.0, 87.0, geom, cap_w=2904, cap_h=1691)
+        self.assertLessEqual(abs(cx_dpi - 100), 2)
+        self.assertLessEqual(abs(cy_dpi - 20), 2)
+
+        # P2-10: cw_sim enforces season_rules.yaml aliases & category constraints (e.g. 病毒防火墙Max -> 银狼 only)
+        env = StandaloneCurrencyWarEnv()
+        env.field_units = [SimUnit(uid=901, role_name="阿格莱雅", cost=1, star=1, zone="front", slot_idx=0)]
+        env.bag_items = ["病毒防火墙Max"]
+        self.assertFalse(env.equip_bag_item(0, 901))
+
 
 if __name__ == "__main__":
     unittest.main()

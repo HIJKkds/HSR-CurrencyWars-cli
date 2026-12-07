@@ -32,8 +32,8 @@
 | 维度 | 数量 | 说明 |
 | :--- | :--- | :--- |
 | 原生工具 | **8** | `cw_status` / `cw_daemon` / `cw_observe` / `cw_act` / `cw_config` / `cw_query` / `cw_overlay` / `cw_coach` |
-| 只读查询 | **18** | `summary` `role` `bond` `item` `recipe` `guides` `kb` `dossier` `blackbox_stats` `strategy` `environment` `halo` `boss` `affix` `partner` `special_rules` `lessons` `prior`（支持 `limit`/`offset` 分页；`max_chars` 默认 1500 / 硬上限 2400） |
-| 语义动作 | **28** | 含新增 `retract` / `set_protagonist` / `hover` / `scroll` / `reset_abort` 与本地等待 `wait_until` |
+| 只读查询 | **19** | `summary` `playbook` `role` `bond` `item`（兼容 `equipment`）`recipe` `guides` `kb` `dossier` `blackbox_stats` `strategy` `environment` `halo` `boss` `affix` `partner` `special_rules` `lessons` `prior`（支持 `limit<=500` / `offset` 分页与 `--name` 别名；`max_chars` 默认 1500 / 硬上限 2400） |
+| 语义动作 | **30** | 含批量原子搜买 `roll_and_buy`（支持商店 `1~5`/`d`/`f` 快捷键）、`retract` / `set_protagonist` / `hover` / `scroll` / `reset_abort` 与本地等待 `wait_until` |
 
 ## 低速按需截屏与临时截图策略（JSON-First · 零污染主仓）
 - **默认按需低速截屏（`--capture-mode on_demand`，`--capture-interval 0.35`）**：CLI/Agent 以阅读结构化 JSON 为主，仅在 `observe` 时按需抓取单帧，**不常驻 60fps 后台截屏线程**（空闲 0% 截屏占用）；若显式切换 `--capture-mode stream`，也默认限速 `--capture-fps 2.0`；
@@ -79,10 +79,12 @@ $CW = "<repo_root>\cli_plugin\cw.cmd"
 & $CW observe --with-hints                    # 默认紧凑 JSON（省略 box/center，省 ~29% Token）+ 利息/对子/可合配方提示
 & $CW observe --lite                          # 超轻量轮询包（≤260 字符，帧未变自动返回 unchanged:true）
 & $CW act wait-until --until ready --timeout 45   # 本地低频等待战斗/过场结束（1 次调用替代 60 轮空转，上限 600s）
+& $CW act roll-and-buy --targets 绯英,风堇 --min-gold 30 --max-rolls 10  # 原子批量搜牌与购买（支持快捷键加速）
 & $CW act retract --from front:0 --to bench:2     # 场上单位撤回备战席空位（下场，不进出卖区）
-& $CW act set-protagonist --from front:1          # 主角光环界面把场上角色拖入固定主角位 protagonist:0
+& $CW act set-protagonist --from front:1          # 主角光环界面把场上角色拖入固定主角位 protagonist:0（自动适配迷你棋盘）
 & $CW act reset-abort --confirm                   # 解除物理急停熔断锁存（status.fused → false）
 & $CW act batch --json '[{"action":"buy","index":0}]' --allow-shifting-handles  # 移位句柄护栏显式放行
+& $CW query playbook 绯英                         # 一步拉齐主 C 站位/搭档/BIS 散件/光环/首领红线
 & $CW query boss 可可利亚                       # 首领 SSOT + 机制克制对策
 & $CW query special-rules                      # 用户特殊规则备注 + 特殊多选权重表
 & $CW coach poll --since-offset 0 --since-seq 0  # 教练看板：reading_policy=text_first + milestones[].summary
@@ -90,6 +92,7 @@ $CW = "<repo_root>\cli_plugin\cw.cmd"
 & $CW coach record-lesson --lesson "阿格莱雅单核位面2前必须凑齐火力风暴潮+反重力皮靴" --grade SSS  # 每局结算写 1 条 <=120 字
 & $CW coach prune-lessons --keep 10              # 裁剪旧条目（置顶受保护）
 & $CW overlay say --thinking "..." --plan "..." --output "..."   # 实时推送到游戏右上角 Tauri 悬浮窗（F9 显隐/全穿透/失焦不隐）
+& $CW overlay clear                              # 局末轻量清空本局 HUD 播报
 # 结束：直接关闭桌面端（后端 + 引擎 + 悬浮窗一起退出）；cw daemon stop 会拒绝强杀托管后端
 ```
 

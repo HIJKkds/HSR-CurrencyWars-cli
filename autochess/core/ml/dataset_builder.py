@@ -686,7 +686,7 @@ class LineupDatasetBuilder:
             _boosts = _rng_a.uniform(0.30, 0.90, size=int(_mask.sum())).astype(np.float32)
             X_tr = X_tr.copy(); y_tr = y_tr.copy(); rel_tr = rel_tr.copy()
             X_tr[_mask, _acct_idx] = _boosts
-            rel_tr[_mask] = np.clip(rel_tr[_mask] + _boosts * 1.15, -1.0, 3.0)
+            rel_tr[_mask] = np.clip(rel_tr[_mask] + _boosts * 1.15, -1.0, 4.5)
             y_tr[_mask] = np.clip(y_tr[_mask] + (_boosts >= 0.45).astype(np.float32) * 0.45, 0.0, 1.0)
         return LineupRankingDataset(
             feature_names=FEATURE_NAMES, X_train=X_tr, y_train=y_tr, w_train=w_tr, groups_train=g_tr,

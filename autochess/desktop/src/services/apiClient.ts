@@ -25,7 +25,10 @@ function parseErrorPayload(status: number, rawText: string): ApiError {
     const detailObj = asRecord(detail);
     const source = detailObj ?? root;
     const serverCode = typeof source?.code === "string" ? source.code.trim() : "";
-    const serverMsg = (typeof source?.message === "string" ? source.message.trim() : "") || (typeof detail === "string" ? detail.trim() : "");
+    const serverMsg =
+      (typeof source?.message === "string" ? source.message.trim() : "")
+      || (typeof source?.error === "string" ? source.error.trim() : "")
+      || (typeof detail === "string" ? detail.trim() : "");
     if (serverCode) code = serverCode;
     if (serverMsg) msg = status === 401 || code.toLowerCase().includes("unauthor") ? `${UNAUTHORIZED_MESSAGE}（${serverMsg}）` : serverMsg;
   } catch { /* 忽略 JSON 解析异常，回落到按状态码生成的默认文案 */ }

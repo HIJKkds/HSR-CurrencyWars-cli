@@ -198,7 +198,7 @@ description: >-
 | `cw_status` | 查桌面端统一后端 18765 状态：窗口/前台/管理员/熔断(`fused`)/悬浮窗（`lite=true` 极简） |
 | `cw_daemon` | `start`（复用 18765）、`status`、`restart`、`release`（释放 Agent 接管锁）、`stop`（托管后端拒绝强杀） |
 | `cw_observe` | 按需单帧结构化快照（`compact`/`lite`/`fields`/`with_hints`）；战斗/波动期自动标 `do_not_read_image`；稳定未知态附 `unknown_fallback` |
-| `cw_act` | 28 个语义动作 + `batch`（支持 `observe_after` 与悬浮窗 `thought`/`next_plan`） |
+| `cw_act` | 30 个语义动作 + `batch`（含 `roll_and_buy`/`advance`，支持 `observe_after` 与悬浮窗 `thought`/`next_plan`） |
 | `cw_config` | 运行期配置：`dry_run`（只收紧）、`require_foreground`、`click_mode`、`capture_mode`、`target_matches`（持久化防断连丢失） |
 | `cw_query` | **19 类**只读 SSOT 查询（首选 `playbook` 一站式合订本，支持 `next_queries`、分页与 `lessons` 字数控管） |
 | `cw_overlay` | 右上角 Tauri HUD `open` / `say` / `clear` / `close` / `status` |

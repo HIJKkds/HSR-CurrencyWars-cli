@@ -50,16 +50,35 @@ export const studioApi = {
   async downloadExportZip(): Promise<void> {
     if (isTauriEnv()) await apiClient.syncAuthToken();
     const token = apiClient.getCurrentAuthToken();
-    const resp = await fetch(`${apiClient.baseUrl}/api/studio/export_zip`, {
-      headers: token ? { "X-CW-Token": token } : {},
-    });
-    if (!resp.ok) throw new Error(`导出备份失败 (${resp.status})`);
-    const blob = await resp.blob();
+    const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+    let blob: Blob;
+    let filename = `currency_war_config_${stamp}.zip`;
+    try {
+      const resp = await fetch(`${apiClient.baseUrl}/api/studio/export_zip`, {
+        headers: token ? { "X-CW-Token": token } : {},
+      });
+      if (!resp.ok) throw new Error(`导出备份失败 (${resp.status})`);
+      blob = await resp.blob();
+    } catch (fetchErr) {
+      if (!isTauriEnv()) throw fetchErr;
+      // Tauri WebView 无法直连 fetch 时通过原生 IPC (apiClient.request -> proxyApiRequest) 拉取 base64 ZIP 兜底
+      const data = assertOk(
+        await apiClient.request<StudioResponseBase & { content_base64?: string; filename?: string }>(
+          "/api/studio/export_zip?encoding=base64",
+        ),
+        "导出备份失败",
+      );
+      if (!data.content_base64) throw fetchErr;
+      const bin = atob(data.content_base64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      blob = new Blob([bytes], { type: "application/zip" });
+      if (data.filename) filename = data.filename;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
     a.href = url;
-    a.download = `currency_war_config_${stamp}.zip`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();

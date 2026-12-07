@@ -502,7 +502,9 @@ def train_and_export_lineup_model(
 
     in_dim = ds.X_train.shape[1]
     feat_mean = ds.X_train.mean(axis=0).astype(np.float32)
-    feat_std = np.where(ds.X_train.std(axis=0).astype(np.float32) < 1e-5, 1.0, ds.X_train.std(axis=0).astype(np.float32))
+    raw_std = ds.X_train.std(axis=0).astype(np.float32)
+    # 防止极稀疏但幅值在 [-1, 1] 的条件特征（如 plane2_hp_pivot_urgency, std≈0.03）在推理期产生 25σ 级爆炸或被特征噪声淹没
+    feat_std = np.where(raw_std < 1e-5, 1.0, np.where(raw_std < 0.10, 0.25, raw_std)).astype(np.float32)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = LineupRankerNet(
         in_dim=in_dim, hidden_dim=hidden_dim, num_blocks=num_blocks, dropout=float(dropout),

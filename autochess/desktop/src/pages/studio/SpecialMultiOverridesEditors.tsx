@@ -3,11 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button, EmptyState, Panel, Switch } from "../../components/ui";
 import type { DreamweaveConfig, OverrideRule, OverridesConfig, SpecialMultiConfig } from "../../types/studio";
 
-const splitCsv = (raw: string): string[] =>
-  raw
-    .split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+import { CsvInput } from "./CsvInput";
 
 const toNum = (raw: string, fallback: number): number => {
   if (!raw.trim() || Number.isNaN(Number(raw))) return fallback;
@@ -166,12 +162,12 @@ export function SpecialMultiEditor({
 
         <div className="space-y-1">
           <div className="text-[11px] text-fg-3">直接退出的忽略面板关键词（逗号分隔）</div>
-          <input
-            value={(specialMulti.ignored_panels?.keywords || []).join(", ")}
-            onChange={(e) =>
+          <CsvInput
+            values={specialMulti.ignored_panels?.keywords}
+            onChangeValues={(keywords) =>
               onChangeSpecialMulti({
                 ...specialMulti,
-                ignored_panels: { keywords: splitCsv(e.target.value) },
+                ignored_panels: { keywords },
               })
             }
             className="field w-full"
@@ -384,7 +380,13 @@ export function OverridesEditor({ config, allCharacterNames, allEnvironmentTitle
                   <div className="text-[11px] text-fg-3">规则编号</div>
                   <input
                     value={cur.rule_id}
-                    onChange={(e) => updateRule(safeIdx, (r) => ({ ...r, rule_id: e.target.value.trim() || r.rule_id }))}
+                    onChange={(e) => updateRule(safeIdx, (r) => ({ ...r, rule_id: e.target.value }))}
+                    onBlur={(e) =>
+                      updateRule(safeIdx, (r) => ({
+                        ...r,
+                        rule_id: e.target.value.trim() || `rule_${safeIdx + 1}`,
+                      }))
+                    }
                     className="field font-mono-code w-full"
                   />
                 </label>
@@ -399,9 +401,9 @@ export function OverridesEditor({ config, allCharacterNames, allEnvironmentTitle
                 </label>
                 <label className="space-y-1">
                   <div className="text-[11px] text-fg-3">生效阶段前缀（逗号分隔，如 1-, 2-1）</div>
-                  <input
-                    value={(cur.when?.stages || []).join(", ")}
-                    onChange={(e) => updateRule(safeIdx, (r) => ({ ...r, when: { ...(r.when || {}), stages: splitCsv(e.target.value) } }))}
+                  <CsvInput
+                    values={cur.when?.stages}
+                    onChangeValues={(stages) => updateRule(safeIdx, (r) => ({ ...r, when: { ...(r.when || {}), stages } }))}
                     className="field w-full"
                   />
                 </label>
@@ -410,18 +412,18 @@ export function OverridesEditor({ config, allCharacterNames, allEnvironmentTitle
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 <label className="space-y-1">
                   <div className="text-[11px] text-fg-3">匹配奇遇伙伴名（逗号分隔）</div>
-                  <input
-                    value={(cur.when?.partner_names || []).join(", ")}
-                    onChange={(e) => updateRule(safeIdx, (r) => ({ ...r, when: { ...(r.when || {}), partner_names: splitCsv(e.target.value) } }))}
+                  <CsvInput
+                    values={cur.when?.partner_names}
+                    onChangeValues={(partner_names) => updateRule(safeIdx, (r) => ({ ...r, when: { ...(r.when || {}), partner_names } }))}
                     className="field w-full"
                   />
                 </label>
                 <label className="space-y-1">
                   <div className="text-[11px] text-fg-3">匹配投资环境（逗号分隔）</div>
-                  <input
+                  <CsvInput
                     list="studio-dl-ov-envs"
-                    value={(cur.when?.environments || []).join(", ")}
-                    onChange={(e) => updateRule(safeIdx, (r) => ({ ...r, when: { ...(r.when || {}), environments: splitCsv(e.target.value) } }))}
+                    values={cur.when?.environments}
+                    onChangeValues={(environments) => updateRule(safeIdx, (r) => ({ ...r, when: { ...(r.when || {}), environments } }))}
                     className="field w-full"
                   />
                 </label>
@@ -466,22 +468,22 @@ export function OverridesEditor({ config, allCharacterNames, allEnvironmentTitle
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 <label className="space-y-1">
                   <div className="text-[11px] text-fg-3">优先购买 / 保留角色（逗号分隔）</div>
-                  <input
+                  <CsvInput
                     list="studio-dl-ov-chars"
-                    value={(cur.overrides?.preferred_roles || []).join(", ")}
-                    onChange={(e) =>
-                      updateRule(safeIdx, (r) => ({ ...r, overrides: { ...(r.overrides || {}), preferred_roles: splitCsv(e.target.value) } }))
+                    values={cur.overrides?.preferred_roles}
+                    onChangeValues={(preferred_roles) =>
+                      updateRule(safeIdx, (r) => ({ ...r, overrides: { ...(r.overrides || {}), preferred_roles } }))
                     }
                     className="field w-full"
                   />
                 </label>
                 <label className="space-y-1">
                   <div className="text-[11px] text-fg-3">禁止购买角色（逗号分隔）</div>
-                  <input
+                  <CsvInput
                     list="studio-dl-ov-chars"
-                    value={(cur.overrides?.forbidden_roles || []).join(", ")}
-                    onChange={(e) =>
-                      updateRule(safeIdx, (r) => ({ ...r, overrides: { ...(r.overrides || {}), forbidden_roles: splitCsv(e.target.value) } }))
+                    values={cur.overrides?.forbidden_roles}
+                    onChangeValues={(forbidden_roles) =>
+                      updateRule(safeIdx, (r) => ({ ...r, overrides: { ...(r.overrides || {}), forbidden_roles } }))
                     }
                     className="field w-full"
                   />

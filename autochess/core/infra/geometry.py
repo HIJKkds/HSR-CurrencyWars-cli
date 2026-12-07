@@ -281,12 +281,20 @@ class CoordinateTransformer:
         b_top = getattr(geom, "dwm_title_bar_height", geom.title_bar_height) if use_dwm else geom.title_bar_height
         b_right = getattr(geom, "dwm_border_right", getattr(geom, "border_right", 0)) if use_dwm else getattr(geom, "border_right", 0)
         b_bottom = getattr(geom, "dwm_border_bottom", getattr(geom, "border_bottom", 0)) if use_dwm else getattr(geom, "border_bottom", 0)
-        rel_x = max(0, cap_x - b_left)
-        rel_y = max(0, cap_y - b_top)
-        valid_cap_w = max(1, (cap_w - b_left - b_right) if cap_w > 0 else geom.cli_width)
-        valid_cap_h = max(1, (cap_h - b_top - b_bottom) if cap_h > 0 else geom.cli_height)
-        scale_x = geom.cli_width / float(valid_cap_w)
-        scale_y = geom.cli_height / float(valid_cap_h)
+        if cap_w > 0 and cap_h > 0:
+            win_w = float(getattr(geom, "dwm_width", geom.win_width) if use_dwm else geom.win_width)
+            win_h = float(getattr(geom, "dwm_height", geom.win_height) if use_dwm else geom.win_height)
+            wx = float(cap_x) * (win_w / float(cap_w)) if win_w > 0 else float(cap_x)
+            wy = float(cap_y) * (win_h / float(cap_h)) if win_h > 0 else float(cap_y)
+            cli_x = max(0.0, min(float(geom.cli_width), wx - float(b_left)))
+            cli_y = max(0.0, min(float(geom.cli_height), wy - float(b_top)))
+            return int(round(cli_x)), int(round(cli_y))
+        rel_x = max(0.0, float(cap_x) - float(b_left))
+        rel_y = max(0.0, float(cap_y) - float(b_top))
+        valid_cap_w = max(1.0, float(geom.cli_width))
+        valid_cap_h = max(1.0, float(geom.cli_height))
+        scale_x = float(geom.cli_width) / valid_cap_w
+        scale_y = float(geom.cli_height) / valid_cap_h
         return int(round(rel_x * scale_x)), int(round(rel_y * scale_y))
 
     @classmethod

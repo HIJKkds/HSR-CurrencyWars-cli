@@ -17,7 +17,7 @@
 | --- | --- | --- | --- |
 | `YOLO/` | Python / ONNX | YOLOv11 15 类框检测 + ArcFace 槽位识别 + 64×64 空槽头 + DeepMetric 图库检索 + PP-OCRv4 文字识别 | **“眼睛”**：把游戏截图变成结构化画面元素 |
 | `cw-core/` | Rust | Win32 窗口探测、16:9 0px 坐标换算、无锁三缓冲截屏、WindMouse 拟人输入、ONNX 热路径、命名管道服务 | **“手脚 + 神经反射”**：低延迟、强安全边界的底层数据面 |
-| `autochess/` | Python / FastAPI / Tauri v2 + React | 感知融合、状态机、经济/站位/装备/主 C 决策引擎、40 维 ML 排序器、统一后端（`18765`）与桌面端 UI | **“大脑 + 控制台”**：管全局决策、桌面操作和状态托管 |
+| `autochess/` | Python / FastAPI / Tauri v2 + React | 感知融合、ScreenStateRouter v3、状态机、经济/站位/装备/主 C 决策引擎、58 维双头 ML 排序与经济模型、统一后端（`18765`）与原生 React 桌面端（含内置 Studio） | **“大脑 + 控制台”**：管全局决策、桌面操作、Studio 配置和状态托管 |
 | `cli_plugin/` | Python / Node.js | 便携 CLI（`cw.cmd`）、DeepSeek Harness 原生插件（8 个 `cw_*` 工具）、Antigravity 技能包 | **“外接大脑接口”**：让外部大模型直接看局势、做决策、下指令 |
 | `cw_sim/` | 纯 Python 标准库 | 独立无头仿真环境（经济/卡池/晶矿/9 类节点/双轴战斗公式/DNA 进化/自博弈） | **“练功房”**：每秒跑数十局，低成本做策略 A/B 和训练数据生成 |
 | `contract/` | JSON Schema | `cw-bridge.v1.json` 跨语言契约 | **“通用字典”**：保证 Python、Rust、Node 三端字段与语义一致 |
@@ -35,7 +35,7 @@
    - 复用桌面端托管的 `18765` 后端（接口前缀 `/api/v1/agent`），无需再起第二套守护进程。
    - **默认按需低速截屏**（`on_demand`），空闲 0% 截屏开销；95% 以上决策直接阅读紧凑 JSON 与 OCR，大幅节省 Token。
    - 实时把 Agent 的思考链与下一步计划推送到游戏右上角 Tauri HUD，**不抢游戏焦点、防截屏遮挡**（`WDA_EXCLUDEFROMCAPTURE`）。
-   - 支持 **8 个原生工具**（`cw_status` / `cw_daemon` / `cw_observe` / `cw_act` / `cw_config` / `cw_query` / `cw_overlay` / `cw_coach`）、**17 类只读 SSOT 查询** 和 **28 种语义动作**。
+   - 支持 **8 个原生工具**（`cw_status` / `cw_daemon` / `cw_observe` / `cw_act` / `cw_config` / `cw_query` / `cw_overlay` / `cw_coach`）、**19 类只读 SSOT 查询**（含 `playbook` 与 `prior`）和 **30 种语义动作**（含原子批量搜买 `roll_and_buy`）。
 
 > 可选加速：设置环境变量 `CW_USE_NATIVE_DATAPLANE=1` 并运行 `cw_native_svc` 后，Python 侧的截屏、窗口几何与键鼠注入会通过 Windows 命名管道自动委托给 Rust `cw-core` 执行；若数据面未启动则零成本回退纯 Python 路径（急停 `FUSED` 状态除外，严禁回退）。
 
@@ -93,7 +93,8 @@
 | --- | --- |
 | Rust 数据面单元测试 + 0px 几何对拍 + ONNX 实模型对拍 | `cd cw-core && cargo test` |
 | Rust Windows 目标交叉检查（Linux 环境下） | `cd cw-core && cargo check --all-targets --target x86_64-pc-windows-gnu` |
-| Python 冒烟测试（不依赖游戏窗口与权重） | `cd autochess && ..\YOLO\.venv\Scripts\python.exe -m pytest -q tests/test_smoke.py` |
+| Python 全量回归、ML v2.2 与契约测试（138+ 用例） | `YOLO\.venv\Scripts\python.exe -m pytest autochess/tests -k "not test_mcp_server_and_installer_edge_cases" -q` |
+| 原生 Tauri React 桌面端类型与单测 | `cd autochess/desktop && npx tsc --noEmit && npx vitest run` |
 | 仿真器机制边界与自博弈测试 | `python -m unittest cw_sim.tests.test_cw_sim -v` |
 | 校验赛季资产与合成闭合度 | `cd autochess && ..\YOLO\.venv\Scripts\python.exe main.py --validate-season` |
 
@@ -108,5 +109,5 @@
 - **设计与规范**：[设计思想与对齐规范](DESIGN_PHILOSOPHY_AND_ALIGNMENT.md) · [Git 与工作区指南](GIT_AND_WORKSPACE_GUIDE.md) · [Agent Token 成本纪律](AGENT_COST_RULES.md)
 - **后端与桌面端**：[系统架构总览](../autochess/docs/architecture_overview.md) · [桌面端架构](../autochess/docs/desktop_architecture.md) · [全局参数设置手册](../autochess/docs/settings_guide.md) · [工具链脚本指南](../autochess/tools/README.md)
 - **Rust 数据面**：[`cw-core/README.md`](../cw-core/README.md)
-- **视觉与模型重训**：[`YOLO/README.md`](../YOLO/README.md) · [YOLO 对外接口规范](../YOLO/docs/external_interfaces.md) · [YOLOv11 15 类重训交接](RETRAIN_HANDOFF_YOLO_V15.md) · [ArcFace v2 重训交接](RETRAIN_HANDOFF_ARCFACE_V2.md) · [ArcFace 实机评测报告](../YOLO/deep_metric/BENCHMARK_REPORT.md)
+- **视觉与模型重训**：[`YOLO/README.md`](../YOLO/README.md) · [YOLO 对外接口规范](../YOLO/docs/external_interfaces.md) · [ScreenStateRouter 架构](SCREEN_STATE_ROUTER_ARCHITECTURE.md) · [阵容排序模型 v2.2 重训交接](RETRAIN_HANDOFF_LINEUP_RANKER_V2.md) · [YOLOv11 15 类重训交接](RETRAIN_HANDOFF_YOLO_V15.md) · [ArcFace v2 重训交接](RETRAIN_HANDOFF_ARCFACE_V2.md) · [ArcFace 实机评测报告](../YOLO/deep_metric/BENCHMARK_REPORT.md)
 - **仿真与公式**：[`cw_sim/README.md`](../cw_sim/README.md) · [双轴战斗近似公式](../cw_sim/COMBAT_FORMULA.md) · [机制边界审核](../cw_sim/REVIEW_MECHANICS.md) · [战斗与自博弈审核](../cw_sim/REVIEW_COMBAT_SELFPLAY.md)

@@ -4,7 +4,7 @@
 
 **《崩坏：星穹铁道》「货币战争」（S2）纯视觉全自动引擎 & AI Agent 协同控制平台**
 
-[![Release](https://img.shields.io/badge/release-v1.0.0-blue.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/release-v1.1.0-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/HIJKkds/HSR-CurrencyWars-cli/actions/workflows/verify.yml/badge.svg)](https://github.com/HIJKkds/HSR-CurrencyWars-cli/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6.svg)](#快速安装与启动)
@@ -87,7 +87,9 @@ YOLO\.venv\Scripts\python.exe autochess\api_server.py --host 127.0.0.1 --port 18
 ```bash
 python scripts/ast_guard.py --check && python scripts/ast_guard.py --check-prod-paths
 python autochess/tools/verify_data.py --strict
-PYTHONPATH=autochess:YOLO:. python -m unittest autochess.tests.test_lineup_ranker_v2 autochess.tests.test_match_quota autochess.tests.test_unknown_unit_guard autochess.tests.test_regression_fixes cw_sim.tests.test_cw_sim -v
+pytest autochess/tests -k "not test_mcp_server_and_installer_edge_cases" -q
+pytest cw_sim/tests/test_cw_sim.py -q
+cd autochess/desktop && npx tsc --noEmit && npx vitest run
 ```
 
 ## 模块与文档

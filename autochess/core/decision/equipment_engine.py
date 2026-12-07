@@ -215,14 +215,14 @@ class EquipmentManager:
                 eq_s = str(eq or "").strip()
                 emblem_sfx = str(self._equip_rule_tokens().get("emblem_suffix") or "")
                 if emblem_sfx and eq_s.endswith(emblem_sfx) and len(eq_s) > len(emblem_sfx):
-                    role_bonds.add(eq_s[:-2].strip())
+                    role_bonds.add(eq_s[:-len(emblem_sfx)].strip())
             if not any(ab in role_bonds for ab in allowed_bonds):
                 return False
         # 羁绊星徽硬约束：同角色不能重复穿戴相同星徽，且不能穿戴自身原生已拥有的羁绊星徽
         clean_it = str(item_name or "").strip()
         emblem_sfx = str(self._equip_rule_tokens().get("emblem_suffix") or "")
         if emblem_sfx and clean_it.endswith(emblem_sfx) and len(clean_it) > len(emblem_sfx):
-            emb_bond = clean_it[:-2].strip()
+            emb_bond = clean_it[:-len(emblem_sfx)].strip()
             if equipped_items and any(str(eq or "").strip() == clean_it for eq in equipped_items):
                 return False
             if emb_bond and emb_bond in set(self._get_role_bonds(std_role, policy=pe)):

@@ -9,11 +9,7 @@ import type {
   StudioBootstrap,
 } from "../../types/studio";
 
-const splitCsv = (raw: string): string[] =>
-  raw
-    .split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+import { CsvInput } from "./CsvInput";
 
 // ==================== 1. 模板库别名映射 ====================
 interface AliasesProps {
@@ -398,9 +394,9 @@ export function PartnersEditor({ config, allCharacterNames, onChange, onNotify }
                         />
                       </td>
                       <td className="py-2 px-2.5">
-                        <input
-                          value={(item.effect_keywords || []).join(", ")}
-                          onChange={(e) => patchVariant(vid, { effect_keywords: splitCsv(e.target.value) })}
+                        <CsvInput
+                          values={item.effect_keywords}
+                          onChangeValues={(effect_keywords) => patchVariant(vid, { effect_keywords })}
                           placeholder="如：绯绯狐, 利息上限, 60"
                           className="field w-full"
                         />

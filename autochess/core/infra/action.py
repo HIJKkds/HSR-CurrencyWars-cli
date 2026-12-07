@@ -54,29 +54,33 @@ except Exception:  # pragma: no cover - 原生客户端缺失时永不触发
 
 
 logger = logging.getLogger("ActionExecutor")
-user32 = ctypes.WinDLL("user32", use_last_error=True)
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-# 显式声明 64 位安全的 Win32 句柄与键鼠 API 签名（配合 use_last_error=True 捕获真实错误码）
-for _fn, _argtypes, _restype in (
-    (user32.ClipCursor, [ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
-    (user32.GetCursorPos, [ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
-    (user32.SetCursorPos, [ctypes.c_int, ctypes.c_int], wintypes.BOOL),
-    (user32.GetForegroundWindow, [], wintypes.HWND),
-    (user32.IsWindow, [wintypes.HWND], wintypes.BOOL),
-    (user32.IsIconic, [wintypes.HWND], wintypes.BOOL),
-    (user32.ShowWindow, [wintypes.HWND, ctypes.c_int], wintypes.BOOL),
-    (user32.BringWindowToTop, [wintypes.HWND], wintypes.BOOL),
-    (user32.SetForegroundWindow, [wintypes.HWND], wintypes.BOOL),
-    (user32.GetWindowThreadProcessId, [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
-    (user32.AttachThreadInput, [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL], wintypes.BOOL),
-    (user32.ScreenToClient, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
-    (user32.ClientToScreen, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
-    (user32.PostMessageW, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM], wintypes.BOOL),
-    (user32.MapVirtualKeyW, [wintypes.UINT, wintypes.UINT], wintypes.UINT),
-    (user32.GetSystemMetrics, [ctypes.c_int], ctypes.c_int),
-    (kernel32.GetCurrentThreadId, [], wintypes.DWORD),
-):
-    _fn.argtypes, _fn.restype = _argtypes, _restype
+if hasattr(ctypes, "WinDLL"):
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    # 显式声明 64 位安全的 Win32 句柄与键鼠 API 签名（配合 use_last_error=True 捕获真实错误码）
+    for _fn, _argtypes, _restype in (
+        (user32.ClipCursor, [ctypes.POINTER(wintypes.RECT)], wintypes.BOOL),
+        (user32.GetCursorPos, [ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+        (user32.SetCursorPos, [ctypes.c_int, ctypes.c_int], wintypes.BOOL),
+        (user32.GetForegroundWindow, [], wintypes.HWND),
+        (user32.IsWindow, [wintypes.HWND], wintypes.BOOL),
+        (user32.IsIconic, [wintypes.HWND], wintypes.BOOL),
+        (user32.ShowWindow, [wintypes.HWND, ctypes.c_int], wintypes.BOOL),
+        (user32.BringWindowToTop, [wintypes.HWND], wintypes.BOOL),
+        (user32.SetForegroundWindow, [wintypes.HWND], wintypes.BOOL),
+        (user32.GetWindowThreadProcessId, [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)], wintypes.DWORD),
+        (user32.AttachThreadInput, [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL], wintypes.BOOL),
+        (user32.ScreenToClient, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+        (user32.ClientToScreen, [wintypes.HWND, ctypes.POINTER(wintypes.POINT)], wintypes.BOOL),
+        (user32.PostMessageW, [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM], wintypes.BOOL),
+        (user32.MapVirtualKeyW, [wintypes.UINT, wintypes.UINT], wintypes.UINT),
+        (user32.GetSystemMetrics, [ctypes.c_int], ctypes.c_int),
+        (kernel32.GetCurrentThreadId, [], wintypes.DWORD),
+    ):
+        _fn.argtypes, _fn.restype = _argtypes, _restype
+else:
+    user32 = None  # type: ignore[assignment]
+    kernel32 = None  # type: ignore[assignment]
 
 _SEND_SEQ: int = 0
 _LAST_SEND_DIAG: Dict[str, Any] = {}
@@ -129,8 +133,9 @@ class INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", INPUT_UNION)]
 
 
-user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
-user32.SendInput.restype = wintypes.UINT
+if user32 is not None:
+    user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+    user32.SendInput.restype = wintypes.UINT
 
 
 def _mouse_input(dx: int, dy: int, flags: int) -> INPUT:
@@ -588,6 +593,9 @@ class ActionExecutor:
             record = {"action_id": ActionID.ACTION_1_CLICK, "action": "CLICK", "pos": (int(x), int(y)),
                       "mode": chosen_mode.value, "delay_ms": round(delay_ms, 2), "timestamp": time.time()}
             self.action_history.append(record)
+            if chosen_mode == ClickMode.BACKGROUND_MSG:
+                logger.warning("【安全拒绝】ClickMode.BACKGROUND_MSG 已废弃（禁止绕过前台校验与急停门禁），已拦截点击。")
+                return self._mark(record, "background_msg_deprecated")
             if self.dry_run and not force:
                 logger.info(f"[Dry-Run 模拟] 点击 ({x}, {y}) | 模式: {chosen_mode.value} | 模拟按压: {delay_ms:.1f}ms")
                 return record
@@ -597,9 +605,9 @@ class ActionExecutor:
                 if h is None:
                     # 空句柄裸点防护：窗口未找到时一律安全跳过，绝不拿原始 capture 像素当屏幕坐标点击
                     return self._mark(record, "window_not_found")
-                if chosen_mode != ClickMode.BACKGROUND_MSG and not self._fg_ok(h, "点击操作"):
+                if not self._fg_ok(h, "点击操作"):
                     return self._mark(record, "foreground_mismatch")
-                if is_capture_coords and h and chosen_mode != ClickMode.BACKGROUND_MSG:
+                if is_capture_coords and h:
                     x, y = CoordinateTransformer.capture_to_screen(h, x, y, cap_w=cap_w, cap_h=cap_h)
                     record["pos"] = (int(x), int(y))
             flags_base = MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK
@@ -611,48 +619,39 @@ class ActionExecutor:
                         self._sleep(0.06); self.park_cursor_safely(hwnd=h)
                     self.guard_kill_switch()
                     return record
-            if chosen_mode == ClickMode.BACKGROUND_MSG:
-                target_h = hwnd or h
-                if not target_h:
-                    raise ValueError("BACKGROUND_MSG 模式必须传入目标窗口句柄 hwnd")
-                is_cap = bool(is_capture_coords or kwargs.get("is_capture_coords", False))
-                if not is_cap:
-                    pt = wintypes.POINT(int(x), int(y))
-                    user32.ScreenToClient(target_h, ctypes.byref(pt))
-                    cx, cy = pt.x, pt.y
-                else:
-                    geom = CoordinateTransformer.get_geometry(target_h)
-                    cx, cy = (CoordinateTransformer.capture_to_client(int(x), int(y), geom, cap_w=cap_w, cap_h=cap_h)
-                              if geom else (int(x), int(y)))
-                lparam = (int(cy) << 16) | (int(cx) & 0xFFFF)
-                user32.PostMessageW(target_h, 0x0200, 0, lparam)
-                self._sleep(0.02)
-                user32.PostMessageW(target_h, 0x0201, 1, lparam)
-                try:
-                    self._sleep(delay_s); self.guard_kill_switch()
-                finally:
-                    user32.PostMessageW(target_h, 0x0202, 0, lparam)
-            elif chosen_mode == ClickMode.FAST_RESTORE:
+            if chosen_mode == ClickMode.FAST_RESTORE:
                 self.guard_kill_switch()
                 old_pt = wintypes.POINT(); user32.GetCursorPos(ctypes.byref(old_pt))
                 screen_metrics = self._get_screen_metrics()
                 nx, ny = self._to_normalized_coords(int(x), int(y), metrics=screen_metrics)
                 old_nx, old_ny = self._to_normalized_coords(old_pt.x, old_pt.y, metrics=screen_metrics)
                 # 先移动至目标点再施加 ClipCursor，避免光标被夹在旧位置边界
-                self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_MOVE | flags_base)])
+                move_sent = self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_MOVE | flags_base)])
+                if self._is_send_failed(move_sent, 1):
+                    reason, diag = self._build_send_failure_reason("fast_restore_move", 1, move_sent)
+                    return self._mark(record, reason, diag)
+                fail_reason = ""
+                fail_diag: Optional[Dict[str, Any]] = None
                 with self.cursor_clip_guard(x=int(x), y=int(y), radius=clip_radius, box=clip_box):
                     inp_down = _mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTDOWN | flags_base)
                     inp_up = _mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTUP | flags_base)
-                    down_sent = None
+                    down_sent = up_sent = None
                     try:
                         down_sent = self._send_inputs([inp_down])
-                        self._sleep(GLOBAL_SETTINGS.timing.fast_restore_delay_s)
-                        self.guard_kill_switch()
+                        if self._is_send_failed(down_sent, 1):
+                            fail_reason, fail_diag = self._build_send_failure_reason("left_down", 1, down_sent)
+                        else:
+                            self._sleep(GLOBAL_SETTINGS.timing.fast_restore_delay_s)
+                            self.guard_kill_switch()
                     finally:
                         # 仅在 LEFT DOWN 确认送达后才补发 LEFTUP；发送异常/未按下时绝不误发抬起
                         if down_sent is not None and not self._is_send_failed(down_sent, 1):
-                            self._send_inputs([inp_up])
+                            up_sent = self._send_inputs([inp_up])
+                    if not fail_reason and self._is_send_failed(up_sent, 1):
+                        fail_reason, fail_diag = self._build_send_failure_reason("left_up", 1, up_sent)
                 self._send_inputs([_mouse_input(old_nx, old_ny, MOUSEEVENTF_MOVE | flags_base)])
+                if fail_reason:
+                    return self._mark(record, fail_reason, fail_diag)
             else:
                 self.guard_kill_switch()
                 screen_metrics = self._get_screen_metrics()
@@ -691,6 +690,7 @@ class ActionExecutor:
         self._ensure_not_fused()
         if self.dry_run:
             return
+        self.guard_kill_switch()
         h = self.get_game_hwnd(hwnd)
         if self.require_foreground and not self.ensure_foreground_focus(hwnd=h):
             return
@@ -701,6 +701,7 @@ class ActionExecutor:
             park_screen_y = int(geom.client_origin[1] + park_norm_y * geom.cli_height)
         else:
             park_screen_x, park_screen_y = 50, 500
+        self.guard_kill_switch()
         nx, ny = self._to_normalized_coords(park_screen_x, park_screen_y)
         self._send_inputs([_mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK)])
     def click_box(self, box: List[float], hwnd: Optional[int] = None, mode: Optional[ClickMode] = None,

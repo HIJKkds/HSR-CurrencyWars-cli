@@ -118,17 +118,14 @@ def _has_protagonist_halo(role_name: str) -> bool:
         return False
     try:
         from core.state_machine.match_state import GLOBAL_MATCH_STATE
+        getter = getattr(GLOBAL_MATCH_STATE, "get_roles_with_protagonist_halo", None)
+        if callable(getter):
+            roles = getter()
+            if isinstance(roles, (set, list, tuple, dict)) and role_name in roles:
+                return True
         halos = getattr(GLOBAL_MATCH_STATE, "protagonist_halos", None)
-        if isinstance(halos, dict) and role_name in halos:
+        if isinstance(halos, (dict, list, tuple, set)) and role_name in halos:
             return True
-        if isinstance(halos, (list, tuple, set)) and role_name in halos:
-            return True
-        for attr in ("protagonist_role", "halo_roles"):
-            val = getattr(GLOBAL_MATCH_STATE, attr, None)
-            if isinstance(val, str) and val == role_name:
-                return True
-            if isinstance(val, (dict, list, tuple, set)) and role_name in val:
-                return True
     except Exception:
         pass
     return False
