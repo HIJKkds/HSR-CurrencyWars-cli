@@ -399,6 +399,10 @@ export function StudioPage() {
   };
 
   const handleReloadCurrent = async () => {
+    if (autosaveTimerRef.current !== null) {
+      window.clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
     clearDirty(studioSubTab);
     await loadTabData(studioSubTab, true);
     showToast("已重新读取本地数据库最新内容");

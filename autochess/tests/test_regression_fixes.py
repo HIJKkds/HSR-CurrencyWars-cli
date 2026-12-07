@@ -2287,6 +2287,10 @@ class TestAgentExperienceOptimizations(unittest.TestCase):
         env.field_units = [SimUnit(uid=901, role_name="阿格莱雅", cost=1, star=1, zone="front", slot_idx=0)]
         env.bag_items = ["病毒防火墙Max"]
         self.assertFalse(env.equip_bag_item(0, 901))
+        # unique_per_unit also blocks equipping base + ·特权 variant on the same unit
+        env.field_units[0].equipped_items = ["绝对热量"]
+        env.bag_items = ["绝对热量·特权"]
+        self.assertFalse(env.equip_bag_item(0, 901))
 
 
 if __name__ == "__main__":

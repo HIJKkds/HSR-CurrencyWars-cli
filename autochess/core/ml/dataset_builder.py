@@ -688,6 +688,27 @@ class LineupDatasetBuilder:
             X_tr[_mask, _acct_idx] = _boosts
             rel_tr[_mask] = np.clip(rel_tr[_mask] + _boosts * 1.15, -1.0, 4.5)
             y_tr[_mask] = np.clip(y_tr[_mask] + (_boosts >= 0.45).astype(np.float32) * 0.45, 0.0, 1.0)
+        # v22_plane2_hp_pivot_align: 2 位面低血量止血/止损先验标签对齐（含负向低血量止损对称样本，覆盖 hp<40 区间）
+        if len(X_tr) > 0 and "plane2_hp_pivot_urgency" in FEATURE_NAMES:
+            _piv_idx = FEATURE_NAMES.index("plane2_hp_pivot_urgency")
+            _plane_idx = FEATURE_NAMES.index("stage_plane_norm") if "stage_plane_norm" in FEATURE_NAMES else -1
+            _piv_vals = X_tr[:, _piv_idx]
+            _piv_mask = np.abs(_piv_vals) > 1e-4
+            if np.any(_piv_mask):
+                X_tr = X_tr.copy()
+                y_tr = y_tr.copy()
+                rel_tr = rel_tr.copy()
+                rel_tr[_piv_mask] = np.clip(rel_tr[_piv_mask] + _piv_vals[_piv_mask] * 1.5, -1.5, 4.5)
+                y_tr[_piv_mask] = np.clip(y_tr[_piv_mask] + _piv_vals[_piv_mask] * 0.45, 0.0, 1.0)
+                if _plane_idx >= 0:
+                    _rng_p = np.random.default_rng(self.seed + 2203)
+                    _p2_zero = (np.abs(X_tr[:, _plane_idx] - (2.0 / 3.0)) < 0.05) & (~_piv_mask)
+                    _neg_aug = _p2_zero & (_rng_p.random(len(X_tr)) < 0.06)
+                    if np.any(_neg_aug):
+                        _neg_v = -_rng_p.uniform(0.25, 0.85, size=int(_neg_aug.sum())).astype(np.float32)
+                        X_tr[_neg_aug, _piv_idx] = _neg_v
+                        rel_tr[_neg_aug] = np.clip(rel_tr[_neg_aug] + _neg_v * 1.8, -1.8, 4.5)
+                        y_tr[_neg_aug] = np.clip(y_tr[_neg_aug] + _neg_v * 0.55, 0.0, 1.0)
         return LineupRankingDataset(
             feature_names=FEATURE_NAMES, X_train=X_tr, y_train=y_tr, w_train=w_tr, groups_train=g_tr,
             X_val=X_va, y_val=y_va, w_val=w_va, groups_val=g_va,

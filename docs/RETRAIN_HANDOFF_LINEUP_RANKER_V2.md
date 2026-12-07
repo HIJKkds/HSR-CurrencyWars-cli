@@ -243,11 +243,12 @@
 
 1. **三项训练/特征缺陷修复**：
    - `autochess/core/ml/feature_extractor.py`：`_build_lineup_context` 补存 `"hp": eff_hp`，修复第 57 维 `plane2_hp_pivot_urgency` 在训练与推理期恒为 `0.0` 的问题（2-x 低血量 `hp=25` 时现正确输出 `> 0.5`）。
-   - `autochess/core/ml/dataset_builder.py`：`v22_account_signal_aug` 将 `rel_tr` 截断上限由 `3.0` 提升至 `4.5`，避免核心正样本（`4.0 ~ 4.3`）被反向截低。
+   - `autochess/core/ml/dataset_builder.py`：`v22_account_signal_aug` 将 `rel_tr` 截断上限由 `3.0` 提升至 `4.5`，避免核心正样本（`4.0 ~ 4.3`）被反向截低；新增 `v22_plane2_hp_pivot_align` 对 2 位面低血量正/负样本做对称标签对齐，消除静态攻略随机血量采样造成的符号反转。
    - `autochess/core/ml/train_lineup_model.py`：对极稀疏条件特征（`1e-5 <= raw_std < 0.10`，如 `plane2_hp_pivot_urgency` 的 `std ≈ 0.032`）设置归一化标准差下限 `0.25`，避免推理期 25σ 级放大及训练期被 `feat_noise_std=0.015` 淹没。
-2. **重训基线（全量 9 份 pairs + 157,765 条经济轨迹，`seed=2026` 数据切分 / `lr=7e-4, seed=1337` 卡头 / `seed=42` 经济头）**：
-   - 选牌头：`best_composite_ndcg3 = 0.8840`；攻略验证集 `top1_hit = 0.9863 / top3_hit = 0.9958 / ndcg3 = 0.9799 / mrr = 0.9916 / trap_avoid = 1.0`；自博弈验证集 `top1_hit = 0.8634 (+2.0% vs 0.8434) / top3_hit = 0.9945 / ndcg3 = 0.8201 / mrr = 0.9240`。
-   - 经济头：`economy_val_metrics: accuracy = 0.8779 / macro_f1 = 0.8916`（高于原版 `0.8764 / 0.8903`）；ONNX 数值最大误差 `card <= 2.4e-6`、`economy <= 4.8e-6`。
+2. **重训基线（全量 9 份 pairs + 157,765 条经济轨迹，`seed=2026` 数据切分 / `lr=7e-4, seed=1337` 卡头 / `seed=42` 经济头，`distilled_knowledge_used=true`）**：
+   - 选牌头：`best_composite_ndcg3 = 0.8843`；攻略验证集 `top1_hit = 0.9874 / top3_hit = 0.9979 / ndcg3 = 0.9804 / mrr = 0.9923 / trap_avoid = 1.0`；自博弈验证集 `top1_hit = 0.8634 (+2.0% vs 0.8434) / top3_hit = 0.9945 / ndcg3 = 0.8203 / mrr = 0.9243`。
+   - 第 57 维方向实测（`stage_plane=2, hp=25`）：`风堇 (+0.850)` 原始打分净增量 **`+1.0074`**，`流萤 (-0.850)` 原始打分净增量 **`-0.4437`**，正负方向与先验完全一致。
+   - 经济头：`economy_val_metrics: accuracy = 0.8779 / macro_f1 = 0.8916`（高于原版 `0.8764 / 0.8903`）；ONNX 数值最大误差 `card <= 1.4e-6`、`economy <= 4.8e-6`。
    - 全量校验：`test_lineup_ranker_v2.py`、`test_v22_upgrades.py` 与 `test_p1_p2_p3_audit_fixes_regression`（总计 138 项 Python 测试 + 20 项 `cw_sim` 测试）100% 通过。
 
 

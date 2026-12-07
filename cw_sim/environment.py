@@ -444,10 +444,16 @@ class StandaloneCurrencyWarEnv:
             if _resolve_sim_equip_constraints(eq, self.bundle).get("occupies_all_slots", False):
                 return False
         if c_new.get("unique_per_unit", False):
-            base_new = str(c_new.get("_canonical") or (item_name[:-3] if item_name.endswith("·特权") else item_name)).strip()
+            def _strip_priv(n: str) -> str:
+                s = str(n or "").strip()
+                for sfx in ("·特权", "•特权", "・特权"):
+                    if s.endswith(sfx) and len(s) > len(sfx):
+                        return s[:-len(sfx)].strip()
+                return s
+            base_new = _strip_priv(str(c_new.get("_canonical") or item_name))
             for eq in unit.equipped_items:
                 eq_c = _resolve_sim_equip_constraints(eq, self.bundle)
-                base_eq = str(eq_c.get("_canonical") or (eq[:-3] if eq.endswith("·特权") else eq)).strip()
+                base_eq = _strip_priv(str(eq_c.get("_canonical") or eq))
                 if base_new and base_eq == base_new:
                     return False
         allowed_roles = [str(r).strip() for r in (c_new.get("allowed_roles") or ()) if str(r).strip()]

@@ -3,7 +3,7 @@
   "model_type": "LineupRankerNet_v22_MultiHead_SwiGLU_ResMLP",
   "arch": "gated_wide_deep",
   "expand_ratio": 2,
-  "exported_at": "2026-12-07T08:48:14.684242+00:00",
+  "exported_at": "2026-12-07T09:22:21.915558+00:00",
   "feature_names": [
     "cost_norm",
     "is_role_carry",
@@ -74,15 +74,15 @@
   "negatives_per_group": 6,
   "param_count": 1158440,
   "onnx_size_bytes": 4648594,
-  "cpu_latency_ms_b10": 1.014,
+  "cpu_latency_ms_b10": 0.902,
   "device_used": "cuda",
   "epochs": 55,
   "best_epoch": 3,
-  "best_composite_ndcg3": 0.884,
-  "elapsed_sec": 18.15,
+  "best_composite_ndcg3": 0.8843,
+  "elapsed_sec": 22.65,
   "data_source": "llm_distilled_lineups.jsonl",
   "ssot_priors_v2_used": true,
-  "distilled_knowledge_used": false,
+  "distilled_knowledge_used": true,
   "self_play_pairs_used": true,
   "pass_groups_used": false,
   "train_guides": 126,
@@ -92,29 +92,29 @@
   "train_groups": 5347,
   "val_groups": 950,
   "train_metrics": {
-    "top1_hit": 0.9585,
-    "top3_hit": 0.9961,
-    "ndcg3": 0.9307,
-    "mrr": 0.9768,
-    "trap_avoid_rate": 0.9981
+    "top1_hit": 0.9581,
+    "top3_hit": 0.9959,
+    "ndcg3": 0.93,
+    "mrr": 0.9765,
+    "trap_avoid_rate": 0.9984
   },
   "val_metrics": {
-    "top1_hit": 0.9863,
-    "top3_hit": 0.9958,
-    "ndcg3": 0.9799,
-    "mrr": 0.9916,
+    "top1_hit": 0.9874,
+    "top3_hit": 0.9979,
+    "ndcg3": 0.9804,
+    "mrr": 0.9923,
     "trap_avoid_rate": 1.0
   },
-  "onnx_max_abs_diff": 8e-07,
+  "onnx_max_abs_diff": 1.4e-06,
   "single_vs_batch_diff": 0.0,
   "extreme_input_finite": true,
   "self_play_val_groups": 549,
   "self_play_val_metrics": {
     "top1_hit": 0.8634,
     "top3_hit": 0.9945,
-    "ndcg3": 0.8201,
-    "mrr": 0.924,
-    "trap_avoid_rate": 0.9927
+    "ndcg3": 0.8203,
+    "mrr": 0.9243,
+    "trap_avoid_rate": 0.9951
   },
   "macro_feature_names": [
     "gold_norm",
@@ -156,7 +156,7 @@
   "macro_num_blocks": 2,
   "supports_economy_head": true,
   "economy_onnx_max_abs_diff": 4.8e-06,
-  "card_transfer_max_abs_diff": 8e-07,
+  "card_transfer_max_abs_diff": 1.4e-06,
   "economy_train_samples": 157765,
   "economy_val_samples": 25529,
   "economy_best_epoch": 22,
@@ -234,5 +234,5 @@
     },
     "samples": 25529
   },
-  "economy_elapsed_sec": 141.83
+  "economy_elapsed_sec": 115.76
 }

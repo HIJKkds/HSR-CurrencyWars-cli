@@ -357,6 +357,7 @@ class EngineService:
         self._require_no_agent_takeover()
         self._require_game_running()
         with self._lock:
+            self._require_no_agent_takeover()
             if self._runner is not None and hasattr(self._runner, "resume"):
                 try: self._runner.resume()
                 except Exception as e: logger.warning("恢复引擎异常: %s", e)

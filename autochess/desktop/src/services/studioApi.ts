@@ -53,27 +53,43 @@ export const studioApi = {
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
     let blob: Blob;
     let filename = `currency_war_config_${stamp}.zip`;
-    try {
-      const resp = await fetch(`${apiClient.baseUrl}/api/studio/export_zip`, {
-        headers: token ? { "X-CW-Token": token } : {},
-      });
-      if (!resp.ok) throw new Error(`导出备份失败 (${resp.status})`);
-      blob = await resp.blob();
-    } catch (fetchErr) {
-      if (!isTauriEnv()) throw fetchErr;
-      // Tauri WebView 无法直连 fetch 时通过原生 IPC (apiClient.request -> proxyApiRequest) 拉取 base64 ZIP 兜底
+    const fetchViaIpc = async (): Promise<{ blob: Blob; filename?: string }> => {
       const data = assertOk(
         await apiClient.request<StudioResponseBase & { content_base64?: string; filename?: string }>(
           "/api/studio/export_zip?encoding=base64",
+          undefined,
+          15000,
         ),
         "导出备份失败",
       );
-      if (!data.content_base64) throw fetchErr;
+      if (!data.content_base64) throw new Error("导出备份失败：未返回有效文件内容");
       const bin = atob(data.content_base64);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-      blob = new Blob([bytes], { type: "application/zip" });
-      if (data.filename) filename = data.filename;
+      return { blob: new Blob([bytes], { type: "application/zip" }), filename: data.filename };
+    };
+    if (isTauriEnv() && apiClient.usesNativeIpc()) {
+      const res = await fetchViaIpc();
+      blob = res.blob;
+      if (res.filename) filename = res.filename;
+    } else {
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const resp = await fetch(`${apiClient.baseUrl}/api/studio/export_zip`, {
+          headers: token ? { "X-CW-Token": token } : {},
+          signal: ctrl.signal,
+        });
+        if (!resp.ok) throw new Error(`导出备份失败 (${resp.status})`);
+        blob = await resp.blob();
+      } catch (fetchErr) {
+        if (!isTauriEnv()) throw fetchErr;
+        const res = await fetchViaIpc();
+        blob = res.blob;
+        if (res.filename) filename = res.filename;
+      } finally {
+        window.clearTimeout(timer);
+      }
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
