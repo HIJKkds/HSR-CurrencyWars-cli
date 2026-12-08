@@ -334,5 +334,87 @@ class TestUnifiedPolicyV3(unittest.TestCase):
         self.assertTrue(mres.success)
         self.assertTrue(mres.action_type.startswith("v3_modal_"))
 
+    def test_stage6_live_bridge_sim_parity_and_kb_agent_query(self):
+        from core.agent_bridge.coach_monitor import query_s2_knowledge_base
+        from core.agent_bridge.runtime import CurrencyWarsBridge
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.unified_v3_bridge import build_live_v3_observation
+
+        # 1. Verify Sim-to-Real parity in build_live_v3_observation -> encode_observation_to_v3_tensors
+        ctx = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_buy_exp", "box": [120, 900, 260, 980], "center": (190, 940), "conf": 0.96},
+                {"class_name": "btn_refresh", "box": [120, 990, 260, 1060], "center": (190, 1025), "conf": 0.96},
+                {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
+                # 5-cost card without explicit cost field must resolve via SSOT cost=5 (unaffordable at gold=2)
+                {"class_name": "slot_shop", "box": [400, 900, 560, 1050], "center": (480, 975), "role_name": "白厄", "conf": 0.92},
+                {"class_name": "slot_front", "box": [600, 520, 740, 680], "center": (670, 600), "role_name": "海瑟音", "star": 2, "equipped_items": ["梦境交织星徽", "火力风暴潮"], "conf": 0.94},
+            ],
+            extra_info={"gold": 2, "current_pop": 1, "max_pop": 5, "level": 5, "hp": 76, "stage": "2-3", "exp_progress": {"current": 8, "target": 20}},
+        )
+        rules = ActiveMatchRules(
+            override_patch=ResolvedSpecialOverrides(interest_cap_override=7, reroll_cost_override=1, matched_rule_ids=["r_test"]),
+            matched_rule_ids=("r_test",),
+        )
+        match_state = SimpleNamespace(hp=76, stage="2-3", win_streak=3, bosses=[None, "堕神之血•亚婆离", "冥魂渡者，死龙残躯，玻吕刻斯"])
+        obs, _ = build_live_v3_observation(ctx, StateID.SHOP_DECISION, match_state=match_state, active_rules=rules)
+
+        self.assertEqual(obs["shop_slots"][0]["cost"], 5)
+        self.assertFalse(obs["affordance_mask"]["buy_slot"][0])  # gold=2 < cost=5
+        self.assertEqual(obs["field_units"][0]["items"], ["梦境交织星徽", "火力风暴潮"])
+        self.assertGreater(obs["parity_features_148"][126], 0.0)  # field count at cw_sim index 126
+        self.assertEqual(obs["parity_features_148"][134], 1.0)    # board_prep at cw_sim index 134
+
+        feed = encode_observation_to_v3_tensors(obs)
+        # Global slice checks: parity[126..136], objective_rule_vec[148..164], boss_feature_vec[164..172]
+        self.assertAlmostEqual(float(feed["global_feat"][0, 126]), 0.1, places=5)
+        self.assertAlmostEqual(float(feed["global_feat"][0, 148]), 1.0, places=5)  # has_interest_cap_override
+        self.assertAlmostEqual(float(feed["global_feat"][0, 164]), 1.0, places=5)  # has active boss profile
+        # Equipped emblem & item count must be visible on field entity 0 (dims 5 and 11)
+        self.assertAlmostEqual(float(feed["entity_feat"][0, 0, 5]), 2.0 / 3.0, places=5)
+        self.assertAlmostEqual(float(feed["entity_feat"][0, 0, 11]), 1.0, places=5)
+
+        # 2. Verify Agent KB & cw_query full readability (no blind spots, zero regex corruptions)
+        kb_idx = query_s2_knowledge_base("index")
+        self.assertTrue(kb_idx["ok"])
+        avail = set(kb_idx["available_sections"])
+        for expected in ("s2_trial_viable_comp_compendium", "v3_phase1_ssot_index", "v2_2_distilled_rules", "emblem_synergy", "special_entities", "equipment_scaling", "investment_conflicts"):
+            self.assertIn(expected, avail)
+
+        emb_sec = query_s2_knowledge_base("emblem_synergy")
+        self.assertTrue(emb_sec["ok"])
+        emb_names = [r.get("emblem") for r in emb_sec["data"].get("emblem_tech_matrix", [])]
+        self.assertIn("梦境交织星徽", emb_names)
+        self.assertIn("召唤星徽", emb_names)
+        self.assertNotIn("召唤星徽/守护星徽/治疗星徽/击破星徽", emb_names)
+
+        rt = CurrencyWarsBridge()
+        aff_res = rt.query("affix", name="正当防卫")
+        self.assertTrue(aff_res["ok"])
+        self.assertTrue(any(isinstance(a.get("s2_prior"), dict) for a in aff_res.get("affixes", [])))
+        prior_res = rt.query("prior", name="special_entities")
+        self.assertTrue(prior_res["ok"])
+        self.assertIn("special_entities", prior_res.get("s2_priors", {}))
+        pb_res = rt.query("playbook", name="海瑟音")
+        self.assertTrue(pb_res["ok"])
+        self.assertTrue(len(pb_res.get("s2_trial_comps", [])) >= 1)
+
+        # 3. Verify zero regex-corrupted item names / percentages across KB & priors
+        data_root = Path(__file__).resolve().parents[1] / "data"
+        for rel in (
+            "knowledge/currency_wars_s2_kb.json",
+            "boss_counters.json",
+            "ml/priors/affix_priors.json",
+            "ml/priors/emblem_synergy_priors.json",
+            "ml/priors/equipment_scaling_curves.json",
+            "ml/priors/account_power_spikes.json",
+        ):
+            txt = (data_root / rel).read_text(encoding="utf-8")
+            for bad in ("显著热量", "极高概率热量", "行动提前极高概率", "务高优先级"):
+                self.assertNotIn(bad, txt, f"Found corrupted token '{bad}' in {rel}")
+
+
 if __name__ == "__main__":
     unittest.main()

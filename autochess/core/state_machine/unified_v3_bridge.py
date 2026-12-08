@@ -29,12 +29,13 @@ from core.decision.unified_v3_guard import (
 )
 from core.ml.unified_policy_v3 import (
     UnifiedPolicyV3OnnxRunner,
+    _load_v3_semantic_catalog,
     encode_observation_to_v3_tensors,
 )
 from core.settings import GLOBAL_SETTINGS, extract_slot_center, extract_slot_role_name
 from core.state_machine.base import ActionResult, StateID
 from core.state_machine.context import PerceptionContext
-from core.state_machine.scene_features import _STATE_TO_AFFORDANCE, extract_scene_features
+from core.state_machine.scene_features import _STATE_TO_AFFORDANCE
 
 logger = logging.getLogger("UnifiedV3Bridge")
 
@@ -76,6 +77,87 @@ def _parse_stage_plane_round(stage_str: str) -> Tuple[int, int]:
     return plane, round_idx
 
 
+def _resolve_ssot_cost(role_name: str, fallback: Any = 1) -> int:
+    try:
+        meta = (_load_v3_semantic_catalog().get("chars") or {}).get(str(role_name or "").strip())
+        if isinstance(meta, Mapping) and int(meta.get("cost", 0) or 0) > 0:
+            return int(meta["cost"])
+    except Exception:
+        pass
+    try:
+        v = int(fallback or 1)
+        return v if v > 0 else 1
+    except (TypeError, ValueError):
+        return 1
+
+
+def _infer_node_type(stage_id: str, state_id: StateID) -> str:
+    st_val = str(getattr(state_id, "value", "") or "").lower()
+    if "supply" in st_val:
+        return "supply"
+    if "encounter" in st_val:
+        return "encounter"
+    clean = str(stage_id or "").strip()
+    if clean in ("1-9", "2-7", "3-7"):
+        return "boss"
+    if clean in ("1-4", "2-3", "3-3"):
+        return "supply"
+    return "combat"
+
+
+def _parse_live_modal_effect(text: str, modal_kind: str = "strategy") -> Dict[str, Any]:
+    s = str(text or "").strip()
+    if not s:
+        return {}
+    try:
+        from cw_sim.effect_parser import parse_modal_effect
+        lines = [ln.strip() for ln in s.splitlines() if ln.strip()]
+        title = lines[0] if lines else s
+        desc = " ".join(lines[1:]) if len(lines) > 1 else s
+        kind_norm = "environment" if "env" in str(modal_kind).lower() else "strategy"
+        parsed = parse_modal_effect(title, desc, kind=kind_norm)
+        if isinstance(parsed, Mapping):
+            return dict(parsed)
+    except Exception:
+        pass
+    return {}
+
+
+def _build_cw_sim_parity_148(
+    *,
+    field_count: int,
+    bench_count: int,
+    shop_count: int,
+    bag_count: int,
+    hp: int,
+    gold: int,
+    level: int,
+    round_idx: int,
+    affordance: str,
+) -> List[float]:
+    """Build exact 148-dim parity vector aligned with cw_sim.export_perception_parity_features()."""
+    vec = [0.0] * 148
+    vec[126] = min(1.0, max(0.0, float(field_count) / 10.0))
+    vec[127] = min(1.0, max(0.0, float(bench_count) / 9.0))
+    vec[128] = min(1.0, max(0.0, float(shop_count) / 5.0))
+    vec[129] = min(1.0, max(0.0, float(bag_count) / 10.0))
+    vec[130] = min(1.0, max(0.0, float(hp) / 100.0))
+    vec[131] = min(1.0, max(0.0, float(gold) / 100.0))
+    vec[132] = min(1.0, max(0.0, float(level) / 10.0))
+    vec[133] = min(1.0, max(0.0, float(round_idx) / 23.0))
+    vec[134] = 1.0 if affordance == "board_prep" else 0.0
+    vec[135] = 1.0 if affordance == "card_modal_pick" else 0.0
+    vec[136] = 1.0 if affordance == "confirm_advance" else 0.0
+    return vec
+
+
+def _can_immediate_merge(role_name: str, field_units: Sequence[Mapping[str, Any]], bench_units: Sequence[Mapping[str, Any]]) -> bool:
+    if not role_name:
+        return False
+    c1 = sum(1 for u in list(field_units) + list(bench_units) if str(u.get("role_name") or "") == role_name and int(u.get("star", 1) or 1) == 1)
+    return c1 >= 2
+
+
 def build_live_v3_observation(
     ctx: PerceptionContext,
     state_id: StateID,
@@ -111,12 +193,14 @@ def build_live_v3_observation(
             if not rname:
                 continue
             zone = str(getattr(sl, "zone", "front") or "front").lower()
+            items = list(getattr(sl, "equipped_items", ()) or getattr(sl, "items", ()) or ())
             field_units.append({
                 "role_name": rname,
                 "star": int(getattr(sl, "star", 1) or 1),
-                "cost": int(getattr(sl, "cost", 1) or 1),
+                "cost": _resolve_ssot_cost(rname, getattr(sl, "cost", 1)),
                 "zone": "back" if "back" in zone else "front",
-                "equipped_items": list(getattr(sl, "equipped_items", ()) or ()),
+                "items": items,
+                "equipped_items": items,
                 "bonds": list(getattr(sl, "bonds", ()) or ()),
                 "unmovable": bool(getattr(sl, "unmovable", False)),
                 "equipment_locked": bool(getattr(sl, "equipment_locked", False)),
@@ -131,12 +215,14 @@ def build_live_v3_observation(
             rname = extract_slot_role_name(det)
             if not rname:
                 continue
+            items = list(det.get("equipped_items") or det.get("items") or ())
             field_units.append({
                 "role_name": rname,
                 "star": int(det.get("star", 1) or 1),
-                "cost": int(det.get("cost", 1) or 1),
+                "cost": _resolve_ssot_cost(rname, det.get("cost", 1)),
                 "zone": str(det.get("zone", "front") or "front"),
-                "equipped_items": list(det.get("equipped_items", ()) or ()),
+                "items": items,
+                "equipped_items": items,
             })
             xy = extract_slot_center(det)
             field_centers.append(xy if _valid_xy(xy) else None)
@@ -151,11 +237,13 @@ def build_live_v3_observation(
             rname = extract_slot_role_name(sl)
             if not rname:
                 continue
+            items = list(getattr(sl, "equipped_items", ()) or getattr(sl, "items", ()) or ())
             bench_units.append({
                 "role_name": rname,
                 "star": int(getattr(sl, "star", 1) or 1),
-                "cost": int(getattr(sl, "cost", 1) or 1),
-                "equipped_items": list(getattr(sl, "equipped_items", ()) or ()),
+                "cost": _resolve_ssot_cost(rname, getattr(sl, "cost", 1)),
+                "items": items,
+                "equipped_items": items,
                 "bonds": list(getattr(sl, "bonds", ()) or ()),
                 "unsellable": bool(getattr(sl, "unsellable", False)),
             })
@@ -171,7 +259,9 @@ def build_live_v3_observation(
             bench_units.append({
                 "role_name": rname,
                 "star": int(det.get("star", 1) or 1),
-                "cost": int(det.get("cost", 1) or 1),
+                "cost": _resolve_ssot_cost(rname, det.get("cost", 1)),
+                "items": [],
+                "equipped_items": [],
             })
             xy = extract_slot_center(det)
             bench_centers.append(xy if _valid_xy(xy) else None)
@@ -182,7 +272,7 @@ def build_live_v3_observation(
     for i, det in enumerate(ctx.get_unique_cards("slot_shop")[:MAX_SHOP_SLOTS]):
         rname = extract_slot_role_name(det)
         purchased = bool(det.get("is_empty", False)) or (not rname)
-        cost = int(det.get("cost", 1) or 1)
+        cost = _resolve_ssot_cost(rname, det.get("cost", 1)) if rname else 1
         shop_slots.append({"slot_idx": i, "role_name": rname, "cost": cost, "purchased": purchased})
         xy = extract_slot_center(det)
         shop_centers.append(xy if _valid_xy(xy) else None)
@@ -211,7 +301,8 @@ def build_live_v3_observation(
             raw_modals = ctx.get_unique_cards("slot_shop")
         for i, det in enumerate(raw_modals[:MAX_MODAL_SLOTS]):
             txt = ctx.get_text_in_box(det.get("box", ())) or str(det.get("label", "") or det.get("name", "") or f"opt_{i}")
-            modal_options.append({"index": i, "kind": state_id.value, "label": txt, "effect": det.get("effect", {})})
+            eff = det.get("effect") if isinstance(det.get("effect"), Mapping) and det.get("effect") else _parse_live_modal_effect(txt, state_id.value)
+            modal_options.append({"index": i, "kind": state_id.value, "label": txt, "effect": eff})
             xy = extract_slot_center(det)
             modal_centers.append(xy if _valid_xy(xy) else None)
 
@@ -221,8 +312,13 @@ def build_live_v3_observation(
     btn_confirm = _first_det_center(ctx, ("btn_confirm", "btn_battle"))
 
     # Raw affordance mask aligned with physical UI availability
+    bench_full = len(bench_units) >= MAX_BENCH_SLOTS
     buy_slot_mask = [
-        (not sl["purchased"]) and bool(sl["role_name"]) and (gold >= int(sl["cost"])) and (shop_centers[i] is not None)
+        (not sl["purchased"])
+        and bool(sl["role_name"])
+        and (gold >= int(sl["cost"]))
+        and ((not bench_full) or _can_immediate_merge(sl["role_name"], field_units, bench_units))
+        and (shop_centers[i] is not None)
         for i, sl in enumerate(shop_slots)
     ]
     deploy_mask = [(cur_pop < max_pop) and (bench_centers[i] is not None) for i in range(len(bench_units))]
@@ -255,11 +351,17 @@ def build_live_v3_observation(
         "equip": equip_mask,
     }
 
-    try:
-        scene_feats = extract_scene_features(ctx, include_visual=False)
-        scene_vec = scene_feats.tolist() if hasattr(scene_feats, "tolist") else list(scene_feats)
-    except Exception:
-        scene_vec = [0.0] * 148
+    parity_148 = _build_cw_sim_parity_148(
+        field_count=len(field_units),
+        bench_count=len(bench_units),
+        shop_count=len(shop_slots),
+        bag_count=len(bag_items),
+        hp=hp,
+        gold=gold,
+        level=level,
+        round_idx=round_idx,
+        affordance=affordance,
+    )
 
     obj_rule_vec = (
         active_rules.to_objective_feature_vector()
@@ -267,15 +369,37 @@ def build_live_v3_observation(
         else [0.0] * 16
     )
 
+    boss_vec = [0.0] * 8
+    try:
+        bosses_raw = getattr(match_state, "bosses", None) if match_state is not None else None
+        if bosses_raw:
+            from core.decision.boss_counter import evaluate_match_boss_plan
+            plan = evaluate_match_boss_plan(bosses_raw, current_plane=plane)
+            if plan is not None and hasattr(plan, "to_feature_vector"):
+                boss_vec = plan.to_feature_vector()
+    except Exception:
+        boss_vec = [0.0] * 8
+
+    exp_cur = 0
+    exp_prog = extra.get("exp_progress")
+    if isinstance(exp_prog, Mapping):
+        exp_cur = int(exp_prog.get("current", 0) or 0)
+    elif board_ledger is not None:
+        exp_cur = int(getattr(board_ledger, "current_exp", 0) or 0)
+    win_streak = int(getattr(match_state, "win_streak", 0) or 0) if match_state is not None else 0
+
     obs: Dict[str, Any] = {
         "affordance": affordance,
         "affordance_mask": raw_mask,
         "stage_id": stage_id,
         "plane": plane,
         "round_index": round_idx,
+        "node_type": _infer_node_type(stage_id, state_id),
         "gold": gold,
         "hp": hp,
         "level": level,
+        "exp": exp_cur,
+        "win_streak": win_streak,
         "current_pop": cur_pop if cur_pop > 0 else len(field_units),
         "max_pop": max_pop,
         "field_units": field_units,
@@ -284,8 +408,10 @@ def build_live_v3_observation(
         "bag_items": bag_items,
         "modal_options": modal_options,
         "action_history": list(action_history[-12:]),
-        "perception_parity_features": scene_vec,
+        "parity_features_148": parity_148,
+        "perception_parity_features": parity_148,
         "objective_rule_features": obj_rule_vec,
+        "boss_feature_vec": boss_vec,
     }
     ui_targets: Dict[str, Any] = {
         "btn_buy_exp": btn_buy_exp,
@@ -376,14 +502,13 @@ class UnifiedPolicyV3LiveBridge:
             return None
 
         t0 = time.perf_counter()
-        feed = encode_observation_to_v3_tensors(obs)
-        # Re-apply guardrails with forbidden_roles & live settings
-        guard_mask = build_unified_affordance_mask(
+        feed = encode_observation_to_v3_tensors(
             obs,
+            objective_rule_vec=obs.get("objective_rule_features"),
+            boss_feature_vec=obs.get("boss_feature_vec"),
             forbidden_roles=set(forbidden_roles or ()),
             enforce_hard_guardrails=enforce_guards,
         )
-        feed["action_mask"] = np.asarray([guard_mask], dtype=np.float32)
         probs, val, hp_delta = runner.predict(feed)
         latency_ms = (time.perf_counter() - t0) * 1000.0
 
@@ -498,6 +623,15 @@ class UnifiedPolicyV3LiveBridge:
                 executor.click(ui["btn_refresh"][0], ui["btn_refresh"][1])
                 executed, desc = True, "v3_refresh_shop"
             elif atype == "end_prep" and ui["btn_battle"] is not None:
+                # Never end prep prematurely when empty board slots can be filled from bench
+                f_names = {str(u.get("role_name") or "") for u in (obs.get("field_units") or ())}
+                has_deployable_bench = any(
+                    str(u.get("role_name") or "") and str(u.get("role_name") or "") not in f_names
+                    for u in (obs.get("bench_units") or ())
+                )
+                if int(obs.get("current_pop", 0) or 0) < int(obs.get("max_pop", 0) or 0) and has_deployable_bench:
+                    logger.info("UnifiedPolicyV3 deferred end_prep to legacy deploy node (open pop slot with bench unit).")
+                    return None
                 executor.click(ui["btn_battle"][0], ui["btn_battle"][1])
                 executed, desc = True, "v3_end_prep"
             elif atype == "modal_pick":

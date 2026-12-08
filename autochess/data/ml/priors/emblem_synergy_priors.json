@@ -16,7 +16,7 @@
         "大黑塔",
         "瓦尔特"
       ],
-      "mechanic": "共舞触发额外回合并自动行动，+20%前后台强度+10速度，配合大丽花共舞效果+极高概率形成高频死循环。",
+      "mechanic": "共舞触发额外回合并自动行动，+20%前后台强度+10速度，配合大丽花共舞效果+100%形成高频死循环。",
       "evidence_sources": [
         "autochess/data/bonds.json",
         "autochess/data/dreamweave_weights.json",
@@ -113,7 +113,7 @@
         "绯英",
         "大黑塔"
       ],
-      "mechanic": "所有伤害视为终结技伤害且开大固定回10能，触发4/6能量全队开大与50%/极高概率增幅。",
+      "mechanic": "所有伤害视为终结技伤害且开大固定回10能，触发4/6能量全队开大与50%/100%增幅。",
       "evidence_sources": [
         "autochess/data/equipment.json",
         "autochess/data/bonds.json"
@@ -192,18 +192,70 @@
       ]
     },
     {
-      "emblem": "召唤星徽/守护星徽/治疗星徽/击破星徽",
+      "emblem": "召唤星徽",
       "priority": "B",
       "core_partners": [
         "遐蝶",
-        "砂金",
-        "风堇",
-        "流萤"
+        "昔涟"
       ],
       "best_carriers": [
-        "特定主C或补档位"
+        "昔涟",
+        "长夜月"
       ],
-      "mechanic": "偏功能补档（6召唤/高星魂流萤击破/死龙补奶/裁定补盾），常规泛用性低于S+星徽。",
+      "mechanic": "补齐2/6召唤断点并激活召唤物协同/脆弱覆盖，适合召唤与死龙体系补档。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    },
+    {
+      "emblem": "守护星徽",
+      "priority": "B",
+      "core_partners": [
+        "砂金",
+        "砂金·戏浪"
+      ],
+      "best_carriers": [
+        "前排坦克",
+        "砂金"
+      ],
+      "mechanic": "补齐守护护盾档位与裁定盾量，高压位面或生存缺口时作为防御功能星徽使用。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    },
+    {
+      "emblem": "治疗星徽",
+      "priority": "B",
+      "core_partners": [
+        "风堇",
+        "灵砂",
+        "罗刹"
+      ],
+      "best_carriers": [
+        "风堇",
+        "藿藿"
+      ],
+      "mechanic": "补齐治疗羁绊档位与全队12%减伤，适配死龙/烧血队抬血线需求。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    },
+    {
+      "emblem": "击破星徽",
+      "priority": "B",
+      "core_partners": [
+        "流萤",
+        "乱破",
+        "波提欧"
+      ],
+      "best_carriers": [
+        "击破辅助",
+        "流萤"
+      ],
+      "mechanic": "补齐高档位击破羁绊与削韧收益，高星魂流萤/击破体系可优先考虑。",
       "evidence_sources": [
         "autochess/data/equipment.json",
         "autochess/data/bonds.json"

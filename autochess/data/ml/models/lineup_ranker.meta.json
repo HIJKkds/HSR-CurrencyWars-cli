@@ -3,7 +3,7 @@
   "model_type": "LineupRankerNet_v22_MultiHead_SwiGLU_ResMLP",
   "arch": "gated_wide_deep",
   "expand_ratio": 2,
-  "exported_at": "2026-12-07T12:22:25.791111+00:00",
+  "exported_at": "2026-12-08T04:16:39.575600+00:00",
   "feature_names": [
     "cost_norm",
     "is_role_carry",
@@ -68,18 +68,18 @@
   "hidden_dim": 224,
   "num_blocks": 3,
   "dropout": 0.28,
-  "modality_dropout": 0.2,
-  "feat_noise_std": 0.015,
+  "modality_dropout": 0.18,
+  "feat_noise_std": 0.01,
   "samples_per_stage": 10,
   "negatives_per_group": 6,
   "param_count": 1158440,
   "onnx_size_bytes": 4648594,
-  "cpu_latency_ms_b10": 0.342,
+  "cpu_latency_ms_b10": 0.3,
   "device_used": "cuda",
-  "epochs": 55,
-  "best_epoch": 6,
-  "best_composite_ndcg3": 0.8525,
-  "elapsed_sec": 18.06,
+  "epochs": 65,
+  "best_epoch": 4,
+  "best_composite_ndcg3": 0.8889,
+  "elapsed_sec": 83.66,
   "data_source": "llm_distilled_lineups.jsonl",
   "ssot_priors_v2_used": true,
   "distilled_knowledge_used": true,
@@ -87,34 +87,34 @@
   "pass_groups_used": false,
   "train_guides": 126,
   "val_guides": 32,
-  "train_samples": 42117,
-  "val_samples": 7532,
-  "train_groups": 5532,
-  "val_groups": 950,
+  "train_samples": 45245,
+  "val_samples": 7627,
+  "train_groups": 5979,
+  "val_groups": 960,
   "train_metrics": {
-    "top1_hit": 0.9886,
-    "top3_hit": 0.9998,
-    "ndcg3": 0.959,
-    "mrr": 0.9942,
-    "trap_avoid_rate": 0.9998
+    "top1_hit": 0.986,
+    "top3_hit": 0.9992,
+    "ndcg3": 0.9565,
+    "mrr": 0.9926,
+    "trap_avoid_rate": 1.0
   },
   "val_metrics": {
-    "top1_hit": 0.9726,
-    "top3_hit": 0.9947,
-    "ndcg3": 0.974,
-    "mrr": 0.9842,
-    "trap_avoid_rate": 0.9979
+    "top1_hit": 0.9792,
+    "top3_hit": 1.0,
+    "ndcg3": 0.9816,
+    "mrr": 0.9896,
+    "trap_avoid_rate": 0.999
   },
   "onnx_max_abs_diff": 1.4e-06,
   "single_vs_batch_diff": 0.0,
   "extreme_input_finite": true,
-  "self_play_val_groups": 580,
+  "self_play_val_groups": 549,
   "self_play_val_metrics": {
-    "top1_hit": 0.8052,
-    "top3_hit": 0.9828,
-    "ndcg3": 0.7715,
-    "mrr": 0.8917,
-    "trap_avoid_rate": 0.9564
+    "top1_hit": 0.898,
+    "top3_hit": 0.9909,
+    "ndcg3": 0.8271,
+    "mrr": 0.9443,
+    "trap_avoid_rate": 0.9975
   },
   "macro_feature_names": [
     "gold_norm",
@@ -233,6 +233,5 @@
       }
     },
     "samples": 25529
-  },
-  "economy_elapsed_sec": 77.76
+  }
 }

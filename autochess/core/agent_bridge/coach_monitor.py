@@ -55,17 +55,59 @@ def load_s2_knowledge_base(*, force_reload: bool = False) -> Dict[str, Any]:
         _KB_CACHE = json.loads(path.read_text(encoding="utf-8"))
         _KB_MTIME = mtime
         return _KB_CACHE
+_S2_PRIOR_SECTIONS: Dict[str, str] = {
+    "emblem_synergy": "emblem_synergy_priors.json",
+    "equipment_scaling": "equipment_scaling_curves.json",
+    "investment_conflicts": "investment_synergy_conflicts.json",
+    "special_entities": "special_entities_and_modals.json",
+    "bond_viability": "bond_viability_priors.json",
+    "account_power_spikes": "account_power_spikes.json",
+    "affix_priors": "affix_priors.json",
+}
+_KB_EXTRA_TOP_SECTIONS: Tuple[str, ...] = (
+    "reading_policy",
+    "carry_dossiers",
+    "v2_2_distilled_rules",
+    "v3_phase1_ssot_index",
+    "s2_trial_viable_comp_compendium",
+)
+
+
+def _load_s2_prior_section(sec: str) -> Optional[Dict[str, Any]]:
+    fname = _S2_PRIOR_SECTIONS.get(sec)
+    if not fname:
+        return None
+    path = get_data_dir() / "ml" / "priors" / fname
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {"items": data}
+    except Exception:
+        return None
+
+
 def query_s2_knowledge_base(section: str = "") -> Dict[str, Any]:
     kb = load_s2_knowledge_base()
     if kb.get("ok") is False: return kb
     mech = kb.get("mechanics") or {}
     sec = str(section or "").strip()
-    names = sorted(list(mech.keys()) + ["reading_policy", "carry_dossiers"])
+    top_extra = [k for k in _KB_EXTRA_TOP_SECTIONS if k in kb]
+    prior_secs = [k for k, fn in _S2_PRIOR_SECTIONS.items() if (get_data_dir() / "ml" / "priors" / fn).is_file()]
+    names = sorted(set(list(mech.keys()) + top_extra + prior_secs))
     if sec in ("index", "toc", "list"):
         sec_index = [
-            {"section": k, "chars": len(json.dumps(v, ensure_ascii=False))}
+            {"section": k, "group": "mechanics", "chars": len(json.dumps(v, ensure_ascii=False))}
             for k, v in mech.items()
         ]
+        for k in top_extra:
+            if k == "carry_dossiers":
+                sec_index.append({"section": k, "group": "kb_top", "count": len(kb.get(k) or ()), "tip": "建议改用 cw_query(kind='dossier', name='<主C>') 或 kind='playbook' 按需查询"})
+            else:
+                sec_index.append({"section": k, "group": "kb_top", "chars": len(json.dumps(kb[k], ensure_ascii=False))})
+        for pk in prior_secs:
+            p_path = get_data_dir() / "ml" / "priors" / _S2_PRIOR_SECTIONS[pk]
+            sec_index.append({"section": pk, "group": "s2_priors", "chars": int(p_path.stat().st_size)})
         return {
             "ok": True,
             "kind": "kb",
@@ -78,9 +120,13 @@ def query_s2_knowledge_base(section: str = "") -> Dict[str, Any]:
         }
     if not sec:
         return {"ok": True, "kind": "kb", "season": kb.get("season"), "purpose": kb.get("purpose"), "mechanics": mech, "available_sections": sorted(names + ["mechanics", "index"]),
-                "available_dossiers": [d.get("carry") for d in (kb.get("carry_dossiers") or ()) if d.get("carry")]}
+                "available_dossiers": [d.get("carry") for d in (kb.get("carry_dossiers") or ()) if d.get("carry")],
+                "s2_trial_comps_count": len((kb.get("s2_trial_viable_comp_compendium") or {}).get("comps") or ())}
     if sec in kb: return {"ok": True, "kind": "kb", "section": sec, "data": kb[sec]}
     if sec in mech: return {"ok": True, "kind": "kb", "section": sec, "data": mech[sec]}
+    prior_data = _load_s2_prior_section(sec)
+    if prior_data is not None:
+        return {"ok": True, "kind": "kb", "section": sec, "source": f"ml/priors/{_S2_PRIOR_SECTIONS[sec]}", "data": prior_data}
     return {"ok": False, "kind": "kb", "error": f"Unknown KB section: {sec}", "available_sections": names}
 def query_carry_dossier(name: str = "") -> Dict[str, Any]:
     kb = load_s2_knowledge_base()
@@ -95,7 +141,7 @@ def query_carry_dossier(name: str = "") -> Dict[str, Any]:
     exact = [d for d in dossiers if str(d.get("carry") or "").replace("•", "·").lower() == q_norm]
     if exact: return {"ok": True, "kind": "dossier", "dossier": exact[0]}
     fuzzy = [d for d in dossiers if q_norm in str(d.get("carry") or "").lower() or any(q_norm in str(b).lower() for b in (d.get("main_bonds") or ())) or any(q_norm in str(p).lower()
-                    for p in (d.get("mandatory_partners") or ()) + (d.get("preferred_supports") or ()))]
+                    for p in list(d.get("mandatory_partners") or ()) + list(d.get("preferred_supports") or ()))]
     if fuzzy: return {"ok": True, "kind": "dossier", "matches": fuzzy}
     return {"ok": False, "kind": "dossier", "error": f"No carry dossier matched '{q}'", "available": [d.get("carry") for d in dossiers]}
 

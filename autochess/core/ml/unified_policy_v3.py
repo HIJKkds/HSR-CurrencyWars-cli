@@ -279,8 +279,16 @@ def _load_v3_semantic_catalog() -> Dict[str, Any]:
     emblem_to_bond: Dict[str, str] = {}
     synth_partners: Dict[str, set] = {}
     try:
-        raw_c = json.loads((sim_data / "characters.json").read_text(encoding="utf-8"))
-        for c in raw_c.get("characters") or []:
+        c_path = sim_data / "characters.json"
+        if c_path.is_file():
+            raw_c = json.loads(c_path.read_text(encoding="utf-8"))
+            c_rows = raw_c.get("characters") or []
+        else:
+            fallback_c = Path(__file__).resolve().parents[2] / "data" / "characters.json"
+            c_rows = json.loads(fallback_c.read_text(encoding="utf-8")) if fallback_c.is_file() else []
+        for c in c_rows:
+            if not isinstance(c, Mapping):
+                continue
             name = str(c.get("name") or "").strip()
             if name:
                 chars[name] = {
@@ -292,28 +300,59 @@ def _load_v3_semantic_catalog() -> Dict[str, Any]:
     except Exception:
         pass
     try:
-        raw_b = json.loads((sim_data / "bonds.json").read_text(encoding="utf-8"))
-        for b in raw_b.get("bonds") or []:
+        b_path = sim_data / "bonds.json"
+        if b_path.is_file():
+            raw_b = json.loads(b_path.read_text(encoding="utf-8"))
+            b_rows = raw_b.get("bonds") or []
+        else:
+            fallback_b = Path(__file__).resolve().parents[2] / "data" / "bonds.json"
+            b_rows = json.loads(fallback_b.read_text(encoding="utf-8")) if fallback_b.is_file() else []
+        for b in b_rows:
+            if not isinstance(b, Mapping):
+                continue
             bn = str(b.get("name") or "").strip()
-            bps = sorted(int(x) for x in (b.get("breakpoints") or []) if isinstance(x, (int, float)))
+            raw_bps = b.get("breakpoints") or [lv.get("count") for lv in (b.get("levels") or []) if isinstance(lv, Mapping)]
+            bps = sorted(int(x) for x in raw_bps if isinstance(x, (int, float)))
             if bn and bps:
                 bond_bps[bn] = bps
     except Exception:
         pass
     try:
-        raw_e = json.loads((sim_data / "equipment.json").read_text(encoding="utf-8"))
-        basic_items = set((raw_e.get("base_items") or {}).keys())
-        adv_items = set((raw_e.get("advanced_items") or {}).keys())
-        for ename in (raw_e.get("emblems") or {}).keys():
-            es = str(ename).strip()
-            if es.endswith("星徽") and len(es) > 2:
-                emblem_to_bond[es] = es[:-2].strip()
-        for rec in raw_e.get("recipes") or []:
-            pair = rec.get("pair") or []
-            if len(pair) == 2:
-                a, b = str(pair[0]), str(pair[1])
-                synth_partners.setdefault(a, set()).add(b)
-                synth_partners.setdefault(b, set()).add(a)
+        e_path = sim_data / "equipment.json"
+        if e_path.is_file():
+            raw_e = json.loads(e_path.read_text(encoding="utf-8"))
+            basic_items = set((raw_e.get("base_items") or {}).keys())
+            adv_items = set((raw_e.get("advanced_items") or {}).keys())
+            for ename in (raw_e.get("emblems") or {}).keys():
+                es = str(ename).strip()
+                if es.endswith("星徽") and len(es) > 2:
+                    emblem_to_bond[es] = es[:-2].strip()
+            for rec in raw_e.get("recipes") or []:
+                pair = rec.get("pair") or []
+                if len(pair) == 2:
+                    a, b = str(pair[0]), str(pair[1])
+                    synth_partners.setdefault(a, set()).add(b)
+                    synth_partners.setdefault(b, set()).add(a)
+        else:
+            fallback_e = Path(__file__).resolve().parents[2] / "data" / "equipment_synthesis_tree.json"
+            if fallback_e.is_file():
+                raw_e = json.loads(fallback_e.read_text(encoding="utf-8"))
+                bi = raw_e.get("base_items") or []
+                basic_items = set(bi.keys() if isinstance(bi, Mapping) else bi)
+                adv_map = raw_e.get("advanced_items") or {}
+                adv_items = set(adv_map.keys()) if isinstance(adv_map, Mapping) else set()
+                emb_map = raw_e.get("emblems") or {}
+                for ename in (emb_map.keys() if isinstance(emb_map, Mapping) else emb_map):
+                    es = str(ename).strip()
+                    if es.endswith("星徽") and len(es) > 2:
+                        emblem_to_bond[es] = es[:-2].strip()
+                if isinstance(adv_map, Mapping):
+                    for info in adv_map.values():
+                        pair = (info.get("components") or info.get("recipe") or []) if isinstance(info, Mapping) else []
+                        if len(pair) == 2:
+                            a, b = str(pair[0]), str(pair[1])
+                            synth_partners.setdefault(a, set()).add(b)
+                            synth_partners.setdefault(b, set()).add(a)
     except Exception:
         pass
     return {
@@ -348,10 +387,12 @@ def encode_observation_to_v3_tensors(
 ) -> Dict[str, np.ndarray]:
     """将 cw_sim.get_observation() 或实机观测快照编码为 3.0 网络输入张量字典 (batch=1, float32)。"""
     # 1. Global features [192]
-    parity = list(obs.get("parity_features_148") or ())
+    parity = list(obs.get("parity_features_148") or obs.get("perception_parity_features") or ())
     parity_148 = (parity + [0.0] * 148)[:148]
-    rule_16 = (list(objective_rule_vec or ()) + [0.0] * 16)[:16]
-    boss_8 = (list(boss_feature_vec or ()) + [0.0] * 8)[:8]
+    raw_rule = objective_rule_vec if objective_rule_vec is not None else (obs.get("objective_rule_features") or obs.get("objective_rule_vec"))
+    raw_boss = boss_feature_vec if boss_feature_vec is not None else (obs.get("boss_feature_vec") or obs.get("boss_features"))
+    rule_16 = (list(raw_rule or ()) + [0.0] * 16)[:16]
+    boss_8 = (list(raw_boss or ()) + [0.0] * 8)[:8]
     macro_20 = [
         min(1.0, max(0.0, float(obs.get("gold", 0) or 0) / 100.0)),
         min(1.0, max(0.0, float(obs.get("hp", 100) or 0) / 100.0)),
@@ -400,7 +441,7 @@ def encode_observation_to_v3_tensors(
             seen_bond_roles.add(rn)
             for b in meta.get("bonds", ()):
                 field_bond_counts[b] = field_bond_counts.get(b, 0) + 1
-        for it in (u.get("items") or ()):
+        for it in (u.get("items") or u.get("equipped_items") or ()):
             its = str(it or "")
             if its in basic_set:
                 field_basic_items.add(its)
@@ -465,7 +506,7 @@ def encode_observation_to_v3_tensors(
     for i, u in enumerate(field_units[:MAX_FIELD_SLOTS]):
         pres[i] = 1.0
         rname = str(u.get("role_name") or "")
-        items = list(u.get("items") or ())
+        items = list(u.get("items") or u.get("equipped_items") or ())
         stacks = u.get("item_stacks") if isinstance(u.get("item_stacks"), Mapping) else {}
         stack_sum = sum(float(v or 0.0) for v in stacks.values())
         ent[i, :12] = [
@@ -490,7 +531,7 @@ def encode_observation_to_v3_tensors(
         idx = off_b + i
         pres[idx] = 1.0
         rname = str(u.get("role_name") or "")
-        items = list(u.get("items") or ())
+        items = list(u.get("items") or u.get("equipped_items") or ())
         ent[idx, :6] = [
             1.0,
             min(1.0, float(u.get("cost", 1) or 1) / 5.0),

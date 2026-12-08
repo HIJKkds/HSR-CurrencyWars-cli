@@ -3850,19 +3850,65 @@ class CurrencyWarsBridge:
                 "next_queries": ["cw_query(kind='playbook', name='<主C名>')", "cw_query(kind='affix', name='<词缀名>')"]}
 
     def _ssot_affix(self, repo: Any, q: str, lim: int, off: int = 0) -> Dict[str, Any]:
+        import json
         affix_doc = self._ssot_rows(repo, "bwiki_affixes.json")
         raw_affixes = (affix_doc.get("affixes") or []) if isinstance(affix_doc, dict) else []
+        prior_map: Dict[str, Any] = {}
+        try:
+            ap_path = Path(get_data_dir()) / "ml" / "priors" / "affix_priors.json"
+            if ap_path.is_file():
+                ap_doc = json.loads(ap_path.read_text(encoding="utf-8"))
+                if isinstance(ap_doc, dict) and isinstance(ap_doc.get("affixes"), dict):
+                    prior_map = ap_doc["affixes"]
+        except Exception:
+            prior_map = {}
         rows = []
+        seen_names = set()
         for it in raw_affixes:
-            if not isinstance(it, dict) or not _kw_hit(q, it.get("name"), it.get("description")):
+            if not isinstance(it, dict):
                 continue
             aname = str(it.get("name") or "").strip()
             adesc = str(it.get("description") or "").strip()
-            rows.append({"name": aname, "risk_level": self._classify_affix_risk(aname, adesc), "description": adesc})
+            ap = prior_map.get(aname) if isinstance(prior_map.get(aname), dict) else None
+            if not _kw_hit(q, aname, adesc, (ap or {}).get("reasoning"), (ap or {}).get("favored_bonds"), (ap or {}).get("avoid_bonds")):
+                continue
+            seen_names.add(aname)
+            row: Dict[str, Any] = {"name": aname, "risk_level": self._classify_affix_risk(aname, adesc), "description": adesc}
+            if ap:
+                row["s2_prior"] = {
+                    "hazard_rating": ap.get("hazard_rating"),
+                    "favored_bonds": ap.get("favored_bonds") or [],
+                    "avoid_bonds": ap.get("avoid_bonds") or [],
+                    "functional_role_demands": ap.get("functional_role_demands") or [],
+                    "counter_equipment": ap.get("counter_equipment") or [],
+                    "positive_exploitation": ap.get("positive_exploitation"),
+                    "reasoning": ap.get("reasoning"),
+                }
+            rows.append(row)
+        for aname, ap in prior_map.items():
+            if aname in seen_names or not isinstance(ap, dict):
+                continue
+            adesc = str(ap.get("description") or "").strip()
+            if not _kw_hit(q, aname, adesc, ap.get("reasoning"), ap.get("favored_bonds"), ap.get("avoid_bonds")):
+                continue
+            rows.append({
+                "name": aname,
+                "risk_level": self._classify_affix_risk(aname, adesc),
+                "description": adesc,
+                "s2_prior": {
+                    "hazard_rating": ap.get("hazard_rating"),
+                    "favored_bonds": ap.get("favored_bonds") or [],
+                    "avoid_bonds": ap.get("avoid_bonds") or [],
+                    "functional_role_demands": ap.get("functional_role_demands") or [],
+                    "counter_equipment": ap.get("counter_equipment") or [],
+                    "positive_exploitation": ap.get("positive_exploitation"),
+                    "reasoning": ap.get("reasoning"),
+                },
+            })
         risk_order = {"high": 0, "medium": 1, "low": 2}
         rows.sort(key=lambda r: (risk_order.get(r["risk_level"], 3), r["name"]))
         page, has_more = self._slice_page(rows, off, lim)
-        return {"ok": True, "kind": "affix", "count": len(rows), "total": len(raw_affixes), "offset": off, "limit": lim,
+        return {"ok": True, "kind": "affix", "count": len(rows), "total": max(len(raw_affixes), len(prior_map)), "offset": off, "limit": lim,
                 "has_more": has_more, "affixes": page,
                 "next_queries": ["cw_query(kind='playbook', name='<主C名>')"]}
 
@@ -3962,11 +4008,58 @@ class CurrencyWarsBridge:
 
         sp = _load_ml("self_play_prior.json")
         ms = _load_ml("modal_synergy_prior.json")
+        priors_dir = Path(get_data_dir()) / "ml" / "priors"
+        s2_prior_files = {
+            "emblem_synergy": "emblem_synergy_priors.json",
+            "equipment_scaling": "equipment_scaling_curves.json",
+            "investment_conflicts": "investment_synergy_conflicts.json",
+            "special_entities": "special_entities_and_modals.json",
+            "bond_viability": "bond_viability_priors.json",
+            "account_power_spikes": "account_power_spikes.json",
+        }
+        s2_priors: Dict[str, Any] = {}
+        q_low = str(q or "").strip().lower()
+        if q_low in s2_prior_files:
+            pf = priors_dir / s2_prior_files[q_low]
+            if pf.is_file():
+                try:
+                    s2_priors[q_low] = json.loads(pf.read_text(encoding="utf-8"))
+                except Exception:
+                    pass
+        else:
+            s2_priors["available_sections"] = [k for k, fn in s2_prior_files.items() if (priors_dir / fn).is_file()]
+            s2_priors["tip"] = "传入 name='emblem_synergy'|'equipment_scaling'|'investment_conflicts'|'special_entities'|'bond_viability'|'account_power_spikes' 或用 cw_query(kind='kb', name='<section>') 读取完整 S2 机制先验"
+            if q_low:
+                # Keyword search across emblem_synergy and special_entities for quick hit
+                hits: Dict[str, Any] = {}
+                ep_p = priors_dir / "emblem_synergy_priors.json"
+                if ep_p.is_file():
+                    try:
+                        ep_doc = json.loads(ep_p.read_text(encoding="utf-8"))
+                        m_rows = [r for r in (ep_doc.get("emblem_tech_matrix") or ())
+                                  if isinstance(r, dict) and _kw_hit(q, r.get("emblem"), r.get("core_partners"), r.get("best_carriers"), r.get("mechanic"))]
+                        if m_rows:
+                            hits["emblem_synergy"] = m_rows[:lim]
+                    except Exception:
+                        pass
+                se_p = priors_dir / "special_entities_and_modals.json"
+                if se_p.is_file():
+                    try:
+                        se_doc = json.loads(se_p.read_text(encoding="utf-8"))
+                        ent_hits = {k: v for k, v in (se_doc.get("special_entities") or {}).items() if _kw_hit(q, k, v)}
+                        mod_hits = {k: v for k, v in (se_doc.get("special_modals") or {}).items() if _kw_hit(q, k, v)}
+                        if ent_hits or mod_hits:
+                            hits["special_entities"] = {"entities": ent_hits, "modals": mod_hits}
+                    except Exception:
+                        pass
+                if hits:
+                    s2_priors["keyword_hits"] = hits
         return {
             "ok": True,
             "kind": "prior",
             "offset": off,
             "limit": lim,
+            "s2_priors": s2_priors,
             "self_play": {
                 "source": sp.get("source"),
                 "synced_at": sp.get("synced_at"),
@@ -4126,6 +4219,31 @@ class CurrencyWarsBridge:
         if "lessons" not in getattr(self, "_kb_queries_seen", set()):
             next_qs.append("cw_query(kind='lessons', max_chars=1500)")
 
+        # Attach matching S2 trial-viable comps & emblem synergies for this carry/bond
+        s2_trial_comps: List[Dict[str, Any]] = []
+        emblem_synergies: List[Dict[str, Any]] = []
+        try:
+            import json
+            from core.agent_bridge.coach_monitor import load_s2_knowledge_base
+            kb_full = load_s2_knowledge_base()
+            comp_list = ((kb_full.get("s2_trial_viable_comp_compendium") or {}).get("comps") or []) if isinstance(kb_full, dict) else []
+            for comp in comp_list:
+                if not isinstance(comp, dict):
+                    continue
+                if carry_name in (comp.get("core_carry") or ()) or carry_name in (comp.get("core_supports") or ()) or any(b and b in str(comp.get("name") or "") for b in carry_bonds):
+                    s2_trial_comps.append(comp)
+            ep_path = Path(get_data_dir()) / "ml" / "priors" / "emblem_synergy_priors.json"
+            if ep_path.is_file():
+                ep_doc = json.loads(ep_path.read_text(encoding="utf-8"))
+                for row in (ep_doc.get("emblem_tech_matrix") or ()):
+                    if not isinstance(row, dict):
+                        continue
+                    if (carry_name in (row.get("core_partners") or ()) or carry_name in (row.get("best_carriers") or ())
+                            or any(f"{b}星徽" == row.get("emblem") for b in carry_bonds)):
+                        emblem_synergies.append(row)
+        except Exception:
+            pass
+
         return {
             "ok": True,
             "kind": "playbook",
@@ -4140,12 +4258,14 @@ class CurrencyWarsBridge:
             "dossier": dossier_obj,
             "support_positions": support_positions,
             "top_guides": top_guides,
+            "s2_trial_comps": s2_trial_comps[:3],
+            "emblem_synergies": emblem_synergies[:4],
             "bis_recipes": bis_recipes,
             "recommended_halos": halo_hits[:4],
             "active_match_counters": active_counters,
             "redlines": [
                 "单核聚焦：位面2前换下无关纯主C，输出成装集中给唯一核心主C",
-                "装备三桶：防御/辅助装（含武器大师）和星徽只给辅助/前排，严禁占主C输出格",
+                "装备三桶：防御/辅助装（含武器大师）和常规星徽只给辅助/前排，严禁占主C输出格；特例：梦境交织星徽可优先给绝对主C并搭配大丽花/花火触发额外回合",
                 "随便骰子铁律：仅允许穿戴给当前装备数为0的角色",
             ],
             "next_queries": next_qs,

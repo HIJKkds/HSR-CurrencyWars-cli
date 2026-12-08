@@ -11,7 +11,7 @@
     "frontrow_carry": "可前排主C",
     "qiyuan_long_carry": "可低费一路到底主C",
     "owned_long_carry": "有本体可低费一路到底主C",
-    "primary_carry_only": "仅显著主C时生效"
+    "primary_carry_only": "仅绝对主C时生效"
   },
   "specs": {
     "景元": {
@@ -24,7 +24,7 @@
       "qiyuan_boost": 0.45,
       "high_eidolon_boost": 0.35,
       "only_as_primary_carry": true,
-      "note": "作为显著主C时高星魂+奇缘星魂极强，作为辅助/挂件时不触发加权"
+      "note": "作为绝对主C时高星魂+奇缘星魂极强，作为辅助/挂件时不触发加权"
     },
     "流萤": {
       "high_eidolon_boost": 0.5,

@@ -48,7 +48,7 @@
         "胜利之旗",
         "行星钻地弹",
         "斩首行动",
-        "极高概率热量"
+        "绝对热量"
       ],
       "pivot_guard": "已成型2★+高节奏非欢愉核（如大黑塔）不建议卖核强转低练试用银狼LV.999。",
       "evidence_sources": [
@@ -107,7 +107,7 @@
         "back_row": "low"
       },
       "equipment_advice": [
-        "极高概率热量",
+        "绝对热量",
         "治疗星徽",
         "生命之环",
         "热血沸腾拳",
@@ -379,7 +379,7 @@
         "胜利之旗",
         "群攻星徽",
         "杀红眼",
-        "极高概率热量"
+        "绝对热量"
       ],
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/7439/detail?bbs_presentation_style=no_header"
@@ -492,7 +492,7 @@
       "equipment_advice": [
         "胜利之旗",
         "光能盾牌",
-        "极高概率热量"
+        "绝对热量"
       ],
       "pivot_guard": {
         "trigger_conditions": [
@@ -618,7 +618,7 @@
       "equipment_advice": [
         "胜利之旗",
         "很硬的甲",
-        "极高概率热量"
+        "绝对热量"
       ],
       "pivot_guard": {
         "trigger_conditions": [
@@ -924,7 +924,7 @@
       },
       "equipment_advice": [
         "胜利之旗",
-        "极高概率热量"
+        "绝对热量"
       ],
       "pivot_guard": {
         "trigger_conditions": [
