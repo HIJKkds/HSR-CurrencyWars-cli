@@ -1,0 +1,338 @@
+# -*- coding: utf-8 -*-
+"""Stage 3 (decision decoupling & guardrails) + Stage 4 (3.0 Unified Sequential Policy & ONNX) regression tests."""
+from __future__ import annotations
+
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import torch
+
+from core.decision.boss_counter import BossCounterProfile, MatchBossCounterPlan
+from core.decision.match_rule_bus import ActiveMatchRules
+from core.decision.special_overrides import ResolvedSpecialOverrides
+from core.decision.unified_v3_guard import (
+    OFF_BUY_SLOT,
+    OFF_EQUIP_PAIR,
+    OFF_MACRO,
+    OFF_MODAL_PICK,
+    OFF_RETRACT,
+    OFF_SELL_FIELD,
+    OFF_SWAP_ZONE,
+    OFF_WRENCH_DETACH,
+    TOTAL_ENTITY_TOKENS,
+    UNIFIED_ACTION_DIM,
+    build_unified_affordance_mask,
+    decode_unified_action,
+    is_unified_v3_active,
+    needs_frontline_fallback,
+    sanitize_active_rules,
+)
+from core.ml.unified_policy_v3 import (
+    ENTITY_FEAT_DIM,
+    GLOBAL_FEAT_DIM,
+    HISTORY_FEAT_DIM,
+    HISTORY_LEN,
+    MAX_PARAM_BUDGET,
+    UnifiedPolicyV3OnnxRunner,
+    UnifiedSequentialPolicyV3,
+    encode_observation_to_v3_tensors,
+    export_unified_policy_v3_onnx,
+)
+from core.settings import GLOBAL_SETTINGS, UnifiedPolicySettings
+
+
+class TestUnifiedPolicyV3(unittest.TestCase):
+    def test_stage3_subjective_override_stripping_and_feature_vectors(self):
+        self.assertFalse(is_unified_v3_active(GLOBAL_SETTINGS))
+        raw_ov = ResolvedSpecialOverrides(
+            role_score_multipliers={"遐蝶": 1.8},
+            role_score_bonuses={"白厄": 25.0},
+            preferred_roles={"遐蝶"},
+            forbidden_roles={"波提欧"},
+            gold_floor_override=30,
+            interest_cap_override=7,
+            reroll_cost_override=1,
+            target_level_override=9,
+            suppress_reroll_below_target=True,
+            buy_exp_weight_mult=1.5,
+            matched_rule_ids=["r1"],
+        )
+        rules = ActiveMatchRules(
+            override_patch=raw_ov,
+            roll_weight_mult=1.4,
+            unit_pop_costs={"佩佩": 0},
+            locked_bench_roles=frozenset({"佩佩"}),
+            bond_biases={"追击": 20.0},
+            cost_tier_bonuses={5: 15.0},
+            item_weight_bonuses={"折叠小刀": 10.0},
+            force_front_roles=frozenset({"白厄"}),
+            priority_slot_1_carry=True,
+            matched_rule_ids=("r1",),
+        )
+        v3_settings = SimpleNamespace(unified_policy=UnifiedPolicySettings(enabled=True, disable_subjective_overrides=True))
+        self.assertTrue(is_unified_v3_active(v3_settings))
+        clean = sanitize_active_rules(rules, v3_settings)
+        # Objective rules preserved
+        self.assertEqual(clean.override_patch.forbidden_roles, {"波提欧"})
+        self.assertEqual(clean.override_patch.interest_cap_override, 7)
+        self.assertEqual(clean.override_patch.reroll_cost_override, 1)
+        self.assertEqual(dict(clean.unit_pop_costs), {"佩佩": 0})
+        self.assertIn("白厄", clean.force_front_roles)
+        # Subjective play-style overrides stripped
+        self.assertEqual(clean.override_patch.role_score_multipliers, {})
+        self.assertEqual(clean.override_patch.role_score_bonuses, {})
+        self.assertEqual(clean.override_patch.preferred_roles, set())
+        self.assertIsNone(clean.override_patch.target_level_override)
+        self.assertIsNone(clean.override_patch.suppress_reroll_below_target)
+        self.assertIsNone(clean.override_patch.buy_exp_weight_mult)
+        self.assertEqual(clean.roll_weight_mult, 1.0)
+        self.assertEqual(dict(clean.bond_biases), {})
+        self.assertEqual(dict(clean.cost_tier_bonuses), {})
+        self.assertFalse(clean.priority_slot_1_carry)
+
+        vec16 = clean.to_objective_feature_vector()
+        self.assertEqual(len(vec16), 16)
+        self.assertTrue(all(np.isfinite(x) for x in vec16))
+
+        prof = BossCounterProfile(boss_name="呼雷", active=True, severity="critical", weight=0.9, need_healer=True, need_cleanse=True, counter_bonds=("反击",))
+        plan = MatchBossCounterPlan(bosses=("呼雷", None, None), profiles=((2, prof),), counter_bonds=("反击",), need_healer=True, need_cleanse=True)
+        bvec = plan.to_feature_vector()
+        self.assertEqual(len(bvec), 8)
+        self.assertEqual(bvec[0], 1.0)
+        self.assertEqual(bvec[2], 1.0)
+        self.assertEqual(bvec[3], 1.0)
+
+    def test_stage3_hard_guardrails_affordance_mask(self):
+        # 1. Modal mutual exclusion
+        modal_obs = {
+            "affordance": "card_modal_pick",
+            "affordance_mask": {
+                "affordance": "card_modal_pick",
+                "modal_pick": [True, True, True],
+                "modal_refresh": True,
+                "buy_slot": [True, True, True, True, True],
+                "end_prep": True,
+            },
+        }
+        mm = build_unified_affordance_mask(modal_obs)
+        self.assertEqual(sum(mm[OFF_MODAL_PICK:OFF_MODAL_PICK + 3]), 3.0)
+        self.assertEqual(mm[OFF_MACRO + 3], 1.0)
+        self.assertEqual(mm[OFF_MACRO + 4], 0.0)
+        self.assertEqual(sum(mm[OFF_BUY_SLOT:OFF_BUY_SLOT + 5]), 0.0)
+
+        # 2. Special entity lock + forbidden role + bag overflow wrench block + empty frontline block
+        prep_obs = {
+            "affordance": "board_prep",
+            "field_units": [
+                {"role_name": "佩佩", "zone": "back", "unmovable": True, "equipment_locked": True, "unsellable": True},
+                {"role_name": "那刻夏", "zone": "back", "unmovable": False, "equipment_locked": False, "unsellable": False},
+            ],
+            "bench_units": [],
+            "shop_slots": [{"role_name": "波提欧", "cost": 1}, {"role_name": "白露", "cost": 2}],
+            "bag_items": ["折叠小刀"] * 9,  # free_bag_slots = 1 < 2 -> wrench blocked
+            "affordance_mask": {
+                "affordance": "board_prep",
+                "buy_slot": [True, True, False, False, False],
+                "sell_field": [True, True],
+                "retract": [True, True],
+                "swap_zone": [True, True],
+                "wrench_detach": [True, True],
+                "equip": [[True, True]],
+                "end_prep": True,
+            },
+        }
+        self.assertTrue(needs_frontline_fallback(prep_obs["field_units"]))
+        pm = build_unified_affordance_mask(prep_obs, forbidden_roles={"波提欧"}, max_bag_slots=10)
+        # Forbidden role blocked, allowed role kept
+        self.assertEqual(pm[OFF_BUY_SLOT + 0], 0.0)
+        self.assertEqual(pm[OFF_BUY_SLOT + 1], 1.0)
+        # 佩佩 locked on sell/retract/swap/equip
+        self.assertEqual(pm[OFF_SELL_FIELD + 0], 0.0)
+        self.assertEqual(pm[OFF_RETRACT + 0], 0.0)
+        self.assertEqual(pm[OFF_SWAP_ZONE + 0], 0.0)
+        self.assertEqual(pm[OFF_EQUIP_PAIR + 0], 0.0)
+        # 那刻夏 legal on swap & equip
+        self.assertEqual(pm[OFF_SWAP_ZONE + 1], 1.0)
+        self.assertEqual(pm[OFF_EQUIP_PAIR + 1], 1.0)
+        # Bag overflow (<2 free slots) blocks wrench_detach
+        self.assertEqual(pm[OFF_WRENCH_DETACH + 1], 0.0)
+        # Empty frontline blocks end_prep until movable unit swaps to front
+        self.assertEqual(pm[OFF_MACRO + 4], 0.0)
+
+    def test_stage4_model_budget_onnx_parity_latency_and_sim_rollout(self):
+        torch.manual_seed(7)
+        model = UnifiedSequentialPolicyV3()
+        n_params = model.count_parameters()
+        self.assertLess(n_params, MAX_PARAM_BUDGET)
+        self.assertGreater(n_params, 1_000_000)
+
+        with tempfile.TemporaryDirectory() as td:
+            onnx_path = Path(td) / "unified_policy_v3.onnx"
+            export_unified_policy_v3_onnx(model, onnx_path)
+            runner = UnifiedPolicyV3OnnxRunner(onnx_path)
+
+            for bs in (1, 8):
+                rng = np.random.default_rng(bs + 100)
+                feed = {
+                    "global_feat": rng.standard_normal((bs, GLOBAL_FEAT_DIM)).astype(np.float32),
+                    "entity_feat": rng.standard_normal((bs, TOTAL_ENTITY_TOKENS, ENTITY_FEAT_DIM)).astype(np.float32),
+                    "entity_present": (rng.random((bs, TOTAL_ENTITY_TOKENS)) > 0.3).astype(np.float32),
+                    "history_feat": rng.standard_normal((bs, HISTORY_LEN, HISTORY_FEAT_DIM)).astype(np.float32),
+                    "action_mask": (rng.random((bs, UNIFIED_ACTION_DIM)) > 0.5).astype(np.float32),
+                }
+                feed["action_mask"][:, 4] = 1.0
+                with torch.no_grad():
+                    pt_p, pt_v, pt_hp = model(
+                        torch.from_numpy(feed["global_feat"]),
+                        torch.from_numpy(feed["entity_feat"]),
+                        torch.from_numpy(feed["entity_present"]),
+                        torch.from_numpy(feed["history_feat"]),
+                        torch.from_numpy(feed["action_mask"]),
+                    )
+                ox_p, ox_v, ox_hp = runner.predict(feed)
+                max_err = max(
+                    float(np.max(np.abs(pt_p.numpy() - ox_p))),
+                    float(np.max(np.abs(pt_v.numpy() - ox_v))),
+                    float(np.max(np.abs(pt_hp.numpy() - ox_hp))),
+                )
+                self.assertLess(max_err, 1e-4)
+                if bs == 1:
+                    for _ in range(10):
+                        runner.predict(feed)
+                    t0 = time.perf_counter()
+                    for _ in range(40):
+                        runner.predict(feed)
+                    avg_ms = (time.perf_counter() - t0) * 1000.0 / 40.0
+                    self.assertLess(avg_ms, 5.0)
+
+            # Extreme input: all-empty board, 0 gold, 1 HP, single legal action
+            ext = {
+                "global_feat": np.zeros((1, GLOBAL_FEAT_DIM), dtype=np.float32),
+                "entity_feat": np.zeros((1, TOTAL_ENTITY_TOKENS, ENTITY_FEAT_DIM), dtype=np.float32),
+                "entity_present": np.zeros((1, TOTAL_ENTITY_TOKENS), dtype=np.float32),
+                "history_feat": np.zeros((1, HISTORY_LEN, HISTORY_FEAT_DIM), dtype=np.float32),
+                "action_mask": np.zeros((1, UNIFIED_ACTION_DIM), dtype=np.float32),
+            }
+            ext["action_mask"][0, 4] = 1.0
+            p_ext, v_ext, hp_ext = runner.predict(ext)
+            self.assertTrue(np.isfinite(p_ext).all())
+            self.assertTrue(np.isfinite(v_ext).all())
+            self.assertTrue(np.isfinite(hp_ext).all())
+            self.assertEqual(int(np.argmax(p_ext[0])), 4)
+
+            # End-to-end cw_sim sequential rollout
+            from cw_sim.data_loader import load_sim_data
+            from cw_sim.environment import SimConfig, StandaloneCurrencyWarEnv
+
+            env = StandaloneCurrencyWarEnv(SimConfig(difficulty="standard", seed=23), bundle=load_sim_data())
+            obs = env.start_episode(seed=23)
+            for _ in range(30):
+                if env.done:
+                    break
+                feed = encode_observation_to_v3_tensors(obs)
+                probs, _, _ = runner.predict(feed)
+                obs, _, _, _ = env.step(decode_unified_action(int(np.argmax(probs[0]))))
+            self.assertEqual(env.pool_accounting()["delta"], 0)
+
+
+    def test_stage6_anti_oscillation_guardrail(self):
+        prep_obs = {
+            "affordance": "board_prep",
+            "field_units": [
+                {"role_name": "那刻夏", "zone": "front", "unmovable": False, "equipment_locked": False, "unsellable": False},
+            ],
+            "bench_units": [],
+            "bag_items": ["折叠小刀"],
+            "action_history": [
+                {"type": "retract", "valid": True},
+                {"type": "deploy", "valid": True},
+                {"type": "retract", "valid": True},
+                {"type": "equip", "valid": False},
+                {"type": "equip", "valid": False},
+            ],
+            "affordance_mask": {
+                "affordance": "board_prep",
+                "retract": [True],
+                "equip": [[True]],
+                "end_prep": True,
+            },
+        }
+        pm = build_unified_affordance_mask(prep_obs, enforce_hard_guardrails=True)
+        # 2+ retracts in same prep round -> retract masked out
+        self.assertEqual(pm[OFF_RETRACT + 0], 0.0)
+        # 2+ failed equips in same prep round -> equip masked out
+        self.assertEqual(pm[OFF_EQUIP_PAIR + 0], 0.0)
+        # end_prep remains legal
+        self.assertEqual(pm[OFF_MACRO + 4], 1.0)
+
+    def test_stage6_live_bridge_shadow_execution_and_safe_fallback(self):
+        from core.infra.action import ActionExecutor
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.unified_v3_bridge import UnifiedPolicyV3LiveBridge
+
+        # Default global settings must keep unified_policy disabled & shadow_mode off
+        self.assertFalse(GLOBAL_SETTINGS.unified_policy.enabled)
+        self.assertFalse(GLOBAL_SETTINGS.unified_policy.shadow_mode)
+
+        onnx_path = Path(__file__).resolve().parents[1] / "data" / "ml" / "unified_policy_v3.onnx"
+        self.assertTrue(onnx_path.is_file(), f"Exported ONNX missing at {onnx_path}")
+
+        ctx = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "slot_shop", "box": [300, 820, 480, 1000], "center": (390, 910), "role_name": "白露", "cost": 2, "conf": 0.95},
+                {"class_name": "slot_shop", "box": [500, 820, 680, 1000], "center": (590, 910), "role_name": "那刻夏", "cost": 4, "conf": 0.95},
+                {"class_name": "slot_front", "box": [700, 480, 820, 620], "center": (760, 550), "role_name": "符玄", "cost": 3, "star": 2, "zone": "front", "conf": 0.95},
+                {"class_name": "btn_buy_exp", "box": [120, 860, 240, 940], "center": (180, 900), "conf": 0.96},
+                {"class_name": "btn_refresh", "box": [120, 950, 240, 1020], "center": (180, 985), "conf": 0.96},
+                {"class_name": "btn_battle", "box": [1680, 880, 1860, 980], "center": (1770, 930), "conf": 0.98},
+            ],
+            extra_info={"gold": 36, "current_pop": 1, "max_pop": 6, "level": 6, "hp": 88, "stage": "2-3"},
+        )
+
+        # 1. Shadow mode (enabled=False, shadow_mode=True) attaches telemetry with zero executor clicks
+        shadow_cfg = SimpleNamespace(unified_policy=UnifiedPolicySettings(enabled=False, shadow_mode=True))
+        bridge_shadow = UnifiedPolicyV3LiveBridge(settings=shadow_cfg, onnx_path=onnx_path)
+        shadow_rec = bridge_shadow.evaluate_shadow(ctx, StateID.SHOP_DECISION)
+        self.assertIsNotNone(shadow_rec)
+        self.assertIn("unified_v3_shadow", ctx.extra_info)
+        self.assertGreaterEqual(shadow_rec["confidence"], 0.0)
+        self.assertLess(shadow_rec["latency_ms"], 20.0)
+        self.assertIsNone(bridge_shadow.try_execute_live(ctx, StateID.SHOP_DECISION, ActionExecutor(dry_run=True)))
+
+        # 2. Live grayscale mode (enabled=True) executes dry-run click & records history
+        live_cfg = SimpleNamespace(unified_policy=UnifiedPolicySettings(enabled=True, min_confidence=0.05))
+        bridge_live = UnifiedPolicyV3LiveBridge(settings=live_cfg, onnx_path=onnx_path)
+        executor = ActionExecutor(dry_run=True)
+        res = bridge_live.try_execute_live(ctx, StateID.SHOP_DECISION, executor)
+        self.assertIsNotNone(res)
+        self.assertTrue(res.success)
+        self.assertTrue(res.action_type.startswith("v3_"))
+        self.assertEqual(len(bridge_live._action_history), 1)
+
+        # 3. Safe fallback when ONNX path is missing -> returns None without raising
+        missing_bridge = UnifiedPolicyV3LiveBridge(settings=live_cfg, onnx_path=Path("/nonexistent/v3.onnx"))
+        self.assertIsNone(missing_bridge.try_execute_live(ctx, StateID.SHOP_DECISION, executor))
+
+        # 4. Safe fallback on modal card pick when modal cards are detected
+        modal_ctx = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "card_env", "box": [300, 300, 560, 720], "center": (430, 510), "label": "opt_a", "conf": 0.95},
+                {"class_name": "card_env", "box": [700, 300, 960, 720], "center": (830, 510), "label": "opt_b", "conf": 0.95},
+                {"class_name": "card_env", "box": [1100, 300, 1360, 720], "center": (1230, 510), "label": "opt_c", "conf": 0.95},
+            ],
+            extra_info={"gold": 20, "hp": 90, "stage": "1-3"},
+        )
+        mres = bridge_live.try_execute_live(modal_ctx, StateID.ENV_SELECT, executor)
+        self.assertIsNotNone(mres)
+        self.assertTrue(mres.success)
+        self.assertTrue(mres.action_type.startswith("v3_modal_"))
+
+if __name__ == "__main__":
+    unittest.main()

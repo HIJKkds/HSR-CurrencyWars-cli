@@ -8,6 +8,37 @@ _PCT_KEYS = ("enemy_speed_pct", "countdown_delta_pct", "combat_countdown_delta_p
 _INT_KEYS = (("interest_cap_delta", "interest_cap_delta"), ("round_gold_bonus", "round_gold_bonus"), ("refresh_cost_delta", "refresh_cost_delta"), ("free_refreshes", "free_refreshes_banked"))
 _FLAG_KEYS = ("exp_cost_delta", "exp_cost_delta_lv8", "exp_cost_hp", "sold_out_chance", "craft_fail_chance", "refresh_cost_restore_refreshes", "supply_role_gold")
 
+
+@lru_cache(maxsize=1)
+def _load_special_entity_rules() -> Dict[str, Dict[str, bool]]:
+    """Load special entity physical lock flags dynamically from SSOT prior JSON."""
+    p_json = Path(__file__).resolve().parents[1] / "autochess" / "data" / "ml" / "priors" / "special_entities_and_modals.json"
+    if not p_json.is_file():
+        return {}
+    try:
+        import json
+        raw = json.loads(p_json.read_text(encoding="utf-8"))
+        ents = raw.get("special_entities") or {}
+        if isinstance(ents, dict):
+            return {
+                str(name).strip(): {
+                    "unmovable": bool(cfg.get("unmovable", False)),
+                    "equipment_locked": bool(cfg.get("equipment_locked", False)),
+                    "unsellable": bool(cfg.get("unsellable", False)),
+                }
+                for name, cfg in ents.items()
+                if isinstance(cfg, dict) and str(name).strip()
+            }
+    except Exception:
+        pass
+    return {}
+
+
+_SPECIAL_ENTITY_RULES = _load_special_entity_rules()
+_IN_COMBAT_GROWTH_EQUIP_NAMES = ("火力风暴潮", "反重力皮靴", "冷笑话引擎", "杀红眼", "幻造巨铠", "反螺旋舞步", "动能激发剑")
+_CROSS_ROUND_GROWTH_EQUIP_NAMES = ("红烧狮子头",)
+_CROSS_ROUND_GROWTH_ROLES = ("三月七·巡猎", "波提欧", "那刻夏", "绯英", "海瑟音", "飞霄", "白厄")
+
 def _canonical_role_name(name: str) -> str: return str(name or "").replace("•", "·").strip()
 
 
@@ -108,6 +139,26 @@ class StandaloneCurrencyWarEnv:
         _raw_soft_ehp = getattr(self.realism_cfg, "enemy_ehp_soft_mult", None); soft_ehp = 1.0 if _raw_soft_ehp is None else float(_raw_soft_ehp); auto_eff = float(self.realism_cfg.auto_battle_efficiency)
         if soft_ehp <= 1.0 and 0.0 < auto_eff < 1.0: soft_ehp = round(1.0 / max(0.45, auto_eff), 4)
         self.modifiers.enemy_ehp_soft_mult = max(1.0, soft_ehp)
+        self._seq_phase = "board_prep"
+        self._pending_modal_kind: Optional[str] = None
+        self._pending_modal_queue: List[str] = []
+        self._pending_modal_options: List[Dict[str, Any]] = []
+        self._pending_modal_refreshes: int = 0
+        self._action_history: List[Dict[str, Any]] = []
+        self._hotel_dishes_granted: int = 0
+        self._sh_scripts_granted: int = 0
+        self._trailblaze_power: int = 0
+        self._phantom_rule: str = self.rng.choice(["愿力", "经验", "唱名"])
+        self._mod_combat_ticks: Dict[str, int] = {}
+        self._cipher_coin_charges: int = 0
+        self._pending_encounter_reward: Optional[Tuple[int, int]] = None
+        self._pending_encounter_enemy_mult: float = 1.0
+        self._refresh_milestones: List[Dict[str, Any]] = []
+        self._per_node_dps_bonus: float = 0.0
+        self._per_node_ehp_bonus: float = 0.0
+        self._per_node_dps_acc: float = 0.0
+        self._per_node_ehp_acc: float = 0.0
+        self._black_market_ticks: int = 0
 
     def apply_effect_delta(self, eff: Dict[str, Any]) -> None:
         if not isinstance(eff, dict): return
@@ -149,9 +200,40 @@ class StandaloneCurrencyWarEnv:
         if grant_b and grant_b in valid_bonds:
             cands = [sp for sp in self.bundle.characters.values() if grant_b in sp.bonds and sp.cost <= 2]
             if cands: self._acquire_hero_copy(self.rng.choice(sorted(cands, key=lambda s: s.name)))
+        if eff.get("per_node_dps_bonus"):
+            self._per_node_dps_bonus += float(eff["per_node_dps_bonus"])
+        if eff.get("per_node_ehp_bonus"):
+            self._per_node_ehp_bonus += float(eff["per_node_ehp_bonus"])
+        if eff.get("refresh_milestone_count"):
+            self._refresh_milestones.append({
+                "target": self.total_refreshes + int(eff["refresh_milestone_count"]),
+                "gold": int(eff.get("refresh_milestone_gold", 0) or 0),
+                "cost_delta": int(eff.get("refresh_milestone_cost_delta", 0) or 0),
+                "item": str(eff.get("refresh_milestone_item") or ""),
+            })
+        for _ in range(int(eff.get("grant_privilege_upgrade", 0) or 0)):
+            upgraded = False
+            for u in (self.field_units + self.bench_units):
+                for idx_eq, eq in enumerate(u.equipped_items):
+                    if eq in self.bundle.advanced_items and not eq.endswith("·特权"):
+                        u.equipped_items[idx_eq] = f"{eq}·特权"
+                        upgraded = True
+                        break
+                if upgraded: break
+            if not upgraded:
+                for idx_b, bi in enumerate(self.bag_items):
+                    if bi in self.bundle.advanced_items and not bi.endswith("·特权"):
+                        self.bag_items[idx_b] = f"{bi}·特权"
+                        upgraded = True
+                        break
+            if not upgraded and self.bundle.advanced_items:
+                self.add_item_to_bag(f"{self.rng.choice(sorted(self.bundle.advanced_items.keys()))}·特权")
 
     @property
-    def max_pop(self) -> int: base = int(self.bundle.shop_odds.get("population_by_level", {}).get(str(self.level), self.level)); return max(1, base + int(self.modifiers.extra_pop))
+    def max_pop(self) -> int:
+        base = int(self.bundle.shop_odds.get("population_by_level", {}).get(str(self.level), self.level))
+        has_gem = ("财富宝钻" in self.bag_items) or any("财富宝钻" in u.equipped_items for u in (self.field_units + self.bench_units))
+        return max(1, base + int(self.modifiers.extra_pop) + (1 if has_gem else 0))
 
     @property
     def current_pop(self) -> int: return len(self.field_units)
@@ -259,7 +341,16 @@ class StandaloneCurrencyWarEnv:
         self.total_exp_buys += 1; self.add_exp(gain); return True
 
     def _make_unit(self, spec: CharacterSpec, zone: str = "bench", slot_idx: int = 0) -> SimUnit:
-        u = SimUnit(uid=self._next_uid, role_name=spec.name, cost=spec.cost, star=1, bonds=spec.bonds, role_types=spec.role_types, preferred_row=spec.preferred_row, zone=zone, slot_idx=slot_idx, traits=tuple(getattr(spec, "traits", ()) or ()))
+        sp_rule = _SPECIAL_ENTITY_RULES.get(spec.name) or {}
+        u = SimUnit(
+            uid=self._next_uid, role_name=spec.name, cost=spec.cost, star=1, bonds=spec.bonds,
+            role_types=spec.role_types, preferred_row=spec.preferred_row, zone=zone, slot_idx=slot_idx,
+            traits=tuple(getattr(spec, "traits", ()) or ()),
+            unmovable=bool(sp_rule.get("unmovable", False)),
+            equipment_locked=bool(sp_rule.get("equipment_locked", False)),
+            unsellable=bool(sp_rule.get("unsellable", False)),
+            is_special_entity=bool(sp_rule),
+        )
         self._next_uid += 1; return u
 
     def _free_bench_slot(self) -> Optional[int]:
@@ -372,7 +463,40 @@ class StandaloneCurrencyWarEnv:
             if self.modifiers.free_refreshes_banked > 0: self.modifiers.free_refreshes_banked -= 1
             else: self.gold -= self.refresh_cost
             self.total_refreshes += 1
+        if not free and self._refresh_milestones:
+            remaining_ms = []
+            for ms in self._refresh_milestones:
+                if self.total_refreshes >= int(ms.get("target", 9999)):
+                    mg = int(ms.get("gold", 0) or 0)
+                    if mg > 0: self.gold += mg; self.total_gold_earned += mg
+                    cd = int(ms.get("cost_delta", 0) or 0)
+                    if cd != 0: self.modifiers.refresh_cost_delta += cd
+                    if ms.get("item"): self.add_random_basic_item()
+                else:
+                    remaining_ms.append(ms)
+            self._refresh_milestones = remaining_ms
         self.shop_locked = False; self.shop_slots = self.pool.roll_shop(self.level, self.rng, current_shop=self.shop_slots, three_star_roles=self.get_three_star_roles(), slot_count=self.config.shop_slots)
+        # 幻乐之主 (星神★阿哈) 商店升阶：将 1 个（7费档位为 2 个）商店格升级为高 1 费档位（严格维持卡池守恒）
+        aha_units = [u for u in self.field_units if self.is_aha(u.role_name) or "幻乐之主" in u.effective_bonds]
+        if aha_units and self.shop_slots:
+            up_slots = 2 if any(max(self.aha_cost_tier(u) or (5,)) >= 7 for u in aha_units) else 1
+            three_stars = self.get_three_star_roles()
+            upgraded_cnt = 0
+            for slot in self.shop_slots:
+                if upgraded_cnt >= up_slots: break
+                target_cost = min(5, int(slot.cost) + 1)
+                if target_cost <= int(slot.cost): continue
+                cands = [
+                    sp for sp in self.bundle.characters.values()
+                    if int(sp.cost) == target_cost and sp.name not in three_stars and self.pool.copies_left(sp.name) > 0
+                ]
+                if not cands: continue
+                new_sp = self.rng.choice(sorted(cands, key=lambda s: s.name))
+                if self.pool.consume_copy(new_sp.name, 1) > 0:
+                    self.pool.return_sold_unit(slot.role_name, 1)
+                    slot.role_name = new_sp.name
+                    slot.cost = int(new_sp.cost)
+                    upgraded_cnt += 1
         sold_out = float(self.effect_flags.get("sold_out_chance", 0.0) or 0.0)
         if sold_out > 0 and self.shop_slots and self.rng.random() < sold_out: dead = self.shop_slots.pop(); self.pool.return_sold_unit(dead.role_name, 1)
         ocr_miss = float(self.realism_cfg.shop_ocr_miss_prob)
@@ -394,7 +518,7 @@ class StandaloneCurrencyWarEnv:
         unit = next((u for u in self.bench_units if u.uid == uid), None); from_bench = unit is not None
         if unit is None:
             unit = next((u for u in self.field_units if u.uid == uid), None)
-            if unit is None: return 0
+            if unit is None or getattr(unit, "unsellable", False): return 0
         if not self._consume_action_budget(): return 0
         if from_bench: self.bench_units.remove(unit)
         else: self.field_units.remove(unit)
@@ -423,7 +547,7 @@ class StandaloneCurrencyWarEnv:
 
     def replace_field_unit(self, bench_uid: int, field_uid: int) -> bool:
         b = next((u for u in self.bench_units if u.uid == bench_uid), None); f = next((u for u in self.field_units if u.uid == field_uid), None)
-        if b is None or f is None: return False
+        if b is None or f is None or getattr(b, "unmovable", False) or getattr(f, "unmovable", False): return False
         if self._has_duplicate_on_field(b.role_name, exclude_uid=f.uid): return False
         if not self._consume_action_budget(): return False
         if float(self.realism_cfg.drag_fail_prob) > 0.0 and self.rng.random() < float(self.realism_cfg.drag_fail_prob): self.penalty_stats["drag_failures"] += 1; return False
@@ -434,7 +558,7 @@ class StandaloneCurrencyWarEnv:
         if not (0 <= bag_idx < len(self.bag_items)): return False
         unit = next((u for u in self.field_units if u.uid == target_uid), None)
         if unit is None: unit = next((u for u in self.bench_units if u.uid == target_uid), None)
-        if unit is None or self.equip_slots_for(unit) <= 0: return False
+        if unit is None or getattr(unit, "equipment_locked", False) or self.equip_slots_for(unit) <= 0: return False
         item_name = self.bag_items[bag_idx]; basic_set = set(self.bundle.basic_items)
         # 同步 season_rules.yaml 的完整装备约束（零装备/占满槽位、专属角色、限定羁绊、唯一装备、分类限制、星徽去重）
         c_new = _resolve_sim_equip_constraints(item_name, self.bundle)
@@ -497,7 +621,7 @@ class StandaloneCurrencyWarEnv:
         if self.wrench_count <= 0: return []
         unit = next((u for u in self.field_units if u.uid == target_uid), None)
         if unit is None: unit = next((u for u in self.bench_units if u.uid == target_uid), None)
-        if unit is None or not unit.equipped_items: return []
+        if unit is None or getattr(unit, "equipment_locked", False) or not unit.equipped_items: return []
         if not self._consume_action_budget(): return []
         if float(self.realism_cfg.drag_fail_prob) > 0.0 and self.rng.random() < float(self.realism_cfg.drag_fail_prob): self.penalty_stats["drag_failures"] += 1; return []
         self.wrench_count -= 1; detached = list(unit.equipped_items); unit.equipped_items.clear(); unit.emblem_bonds.clear(); self._overflow_items(detached); return detached
@@ -516,6 +640,8 @@ class StandaloneCurrencyWarEnv:
                 if self.round_index >= trig_r: self.gold += g_amt; self.total_gold_earned += g_amt; income_breakdown["bonus"] += g_amt
                 else: still_pending.append((trig_r, g_amt))
             self._delayed_gold_queue = still_pending
+        if self.round_index > 0:
+            self._apply_per_node_scaling()
         if self.round_index > 0 and self._last_node_was_combat:
             prev_plane, prev_stage_id, prev_node_type = self._prev_node if self._prev_node is not None else (plane, stage_id, node_type); base_inc = self._compute_base_income(prev_plane, prev_stage_id, prev_node_type)
             interest_inc = self.compute_interest(); streak_inc = self.compute_win_streak_bonus(); bonus_inc = int(self.modifiers.round_gold_bonus); total_inc = base_inc + interest_inc + streak_inc + bonus_inc
@@ -533,9 +659,11 @@ class StandaloneCurrencyWarEnv:
         actions_taken.extend(agent.act_prep(self, stage_id=stage_id, plane=plane, node_type=node_type)); combat_rep: Optional[CombatReport] = None
         if node_type != "supply":
             self._last_node_was_combat = True
-            combat_rep = self.combat_model.resolve_battle(stage_id=stage_id, plane=plane, node_type=node_type, difficulty=self.config.difficulty, field_units=self.field_units, modifiers=self.modifiers, rng=self.rng, extra_enemy_mult=extra_enemy_mult, bag_item_count=len(self.bag_items), round_index=self.round_index)
+            combat_rep = self.combat_model.resolve_battle(stage_id=stage_id, plane=plane, node_type=node_type, difficulty=self.config.difficulty, field_units=self.field_units, modifiers=self.modifiers, rng=self.rng, extra_enemy_mult=extra_enemy_mult, bag_item_count=len(self.bag_items), round_index=self.round_index, account_profile=getattr(self.config, "account_profile", None))
+            self._advance_growth_stacks(won=combat_rep.won, node_type=node_type)
             if combat_rep.won:
-                self.wins += 1; self.win_streak += 1
+                self.wins += 1; self.win_streak += 1; self.heal_hp(2)
+                self._settle_pending_encounter_reward(won=True)
                 if node_type == "boss" and plane in (1, 2): self.add_random_basic_item()
             else:
                 scapegoat_idx, scapegoat_role = None, ""
@@ -553,7 +681,9 @@ class StandaloneCurrencyWarEnv:
                     victim.equipped_items.clear(); victim.emblem_bonds.clear()
                     refund = max(1, int(victim.cost)); self.gold += refund; self.total_gold_earned += refund
                     self.modifiers.selected_halos.pop(scapegoat_idx); self.wins += 1; self.win_streak += 1; combat_rep.won = True; combat_rep.hp_loss = 0
+                    self._settle_pending_encounter_reward(won=True)
                 else:
+                    self._settle_pending_encounter_reward(won=False)
                     self.losses += 1; self.win_streak = 0; next_hp = self.hp - combat_rep.hp_loss
                     if next_hp <= 0 and self.hp > 1 and not self._fatal_guard_used: self._fatal_guard_used = True; self.hp = 1
                     else: self.hp = max(0, next_hp)
@@ -600,6 +730,476 @@ class StandaloneCurrencyWarEnv:
             selected_halos=list(self.modifiers.selected_halos), selected_adventure=self.modifiers.selected_adventure,
             affixes=list(self.modifiers.active_affixes), realism=self.realism_cfg.name,
             penalty_stats=dict(self.penalty_stats), traces=list(self.traces))
+
+
+    def _advance_growth_stacks(self, *, won: bool, node_type: str = "combat") -> None:
+        active_bonds = self.combat_model.compute_active_bonds(self.field_units)
+        hotel_cnt = int(active_bonds.get("黄金大饭店", 0) or 0)
+        hotel4 = hotel_cnt >= 4
+        front_units = [fu for fu in self.field_units if fu.zone == "front"]
+        best_front_star = max((int(fu.star) for fu in front_units), default=1)
+        for u in self.field_units:
+            for item_name in list(u.equipped_items):
+                base = item_name[:-3] if item_name.endswith("·特权") else item_name
+                if base in _CROSS_ROUND_GROWTH_EQUIP_NAMES:
+                    inc = (2.0 if won else 1.5) * (2.0 if hotel4 else 1.0)
+                    u.item_stacks[item_name] = round(float(u.item_stacks.get(item_name, 0.0) or 0.0) + inc, 2)
+                elif base == "明星苏乐达" and int(u.cost) <= 2 and self.rng.random() < 0.5:
+                    spec_u = self.bundle.characters.get(u.role_name)
+                    if spec_u is not None: self._acquire_hero_copy(spec_u)
+                elif base == "迷境烤红薯":
+                    self.add_exp(4 if hotel4 else 2); self.heal_hp(4 if hotel4 else 2)
+                elif base in ("数据拷贝仪LV.1", "数据拷贝仪LV.2", "数据拷贝仪LV.3"):
+                    period = 1 if base.endswith("LV.3") else 3
+                    tk = f"{base}:{u.uid}"; self._mod_combat_ticks[tk] = self._mod_combat_ticks.get(tk, 0) + 1
+                    if self._mod_combat_ticks[tk] % period == 0:
+                        tgt = self.rng.choice(self.field_units) if base.endswith("LV.3") else u
+                        spec_t = self.bundle.characters.get(tgt.role_name)
+                        if spec_t is not None: self._acquire_hero_copy(spec_t)
+                elif base in ("幻月游戏卡带", "幻月游戏卡带+"):
+                    tk = f"{base}:{u.uid}"; self._mod_combat_ticks[tk] = self._mod_combat_ticks.get(tk, 0) + 1
+                    if self._mod_combat_ticks[tk] % 2 == 0:
+                        cands = [sp for sp in self.bundle.characters.values() if "幻月游戏" in sp.bonds]
+                        if cands: self._acquire_hero_copy(self.rng.choice(sorted(cands, key=lambda s: s.name)))
+                elif base == "财富宝钻":
+                    tk = f"{base}:{u.uid}"; self._mod_combat_ticks[tk] = self._mod_combat_ticks.get(tk, 0) + 1
+                    if self._mod_combat_ticks[tk] % 3 == 0:
+                        self.gold += 1; self.total_gold_earned += 1
+                elif base == "翻飞之币":
+                    self._cipher_coin_charges += (6 if won else 3)
+            if u.role_name in _CROSS_ROUND_GROWTH_ROLES:
+                rkey = f"__role_growth__:{u.role_name}"
+                if u.role_name == "三月七·巡猎" and front_units:
+                    inc = 1.0 + 0.5 * best_front_star
+                else:
+                    inc = 1.5 if won else 1.0
+                if u.role_name == "飞霄":
+                    u.item_stacks[rkey] = min(20.0, round(float(u.item_stacks.get(rkey, 0.0) or 0.0) + inc, 2))
+                else:
+                    u.item_stacks[rkey] = round(float(u.item_stacks.get(rkey, 0.0) or 0.0) + inc, 2)
+        if node_type == "boss" and self._cipher_coin_charges >= 15:
+            payout = self._cipher_coin_charges // 15
+            self._cipher_coin_charges %= 15
+            self.gold += payout; self.total_gold_earned += payout
+        # 黄金大饭店 2/3 档发放招牌菜改件
+        want_dishes = 2 if hotel_cnt >= 3 else (1 if hotel_cnt >= 2 else 0)
+        dish_pool = ("红烧狮子头", "迷境烤红薯", "明星苏乐达")
+        while self._hotel_dishes_granted < want_dishes:
+            dish = dish_pool[self._hotel_dishes_granted % len(dish_pool)]
+            self.add_item_to_bag(dish); self._hotel_dishes_granted += 1
+        # 星核猎手 2/3/4/5 档发放剧本装备（5档特权化）
+        sh_cnt = int(active_bonds.get("星核猎手", 0) or 0)
+        want_sh = 3 if sh_cnt >= 4 else (2 if sh_cnt >= 3 else (1 if sh_cnt >= 2 else 0))
+        while self._sh_scripts_granted < want_sh and self.bundle.advanced_items:
+            it = self.rng.choice(sorted(self.bundle.advanced_items.keys()))
+            if sh_cnt >= 5 and not it.endswith("·特权"): it = f"{it}·特权"
+            self.add_item_to_bag(it); self._sh_scripts_granted += 1
+        # 幻月游戏 规则产出（经验/愿力）
+        ph_cnt = int(active_bonds.get("幻月游戏", 0) or 0)
+        if ph_cnt >= 3:
+            if self._phantom_rule == "经验":
+                self.add_exp(4 if ph_cnt >= 7 else (2 if ph_cnt >= 5 else 1))
+            elif self._phantom_rule == "愿力" and won:
+                g_wish = 3 if ph_cnt >= 7 else (2 if ph_cnt >= 5 else 1)
+                self.gold += g_wish; self.total_gold_earned += g_wish
+        # 开拓银轨 战后积攒开拓力 -> 满 60 点折算开拓补给
+        tb_cnt = int(active_bonds.get("开拓银轨", 0) or 0)
+        if tb_cnt >= 2:
+            self._trailblaze_power += (20 if tb_cnt < 4 else (45 if tb_cnt < 6 else 75))
+            if self._trailblaze_power >= 60:
+                self._trailblaze_power -= 60
+                self.gold += 3; self.total_gold_earned += 3
+        # 黑市主理人 (翡翠)：上阵时每战斗节点提供轮换黑市补给（随星级升档）
+        bm_units = [u for u in self.field_units if u.role_name == "翡翠" or "黑市主理人" in u.effective_bonds]
+        if bm_units:
+            bm_star = max(int(u.star) for u in bm_units)
+            self._black_market_ticks += 1
+            if bm_star >= 3:
+                self.gold += 5; self.total_gold_earned += 5
+                if self.bundle.advanced_items:
+                    self.add_item_to_bag(self.rng.choice(sorted(self.bundle.advanced_items.keys())))
+            elif bm_star == 2:
+                if self._black_market_ticks % 2 == 1:
+                    self.gold += 4; self.total_gold_earned += 4
+                elif self.bundle.advanced_items:
+                    self.add_item_to_bag(self.rng.choice(sorted(self.bundle.advanced_items.keys())))
+            else:
+                if self._black_market_ticks % 2 == 1:
+                    self.gold += 2; self.total_gold_earned += 2
+                else:
+                    self.add_random_basic_item()
+        # 欢愉 >= 5 档胜利时触发阿哈时刻额外晶矿掉落
+        elation_cnt = int(active_bonds.get("欢愉", 0) or 0)
+        if elation_cnt >= 5 and won:
+            p_drop = 0.70 if elation_cnt >= 7 else 0.40
+            if self.rng.random() < p_drop:
+                if self.rng.random() < 0.5:
+                    self.gold += 2; self.total_gold_earned += 2
+                else:
+                    self.add_random_basic_item()
+
+    def _apply_per_node_scaling(self) -> None:
+        if self._per_node_dps_bonus > 0.0 and self._per_node_dps_acc < 0.25:
+            inc = min(self._per_node_dps_bonus, 0.25 - self._per_node_dps_acc)
+            self._per_node_dps_acc += inc
+            self.modifiers.team_dps_mult = round(float(self.modifiers.team_dps_mult) * (1.0 + inc), 4)
+        if self._per_node_ehp_bonus > 0.0 and self._per_node_ehp_acc < 0.20:
+            inc = min(self._per_node_ehp_bonus, 0.20 - self._per_node_ehp_acc)
+            self._per_node_ehp_acc += inc
+            self.modifiers.team_ehp_mult = round(float(self.modifiers.team_ehp_mult) * (1.0 + inc), 4)
+
+    def _settle_pending_encounter_reward(self, *, won: bool) -> None:
+        if self._pending_encounter_reward is not None:
+            e_gold, e_items = self._pending_encounter_reward
+            self._pending_encounter_reward = None
+            if won:
+                if e_gold > 0:
+                    self.gold += e_gold; self.total_gold_earned += e_gold
+                for _ in range(max(0, int(e_items))):
+                    self.add_random_basic_item()
+        self._pending_encounter_enemy_mult = 1.0
+
+    def retract_unit(self, field_uid: int) -> bool:
+        unit = next((u for u in self.field_units if u.uid == field_uid), None)
+        if unit is None or getattr(unit, "unmovable", False):
+            return False
+        slot = self._free_bench_slot()
+        if slot is None:
+            return False
+        if not self._consume_action_budget():
+            return False
+        self.field_units.remove(unit)
+        unit.zone = "bench"
+        unit.slot_idx = slot
+        self.bench_units.append(unit)
+        return True
+
+    def swap_unit_zone(self, field_uid: int) -> bool:
+        unit = next((u for u in self.field_units if u.uid == field_uid), None)
+        if unit is None or getattr(unit, "unmovable", False):
+            return False
+        if not self._consume_action_budget():
+            return False
+        unit.zone = "back" if unit.zone == "front" else "front"
+        return True
+
+    def get_affordance(self) -> str:
+        if self.done:
+            return "confirm_advance"
+        if self._seq_phase == "card_modal_pick" and self._pending_modal_options:
+            return "card_modal_pick"
+        if self._seq_phase in ("board_prep", "confirm_advance", "combat_wait"):
+            return self._seq_phase
+        return "board_prep"
+
+    def get_affordance_mask(self) -> Dict[str, Any]:
+        aff = self.get_affordance()
+        is_prep = (aff == "board_prep") and (not self.done)
+        is_modal = (aff == "card_modal_pick") and (not self.done)
+        bench_cap = int(self.bundle.economy.get("bench_slots", 9))
+        free_bench = len(self.bench_units) < bench_cap
+        buy_slot = []
+        for idx in range(5):
+            ok = False
+            if is_prep and idx < len(self.shop_slots):
+                sl = self.shop_slots[idx]
+                if (not getattr(sl, 'purchased', False)) and self.gold >= sl.cost and (free_bench or self.can_immediate_merge(sl.role_name)):
+                    ok = True
+            buy_slot.append(ok)
+        sell_bench = [bool(is_prep and (not getattr(u, "unsellable", False))) for u in self.bench_units]
+        sell_field = [bool(is_prep and (not getattr(u, "unsellable", False))) for u in self.field_units]
+        deploy = [
+            bool(is_prep and self.current_pop < self.max_pop and (not self._has_duplicate_on_field(u.role_name)))
+            for u in self.bench_units
+        ]
+        retract = [bool(is_prep and free_bench and (not getattr(u, "unmovable", False))) for u in self.field_units]
+        swap_zone = [bool(is_prep and (not getattr(u, "unmovable", False))) for u in self.field_units]
+        all_units = list(self.field_units) + list(self.bench_units)
+        equip_pairs = []
+        for bi, _item in enumerate(self.bag_items):
+            row_mask = []
+            for u in all_units:
+                ok_u = (
+                    is_prep
+                    and (not getattr(u, "equipment_locked", False))
+                    and self.equip_slots_for(u) > 0
+                    and len(u.equipped_items) < self.equip_slots_for(u)
+                )
+                row_mask.append(bool(ok_u))
+            equip_pairs.append(row_mask)
+        wrench_detach = [
+            bool(is_prep and self.wrench_count > 0 and (not getattr(u, "equipment_locked", False)) and bool(u.equipped_items))
+            for u in all_units
+        ]
+        lv8_tax = int(self.effect_flags.get("exp_cost_delta_lv8", 0) or 0) if self.level >= 8 else 0
+        exp_cost = max(0, int(self.bundle.economy.get("buy_exp_cost", 4) or 4) + int(self.effect_flags.get("exp_cost_delta", 0) or 0) + lv8_tax)
+        hp_exp_cost = int(self.effect_flags.get("exp_cost_hp", 0) or 0)
+        if hp_exp_cost > 0:
+            buy_exp = bool(is_prep and self.level < self.max_level and self.hp > hp_exp_cost)
+        else:
+            buy_exp = bool(is_prep and self.level < self.max_level and self.gold >= exp_cost)
+        refresh_shop = bool(is_prep and (int(self.modifiers.free_refreshes_banked) > 0 or self.gold >= self.refresh_cost))
+        modal_pick = [bool(is_modal) for _ in self._pending_modal_options]
+        modal_refresh = bool(is_modal and self._pending_modal_refreshes > 0)
+        return {
+            "affordance": aff,
+            "buy_slot": buy_slot,
+            "sell_bench": sell_bench,
+            "sell_field": sell_field,
+            "deploy": deploy,
+            "retract": retract,
+            "swap_zone": swap_zone,
+            "equip": equip_pairs,
+            "wrench_detach": wrench_detach,
+            "buy_exp": buy_exp,
+            "refresh_shop": refresh_shop,
+            "toggle_shop_lock": bool(is_prep),
+            "modal_pick": modal_pick,
+            "modal_refresh": modal_refresh,
+            "end_prep": bool(is_prep),
+            "confirm_advance": bool(aff == "confirm_advance" and not self.done),
+        }
+
+    def export_perception_parity_features(self) -> List[float]:
+        """Export 148-dim normalized feature vector aligned with SCENE_FEATURE_DIM=148."""
+        vec = [0.0] * 148
+        # Structural summary slice (normalized within [0, 1])
+        vec[126] = min(1.0, len(self.field_units) / 10.0)
+        vec[127] = min(1.0, len(self.bench_units) / 9.0)
+        vec[128] = min(1.0, len(self.shop_slots) / 5.0)
+        vec[129] = min(1.0, len(self.bag_items) / 10.0)
+        vec[130] = min(1.0, max(0.0, self.hp / float(max(1, self.max_hp))))
+        vec[131] = min(1.0, max(0.0, self.gold / 100.0))
+        vec[132] = min(1.0, max(0.0, self.level / 10.0))
+        vec[133] = min(1.0, max(0.0, self.round_index / 23.0))
+        aff = self.get_affordance()
+        vec[134] = 1.0 if aff == "board_prep" else 0.0
+        vec[135] = 1.0 if aff == "card_modal_pick" else 0.0
+        vec[136] = 1.0 if aff == "confirm_advance" else 0.0
+        return vec
+
+    def get_observation(self) -> Dict[str, Any]:
+        stage_spec = self.get_current_stage_spec() or {}
+        return {
+            "round_index": self.round_index,
+            "stage_id": str(stage_spec.get("stage_id") or f"1-{self.round_index + 1}"),
+            "plane": int(stage_spec.get("plane", 1) or 1),
+            "node_type": str(stage_spec.get("node_type", "combat") or "combat"),
+            "gold": self.gold,
+            "hp": self.hp,
+            "level": self.level,
+            "exp": self.exp,
+            "max_pop": self.max_pop,
+            "current_pop": self.current_pop,
+            "win_streak": self.win_streak,
+            "affordance": self.get_affordance(),
+            "affordance_mask": self.get_affordance_mask(),
+            "field_units": [
+                {"uid": u.uid, "role_name": u.role_name, "cost": u.cost, "star": u.star, "zone": u.zone,
+                 "items": list(u.equipped_items), "item_stacks": dict(u.item_stacks),
+                 "unmovable": u.unmovable, "equipment_locked": u.equipment_locked, "unsellable": u.unsellable}
+                for u in self.field_units
+            ],
+            "bench_units": [
+                {"uid": u.uid, "role_name": u.role_name, "cost": u.cost, "star": u.star, "items": list(u.equipped_items)}
+                for u in self.bench_units
+            ],
+            "shop_slots": [
+                {"slot_idx": s.slot_idx, "role_name": s.role_name, "cost": s.cost, "purchased": getattr(s, "purchased", False)}
+                for s in self.shop_slots
+            ],
+            "bag_items": list(self.bag_items),
+            "modal_kind": self._pending_modal_kind,
+            "modal_options": list(self._pending_modal_options),
+            "action_history": list(self._action_history[-12:]),
+            "parity_features_148": self.export_perception_parity_features(),
+        }
+
+    def _build_step_modal_options(self, modal_kind: str) -> List[Dict[str, Any]]:
+        from cw_sim.effect_parser import parse_modal_effect
+        pool = []
+        if modal_kind == "env_select":
+            pool = list(self.bundle.env_cards or ())
+        elif modal_kind == "strategy_select":
+            pool = list(self.bundle.strategy_cards or ())
+        elif modal_kind == "protagonist_halo":
+            pool = list(self.bundle.halo_cards or ())
+        if pool:
+            picks = self.rng.sample(pool, k=min(3, len(pool)))
+            return [
+                {"index": i, "kind": modal_kind, "label": str(c.get("name") or c.get("title") or f"{modal_kind}_{i}"),
+                 "effect": parse_modal_effect(str(c.get("name") or c.get("title") or ""), str(c.get("description") or c.get("effect") or ""), kind=modal_kind.replace("_select", "").replace("protagonist_", ""))}
+                for i, c in enumerate(picks)
+            ]
+        if modal_kind == "supply":
+            return [{"index": i, "kind": "supply", "label": f"supply_{i}", "effect": {"basic_item_drops": 1, "instant_gold": 2}} for i in range(3)]
+        if modal_kind == "encounter":
+            return [
+                {"index": 0, "kind": "encounter", "label": "普通遭遇", "encounter_gold": 0, "encounter_items": 1, "enemy_mult": 1.0},
+                {"index": 1, "kind": "encounter", "label": "高危遭遇", "encounter_gold": 2, "encounter_items": 2, "enemy_mult": 1.45},
+            ]
+        return [{"index": i, "kind": modal_kind, "label": f"{modal_kind}_{i}", "effect": {"instant_gold": 2}} for i in range(3)]
+
+    def start_episode(self, seed: Optional[int] = None) -> Dict[str, Any]:
+        self.reset(seed=seed)
+        self.refresh_shop(free=True)
+        self._seq_phase = "board_prep"
+        return self.get_observation()
+
+    def step(self, action: Dict[str, Any]) -> Tuple[Dict[str, Any], float, bool, Dict[str, Any]]:
+        if self.done:
+            return self.get_observation(), 0.0, True, {"valid": False, "reason": "episode_done"}
+        act_type = str(action.get("type") or "").strip().lower()
+        mask = self.get_affordance_mask()
+        aff = mask["affordance"]
+        valid = False
+        reward = 0.0
+        info: Dict[str, Any] = {"action_type": act_type, "affordance": aff}
+
+        if aff == "card_modal_pick":
+            if act_type == "modal_pick":
+                idx = int(action.get("index", 0))
+                if 0 <= idx < len(mask["modal_pick"]) and mask["modal_pick"][idx]:
+                    opt = self._pending_modal_options.pop(idx)
+                    if opt.get("kind") == "encounter":
+                        self._pending_encounter_reward = (int(opt.get("encounter_gold", 0) or 0), int(opt.get("encounter_items", 1) or 0))
+                        self._pending_encounter_enemy_mult = float(opt.get("enemy_mult", 1.0) or 1.0)
+                    elif isinstance(opt.get("effect"), dict):
+                        self.apply_effect_delta(opt["effect"])
+                    if opt.get("kind") == "env_select" and opt.get("label"):
+                        self.modifiers.selected_env = str(opt["label"])
+                    elif opt.get("kind") == "strategy_select" and opt.get("label"):
+                        self.modifiers.selected_strategies.append(str(opt["label"]))
+                    self._pending_modal_options.clear()
+                    if self._pending_modal_queue:
+                        nxt_kind = self._pending_modal_queue.pop(0)
+                        self._pending_modal_kind = nxt_kind
+                        self._pending_modal_options = self._build_step_modal_options(nxt_kind)
+                        self._pending_modal_refreshes = 1
+                        self._seq_phase = "card_modal_pick"
+                    else:
+                        self._pending_modal_kind = None
+                        self._seq_phase = "board_prep"
+                    valid = True
+            elif act_type == "modal_refresh" and mask["modal_refresh"]:
+                self._pending_modal_refreshes -= 1
+                if self._pending_modal_kind:
+                    self._pending_modal_options = self._build_step_modal_options(self._pending_modal_kind)
+                valid = True
+        elif aff == "board_prep":
+            if act_type == "buy_slot":
+                idx = int(action.get("slot_idx", -1))
+                if 0 <= idx < len(mask["buy_slot"]) and mask["buy_slot"][idx]:
+                    valid = self.buy_shop_slot(idx)
+            elif act_type == "sell_bench":
+                idx = int(action.get("index", -1))
+                if 0 <= idx < len(self.bench_units) and mask["sell_bench"][idx]:
+                    valid = self.sell_unit(self.bench_units[idx].uid) > 0
+            elif act_type == "sell_field":
+                idx = int(action.get("index", -1))
+                if 0 <= idx < len(self.field_units) and mask["sell_field"][idx]:
+                    valid = self.sell_unit(self.field_units[idx].uid) > 0
+            elif act_type == "deploy":
+                idx = int(action.get("index", -1))
+                if 0 <= idx < len(self.bench_units) and mask["deploy"][idx]:
+                    valid = self.deploy_unit(self.bench_units[idx].uid, row=action.get("row"))
+            elif act_type == "retract":
+                idx = int(action.get("index", -1))
+                if 0 <= idx < len(self.field_units) and mask["retract"][idx]:
+                    valid = self.retract_unit(self.field_units[idx].uid)
+            elif act_type == "swap_zone":
+                idx = int(action.get("index", -1))
+                if 0 <= idx < len(self.field_units) and mask["swap_zone"][idx]:
+                    valid = self.swap_unit_zone(self.field_units[idx].uid)
+            elif act_type == "equip":
+                bi = int(action.get("bag_idx", -1))
+                ui = int(action.get("unit_idx", -1))
+                all_units = list(self.field_units) + list(self.bench_units)
+                if 0 <= bi < len(mask["equip"]) and 0 <= ui < len(all_units) and mask["equip"][bi][ui]:
+                    valid = self.equip_bag_item(bi, all_units[ui].uid)
+            elif act_type == "wrench_detach":
+                ui = int(action.get("unit_idx", -1))
+                all_units = list(self.field_units) + list(self.bench_units)
+                if 0 <= ui < len(mask["wrench_detach"]) and mask["wrench_detach"][ui]:
+                    valid = bool(self.use_wrench_detach(all_units[ui].uid))
+            elif act_type == "buy_exp" and mask["buy_exp"]:
+                valid = self.buy_exp()
+            elif act_type == "refresh_shop" and mask["refresh_shop"]:
+                use_free = int(self.modifiers.free_refreshes_banked) > 0
+                valid = self.refresh_shop(free=use_free)
+            elif act_type == "toggle_shop_lock" and mask["toggle_shop_lock"]:
+                self.toggle_shop_lock()
+                valid = True
+            elif act_type == "end_prep" and mask["end_prep"]:
+                stage_spec = self.get_current_stage_spec()
+                if stage_spec is not None:
+                    stage_id = str(stage_spec.get("stage_id", f"1-{self.round_index + 1}"))
+                    plane = int(stage_spec.get("plane", 1))
+                    node_type = str(stage_spec.get("node_type", "combat"))
+                    hp_before = self.hp
+                    if node_type != "supply":
+                        rep = self.combat_model.resolve_battle(
+                            stage_id=stage_id, plane=plane, node_type=node_type,
+                            difficulty=self.config.difficulty, field_units=self.field_units,
+                            modifiers=self.modifiers, rng=self.rng, extra_enemy_mult=self._pending_encounter_enemy_mult,
+                            bag_item_count=len(self.bag_items), round_index=self.round_index,
+                            account_profile=getattr(self.config, "account_profile", None)
+                        )
+                        self._advance_growth_stacks(won=rep.won, node_type=node_type)
+                        if rep.won:
+                            self.wins += 1; self.win_streak += 1; self.heal_hp(2); reward += 1.0
+                            self._settle_pending_encounter_reward(won=True)
+                            if node_type == "boss" and plane in (1, 2):
+                                self.add_random_basic_item()
+                        else:
+                            self._settle_pending_encounter_reward(won=False)
+                            self.losses += 1; self.win_streak = 0
+                            self.hp = max(0, self.hp - rep.hp_loss)
+                            reward -= float(hp_before - self.hp) * 0.05
+                        info["combat_report"] = {"won": rep.won, "hp_loss": rep.hp_loss, "win_prob": rep.win_prob}
+                    else:
+                        self.add_random_basic_item()
+                    info["orbs_opened"] = self.open_mineral_orbs(generate_stage_mineral_orbs(self, stage_spec, plane=plane, node_type=node_type))
+                    self.round_index += 1
+                    if self.hp <= 0:
+                        self.done, self.cleared = True, False
+                    elif self.round_index >= len(self.bundle.stage_flow):
+                        self.done, self.cleared = True, True
+                    else:
+                        self._apply_per_node_scaling()
+                        next_spec = self.get_current_stage_spec() or {}
+                        if self._delayed_gold_queue:
+                            still_pending = []
+                            for trig_r, g_amt in self._delayed_gold_queue:
+                                if self.round_index >= trig_r:
+                                    self.gold += g_amt; self.total_gold_earned += g_amt
+                                else:
+                                    still_pending.append((trig_r, g_amt))
+                            self._delayed_gold_queue = still_pending
+                        if node_type != "supply":
+                            base_inc = self._compute_base_income(plane, stage_id, node_type)
+                            total_inc = base_inc + self.compute_interest() + self.compute_win_streak_bonus() + int(self.modifiers.round_gold_bonus)
+                            self.gold += total_inc; self.total_gold_earned += total_inc
+                            self.add_exp(int(self.bundle.economy.get("natural_exp_per_round", 2)))
+                        if self.shop_locked:
+                            self.shop_locked = False
+                        else:
+                            self.refresh_shop(free=True)
+                        next_modals = [str(m) for m in (next_spec.get("triggers_modal") or []) if str(m) != "boss_preview"]
+                        if next_modals:
+                            first_m = next_modals.pop(0)
+                            self._pending_modal_queue = next_modals
+                            self._pending_modal_kind = first_m
+                            self._pending_modal_options = self._build_step_modal_options(first_m)
+                            self._pending_modal_refreshes = 1
+                            self._seq_phase = "card_modal_pick"
+                valid = True
+
+        self._action_history.append({"type": act_type, "valid": valid, "gold": self.gold, "hp": self.hp, "level": self.level})
+        if len(self._action_history) > 32:
+            self._action_history = self._action_history[-32:]
+        info["valid"] = valid
+        return self.get_observation(), reward, self.done, info
 
 class SimEnvironment(StandaloneCurrencyWarEnv):
 

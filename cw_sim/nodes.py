@@ -112,21 +112,27 @@ def _resolve_encounter(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
     for tier in tiers:
         risk = "high" if str(tier.get("id")) in ("danger", "high", "elite") else "low"; _raw_drop = tier.get("drop_mult"); drop_mult = 1.0 if _raw_drop is None else float(_raw_drop); _raw_enemy = tier.get("enemy_mult"); enemy_mult = 1.0 if _raw_enemy is None else float(_raw_enemy); name = str(tier.get("name") or tier.get("id") or "遭遇")
         opts.append({"title": name, "name": name, "risk": risk, "drop_mult": drop_mult, "enemy_mult": enemy_mult, "gold": int(tier.get("gold_bonus", 0) or 0), "items": max(0, int(round(drop_mult))), "weight": 60.0 if risk == "low" else 75.0})
-    chosen = _choose_modal_with_noise(env, agent, "encounter", opts) or opts[0]; gold = max(0, int(chosen.get("gold", 0) or 0))
-    if gold: env.gold += gold; env.total_gold_earned += gold
-    for _ in range(max(0, int(chosen.get("items", 1) or 0))): env.add_random_basic_item()
+    chosen = _choose_modal_with_noise(env, agent, "encounter", opts) or opts[0]; gold = max(0, int(chosen.get("gold", 0) or 0)); items = max(0, int(chosen.get("items", 1) or 0))
+    # Defer encounter loot until combat victory (losing an encounter must not pay out victory rewards)
+    env._pending_encounter_reward = (gold, items)
     _chosen_enemy = chosen.get("enemy_mult")
     return f"encounter:{_card_title(chosen)}", (1.0 if _chosen_enemy is None else float(_chosen_enemy))
 
 def _resolve_tea_break(env: Any, agent: Any, plane: int) -> Optional[Tuple[str, float]]:
     opts: List[Dict[str, Any]] = []
+    adv_partner = str(getattr(env.modifiers, "selected_adventure", "") or "").strip()
     for entry in (getattr(env.bundle, "tea_break_cfg", {}) or {}).get("options") or []:
         name = _card_title(entry)
-        if not name or "开启" in name: continue
+        if not name or "开启" in name or "聊一聊" in name: continue
         weight = _stage_weight(entry, plane, float(entry.get("weight", 55.0) or 55.0)); rules = entry.get("state_rules") or {}; threshold = rules.get("low_hp_threshold")
         if threshold is not None and env.hp <= int(threshold): weight += float(rules.get("low_hp_bonus", 0.0) or 0.0)
-        opts.append({"title": name, "name": name, "weight": weight, "description": _card_desc(entry), "partner": entry.get("partner") or ""})
-    if opts: chosen = _choose_modal_with_noise(env, agent, "tea_break", opts) or opts[0]; title = _card_title(chosen); env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="tea_break")); return f"tea_break:{title}", 1.0
+        partner = str(entry.get("partner") or "").strip()
+        if adv_partner and partner == adv_partner: weight += 25.0
+        opts.append({"title": name, "name": name, "weight": weight, "description": _card_desc(entry), "partner": partner})
+    if opts:
+        k_tb = _modal_count(env, "tea_break_choices", 3)
+        sampled = _weighted_sample(opts, min(k_tb, len(opts)), env.rng) if len(opts) > k_tb else opts
+        chosen = _choose_modal_with_noise(env, agent, "tea_break", sampled) or sampled[0]; title = _card_title(chosen); env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="tea_break")); return f"tea_break:{title}", 1.0
     fallback = [{"title": "休整茶歇·金币", "name": "休整茶歇·金币", "reward": "gold", "value": 4, "weight": 72.0}, {"title": "休整茶歇·经验", "name": "休整茶歇·经验", "reward": "exp", "value": 4, "weight": 68.0}, {"title": "休整茶歇·散件", "name": "休整茶歇·散件", "reward": "item", "value": 1, "weight": 75.0}]
     chosen = _choose_modal_with_noise(env, agent, "tea_break", fallback) or fallback[0]; rew = chosen.get("reward")
     if rew == "gold": value = int(chosen.get("value", 4)); env.gold += value; env.total_gold_earned += value

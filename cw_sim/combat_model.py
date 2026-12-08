@@ -39,7 +39,7 @@ AFFIX_NEGATIVE_RULES: Dict[str, Dict[str, Any]] = { "追忆时耗": {"avoid_bond
     {"need_sustain": True, "no_sustain_ehp_delta": -0.13}, "冷冻冬眠": {"need_sustain": True, "no_sustain_ehp_delta": -0.10}, "坠入陷阱": {"need_sustain": True, "no_sustain_ehp_delta": -0.10}, "吸星魔王":
     {"absorbs_left_affixes": True}, }
 AFFIX_SURVIVAL_PRESSURE_SET = frozenset(k for k, v in AFFIX_NEGATIVE_RULES.items() if v.get("need_sustain")); AFFIX_ECONOMY_PRESSURE_SET = frozenset({"融资危机", "供不应求", "成长的烦恼", "变宝为废"})
-AFFIX_EQUIP_URGENCY_SET = frozenset({"库藏生锈", "软弱无力", "额外打击"}); _PERCENT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%"); _TAG_SPLIT_RE = re.compile(r"[/、,，;；+|\s]+")
+AFFIX_EQUIP_URGENCY_SET = frozenset({"库藏生锈", "软弱无力", "额外打击"}); _PERCENT_RE = re.compile(r"(\d+(?:,\d{3})*(?:\.\d+)?)\s*%"); _TAG_SPLIT_RE = re.compile(r"[/、,，;；+|\s]+")
 _TIER_DPS_KEYWORDS: Tuple[str, ...] = ("伤害增幅", "增伤", "前/后台强度", "前后台强度", "强度", "攻击力", "暴击", "幸运一击", "连击率", "击破伤害", "持续伤害", "反击", "速度增幅", "倍率", "易伤", "伤害提高", "增伤")
 _TIER_EHP_KEYWORDS: Tuple[str, ...] = ("生命上限", "最大生命", "防御力", "减伤", "受到伤害降低", "护盾", "治疗", "回复", "免伤", "韧性条", "生命值", "抗性")
 _TIER_DPS_WEIGHT: float = 3.0; _TIER_EHP_WEIGHT: float = 2.8; _TIER_BOND_DPS_CAP: float = 1.2; _TIER_BOND_EHP_CAP: float = 0.9
@@ -140,7 +140,7 @@ def _parse_tier_effect_text(desc: str) -> Tuple[float, float]:
     if not desc: return 0.0, 0.0
     dps_pct = 0.0; ehp_pct = 0.0
     for match in _PERCENT_RE.finditer(desc):
-        value = _num(match.group(1), 0.0) / 100.0
+        value = _num(str(match.group(1)).replace(",", ""), 0.0) / 100.0
         if value <= 0.0: continue
         window = desc[max(0, match.start() - 10): match.end() + 12]; hit_dps = any(k in window for k in _TIER_DPS_KEYWORDS); hit_ehp = any(k in window for k in _TIER_EHP_KEYWORDS)
         if hit_dps and not hit_ehp: dps_pct += value
@@ -171,6 +171,23 @@ def _parse_bond_effect_tiers(bundle: SimDataBundle) -> Dict[str, Dict[int, Tuple
             conv[count] = _parse_tier_effect_text(str(desc or ""))
         if conv: out[str(bname)] = conv
     return out
+_STRUCTURED_BOND_CURVES: Dict[str, Dict[int, Tuple[float, float]]] = {
+    "仙舟舰队": {2: (0.16, 0.03), 4: (0.36, 0.06), 6: (0.64, 0.11), 9: (1.05, 0.18)},
+    "黄金大饭店": {2: (0.08, 0.08), 3: (0.16, 0.16), 4: (0.30, 0.30)},
+    "星核猎手": {2: (0.22, 0.04), 3: (0.42, 0.08), 4: (0.68, 0.12), 5: (1.00, 0.18)},
+    "千星商会": {1: (0.08, 0.03), 2: (0.18, 0.06), 3: (0.34, 0.10), 4: (0.54, 0.15), 5: (0.76, 0.20), 6: (1.02, 0.26)},
+    "开拓银轨": {2: (0.10, 0.05), 4: (0.24, 0.10), 6: (0.44, 0.16), 8: (0.70, 0.22), 10: (1.05, 0.30)},
+    "少女乐队": {1: (0.12, 0.04), 4: (0.56, 0.16)},
+    "星间旅人": {1: (0.08, 0.04), 2: (0.16, 0.08), 3: (0.26, 0.12), 4: (0.38, 0.16), 5: (0.52, 0.20), 6: (0.68, 0.25), 7: (0.86, 0.30), 8: (1.05, 0.36)},
+    "云上五骁": {2: (0.12, 0.03), 3: (0.26, 0.06), 4: (0.48, 0.11), 5: (0.86, 0.18)},
+    "守护": {2: (0.03, 0.22), 3: (0.06, 0.38), 4: (0.10, 0.56)},
+    "双龙吟": {1: (0.20, 0.14)},
+    "巡海游侠": {1: (0.10, 0.03), 2: (0.34, 0.08)},
+    "黑市主理人": {1: (0.10, 0.05)},
+    "机心巧匠": {1: (0.18, 0.08)},
+    "幻乐之主": {1: (0.20, 0.06)},
+}
+
 def compute_bond_tier_bonus(bundle: SimDataBundle, active_bonds: Dict[str, int], *, plane: int = 3) -> BondTierBonus:
     effects = _bond_effect_tiers(bundle); bond_tiers = getattr(bundle, "bond_tiers", None) or {}; bond_types = getattr(bundle, "bond_types", None) or {}
     plane_key = max(1, min(3, int(_num(plane, 3) or 3))); dps_bonus = 0.0; ehp_bonus = 0.0; notes: List[str] = []
@@ -178,18 +195,29 @@ def compute_bond_tier_bonus(bundle: SimDataBundle, active_bonds: Dict[str, int],
         try: count = int((active_bonds or {}).get(bname, 0) or 0)
         except (TypeError, ValueError): continue
         if count <= 0: continue
+        if bname == "少女乐队" and count not in (1, 4):
+            continue
         tiers = bond_tiers.get(bname) or [2, 4, 6]; reached = sorted(int(t) for t in tiers if count >= int(t))
         if not reached: continue
         types = normalize_tags(bond_types.get(bname, ())); is_trap = bool(types & TRAP_BOND_TAGS); is_solo = bool(types & SOLO_BOND_TAGS); tier_map = effects.get(str(bname)) or {}; top = reached[-1]
         prog = len(reached) / float(max(1, len(tiers)))
-        if tier_map: dps_pct, ehp_pct = tier_map.get(top, (0.0, 0.0)); step_dps = min(_TIER_BOND_DPS_CAP, dps_pct * _TIER_DPS_WEIGHT); step_ehp = min(_TIER_BOND_EHP_CAP, ehp_pct * _TIER_EHP_WEIGHT)
+        struct_curve = _STRUCTURED_BOND_CURVES.get(str(bname))
+        if struct_curve is not None:
+            eligible_s = [k for k in sorted(struct_curve) if k <= top]
+            step_dps, step_ehp = struct_curve[eligible_s[-1]] if eligible_s else (0.0, 0.0)
+        elif tier_map:
+            dps_pct, ehp_pct = tier_map.get(top, (0.0, 0.0))
+            if bname == "击破":
+                ehp_pct = 0.0  # 敌方多重韧性条并非我方护盾/EHP
+            step_dps = min(_TIER_BOND_DPS_CAP, dps_pct * _TIER_DPS_WEIGHT); step_ehp = min(_TIER_BOND_EHP_CAP, ehp_pct * _TIER_EHP_WEIGHT)
         elif is_trap: step_dps, step_ehp = 0.02 * prog, 0.02 * prog
         elif (types & SUSTAIN_ROLE_TAGS) or bname in _DEFENSIVE_BONDS: step_dps, step_ehp = 0.06 * prog, 0.34 * prog + 0.036 * top
         elif types & CARRY_BOND_TAGS: step_dps, step_ehp = 0.50 * prog + 0.042 * top, 0.08 * prog
         else: step_dps, step_ehp = 0.30 * prog + 0.026 * top, 0.10 * prog
-        if tier_map and step_ehp <= 0.0 and (types & SUPPORT_BOND_TAGS): step_ehp = 0.05 + 0.08 * prog
-        if is_trap: step_dps = min(step_dps, _TIER_TRAP_DPS_CAP); step_ehp = min(step_ehp, _TIER_TRAP_DPS_CAP)
-        if is_solo: step_dps *= _TIER_SOLO_DPS_SCALE
+        if struct_curve is None:
+            if tier_map and step_ehp <= 0.0 and (types & SUPPORT_BOND_TAGS): step_ehp = 0.05 + 0.08 * prog
+            if is_trap: step_dps = min(step_dps, _TIER_TRAP_DPS_CAP); step_ehp = min(step_ehp, _TIER_TRAP_DPS_CAP)
+            if is_solo: step_dps *= _TIER_SOLO_DPS_SCALE
         if bname == "击破": step_dps *= _BOND_BREAK_SCALE_BY_PLANE.get(plane_key, 0.44)
         if not step_dps and not step_ehp: continue
         dps_bonus += step_dps; ehp_bonus += step_ehp; notes.append("%s@%d" % (bname, top))
@@ -358,11 +386,23 @@ class DualAxisCombatModel:
             for row in curve:
                 if isinstance(row, dict) and row.get("stage_id"): self._stage_curve[str(row["stage_id"])] = row
     def compute_active_bonds(self, field_units: Sequence[SimUnit]) -> Dict[str, int]:
-        seen = set(); counts: Dict[str, int] = {}
+        seen = set(); counts: Dict[str, int] = {}; has_bushitu = False; has_front_ally = False
+        qiansxing_3star = 0; qiansxing_emblems = 0
         for u in field_units:
             if u.role_name in seen: continue
             seen.add(u.role_name)
-            for b in u.effective_bonds: counts[b] = counts.get(b, 0) + 1
+            if u.role_name == "不死途": has_bushitu = True
+            elif u.zone == "front": has_front_ally = True
+            for b in u.effective_bonds:
+                if b == "千星商会":
+                    if int(getattr(u, "star", 1) or 1) >= 3: qiansxing_3star += 1
+                    if b in (getattr(u, "emblem_bonds", ()) or ()): qiansxing_emblems += 1
+                counts[b] = counts.get(b, 0) + 1
+        if has_bushitu and has_front_ally and counts.get("巡海游侠", 0) == 1:
+            counts["巡海游侠"] = 2
+        if "千星商会" in counts:
+            # 千星商会实机按 3 星成员数升档（至少 1 档需 1 名 3 星或含星徽兜底）
+            counts["千星商会"] = min(6, qiansxing_3star + qiansxing_emblems)
         return counts
     def _fast_base_score(self, spec: Any, active_bonds: Optional[Dict[str, int]]) -> float:
         if spec is None: return 0.0
@@ -616,7 +656,12 @@ class DualAxisCombatModel:
             boss_info = resolve_boss_mechanic(self.bundle, stage_id, plane)
             if boss_info: base_hp *= max(1.0, _num(boss_info.get("hp_mult"), 1.0)) ** BOSS_TABLE_MULT_EXPONENT; base_dps *= max(1.0, _num(boss_info.get("dps_mult"), 1.0)) ** BOSS_TABLE_MULT_EXPONENT
         diff_map = (getattr(self.bundle, "combat_benchmark", {}) or {}).get("difficulty_map") or {}
-        d_cfg = diff_map.get(difficulty) or diff_map.get("A8_20") or {"enemy_hp_mult": 1.0, "enemy_atk_mult": 1.0, "enemy_speed_pct": 0.0}
+        d_cfg = diff_map.get(difficulty)
+        if not isinstance(d_cfg, dict):
+            if hasattr(self.bundle, "difficulty_tier") and re.match(r"^A8_\d+$", str(difficulty or "")):
+                d_cfg = self.bundle.difficulty_tier(str(difficulty))
+            else:
+                d_cfg = diff_map.get("A8_20") or {"enemy_hp_mult": 1.0, "enemy_atk_mult": 1.0, "enemy_speed_pct": 0.0}
         hp_diff = float(d_cfg.get("enemy_hp_mult", 1.0)) ** 0.55; atk_diff = float(d_cfg.get("enemy_atk_mult", 1.0)) ** 0.50
         spd_mult = 1.0 + (float(d_cfg.get("enemy_speed_pct", 0.0)) + float(modifiers.enemy_speed_pct)) / 250.0; plane_mult = float(modifiers.plane_enemy_mults.get(plane, 1.0))
         _raw_non_boss = getattr(modifiers, "non_boss_enemy_mult", None)
@@ -633,10 +678,128 @@ class DualAxisCombatModel:
         gamma = SURVIVAL_GAMMA_BASE + SURVIVAL_GAMMA_RAMP * (1.0 - s); sf = s ** gamma
         if s < SURVIVAL_WIPE_GATE: sf *= (s / SURVIVAL_WIPE_GATE) ** SURVIVAL_WIPE_EXP
         return max(SURVIVAL_SF_FLOOR, sf)
+
+    def account_profile_multiplier(self, role_name: str, account_profile: Optional[Dict[str, Any]] = None) -> float:
+        prof = account_profile or {"preset": "trial_only", "characters": {}}
+        preset = str(prof.get("preset") or "trial_only")
+        chars_cfg = prof.get("characters") or {}
+        tier = str(chars_cfg.get(str(role_name), "") or "")
+        spikes = getattr(self.bundle, "account_power_spikes", None) or {}
+        tiers_map = spikes.get("tiers") or spikes.get("investment_tiers") or {}
+        if not tier:
+            tier = "trial_0_0" if preset == "trial_only" else ("owned_0_1" if preset == "standard" else "owned_2_1")
+        entry = tiers_map.get(tier)
+        if isinstance(entry, dict):
+            return max(0.75, min(1.65, float(entry.get("combat_multiplier", entry.get("multiplier", 1.0)) or 1.0)))
+        if tier == "trial_0_0":
+            return 1.0
+        if tier == "owned_0_0":
+            return 1.04
+        if tier == "owned_0_1":
+            return 1.12
+        if tier == "owned_2_1":
+            return 1.28
+        return 1.0
+
+    def growth_item_multiplier(self, field_units: Sequence[SimUnit]) -> Tuple[float, float]:
+        curves = getattr(self.bundle, "equipment_scaling_curves", None) or {}
+        in_combat_cfg = curves.get("in_combat_scaling") or {}
+        dps_bonus = 0.0
+        ehp_bonus = 0.0
+        for u in field_units:
+            stacks_map = getattr(u, "item_stacks", None) or {}
+            star_m = 1.0 + 0.15 * max(0, int(getattr(u, "star", 1) or 1) - 1)
+            for item_name in getattr(u, "equipped_items", ()) or ():
+                is_priv = item_name.endswith("·特权")
+                base = item_name[:-3] if is_priv else item_name
+                if base == "红烧狮子头":
+                    st = float(stacks_map.get(item_name, 0.0) or 0.0)
+                    if st > 0.0:
+                        ehp_bonus += min(0.18, st * 0.016)
+                elif base in in_combat_cfg or base in ("火力风暴潮", "反重力皮靴", "冷笑话引擎", "杀红眼", "幻造巨铠", "反螺旋舞步", "动能激发剑"):
+                    priv_m = 1.45 if is_priv else 1.0
+                    if base == "幻造巨铠":
+                        ehp_bonus += 0.045 * star_m * priv_m
+                    elif base == "杀红眼":
+                        dps_bonus += 0.040 * star_m * priv_m
+                        ehp_bonus += 0.020 * star_m * priv_m
+                    else:
+                        dps_bonus += 0.042 * star_m * priv_m
+            rkey = f"__role_growth__:{getattr(u, 'role_name', '')}"
+            rst = float(stacks_map.get(rkey, 0.0) or 0.0)
+            if rst > 0.0:
+                dps_bonus += min(0.16, rst * 0.014)
+        return (1.0 + min(0.32, dps_bonus), 1.0 + min(0.24, ehp_bonus))
+
+    def unit_linkage_multiplier(self, field_units: Sequence[SimUnit], active_bonds: Dict[str, int]) -> Tuple[float, float, List[str]]:
+        if not field_units:
+            return 1.0, 1.0, []
+        dps_add = 0.0; ehp_add = 0.0; notes: List[str] = []
+        front_units = [u for u in field_units if u.zone == "front"]
+        back_units = [u for u in field_units if u.zone == "back"]
+        by_name = {u.role_name: u for u in field_units}
+        total_items = sum(len(getattr(u, "equipped_items", ()) or ()) for u in field_units)
+        total_stars = sum(int(getattr(u, "star", 1) or 1) for u in field_units)
+        # 1. 三月七·巡猎 ↔ 前台【师父】：后台强度（含星级/装备/永久层数）叠加给前台主C
+        m7 = by_name.get("三月七·巡猎")
+        if m7 is not None and front_units:
+            m7_stacks = float((getattr(m7, "item_stacks", None) or {}).get("__role_growth__:三月七·巡猎", 0.0) or 0.0)
+            m7_eq = len(getattr(m7, "equipped_items", ()) or ())
+            m7_bonus = min(0.12, 0.02 * int(m7.star) + 0.015 * m7_eq + 0.008 * m7_stacks)
+            dps_add += m7_bonus; notes.append(f"三月七拜师+{m7_bonus:.2f}")
+        # 2. 丹恒·饮月 / 丹恒·腾荒（双龙吟）：复制装备与护盾合击
+        dh_il = by_name.get("丹恒·饮月"); dh_th = by_name.get("丹恒·腾荒")
+        if dh_il is not None:
+            copy_slots = min(3, int(dh_il.star))
+            dps_add += 0.025 * copy_slots; ehp_add += 0.04; notes.append(f"双龙吟传装({copy_slots}槽)")
+        elif dh_th is not None:
+            ehp_add += 0.03
+        # 3. 不死途 ↔ 前台【巡海游侠】：按双方星级互相强化
+        bst = by_name.get("不死途")
+        if bst is not None and front_units:
+            best_f = max(front_units, key=lambda u: (int(u.star), int(u.cost)))
+            bst_bonus = min(0.12, 0.016 * (int(bst.star) + int(best_f.star)))
+            dps_add += bst_bonus; notes.append(f"巡海游侠互强+{bst_bonus:.2f}")
+        # 4. 千冶·刃 → 装备最多队员：按全场装备数强化核心
+        qy = by_name.get("千冶·刃")
+        if qy is not None and total_items > 0:
+            qy_bonus = min(0.08, 0.008 * total_items)
+            dps_add += qy_bonus; notes.append(f"千冶·刃强化+{qy_bonus:.2f}")
+        # 5. 开拓者·欢愉（人气主播再放终结技）& 昔涟（激活后台终结技+真伤）
+        if "开拓者·欢愉" in by_name and len(field_units) >= 2:
+            dps_add += 0.035; notes.append("人气主播再放终结技")
+        if "昔涟" in by_name and back_units:
+            xl_bonus = min(0.06, 0.015 * len(back_units))
+            dps_add += xl_bonus; notes.append(f"昔涟激活后台({len(back_units)})")
+        # 6. 星期日（蒙福者拉条前台）& 大丽花（全队共舞者按总星级抗穿）
+        if "星期日" in by_name and front_units:
+            dps_add += 0.025
+        if "大丽花" in by_name and total_stars > 0:
+            dps_add += min(0.06, 0.004 * total_stars)
+        # 7. 仙舟舰队等效简易装数 → 战前临时变装 & 星槎舰队等级加成
+        xz_cnt = int(active_bonds.get("仙舟舰队", 0) or 0)
+        if xz_cnt >= 2:
+            eq_pts = 0
+            for u in field_units:
+                for it in getattr(u, "equipped_items", ()) or ():
+                    if it.endswith("·特权"): eq_pts += 3
+                    elif it in self.basic_set: eq_pts += 1
+                    else: eq_pts += 2
+            xz_bonus = min(0.14, 0.0025 * eq_pts + (0.04 if xz_cnt >= 6 else (0.02 if xz_cnt >= 4 else 0.005)))
+            dps_add += xz_bonus; notes.append(f"仙舟星槎({eq_pts}装)")
+        return (1.0 + min(0.22, dps_add), 1.0 + min(0.14, ehp_add), notes)
+
     def boss_counter_multiplier(self, boss_info: Dict[str, Any], field_units: Sequence[SimUnit], active_bonds: Dict[str, int]) -> Tuple[float, List[str]]:
         if not boss_info: return 1.0, []
-        counters = boss_info.get("counters") or {}
-        if not isinstance(counters, dict): return 1.0, []
+        counters = dict(boss_info.get("counters") or {}) if isinstance(boss_info.get("counters"), dict) else {}
+        boss_name = str(boss_info.get("boss_name") or "").strip()
+        ssot_bc = (getattr(self.bundle, "boss_counters", None) or {}).get(boss_name)
+        if isinstance(ssot_bc, dict):
+            for k in ("counter_bonds", "counter_roles", "avoid_bonds", "avoid_roles", "need_healer", "need_cleanse", "equipment_advice"):
+                if k not in counters or not counters.get(k):
+                    if k in ssot_bc:
+                        counters[k] = ssot_bc[k]
+        if not counters: return 1.0, []
         notes: List[str] = []; bonus = 0.0; counter_bonds = set(counters.get("counter_bonds") or ()); counter_roles = set(counters.get("counter_roles") or ())
         avoid_bonds = set(counters.get("avoid_bonds") or ()); avoid_roles = set(counters.get("avoid_roles") or ()); field_names = {str(u.role_name) for u in field_units}
         bond_hits = sorted(b for b in counter_bonds if int(active_bonds.get(b, 0) or 0) >= 2); role_hits = sorted(r for r in counter_roles if r in field_names)
@@ -717,6 +880,16 @@ class DualAxisCombatModel:
                 if str(primary_carry.role_name) in halo_holders: dps_m *= 1.05
                 else: dps_m *= 0.91; notes.append("霸占舞台:光环未给主C")
             if rule.get("need_sustain"): sustain_pressure_hits += 1
+        affix_priors = getattr(self.bundle, "affix_priors", None) or {}
+        equipped_all = {str(it).replace("·特权", "") for u in field_units for it in (getattr(u, "equipped_items", ()) or ())}
+        for af in effective_affixes:
+            ap_entry = affix_priors.get(af)
+            if not isinstance(ap_entry, dict):
+                continue
+            ce_list = {str(x).split("（", 1)[0].strip() for x in (ap_entry.get("counter_equipment") or ())}
+            if ce_list and (equipped_all & ce_list):
+                dps_m *= 1.02
+                ehp_m *= 1.03
         if sustain_pressure_hits > 0:
             if not has_sustain: ehp_m *= max(0.72, 1.0 - 0.13 * min(2, sustain_pressure_hits)); notes.append("高压词缀:缺生存位")
             else: ehp_m *= 1.03
@@ -731,9 +904,17 @@ class DualAxisCombatModel:
         except (TypeError, ValueError): return max(1, (int(plane) - 1) * 8 + 1)
         return (0 if p <= 1 else (9 if p == 2 else 16)) + max(1, r)
     def resolve_battle(self, *, stage_id: str, plane: int, node_type: str, difficulty: str, field_units: Sequence[SimUnit], modifiers: SimActiveModifiers, rng: random.Random, extra_enemy_mult: float =
-        1.0, bag_item_count: int = 0, round_index: Optional[int] = None) -> CombatReport:
+        1.0, bag_item_count: int = 0, round_index: Optional[int] = None, account_profile: Optional[Dict[str, Any]] = None) -> CombatReport:
         team_eval = self.evaluate_team(field_units, modifiers, stage_id=stage_id, plane=plane)
-        team_dps = float(team_eval["team_dps"]); team_ehp = float(team_eval["team_ehp"]); team_power = float(team_eval["team_power"]); active_bonds = team_eval["active_bonds"]
+        team_dps = float(team_eval["team_dps"]); team_ehp = float(team_eval["team_ehp"]); active_bonds = team_eval["active_bonds"]
+        if field_units:
+            prof_mults = [self.account_profile_multiplier(u.role_name, account_profile) for u in field_units]
+            avg_prof = sum(prof_mults) / float(len(prof_mults))
+            g_dps, g_ehp = self.growth_item_multiplier(field_units)
+            l_dps, l_ehp, l_notes = self.unit_linkage_multiplier(field_units, active_bonds)
+            team_dps = max(1e-6, team_dps * avg_prof * g_dps * l_dps)
+            team_ehp = max(1e-6, team_ehp * (0.5 + 0.5 * avg_prof) * g_ehp * l_ehp)
+        team_power = (max(1.0, team_dps) ** 0.62) * (max(1.0, team_ehp) ** 0.38) * 1.15
         enemy_hp, enemy_dps, enemy_power = self.get_enemy_profile(stage_id=stage_id, plane=plane, node_type=node_type, difficulty=difficulty, modifiers=modifiers, extra_enemy_mult=extra_enemy_mult)
         breakdown = dict(team_eval["breakdown"]); affix_cd_delta = 0.0
         if getattr(modifiers, "active_affixes", None):

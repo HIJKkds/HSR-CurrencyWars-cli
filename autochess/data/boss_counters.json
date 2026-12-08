@@ -1,314 +1,1305 @@
 {
   "schema_version": "1.1",
-  "description": "《崩坏：星穹铁道》货币战争 S2 全部 22 位位面首领克制表（SSOT）。仅 active=true 的强机制专怪参与对局调权（当前仅启用：亚婆离、死龙玻吕刻斯、帕姆王），其余 19 位首领保持 active=false（严格零干扰）。",
+  "description": "S2 货币战争·入画奇航 22 位首领条件化对策与换阵参考（所有建议均为概率性与条件化引导，需结合实时血量、星级与装备灵活调整）。",
   "bosses": {
     "堕神之血•亚婆离": {
       "group_name": "深渊育种科技",
       "active": true,
       "severity": "critical",
       "weight": 1.0,
-      "mechanic_tags": ["elation_barrier", "heal_minions", "hp_drain"],
+      "mechanic_tags": [
+        "elation_barrier",
+        "heal_minions",
+        "hp_drain"
+      ],
       "summary": "70%血以下开启血脑屏障，非【欢愉】体系伤害大幅减免，且召唤小怪持续为其回血，属于典型欢愉专怪。",
-      "counter_bonds": ["欢愉", "幻月游戏"],
-      "counter_roles": ["星神★阿哈", "银狼LV.999", "爻光", "火花", "真珠"],
+      "counter_bonds": [
+        "欢愉",
+        "幻月游戏"
+      ],
+      "counter_roles": [
+        "星神★阿哈",
+        "银狼LV.999",
+        "爻光",
+        "火花",
+        "真珠"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        3
+      ],
+      "quantitative_needs": {
+        "need_heal": 2,
+        "need_cleanse": 2,
+        "need_shield": 1,
+        "need_burst": 3,
+        "need_toughness_break": 2
+      },
+      "damage_threat_rating": {
+        "front_row": "extreme",
+        "back_row": "medium"
+      },
+      "equipment_advice": [
+        "欢愉星徽",
+        "欢愉卡带",
+        "胜利之旗",
+        "行星钻地弹",
+        "斩首行动",
+        "极高概率热量"
+      ],
+      "pivot_guard": "已成型2★+高节奏非欢愉核（如大黑塔）不建议卖核强转低练试用银狼LV.999。",
+      "evidence_sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/8150/detail?bbs_presentation_style=no_header",
+        "https://hsr.hoyoverse.com/zh-cn/news/167246"
+      ]
     },
     "冥魂渡者，死龙残躯，玻吕刻斯": {
       "group_name": "灰手生命科技",
       "active": true,
       "severity": "critical",
       "weight": 1.0,
-      "mechanic_tags": ["ignore_shield_decay", "hp_drain_unlock", "low_hp_damage_down"],
+      "mechanic_tags": [
+        "ignore_shield_decay",
+        "hp_drain_unlock",
+        "low_hp_damage_down"
+      ],
       "summary": "全队衰亡伤害无视护盾且无法分摊，自带高额减伤需靠掉血/烧血削减，半血以下降伤；纯护盾生存位基本打不了，刚需强力治疗与烧血/高频输出。",
-      "counter_bonds": ["治疗", "召唤"],
-      "counter_roles": ["遐蝶", "万敌", "刃", "风堇", "藿藿", "罗刹", "灵砂", "白露", "娜塔莎"],
-      "avoid_bonds": ["守护"],
-      "avoid_roles": ["砂金", "符玄"],
+      "counter_bonds": [
+        "治疗",
+        "召唤"
+      ],
+      "counter_roles": [
+        "遐蝶",
+        "万敌",
+        "刃",
+        "风堇",
+        "藿藿",
+        "罗刹",
+        "灵砂",
+        "白露",
+        "娜塔莎"
+      ],
+      "avoid_bonds": [
+        "守护"
+      ],
+      "avoid_roles": [
+        "砂金",
+        "符玄"
+      ],
       "need_healer": true,
-      "need_cleanse": false
+      "need_cleanse": false,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "need_heal": 3,
+        "need_cleanse": 0,
+        "need_shield": 0,
+        "need_burst": 2,
+        "need_toughness_break": 1
+      },
+      "damage_threat_rating": {
+        "front_row": "extreme",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "极高概率热量",
+        "治疗星徽",
+        "生命之环",
+        "热血沸腾拳",
+        "痛觉阻断芯片"
+      ],
+      "evidence_sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/5187/detail?bbs_presentation_style=no_header"
+      ]
     },
     "合金机铠•帕姆王": {
       "group_name": "钢铁意志集团",
       "active": true,
       "severity": "critical",
       "weight": 0.95,
-      "mechanic_tags": ["laugh_points_strip_dr", "multi_layer_dr", "early_tempo_pressure"],
+      "mechanic_tags": [
+        "laugh_points_strip_dr",
+        "multi_layer_dr",
+        "early_tempo_pressure"
+      ],
       "summary": "多阶段高额减伤层数，需依靠累积笑点与清杂触发合金帕姆强化攻击剥离减伤，且高难前中期数值压制极强。",
-      "counter_bonds": ["欢愉", "连击", "群攻", "开拓银轨"],
-      "counter_roles": ["银狼LV.999", "爻光", "火花", "星神★阿哈", "瓦尔特", "大黑塔"],
-      "avoid_bonds": [],
+      "counter_bonds": [
+        "欢愉",
+        "连击",
+        "群攻",
+        "开拓银轨"
+      ],
+      "counter_roles": [
+        "银狼LV.999",
+        "爻光",
+        "火花",
+        "星神★阿哈",
+        "瓦尔特",
+        "大黑塔"
+      ],
+      "avoid_bonds": [
+        "击破"
+      ],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "need_heal": 2,
+        "need_cleanse": 1,
+        "need_shield": 2,
+        "need_burst": 3,
+        "need_toughness_break": 1
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "欢愉星徽",
+        "很硬的甲",
+        "闪光手榴弹",
+        "斩首行动",
+        "掩体生成枪"
+      ],
+      "evidence_sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/7117/detail?bbs_presentation_style=no_header"
+      ]
     },
     "始作画者，无量塔绘世": {
       "group_name": "绘师家族产业",
-      "active": false,
-      "severity": "ignore",
+      "active": true,
+      "severity": "medium",
       "weight": 0.0,
       "mechanic_tags": [],
       "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "counter_bonds": [
+        "群攻",
+        "治疗",
+        "守护",
+        "追击"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "翡翠",
+        "黄泉",
+        "千冶·刃",
+        "灵砂",
+        "藿藿"
+      ],
       "avoid_bonds": [],
-      "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "avoid_roles": [
+        "波提欧"
+      ],
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "need_heal": 2,
+        "need_cleanse": 2,
+        "need_shield": 2,
+        "need_burst": 2,
+        "need_toughness_break": 1
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "群攻星徽",
+        "杀红眼",
+        "痛觉阻断芯片",
+        "掩体生成枪"
+      ],
+      "evidence_sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/7701/detail?bbs_presentation_style=no_header"
+      ]
     },
     "金血忆灵•裁定忘却之形": {
       "group_name": "金血记忆体联盟",
-      "active": false,
-      "severity": "ignore",
+      "active": true,
+      "severity": "high",
       "weight": 0.0,
       "mechanic_tags": [],
       "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "counter_bonds": [
+        "守护",
+        "双龙吟",
+        "星间旅人",
+        "追击"
+      ],
+      "counter_roles": [
+        "砂金",
+        "丹恒·腾荒",
+        "真珠",
+        "符玄",
+        "风堇"
+      ],
       "avoid_bonds": [],
-      "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "avoid_roles": [
+        "万敌",
+        "刃",
+        "遐蝶"
+      ],
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "need_heal": 2,
+        "need_cleanse": 1,
+        "need_shield": 3,
+        "need_burst": 2,
+        "need_toughness_break": 2
+      },
+      "damage_threat_rating": {
+        "front_row": "extreme",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "掩体生成枪",
+        "光能盾牌",
+        "很硬的甲",
+        "痛觉阻断芯片"
+      ],
+      "evidence_sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/5915/detail?bbs_presentation_style=no_header"
+      ]
     },
     "火花大会@Official": {
       "group_name": "火花网络传媒",
-      "active": false,
-      "severity": "ignore",
+      "active": true,
+      "severity": "medium",
       "weight": 0.0,
       "mechanic_tags": [],
       "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
-      "avoid_bonds": [],
+      "counter_bonds": [
+        "欢愉",
+        "连击",
+        "追击",
+        "千星商会"
+      ],
+      "counter_roles": [
+        "星神★阿哈",
+        "火花",
+        "爻光",
+        "砂金·戏浪",
+        "阿格莱雅",
+        "不死途"
+      ],
+      "avoid_bonds": [
+        "反击"
+      ],
       "avoid_roles": [],
       "need_healer": false,
-      "need_cleanse": false
+      "need_cleanse": false,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "need_heal": 1,
+        "need_cleanse": 1,
+        "need_shield": 2,
+        "need_burst": 3,
+        "need_toughness_break": 2
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "medium"
+      },
+      "equipment_advice": [
+        "欢愉星徽",
+        "电磁弹射器",
+        "流星飞翼",
+        "斩首行动"
+      ],
+      "evidence_sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/2034/detail?bbs_presentation_style=no_header"
+      ]
     },
     "极乐颠倒•邪愿莲华主": {
       "group_name": "不死者联盟",
-      "active": false,
-      "severity": "ignore",
+      "active": true,
+      "severity": "high",
       "weight": 0.0,
       "mechanic_tags": [],
       "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "counter_bonds": [
+        "群攻",
+        "治疗",
+        "追击",
+        "欢愉"
+      ],
+      "counter_roles": [
+        "藿藿",
+        "灵砂",
+        "罗刹",
+        "大黑塔",
+        "翡翠",
+        "黄泉",
+        "千冶·刃"
+      ],
       "avoid_bonds": [],
-      "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "avoid_roles": [
+        "波提欧",
+        "飞霄"
+      ],
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "need_heal": 2,
+        "need_cleanse": 3,
+        "need_shield": 1,
+        "need_burst": 3,
+        "need_toughness_break": 1
+      },
+      "damage_threat_rating": {
+        "front_row": "extreme",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "胜利之旗",
+        "群攻星徽",
+        "杀红眼",
+        "极高概率热量"
+      ],
+      "evidence_sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/7439/detail?bbs_presentation_style=no_header"
+      ]
     },
     "第一位天才，隐德来希，赞达尔": {
       "group_name": "智识实验室",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "high",
+      "weight": 1.35,
+      "mechanic_tags": [
+        "summon_adds",
+        "high_aoe_burst",
+        "stance_switch",
+        "action_delay"
+      ],
+      "summary": "多阶段高额群体爆发与召唤小怪机制，切换形态时对前台承伤与全队群攻清杂均有一定压力；优先兼顾群攻清场与前排减伤。",
+      "counter_bonds": [
+        "群攻",
+        "召唤",
+        "奇兽花园",
+        "守护"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "翡翠",
+        "遐蝶",
+        "砂金·戏浪",
+        "砂金"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        3
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "recommended_shielder_count": 1,
+        "aoe_priority": "high"
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "medium"
+      },
+      "equipment_advice": [
+        "很硬的甲",
+        "掩体生成枪",
+        "追逐星辰"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若三阶段单核纯对单队伍清杂较慢导致倒计时吃紧，可考虑补入群攻副C或挂脆弱装备"
+        ],
+        "flexible_substitutes": [
+          "大黑塔/翡翠/那刻夏等群攻位",
+          "砂金/风堇等群保位"
+        ],
+        "pivot_out_conditions": [
+          "若己方主C已成型3星或拥有极高爆发（如高星阿格莱雅/黄泉），可维持原核并通过站位分散规避部分溅射"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "「石心十人」诡弈砂金": {
       "group_name": "金筹博弈资本",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "high",
+      "weight": 1.3,
+      "mechanic_tags": [
+        "gamble_dice",
+        "energy_drain",
+        "aoe_check",
+        "control_risk"
+      ],
+      "summary": "筹码博弈机制会检验我方群体/多目标击中能力，若点数落败易触发能量吸取与控制；群攻、多段攻击或带解控/免控装备通常更稳健。",
+      "counter_bonds": [
+        "群攻",
+        "追击",
+        "欢愉",
+        "连击"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "翡翠",
+        "阿格莱雅",
+        "知更鸟·晴歌",
+        "藿藿"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "aoe_or_multihit_check": "high"
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "medium"
+      },
+      "equipment_advice": [
+        "胜利之旗",
+        "光能盾牌",
+        "极高概率热量"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若队伍偏纯单体、缺乏群攻技能，面对骰子阶段可能出现能量亏空与被控风险"
+        ],
+        "flexible_substitutes": [
+          "胜利之旗（抵抗控制）",
+          "藿藿/星期日/知更鸟等解控或拉条辅助"
+        ],
+        "pivot_out_conditions": [
+          "若我方自带多段群攻或高星爆发可直接跳过骰子阶段，则无需刻意补群攻位"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "「星核猎手」萨姆": {
       "group_name": "火线动力机甲",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "high",
+      "weight": 1.35,
+      "mechanic_tags": [
+        "hp_burn_zone",
+        "heal_reduction",
+        "high_single_burst",
+        "weakness_lock"
+      ],
+      "summary": "燃烧领域附带战技点消耗灼烧与治疗削减，且高韧性阶段输出凶猛；护盾流或高频率削韧/拉条队伍通常体验更佳。",
+      "counter_bonds": [
+        "击破",
+        "守护",
+        "连击",
+        "梦境交织"
+      ],
+      "counter_roles": [
+        "流萤",
+        "波提欧",
+        "砂金",
+        "大丽花",
+        "雪衣"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "recommended_shielder_count": 1,
+        "recommended_healer_count": 1
+      },
+      "damage_threat_rating": {
+        "front_row": "extreme",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "光能盾牌",
+        "掩体生成枪",
+        "痛觉阻断芯片"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若前排纯靠治疗硬扛且治疗量被燃烧领域严重稀释，建议转配护盾位或减伤装"
+        ],
+        "flexible_substitutes": [
+          "砂金/杰帕德/丹恒·腾荒等护盾角色",
+          "雪衣/流萤等高削韧角色"
+        ],
+        "pivot_out_conditions": [
+          "若己方护盾充足或能快速破韧退出次级燃烧状态，可保持常规进攻阵型"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "示死祸源：深魇蝗灾": {
       "group_name": "虫人兵器",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "high",
+      "weight": 1.3,
+      "mechanic_tags": [
+        "bug_split",
+        "death_explosion",
+        "wind_shear_dot",
+        "aoe_check"
+      ],
+      "summary": "真蛰虫会高频分裂并在死亡时产生自爆与风化叠层，群攻清场链与解控/群体治疗可显著降低连环自爆减员风险。",
+      "counter_bonds": [
+        "群攻",
+        "持续伤害",
+        "治疗",
+        "奇兽花园"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "翡翠",
+        "海瑟音",
+        "藿藿",
+        "风堇"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "aoe_priority": "high"
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "medium"
+      },
+      "equipment_advice": [
+        "胜利之旗",
+        "很硬的甲",
+        "极高概率热量"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若后台风化持续叠加或小虫分裂过快导致倒计时不足，建议补入群攻副C或群体解控"
+        ],
+        "flexible_substitutes": [
+          "翡翠/大黑塔/黑天鹅",
+          "藿藿/风堇"
+        ],
+        "pivot_out_conditions": [
+          "若我方具备高频AOE秒杀小虫的能力，可利用虫群自爆反伤与连锁清场快速收割"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "昔在、今在、永在的剧目": {
       "group_name": "造梦兄弟影业",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.2,
+      "mechanic_tags": [
+        "shared_hp_trio",
+        "dot_sleep_control",
+        "weakness_break_check"
+      ],
+      "summary": "三体共享生命值与群体控制（如强烈震荡/睡眠）是核心机制，群攻、击破与持续伤害体系能同时打击三个目标放大收益。",
+      "counter_bonds": [
+        "群攻",
+        "持续伤害",
+        "击破",
+        "梦境交织"
+      ],
+      "counter_roles": [
+        "卡芙卡",
+        "海瑟音",
+        "大黑塔",
+        "波提欧",
+        "大丽花"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "aoe_priority": "high"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "medium"
+      },
+      "equipment_advice": [
+        "胜利之旗",
+        "虫洞掘进钻头",
+        "行星钻地弹"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若核心输出多次被控制中断行动，可优先合出胜利之旗或补充解控位"
+        ],
+        "flexible_substitutes": [
+          "群攻/DoT/超击破共享伤害体系",
+          "胜利之旗"
+        ],
+        "pivot_out_conditions": [
+          "若己方为高频群攻或超击破队，共享血条反而能放大总DPS，可大胆提速输出"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "至黑之剑，盗火行者": {
       "group_name": "增熵能源集团",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "high",
+      "weight": 1.35,
+      "mechanic_tags": [
+        "shadow_clones",
+        "dmg_reduction_shield",
+        "aoe_burst_check"
+      ],
+      "summary": "召唤分身期间本体减伤明显，快速清理分身是打出高额伤害的关键；群攻或高频多目标输出通常比纯单核更顺畅。",
+      "counter_bonds": [
+        "群攻",
+        "召唤",
+        "奇兽花园",
+        "欢愉"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "遐蝶",
+        "景元",
+        "银狼LV.999",
+        "那刻夏"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "aoe_priority": "high"
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "追逐星辰",
+        "行星钻地弹",
+        "掩体生成枪"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若分身长时间存活导致灾厄爆发或本体减伤拖垮倒计时，可补充群攻插件"
+        ],
+        "flexible_substitutes": [
+          "大黑塔/翡翠/那刻夏/景元",
+          "行星钻地弹（全队易伤）"
+        ],
+        "pivot_out_conditions": [
+          "若单核输出溢出且带溅射/多动机制，可直接在分身阶段顺带清理"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "蛮神，疯王，纷争的化身": {
       "group_name": "纷争前线军团",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "high",
+      "weight": 1.3,
+      "mechanic_tags": [
+        "war_armor_stacks",
+        "high_freq_hit_check",
+        "counter_pressure"
+      ],
+      "summary": "拥有多层战甲减伤与高额反击/爆发伤害，高频攻击或追击/连击队伍能更快剥离战甲并打出爆发窗口。",
+      "counter_bonds": [
+        "连击",
+        "追击",
+        "反击",
+        "欢愉"
+      ],
+      "counter_roles": [
+        "阿格莱雅",
+        "飞霄",
+        "砂金·戏浪",
+        "千冶·刃",
+        "万敌"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        2,
+        3
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "hit_frequency": "high"
+      },
+      "damage_threat_rating": {
+        "front_row": "high",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "反重力皮靴",
+        "火力风暴潮",
+        "痛觉阻断芯片"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若低频慢速单发主C难以在倒计时内破除战甲，建议提高攻速或挂高频后台追击副C"
+        ],
+        "flexible_substitutes": [
+          "反重力皮靴（叠速）",
+          "飞霄/托帕/知更鸟·晴歌等高频角色"
+        ],
+        "pivot_out_conditions": [
+          "若己方主C具备超高单发穿透或真实伤害（如3星高费核），可正常推进"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "奇想林中的蕉研组": {
       "group_name": "造梦互动娱乐",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.15,
+      "mechanic_tags": [
+        "multi_target_shared_hp",
+        "classroom_counter",
+        "aoe_favorable"
+      ],
+      "summary": "多目标共享血量且受击次数/群攻可切换敌方为有利课堂状态，非常适合群攻、追击与弹射类阵容刷出高额总伤。",
+      "counter_bonds": [
+        "群攻",
+        "追击",
+        "欢愉",
+        "持续伤害"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "翡翠",
+        "那刻夏",
+        "银狼LV.999",
+        "知更鸟·晴歌"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "aoe_priority": "medium"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "medium"
+      },
+      "equipment_advice": [
+        "行星钻地弹",
+        "很硬的甲"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若前中位面缺乏群攻角色，留意敌方连续群伤回合的血量健康度"
+        ],
+        "flexible_substitutes": [
+          "任意群攻/弹射副C",
+          "群体治疗或护盾装"
+        ],
+        "pivot_out_conditions": [
+          "多目标机制对大多数成熟阵容较为友好，通常无需特地换阵"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "「星核猎手」卡芙卡": {
       "group_name": "猎星资本",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.25,
+      "mechanic_tags": [
+        "domination_control",
+        "shock_dot",
+        "cleanse_check"
+      ],
+      "summary": "核心威胁在于支配控制效果与触电爆发，配置解控辅助或免控装备（如胜利之旗）可大幅降低主C被控断档的概率。",
+      "counter_bonds": [
+        "连击",
+        "守护",
+        "治疗"
+      ],
+      "counter_roles": [
+        "藿藿",
+        "罗刹",
+        "风堇",
+        "砂金"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "cleanse_priority": "high"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "胜利之旗",
+        "极高概率热量"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若前排单核缺乏免控且多次吃支配，建议补充胜利之旗或解控治疗位"
+        ],
+        "flexible_substitutes": [
+          "胜利之旗（团队4次免控）",
+          "藿藿/风堇"
+        ],
+        "pivot_out_conditions": [
+          "若己方为后台主C为主（支配多针对前台）或自带高抵抗/护盾免疫，可无需额外调整"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "可可利亚": {
       "group_name": "凛冬经贸联合体",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.2,
+      "mechanic_tags": [
+        "freeze_control",
+        "ice_summons",
+        "aoe_burst"
+      ],
+      "summary": "冰柱召唤与大概率冻结控制会拖慢前排行动节奏；群体解控、免控或快速清柱能稳定维持输出轴。",
+      "counter_bonds": [
+        "群攻",
+        "守护",
+        "治疗"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "藿藿",
+        "风堇",
+        "砂金"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "cleanse_priority": "medium"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "胜利之旗",
+        "光能盾牌"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若关键拉条位或主C频繁被冻住导致行动值浪费，可考虑胜利之旗或解控位"
+        ],
+        "flexible_substitutes": [
+          "胜利之旗",
+          "藿藿/罗刹/风堇"
+        ],
+        "pivot_out_conditions": [
+          "若能在一轮爆发内击破或清掉冰柱，威胁较低"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "丰饶玄鹿": {
       "group_name": "巨鹿生物制药",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.2,
+      "mechanic_tags": [
+        "branch_summons",
+        "self_heal",
+        "outrage_control"
+      ],
+      "summary": "会召唤多种功能性枝条（如反伤/回血/怒噪控制），若输出不足易陷入拉锯战；优先击破或高爆发群攻可有效压制。",
+      "counter_bonds": [
+        "群攻",
+        "击破",
+        "持续伤害",
+        "追击"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "海瑟音",
+        "流萤",
+        "飞霄"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": true,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "burst_priority": "medium"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "行星钻地弹",
+        "胜利之旗"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若玄鹿频繁通过枝条回血或挂怒噪控制导致超时，可补足易伤/群攻或免控装"
+        ],
+        "flexible_substitutes": [
+          "行星钻地弹/追逐星辰（35%脆弱）",
+          "群攻清枝条角色"
+        ],
+        "pivot_out_conditions": [
+          "若己方DPS足够在枝条成型前压低本体血线，可正常推进"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "银枝": {
       "group_name": "银甲武装公司",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.2,
+      "mechanic_tags": [
+        "statue_summons",
+        "shield_and_buff_statues",
+        "aoe_check"
+      ],
+      "summary": "召唤护盾/增益/攻击型雕像，若让增益雕像长期存活会显著抬高银枝爆发；群攻或弹射清理雕像能顺带削减大量本体血量或获得增益。",
+      "counter_bonds": [
+        "群攻",
+        "欢愉",
+        "追击",
+        "连击"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "翡翠",
+        "那刻夏",
+        "景元"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "aoe_priority": "medium"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "掩体生成枪",
+        "追逐星辰"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若纯粹单体队伍被雕像挡刀拖节奏，建议补入一名群攻或弹射副C"
+        ],
+        "flexible_substitutes": [
+          "翡翠/大黑塔/那刻夏"
+        ],
+        "pivot_out_conditions": [
+          "具备群攻或高额溢出伤害的阵容面对雕像反而能赚取额外击杀收益"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "史瓦罗": {
       "group_name": "深穹智械科技",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.25,
+      "mechanic_tags": [
+        "robot_arm_imprison",
+        "single_target_disable",
+        "break_release"
+      ],
+      "summary": "机械臂会直接拘束我方关键单体角色，单核阵容若核心被抓容易瞬间哑火；多核/召唤物/高频破韧可有效化解。",
+      "counter_bonds": [
+        "召唤",
+        "连击",
+        "击破",
+        "追击"
+      ],
+      "counter_roles": [
+        "阿格莱雅",
+        "遐蝶",
+        "流萤",
+        "景元",
+        "大黑塔"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
       "need_healer": false,
-      "need_cleanse": false
+      "need_cleanse": false,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "multi_core_or_summon": "recommended"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "虫洞掘进钻头",
+        "碎星斩舰刀"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若单核主C在前台且队伍缺乏副C/召唤物转火机械臂，可暂时调整站位或补充副核"
+        ],
+        "flexible_substitutes": [
+          "召唤物体系（忆灵/神君不被抓也能输出）",
+          "后台副C"
+        ],
+        "pivot_out_conditions": [
+          "若我方有多核或高削韧能力可瞬间打爆机械臂，则风险很小"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "云骑骁卫•彦卿": {
       "group_name": "冷锋兵器工业",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "medium",
+      "weight": 1.2,
+      "mechanic_tags": [
+        "flying_swords_weakness_hide",
+        "high_single_burst",
+        "aoe_or_multihit_check"
+      ],
+      "summary": "召唤飞剑后会隐藏自身弱点并蓄力高额单体/群体剑阵，快速击破飞剑（根据属性或群攻）可打断蓄力并降低威胁。",
+      "counter_bonds": [
+        "群攻",
+        "连击",
+        "追击",
+        "欢愉"
+      ],
+      "counter_roles": [
+        "大黑塔",
+        "飞霄",
+        "阿格莱雅",
+        "银狼LV.999"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
-      "need_healer": false,
-      "need_cleanse": false
+      "need_healer": true,
+      "need_cleanse": false,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "recommended_healer_count": 1,
+        "aoe_priority": "medium"
+      },
+      "damage_threat_rating": {
+        "front_row": "medium",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "很硬的甲",
+        "行星钻地弹"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若飞剑迟迟未清理导致蓄力大招减员，可考虑补群攻位或提速装备"
+        ],
+        "flexible_substitutes": [
+          "群攻/多动副C",
+          "很硬的甲"
+        ],
+        "pivot_out_conditions": [
+          "高星输出通常可在飞剑阶段顺带收割"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     },
     "杰帕德": {
       "group_name": "铁盾安保集团",
       "active": false,
-      "severity": "ignore",
-      "weight": 0.0,
-      "mechanic_tags": [],
-      "summary": "常规应对，不做专门调权。",
-      "counter_bonds": [],
-      "counter_roles": [],
+      "severity": "low",
+      "weight": 1.1,
+      "mechanic_tags": [
+        "team_barrier_shield",
+        "high_defense",
+        "dps_check"
+      ],
+      "summary": "全体高额护盾会拉长战斗回合数，对生存压力相对有限，但需要足够的持续输出或穿透/真伤以防倒计时超时。",
+      "counter_bonds": [
+        "连击",
+        "持续伤害",
+        "击破",
+        "奇兽花园"
+      ],
+      "counter_roles": [
+        "阿格莱雅",
+        "海瑟音",
+        "波提欧",
+        "黄泉"
+      ],
       "avoid_bonds": [],
       "avoid_roles": [],
       "need_healer": false,
-      "need_cleanse": false
+      "need_cleanse": false,
+      "planes": [
+        1,
+        2
+      ],
+      "quantitative_needs": {
+        "sustained_dps_check": "medium"
+      },
+      "damage_threat_rating": {
+        "front_row": "low",
+        "back_row": "low"
+      },
+      "equipment_advice": [
+        "物质分解液",
+        "火力风暴潮",
+        "追逐星辰"
+      ],
+      "pivot_guard": {
+        "trigger_conditions": [
+          "若前期纯防守阵容输出偏低导致破盾缓慢，可优先合成增伤或真伤装"
+        ],
+        "flexible_substitutes": [
+          "物质分解液（真实伤害）",
+          "行星钻地弹/追逐星辰"
+        ],
+        "pivot_out_conditions": [
+          "常规输出阵容通常可平稳通过"
+        ]
+      },
+      "evidence_sources": [
+        "autochess/data/bwiki_bosses.json",
+        "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     }
   }
 }

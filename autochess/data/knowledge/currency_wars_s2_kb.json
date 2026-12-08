@@ -1,7 +1,7 @@
 {
   "schema_version": "2.0",
   "season": "season_2_入画奇航_v4.7",
-  "purpose": "货币战争 S2 高难（A8_20）结构化机制知识库与实战主 C 档案卡，供 LLM 教练做文本优先决策（先读 milestones[].summary 与 strategic_logs，仅在 needs_image_review=true 时按需读图），并用于下发战略指导与跨局黑箱概率归纳。全部角色名 / 羁绊名 / 装备名 100% 来自 data/ 下 SSOT 文件。",
+  "purpose": "货币战争 S2 高难（A8_20）结构化机制知识库与实战主 C 档案卡，供 LLM 教练做文本优先决策（先读 milestones[].summary 与 strategic_logs，仅在 needs_image_review=true 时按需读图），并用于下发战略指导与跨局黑箱概率归纳。全部角色名 / 羁绊名 / 装备名 极高概率 来自 data/ 下 SSOT 文件。",
   "reading_policy": {
     "policy_id": "text_first",
     "summary": "文本优先：上游已把 boss_preview 的 3 位首领 / 奇遇伙伴 / 敌方词缀、弹窗卡面正文、对局态势（stage / round_num / hp / gold / pop）、场上前后排与备战席、商店卡名、背包成装全部结构化成 JSON 文本写进 milestones[].summary。95% 场景直接读这些文本即可决策，不需要打开任何截图。",
@@ -26,7 +26,7 @@
   "mechanics": {
     "stage_flow": {
       "plane_1": "1-1 ~ 1-9（开局定调与保血过渡期：优先凑三职责、吃 10~30 息、允许用 1~2 费打工主 C 暂穿输出装过渡）",
-      "plane_2": "2-1 ~ 2-7（锁核成型关键期：尽早确定唯一核心主 C，2-1~2-4 换下无关过渡纯主 C 以免分流经济与装备；把输出成装集中给主 C ≥2 件，并补齐适配辅助与 1 名可靠生存位）",
+      "plane_2": "2-1 ~ 2-7（锁核成型关键期：尽早确定核心之一主 C，2-1~2-4 换下无关过渡纯主 C 以免分流经济与装备；把输出成装集中给主 C ≥2 件，并补齐适配辅助与 1 名可靠生存位）",
       "plane_3": "3-1 ~ 3-7（高难检验期：3-7 即三面终局首领关，没有 3-8/3-9！核心主 C 需达 3★低费或 2★高费且满 2~3 件输出成装；因 3-7 后再无吃息回合，备战期应把金币全部梭哈提战力，不要留息进 Boss）"
     },
     "economy_rules": {
@@ -41,7 +41,7 @@
       "refresh_cost": 2,
       "bench_capacity": 9,
       "immediate_merge_on_full_bench": true,
-      "bench_equipped_item_rule": "备战席角色身上的装备不是闲置背包装备，必须卖掉该角色或使用拆装扳手才能取回重新分配。",
+      "bench_equipped_item_rule": "备战席角色身上的装备不是闲置背包装备，建议优先卖掉该角色或使用拆装扳手才能取回重新分配。",
       "tempo_modes": {
         "reroll_low": "1~2 费核心主 C（如那刻夏、瓦尔特、大黑塔、景元、流萤、乱破系低费核）在 5~6 级卡 30~50 息慢 D 追 3★，3★ 后再拉人口补高费拐与生存位。",
         "fast_8": "4~5 费核心主 C（如姬子·启行、白厄、丹恒·饮月、黄泉、阿格莱雅、不死途、克拉拉、翡翠）前期用强势打工卡保血吃满 50 息，速拉 7~8 级再搜核心并转移输出装。",
@@ -51,16 +51,16 @@
     "positioning_and_triad": {
       "front_max_slots": 4,
       "row_rules": "严格遵守角色 FRONT_ONLY / BACK_ONLY / DUAL_ROLE 站位；放错排会大幅掉战力或无法触发装备/技能。",
-      "triad_requirement": "高难阵容必须完整覆盖【唯一核心主 C + 适配增伤辅助 + 1 名可靠生存位】；双奶/三奶无脑叠堆（如藿藿+风堇+白露同时上场）会严重挤压输出人口导致超时。",
-      "single_pure_carry_iron_law": "同一阵容中后期绝不允许存在第二个无关纯主 C（如大黑塔队混入波提欧/流萤，即使碰巧同属星间旅人等阵营标签也不算机制适配）。前期过渡纯主 C 必须在位面 2 尽早换下并变现。",
+      "triad_requirement": "高难阵容建议优先完整覆盖【核心之一主 C + 适配增伤辅助 + 1 名可靠生存位】；双奶/三奶无脑叠堆（如藿藿+风堇+白露同时上场）会严重挤压输出人口导致超时。",
+      "single_pure_carry_iron_law": "同一阵容中后期通常不允许存在第二个无关纯主 C（如大黑塔队混入波提欧/流萤，即使碰巧同属星间旅人等阵营标签也不算机制适配）。前期过渡纯主 C 建议优先在位面 2 尽早换下并变现。",
       "twin_unit_population_rule": "双生同体角色组（丹恒·饮月 + 丹恒·腾荒）同场只计 1 人口，详见 danheng_twin_dragon_rules。",
-      "support_only_roles_note": "雪衣 / 缇宝 / 云璃 的实战定位是辅助 / 通辅 / 羁绊挂件（role_classifications 与 season_rules.yaml bond_main_carries 均已确认为辅助，不在 carry_dossiers 内）：它们可以补羁绊、补受击触发、补功能，但绝不占用唯一主 C 的输出位与 3 件输出装。",
-      "subcarry_buff_hijack_rule": "双排可站位副 C（如镜流等自拐多、面板高的 DUAL_ROLE 主 C 定位角色）严禁与核心主 C（如那刻夏）同站前排！因自拐后面板常高于低费主 C，自动战斗 AI 下的单体拐（星期日、花火等）会把拉条与增伤拐错给副 C。此类非绝对主 C 的 DUAL_ROLE 副 C 应尽量放后排，避免抢拐。"
+      "support_only_roles_note": "雪衣 / 缇宝 / 云璃 的实战定位是辅助 / 通辅 / 羁绊挂件（role_classifications 与 season_rules.yaml bond_main_carries 均已确认为辅助，不在 carry_dossiers 内）：它们可以补羁绊、补受击触发、补功能，但通常不占用主要主 C 的输出位与 3 件输出装。",
+      "subcarry_buff_hijack_rule": "双排可站位副 C（如镜流等自拐多、面板高的 DUAL_ROLE 主 C 定位角色）尽量避免与核心主 C（如那刻夏）同站前排！因自拐后面板常高于低费主 C，自动战斗 AI 下的单体拐（星期日、花火等）会把拉条与增伤拐错给副 C。此类非显著主 C 的 DUAL_ROLE 副 C 应尽量放后排，避免抢拐。"
     },
     "equipment_three_bucket_law": {
-      "law_summary": "全部 36 件进阶装备必须被归入且仅归入一个分桶：输出桶（灌给唯一核心主 C）、防御/辅助桶（分流给前排/生存/辅助）、星徽桶（只激活羁绊不占输出）。任何分桶错位都会导致主 C 输出断档。",
+      "law_summary": "全部 36 件进阶装备建议优先被归入且仅归入一个分桶：输出桶（灌给核心之一主 C）、防御/辅助桶（分流给前排/生存/辅助）、星徽桶（只激活羁绊不占输出）。任何分桶错位都会导致主 C 输出断档。",
       "bucket_1_offensive_carry": {
-        "rule": "所有输出成装与输出散件 100% 第一优先级集中灌给【唯一核心主 C】，直到主 C 满 3 件适配输出成装。",
+        "rule": "所有输出成装与输出散件 极高概率 第一优先级集中灌给【核心之一主 C】，直到主 C 满 3 件适配输出成装。",
         "front_only_items": [
           "高周波电锯",
           "碎星斩舰刀"
@@ -101,7 +101,7 @@
         }
       },
       "bucket_2_defensive_and_support": {
-        "rule": "严禁穿给核心主 C 占用输出格！必须分流给前排坦克、生存位或辅助位；若主 C 误穿（如大黑塔穿信心注入器），优先使用拆装扳手拆下并转给辅助。",
+        "rule": "尽量避免穿给核心主 C 占用输出格！建议优先分流给前排坦克、生存位或辅助位；若主 C 误穿（如大黑塔穿信心注入器），优先使用拆装扳手拆下并转给辅助。",
         "items": [
           "信心注入器",
           "光能盾牌",
@@ -109,7 +109,7 @@
           "掩体生成枪",
           "生命之环",
           "痛觉阻断芯片",
-          "绝对热量",
+          "显著热量",
           "胜利之旗",
           "闪光手榴弹",
           "流星飞翼",
@@ -118,21 +118,21 @@
         "utility_fill_items": [
           "随便骰子"
         ],
-        "weapon_master_iron_law": "【武器大师 / 武器大师·特权 属防御/辅助装备】——效果是全队前/后台强度 +25%（特权 +50%），属于团队增益型辅助装，只给辅助/挂件位。严禁写入任何主 C 的输出 BIS 列表，也严禁占用主 C 的 3 个输出装备槽。",
+        "weapon_master_iron_law": "【武器大师 / 武器大师·特权 属防御/辅助装备】——效果是全队前/后台强度 +25%（特权 +50%），属于团队增益型辅助装，只给辅助/挂件位。尽量避免写入任何主 C 的输出 BIS 列表，也尽量避免占用主 C 的 3 个输出装备槽。",
         "notes": {
-          "随便骰子": "随机填充两件装备的工具装，必须给 0 装备角色，见 special_items_and_consumables.random_dice_zero_slot_iron_law。"
+          "随便骰子": "随机填充两件装备的工具装，建议优先给 0 装备角色，见 special_items_and_consumables.random_dice_zero_slot_iron_law。"
         }
       },
       "bucket_3_emblems": {
-        "rule": "除【梦境交织星徽】外，绝大多数星徽（流派星徽 + 阵营星徽）只用于激活羁绊阶梯，应优先穿给辅助/挂件位，不占用核心主 C 的 3 个输出装备槽。特例：【梦境交织星徽】触发梦境交织共舞可赋予佩戴者额外回合，应优先给绝对主 C 佩戴（若主 C 本身不带梦境交织），并搭配动作最快且提供共舞+100%追击增幅的【大丽花】或通用辅助【花火】形成强力额外回合联动！",
+        "rule": "除【梦境交织星徽】外，绝大多数星徽（流派星徽 + 阵营星徽）只用于激活羁绊阶梯，应优先穿给辅助/挂件位，不占用核心主 C 的 3 个输出装备槽。特例：【梦境交织星徽】触发梦境交织共舞可赋予佩戴者额外回合，应优先给显著主 C 佩戴（若主 C 本身不带梦境交织），并搭配动作最快且提供共舞+极高概率追击增幅的【大丽花】或通用辅助【花火】形成强力额外回合联动！",
         "carry_priority_emblem_exceptions": {
           "梦境交织星徽": {
-            "priority_holder": "绝对主C（本身不带梦境交织时）",
+            "priority_holder": "显著主C（本身不带梦境交织时）",
             "recommended_partners": [
               "大丽花",
               "花火"
             ],
-            "reason": "佩戴梦境交织星徽的绝对主 C 在触发梦境交织羁绊时可直接获得额外回合；梦境交织中大丽花行动最快且共舞增幅+100%并触发追加，通用拐花火也自带梦境交织可直接凑 2 梦境交织，弹窗务必选「佩戴梦境交织星徽的绝对主C + 大丽花/花火」共舞。"
+            "reason": "佩戴梦境交织星徽的显著主 C 在触发梦境交织羁绊时可直接获得额外回合；梦境交织中大丽花行动最快且共舞增幅+极高概率并触发追加，通用拐花火也自带梦境交织可直接凑 2 梦境交织，弹窗务高优先级选择「佩戴梦境交织星徽的显著主C + 大丽花/花火」共舞。"
           }
         },
         "stream_emblems": [
@@ -219,10 +219,10 @@
           "随便骰子": "在每个节点中随机为角色填充两件装备（需要空装备栏才能装备随便骰子）。",
           "随便骰子·特权": "在每个节点中随机为角色填充两件特权装备（需要空装备栏才能装备随便骰子·特权）。"
         },
-        "iron_law": "只能给 0 装备（装备栏完全为空）的角色穿戴；已有任意装备的角色严禁穿随便骰子。",
-        "synthesis_path": "散件合成路径同理：幸运星 + 幸运星 -> 随便骰子。目标角色除该散件外若还持有任何装备，合成结果必须被拦截（slot_not_empty），绝不允许先塞散件再合成绕过铁律。",
+        "iron_law": "只能给 0 装备（装备栏完全为空）的角色穿戴；已有任意装备的角色尽量避免穿随便骰子。",
+        "synthesis_path": "散件合成路径同理：幸运星 + 幸运星 -> 随便骰子。目标角色除该散件外若还持有任何装备，合成结果建议优先被拦截（slot_not_empty），通常不允许先塞散件再合成绕过铁律。",
         "fix_tools": "需要拆装/重铸/复制时使用下列消耗品：拆装扳手（取下该角色全部装备）、精密拆装扳手（可无限次取下）、冶金炉（使一件装备变为同类型随机装备）、千星特权卡 / 特权赋予卡（进阶装备 -> 对应特权装备）、完美投影仪 / 员工投影仪 / 实习生投影仪（在备战席造 1 星复制）、奇美拉投影仪 / 奇巧零食（奇兽花园专属奇美拉）。",
-        "why": "主 C 需要 3 件定向输出成装，随机填充会白占输出槽；因此随便骰子只适合空装备的挂件/工具人/低价值辅助，绝不是主 C 装。"
+        "why": "主 C 需要 3 件定向输出成装，随机填充会白占输出槽；因此随便骰子只适合空装备的挂件/工具人/低价值辅助，通常不是主 C 装。"
       },
       "toolkit_roles": {
         "拆装扳手": "把某角色身上全部装备取回背包，用于主 C 换核、误穿防御装回收。",
@@ -243,7 +243,7 @@
           "大黑塔",
           "镜流"
         ],
-        "note": "战技输出主 C 顶级专辅（与那刻夏/瓦尔特/姬子·启行契合度极高）；场上无适配战技主 C 时严禁乱上！"
+        "note": "战技输出主 C 顶级专辅（与那刻夏/瓦尔特/姬子·启行契合度极高）；场上无适配战技主 C 时尽量避免乱上！"
       },
       "卡芙卡": {
         "valid_carries": [
@@ -253,7 +253,7 @@
           "椒丘",
           "希露瓦"
         ],
-        "note": "持续伤害（DoT）引爆核心；非 DoT 队严禁硬挂。"
+        "note": "持续伤害（DoT）引爆核心；非 DoT 队尽量避免硬挂。"
       },
       "忘归人": {
         "valid_carries": [
@@ -489,19 +489,19 @@
           "tier": "T3",
           "weight": 52.0,
           "effect": "该角色变为更高1费的同星级角色，主角光环改为这名新角色拥有。",
-          "coach_action": "给权重较低的低费挂件：该角色变身成高 1 费的同星级角色且光环转移，用来把低价值位换成高价值位；严禁装主 C。",
+          "coach_action": "给权重较低的低费挂件：该角色变身成高 1 费的同星级角色且光环转移，用来把低价值位换成高价值位；尽量避免装主 C。",
           "source_updated_at": "2026-11-28T06:51:02.138Z"
         },
         {
           "halo_id": "halo_079",
           "title": "风眼骑士",
-          "natural_rule": "只能搭配万敌/刃使用，其他角色绝对不拿",
+          "natural_rule": "只能搭配万敌/刃使用，其他角色显著不拿",
           "status": "applied",
           "priority": "medium",
           "tier": "T3",
           "weight": 44.0,
           "effect": "该角色获得120%速度增幅。该角色在回合开始时，受到等同于生命上限60%的固定数值风属性附加伤害。",
-          "coach_action": "只能给万敌 / 刃：+120% 速度增幅但每回合自扣等同于生命上限 60% 的风属性伤害，其他角色绝对不拿。",
+          "coach_action": "只能给万敌 / 刃：+120% 速度增幅但每回合自扣等同于生命上限 60% 的风属性伤害，其他角色显著不拿。",
           "source_updated_at": "2026-11-28T05:52:16.501Z"
         }
       ],
@@ -509,7 +509,7 @@
     },
     "boss_specific_counters": {
       "source": "data/boss_counters.json（SSOT，22 位位面首领；仅 active=true 的 3 位启用强机制专项调权）",
-      "rule": "进入 boss_preview 后先读 summary.bosses / summary.affixes，再按下表选体系；若配置了 avoidance 的羁绊/角色，位面 2 之前必须完成换阵。",
+      "rule": "进入 boss_preview 后先读 summary.bosses / summary.affixes，再按下表选体系；若配置了 avoidance 的羁绊/角色，位面 2 之前建议优先完成换阵。",
       "counters": [
         {
           "boss": "冥魂渡者，死龙残躯，玻吕刻斯",
@@ -613,7 +613,7 @@
     },
     "guide_quality_warnings": [
       "官方社区攻略中混杂大量「刷成就攻略」「赌天胡 10 羁绊攻略」「低难娱乐整活攻略」，高难 A8_20 照抄极易在 2-4~3-4 暴毙！",
-      "警惕陷阱 1：奇兽花园高羁绊——缺少稳定前排与高难斩杀线，已移出常规主羁绊池，严禁无脑强追。",
+      "警惕陷阱 1：奇兽花园高羁绊——缺少稳定前排与高难斩杀线，已移出常规主羁绊池，尽量避免无脑强追。",
       "警惕陷阱 2：多纯主 C 贪心拼盘（如大黑塔+黄泉+瓦尔特全带）——抢战技点、抢装备、抢人口，不如 1 主 C + 3~4 适配拐 + 1 生存。",
       "警惕陷阱 3：0 生存纯输出玻璃大炮——A8_20 位面 2-5 与位面 3 首领 AoE 一轮清场，缺生存位团灭率极高。",
       "警惕陷阱 4：无脑赌 5 费 3★ 或 3 星徽 10 羁绊——仅在开局环境/策略明确送出对应转职或经济爆棚时考虑，常规局一律优先稳健 2 阶/4 阶扎实成型阵容。",
@@ -642,10 +642,10 @@
         "不要因为看不到某个数值就跳过决策，summary 里没有的维度按缺失处理（不猜测）。"
       ],
       "auto_combat_no_image_redline": [
-        "state_id == combat（战斗进行中 / 自动战斗），或 summary.auto_combat / auto_battle_visible / in_action 任一为真 -> 严禁读图，改用 cw_act(action=\"wait_until\", params={\"until\":\"combat_end\"}) 静默等待。",
-        "screen_fluctuating == true（切屏 / 黑屏 / 过场动画 / 特效帧，等价 ctx.is_stable=false）-> 严禁读图，先 wait 或 wait_until(until=\"ready\") 等画面稳定。",
+        "state_id == combat（战斗进行中 / 自动战斗），或 summary.auto_combat / auto_battle_visible / in_action 任一为真 -> 尽量避免读图，改用 cw_act(action=\"wait_until\", params={\"until\":\"combat_end\"}) 静默等待。",
+        "screen_fluctuating == true（切屏 / 黑屏 / 过场动画 / 特效帧，等价 ctx.is_stable=false）-> 尽量避免读图，先 wait 或 wait_until(until=\"ready\") 等画面稳定。",
         "上述场景下 needs_image_review 恒为 false；任何情况下都不得因为战斗画面在动就打开里程碑截图。",
-        "战斗期唯一允许的动作是等待；读图只服务于战斗之外的文本缺失节点（bosses/affixes/modal_cards 为空）。"
+        "战斗期主要允许的动作是等待；读图只服务于战斗之外的文本缺失节点（bosses/affixes/modal_cards 为空）。"
       ]
     },
     "multimodal_vision_reading_guide": {
@@ -654,10 +654,10 @@
       "env_select": "投资环境三选一：先读 summary.modal_cards 的三张环境卡正文，拒绝高风险赌狗环境（除非收益远大于风险），优先稳定经济/装备/星级增益环境；modal_cards 为空时才按需读图。",
       "strategy_select": "投资策略三选一：先读 summary.modal_cards，结合已锁定主 C 与缺口决策（缺装备选装备策略、缺经济选经济策略、缺战力止血选即战力策略）；modal_cards 为空时才按需读图。",
       "protagonist_select": "主角光环选择：先读 summary.modal_cards 的光环名称与效果，再对照 protagonist_halo_redlines 的 8 条人工红线；modal_cards 为空时才按需读图。",
-      "stage_2_1": "位面 2 首次备战：直接读 summary.board_front / board_back / bench / shop / bag，检查唯一主 C 是否锁定、换下过渡纯主 C、输出成装是否集中、是否补生存位。无需读图。",
+      "stage_2_1": "位面 2 首次备战：直接读 summary.board_front / board_back / bench / shop / bag，检查主要主 C 是否锁定、换下过渡纯主 C、输出成装是否集中、是否补生存位。无需读图。",
       "stage_3_1": "位面 3 首次备战：读 summary 判断低费核是否冲 3★、高费核是否拉 8/9 人口补 5 费泛用拐、主 C 是否满 3 件输出成装。无需读图。",
       "settlement": "结算：读 summary 与 recent_logs 记录最终段位（SSS/SS/S/A/B/C）、剩余血量、是否通关、最终阵容与装备，再调用 coach record_match 写入跨局黑箱统计。无需读图。",
-      "auto_combat": "自动战斗 / 画面波动期（state_id=combat、auto_combat、auto_battle_visible、in_action、screen_fluctuating 任一为真）：严禁读图，一律 wait_until(until=\"combat_end\" | \"ready\") 静默等待；此时 needs_image_review 恒为 false。"
+      "auto_combat": "自动战斗 / 画面波动期（state_id=combat、auto_combat、auto_battle_visible、in_action、screen_fluctuating 任一为真）：尽量避免读图，一律 wait_until(until=\"combat_end\" | \"ready\") 静默等待；此时 needs_image_review 恒为 false。"
     },
     "post_match_public_memory_protocol": {
       "path": "autochess/data/knowledge/agent_lessons_memory.md",
@@ -665,14 +665,14 @@
       "read_policy": {
         "when": "每局开局（boss_preview 决策前）读取一次",
         "api": "read_agent_lessons(query=\"\", limit=15, max_chars=1500)",
-        "budget": "单次读取 <= 1500 字（绝对硬上限 2400 字），超预算自动截断，避免撑爆模型上下文",
+        "budget": "单次读取 <= 1500 字（显著硬上限 2400 字），超预算自动截断，避免撑爆模型上下文",
         "query_hint": "只在确认主 C / 羁绊方向后用 query=主C 或 羁绊 做二次定向检索"
       },
       "write_policy": {
         "when": "每局结算（settlement）或 record_match 之后写入 1 条",
         "api": "record_agent_lesson(lesson, match_id=..., primary_carry=..., main_bond=..., outcome=..., rank_grade=..., pinned=False)",
         "budget": "单条正文 <= 140 字；全文件最多 15 条（超出按 FIFO 淘汰最旧的非置顶条目，pinned 条目不参与淘汰）",
-        "quality": "只写可复用的因果教训（例：位面2 未先补治疗位导致 3-4 超时），禁止流水账，禁止编造未发生的对局与数值",
+        "quality": "只写可复用的因果教训（例：位面2 未先补治疗位导致 3-4 超时），不建议流水账，不建议编造未发生的对局与数值",
         "prune": "prune_agent_lessons(keep=10) 只保留最新 10 条非置顶条目；prune_agent_lessons(clear_non_pinned=True) 清空全部非置顶条目"
       },
       "format": "Markdown 9 列表格（# / 置顶 / 更新时间 / 对局 / 主C / 主羁绊 / 结果 / 段位 / 教训），由 coach_monitor 自动维护，人类可直接打开浏览与编辑",
@@ -753,7 +753,7 @@
       "trap_warnings": [
         "切忌硬追高阶奇兽花园；机制上那刻夏依赖高频战技循环打伤害，因此解法是搭配刻律德菈等战技拐，才能在 A8_20 3-7 稳定输出。",
         "机制上镜流（DUAL_ROLE）面板与自拐极高，放前排会抢走星期日/花火的自动战斗单体拐；解法是把副 C 镜流放在后排。",
-        "商店刷出昔涟必拿（对那刻夏有专属拉条辅助，击杀 Boss 远胜 1★ 飞霄凑 2 仙舟）；高周波电锯+双火力风暴潮需尽早集中给那刻夏，3-7 终局前务必花光全部金币切忌留息。"
+        "商店刷出昔涟高优先级拿取（对那刻夏有专属拉条辅助，击杀 Boss 远胜 1★ 飞霄凑 2 仙舟）；高周波电锯+双火力风暴潮需尽早集中给那刻夏，3-7 终局前务必花光全部金币切忌留息。"
       ]
     },
     {
@@ -819,13 +819,13 @@
         "大黑塔",
         "瓦尔特"
       ],
-      "roll_plan": "2 费群攻主 C，6 级小 D 追 2★/3★，搭配 1 名群攻副手（如赛飞儿/千冶·刃/翡翠）充能，绝不再养第二个群攻纯主 C（如瓦尔特/黄泉）抢装备。",
+      "roll_plan": "2 费群攻主 C，6 级小 D 追 2★/3★，搭配 1 名群攻副手（如赛飞儿/千冶·刃/翡翠）充能，通常不再养第二个群攻纯主 C（如瓦尔特/黄泉）抢装备。",
       "affix_risks": [
         "纯单体高防首领（需补斩首行动，脆弱类行星钻地弹交给高频攻击副手）",
         "高爆发清前排（灵砂+防装前排稳血）"
       ],
       "trap_warnings": [
-        "严禁给大黑塔穿信心注入器等辅助装；同场拿到波提欧/瓦尔特时，位面 2 必须果断换下无关纯主 C。"
+        "尽量避免给大黑塔穿信心注入器等辅助装；同场拿到波提欧/瓦尔特时，位面 2 建议优先果断换下无关纯主 C。"
       ]
     },
     {
@@ -970,7 +970,7 @@
         "高吸能/减能词缀（需配藿藿 + 蓄能帆/永动机）"
       ],
       "trap_warnings": [
-        "严禁给姬子·启行穿肉甲或星徽占输出格！必须 3 输出成装 + 刻律德菈/星期日。"
+        "尽量避免给姬子·启行穿肉甲或星徽占输出格！建议优先 3 输出成装 + 刻律德菈/星期日。"
       ]
     },
     {
@@ -1035,12 +1035,12 @@
         "大黑塔",
         "镜流"
       ],
-      "roll_plan": "5 费后期绝对大核，前期稳血吃息速 8~9 级；白厄到手后立刻把过渡主 C 卖掉或拆装，将全部输出神装与拐位资源倾斜给白厄。",
+      "roll_plan": "5 费后期显著大核，前期稳血吃息速 8~9 级；白厄到手后立刻把过渡主 C 卖掉或拆装，将全部输出神装与拐位资源倾斜给白厄。",
       "affix_risks": [
         "前期掉血过快活不到 8 级（2 阶段若血量 <45 需先小 D 稳血再上 8）"
       ],
       "trap_warnings": [
-        "不要在 6 级前空等 5 费白厄，必须有前期打工主 C 保血并在白厄到位后干脆利落换下。"
+        "不要在 6 级前空等 5 费白厄，建议优先有前期打工主 C 保血并在白厄到位后干脆利落换下。"
       ]
     },
     {
@@ -1104,7 +1104,7 @@
       ],
       "roll_plan": "3 费连击/云上核，7 级搜 2★ 稳血，顺的话追 3★ 镜流，不顺则拉 8/9 级补高费拐。",
       "affix_risks": [
-        "高 AoE 压血词缀（镜流偏烧全队血，必须配强群奶白露/风堇/藿藿）"
+        "高 AoE 压血词缀（镜流偏烧全队血，建议优先配强群奶白露/风堇/藿藿）"
       ],
       "trap_warnings": [
         "不要同时养镜流+刃+景元三个云上纯主 C，只留 1 个核心主 C。",
@@ -1241,9 +1241,9 @@
         "瓦尔特",
         "镜流"
       ],
-      "roll_plan": "5 费双龙吟体系，必须 8~9 级运营成型；丹恒·饮月与丹恒·腾荒可同场触发双龙吟质变，且同场只计 1 人口。",
+      "roll_plan": "5 费双龙吟体系，建议优先 8~9 级运营成型；丹恒·饮月与丹恒·腾荒可同场触发双龙吟质变，且同场只计 1 人口。",
       "affix_risks": [
-        "缺战技点词缀（必须有花火/寒鸦/动能激发剑兜底产点）"
+        "缺战技点词缀（建议优先有花火/寒鸦/动能激发剑兜底产点）"
       ],
       "trap_warnings": [
         "未上 8 级前勿强赌饮月；不要把饮月和腾荒误当两张独立卡去重复盲追双三星（二者属同一本体等价组）。"
@@ -1655,7 +1655,7 @@
         "波提欧",
         "流萤"
       ],
-      "roll_plan": "1 费击破核（或 2 费流萤/3 费乱破同体系择一），必须配忘归人+虫洞掘进钻头并追 3★；若不来忘归人绝不硬走击破。",
+      "roll_plan": "1 费击破核（或 2 费流萤/3 费乱破同体系择一），建议优先配忘归人+虫洞掘进钻头并追 3★；若不来忘归人通常不硬走击破。",
       "affix_risks": [
         "锁弱点/超高韧性条首领词缀天克击破队！在 boss_preview 读到锁弱点/护盾免疫击破词缀时直接换体系！"
       ],
@@ -1800,7 +1800,7 @@
       ],
       "roll_plan": "5 费反击大核，前期用万敌/云璃带反击体系保血，8 级搜 2★ 克拉拉；配符玄/砂金把受击转化成全队收益。",
       "affix_risks": [
-        "高爆发单体/斩杀词缀会越过反击窗口秒人，必须配盾位与治疗位。",
+        "高爆发单体/斩杀词缀会越过反击窗口秒人，建议优先配盾位与治疗位。",
         "减疗/重伤词缀显著降低反击续航。"
       ],
       "trap_warnings": [
@@ -2069,13 +2069,13 @@
         "高周波电锯",
         "碎星斩舰刀",
         "斩首行动",
-        "绝对热量"
+        "显著热量"
       ],
       "avoid_items": [
         "信心注入器",
         "很硬的甲",
         "光能盾牌",
-        "绝对热量"
+        "显著热量"
       ],
       "early_holders": [
         "万敌",
@@ -2087,8 +2087,8 @@
         "禁生命成长词缀会让热血沸腾拳收益腰斩。"
       ],
       "trap_warnings": [
-        "万敌是唯一能吃满【风眼骑士】主角光环的角色之一（另一个是刃），其他角色拿风眼骑士属于人工红线违规。",
-        "绝对热量属防御/辅助桶，虽然官方推荐列表里有，也不占主 C 输出槽。"
+        "万敌是主要能吃满【风眼骑士】主角光环的角色之一（另一个是刃），其他角色拿风眼骑士属于人工红线违规。",
+        "显著热量属防御/辅助桶，虽然官方推荐列表里有，也不占主 C 输出槽。"
       ]
     },
     {
@@ -2225,7 +2225,7 @@
         "高群攻词缀会快速清掉召唤物，需要治疗位补血。"
       ],
       "trap_warnings": [
-        "1 费核到 3 阶段若没 3★ 必须果断换成高费核心，别硬撑。"
+        "1 费核到 3 阶段若没 3★ 建议优先果断换成高费核心，别硬撑。"
       ]
     },
     {
@@ -2436,14 +2436,14 @@
         ]
       },
       "unique_per_unit": [
-        "绝对热量",
+        "显著热量",
         "蓄能帆",
         "星航履",
         "未唱名面具"
       ],
       "emblem_rules": "同角色不可重复穿戴相同星徽，且不可穿戴自身已有羁绊的星徽",
       "golden_hotel_dishes_note": "黄金大饭店6件菜品装备无穿戴者羁绊硬锁，任意角色可穿戴，(4)黄金大饭店强效词条仅要求全队激活4羁绊",
-      "wrench_and_sell_rules": "严禁主C穿辅助装；误穿时用拆装扳手卸下；若装备在即将卖出的角色身上，直接卖出角色回收装备，切勿浪费拆装扳手"
+      "wrench_and_sell_rules": "尽量避免主C穿辅助装；误穿时用拆装扳手卸下；若装备在即将卖出的角色身上，直接卖出角色回收装备，切勿浪费拆装扳手"
     },
     "pivot_and_transition_guidance": {
       "plane2_hp_loss_pivot": "若前期阵容稳步提升但在第二位面仍大量掉血，在2-1至2-Boss窗口允许下探至30金搜二星或转阵（5 DoT / 4 连击 / 8级抓风堇、昔涟、千冶·刃、刃、雪衣救场）",
@@ -2454,5 +2454,307 @@
       },
       "conditional_single_hang": "高压词缀且有强辅助支撑时才可考虑单前排万敌过渡转刃，全试用下无其他单挂玩法，缺乏辅助支撑时切勿盲目单挂"
     }
+  },
+  "v3_phase1_ssot_index": {
+    "completed_at": "2026-12-07",
+    "season": "S2「入画奇航」（V4.7）",
+    "domains": {
+      "1_bonds_and_emblems": [
+        "autochess/data/bonds.json",
+        "autochess/data/bond_tiers.json",
+        "autochess/data/ml/priors/bond_viability_priors.json",
+        "autochess/data/ml/priors/emblem_synergy_priors.json"
+      ],
+      "2_special_entities_and_modals": [
+        "autochess/data/ml/priors/special_entities_and_modals.json",
+        "autochess/data/season_rules.yaml"
+      ],
+      "3_investments_and_halos": [
+        "autochess/data/ml/priors/investment_synergy_conflicts.json",
+        "autochess/data/high_impact_investment_rules.yaml",
+        "autochess/data/protagonist_halo_rules.yaml"
+      ],
+      "4_equipment_scaling_and_account": [
+        "autochess/data/ml/priors/equipment_scaling_curves.json",
+        "autochess/data/ml/priors/account_power_spikes.json"
+      ],
+      "5_affix_counter_matrix": [
+        "autochess/data/ml/priors/affix_priors.json",
+        "autochess/data/bwiki_affixes.json"
+      ],
+      "6_boss_mechanics_and_counters": [
+        "autochess/data/boss_counters.json",
+        "autochess/data/bwiki_bosses.json"
+      ]
+    }
+  },
+  "s2_trial_viable_comp_compendium": {
+    "description": "S2（入画奇航 v4.7）全试用可玩高难（A8_15~A8_20）主流阵容与黑科技参考（所有策略均为条件化推荐，Agent 需依据实时来牌、转职与环境灵活变阵）。",
+    "policy_principle": "无绝对固定公式；高费黑科技与冷门核在特定来牌或投资环境下同样具备登顶上限。",
+    "comps": [
+      {
+        "comp_id": "s2_trial_little_giant_welt",
+        "name": "小小巨人转瓦尔特（开拓银轨/小小巨人）",
+        "trial_viability": "全试用可玩（A8_20 高上限）",
+        "core_carry": [
+          "瓦尔特"
+        ],
+        "core_supports": [
+          "花火",
+          "缇宝",
+          "藿藿",
+          "符玄",
+          "刻律德菈"
+        ],
+        "key_emblems_and_halos": [
+          "小小巨人星徽",
+          "终结火铳（主角光环）"
+        ],
+        "key_equipments": [
+          "永动机",
+          "光能电池",
+          "星航履"
+        ],
+        "trigger_conditions": [
+          "开局或中期拿到小小巨人星徽，或自然白嫖瓦尔特/开拓银轨组件较多时可考虑转入"
+        ],
+        "flexible_substitutes": [
+          "若缺瓦尔特，前期可先用刻律德菈/星期日/开拓者等小小巨人或银轨棋子打工；10开拓银轨+3星帕姆亦是高上限变体"
+        ],
+        "pivot_out_conditions": [
+          "若迟迟未见小小巨人星徽且瓦尔特不来，可顺势转回常规连击或开拓银轨体系"
+        ],
+        "evidence_sources": [
+          "https://www.miyoushe.com/sr/home/61",
+          "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y5csa5/trial_tierlist_cn_streamer_showcase_update/"
+        ]
+      },
+      {
+        "comp_id": "s2_trial_dreamweave_acheron",
+        "name": "织梦泉（5梦境大丽花+仙舟转黄泉）",
+        "trial_viability": "全试用可玩（高爆发人造五费数值体系）",
+        "core_carry": [
+          "黄泉",
+          "大丽花"
+        ],
+        "core_supports": [
+          "寒鸦",
+          "花火",
+          "仙舟挂件"
+        ],
+        "key_emblems_and_halos": [
+          "仙舟舰队星徽（给黄泉）",
+          "5梦境交织"
+        ],
+        "key_equipments": [
+          "高周波电锯（双电锯给黄泉）",
+          "星航履（大丽花）"
+        ],
+        "trigger_conditions": [
+          "获得仙舟舰队转职或梦境交织来牌顺畅，且能追出3星大丽花时表现极佳"
+        ],
+        "flexible_substitutes": [
+          "若发现多段hit角色（如雪衣、缇宝）容易抢走花火拐，可考虑改用寒鸦或其他低hit辅助代替"
+        ],
+        "pivot_out_conditions": [
+          "若缺乏仙舟转或大丽花星级难以提升，可转为常规梦境击破（波提欧/流萤）或普通黄泉主C"
+        ],
+        "evidence_sources": [
+          "https://www.miyoushe.com/sr/home/61",
+          "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+        ]
+      },
+      {
+        "comp_id": "s2_trial_combo_sw999_phantom",
+        "name": "6欢愉5幻月游戏（数据拷贝仪养猪流银狼LV.999）",
+        "trial_viability": "全试用可玩（速升8级成型）",
+        "core_carry": [
+          "银狼LV.999",
+          "绯英"
+        ],
+        "core_supports": [
+          "星神★阿哈",
+          "爻光",
+          "花火",
+          "知更鸟·晴歌"
+        ],
+        "key_emblems_and_halos": [
+          "幻月游戏星徽",
+          "欢愉星徽"
+        ],
+        "key_equipments": [
+          "数据拷贝仪LV.3",
+          "幻月游戏卡带",
+          "星核猎手卡带"
+        ],
+        "trigger_conditions": [
+          "拿到幻月游戏卡带或数据拷贝仪LV.3，且欢愉/幻月游戏低费卡胡牌时极易滚雪球"
+        ],
+        "flexible_substitutes": [
+          "银狼LV.999亦可配合连击组件走连击变体；绯英可通过欢愉+终结技永久叠伤作为双核或主C"
+        ],
+        "pivot_out_conditions": [
+          "若8级搜牌期迟迟未见银狼LV.999或阿哈，可由绯英/爻光或砂金·戏浪接管输出"
+        ],
+        "evidence_sources": [
+          "https://act.miyoushe.com/sr/event/currency-wars/index.html",
+          "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header",
+          "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y5csa5/trial_tierlist_cn_streamer_showcase_update/"
+        ]
+      },
+      {
+        "comp_id": "s2_trial_combo_anaxa_dream",
+        "name": "梦境转/连击那刻夏",
+        "trial_viability": "全试用可玩（攻略推荐高频体系）",
+        "core_carry": [
+          "那刻夏"
+        ],
+        "core_supports": [
+          "阿格莱雅",
+          "大丽花",
+          "星期日",
+          "刻律德菈"
+        ],
+        "key_emblems_and_halos": [
+          "连击星徽",
+          "梦境交织星徽"
+        ],
+        "key_equipments": [
+          "反重力皮靴",
+          "火力风暴潮",
+          "星航履"
+        ],
+        "trigger_conditions": [
+          "拿取【连击星徽】或【梦境交织星徽】给那刻夏，利用战技永久积攒【魔术技巧】打出高频追加/额外伤害"
+        ],
+        "flexible_substitutes": [
+          "可搭配6连击3奇兽花园（阿格莱雅+那刻夏双核），或4连击2小小巨人过渡"
+        ],
+        "pivot_out_conditions": [
+          "若连击牌被卡或缺乏攻速装，可转入奇兽花园或常规智识群攻"
+        ],
+        "evidence_sources": [
+          "https://www.miyoushe.com/sr/topicDetail/2183",
+          "https://www.miyoushe.com/sr/wiki/content/8371/detail?bbs_presentation_style=no_header",
+          "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y5csa5/trial_tierlist_cn_streamer_showcase_update/"
+        ]
+      },
+      {
+        "comp_id": "s2_trial_hysilens_dot_or_beast_garden",
+        "name": "7持续伤害3奇兽花园（海瑟音核心）/ 仙舟海瑟音转10奇兽花园",
+        "trial_viability": "全试用可玩（上分轮椅体系）",
+        "core_carry": [
+          "海瑟音",
+          "翡翠"
+        ],
+        "core_supports": [
+          "卡芙卡",
+          "黑天鹅",
+          "椒丘",
+          "昔涟"
+        ],
+        "key_emblems_and_halos": [
+          "持续伤害星徽",
+          "奇兽花园星徽",
+          "仙舟舰队星徽"
+        ],
+        "key_equipments": [
+          "虫洞掘进钻头（给昔涟凑2召唤补脆弱覆盖）",
+          "行星钻地弹",
+          "掩体生成枪"
+        ],
+        "trigger_conditions": [
+          "前期持续伤害（桂乃芬/黑天鹅/海瑟音）来牌顺利，速升9级补齐7DoT或向10奇兽花园+3星翡翠过渡"
+        ],
+        "flexible_substitutes": [
+          "2召唤带钻头昔涟可改善全队脆弱覆盖率；前期缺海瑟音可先用卡芙卡/黑天鹅过渡"
+        ],
+        "pivot_out_conditions": [
+          "若遇到【净化身心】词缀，注意在敌方半血清除负面后及时补挂DoT"
+        ],
+        "evidence_sources": [
+          "https://act.miyoushe.com/sr/event/currency-wars/index.html",
+          "https://www.miyoushe.com/sr/home/61",
+          "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y5csa5/trial_tierlist_cn_streamer_showcase_update/"
+        ]
+      },
+      {
+        "comp_id": "s2_trial_qianxing_sandgold_pearl",
+        "name": "1巡海游侠4千星商会（浪浪仙+深度学习真珠）",
+        "trial_viability": "全试用可玩（6级搜牌体系）",
+        "core_carry": [
+          "砂金·戏浪",
+          "真珠"
+        ],
+        "core_supports": [
+          "星神★阿哈",
+          "托帕&账账",
+          "爻光",
+          "雪衣",
+          "千冶·刃",
+          "不死途"
+        ],
+        "key_emblems_and_halos": [
+          "前台专家（砂金·戏浪）",
+          "心灵激励师/黑洞引力（真珠）",
+          "闭关（知更鸟·晴歌备战席蹭经济）"
+        ],
+        "key_equipments": [
+          "反重力皮靴（真珠/阿哈）",
+          "火力风暴潮（砂金·戏浪）",
+          "永动机（雪衣）",
+          "绝对热量"
+        ],
+        "trigger_conditions": [
+          "千星商会经济顺畅且拿到三鞋真珠或砂金·戏浪时，真珠深度学习前台属性并配合阿哈反重力靴加快阿哈时刻"
+        ],
+        "flexible_substitutes": [
+          "雪衣可作为0T锁行动值插件；4费星神★阿哈在商店升费前可先留一张提升高费出率"
+        ],
+        "pivot_out_conditions": [
+          "若千星商会经济未启动，可转为常规追击或3欢愉过渡"
+        ],
+        "evidence_sources": [
+          "https://act.miyoushe.com/sr/event/currency-wars/index.html#/lineup/6aecbbb6267945d9413ab4cd",
+          "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y5csa5/trial_tierlist_cn_streamer_showcase_update/"
+        ]
+      },
+      {
+        "comp_id": "s2_trial_the_herta_late_scaling",
+        "name": "大黑塔群攻后期体系（搭配星际和平保险/雪衣）",
+        "trial_viability": "全试用可玩（前期偏弱、大后期上限极高）",
+        "core_carry": [
+          "大黑塔",
+          "翡翠"
+        ],
+        "core_supports": [
+          "雪衣",
+          "知更鸟·晴歌",
+          "星神★阿哈",
+          "风堇"
+        ],
+        "key_emblems_and_halos": [
+          "群攻概念股（S2 content_id=8612）"
+        ],
+        "key_equipments": [
+          "追逐星辰",
+          "行星钻地弹",
+          "永动机"
+        ],
+        "trigger_conditions": [
+          "前期血量健康或拿到【星际和平保险】兜底时，大黑塔在2~3位面成型后清场与单体爆破能力显著抬升"
+        ],
+        "flexible_substitutes": [
+          "若走无生存位纯后台增伤路线，可考虑外挂雪衣锁行动值争取0T斩杀Boss"
+        ],
+        "pivot_out_conditions": [
+          "若1~2位面血量过低且无保命策略，可先用其他低费强力过渡核稳血"
+        ],
+        "evidence_sources": [
+          "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y5csa5/trial_tierlist_cn_streamer_showcase_update/",
+          "https://bbs.mihoyo.com/sr/wiki/content/8612/detail?bbs_presentation_style=no_header"
+        ]
+      }
+    ]
   }
 }

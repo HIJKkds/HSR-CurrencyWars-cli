@@ -1,0 +1,213 @@
+{
+  "schema_version": "3.0",
+  "season": "S2「入画奇航」（V4.7）",
+  "updated_at": "2026-12-07",
+  "emblem_tech_matrix": [
+    {
+      "emblem": "梦境交织星徽",
+      "priority": "S+",
+      "core_partners": [
+        "大丽花",
+        "花火"
+      ],
+      "best_carriers": [
+        "那刻夏",
+        "黄泉",
+        "大黑塔",
+        "瓦尔特"
+      ],
+      "mechanic": "共舞触发额外回合并自动行动，+20%前后台强度+10速度，配合大丽花共舞效果+极高概率形成高频死循环。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "autochess/data/dreamweave_weights.json",
+        "https://www.miyoushe.com/sr/home/61"
+      ]
+    },
+    {
+      "emblem": "小小巨人星徽",
+      "priority": "S+",
+      "core_partners": [
+        "花火",
+        "缇宝",
+        "藿藿",
+        "符玄",
+        "刻律德菈"
+      ],
+      "best_carriers": [
+        "瓦尔特",
+        "那刻夏",
+        "大黑塔"
+      ],
+      "mechanic": "每点身高+20%前后台强度（最高6点=+120%独立面板），顺带白嫖4~6小小巨人全队易伤/减伤。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header",
+        "https://www.miyoushe.com/sr/home/61"
+      ]
+    },
+    {
+      "emblem": "连击星徽",
+      "priority": "S",
+      "core_partners": [
+        "那刻夏",
+        "丹恒·饮月"
+      ],
+      "best_carriers": [
+        "瓦尔特",
+        "大黑塔",
+        "丹恒·饮月"
+      ],
+      "mechanic": "+20%基础连击率，连击额外回合增伤+50%，踩连击地格吃4/6/8连击独立真伤区。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    },
+    {
+      "emblem": "欢愉星徽",
+      "priority": "A+",
+      "core_partners": [
+        "星神★阿哈",
+        "爻光",
+        "火花"
+      ],
+      "best_carriers": [
+        "绯英",
+        "砂金·戏浪",
+        "银狼LV.999"
+      ],
+      "mechanic": "获阿哈20%属性提高与欢愉技【极乐漩涡】，加速开出6/8欢愉四星阿哈4装+棱彩晶矿。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/knowledge/currency_wars_s2_kb.json"
+      ]
+    },
+    {
+      "emblem": "追击星徽",
+      "priority": "A+",
+      "core_partners": [
+        "飞霄",
+        "不死途",
+        "翡翠"
+      ],
+      "best_carriers": [
+        "那刻夏",
+        "砂金·戏浪"
+      ],
+      "mechanic": "所有伤害视为追击伤害且行动后自拉条10%，驱动飞霄叠飞黄与高阶追击KO斩杀。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    {
+      "emblem": "能量星徽",
+      "priority": "A",
+      "core_partners": [
+        "昔涟",
+        "大黑塔",
+        "绯英"
+      ],
+      "best_carriers": [
+        "黄泉",
+        "绯英",
+        "大黑塔"
+      ],
+      "mechanic": "所有伤害视为终结技伤害且开大固定回10能，触发4/6能量全队开大与50%/极高概率增幅。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    },
+    {
+      "emblem": "仙舟舰队星徽",
+      "priority": "A",
+      "core_partners": [
+        "景元",
+        "丹恒·饮月",
+        "符玄"
+      ],
+      "best_carriers": [
+        "黄泉",
+        "大黑塔"
+      ],
+      "mechanic": "享受战前简易装临时升级及舰队等级乘区（每件装备+4%增幅，最高4倍）与星槎真伤结算。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "https://www.miyoushe.com/sr/home/61"
+      ]
+    },
+    {
+      "emblem": "持续伤害星徽",
+      "priority": "A",
+      "core_partners": [
+        "卡芙卡",
+        "海瑟音",
+        "黑天鹅"
+      ],
+      "best_carriers": [
+        "高频多动辅助/副C"
+      ],
+      "mechanic": "攻击附加【业火】（300%火DoT），高频驱动深红荆棘叠层与7/9持续伤害质变。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    },
+    {
+      "emblem": "群攻星徽",
+      "priority": "A",
+      "core_partners": [
+        "大黑塔",
+        "翡翠",
+        "黄泉"
+      ],
+      "best_carriers": [
+        "大黑塔",
+        "绯英",
+        "千冶·刃"
+      ],
+      "mechanic": "每名敌人+8%前后台强度（最多+40%），凑6群攻【灵魂】35%记录真伤爆破。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    },
+    {
+      "emblem": "反击星徽",
+      "priority": "B+",
+      "core_partners": [
+        "刃",
+        "云璃",
+        "克拉拉"
+      ],
+      "best_carriers": [
+        "后台挂件",
+        "刃"
+      ],
+      "mechanic": "前台受击拉条10%+20%增伤(叠10层)；后台使反击王无视30%防御。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    {
+      "emblem": "召唤星徽/守护星徽/治疗星徽/击破星徽",
+      "priority": "B",
+      "core_partners": [
+        "遐蝶",
+        "砂金",
+        "风堇",
+        "流萤"
+      ],
+      "best_carriers": [
+        "特定主C或补档位"
+      ],
+      "mechanic": "偏功能补档（6召唤/高星魂流萤击破/死龙补奶/裁定补盾），常规泛用性低于S+星徽。",
+      "evidence_sources": [
+        "autochess/data/equipment.json",
+        "autochess/data/bonds.json"
+      ]
+    }
+  ]
+}

@@ -493,7 +493,9 @@
       "图标": "https://act-upload.mihoyo.com/sr-wiki/2026/11/01/378307503/d35a86d4ae98ecc80ac2d4c4b88968ad_8523234492119321414.png",
       "类型": "投资环境",
       "介绍": "开局时获得【群攻】角色，【群攻】角色的刷新概率提高。"
-    }
+    },
+    "legacy_s1_duplicate": true,
+    "season_note": "S1旧版词条（无初始简易装备），S2新版请以content_id=8612为准"
   },
   {
     "content_id": 8586,

@@ -470,5 +470,183 @@ class CwSimRegressionTests(unittest.TestCase):
 
 
 
+
+    def test_v3_sequential_step_affordance_mask_and_parity(self):
+        from cw_sim.calibrator import evaluate_parity_check
+        from cw_sim.environment import StandaloneCurrencyWarEnv
+        env = StandaloneCurrencyWarEnv()
+        obs = env.start_episode(seed=101)
+        self.assertEqual(obs["affordance"], "board_prep")
+        self.assertEqual(len(obs["parity_features_148"]), 148)
+        mask = obs["affordance_mask"]
+        self.assertTrue(any(mask["buy_slot"]))
+        buy_idx = next(i for i, ok in enumerate(mask["buy_slot"]) if ok)
+        obs, _r, done, info = env.step({"type": "buy_slot", "slot_idx": buy_idx})
+        self.assertTrue(info["valid"])
+        self.assertFalse(done)
+        if any(obs["affordance_mask"]["deploy"]):
+            dep_idx = next(i for i, ok in enumerate(obs["affordance_mask"]["deploy"]) if ok)
+            obs, _r, _d, info = env.step({"type": "deploy", "index": dep_idx})
+            self.assertTrue(info["valid"])
+        obs, _r, _d, info = env.step({"type": "end_prep"})
+        self.assertTrue(info["valid"])
+        self.assertTrue(evaluate_parity_check(env.bundle)["passed"])
+
+    def test_v3_special_entity_locks_and_growth_stacks(self):
+        from cw_sim.environment import StandaloneCurrencyWarEnv
+        from cw_sim.schemas import CharacterSpec
+        env = StandaloneCurrencyWarEnv()
+        env.start_episode(seed=202)
+        pepe_spec = CharacterSpec(name="佩佩", cost=1, bonds=("银河学者",), role_types=("辅助",), preferred_row="back")
+        pepe = env._make_unit(pepe_spec, zone="back", slot_idx=0)
+        pepe.equipped_items.append("火力风暴潮")
+        env.field_units.append(pepe)
+        self.assertTrue(pepe.unmovable)
+        self.assertTrue(pepe.equipment_locked)
+        self.assertTrue(pepe.unsellable)
+        self.assertEqual(env.sell_unit(pepe.uid), 0)
+        self.assertFalse(env.retract_unit(pepe.uid))
+        self.assertFalse(env.swap_unit_zone(pepe.uid))
+        env._advance_growth_stacks(won=True)
+        # In-combat growth equipment must NOT persist cross-round stacks
+        self.assertEqual(pepe.item_stacks.get("火力风暴潮", 0.0), 0.0)
+        # Cross-round gear (红烧狮子头) and permanent-scaling roles (那刻夏/绯英/海瑟音/白厄/飞霄) DO persist
+        anaxa_spec = CharacterSpec(name="那刻夏", cost=1, bonds=("奇兽花园", "连击"), role_types=("输出",), preferred_row="back")
+        anaxa = env._make_unit(anaxa_spec, zone="back", slot_idx=1)
+        anaxa.equipped_items.append("红烧狮子头")
+        env.field_units.append(anaxa)
+        env._advance_growth_stacks(won=True)
+        self.assertGreater(anaxa.item_stacks.get("红烧狮子头", 0.0), 0.0)
+        self.assertGreater(anaxa.item_stacks.get("__role_growth__:那刻夏", 0.0), 0.0)
+
+    def test_v3_account_profile_default_trial_and_custom_scaling(self):
+        from cw_sim.combat_model import DualAxisCombatModel
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.schemas import SimActiveModifiers, SimUnit
+        import random
+        bundle = load_sim_data()
+        cm = DualAxisCombatModel(bundle)
+        u = SimUnit(uid=1, role_name="阿格莱雅", cost=5, star=2, bonds=("连击", "奇兽花园"), role_types=("主c",), preferred_row="front", zone="front")
+        mods = SimActiveModifiers()
+        rep_trial = cm.resolve_battle(stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20", field_units=[u], modifiers=mods, rng=random.Random(1), account_profile={"preset": "trial_only"})
+        rep_whale = cm.resolve_battle(stage_id="3-7", plane=3, node_type="boss", difficulty="A8_20", field_units=[u], modifiers=mods, rng=random.Random(1), account_profile={"preset": "owned_2_1"})
+        self.assertGreater(rep_whale.team_power, rep_trial.team_power)
+
+    def test_v3_unit_linkages_and_structured_bond_curves(self):
+        from cw_sim.combat_model import DualAxisCombatModel, compute_bond_tier_bonus
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.schemas import SimUnit
+        bundle = load_sim_data()
+        cm = DualAxisCombatModel(bundle)
+        # 1. 仙舟舰队 / 星核猎手 / 千星商会不再归零或高档倒挂
+        xz6 = compute_bond_tier_bonus(bundle, {"仙舟舰队": 6}, plane=3)
+        self.assertGreater(xz6[0], 1.5)
+        sh3 = compute_bond_tier_bonus(bundle, {"星核猎手": 3}, plane=3)
+        sh2 = compute_bond_tier_bonus(bundle, {"星核猎手": 2}, plane=3)
+        self.assertGreater(sh3[0], sh2[0])
+        qx4 = compute_bond_tier_bonus(bundle, {"千星商会": 4}, plane=3)
+        qx3 = compute_bond_tier_bonus(bundle, {"千星商会": 3}, plane=3)
+        self.assertGreater(qx4[0], qx3[0])
+        # 2. 少女乐队 2 人不激活，4 人激活
+        gb2 = compute_bond_tier_bonus(bundle, {"少女乐队": 2}, plane=3)
+        gb4 = compute_bond_tier_bonus(bundle, {"少女乐队": 4}, plane=3)
+        self.assertEqual(gb2[0], 1.0)
+        self.assertGreater(gb4[0], 1.5)
+        # 3. 击破不再白嫖满额 EHP
+        br4 = compute_bond_tier_bonus(bundle, {"击破": 4}, plane=3)
+        self.assertEqual(br4[1], 1.0)
+        # 4. 三月七·巡猎拜师 + 不死途巡海游侠 + 丹恒双龙吟显式联动生效
+        m7 = SimUnit(uid=1, role_name="三月七·巡猎", cost=1, star=2, bonds=("开拓银轨", "追击"), role_types=("辅助",), preferred_row="back", zone="back", equipped_items=["火力风暴潮"], item_stacks={"__role_growth__:三月七·巡猎": 4.0})
+        dh = SimUnit(uid=2, role_name="丹恒·饮月", cost=5, star=2, bonds=("双龙吟", "开拓银轨"), role_types=("主c",), preferred_row="front", zone="front")
+        bst = SimUnit(uid=3, role_name="不死途", cost=5, star=2, bonds=("巡海游侠", "追击"), role_types=("主c",), preferred_row="back", zone="back")
+        ab = cm.compute_active_bonds([m7, dh, bst])
+        self.assertEqual(ab.get("巡海游侠"), 2)
+        l_dps, l_ehp, notes = cm.unit_linkage_multiplier([m7, dh, bst], ab)
+        self.assertGreater(l_dps, 1.15)
+        self.assertGreater(l_ehp, 1.02)
+        self.assertTrue(any("三月七拜师" in n for n in notes))
+
+    def test_v3_p2_bonds_variants_parser_encounter_teabreak_and_runtime(self):
+        import json
+        from pathlib import Path
+        from cw_sim.data_loader import load_sim_data
+        from cw_sim.effect_parser import parse_adventure_effect, parse_modal_effect
+        from cw_sim.environment import SimConfig, StandaloneCurrencyWarEnv
+        from cw_sim.nodes import _resolve_encounter, _resolve_tea_break
+        from cw_sim.schemas import CombatReport
+
+        # 1. sync_data 保留 variants 与 extra_rules
+        bonds_raw = json.loads(Path("cw_sim/data/bonds.json").read_text(encoding="utf-8"))["by_name"]
+        self.assertIn("variants", bonds_raw["幻月游戏"])
+        self.assertGreaterEqual(len(bonds_raw["少女乐队"].get("extra_rules") or []), 4)
+        self.assertGreaterEqual(len(bonds_raw["仙舟舰队"].get("extra_rules") or []), 6)
+
+        # 2. effect_parser 光环非 approx 覆盖率 >= 90%，且特殊棱彩卡/冒险伙伴解析准确
+        modals_raw = json.loads(Path("cw_sim/data/modals.json").read_text(encoding="utf-8"))
+        halos = modals_raw.get("halo") or []
+        non_approx = sum(
+            1 for h in halos
+            if not parse_modal_effect(h.get("name", ""), h.get("description") or h.get("effect") or "", kind="halo").get("approx")
+        )
+        self.assertGreaterEqual(non_approx / max(1, len(halos)), 0.90)
+        eff_long = parse_modal_effect("长线利好", "花费金币进行30次刷新后，获得20金币，之后在本局游戏中，只需要1金币就能刷新。", kind="env")
+        self.assertEqual(eff_long.get("refresh_milestone_count"), 30)
+        self.assertEqual(eff_long.get("refresh_milestone_gold"), 20)
+        self.assertEqual(eff_long.get("refresh_milestone_cost_delta"), -1)
+        self.assertNotIn("instant_gold", eff_long)
+        eff_sh = parse_modal_effect("二手市场", "商店刷新20次后，获得30金币和【员工投影仪】。", kind="env")
+        self.assertEqual(eff_sh.get("refresh_milestone_count"), 20)
+        self.assertEqual(eff_sh.get("refresh_milestone_gold"), 30)
+        self.assertNotIn("basic_item_drops", eff_sh)
+        eff_cap = parse_modal_effect("本金充裕+", "获得45金币。每次进入新节点时，若拥有超过50金币，每额外10金币就会获得1次免费刷新(最多3次)。", kind="strategy")
+        self.assertEqual(eff_cap.get("instant_gold"), 45)
+        self.assertNotIn("round_gold_bonus", eff_cap)
+        self.assertIn("hero_copies", parse_adventure_effect("菇菇兔"))
+
+        # 3. 遭遇战奖励延迟至战后胜利发放（战败不给）
+        bundle = load_sim_data()
+        env = StandaloneCurrencyWarEnv(SimConfig(difficulty="standard", seed=19), bundle=bundle)
+        class _PickDanger:
+            def choose_modal_card(self, kind, options, e):
+                return options[-1]
+        gold_before = env.gold
+        bag_before = len(env.bag_items)
+        _resolve_encounter(env, _PickDanger())
+        self.assertEqual(env.gold, gold_before)
+        self.assertEqual(len(env.bag_items), bag_before)
+        self.assertIsNotNone(env._pending_encounter_reward)
+        env._settle_pending_encounter_reward(won=False)
+        self.assertEqual(env.gold, gold_before)
+        self.assertEqual(len(env.bag_items), bag_before)
+        _resolve_encounter(env, _PickDanger())
+        env._settle_pending_encounter_reward(won=True)
+        self.assertGreaterEqual(env.gold, gold_before)
+        self.assertGreater(len(env.bag_items), bag_before)
+
+        # 4. 下午茶过滤 UI 按钮“聊一聊”并最多抽 3 项
+        seen_tb = []
+        class _InspectTeaBreak:
+            def choose_modal_card(self, kind, options, e):
+                seen_tb.extend(options)
+                return options[0]
+        _resolve_tea_break(env, _InspectTeaBreak(), plane=1)
+        self.assertLessEqual(len(seen_tb), 3)
+        self.assertTrue(all("聊一聊" not in str(o.get("name", "")) for o in seen_tb))
+
+        # 5. 黑市主理人(翡翠) 轮换补给 & 幻乐之主(星神★阿哈) 商店升阶卡池守恒
+        if "翡翠" in bundle.characters:
+            jade = env._make_unit(bundle.characters["翡翠"], zone="back", slot_idx=0)
+            env.pool.consume_copy("翡翠", 1)
+            env.field_units.append(jade)
+            g0 = env.gold
+            env._advance_growth_stacks(won=True)
+            self.assertGreater(env.gold, g0)
+        if "星神★阿哈" in bundle.characters:
+            aha = env._make_unit(bundle.characters["星神★阿哈"], zone="back", slot_idx=1)
+            env.pool.consume_copy("星神★阿哈", 1)
+            env.field_units.append(aha)
+            env.refresh_shop(free=True)
+            self.assertEqual(env.pool_accounting()["delta"], 0)
+
 if __name__ == "__main__":
     unittest.main()

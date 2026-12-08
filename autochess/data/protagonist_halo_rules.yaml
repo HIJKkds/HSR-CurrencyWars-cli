@@ -653,14 +653,14 @@ rules:
     halo_id: halo_034
     title: 终结火铳
     impact_level: medium
-    decision_notes: 施放终结技后发射递增火球，优先分配给高频回能大招角色并提升【能源电池】权重
+    decision_notes: 施放终结技后发射递增火球，优先分配给高频回能大招角色并提升【光能电池】权重
     target_constraints:
       preferred_bonds:
       - 能量
       - 群攻
     runtime_effects:
       item_weight_bonuses:
-        能源电池: 1.35
+        光能电池: 1.35
       behavior_flags:
         ultimate_spam_scaler: true
 
@@ -715,14 +715,14 @@ rules:
     halo_id: halo_048
     title: 终结精英
     impact_level: medium
-    decision_notes: 获得 30% 增伤与 50% 终结技增伤，优先配给大招核心输出并提升【能源电池】权重
+    decision_notes: 获得 30% 增伤与 50% 终结技增伤，优先配给大招核心输出并提升【光能电池】权重
     target_constraints:
       preferred_bonds:
       - 能量
       - 群攻
     runtime_effects:
       item_weight_bonuses:
-        能源电池: 1.3
+        光能电池: 1.3
       behavior_flags:
         ultimate_carry_boost: true
 
@@ -795,7 +795,7 @@ rules:
       - 能量
     runtime_effects:
       item_weight_bonuses:
-        能源电池: 1.35
+        光能电池: 1.35
       behavior_flags:
         extends_combat_action_countdown: true
 

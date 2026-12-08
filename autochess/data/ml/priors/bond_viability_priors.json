@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.2",
+  "schema_version": "3.0",
   "generated_at": "2026-12-06T09:29:40Z",
   "season": "S2_入画奇航",
   "description": "S2 羁绊独立收益与单卡解耦权重：惩罚硬凑低收益/难成型高阶羁绊，但不连坐削弱羁绊内强力单卡。",
@@ -10,13 +10,6 @@
       "high_tier_penalty": 0.0,
       "avoid_force": false,
       "note": "版本统治级，那刻夏/瓦尔特/饮月核心体系"
-    },
-    "交织梦境": {
-      "tier": "T0",
-      "viability_score": 0.98,
-      "high_tier_penalty": 0.0,
-      "avoid_force": false,
-      "note": "0 AV 死循环核心副羁绊，牵线花火/黄泉/飞霄质变"
     },
     "持续伤害": {
       "tier": "T0",
@@ -89,13 +82,6 @@
       "avoid_force": false,
       "note": "核心依赖4费刃，云璃/万敌仅前期打工"
     },
-    "星城商会": {
-      "tier": "T2",
-      "viability_score": 0.65,
-      "high_tier_penalty": -5.0,
-      "avoid_force": false,
-      "note": "偏后期运营"
-    },
     "幻月游戏": {
       "tier": "T3_trap",
       "viability_score": 0.42,
@@ -134,7 +120,7 @@
         "海瑟音",
         "赛飞儿"
       ],
-      "note": "奇美拉速度慢直伤刮痧且缺副羁绊，严禁硬凑，但单卡那刻夏/风堇/海瑟音/赛飞儿顶级"
+      "note": "奇美拉速度慢直伤刮痧且缺副羁绊，尽量避免硬凑，但单卡那刻夏/风堇/海瑟音/赛飞儿顶级"
     },
     "云上五骁": {
       "tier": "T3_trap",
@@ -148,7 +134,7 @@
         "丹恒·饮月",
         "景元"
       ],
-      "note": "5骁发力极晚人口占用大，全试用严禁硬凑，单卡刃/白露/镜流可用"
+      "note": "5骁发力极晚人口占用大，全试用尽量避免硬凑，单卡刃/白露/镜流可用"
     },
     "击破": {
       "tier": "T3_trap",
@@ -175,7 +161,7 @@
         "白露",
         "娜塔莎"
       ],
-      "note": "禁止刻意凑高阶治疗羁绊（挤占输出人口），单挂顶级生存位即可"
+      "note": "不建议刻意凑高阶治疗羁绊（挤占输出人口），单挂顶级生存位即可"
     },
     "守护": {
       "tier": "T3_no_force",
@@ -187,7 +173,7 @@
         "符玄",
         "真珠"
       ],
-      "note": "禁止刻意凑守护羁绊（仅存护砂金吃盾且盾薄），单挂符玄防秒杀即可"
+      "note": "不建议刻意凑守护羁绊（仅存护砂金吃盾且盾薄），单挂符玄防秒杀即可"
     },
     "黄金大饭店": {
       "tier": "T3_trap",
@@ -200,6 +186,144 @@
         "万敌"
       ],
       "note": "平均费用过高且成员机制割裂，不刻意凑4饭店，但昔涟顶级通用拐"
+    },
+    "梦境交织": {
+      "tier": "T0",
+      "viability_score": 0.98,
+      "high_tier_penalty": 0.0,
+      "avoid_force": false,
+      "note": "0 AV 死循环核心副羁绊，牵线花火/黄泉/飞霄质变"
+    },
+    "千星商会": {
+      "tier": "T2",
+      "viability_score": 0.65,
+      "high_tier_penalty": -5.0,
+      "avoid_force": false,
+      "note": "偏后期运营"
+    },
+    "巡海游侠": {
+      "viability_score": 0.85,
+      "force_penalty": 0.0,
+      "is_trap_bond": false,
+      "stage_positioning": "后期锁血",
+      "exempt_strong_units": [
+        "不死途"
+      ],
+      "notes": "5费不死途独立羁绊，2阶按星级2/4/8倍提供伤速增幅，极配千星商会与3星低费主C。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8236/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    "盗火行者": {
+      "viability_score": 0.25,
+      "force_penalty": 0.8,
+      "is_trap_bond": true,
+      "stage_positioning": "手动专精/自动禁用",
+      "exempt_strong_units": [],
+      "notes": "白厄独立羁绊需手动拖动喂卡5秒积攒薪火，自动模式尽量避免强玩。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8235/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    "黑市主理人": {
+      "viability_score": 0.82,
+      "force_penalty": 0.0,
+      "is_trap_bond": false,
+      "stage_positioning": "后期锁血",
+      "exempt_strong_units": [
+        "翡翠"
+      ],
+      "notes": "5费翡翠独立羁绊开启黑市商店并提供收债人充能追击，无缝融入群攻与千星商会。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8234/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    "双龙吟": {
+      "viability_score": 0.92,
+      "force_penalty": 0.0,
+      "is_trap_bond": false,
+      "stage_positioning": "后期锁血",
+      "exempt_strong_units": [
+        "丹恒·腾荒",
+        "丹恒·饮月"
+      ],
+      "notes": "饮月与腾荒同场仅占1人口且腾荒复制饮月装备；腾荒为T0单保生存位，饮月高星魂/奇缘质变。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8233/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    "机心巧匠": {
+      "viability_score": 0.6,
+      "force_penalty": 0.1,
+      "is_trap_bond": false,
+      "stage_positioning": "后期补伤",
+      "exempt_strong_units": [
+        "克拉拉"
+      ],
+      "notes": "5费克拉拉独立羁绊跨节点改装史瓦罗，上手偏晚时叠层节奏受限。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8232/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    "幻乐之主": {
+      "viability_score": 0.95,
+      "force_penalty": 0.0,
+      "is_trap_bond": false,
+      "stage_positioning": "中期过渡/后期锁血",
+      "exempt_strong_units": [
+        "星神★阿哈"
+      ],
+      "notes": "欢愉>=2核心引擎，4->5->7费升格解锁神迹与欢愉万相；欢愉<2人勿强留。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8231/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    "召唤": {
+      "viability_score": 0.78,
+      "force_penalty": 0.05,
+      "is_trap_bond": false,
+      "stage_positioning": "中期过渡/后期锁血",
+      "exempt_strong_units": [
+        "遐蝶",
+        "风堇",
+        "昔涟",
+        "丹恒·腾荒",
+        "景元"
+      ],
+      "notes": "2/4/6召唤稳定增伤，遐蝶/奇缘景元/昔涟核心羁绊。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
+    },
+    "星间旅人": {
+      "viability_score": 0.74,
+      "force_penalty": 0.05,
+      "is_trap_bond": false,
+      "stage_positioning": "中期过渡/功能外挂",
+      "exempt_strong_units": [
+        "砂金",
+        "风堇",
+        "昔涟"
+      ],
+      "notes": "多为高质通辅与强功能单卡外挂，常规2-4阶顺带凑齐即可。",
+      "evidence_sources": [
+        "autochess/data/bonds.json",
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
+      ]
     }
-  }
+  },
+  "updated_at": "2026-12-07",
+  "total_bonds": 29,
+  "evidence_sources": [
+    "autochess/data/bonds.json",
+    "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header",
+    "https://www.gcores.com/talks/1313380"
+  ]
 }

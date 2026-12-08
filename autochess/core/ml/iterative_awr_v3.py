@@ -1,0 +1,573 @@
+# -*- coding: utf-8 -*-
+"""core/ml/iterative_awr_v3.py - 货币战争 3.0 Iterative AWR / DAgger 高难自博弈巩固管线。
+
+特性：
+1. 引入与货币战争非线性怪物血量曲线（1-1:100 -> 2-1:220 -> 3-1:400 -> 3-7:1101）及高难档位（A8_20 -> A8_35 -> A8_50）对齐的超线性惩罚；
+2. 采用纯属性驱动（零硬编码角色名）的强力顺序式专家策略执行 DAgger 纠偏与负样本对比，覆盖换阵升级（retract/sell_field+deploy）、前排/后排站位、备战席清理、10 级节奏与 3-7 首领冲刺；
+3. 从已有权重热启动，在 standard + A8_20 + A8_35 + A8_50 多档位与多账号配置上联合巩固，并在独立未见种子集上做客观闭环评测。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+
+from core.decision.unified_v3_guard import (
+    OFF_BUY_SLOT,
+    OFF_DEPLOY,
+    OFF_EQUIP_PAIR,
+    OFF_MACRO,
+    OFF_MODAL_PICK,
+    OFF_RETRACT,
+    OFF_SELL_BENCH,
+    OFF_SELL_FIELD,
+    OFF_SWAP_ZONE,
+    OFF_WRENCH_DETACH,
+    UNIFIED_ACTION_DIM,
+    build_unified_affordance_mask,
+    decode_unified_action,
+)
+from core.ml.train_unified_policy_v3 import (
+    _compute_batch_loss,
+    evaluate_cw_sim_rollout,
+    load_distill_tensors,
+)
+from core.ml.unified_policy_v3 import (
+    UnifiedPolicyV3OnnxRunner,
+    UnifiedSequentialPolicyV3,
+    encode_observation_to_v3_tensors,
+    export_unified_policy_v3_onnx,
+)
+from cw_sim.agents import HeuristicSelfPlayAgent
+from cw_sim.combat_model import is_defensive_or_support_item
+from cw_sim.data_loader import load_sim_data
+from cw_sim.environment import SimConfig, StandaloneCurrencyWarEnv
+
+# Non-linear monster HP scaling pressure weights aligned with stage_power_curve (100 -> 220 -> 400 -> 1101)
+_PLANE_NONLINEAR_PENALTY = {1: 1.0, 2: 1.80, 3: 3.30}
+
+
+def _difficulty_weight(difficulty: str) -> float:
+    d = str(difficulty or "A8_20")
+    if d == "standard":
+        return 1.10
+    if d.startswith("A8_") and d[3:].isdigit():
+        lvl = int(d[3:])
+        if lvl <= 20:
+            return 1.35
+        return min(2.10, 1.35 + 0.02 * (lvl - 20))
+    return 1.20
+
+
+_ORACLE_AGENT_CACHE: Dict[int, HeuristicSelfPlayAgent] = {}
+
+
+def _get_oracle_agent(env: StandaloneCurrencyWarEnv) -> HeuristicSelfPlayAgent:
+    eid = id(env)
+    ag = _ORACLE_AGENT_CACHE.get(eid)
+    if ag is None:
+        if len(_ORACLE_AGENT_CACHE) > 64:
+            _ORACLE_AGENT_CACHE.clear()
+        ag = HeuristicSelfPlayAgent()
+        ag.on_match_start(env)
+        _ORACLE_AGENT_CACHE[eid] = ag
+    return ag
+
+
+def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], mask: List[float]) -> int:
+    """将 100% 通关率的 HeuristicSelfPlayAgent 精准桥接到 173 维统一顺序动作空间（全档位 standard~A8_50 专家教师）。"""
+    ag = _get_oracle_agent(env)
+    aff = str(obs.get("affordance") or "board_prep")
+    if aff == "card_modal_pick":
+        opts = list(obs.get("modal_options") or ())
+        kind = str(obs.get("modal_kind") or "")
+        if mask[OFF_MACRO + 3] > 0.5 and opts and ag.should_refresh_modal(kind, opts, env):
+            return OFF_MACRO + 3
+        if opts:
+            chosen = ag.choose_modal_card(kind, opts, env)
+            for i, opt in enumerate(opts[:4]):
+                if opt is chosen and mask[OFF_MODAL_PICK + i] > 0.5:
+                    return OFF_MODAL_PICK + i
+            for i in range(min(4, len(opts))):
+                if mask[OFF_MODAL_PICK + i] > 0.5:
+                    return OFF_MODAL_PICK + i
+        return OFF_MACRO + 5
+
+    if aff != "board_prep":
+        return OFF_MACRO + 5
+
+    field_units = env.field_units
+    bench_units = env.bench_units
+    plane = int(obs.get("plane", 1) or 1)
+    ag._update_main_bond(env)
+    st = ag._build_env_state(env, plane)
+
+    # 1. Frontline safety: prevent empty frontline
+    front_units = [u for u in field_units if u.zone == "front"]
+    if field_units and not front_units:
+        best_sw, best_sw_sc = -1, -1e9
+        for i, u in enumerate(field_units[:10]):
+            if mask[OFF_SWAP_ZONE + i] < 0.5:
+                continue
+            is_sustain = any(("生存" in rt or "治疗" in rt or "守护" in rt) for rt in u.role_types)
+            sc = (14.0 if u.preferred_row == "front" else 0.0) + (8.0 if is_sustain else 0.0) + u.star * 3.0 + u.cost * 1.5
+            if sc > best_sw_sc:
+                best_sw_sc, best_sw = sc, i
+        if best_sw >= 0:
+            return OFF_SWAP_ZONE + best_sw
+
+    # 2. Deploy best non-duplicate bench unit whenever pop < max_pop
+    field_names = {u.role_name for u in field_units}
+    if env.current_pop < env.max_pop and bench_units:
+        best_dp, best_dp_sc = -1, -1e9
+        for i, u in enumerate(bench_units[:9]):
+            if mask[OFF_DEPLOY + i] < 0.5:
+                continue
+            if u.role_name in field_names and not getattr(env.config, "allow_duplicate_deploy", False):
+                continue
+            sc = ag._score_unit(u, env, plane=plane, _state=st)
+            if sc > best_dp_sc:
+                best_dp_sc, best_dp = sc, i
+        if best_dp >= 0:
+            return OFF_DEPLOY + best_dp
+
+    # 3. Board Upgrade: replace weak field unit when a non-duplicate bench unit scores >= +15 higher
+    if env.current_pop >= env.max_pop and bench_units and field_units:
+        cands = [(i, u, ag._score_unit(u, env, plane=plane, _state=st)) for i, u in enumerate(bench_units[:9]) if u.role_name not in field_names]
+        if cands:
+            _, _, best_b_sc = max(cands, key=lambda x: x[2])
+            f_scored = [
+                (fi, u, ag._score_unit(u, env, plane=plane, _state=st))
+                for fi, u in enumerate(field_units[:10])
+                if mask[OFF_RETRACT + fi] > 0.5 or mask[OFF_SELL_FIELD + fi] > 0.5
+            ]
+            if f_scored:
+                weak_fi, wu, weak_f_sc = min(f_scored, key=lambda x: x[2])
+                if best_b_sc >= weak_f_sc + 15.0:
+                    if len(bench_units) < env.config.bench_size and mask[OFF_RETRACT + weak_fi] > 0.5:
+                        return OFF_RETRACT + weak_fi
+                    if mask[OFF_SELL_FIELD + weak_fi] > 0.5 and wu.star == 1:
+                        return OFF_SELL_FIELD + weak_fi
+
+    # 4. Equip bag items onto primary carry / synthesis / best matching field unit
+    if env.bag_items and field_units:
+        primary_carry = ag._resolve_primary_carry(env, plane=plane, state=st)
+        basic_set = set(env.bundle.basic_items)
+        emblem_map = getattr(env.bundle, "emblems", None) or {}
+        best_eq, best_eq_sc = -1, -1e9
+        for bi, it in enumerate(env.bag_items[:10]):
+            is_emblem = ag._is_emblem_item(it, env)
+            emblem_bond = str(emblem_map.get(it, "") or "") if is_emblem else ""
+            is_adv = (it in env.bundle.advanced_items) or it.endswith("·特权")
+            for ui, u in enumerate(field_units[:10]):
+                aidx = OFF_EQUIP_PAIR + bi * 10 + ui
+                if mask[aidx] < 0.5:
+                    continue
+                unsuitable = ag._is_item_unsuitable_for_unit(it, u, env)
+                can_synth = (it in basic_set) and any(
+                    ex in basic_set and tuple(sorted((it, ex))) in env.bundle.synthesis_recipes
+                    for ex in u.equipped_items
+                )
+                is_pc = (primary_carry is not None and u.uid == primary_carry.uid)
+                is_def_sup = is_defensive_or_support_item(it, u.role_name, u.effective_bonds)
+                if is_emblem:
+                    already = emblem_bond in u.effective_bonds
+                    sc = (-30.0 if already else 28.0) + (16.0 if emblem_bond == ag.main_bond else 4.0) + u.star * 5.0
+                elif is_def_sup:
+                    is_sustain = any(("生存" in rt or "治疗" in rt or "守护" in rt) for rt in u.role_types)
+                    sc = (-25.0 if unsuitable else 14.0) + (18.0 if is_sustain else 4.0) + (16.0 if can_synth else 0.0) + u.star * 4.0 + (8.0 if is_adv else 2.0)
+                else:
+                    sc = (
+                        (-25.0 if unsuitable else 0.0)
+                        + (36.0 if is_pc else 0.0)
+                        + (28.0 if can_synth else 0.0)
+                        + u.star * 9.0
+                        + u.cost * 4.0
+                        + (14.0 if is_adv else 3.0)
+                        + len(u.equipped_items) * 5.0
+                    )
+                if sc > best_eq_sc:
+                    best_eq_sc, best_eq = sc, aidx
+        if best_eq >= 0 and best_eq_sc > -10.0:
+            return best_eq
+
+    # 5. Buy shop cards using HeuristicSelfPlayAgent._score_role
+    buy_thresh = float(ag.dna["buy_threshold"])
+    panic = env.hp <= float(ag.dna["panic_hp_threshold"]) or (plane == 3 and env.round_index >= len(env.bundle.stage_flow) - 3)
+    gold_floor = 0 if panic else int(ag.dna["interest_floor_early"] if plane == 1 else ag.dna["interest_floor_mid"])
+
+    avail = [
+        (i, sl, ag._score_role(sl.role_name, env, plane=plane, _state=st))
+        for i, sl in enumerate(env.shop_slots[:5])
+        if not sl.purchased and not getattr(sl, "ocr_missed", False) and sl.cost <= env.gold
+    ]
+    avail.sort(key=lambda x: x[2], reverse=True)
+    need_pop = env.current_pop + len(bench_units) < env.max_pop
+    for i, sl, sc in avail:
+        if not (sc >= buy_thresh or (sl.role_name in field_names and sc >= buy_thresh - 20.0) or need_pop):
+            continue
+        if len(bench_units) >= env.config.bench_size and not env.can_immediate_merge(sl.role_name):
+            # Make room on bench if shop card is clearly better than weakest bench unit
+            b_scored = [(bi, ag._score_unit(u, env, plane=plane, _state=st)) for bi, u in enumerate(bench_units[:9]) if mask[OFF_SELL_BENCH + bi] > 0.5]
+            if b_scored:
+                wbi, wsc = min(b_scored, key=lambda x: x[1])
+                if sc > wsc + 12.0:
+                    return OFF_SELL_BENCH + wbi
+            continue
+        if mask[OFF_BUY_SLOT + i] > 0.5:
+            return OFF_BUY_SLOT + i
+
+    # 6. Level up vs Roll shop (exact HeuristicSelfPlayAgent economy tempo)
+    exp_cost = int(env.bundle.economy.get("buy_exp_cost", 4))
+    ref_cost = env.refresh_cost
+    want_exp = (
+        mask[OFF_MACRO + 0] > 0.5
+        and env.level < env.max_level
+        and env.gold - exp_cost >= gold_floor
+        and (env.level < 8 or (plane == 3 and env.level < 10))
+        and (env.level < 6 or plane >= 2 or env.gold >= gold_floor + 8)
+    )
+    if want_exp:
+        return OFF_MACRO + 0
+
+    can_roll = (
+        mask[OFF_MACRO + 1] > 0.5
+        and (
+            int(env.modifiers.free_refreshes_banked) > 0
+            or (env.gold - ref_cost >= gold_floor and (panic or env.level >= 7 or plane >= 2))
+        )
+    )
+    if can_roll:
+        return OFF_MACRO + 1
+
+    # 7. Plane 2+: sell unrelated pure carries sitting idle on bench
+    if plane >= 2 and bench_units:
+        primary_carry = ag._get_primary_carry_unit(env, plane=plane)
+        if primary_carry is not None:
+            for bi, bu in enumerate(bench_units[:9]):
+                if mask[OFF_SELL_BENCH + bi] < 0.5 or bu.equipped_items:
+                    continue
+                sp_b = env.bundle.characters.get(bu.role_name)
+                if sp_b is not None and ag._is_unrelated_pure_carry(bu.role_name, sp_b, primary_carry):
+                    return OFF_SELL_BENCH + bi
+
+    # 8. End prep
+    return OFF_MACRO + 4
+
+
+def collect_dagger_awr_trajectories(
+    model: UnifiedSequentialPolicyV3,
+    *,
+    schedule: Sequence[Tuple[str, int, str]],
+    policy_prob: float = 0.60,
+    seed_rng: int = 5000,
+) -> Tuple[Dict[str, np.ndarray], Dict[str, Any]]:
+    """在 cw_sim 上执行多档位混合策略自博弈，应用非线性怪物血量惩罚计算 AWR 权重与 DAgger 纠偏样本。"""
+    bundle = load_sim_data()
+    model_cpu = model.to("cpu").eval()
+    rng = np.random.default_rng(seed_rng)
+
+    g_list: List[np.ndarray] = []
+    e_list: List[np.ndarray] = []
+    p_list: List[np.ndarray] = []
+    h_list: List[np.ndarray] = []
+    m_list: List[np.ndarray] = []
+    act_list: List[int] = []
+    rej_list: List[int] = []
+    wt_list: List[float] = []
+    val_list: List[float] = []
+    hp_list: List[float] = []
+
+    clears_by_diff: Dict[str, int] = {}
+    counts_by_diff: Dict[str, int] = {}
+    total_steps = 0
+
+    for diff, sd, prof in schedule:
+        env = StandaloneCurrencyWarEnv(
+            SimConfig(difficulty=diff, seed=sd, account_profile={"preset": prof}),
+            bundle=bundle,
+        )
+        obs = env.start_episode(seed=sd)
+        ep_records: List[Dict[str, Any]] = []
+        same_round = 0
+        last_round = env.round_index
+
+        for _ in range(700):
+            if env.done:
+                break
+            feed = encode_observation_to_v3_tensors(obs)
+            mask_list = feed["action_mask"][0].tolist()
+            oracle_idx = _oracle_action_for_env(env, obs, mask_list)
+            with torch.no_grad():
+                probs, _, _ = model_cpu(
+                    torch.from_numpy(feed["global_feat"]),
+                    torch.from_numpy(feed["entity_feat"]),
+                    torch.from_numpy(feed["entity_present"]),
+                    torch.from_numpy(feed["history_feat"]),
+                    torch.from_numpy(feed["action_mask"]),
+                )
+                pol_idx = int(torch.argmax(probs[0]).item())
+
+            if env.round_index == last_round:
+                same_round += 1
+            else:
+                last_round = env.round_index
+                same_round = 0
+
+            # Execute mixed policy/oracle (prevent infinite prep loop)
+            if same_round >= 28 and obs.get("affordance") == "board_prep" and mask_list[OFF_MACRO + 4] > 0.5:
+                exec_idx = OFF_MACRO + 4
+            elif rng.random() < policy_prob:
+                exec_idx = pol_idx
+            else:
+                exec_idx = oracle_idx
+
+            plane_before = int(obs.get("plane", 1) or 1)
+            hp_before = int(env.hp)
+            next_obs, _, _, _ = env.step(decode_unified_action(exec_idx))
+            hp_delta = float(env.hp - hp_before)
+
+            rej = pol_idx if (pol_idx != oracle_idx and mask_list[pol_idx] > 0.5) else -1
+            ep_records.append({
+                "feed": feed,
+                "chosen_idx": oracle_idx,
+                "rejected_idx": rej,
+                "plane": plane_before,
+                "hp_delta": hp_delta,
+                "disagreed": (pol_idx != oracle_idx),
+            })
+            obs = next_obs
+            total_steps += 1
+
+        counts_by_diff[diff] = counts_by_diff.get(diff, 0) + 1
+        if env.cleared:
+            clears_by_diff[diff] = clears_by_diff.get(diff, 0) + 1
+
+        # Non-linear HP-scaling terminal & per-step AWR weight
+        prog = float(env.round_index) / 23.0
+        term_val = (0.4 + 0.6 * (env.hp / 100.0)) if env.cleared else (-1.0 + 1.1 * (prog ** 1.5))
+        d_wt = _difficulty_weight(diff)
+        for rec in ep_records:
+            p_mult = _PLANE_NONLINEAR_PENALTY.get(rec["plane"], 1.0)
+            loss_pen = max(0.0, -rec["hp_delta"]) * 0.055 * p_mult
+            base_w = (2.4 if env.cleared else 1.35) * d_wt * (0.7 + 0.35 * p_mult)
+            if rec["disagreed"]:
+                base_w *= 1.40
+            adv_w = float(np.clip(base_w + loss_pen, 0.4, 5.5))
+            step_val = float(np.clip(term_val - loss_pen * 0.15, -1.0, 1.0))
+
+            f = rec["feed"]
+            g_list.append(f["global_feat"][0])
+            e_list.append(f["entity_feat"][0])
+            p_list.append(f["entity_present"][0])
+            h_list.append(f["history_feat"][0])
+            m_list.append(f["action_mask"][0])
+            act_list.append(int(rec["chosen_idx"]))
+            rej_list.append(int(rec["rejected_idx"]))
+            wt_list.append(adv_w)
+            val_list.append(step_val)
+            hp_list.append(float(np.clip(rec["hp_delta"], -40.0, 20.0)))
+
+    data = {
+        "global_feat": np.stack(g_list, axis=0).astype(np.float32),
+        "entity_feat": np.stack(e_list, axis=0).astype(np.float32),
+        "entity_present": np.stack(p_list, axis=0).astype(np.float32),
+        "history_feat": np.stack(h_list, axis=0).astype(np.float32),
+        "action_mask": np.stack(m_list, axis=0).astype(np.float32),
+        "chosen_idx": np.asarray(act_list, dtype=np.int64),
+        "rejected_idx": np.asarray(rej_list, dtype=np.int64),
+        "adv_weight": np.asarray(wt_list, dtype=np.float32),
+        "value_target": np.asarray(val_list, dtype=np.float32),
+        "hp_delta_target": np.asarray(hp_list, dtype=np.float32),
+    }
+    stats = {
+        "steps": total_steps,
+        "clear_rates": {
+            d: round(clears_by_diff.get(d, 0) / max(1, counts_by_diff[d]), 4)
+            for d in sorted(counts_by_diff)
+        },
+        "pairwise_corrections": sum(1 for r in rej_list if r >= 0),
+    }
+    return data, stats
+
+
+def _concat_tensor_dicts(a: Dict[str, np.ndarray], b: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
+    return {k: np.concatenate([a[k], b[k]], axis=0) for k in a}
+
+
+def _build_consolidation_schedule(round_idx: int, seed_base: int) -> List[Tuple[str, int, str]]:
+    """Balanced multi-tier curriculum covering standard, A8_20 (primary target), and A8_35/A8_50 scaling."""
+    profiles = ("trial_only", "owned_0_1", "owned_2_1")
+    sched: List[Tuple[str, int, str]] = []
+    # 6 standard + 10 A8_20 + 4 A8_35 + 4 A8_50 = 24 episodes per round (balanced across all 3 account profiles)
+    for k in range(6):
+        sched.append(("standard", seed_base + 1000 + k, profiles[k % len(profiles)]))
+    for k in range(10):
+        sched.append(("A8_20", seed_base + 2000 + k, profiles[k % len(profiles)]))
+    for k in range(4):
+        sched.append(("A8_35", seed_base + 3500 + k, profiles[k % len(profiles)]))
+    for k in range(4):
+        sched.append(("A8_50", seed_base + 5000 + k, profiles[k % len(profiles)]))
+    return sched
+
+
+def run_iterative_awr(
+    *,
+    distill_path: Path,
+    init_ckpt: Path,
+    onnx_out: Path,
+    ckpt_out: Path,
+    rounds: int = 2,
+    epochs_per_round: int = 4,
+    batch_size: int = 256,
+    lr: float = 8e-4,
+    seed_offset: int = 0,
+    pol_prob_override: float = -1.0,
+    skip_eval: bool = False,
+) -> Dict[str, Any]:
+    torch.manual_seed(2026)
+    np.random.seed(2026)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    base_data, base_meta = load_distill_tensors(distill_path)
+    model = UnifiedSequentialPolicyV3().to(device)
+    if init_ckpt.is_file():
+        ckpt = torch.load(init_ckpt, map_location="cpu", weights_only=False)
+        model.load_state_dict(ckpt["state_dict"])
+        print(f"Warm-started from {init_ckpt}", flush=True)
+
+    cur_data = base_data
+    round_logs: List[Dict[str, Any]] = []
+    pol_probs = (0.35, 0.65, 0.85, 0.90)
+
+    for r in range(1, rounds + 1):
+        t0 = time.perf_counter()
+        pol_p = pol_prob_override if pol_prob_override >= 0.0 else pol_probs[min(r - 1, len(pol_probs) - 1)]
+        sched = _build_consolidation_schedule(r, seed_base=10000 + seed_offset + r * 1000)
+        sp_data, sp_stats = collect_dagger_awr_trajectories(
+            model,
+            schedule=sched,
+            policy_prob=pol_p,
+            seed_rng=10000 + seed_offset + r * 1000,
+        )
+        cur_data = _concat_tensor_dicts(cur_data, sp_data)
+        n = len(cur_data["chosen_idx"])
+        perm = np.random.permutation(n)
+        n_val = max(1, int(round(n * 0.10)))
+        val_idx, tr_idx = perm[:n_val], perm[n_val:]
+
+        def _ds(idxs: np.ndarray) -> TensorDataset:
+            return TensorDataset(*(torch.from_numpy(cur_data[k][idxs]) for k in (
+                "global_feat", "entity_feat", "entity_present", "history_feat", "action_mask",
+                "chosen_idx", "rejected_idx", "adv_weight", "value_target", "hp_delta_target",
+            )))
+
+        tr_loader = DataLoader(_ds(tr_idx), batch_size=batch_size, shuffle=True)
+        val_loader = DataLoader(_ds(val_idx), batch_size=batch_size, shuffle=False)
+
+        model = model.to(device)
+        opt = torch.optim.AdamW(model.parameters(), lr=lr * (0.78 ** (r - 1)), weight_decay=1e-4)
+        sched_lr = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, epochs_per_round))
+        last_val = {}
+        for ep in range(1, epochs_per_round + 1):
+            model.train()
+            for batch in tr_loader:
+                batch = tuple(x.to(device) for x in batch)
+                opt.zero_grad(set_to_none=True)
+                loss, _ = _compute_batch_loss(model, batch)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                opt.step()
+            sched_lr.step()
+            model.eval()
+            vs = []
+            with torch.no_grad():
+                for batch in val_loader:
+                    batch = tuple(x.to(device) for x in batch)
+                    _, st = _compute_batch_loss(model, batch)
+                    vs.append(st)
+            last_val = {
+                "val_loss": round(float(np.mean([s["loss"] for s in vs])), 4),
+                "val_top1": round(float(np.mean([s["top1"] for s in vs])), 4),
+                "val_top3": round(float(np.mean([s["top3"] for s in vs])), 4),
+            }
+            print(f"[Consolidate R{r} Ep {ep}/{epochs_per_round}] n={n} | {last_val}", flush=True)
+
+        round_logs.append({
+            "round": r,
+            "policy_prob": pol_p,
+            "total_samples": n,
+            "rollout": sp_stats,
+            "val": last_val,
+            "sec": round(time.perf_counter() - t0, 1),
+        })
+        print(f"[Consolidate R{r} DONE] sec={round_logs[-1]['sec']}s rollout={sp_stats}", flush=True)
+        # Incremental checkpoint & ONNX export after every round
+        model_cpu = model.to("cpu").eval()
+        ckpt_out.parent.mkdir(parents=True, exist_ok=True)
+        torch.save({"state_dict": model_cpu.state_dict(), "rounds": round_logs}, ckpt_out)
+        export_unified_policy_v3_onnx(model_cpu, onnx_out)
+
+    if skip_eval:
+        return {
+            "base_distill_count": base_meta["count"],
+            "final_train_pool": len(cur_data["chosen_idx"]),
+            "rounds": round_logs,
+            "onnx_path": str(onnx_out),
+            "onnx_size_mb": round(onnx_out.stat().st_size / (1024 * 1024), 2),
+        }
+    eval_std = evaluate_cw_sim_rollout(onnx_out, seeds=tuple(range(101, 125)), difficulty="standard", max_steps_per_episode=700)
+    eval_a8_20 = evaluate_cw_sim_rollout(onnx_out, seeds=tuple(range(201, 225)), difficulty="A8_20", max_steps_per_episode=700)
+    eval_a8_35 = evaluate_cw_sim_rollout(onnx_out, seeds=tuple(range(301, 325)), difficulty="A8_35", max_steps_per_episode=700)
+    eval_a8_50 = evaluate_cw_sim_rollout(onnx_out, seeds=tuple(range(401, 425)), difficulty="A8_50", max_steps_per_episode=700)
+    return {
+        "base_distill_count": base_meta["count"],
+        "final_train_pool": len(cur_data["chosen_idx"]),
+        "rounds": round_logs,
+        "onnx_path": str(onnx_out),
+        "onnx_size_mb": round(onnx_out.stat().st_size / (1024 * 1024), 2),
+        "eval_standard_24": eval_std,
+        "eval_a8_20_24": eval_a8_20,
+        "eval_a8_35_24": eval_a8_35,
+        "eval_a8_50_24": eval_a8_50,
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Iterative AWR / DAgger consolidation for Unified Policy V3")
+    ap.add_argument("--distill", type=Path, default=Path("autochess/data/ml/distill_v3/unified_v3_distill_merged.jsonl"))
+    ap.add_argument("--init-ckpt", type=Path, default=Path("autochess/data/ml/unified_policy_v3.pt"))
+    ap.add_argument("--onnx-out", type=Path, default=Path("autochess/data/ml/unified_policy_v3.onnx"))
+    ap.add_argument("--ckpt-out", type=Path, default=Path("autochess/data/ml/unified_policy_v3.pt"))
+    ap.add_argument("--rounds", type=int, default=2)
+    ap.add_argument("--epochs-per-round", type=int, default=4)
+    ap.add_argument("--batch-size", type=int, default=256)
+    ap.add_argument("--lr", type=float, default=8e-4)
+    ap.add_argument("--seed-offset", type=int, default=0)
+    ap.add_argument("--pol-prob", type=float, default=-1.0)
+    ap.add_argument("--skip-eval", action="store_true")
+    args = ap.parse_args()
+    out = run_iterative_awr(
+        distill_path=args.distill,
+        init_ckpt=args.init_ckpt,
+        onnx_out=args.onnx_out,
+        ckpt_out=args.ckpt_out,
+        rounds=args.rounds,
+        epochs_per_round=args.epochs_per_round,
+        batch_size=args.batch_size,
+        lr=args.lr,
+        seed_offset=args.seed_offset,
+        pol_prob_override=args.pol_prob,
+        skip_eval=args.skip_eval,
+    )
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

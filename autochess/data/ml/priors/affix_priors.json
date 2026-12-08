@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "3.0",
   "generated_at": "2026-12-06T02:35:00+08:00",
   "season": "S2",
   "difficulty_focus": "A8_20",
@@ -57,7 +57,7 @@
         "风堇": 0.25,
         "藿藿": 0.2
       },
-      "reasoning": "首领速度+60%、生命+30%，不增加普通/精英节点压力，但高难位面3首领极易高速连续动并超时；前中期可更安心吃利息发育，后期必须备足爆发与控条/生存位。",
+      "reasoning": "首领速度+60%、生命+30%，不增加普通/精英节点压力，但高难位面3首领极易高速连续动并超时；前中期可更安心吃利息发育，后期建议优先备足爆发与控条/生存位。",
       "community_sentiment": "社区分歧明显：LDShop与部分玩家认为普通节点好打属优质开局，但高难WC20+玩家指出位面3首领60%提速极易翻车，需要拉条/控条手段应对。",
       "evidence_sources": [
         "bwiki_affixes.json#首领强化",
@@ -65,7 +65,28 @@
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)",
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 1,
+        "single_target_burst": 4,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "行星钻地弹",
+        "物质分解液",
+        "斩首行动"
+      ],
+      "positive_exploitation": "首领血量与速度双高，适合携带百分比真实伤害或脆弱装拉高攻坚效率。",
+      "trigger_conditions": [
+        "若输出节奏偏慢易卡首领倒计时，可补充易伤/真伤装"
+      ],
+      "description": "首领敌人获得强化，速度提高60%，生命上限提高30%。"
     },
     "随从强化": {
       "affix_name": "随从强化",
@@ -93,14 +114,34 @@
         "海瑟音": 0.25,
         "云璃": 0.2
       },
-      "reasoning": "普通与精英敌人速度+30%、生命+20%，覆盖全对局绝大多数战斗节点；S2战斗节点基础倒计时偏短，前期必须拉高即时战力防止连续掉血。",
+      "reasoning": "普通与精英敌人速度+30%、生命+20%，覆盖全对局绝大多数战斗节点；S2战斗节点基础倒计时偏短，前期建议优先拉高即时战力防止连续掉血。",
       "community_sentiment": "S2高难社区普遍将随从强化视为比首领强化更致命的常规强化词缀，因战斗节点占比高且倒计时紧。",
       "evidence_sources": [
         "bwiki_affixes.json#随从强化",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 4,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "追逐星辰",
+        "很硬的甲"
+      ],
+      "positive_exploitation": "小怪血速提升后群体清杂压力增大，群攻与扩散系较占优。",
+      "trigger_conditions": [
+        "若纯单体阵容清杂拖沓，可补充群攻副C"
+      ],
+      "description": "普通和精英敌人获得强化，速度提高30%，生命上限提高20%。"
     },
     "第一位面强化": {
       "affix_name": "第一位面强化",
@@ -139,7 +180,27 @@
         "Reddit r/HonkaiStarRail: CW Affix Tier List (https://www.reddit.com/r/HonkaiStarRail/comments/1ount33/currency_wars_affix_debuff_tier_list/)",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "生命之环"
+      ],
+      "positive_exploitation": "前期节点强度提升，适合先用高性价比打工羁绊稳住血量。",
+      "trigger_conditions": [
+        "避免前期过度空城卖血"
+      ],
+      "description": "第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。"
     },
     "第二位面强化": {
       "affix_name": "第二位面强化",
@@ -162,14 +223,34 @@
         "藿藿": 0.2,
         "罗刹": 0.15
       },
-      "reasoning": "二位面敌人速度+40%、生命+25%，精准卡在2-1~2-7锁核换阵脆弱期；必须按时在2-1~2-4完成唯一主C锁定与装备集中，避免过渡期断档暴毙。",
+      "reasoning": "二位面敌人速度+40%、生命+25%，精准卡在2-1~2-7锁核换阵脆弱期；建议优先按时在2-1~2-4完成关键主C锁定与装备集中，避免过渡期断档暴毙。",
       "community_sentiment": "社区公认比一位面强化更有压迫感，因二位面掉血惩罚高于一位面且正值换阵期。",
       "evidence_sources": [
         "bwiki_affixes.json#第二位面强化",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)"
       ],
-      "confidence": 0.78
+      "confidence": 0.78,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 3,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "掩体生成枪",
+        "追逐星辰"
+      ],
+      "positive_exploitation": "中期位面压迫感增强，6~7人口阶段需及时小搜提质量。",
+      "trigger_conditions": [
+        "若中期连败血量见底，可提前交战力策略稳血"
+      ],
+      "description": "第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。"
     },
     "第三位面强化": {
       "affix_name": "第三位面强化",
@@ -194,14 +275,35 @@
         "星神★阿哈": 0.25,
         "卡芙卡": 0.2
       },
-      "reasoning": "三位面敌人速度+60%、生命+30%，前中期几乎无额外压力，可安心拉经济冲高人口，但三阶段输出上限与生存检验极严苛，必须确保大核满3装与高质量5费拐。",
+      "reasoning": "三位面敌人速度+60%、生命+30%，前中期几乎无额外压力，可安心拉经济冲高人口，但三阶段输出上限与生存检验极严苛，建议优先确保大核满3装与高质量5费拐。",
       "community_sentiment": "社区普遍认为前中期发育极舒服，但在WC20+三阶段配合高危Boss（如盗火行者/死龙）容错极低。",
       "evidence_sources": [
         "bwiki_affixes.json#第三位面强化",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Bosses (https://www.reddit.com/r/CurrencyWarsHSR/comments/1t81rx0/least_favorite_bosses/)"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 3,
+        "cleanse": 1,
+        "single_target_burst": 4,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "显著热量",
+        "行星钻地弹"
+      ],
+      "positive_exploitation": "终局位面强度显著抬升，成型阵容的星级与装备完整度更受考验。",
+      "trigger_conditions": [
+        "成型期优先补齐关键五费功能位或保命装"
+      ],
+      "description": "第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。"
     },
     "侵蚀•随从强化": {
       "affix_name": "侵蚀•随从强化",
@@ -233,14 +335,37 @@
         "云璃": 0.25,
         "娜塔莎": 0.25
       },
-      "reasoning": "普通与精英敌人速度+60%、生命+30%且概率被贪饕侵蚀（带复活条机制），贯穿全三阶段所有战斗节点；欢愉体系虽可少打1条复活血条但前期成型偏慢，高难必须依靠即时强过渡羁绊与持续清杂输出止血。",
+      "reasoning": "普通与精英敌人速度+60%、生命+30%且概率被贪饕侵蚀（带复活条机制），贯穿全三阶段所有战斗节点；欢愉体系虽可少打1条复活血条但前期成型偏慢，高难建议优先依靠即时强过渡羁绊与持续清杂输出止血。",
       "community_sentiment": "S2（4.7）WC20社区公认最致命的强化词缀（AlpacaDeck评为强化类最差Run Killer），单靠此词缀即可在1~2位面把血量打穿。",
       "evidence_sources": [
         "bwiki_affixes.json#侵蚀•随从强化",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "HSR Official V4.6 Patch Notes (https://hsr.hoyoverse.com/zh-cn/news/166468)"
       ],
-      "confidence": 0.9
+      "confidence": 0.9,
+      "aliases": [
+        "侵蚀·随从强化"
+      ],
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 1,
+        "single_target_burst": 2,
+        "aoe": 4,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "追逐星辰",
+        "很硬的甲"
+      ],
+      "positive_exploitation": "侵蚀随从属性更高但击杀收益与节点挑战并存，群攻体系较易应对。",
+      "trigger_conditions": [
+        "注意普通节点也可能减员，适当留牌稳血"
+      ],
+      "description": "普通和精英敌人有概率被贪饕侵蚀。普通和精英敌人获得强化，速度提高60%，生命上限提高30%。"
     },
     "侵蚀•第一位面强化": {
       "affix_name": "侵蚀•第一位面强化",
@@ -275,7 +400,30 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "HSR Official V4.6 Patch Notes (https://hsr.hoyoverse.com/zh-cn/news/166468)"
       ],
-      "confidence": 0.68
+      "confidence": 0.68,
+      "aliases": [
+        "侵蚀·第一位面强化"
+      ],
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 3,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "光能盾牌"
+      ],
+      "positive_exploitation": "开局侵蚀节点难度偏高，前期优先凑出前排坦度与过渡羁绊。",
+      "trigger_conditions": [
+        "若开局手牌较差，可接受小幅掉血保经济"
+      ],
+      "description": "第一位面中的敌人有概率被贪饕侵蚀。第一位面中的敌人获得强化，速度提高20%，生命上限提高20%。"
     },
     "侵蚀•第二位面强化": {
       "affix_name": "侵蚀•第二位面强化",
@@ -309,7 +457,30 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "HSR Official V4.6 Patch Notes (https://hsr.hoyoverse.com/zh-cn/news/166468)"
       ],
-      "confidence": 0.62
+      "confidence": 0.62,
+      "aliases": [
+        "侵蚀·第二位面强化"
+      ],
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 1,
+        "single_target_burst": 3,
+        "aoe": 3,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "掩体生成枪",
+        "很硬的甲"
+      ],
+      "positive_exploitation": "中期侵蚀节点高压，适合在2位面中段提前补出2星主C或护盾位。",
+      "trigger_conditions": [
+        "警惕2位面连续精英/侵蚀节点翻车"
+      ],
+      "description": "第二位面中的敌人有概率被贪饕侵蚀。第二位面中的敌人获得强化，速度提高40%，生命上限提高25%。"
     },
     "侵蚀•第三位面强化": {
       "affix_name": "侵蚀•第三位面强化",
@@ -343,7 +514,31 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "HSR Official V4.6 Patch Notes (https://hsr.hoyoverse.com/zh-cn/news/166468)"
       ],
-      "confidence": 0.62
+      "confidence": 0.62,
+      "aliases": [
+        "侵蚀·第三位面强化"
+      ],
+      "hazard_rating": 5,
+      "functional_role_demands": {
+        "healer": 4,
+        "shielder": 3,
+        "cleanse": 1,
+        "single_target_burst": 4,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "显著热量",
+        "行星钻地弹"
+      ],
+      "positive_exploitation": "高压终局词缀，通常需要较高的阵容上限、减伤或雪衣/阿哈等高上限机制。",
+      "trigger_conditions": [
+        "若常规输出吃力，可考虑补充功能性穿透或高费外援"
+      ],
+      "description": "第三位面中的敌人有概率被贪饕侵蚀。第三位面中的敌人获得强化，速度提高60%，生命上限提高30%。"
     },
     "沉重脚步": {
       "affix_name": "沉重脚步",
@@ -381,7 +576,28 @@
         "Reddit r/HonkaiStarRail: CW Affix Tier List (https://www.reddit.com/r/HonkaiStarRail/comments/1ount33/currency_wars_affix_debuff_tier_list/)",
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "counter_equipment": [
+        "光能盾牌",
+        "流星飞翼",
+        "反重力皮靴"
+      ],
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 1,
+        "back_carry": 4,
+        "mana_battery": 2
+      },
+      "positive_exploitation": "主要延后受击者行动，光能盾牌带盾可免疫行动延后，或改用后台输出。",
+      "trigger_conditions": [
+        "若前台主C频频被推条，可补光能盾牌或将主力移至后台"
+      ],
+      "description": "敌人攻击我方队员后，使受到攻击的我方队员行动延后8%。"
     },
     "额外打击": {
       "affix_name": "额外打击",
@@ -413,7 +629,27 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "随便骰子",
+        "任意满格散件"
+      ],
+      "positive_exploitation": "空装备栏会吃额外真伤，尽量把合成散件或骰子先穿满前排。",
+      "trigger_conditions": [
+        "高难下尽量避免让前排空栏位硬吃高频伤害"
+      ],
+      "description": "我方队员每有1个空缺装备栏，受到敌人攻击后，额外受到本次攻击伤害8%的真实伤害。"
     },
     "复仇心切": {
       "affix_name": "复仇心切",
@@ -444,7 +680,27 @@
         "bwiki_affixes.json#复仇心切",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)"
       ],
-      "confidence": 0.72
+      "confidence": 0.72,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 4,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "闪光手榴弹"
+      ],
+      "positive_exploitation": "非首领死亡给队友叠伤，群攻同步压血线同时击杀可大幅削弱叠加窗口。",
+      "trigger_conditions": [
+        "避免逐个慢速点杀导致最后一个小怪伤害爆炸"
+      ],
+      "description": "非首领敌人被消灭时，使在场的其他敌方目标造成的伤害提高8%，持续1回合，可叠加。"
     },
     "一鼓作气": {
       "affix_name": "一鼓作气",
@@ -476,7 +732,7 @@
         "海瑟音": 0.25,
         "风堇": 0.25
       },
-      "reasoning": "敌人首次行动后立刻行动提前100%，首轮双动带来极高瞬间承伤压力，必须补足生存/减伤；但在扛得住的前提下，敌方额外回合反而加速DoT结算与反击/万敌受击充能。",
+      "reasoning": "敌人首次行动后立刻行动提前极高概率，首轮双动带来极高瞬间承伤压力，建议优先补足生存/减伤；但在扛得住的前提下，敌方额外回合反而加速DoT结算与反击/万敌受击充能。",
       "community_sentiment": "社区共识：扛不住会首轮被精英控杀，但对DoT、反击、万敌属于典型可反向利用的双刃剑词缀。",
       "evidence_sources": [
         "bwiki_affixes.json#一鼓作气",
@@ -485,7 +741,28 @@
         "Reddit r/HonkaiStarRail: CW Affix Tier List (https://www.reddit.com/r/HonkaiStarRail/comments/1ount33/currency_wars_affix_debuff_tier_list/)",
         "Reddit r/HonkaiStarRail: WC20 Tier List & Mydei Synergy (https://www.reddit.com/r/HonkaiStarRail/comments/1q55r1b/having_recently_reached_wealth_creator_20_i_made/)"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 3,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "光能盾牌",
+        "电磁弹射器"
+      ],
+      "positive_exploitation": "敌人首次行动后立即再动，前排需顶住开局连续两轮集火。",
+      "trigger_conditions": [
+        "可用电磁弹射器抢先手控场或加厚前排护盾"
+      ],
+      "description": "敌人首次行动后，行动提前极高概率。"
     },
     "霸凌弱者": {
       "affix_name": "霸凌弱者",
@@ -512,7 +789,27 @@
         "bwiki_affixes.json#霸凌弱者",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)"
       ],
-      "confidence": 0.74
+      "confidence": 0.74,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "生命之环"
+      ],
+      "positive_exploitation": "对1星角色增伤明显，前期尽快升2星或将1星挂件放后台。",
+      "trigger_conditions": [
+        "尽量避免把核心1星低费卡放前排裸扛"
+      ],
+      "description": "敌人对1星的我方队员造成的伤害提高20%。"
     },
     "前台熄火": {
       "affix_name": "前台熄火",
@@ -544,7 +841,27 @@
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)",
         "lineup_model_scorer.py#_AFFIX_AVOID_CARRY_ROW"
       ],
-      "confidence": 0.78
+      "confidence": 0.78,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 4,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "电磁弹射器",
+        "反重力皮靴"
+      ],
+      "positive_exploitation": "前台首次攻击仅1点伤害，用高频率/拉条/先手破盾或改用后台主C即可化解。",
+      "trigger_conditions": [
+        "先手用多段或低费前排垫一刀即可解除"
+      ],
+      "description": "进入战斗时，我方前台造成伤害时只能造成1点伤害，施放1次攻击后解除。"
     },
     "后台熄火": {
       "affix_name": "后台熄火",
@@ -573,7 +890,26 @@
         "bwiki_affixes.json#后台熄火",
         "lineup_model_scorer.py#_AFFIX_AVOID_CARRY_ROW"
       ],
-      "confidence": 0.55
+      "confidence": 0.55,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 4,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "电磁弹射器"
+      ],
+      "positive_exploitation": "后台首次攻击仅1点伤害，后台高频角色（如追击/召唤物）能迅速破除熄火。",
+      "trigger_conditions": [
+        "若依赖单发超高爆发后台核，注意先用其他角色垫掉首段"
+      ],
+      "description": "进入战斗时，我方后台造成伤害时只能造成1点伤害，施放1次攻击后解除。"
     },
     "软弱无力": {
       "affix_name": "软弱无力",
@@ -598,13 +934,33 @@
         "海瑟音": 0.2,
         "卡芙卡": 0.2
       },
-      "reasoning": "未穿戴3件装备的角色及其忆灵伤害降至80%，严重惩罚前期装备分散与多C阵容；强制要求尽快把3件输出成装集中给唯一主C，或依靠不受角色面板减损的羁绊伤害过渡。",
+      "reasoning": "未穿戴3件装备的角色及其忆灵伤害降至80%，严重惩罚前期装备分散与多C阵容；高度倾向要求尽快把3件输出成装集中给关键主C，或依靠不受角色面板减损的羁绊伤害过渡。",
       "community_sentiment": "未检索到S2专项长评，但AlpacaDeck提及装备类词缀应尽早给主C穿装，且仙舟4羁绊补装可有效缓解。",
       "evidence_sources": [
         "bwiki_affixes.json#软弱无力",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)"
       ],
-      "confidence": 0.6
+      "confidence": 0.6,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "随便骰子",
+        "公司军火/补装备策略"
+      ],
+      "positive_exploitation": "未穿满3件装备输出打8折，优先集中3件套给主C，余下角色用散件或骰子凑满。",
+      "trigger_conditions": [
+        "装备分配尽量不要平均摊派，集中保主C三件套"
+      ],
+      "description": "没有穿戴3件装备的角色及其忆灵，造成的伤害为原伤害的80%。"
     },
     "榜样激励": {
       "affix_name": "榜样激励",
@@ -640,7 +996,26 @@
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)",
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "hazard_rating": 2,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "双核输出装"
+      ],
+      "positive_exploitation": "正向利用：第一输出降为75%而其余队友升至110%，非常适合多核体系（追击/连击/DoT/欢愉/奇兽）。",
+      "trigger_conditions": [
+        "单核孤注一掷会吃亏，适当分摊副C输出装收益极高"
+      ],
+      "description": "伤害统计排名第一的队员造成的伤害为原伤害的75%，其他队员造成的伤害为原伤害的110%。"
     },
     "决战在即": {
       "affix_name": "决战在即",
@@ -670,7 +1045,27 @@
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.76
+      "confidence": 0.76,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 4,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "斩首行动",
+        "行星钻地弹"
+      ],
+      "positive_exploitation": "首领倒计时减少30但遭遇增加20，适合高爆发斩杀流，遭遇战可适当贪发育。",
+      "trigger_conditions": [
+        "注意首领战输出窗口变短，尽量提前拉满终局战力"
+      ],
+      "description": "首领节点的倒计时减少30，但遭遇节点的倒计时增加20。"
     },
     "战个痛快": {
       "affix_name": "战个痛快",
@@ -713,7 +1108,27 @@
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "火力风暴潮",
+        "物质分解液"
+      ],
+      "positive_exploitation": "战斗节点倒计时减少30但首领增加20，前期清杂要快，首领战反而有更长暖机时间。",
+      "trigger_conditions": [
+        "偏慢热叠加型阵容可利用首领长倒计时打出高上限"
+      ],
+      "description": "战斗节点的倒计时减少30，但首领节点的倒计时增加20。"
     },
     "冷冻冬眠": {
       "affix_name": "冷冻冬眠",
@@ -743,7 +1158,7 @@
         "万敌": 0.25,
         "银狼LV.999": 0.25
       },
-      "reasoning": "受到致命攻击若未阵亡则陷入2回合冻结，极易在紧随其后的AoE中直接连锁二次暴毙；必须靠护盾避免触发致命线，或带高频解控/免控核心防止罚站。",
+      "reasoning": "受到致命攻击若未阵亡则陷入2回合冻结，极易在紧随其后的AoE中直接连锁二次暴毙；建议优先靠护盾避免触发致命线，或带高频解控/免控核心防止罚站。",
       "community_sentiment": "LDShop列为Run Killer，Reddit与AlpacaDeck均强调缺少护盾时极易引发连锁减员，需靠护盾或高频解控应对。",
       "evidence_sources": [
         "bwiki_affixes.json#冷冻冬眠",
@@ -751,7 +1166,27 @@
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 2,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "胜利之旗",
+        "光能盾牌"
+      ],
+      "positive_exploitation": "吃致命伤免死但会被冻结2回合，搭配解控或护盾可防止全队连续冻住。",
+      "trigger_conditions": [
+        "若缺乏解控且血线不稳，胜利之旗性价比很高"
+      ],
+      "description": "我方小队受到致命攻击时，若未陷入无法战斗状态，则会陷入冻结状态，持续2回合。"
     },
     "免死金牌": {
       "affix_name": "免死金牌",
@@ -789,7 +1224,27 @@
         "Reddit r/CurrencyWarsHSR: 4.7 Megathread (https://www.reddit.com/r/CurrencyWarsHSR/comments/1xtihvy/currency_wars_megathread_voyage_into_the_canvas_47/)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 4,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "持续伤害/多段补刀装",
+        "物质分解液"
+      ],
+      "positive_exploitation": "敌人首次濒大幅限制血10%，单段高爆发容易浪费伤害，多段攻击/DoT/召唤补刀极佳。",
+      "trigger_conditions": [
+        "避免把全部输出压在单一慢速一击上"
+      ],
+      "description": "敌人受到攻击期间，若生命值百分比小于1%，使当前生命值变为生命上限的10%，并在本次攻击内不会降低至该值以下，每名敌人只能触发1次该效果。"
     },
     "丢失幸运": {
       "affix_name": "丢失幸运",
@@ -824,7 +1279,28 @@
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)"
       ],
-      "confidence": 0.78
+      "confidence": 0.78,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "冷笑话引擎",
+        "反卫星狙击枪",
+        "高周波电锯"
+      ],
+      "positive_exploitation": "全队幸运一击率降低25%，依赖幸运暴击的体系需通过装备或羁绊补足暴击率。",
+      "trigger_conditions": [
+        "纯靠基础倍率或真伤/DoT体系受影响较小"
+      ],
+      "description": "我方小队的幸运一击率降低25%。"
     },
     "应激反应": {
       "affix_name": "应激反应",
@@ -854,7 +1330,7 @@
         "卡芙卡": 0.25,
         "海瑟音": 0.25
       },
-      "reasoning": "敌人半血时行动提前100%，容易在压血线瞬间被敌方反打一轮，需配足生存；同时额外敌方回合可被DoT、反击、万敌正向利用（但配合敌方回血词缀时非常难缠）。",
+      "reasoning": "敌人半血时行动提前极高概率，容易在压血线瞬间被敌方反打一轮，需配足生存；同时额外敌方回合可被DoT、反击、万敌正向利用（但配合敌方回血词缀时非常难缠）。",
       "community_sentiment": "社区普遍评为中低威胁（LDShop Low-Pressure，Reddit称仅1次额外行动且利好DoT/万敌/云璃），但配合紧急止血/净化身心时极烦人。",
       "evidence_sources": [
         "bwiki_affixes.json#应激反应",
@@ -863,7 +1339,28 @@
         "Reddit r/HonkaiStarRail: WC20 Tier List & Mydei Synergy (https://www.reddit.com/r/HonkaiStarRail/comments/1q55r1b/having_recently_reached_wealth_creator_20_i_made/)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 3,
+        "cleanse": 0,
+        "single_target_burst": 4,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "掩体生成枪",
+        "斩首行动"
+      ],
+      "positive_exploitation": "敌人半血以下行动提前，残血爆发集火强；可用高爆发斩杀跳过半血线或加厚护盾。",
+      "trigger_conditions": [
+        "半血线控制不好时容易被敌方连续超车"
+      ],
+      "description": "敌人的生命值百分比降低至小于50%时，行动提前极高概率。"
     },
     "忍无可忍": {
       "affix_name": "忍无可忍",
@@ -901,7 +1398,7 @@
         "不死途": -0.35,
         "阿格莱雅": -0.35
       },
-      "reasoning": "敌人每受7次攻击即行动提前100%，高频多动追击/连击会不断喂敌方超车出手导致暴毙（尤其遇到纷争化身等高伤Boss）；反之DoT与反击/万敌可反向借敌方高频回合出伤。",
+      "reasoning": "敌人每受7次攻击即行动提前极高概率，高频多动追击/连击会不断喂敌方超车出手导致暴毙（尤其遇到纷争化身等高伤Boss）；反之DoT与反击/万敌可反向借敌方高频回合出伤。",
       "community_sentiment": "社区共识鲜明：对高频攻击队是重灾区，对DoT/万敌/反击是强力正向词缀（LDShop直称专为DoT定制），需警惕搭配蛮神疯王。",
       "evidence_sources": [
         "bwiki_affixes.json#忍无可忍",
@@ -910,7 +1407,27 @@
         "Reddit r/HonkaiStarRail: WC20 Tier List & Mydei Synergy (https://www.reddit.com/r/HonkaiStarRail/comments/1q55r1b/having_recently_reached_wealth_creator_20_i_made/)",
         "lineup_model_scorer.py#_AFFIX_AVOID_BONDS"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 3,
+        "cleanse": 0,
+        "single_target_burst": 4,
+        "aoe": 1,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "碎星斩舰刀",
+        "斩首行动"
+      ],
+      "positive_exploitation": "受击7次即行动提前，高频刮痧队（如多段追击/小召唤）会大幅加速敌方出手。",
+      "trigger_conditions": [
+        "若用高频多段队应对，前排需配备足够减伤或护盾"
+      ],
+      "description": "敌人受到7次攻击后，行动提前极高概率。"
     },
     "正当防卫": {
       "affix_name": "正当防卫",
@@ -945,7 +1462,7 @@
         "藿藿": 0.35,
         "罗刹": 0.35
       },
-      "reasoning": "我方前台攻击敌人时反弹等同敌方100%攻击力的伤害（不致死）；一位面敌攻低尚可，二三位面群攻一次即可反掉半血，极度依赖多生存位减伤；但刃（复活流）、万敌（受击充神杀）、反击/烧血核可完美化害为利，DoT队亦靠羁绊20%减伤+娜塔莎10%减伤+海瑟音-15%敌攻意外好打（注意风堇放后台避免伊卡被群反打残）。",
+      "reasoning": "我方前台攻击敌人时反弹等同敌方极高概率攻击力的伤害（不致死）；一位面敌攻低尚可，二三位面群攻一次即可反掉半血，极度依赖多生存位减伤；但刃（复活流）、万敌（受击充神杀）、反击/烧血核可完美化害为利，DoT队亦靠羁绊20%减伤+娜塔莎10%减伤+海瑟音-15%敌攻意外好打（注意风堇放后台避免伊卡被群反打残）。",
       "community_sentiment": "S2（4.7）社区公认三大最恶词缀之一（AlpacaDeck与Reddit均点名，因S2缺低费盾位而被迫堆多生存位），同时也是刃/万敌的最强正向词缀。",
       "evidence_sources": [
         "bwiki_affixes.json#正当防卫",
@@ -954,7 +1471,28 @@
         "Reddit r/HonkaiStarRail: WC20 Tier List & Mydei Synergy (https://www.reddit.com/r/HonkaiStarRail/comments/1q55r1b/having_recently_reached_wealth_creator_20_i_made/)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "counter_equipment": [
+        "显著热量",
+        "痛觉阻断芯片",
+        "掩体生成枪"
+      ],
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 4,
+        "shielder": 3,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 4,
+        "mana_battery": 2
+      },
+      "positive_exploitation": "前台攻击会吃反伤（无法致死但压低血线），高频前台主C极度依赖强力治疗/护盾或改用后台主C。",
+      "trigger_conditions": [
+        "后台主C（如翡翠/黑天鹅/后台遐蝶等）可大幅规避反伤压力"
+      ],
+      "description": "敌人受到我方前台攻击时，对施放攻击的我方目标造成等同于极高概率攻击力的伤害，该伤害无法消灭我方目标。"
     },
     "能量逃逸": {
       "affix_name": "能量逃逸",
@@ -995,7 +1533,28 @@
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)",
         "currency_wars_s2_kb.json#carry_dossiers"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 4
+      },
+      "counter_equipment": [
+        "星航履",
+        "永动机",
+        "光能电池"
+      ],
+      "positive_exploitation": "攻击敌人扣4点能量（满能不扣），高频低能耗普攻战技队影响小，大招流可补回能装。",
+      "trigger_conditions": [
+        "合理利用满能瞬间不扣能的机制卡大招时机"
+      ],
+      "description": "敌人受到攻击后，使攻击者能量降低4点，如果能量达到上限则不降低。"
     },
     "重症难题": {
       "affix_name": "重症难题",
@@ -1032,7 +1591,27 @@
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)",
         "currency_wars_s2_kb.json#carry_dossiers"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 4,
+        "shielder": 3,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 4,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "显著热量"
+      ],
+      "positive_exploitation": "前台受击后治疗与护盾强度减半，纯靠前排硬抗回复压力大；可用免伤或后台流应对。",
+      "trigger_conditions": [
+        "靠减伤百分比（很硬的甲）比纯堆盾奶更抗削弱"
+      ],
+      "description": "我方前台受到攻击后，治疗强度和护盾强度降低50%，持续1回合。"
     },
     "净化身心": {
       "affix_name": "净化身心",
@@ -1071,7 +1650,27 @@
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)",
         "currency_wars_s2_kb.json#carry_dossiers"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 4,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "斩首行动",
+        "高爆发输出装"
+      ],
+      "positive_exploitation": "敌人半血首次解控解负面并回血，持续伤害或靠单一脆弱破防的阵容注意在半血后及时补挂负面。",
+      "trigger_conditions": [
+        "半血前交部分输出，半血清负面后再开关键爆发/易伤"
+      ],
+      "description": "当敌人生命值百分比首次小于50%时，解除所有负面效果并回复等同于生命上限10%的生命值，每解除1个负面效果，额外回复2%。"
     },
     "同步行动": {
       "affix_name": "同步行动",
@@ -1115,7 +1714,27 @@
         "HSR Official CW V3.8 Adjustment Notes (https://sr.mihoyo.com/news/161414)",
         "lineup_model_scorer.py#_AFFIX_AVOID_BONDS"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "掩体生成枪"
+      ],
+      "positive_exploitation": "我方拉条会顺带拉起精英/首领20%行动，高频全队拉条流需留意敌方插队爆发。",
+      "trigger_conditions": [
+        "高频率拉条前注意前排血量与护盾状态"
+      ],
+      "description": "我方小队获得行动提前效果时，随机使一名精英/首领敌人行动提前20%。"
     },
     "永久创伤": {
       "affix_name": "永久创伤",
@@ -1154,7 +1773,28 @@
         "Reddit r/StarRailStation: Pollux in Currency Wars (https://www.reddit.com/r/StarRailStation/comments/1ptaicp/is_pollux_even_balanced_properly_for_currency_wars/)",
         "HSR Official CW V3.8 Adjustment Notes (https://sr.mihoyo.com/news/161414)"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "counter_equipment": [
+        "掩体生成枪",
+        "光能盾牌",
+        "生命之环"
+      ],
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 4,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "positive_exploitation": "掉血会永久削减生命上限，护盾流比纯掉血后治疗流更占优势。",
+      "trigger_conditions": [
+        "尽量用护盾抵消伤害，避免频繁掉实血"
+      ],
+      "description": "我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，最多降低生命上限的60%。"
     },
     "灼热轰炸": {
       "affix_name": "灼热轰炸",
@@ -1192,7 +1832,28 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "LDShop: Currency Wars Debuff Tier List (https://www.ldshop.gg/blog/honkai-star-rail/currency-wars-debuff-tier-list.html)"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 3,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 3,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "胜利之旗",
+        "显著热量",
+        "光能盾牌"
+      ],
+      "positive_exploitation": "前台1号位高概率吃叠层百分比灼烧，可将坦位放1号位或带解控/免控。",
+      "trigger_conditions": [
+        "避免把脆皮主C放在受击概率最高的前台1号位"
+      ],
+      "description": "进入战斗时，我方前台在场的第一位角色受到攻击的概率大幅提高。敌人施放攻击后，使攻击目标陷入灼烧状态，回合开始时受到等同于生命上限12%的火属性持续伤害，持续3回合，该灼烧状态可叠加。"
     },
     "时间刺客": {
       "affix_name": "时间刺客",
@@ -1229,7 +1890,27 @@
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)",
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 4,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "电磁弹射器",
+        "追逐星辰"
+      ],
+      "positive_exploitation": "战斗节点时间刺客攻击扣7点倒计时，优先抢先手或高爆发快速清掉刺客。",
+      "trigger_conditions": [
+        "若输出不足容易因倒计时被抽干而判负"
+      ],
+      "description": "战斗节点会出现时间刺客，它的攻击会削减7点倒计时。"
     },
     "忽快忽慢": {
       "affix_name": "忽快忽慢",
@@ -1263,7 +1944,27 @@
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "hazard_rating": 2,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "反重力皮靴",
+        "流星飞翼"
+      ],
+      "positive_exploitation": "最高速两人降速40%、最低速两人提速25%，可反向利用：让慢速功能位吃加速，或高速核带反重力靴叠回来。",
+      "trigger_conditions": [
+        "也可故意让辅助吃降速或用高基础速度抵消"
+      ],
+      "description": "战斗开始时，速度增幅最高的两名我方角色降低40%速度增幅，最低的两名我方角色提高25%速度增幅。"
     },
     "坠入陷阱": {
       "affix_name": "坠入陷阱",
@@ -1299,7 +2000,27 @@
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)",
         "Reddit r/CurrencyWarsHSR: Personal CW Affix Tierlist (https://www.reddit.com/r/CurrencyWarsHSR/comments/1tn3apg/my_personal_cw_affix_tierlist/)"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 3,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 3,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "胜利之旗",
+        "光能盾牌"
+      ],
+      "positive_exploitation": "开局前台40%概率被控，胜利之旗或后台核心开局可稳住第一回合节奏。",
+      "trigger_conditions": [
+        "开局把怕控核心放后台或配胜利之旗"
+      ],
+      "description": "战斗开始时，我方前台有40%基础概率陷入禁锢、纠缠状态，使其行动延后20%，持续1回合。"
     },
     "紧急止血": {
       "affix_name": "紧急止血",
@@ -1331,7 +2052,27 @@
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)",
         "Reddit r/HonkaiStarRail: CW Affix Tier List (https://www.reddit.com/r/HonkaiStarRail/comments/1ount33/currency_wars_affix_debuff_tier_list/)"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "hazard_rating": 2,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "斩首行动",
+        "火力风暴潮"
+      ],
+      "positive_exploitation": "敌方入场先掉20%血但行动后回血，适合高爆发抢在敌方三次行动回满前击杀。",
+      "trigger_conditions": [
+        "前期抢血速杀收益高"
+      ],
+      "description": "敌方目标进入战斗时受到20%生命上限的伤害，行动后回复15%生命上限的生命值，最多3次。"
     },
     "成长的烦恼": {
       "affix_name": "成长的烦恼",
@@ -1357,7 +2098,26 @@
         "bwiki_affixes.json#成长的烦恼",
         "lineup_model_scorer.py#_AFFIX_ECONOMY_SET"
       ],
-      "confidence": 0.45
+      "confidence": 0.45,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "经济类投资策略"
+      ],
+      "positive_exploitation": "8级后买经验额外扣1金币，6~7级低费赌狗流基本不受影响，9级运营流需多留经济容错。",
+      "trigger_conditions": [
+        "适合中低费赌三星阵容，或搭配经济策略对冲"
+      ],
+      "description": "在你达到8级后，每次购买经验会损失1金币。"
     },
     "变宝为废": {
       "affix_name": "变宝为废",
@@ -1386,7 +2146,26 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.84
+      "confidence": 0.84,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "任意冷门散件先合垫刀"
+      ],
+      "positive_exploitation": "每个位面首次合成进阶装有50%概率变垃圾袋！先用不需要的散件合成垫掉首合，再合核心装。",
+      "trigger_conditions": [
+        "切忌一上来就把核心主C散件直接合成进阶装"
+      ],
+      "description": "每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋。"
     },
     "开局不利": {
       "affix_name": "开局不利",
@@ -1402,9 +2181,7 @@
       },
       "avoid_bonds": [],
       "favored_bonds": [
-        "仙舟舰队",
-        "连击",
-        "开拓银轨"
+        "黄金大饭店"
       ],
       "avoid_row": null,
       "role_overrides": {
@@ -1413,14 +2190,33 @@
         "云璃": 0.2,
         "昔涟": 0.25
       },
-      "reasoning": "开局小队生命值直接减少20点，大幅压缩S2常规「前期卖血吃50息」的容错空间；必须更早拉战力保血，黄金大饭店昔涟烤红薯等回血机制价值上升。",
+      "reasoning": "开局小队生命值直接减少20点，大幅压缩S2常规「前期卖血吃50息」的容错空间；建议优先更早拉战力保血，黄金大饭店昔涟烤红薯等回血机制价值上升。",
       "community_sentiment": "Reddit与AlpacaDeck均指出其压缩卖血贪经济的余地，迫使前期打得更稳健。",
       "evidence_sources": [
         "bwiki_affixes.json#开局不利",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "counter_equipment": [
+        "治疗/护盾前排过渡"
+      ],
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "positive_exploitation": "开局直接少20点小队生命，容错率大幅下降，前期尽量别走极限连败空城。",
+      "trigger_conditions": [
+        "优先拉战力保连胜，后期酌情补保险策略"
+      ],
+      "description": "游戏开始时，小队生命值减少20点。"
     },
     "区别对待": {
       "affix_name": "区别对待",
@@ -1451,7 +2247,26 @@
       "evidence_sources": [
         "bwiki_affixes.json#区别对待"
       ],
-      "confidence": 0.48
+      "confidence": 0.48,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "搜牌追3星策略"
+      ],
+      "positive_exploitation": "正向利用：1/2星伤害打折而3星造成105%原伤害，非常适合低费赌3星主C阵容。",
+      "trigger_conditions": [
+        "尽量不要靠1星五费主C硬撑输出，优先追2~3星核心"
+      ],
+      "description": "我方小队1/2/3星及以上队员，造成等同于80%/90%/105%原伤害的伤害。"
     },
     "库藏生锈": {
       "affix_name": "库藏生锈",
@@ -1479,7 +2294,26 @@
         "bwiki_affixes.json#库藏生锈",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)"
       ],
-      "confidence": 0.78
+      "confidence": 0.78,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "随便骰子"
+      ],
+      "positive_exploitation": "备战席每多1件闲置装备敌方越硬，随手把散件/成装穿给场下或场上单位。",
+      "trigger_conditions": [
+        "避免囤积大量散件在物品栏吃灰"
+      ],
+      "description": "备战席的物品栏中每有一件装备没有被穿戴，敌方造成的伤害提高3%，受到的伤害降低4%，最多计入10件。"
     },
     "过热保护": {
       "affix_name": "过热保护",
@@ -1521,7 +2355,27 @@
         "Reddit r/CurrencyWarsHSR: New S2 Instant Restart Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1xw8f87/so_far_which_new_affixes_in_cw_are_an_instant/)",
         "lineup_model_scorer.py#_AFFIX_AVOID_BONDS"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 3,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 3,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "胜利之旗",
+        "光能盾牌"
+      ],
+      "positive_exploitation": "前台连续行动有概率被冻结，无限多动前台核（如部分连击流）建议带胜利之旗或解控位。",
+      "trigger_conditions": [
+        "缺乏免控时连续拉条主C存在断档风险"
+      ],
+      "description": "我方前台角色连续行动后，有24%概率陷入冻结状态。"
     },
     "破而后立": {
       "affix_name": "破而后立",
@@ -1548,14 +2402,34 @@
         "乱破": -0.35,
         "雪衣": -0.25
       },
-      "reasoning": "敌人被击破后行动提前20%且增伤40%，直接瓦解无生存击破队并削弱雪衣锁条收益、缩短敌人击破窗口；若坚持玩击破则必须抓大丽花兜底，常规体系优先避开击破。",
+      "reasoning": "敌人被击破后行动提前20%且增伤40%，直接瓦解无生存击破队并削弱雪衣锁条收益、缩短敌人击破窗口；若坚持玩击破则建议优先抓大丽花兜底，常规体系优先避开击破。",
       "community_sentiment": "S2新增机制针对词缀：AlpacaDeck认为有大丽花时实际没想象中绝望，但无高星魂下仍建议直接避开击破体系。",
       "evidence_sources": [
         "bwiki_affixes.json#破而后立",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "lineup_model_scorer.py#_AFFIX_AVOID_BONDS"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "掩体生成枪"
+      ],
+      "positive_exploitation": "敌人被破韧后拉条且增伤40%，常规破韧队注意敌方起身反打的那一轮爆发。",
+      "trigger_conditions": [
+        "也可改用不依赖频繁破韧的直伤/DoT体系"
+      ],
+      "description": "敌方目标被击破后，行动提前20%，造成的伤害提高40%。"
     },
     "追忆时耗": {
       "affix_name": "追忆时耗",
@@ -1580,14 +2454,34 @@
         "风堇": -0.4,
         "景元": 0.15
       },
-      "reasoning": "我方每次召唤忆灵即削减5点倒计时，高频召唤/重召死龙的遐蝶与长夜月体系在中后期会瞬间自毁倒计时超时；唯一硬解是雪衣开大锁住倒计时，否则应果断避开忆灵召唤。",
-      "community_sentiment": "S2新增机制针对词缀，AlpacaDeck明确定性为遐蝶/长夜月后期的绝对Run Killer，除雪衣锁条外建议直接不碰。",
+      "reasoning": "我方每次召唤忆灵即削减5点倒计时，高频召唤/重召死龙的遐蝶与长夜月体系在中后期会瞬间自毁倒计时超时；关键硬解是雪衣开大锁住倒计时，否则应果断避开忆灵召唤。",
+      "community_sentiment": "S2新增机制针对词缀，AlpacaDeck明确定性为遐蝶/长夜月后期的显著Run Killer，除雪衣锁条外建议直接不碰。",
       "evidence_sources": [
         "bwiki_affixes.json#追忆时耗",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "lineup_model_scorer.py#_AFFIX_AVOID_BONDS"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "星航履",
+        "反重力皮靴"
+      ],
+      "positive_exploitation": "每次召唤忆灵扣5点倒计时，多记忆/高频召唤流压力巨大，需大幅提高输出效率或换非召唤体系。",
+      "trigger_conditions": [
+        "高频召唤队在此词缀下需谨慎评估倒计时余量"
+      ],
+      "description": "我方召唤忆灵时，削减5点倒计时。"
     },
     "笑面可惩": {
       "affix_name": "笑面可惩",
@@ -1619,7 +2513,27 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "lineup_model_scorer.py#_AFFIX_AVOID_BONDS"
       ],
-      "confidence": 0.85
+      "confidence": 0.85,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "反重力皮靴",
+        "永动机"
+      ],
+      "positive_exploitation": "敌方攻击减少10笑点，会拖慢欢愉阿哈时刻跑条；提速我方行动抢先开阿哈时刻。",
+      "trigger_conditions": [
+        "欢愉体系面对此词缀可多补阿哈/提速装"
+      ],
+      "description": "敌方目标攻击后，减少10笑点。"
     },
     "重复熄火": {
       "affix_name": "重复熄火",
@@ -1637,7 +2551,8 @@
       },
       "avoid_bonds": [
         "持续伤害",
-        "反击"
+        "反击",
+        "欢愉"
       ],
       "favored_bonds": [
         "追击",
@@ -1661,7 +2576,27 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "Reddit r/CurrencyWarsHSR: New S2 Instant Restart Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1xw8f87/so_far_which_new_affixes_in_cw_are_an_instant/)"
       ],
-      "confidence": 0.88
+      "confidence": 0.88,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "反重力皮靴",
+        "流星飞翼"
+      ],
+      "positive_exploitation": "敌方每累计行动7次全队熄火一次，多段/副C垫刀破熄火尤为重要，单发慢速大炮注意别空放。",
+      "trigger_conditions": [
+        "利用高频辅助或召唤物快速垫掉1点伤害状态"
+      ],
+      "description": "敌方全体每共计行动7次后，使我方全体熄火，下次攻击只能造成1点伤害，施放1次攻击后解除。"
     },
     "兵临城下": {
       "affix_name": "兵临城下",
@@ -1686,12 +2621,33 @@
         "风堇": 0.25,
         "藿藿": 0.2
       },
-      "reasoning": "敌方目标回合开始时使敌方全体增伤10%（上限10层即+100%），拖得越久敌方伤害滚雪球越恐怖；压制慢热拖回合打法，利好快速减员爆发、控条与高额续航减伤。",
+      "reasoning": "敌方目标回合开始时使敌方全体增伤10%（上限10层即+极高概率），拖得越久敌方伤害滚雪球越恐怖；压制慢热拖回合打法，利好快速减员爆发、控条与高额续航减伤。",
       "community_sentiment": "未检索到S2社区针对本词缀的独立实战讨论，按文本数值滚雪球机制做中等保守推演。",
       "evidence_sources": [
         "bwiki_affixes.json#兵临城下"
       ],
-      "confidence": 0.5
+      "confidence": 0.5,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 3,
+        "cleanse": 0,
+        "single_target_burst": 4,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "闪光手榴弹",
+        "斩首行动"
+      ],
+      "positive_exploitation": "敌方回合开始全队叠10%增伤（上限极高概率），拖太久前排会扛不住，需尽快清场减员。",
+      "trigger_conditions": [
+        "优先压低敌方数量减少回合触发次数"
+      ],
+      "description": "敌方目标回合开始时，使敌方全体造成的伤害提高10%，上限10层。"
     },
     "小队生命刺客": {
       "affix_name": "小队生命刺客",
@@ -1709,8 +2665,7 @@
       },
       "avoid_bonds": [],
       "favored_bonds": [
-        "持续伤害",
-        "仙舟舰队"
+        "黄金大饭店"
       ],
       "avoid_row": null,
       "role_overrides": {
@@ -1719,13 +2674,33 @@
         "海瑟音": 0.25,
         "那刻夏": 0.2
       },
-      "reasoning": "战斗节点刷新高速小队生命刺客，每次攻击直接削减2点小队生命值，无论胜负均会造成不可逆的局外血量流失；必须依靠高前期战力、DoT羁绊直伤或雪衣控场速杀。",
+      "reasoning": "战斗节点刷新高速小队生命刺客，每次攻击直接削减2点小队生命值，无论胜负均会造成不可逆的局外血量流失；建议优先依靠高前期战力、DoT羁绊直伤或雪衣控场速杀。",
       "community_sentiment": "AlpacaDeck将其与时间刺客并列，指出刺客极快难以单靠普通推条阻止，需靠速杀与羁绊伤害压制。",
       "evidence_sources": [
         "bwiki_affixes.json#小队生命刺客",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "counter_equipment": [
+        "电磁弹射器",
+        "追逐星辰"
+      ],
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 2,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 4,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "positive_exploitation": "小队生命刺客攻击直接扣2点玩家小队血量，优先抢先手或高爆发秒杀刺客。",
+      "trigger_conditions": [
+        "若频繁漏杀刺客会快速损耗小队生命值"
+      ],
+      "description": "战斗节点会出现小队生命刺客，它的攻击会削减2点小队生命值。"
     },
     "恶意狂化": {
       "affix_name": "恶意狂化",
@@ -1753,7 +2728,27 @@
       "evidence_sources": [
         "bwiki_affixes.json#恶意狂化"
       ],
-      "confidence": 0.5
+      "confidence": 0.5,
+      "hazard_rating": 4,
+      "functional_role_demands": {
+        "healer": 3,
+        "shielder": 2,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "很硬的甲",
+        "行星钻地弹"
+      ],
+      "positive_exploitation": "每面多1个狂化节点（敌方攻速血+20%），经过狂化节点前确保核心战力与保命装到位。",
+      "trigger_conditions": [
+        "路线规划时留意狂化节点分布"
+      ],
+      "description": "每个位面额外使一个节点变为狂化节点，狂化敌人的生命/速度/造成的伤害额外提高20%/20%/20%。"
     },
     "霸占舞台": {
       "affix_name": "霸占舞台",
@@ -1780,12 +2775,31 @@
         "银狼LV.999": 0.2
       },
       "reasoning": "【主角光环】持有者造成105%原伤害，其余角色仅80%；在S2单核+多拐主流结构下反而是正向或轻微利好（且5幻月点名可多拿1个主角光环），但明显惩罚多核分散输出阵容。",
-      "community_sentiment": "未检索到S2社区针对本词缀的独立抱怨帖，结合S2主角光环机制（位面1/2首领前赋给唯一核心主C）做机制推演。",
+      "community_sentiment": "未检索到S2社区针对本词缀的独立抱怨帖，结合S2主角光环机制（位面1/2首领前赋给关键核心主C）做机制推演。",
       "evidence_sources": [
         "bwiki_affixes.json#霸占舞台",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)"
       ],
-      "confidence": 0.52
+      "confidence": 0.52,
+      "hazard_rating": 2,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 3,
+        "aoe": 2,
+        "front_carry": 3,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "主角光环核心输出装"
+      ],
+      "positive_exploitation": "正向利用：光环持有者伤害105%而其余角色80%，极度契合单核主角光环C位输出。",
+      "trigger_conditions": [
+        "多核分散输出阵容收益会略微受损，可集中资源养光环主C"
+      ],
+      "description": "【主角光环】持有者造成105%原伤害，其他角色造成80%原伤害。"
     },
     "融资危机": {
       "affix_name": "融资危机",
@@ -1815,14 +2829,33 @@
         "万敌": -0.3
       },
       "reasoning": "刷新商店基础价升至3金币（刷满30次或达9级恢复2金币）；直接废掉中低费赌3★搜牌流，逼迫走「存利息速升9级」运营路线（或借助翡翠/开拓商店免刷获取资源）。",
-      "community_sentiment": "S2（4.7）社区高度一致（AlpacaDeck与Reddit重开帖）：绝对不要硬刷30次，标准解法是憋钱速冲9级自然解除。",
+      "community_sentiment": "S2（4.7）社区高度一致（AlpacaDeck与Reddit重开帖）：显著不要硬刷30次，标准解法是憋钱速冲9级自然解除。",
       "evidence_sources": [
         "bwiki_affixes.json#融资危机",
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "Reddit r/CurrencyWarsHSR: New S2 Instant Restart Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1xw8f87/so_far_which_new_affixes_in_cw_are_an_instant/)",
         "lineup_model_scorer.py#_AFFIX_ECONOMY_SET"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "经济类投资策略"
+      ],
+      "positive_exploitation": "刷新商店变成3金币（刷30次或上9级恢复），前期尽量少D牌、多吃利息或靠白嫖/保送升9。",
+      "trigger_conditions": [
+        "6级赌狗流在此词缀下经济压力明显增大"
+      ],
+      "description": "刷新商店的基础价格变为3金币，刷新30次或达到9级后恢复为2金币。"
     },
     "供不应求": {
       "affix_name": "供不应求",
@@ -1848,7 +2881,26 @@
         "Reddit r/CurrencyWarsHSR: 4.7 Megathread (https://www.reddit.com/r/CurrencyWarsHSR/comments/1xtihvy/currency_wars_megathread_voyage_into_the_canvas_47/)",
         "lineup_model_scorer.py#_AFFIX_ECONOMY_SET"
       ],
-      "confidence": 0.72
+      "confidence": 0.72,
+      "hazard_rating": 3,
+      "functional_role_demands": {
+        "healer": 1,
+        "shielder": 1,
+        "cleanse": 0,
+        "single_target_burst": 2,
+        "aoe": 2,
+        "front_carry": 2,
+        "back_carry": 2,
+        "mana_battery": 1
+      },
+      "counter_equipment": [
+        "经济与搜牌策略"
+      ],
+      "positive_exploitation": "商店10%概率出现卖掉了占格，搜牌效率略降，顺滑运营或利用免费刷新策略应对。",
+      "trigger_conditions": [
+        "预留略多于常规的搜牌经济"
+      ],
+      "description": "商店中有10%概率出现【卖掉了】，【卖掉了】将占用一个商店栏位。"
     },
     "吸星魔王": {
       "affix_name": "吸星魔王",
@@ -1883,7 +2935,28 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Bosses (https://www.reddit.com/r/CurrencyWarsHSR/comments/1t81rx0/least_favorite_bosses/)"
       ],
-      "confidence": 0.86
+      "confidence": 0.86,
+      "hazard_rating": 5,
+      "functional_role_demands": {
+        "healer": 4,
+        "shielder": 4,
+        "cleanse": 1,
+        "single_target_burst": 5,
+        "aoe": 3,
+        "front_carry": 3,
+        "back_carry": 3,
+        "mana_battery": 2
+      },
+      "counter_equipment": [
+        "物质分解液",
+        "行星钻地弹",
+        "很硬的甲"
+      ],
+      "positive_exploitation": "禁用左侧所有词缀换取首领30%全属性叠加，普通节点变轻松但最终Boss极度恐怖，需极高单体攻坚上限（或雪衣锁AV等高上限机制）。",
+      "trigger_conditions": [
+        "可趁普通节点轻松时全力贪经济拉高终局上限，但需提前准备对Boss终极斩杀方案"
+      ],
+      "description": "禁用该词缀左侧的所有词缀，每禁用一个，使首领节点敌人生命提高30%，速度提高30%，造成的伤害提高30%。"
     }
   },
   "bosses": {
@@ -2168,7 +3241,7 @@
         "罗刹",
         "灵砂"
       ],
-      "reasoning": "赌局骰子机制会强制单体角色罚站/吃禁锢并拖延倒计时，高难提速后频繁开赌局会令单体主C几乎无法出手；群攻角色拼点必胜且配合解控/免控可稳健通过。",
+      "reasoning": "赌局骰子机制会高度倾向单体角色罚站/吃禁锢并拖延倒计时，高难提速后频繁开赌局会令单体主C几乎无法出手；群攻角色拼点必胜且配合解控/免控可稳健通过。",
       "community_sentiment": "Reddit玩家指出高难提速后的诡弈砂金极度拖时间（「if he's fast enough doing damage is impossible」），极度偏好群攻。",
       "evidence_sources": [
         "bwiki_bosses.json#金筹博弈资本",
@@ -2326,7 +3399,7 @@
         "那刻夏",
         "波提欧"
       ],
-      "reasoning": "召唤机械臂强行抓取我方核心主C（常规解控无效，必须击破或击杀机械臂解救）；利好群攻与高单点爆发速拆机械臂。",
+      "reasoning": "召唤机械臂强行抓取我方核心主C（常规解控无效，建议优先击破或击杀机械臂解救）；利好群攻与高单点爆发速拆机械臂。",
       "community_sentiment": "经典机制首领，货币战争中属常规应对（SSOT active=false）。",
       "evidence_sources": [
         "bwiki_bosses.json#深穹智械科技",
@@ -2607,5 +3680,53 @@
       ],
       "confidence": 0.4
     }
-  }
+  },
+  "updated_at": "2026-12-07",
+  "a8_4affix_lethal_combos": [
+    {
+      "combo": [
+        "侵蚀•随从强化",
+        "战个痛快",
+        "忍无可忍",
+        "时间刺客"
+      ],
+      "risk": "S+",
+      "reason": "小怪提速+60%/血量+30%+复活条叠加倒计时压缩与受击拉条，封死慢热与刮痧体系。"
+    },
+    {
+      "combo": [
+        "免死金牌",
+        "净化身心"
+      ],
+      "risk": "S+",
+      "reason": "半血清负面回血+濒大幅限制10%血，等效多30%+血条导致单段核爆与DoT双双超时。"
+    },
+    {
+      "combo": [
+        "永久创伤",
+        "死龙残躯 / 纷争的化身 / 堕神之血•亚婆离"
+      ],
+      "risk": "S+",
+      "reason": "掉血永久扣血上限叠加无视护盾衰亡/压血，S2缺低费盾极易全屏秒杀。"
+    },
+    {
+      "combo": [
+        "重复熄火",
+        "同步行动 / 一鼓作气"
+      ],
+      "risk": "S+",
+      "reason": "敌方高频拉条反复触发全队熄火(1点伤害)，甚至截断阿哈瞬间爆发。"
+    }
+  ],
+  "positive_exploitations": {
+    "吸星魔王": "配合禁用最右侧词缀投资策略或丹恒茶歇移除吸星魔王后，左侧已被禁用的3条词缀仍保持禁用，直接变为0词缀爽局。",
+    "正当防卫": "利好反击/烧血核（刃/万敌/遐蝶）主动吃伤叠层，但S2缺低费盾时需配掩体生成枪或双奶。",
+    "侵蚀•第三位面强化": "1~2位面零压力，可发育成型欢愉（削减贪饕复活条）或高爆群攻+雪衣应对三面。"
+  },
+  "evidence_sources": [
+    "autochess/data/bwiki_affixes.json",
+    "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header",
+    "https://www.reddit.com/r/CurrencyWarsHSR/comments/1xw8f87/so_far_which_new_affixes_in_cw_are_an_instant/",
+    "https://www.youtube.com/watch?v=KjOxm6qPFGM"
+  ]
 }

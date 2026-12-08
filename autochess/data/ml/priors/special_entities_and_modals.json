@@ -1,0 +1,132 @@
+{
+  "schema_version": "3.0",
+  "season": "S2「入画奇航」（V4.7）",
+  "updated_at": "2026-12-07",
+  "evidence_sources": [
+    "autochess/data/season_rules.yaml",
+    "autochess/data/chimera_garden_weights.json",
+    "autochess/data/dreamweave_weights.json",
+    "autochess/data/tea_break_weights.json",
+    "autochess/data/special_multi_select_weights.json",
+    "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header",
+    "https://bbs.mihoyo.com/sr/wiki/content/8231/detail?bbs_presentation_style=no_header",
+    "https://bbs.mihoyo.com/sr/wiki/content/8233/detail?bbs_presentation_style=no_header",
+    "https://bbs.mihoyo.com/sr/wiki/content/8236/detail?bbs_presentation_style=no_header"
+  ],
+  "special_entities": {
+    "佩佩": {
+      "population_cost": 0,
+      "unmovable": true,
+      "equipment_locked": true,
+      "unsellable": true,
+      "non_star": true,
+      "preferred_row": "BACK",
+      "notes": "三星佩佩/佩佩驾到/孪生姵姵提供3个不占人口的星徽计数；粗星佩佩可将星徽掉入背包；佩佩客串5节点后留全部进阶装；计入召唤非角色成员。"
+    },
+    "杨叔": {
+      "population_cost": 0,
+      "unmovable": true,
+      "equipment_locked": true,
+      "unsellable": true,
+      "non_star": true,
+      "preferred_row": "BACK",
+      "notes": "奇遇伙伴驻场实体(ys)，提供坍缩奇点/黑洞乱流格/人才黑洞格/机械支援。"
+    },
+    "三月兔": {
+      "population_cost": 0,
+      "unmovable": true,
+      "equipment_locked": true,
+      "unsellable": true,
+      "non_star": true,
+      "preferred_row": "BACK",
+      "notes": "奇遇伙伴驻场实体(syt)，拜师学习中自动学习场上最高层级羁绊并佩戴星徽。"
+    },
+    "随便骰子": {
+      "population_cost": 0,
+      "unmovable": false,
+      "equipment_locked": false,
+      "unsellable": false,
+      "occupies_all_slots": true,
+      "require_empty_equipment_slots": true,
+      "notes": "尽量避免给已有装备角色穿戴；每节点自动填充2件临时进阶/特权装，龙虎兄弟狸必配对每节点产4金。"
+    },
+    "帕姆王": {
+      "population_cost": 1,
+      "unmovable": false,
+      "equipment_locked": false,
+      "unsellable": false,
+      "preferred_row": "BACK",
+      "exclusive_equipment": [
+        "超载能源模块",
+        "进化改装模块"
+      ],
+      "notes": "5费开拓银轨专属后排角色，超载能源模块每节点产10/20/100开拓力。"
+    },
+    "星神★阿哈": {
+      "population_cost": 1,
+      "cost_tiers": [
+        4,
+        5,
+        7
+      ],
+      "star_up_only_at_7cost": true,
+      "notes": "4/5费仅1星，满足5拷贝满格且欢愉总星级>=10或幻月总星级>=12解锁7费星神形态后可升2/3星；与欢愉羁绊召唤体阿哈（0人口、不可移动/卸装/售卖、仅吃商店阿哈装备）为双实体。"
+    },
+    "丹恒·腾荒": {
+      "population_cost": 0,
+      "twin_with": "丹恒·饮月",
+      "unsellable": true,
+      "notes": "双龙吟召唤态，与饮月共享1人口与星级，1/2/3星可穿1/2/3件装备并复制共享给饮月。"
+    },
+    "Gemi狸": {
+      "population_cost": 0,
+      "unmovable": true,
+      "equipment_locked": true,
+      "unsellable": true,
+      "non_star": true,
+      "preferred_row": "BACK",
+      "anti_synergy": [
+        "狸职手续"
+      ],
+      "notes": "双手狸开键盘召唤，每节点免费刷2次并自动买场上已有角色；切勿与狸职手续混拿（会导致其他狸狸也离职）。"
+    }
+  },
+  "special_modals": {
+    "巡海游侠": {
+      "trigger": "不死途上场",
+      "rule": "高优先级选择场上最高星级前台核心主C（2/3/4星提供2/4/8倍12%伤速互拐）。"
+    },
+    "织梦": {
+      "trigger": "2~5梦境交织",
+      "rule": "有梦境交织星徽主C高优先级选择星徽主C+大丽花(无大丽花选花火)；尽量避免选长夜月(后台忆灵不触发共舞)。"
+    },
+    "奇兽花园": {
+      "trigger": "奇美拉招聘",
+      "rule": "画饼王仅1-6及以前高优先级拿取(>=1-7禁选)；严酷恶魔仅1-3前低金换高金或HP<=40低血救援时选；1面优先工作狂/原型奇美拉，2-3面优先急先锋/自由之角/说怪话。"
+    },
+    "丹恒选羁绊": {
+      "trigger": "丹恒·饮月首次上阵",
+      "options_live": [
+        "召唤",
+        "连击",
+        "守护",
+        "反击"
+      ],
+      "options_test_8195": [
+        "召唤",
+        "连击",
+        "治疗",
+        "反击"
+      ],
+      "rule": "优先补齐场上最高人数/断点流派，默认召唤>连击>守护/治疗>反击。"
+    },
+    "开拓银轨商店": {
+      "trigger": "开拓力商店",
+      "rule": "0费星穹列车跃迁必白嫖；次优核心角色/投影仪与6开拓专属改件（开拓的鸣笛/无名的证明/超载能源模块）；溢出再买常驻属性。"
+    },
+    "幕间茶歇": {
+      "trigger": "位面固定/伙伴茶歇",
+      "rule": "菇菇兔准备合影前备战席放满高费核心；泡泡狼敌人变扑满整局经济收益极高；汪汪丹洗词缀优先精准清除高危词缀或配合吸星魔王清零。"
+    }
+  }
+}

@@ -540,11 +540,11 @@
               2
             ],
             "gold": [
-              0,
-              0
+              8,
+              12
             ]
           },
-          "drops_source": "estimated"
+          "drops_source": "live_log_calibrated"
         },
         {
           "stage_id": "3-7",

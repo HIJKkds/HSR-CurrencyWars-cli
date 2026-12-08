@@ -260,6 +260,15 @@ _SPECS: Dict[str, tuple] = {
         ("pause_key", "F8"), ("snapshot_key", "F9"), ("emergency_abort_key", "Shift+Esc"),
         ("require_foreground_for_keys", True),
     ),
+    "UnifiedPolicySettings": (
+        ("enabled", False),
+        ("shadow_mode", False),
+        ("disable_subjective_overrides", True),
+        ("enforce_hard_guardrails", True),
+        ("min_confidence", 0.15),
+        ("model_onnx_path", "data/ml/unified_policy_v3.onnx"),
+        ("history_window", 12),
+    ),
 }
 
 
@@ -300,6 +309,7 @@ class GameSettings:
     deep_metric: DeepMetricSettings = field(default_factory=DeepMetricSettings)
     season: SeasonSettings = field(default_factory=SeasonSettings)
     hotkey: HotkeySettings = field(default_factory=HotkeySettings)
+    unified_policy: UnifiedPolicySettings = field(default_factory=UnifiedPolicySettings)
 
 
 # 全局默认单例
@@ -376,6 +386,6 @@ def extract_slot_id(unit: Any) -> int:
 __all__ = [
     "EconomySettings", "ShopSettings", "BenchSettings", "EquipmentSettings", "PlacementSettings", "OCRSettings",
     "UISettings", "TimingSettings", "StrategySettings", "CaptureSettings", "MouseSettings", "DetectionLossSettings",
-    "VisionSettings", "DeepMetricSettings", "SeasonSettings", "HotkeySettings", "GameSettings", "GLOBAL_SETTINGS",
+    "VisionSettings", "DeepMetricSettings", "SeasonSettings", "HotkeySettings", "UnifiedPolicySettings", "GameSettings", "GLOBAL_SETTINGS",
     "extract_slot_role_name", "_safe_box_center", "extract_slot_center", "extract_slot_id",
 ]

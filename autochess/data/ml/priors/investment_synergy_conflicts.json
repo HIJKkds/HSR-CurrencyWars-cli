@@ -1,0 +1,133 @@
+{
+  "schema_version": "3.0",
+  "season": "S2「入画奇航」（V4.7）",
+  "updated_at": "2026-12-07",
+  "evidence_sources": [
+    "autochess/data/sr_wiki_investment_environments.json",
+    "autochess/data/sr_wiki_investment_strategies.json",
+    "autochess/data/protagonist_halo_rules.yaml",
+    "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header",
+    "https://www.miyoushe.com/planet/article/79753077"
+  ],
+  "objective_rule_overrides_index": {
+    "interest_cap_changes": {
+      "利息上调": 10,
+      "开源节流": 9,
+      "富翁的梦泡": 8,
+      "买断制": 0
+    },
+    "level_cap_changes": {
+      "控制规模": 7
+    },
+    "bond_cap_changes": {
+      "多元化团队": 4
+    },
+    "shop_refresh_cost_changes": {
+      "长线利好": 1,
+      "光环采购_halo": 1
+    },
+    "damage_taken_multipliers": {
+      "扩张的代价": 2.0,
+      "决议：娱乐星球": 2.0
+    }
+  },
+  "hard_conflicts_and_anti_synergies": [
+    {
+      "pair": [
+        "买断制",
+        "利息上调 / 开源节流 / 富翁的梦泡 / 存款回报"
+      ],
+      "severity": "hard_conflict",
+      "reason": "买断制永久将利息上限归零，任何抬高利息上限或依赖利息触发免费刷新的策略/光环全部失效。"
+    },
+    {
+      "pair": [
+        "控制规模",
+        "商业间谍 / 成长的快乐 / 成功经验 / 速9五费大核"
+      ],
+      "severity": "hard_conflict",
+      "reason": "控制规模将商店等级硬锁在7级，8级以上经验折扣与9~10级5费抽卡路线完全浪费。"
+    },
+    {
+      "pair": [
+        "多元化团队",
+        "18类星徽邀请 / 棱彩大羁绊(6~10阶)"
+      ],
+      "severity": "hard_conflict",
+      "reason": "多元化团队锁定全部羁绊最高仅激活至4人口档位，强凑高阶羁绊收益归零。"
+    },
+    {
+      "pair": [
+        "扩张的代价 / 决议：娱乐星球",
+        "侵蚀•随从强化 / 战个痛快 / 永久创伤 / 小队生命刺客"
+      ],
+      "severity": "high_risk_anti_synergy",
+      "reason": "小队受伤害翻倍叠加S2高难第三位面翻倍扣血与高压词缀，输1~2轮即直接暴毙。"
+    },
+    {
+      "pair": [
+        "高傲巨人",
+        "控制规模 / 低人口早期"
+      ],
+      "severity": "anti_synergy",
+      "reason": "高傲巨人单卡占2点人口，低人口阶段易导致关键羁绊与前排断档。"
+    },
+    {
+      "pair": [
+        "闭关",
+        "单核主要主C(未备打工C)"
+      ],
+      "severity": "anti_synergy",
+      "reason": "闭关锁死持有者于备战席且同名不可上阵，无过渡副C极易在倒计时期间大掉血。"
+    },
+    {
+      "pair": [
+        "分解万物",
+        "融合召唤 / 特权武装流"
+      ],
+      "severity": "hard_conflict",
+      "reason": "分解万物将进阶装高度倾向转为强化版物质分解液，破坏特权合成路线。"
+    }
+  ],
+  "derived_high_tier_combos": [
+    {
+      "name": "老杨终结火铳锁轴流",
+      "core": [
+        "瓦尔特",
+        "终结火铳(halo_034)",
+        "火力风暴潮",
+        "蓄能帆",
+        "永动机",
+        "星期日"
+      ],
+      "evidence_sources": [
+        "https://www.miyoushe.com/planet/article/79753077"
+      ]
+    },
+    {
+      "name": "长线利好低费赌狗",
+      "core": [
+        "长线利好",
+        "青梅牛马/人才储备",
+        "采购专员·彩",
+        "刷新视界·进阶",
+        "控制规模"
+      ],
+      "evidence_sources": [
+        "autochess/data/sr_wiki_investment_strategies.json"
+      ]
+    },
+    {
+      "name": "奋斗协议卖血冲人口",
+      "core": [
+        "奋斗协议",
+        "商业间谍",
+        "藏一手",
+        "星际和平保险"
+      ],
+      "evidence_sources": [
+        "autochess/data/high_impact_investment_rules.yaml"
+      ]
+    }
+  ]
+}

@@ -57,3 +57,7 @@ autochess/data/sim/
 autochess/data/community_lineup_samples/
 autochess/data/captures/
 autochess/data/bad_case_captures/
+autochess/data/runtime_match_quota.json
+autochess/data/ml/distill_v3/*.jsonl
+autochess/data/ml/distill_v3/*.npz
+autochess/data/ml/unified_policy_v3.pt

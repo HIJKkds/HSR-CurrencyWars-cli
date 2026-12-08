@@ -61,6 +61,21 @@ class MatchBossCounterPlan:
         if role_hits > 0: delta += min(0.06, role_hits * 0.015)
         return max(-0.10, min(0.14, round(delta, 4)))
 
+    def to_feature_vector(self) -> List[float]:
+        """导出 8 维归一化 Boss 机制威胁特征（供 3.0 模型替代静态 ±16 偏置）。"""
+        max_sev = max((_SEVERITY_RANK.get(p.severity, 0) for _, p in self.profiles), default=0)
+        max_w = max((float(p.weight) for _, p in self.profiles), default=0.0)
+        return [
+            1.0 if self.profiles else 0.0,
+            min(1.0, len(self.profiles) / 3.0),
+            1.0 if self.need_healer else 0.0,
+            1.0 if self.need_cleanse else 0.0,
+            min(1.0, max_sev / 3.0),
+            min(1.0, max(0.0, max_w)),
+            min(1.0, len(self.counter_bonds) / 5.0),
+            min(1.0, len(self.avoid_bonds) / 5.0),
+        ]
+
     def to_summary_dict(self) -> Dict[str, Any]:
         return {"match_bosses": list(self.bosses), "active_count": len(self.profiles),
                 "need_healer": self.need_healer, "need_cleanse": self.need_cleanse,

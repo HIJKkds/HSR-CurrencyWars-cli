@@ -109,6 +109,28 @@ class ResolvedSpecialOverrides:
     special_multi_select_preferences: Dict[str, Any] = field(default_factory=dict)
     matched_rule_ids: List[str] = field(default_factory=list)
 
+    def strip_subjective_overrides(self) -> "ResolvedSpecialOverrides":
+        """仅保留客观游戏法则改写与冲突校验，剥离全部主观打法覆写（供 3.0 统一策略使用）。"""
+        return ResolvedSpecialOverrides(
+            forbidden_roles=set(self.forbidden_roles),
+            gold_floor_override=self.gold_floor_override,
+            interest_cap_override=self.interest_cap_override,
+            reroll_cost_override=self.reroll_cost_override,
+            matched_rule_ids=list(self.matched_rule_ids),
+        )
+
+    def to_objective_feature_dict(self) -> Dict[str, float]:
+        """导出客观规则改写数值特征（不含任何主观权重乘子）。"""
+        return {
+            "has_interest_cap_override": 1.0 if self.interest_cap_override is not None else 0.0,
+            "interest_cap_norm": float(self.interest_cap_override or 5) / 10.0,
+            "has_reroll_cost_override": 1.0 if self.reroll_cost_override is not None else 0.0,
+            "reroll_cost_norm": float(2 if self.reroll_cost_override is None else self.reroll_cost_override) / 4.0,
+            "has_gold_floor_override": 1.0 if self.gold_floor_override is not None else 0.0,
+            "gold_floor_norm": float(self.gold_floor_override or 0) / 50.0,
+            "forbidden_role_count_norm": min(1.0, len(self.forbidden_roles) / 10.0),
+        }
+
     def merge_patch(self, patch: Union["ResolvedSpecialOverrides", Dict[str, Any], None]) -> None:
         """按安全语义叠加单个规则或钩子返回的覆盖补丁"""
         if patch is None: return

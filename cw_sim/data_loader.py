@@ -75,7 +75,7 @@ class SimDataBundle:
     chimera_cfg: Dict[str, Any] = field(default_factory=dict); supply_cfg: Dict[str, Any] = field(default_factory=dict); encounter_cfg: Dict[str, Any] = field(default_factory=dict)
     modal_meta: Dict[str, Any] = field(default_factory=dict); hard_rules: Dict[str, Any] = field(default_factory=dict); community_samples: List[Dict[str, Any]] = field(default_factory=list)
     guide_prior: Dict[str, Any] = field(default_factory=dict); bond_tier_effects: Dict[str, Dict[int, str]] = field(default_factory=dict); bosses: Dict[str, Any] = field(default_factory=dict)
-    mechanics: Dict[str, Any] = field(default_factory=dict); modal_configs: Dict[str, Any] = field(default_factory=dict); equipment: Dict[str, Any] = field(default_factory=dict)
+    mechanics: Dict[str, Any] = field(default_factory=dict); modal_configs: Dict[str, Any] = field(default_factory=dict); equipment: Dict[str, Any] = field(default_factory=dict); boss_counters: Dict[str, Any] = field(default_factory=dict); affix_priors: Dict[str, Any] = field(default_factory=dict); account_power_spikes: Dict[str, Any] = field(default_factory=dict); equipment_scaling_curves: Dict[str, Any] = field(default_factory=dict); special_entities_and_modals: Dict[str, Any] = field(default_factory=dict); bond_viability_priors: Dict[str, Any] = field(default_factory=dict); emblem_synergy_priors: Dict[str, Any] = field(default_factory=dict); investment_synergy_conflicts: Dict[str, Any] = field(default_factory=dict)
     @property
     def zero_equip_slot_roles(self) -> Tuple[str, ...]:
         raw = self.mechanics.get("zero_equip_slot_roles"); return tuple(str(r) for r in raw if str(r).strip()) if isinstance(raw, (list, tuple)) and raw else tuple(ZERO_EQUIP_SLOT_ROLES)
@@ -104,8 +104,19 @@ class SimDataBundle:
         except (TypeError, ValueError): return ""
         eligible = sorted((int(c) for c in tiers if int(c) <= want), reverse=True); return str(tiers.get(eligible[0], "")) if eligible else ""
     def difficulty_tier(self, difficulty: str) -> Dict[str, Any]:
-        tiers = (self.combat_benchmark or {}).get("difficulty_map") or {}; tier = tiers.get(str(difficulty))
+        tiers = (self.combat_benchmark or {}).get("difficulty_map") or {}; key = str(difficulty or ""); tier = tiers.get(key)
         if isinstance(tier, dict): return dict(tier)
+        if key.startswith("A8_") and key[3:].isdigit():
+            lvl = int(key[3:])
+            ref = dict(tiers.get("A8_20") or {"enemy_hp_mult": 1.75, "enemy_atk_mult": 1.5, "enemy_speed_pct": 40.0, "hp_loss_mult": 1.1, "affix_count": 4})
+            if lvl > 20:
+                delta = float(lvl - 20)
+                ref["enemy_hp_mult"] = round(float(ref.get("enemy_hp_mult", 1.75)) * (1.0 + 0.022 * delta + 0.00045 * (delta ** 2)), 4)
+                ref["enemy_atk_mult"] = round(float(ref.get("enemy_atk_mult", 1.5)) * (1.0 + 0.014 * delta + 0.00020 * (delta ** 2)), 4)
+                ref["enemy_speed_pct"] = round(float(ref.get("enemy_speed_pct", 40.0)) + 0.8 * delta, 2)
+                ref["hp_loss_mult"] = round(float(ref.get("hp_loss_mult", 1.1)) + 0.005 * delta, 4)
+                ref["affix_count"] = int(ref.get("affix_count", 4)) + (1 if lvl >= 35 else 0) + (1 if lvl >= 50 else 0)
+            return ref
         base = dict(tiers.get("standard") or {}); base.setdefault("affix_count", 0); return base
     def affix_count_for_difficulty(self, difficulty: str) -> int: count = _as_int(self.difficulty_tier(difficulty).get("affix_count")); return int(count) if count is not None else 0
     @property
@@ -313,10 +324,21 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
         if not isinstance(bosses.get(key), type(default)): bosses[key] = default
     raw_samples = _read_json(root / "community_samples.json", {}); community_samples = _seq(raw_samples.get("samples") if isinstance(raw_samples, dict) else [])
     guide_prior = _read_json(root / "guide_structure_prior.json", {})
+    ssot_root = Path(__file__).resolve().parents[1] / "autochess" / "data"
+    boss_counters_raw = _read_json(ssot_root / "boss_counters.json", {})
+    boss_counters = dict(boss_counters_raw.get("bosses") or {}) if isinstance(boss_counters_raw, dict) else {}
+    affix_priors_raw = _read_json(ssot_root / "ml" / "priors" / "affix_priors.json", {})
+    affix_priors = dict(affix_priors_raw.get("affixes") or affix_priors_raw) if isinstance(affix_priors_raw, dict) else {}
+    account_power_spikes = _read_json(ssot_root / "ml" / "priors" / "account_power_spikes.json", {})
+    equipment_scaling_curves = _read_json(ssot_root / "ml" / "priors" / "equipment_scaling_curves.json", {})
+    special_entities_and_modals = _read_json(ssot_root / "ml" / "priors" / "special_entities_and_modals.json", {})
+    bond_viability_priors = _read_json(ssot_root / "ml" / "priors" / "bond_viability_priors.json", {})
+    emblem_synergy_priors = _read_json(ssot_root / "ml" / "priors" / "emblem_synergy_priors.json", {})
+    investment_synergy_conflicts = _read_json(ssot_root / "ml" / "priors" / "investment_synergy_conflicts.json", {})
     return SimDataBundle( data_dir=root, characters=chars, aliases=aliases, alias_roots=alias_roots, normalized_names=normalized_names,
       bond_tiers=bond_tiers, bond_types=bond_types, basic_items=basic_items, advanced_items=advanced_items,
       emblems=emblems, synthesis_recipes=recipes, economy=economy, shop_odds=shop_odds, stage_flow=stage_flow, combat_benchmark=combat_benchmark, affix_effects=affix_effects,
       env_cards=_seq(modals.get("env")), strategy_cards=_seq(modals.get("strategy")), halo_cards=_seq(modals.get("halo")),
       tea_break_cfg=dict(modals.get("tea_break") or {}), chimera_cfg=dict(modals.get("chimera") or {}), supply_cfg=dict(modals.get("supply") or {}), encounter_cfg=dict(modals.get("encounter") or {}),
       modal_meta=modal_meta, hard_rules=dict(odds.get("hard_rules") or {}), community_samples=community_samples, guide_prior=guide_prior if isinstance(guide_prior, dict) else {},
-      bond_tier_effects=bond_tier_effects, bosses=bosses, mechanics=mechanics, modal_configs=modal_configs, equipment=equipment, )
+      bond_tier_effects=bond_tier_effects, bosses=bosses, mechanics=mechanics, modal_configs=modal_configs, equipment=equipment, boss_counters=boss_counters, affix_priors=affix_priors, account_power_spikes=account_power_spikes, equipment_scaling_curves=equipment_scaling_curves, special_entities_and_modals=special_entities_and_modals, bond_viability_priors=bond_viability_priors, emblem_synergy_priors=emblem_synergy_priors, investment_synergy_conflicts=investment_synergy_conflicts, )

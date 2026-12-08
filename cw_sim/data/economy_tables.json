@@ -33,29 +33,29 @@
   "shop_auto_refresh_per_node_source": "wiki",
   "base_round_income": {
     "plane1": {
-      "round1": 2,
-      "round2": 2,
-      "round3": 3,
-      "round4": 3,
-      "round5": 3
-    },
-    "plane2": {
       "round1": 3,
       "round2": 3,
-      "round3": 4,
-      "round4": 4,
+      "round3": 3,
+      "round4": 3,
       "round5": 4
     },
-    "plane3": {
+    "plane2": {
       "round1": 4,
       "round2": 4,
+      "round3": 4,
+      "round4": 4,
+      "round5": 5
+    },
+    "plane3": {
+      "round1": 5,
+      "round2": 5,
       "round3": 5,
       "round4": 5,
-      "round5": 5
+      "round5": 6
     },
     "boss": 6
   },
-  "base_round_income_source": "estimated",
+  "base_round_income_source": "live_log_calibrated",
   "win_streak_bonus": {
     "1": 1,
     "2": 2,
@@ -80,26 +80,26 @@
     },
     "2": {
       "1star": 2,
-      "2star": 6,
-      "3star": 18
+      "2star": 5,
+      "3star": 17
     },
     "3": {
       "1star": 3,
-      "2star": 9,
-      "3star": 27
+      "2star": 8,
+      "3star": 26
     },
     "4": {
       "1star": 4,
-      "2star": 12,
-      "3star": 36
+      "2star": 11,
+      "3star": 35
     },
     "5": {
       "1star": 5,
-      "2star": 15,
-      "3star": 45
+      "2star": 14,
+      "3star": 44
     }
   },
-  "sell_refund_table_source": "estimated",
+  "sell_refund_table_source": "user_confirmed",
   "notes": [
     "BWIKI 主页面「5.3 金币，等级与商店」只给出定性描述：每场战斗结束获得基础金币、按持有金币获得利息、连胜额外奖励、每个节点商店自动刷新 1 次、可花费金币刷新并锁定商店；未给出任何具体数值表。",
     "因此 base_round_income / exp / 刷新花费 / 出售返还 均为 estimated，需实战校验后回填。",

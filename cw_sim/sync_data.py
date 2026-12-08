@@ -136,9 +136,13 @@ def build_bonds():
         bid = _s(b.get('id')); breakpoints = sorted({int(x) for x in tiers.get(bid) or b.get('breakpoints') or [] if isinstance(x, (int, float))})
         if not breakpoints: issue('bond_without_breakpoints:%s' % name)
         members = [dict(name=_s(m.get('name')), cost=int(m.get('cost') or char_costs.get(_s(m.get('name')), 1))) for m in b.get('characters') or [] if _s(m.get('name'))]
-        bonds.append(dict(id=bid, name=name, type=_s(b.get('type')), characters=members, breakpoints=breakpoints, classifications=list(cls.get(name) or []), character_count=len(members),
+        extra_rules = [dict(desc=_s(e.get('desc')), **{k: v for k, v in e.items() if k not in ('count', 'desc')}) for e in b.get('tier_effects') or [] if e.get('count') is None]
+        entry = dict(id=bid, name=name, type=_s(b.get('type')), characters=members, breakpoints=breakpoints, classifications=list(cls.get(name) or []), character_count=len(members),
             max_breakpoint=breakpoints[-1] if breakpoints else 1, description=_s(b.get('description')), tier_effects=[dict(count=int(e.get('count') or 0),
-            desc=_s(e.get('desc'))) for e in b.get('tier_effects') or [] if e.get('count') is not None]))
+            desc=_s(e.get('desc'))) for e in b.get('tier_effects') or [] if e.get('count') is not None])
+        if extra_rules: entry['extra_rules'] = extra_rules
+        if b.get('variants'): entry['variants'] = b.get('variants')
+        bonds.append(entry)
     by_name = {b['name']: b for b in bonds}
     if len(by_name) != len(bonds): issue('duplicate_bond_name')
     return dict(schema_version=SCHEMA_VERSION, season=SEASON, count=len(bonds), bonds=bonds, by_name=by_name)

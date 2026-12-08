@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re; from typing import Any, Dict, List, Tuple
 
-_RE_GOLD = re.compile(r"(\d+)\s*枚?\s*金币"); _RE_EXP = re.compile(r"(\d+)\s*点?\s*经验"); _RE_FREE_REFRESH = re.compile(r"(?<!每)(\d+)\s*次(?:免费)?(?:主角光环)?刷新")
+_RE_GOLD = re.compile(r"(\d+)\s*[枚个]?\s*金币"); _RE_EXP = re.compile(r"(\d+)\s*点?\s*经验"); _RE_FREE_REFRESH = re.compile(r"(?<!每)(\d+)\s*次免费(?:主角光环)?刷新")
+_RE_REFRESH_MILESTONE = re.compile(r"(?:进行|刷新)\s*(\d+)\s*次(?:刷新)?后")
+_RE_PER_NODE_GOLD = re.compile(r"(?:每回合|每节点|每次进入新节点时?|每场战斗)[^。；]{0,16}?(?:获得|额外获得|奖励)\s*(\d+)\s*[枚个]?\s*金币")
 _RE_REFRESH_COST = re.compile(r"刷新(?:商店)?(?:的)?(?:基础)?(?:费用|价格|消耗|花费)[^\d]{0,8}(\d+)\s*金币"); _RE_EXP_COST_DOWN = re.compile(r"购买经验的(?:花费|消耗)减\s*(\d+)")
 _RE_EXP_COST_HP = re.compile(r"购买经验值?消耗\s*(\d+)\s*点小队生命"); _RE_NAMED_EMBLEM = re.compile(r"【([^】]{1,10}?)(?:星徽|星微)】")
 _RE_RANDOM_EMBLEM = re.compile(r"(?<!每)(\d+)\s*个(?:随机)?\s*【?星[徽微]】?|随机获得\s*(\d+)\s*个"); _RE_REFRESH_TIMES = re.compile(r"刷新次数\s*\+\s*(\d+)")
@@ -13,11 +15,11 @@ _RE_BOND_COUNT = re.compile(r"提供\s*(\d+)\s*个羁绊计数"); _RE_DELAYED_GO
 _RE_HERO_COPIES = re.compile(r"获得\s*(?:一个|(\d+)\s*个)?[^。；]{0,12}?角色")
 
 _POP_WORDS = ("人口上限", "可上阵人数", "上阵上限", "最大人口", "上阵人数", "人口+1"); _INTEREST_CAP_WORDS = ("利息上限", "利息上限提高"); _FREE_REFRESH_WORDS = ("免费刷新", "免费主角光环刷新", "免费D牌")
-_DPS_WORDS = ("伤害", "攻击", "暴击", "爆伤", "击破", "连击", "追击", "终结技", "普攻", "战技", "能量", "速度增幅", "输出", "增伤", "强度", "命中", "倍率", "前锋", "主C", "幸运一击", "幸运")
-_EHP_WORDS = ("生命", "护盾", "治疗", "减伤", "防御", "回复", "生存", "抗性", "受击", "生命增幅"); _EHP_PHRASES = ("伤害减免", "受到的伤害降低", "受到伤害降低", "伤害降低", "受到伤害减少")
+_DPS_WORDS = ("伤害", "攻击", "暴击", "爆伤", "击破", "连击", "追击", "终结技", "普攻", "战技", "能量", "速度增幅", "速度", "输出", "增伤", "强度", "命中", "倍率", "前锋", "主C", "幸运一击", "幸运", "行动", "额外回合", "羁绊", "效果抵抗", "易伤", "穿透", "无视防御", "真实伤害", "属性")
+_EHP_WORDS = ("生命", "护盾", "治疗", "减伤", "防御", "回复", "生存", "抗性", "受击", "生命增幅", "免疫", "复活", "嘲讽"); _EHP_PHRASES = ("伤害减免", "受到的伤害降低", "受到伤害降低", "伤害降低", "受到伤害减少")
 _SPECIAL_ITEMS: Dict[str, Dict[str, Any]] = {"财富宝钻": {"instant_gold": 4, "team_dps_mult": 1.03, "team_ehp_mult": 1.03}, "星徽秘典": {"random_emblem": 1}, "冶金炉": {"advanced_item_drops": 1},
     "红钻": {"random_emblem": 1}, "蓝钻": {"random_emblem": 1}, "金垃圾袋": {"instant_gold": 1}, "好运令牌": {"instant_gold": 2}, "幸运星": {"basic_item_drops": 1}, "随便骰子": {"basic_item_drops": 1},
-    "狸狸": {"instant_gold": 1}, "特权装备": {"advanced_item_drops": 1}}
+    "狸狸": {"instant_gold": 1}, "特权装备": {"advanced_item_drops": 1}, "特权赋予卡": {"grant_privilege_upgrade": 1}}
 _AFFIX_PRESETS: Dict[str, Dict[str, Any]] = {"沉重脚步": {"enemy_speed_pct": 8.0}, "额外打击": {"team_ehp_mult": 0.95}, "复仇心切": {"enemy_atk_mult": 1.04}, "一鼓作气": {"enemy_speed_pct": 15.0},
     "霸凌弱者": {"enemy_atk_mult": 1.05}, "前台熄火": {"team_dps_mult": 0.92}, "后台熄火": {"team_dps_mult": 0.92}, "软弱无力": {"team_dps_mult": 0.93},
     "榜样激励": {"team_dps_mult": 0.97}, "冷冻冬眠": {"team_ehp_mult": 0.97}, "免死金牌": {"enemy_hp_mult": 1.05}, "丢失幸运": {"team_dps_mult": 0.95},
@@ -83,19 +85,41 @@ def parse_modal_effect(title: str, description: str, kind: str = "strategy") -> 
     if m_ec: eff["exp_cost_delta"] = -min(2, max(1, int(m_ec.group(1))))
     m_eh = _RE_EXP_COST_HP.search(txt)
     if m_eh: eff["exp_cost_hp"] = min(12, max(1, int(m_eh.group(1))))
+    m_rm = _RE_REFRESH_MILESTONE.search(txt)
+    if m_rm:
+        eff["refresh_milestone_count"] = max(1, int(m_rm.group(1)))
+        after_rm = txt[m_rm.end():]
+        m_rm_g = _RE_GOLD.search(after_rm)
+        if m_rm_g: eff["refresh_milestone_gold"] = min(45, max(1, int(m_rm_g.group(1))))
+        if "只需要1金币就能刷新" in after_rm or "1金币就能刷新" in after_rm: eff["refresh_milestone_cost_delta"] = -1
+        if "员工投影仪" in after_rm: eff["refresh_milestone_item"] = "员工投影仪"
     m_delay = _RE_DELAYED_GOLD.search(txt)
     if m_delay:
         eff["delayed_gold_nodes"] = max(1, int(m_delay.group(1))); eff["delayed_gold_amount"] = min(99, max(1, int(m_delay.group(2))))
-    else:
-        m_g = _RE_GOLD.search(txt)
-        if m_g:
-            val = int(m_g.group(1))
-            if "的角色" in txt[m_g.end():m_g.end() + 4]: eff["supply_role_gold"] = val
-            elif any(w in txt for w in ("每回合", "每节点", "每场战斗")): eff["round_gold_bonus"] = min(4, max(1, val))
-            else: eff["instant_gold"] = min(18, max(1, val))
-        elif "金币" in txt and any(w in txt for w in ("获得", "奖励", "额外")): eff["instant_gold"] = 4
+    elif not m_rm:
+        m_pg = _RE_PER_NODE_GOLD.search(txt)
+        if m_pg:
+            eff["round_gold_bonus"] = min(4, max(1, int(m_pg.group(1))))
+            before_pg = txt[:m_pg.start()]
+            m_ig = _RE_GOLD.search(before_pg)
+            if m_ig and "的角色" not in before_pg[m_ig.end():m_ig.end() + 4]:
+                eff["instant_gold"] = min(45, max(1, int(m_ig.group(1))))
+        else:
+            m_g = _RE_GOLD.search(txt)
+            if m_g:
+                val = int(m_g.group(1))
+                if "的角色" in txt[m_g.end():m_g.end() + 4]: eff["supply_role_gold"] = val
+                elif any(w in txt for w in ("每回合", "每节点", "每场战斗")): eff["round_gold_bonus"] = min(4, max(1, val))
+                else: eff["instant_gold"] = min(45, max(1, val))
+            elif "金币" in txt and any(w in txt for w in ("获得", "奖励", "额外")): eff["instant_gold"] = 4
+    if "进化算法" in txt or ("进入新节点时" in txt and "前后台强度" in txt):
+        eff["per_node_dps_bonus"] = 0.015; eff["per_node_ehp_bonus"] = 0.008
+    elif ("战力提升" in txt or "战力飙升" in txt) or ("进入新节点时" in txt and "永久获得随机属性" in txt):
+        eff["per_node_dps_bonus"] = 0.008
+    if "特权赋予卡" in txt:
+        eff["grant_privilege_upgrade"] = max(1, int(eff.get("grant_privilege_upgrade", 0) or 0))
     m_exp = _RE_EXP.search(txt)
-    if m_exp: eff["instant_exp"] = min(16, max(2, int(m_exp.group(1))))
+    if m_exp: eff["instant_exp"] = min(30, max(2, int(m_exp.group(1))))
     elif "经验" in txt and "获得" in txt: eff["instant_exp"] = 4
     m_hp = _RE_HP_RECOVER.search(txt)
     if m_hp: eff["hp_recover"] = min(60, max(1, int(m_hp.group(1))))
@@ -133,11 +157,11 @@ def parse_modal_effect(title: str, description: str, kind: str = "strategy") -> 
         if kind == "env" and ("角色" in txt or "概念股" in txt or "邀请" in txt):
             eff["grant_bond_hero"] = bond_cands[0]; eff["bond_power_bonus"] = 1.07
         elif kind == "strategy": eff["bond_power_bonus"] = 1.06
-    if kind != "halo":
-        scan = txt
-        for phrase in _EHP_PHRASES: scan = scan.replace(phrase, " ")
-        if any(k in scan for k in _DPS_WORDS): eff["team_dps_mult"] = round(float(eff.get("team_dps_mult", 1.0)) * 1.04, 4)
-        if any(k in txt for k in _EHP_WORDS) or any(p in txt for p in _EHP_PHRASES): eff["team_ehp_mult"] = round(float(eff.get("team_ehp_mult", 1.0)) * 1.04, 4)
+    scan = txt
+    for phrase in _EHP_PHRASES: scan = scan.replace(phrase, " ")
+    _step_mult = 1.03 if kind == "halo" else 1.04
+    if any(k in scan for k in _DPS_WORDS): eff["team_dps_mult"] = round(float(eff.get("team_dps_mult", 1.0)) * _step_mult, 4)
+    if any(k in txt for k in _EHP_WORDS) or any(p in txt for p in _EHP_PHRASES): eff["team_ehp_mult"] = round(float(eff.get("team_ehp_mult", 1.0)) * _step_mult, 4)
     if not eff:
         eff["generic_buff"] = 1.02; eff["approx"] = True
     return eff
@@ -175,7 +199,7 @@ def parse_affix_effect(affix_entry: Dict[str, Any]) -> Dict[str, Any]:
 
 _ADVENTURE_PRESETS: Dict[str, Dict[str, Any]] = {"绯绯狐": {"round_gold_bonus": 1, "team_dps_mult": 1.04}, "泡泡狼": {"free_refreshes": 2, "team_dps_mult": 1.03, "team_ehp_mult": 1.02},
     "周天鸽": {"interest_cap_delta": 1, "team_ehp_mult": 1.04}, "不死狼": {"team_ehp_mult": 1.05, "basic_item_drops": 1}, "姬奇猫": {"instant_gold": 4, "team_dps_mult": 1.03},
-    "汪汪丹": {"team_dps_mult": 1.05}, "三月兔": {"free_refreshes": 2, "instant_exp": 2}}
+    "汪汪丹": {"team_dps_mult": 1.05}, "三月兔": {"free_refreshes": 2, "instant_exp": 2}, "菇菇兔": {"hero_copies": 1, "team_ehp_mult": 1.03}}
 
 def parse_adventure_effect(name: str) -> Dict[str, Any]:
     return dict(_ADVENTURE_PRESETS.get(str(name or "").strip(), {"team_dps_mult": 1.02, "team_ehp_mult": 1.02}))

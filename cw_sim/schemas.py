@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Tuple
 DEFAULT_EQUIP_SLOTS = 3
+AFFORDANCE_LABELS = ("board_prep", "card_modal_pick", "confirm_advance", "combat_wait", "abstain_unknown")
 ZERO_EQUIP_SLOT_MARKER = "随便骰子"
 ZERO_EQUIP_SLOT_ROLES = ("随便骰子", "随便骰子·特权")
 ZERO_EQUIP_SLOT_TRAIT = "zero_equip_slots"
@@ -92,7 +93,7 @@ class SimMineralOrb: kind: str; value: Any; source: str = "stage_drop"; drawn_fr
 @dataclass
 class SimUnit:
     uid: int; role_name: str; cost: int; star: int = 1; bonds: Tuple[str, ...] = (); role_types: Tuple[str, ...] = (); preferred_row: str = "front"; zone: str = "bench"; slot_idx: int = 0
-    equipped_items: List[str] = field(default_factory=list); emblem_bonds: List[str] = field(default_factory=list); traits: Tuple[str, ...] = ()
+    equipped_items: List[str] = field(default_factory=list); item_stacks: Dict[str, float] = field(default_factory=dict); unmovable: bool = False; equipment_locked: bool = False; unsellable: bool = False; is_special_entity: bool = False; emblem_bonds: List[str] = field(default_factory=list); traits: Tuple[str, ...] = ()
     @property
     def equip_slots(self) -> int: return equip_slot_capacity(self.role_name, self.traits)
     @property
@@ -145,7 +146,7 @@ class CombatReport:
 class SimConfig:
     difficulty: str = "A8_20"; initial_level: int = 3; initial_hp: int = 100; initial_gold: int = 6; bench_size: int = 9; shop_slots: int = 5; max_bag_items: int = 10; adventure: Optional[str] = None
     affixes: List[str] = field(default_factory=list); seed: int = 42; max_shop_steps_per_round: int = 24; record_traces: bool = True; realism: str = "ideal"
-    realism_overrides: Dict[str, Any] = field(default_factory=dict); allow_duplicate_deploy: bool = False; agent_params: Dict[str, Any] = field(default_factory=dict)
+    realism_overrides: Dict[str, Any] = field(default_factory=dict); account_profile: Dict[str, Any] = field(default_factory=lambda: {"preset": "trial_only", "characters": {}}); allow_duplicate_deploy: bool = False; agent_params: Dict[str, Any] = field(default_factory=dict)
 
 @dataclass
 class SimRoundTrace:

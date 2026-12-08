@@ -33,6 +33,7 @@ pub const CF_HP_DRAIN: u16 = 1 << 9;
 pub const CF_EXCELLENT_SUPPORT: u16 = 1 << 10;
 pub const CF_SOFT_EXEMPT: u16 = 1 << 11;
 pub const CF_SOFT_BONUS: u16 = 1 << 12;
+pub const CF_SPECIAL_ENTITY: u16 = 1 << 13;
 
 // Item bitflags
 pub const IF_BASIC: u16 = 1 << 0;
@@ -47,6 +48,8 @@ pub const IF_VULN_AURA: u16 = 1 << 8;
 pub const IF_FRONT_ONLY: u16 = 1 << 9;
 pub const IF_BACK_ONLY: u16 = 1 << 10;
 pub const IF_DEF_BASIC: u16 = 1 << 11;
+pub const IF_GROWTH_EQUIP: u16 = 1 << 12;
+pub const IF_PRIVILEGE_UNIQUE: u16 = 1 << 13;
 
 // Bond bitflags
 pub const BF_TRAP: u8 = 1 << 0;

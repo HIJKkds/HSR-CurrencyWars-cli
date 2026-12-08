@@ -188,6 +188,52 @@ class ActiveMatchRules:
         """Freeze every dict slot into a read-only MappingProxyType view (callers never poison the bus cache)."""
         for name in _ACTIVE_RULES_MAPPING_FIELDS: object.__setattr__(self, name, MappingProxyType(dict(getattr(self, name, None) or {})))
 
+    def strip_subjective_overrides(self) -> "ActiveMatchRules":
+        """3.0 解绑视图：仅保留客观游戏法则改写，剥离主观打法偏置与权重覆写。"""
+        return ActiveMatchRules(
+            override_patch=self.override_patch.strip_subjective_overrides(),
+            roll_weight_mult=1.0,
+            unit_pop_costs=dict(self.unit_pop_costs),
+            locked_bench_roles=self.locked_bench_roles,
+            blocked_deploy_roles=self.blocked_deploy_roles,
+            max_level_cap=self.max_level_cap,
+            synergy_clear_roles=self.synergy_clear_roles,
+            synergy_double_emblemable_roles=self.synergy_double_emblemable_roles,
+            bond_biases={},
+            cost_tier_bonuses={},
+            locked_equip_roles=self.locked_equip_roles,
+            undroppable_items=self.undroppable_items,
+            item_weight_bonuses={},
+            force_front_roles=self.force_front_roles,
+            force_back_roles=self.force_back_roles,
+            priority_slot_1_carry=False,
+            matched_rule_ids=self.matched_rule_ids,
+            behavior_flags={},
+            advisories=(),
+        )
+
+    def to_objective_feature_vector(self) -> List[float]:
+        """导出 16 维归一化客观规则修饰符特征（供 3.0 全局上下文编码器消费）。"""
+        ov = self.override_patch.to_objective_feature_dict()
+        return [
+            ov["has_interest_cap_override"],
+            ov["interest_cap_norm"],
+            ov["has_reroll_cost_override"],
+            ov["reroll_cost_norm"],
+            ov["has_gold_floor_override"],
+            ov["gold_floor_norm"],
+            ov["forbidden_role_count_norm"],
+            1.0 if self.max_level_cap is not None else 0.0,
+            float(self.max_level_cap or 10) / 10.0,
+            min(1.0, len(self.unit_pop_costs) / 5.0),
+            min(1.0, len(self.locked_bench_roles) / 5.0),
+            min(1.0, len(self.blocked_deploy_roles) / 5.0),
+            min(1.0, len(self.locked_equip_roles) / 5.0),
+            min(1.0, len(self.undroppable_items) / 5.0),
+            min(1.0, (len(self.force_front_roles) + len(self.force_back_roles)) / 5.0),
+            min(1.0, len(self.matched_rule_ids) / 10.0),
+        ]
+
 class _RuleIndex:
     """不可变规则索引（id / 别名 / 标题 / 归一化标题），按 mtime_ns 原子切换。"""
     def __init__(self, rules: Tuple[Any, ...], mtime_ns: Optional[int]) -> None:

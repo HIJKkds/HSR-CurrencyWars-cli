@@ -53,6 +53,8 @@ class StarStateMachine:
         self._same_candidate_streak: int = 0
         self.enable_router_shadow: bool = bool(kwargs.get("enable_router_shadow", True))
         self.last_router_shadow: Optional[Dict[str, Any]] = None
+        self.unified_v3_bridge: Optional[Any] = None
+        self.last_unified_v3_shadow: Optional[Dict[str, Any]] = None
     def register_node(self, node: BaseStateNode) -> None: self.nodes[node.state_id] = node
     def get_state(self, state_id: StateID) -> Optional[BaseStateNode]: return self.nodes.get(state_id)
     def reset_history(self) -> None:
@@ -62,7 +64,15 @@ class StarStateMachine:
         self._last_candidate_state = StateID.UNKNOWN; self._same_candidate_streak = 0
     def reset_for_new_match(self, reason: str = "lobby_start") -> None:
         from core.state_machine.nodes.combat_node import reset_match_pipeline
+        if self.unified_v3_bridge is not None and hasattr(self.unified_v3_bridge, "reset_history"):
+            self.unified_v3_bridge.reset_history()
+        self.last_unified_v3_shadow = None
         reset_match_pipeline(reason, state_machine = self)
+    def _get_unified_v3_bridge(self) -> Any:
+        if self.unified_v3_bridge is None:
+            from core.state_machine.unified_v3_bridge import UnifiedPolicyV3LiveBridge
+            self.unified_v3_bridge = UnifiedPolicyV3LiveBridge()
+        return self.unified_v3_bridge
     @staticmethod
     def compute_frame_vector(ctx: PerceptionContext) -> Dict[str, int]: return _count_detection_classes(ctx.detections) if ctx and ctx.detections else {}
     @staticmethod
@@ -235,7 +245,9 @@ class StarStateMachine:
             sig_with_ver = override_sig + (bus_version,); has_dynamic_hooks = bus._has_dynamic_override_hooks()
             if sig_with_ver != self._last_override_sig or has_dynamic_hooks:
                 self._last_override_sig = sig_with_ver; syn_names = tuple(sorted(ms.active_synergy_names))
-                active_rules = bus.compile(ms, gold = int(gold_val), hp = int(hp_val), level = max(1, int(level_val)), stage = str(ms.stage or ""), board_roles = board_roles, main_bond = str(getattr(pe, "main_bond", "") or ""), active_synergies = syn_names,); self.active_match_rules = active_rules
+                active_rules = bus.compile(ms, gold = int(gold_val), hp = int(hp_val), level = max(1, int(level_val)), stage = str(ms.stage or ""), board_roles = board_roles, main_bond = str(getattr(pe, "main_bond", "") or ""), active_synergies = syn_names,)
+                from core.decision.unified_v3_guard import sanitize_active_rules
+                active_rules = sanitize_active_rules(active_rules); self.active_match_rules = active_rules
                 if hasattr(pe, "apply_active_match_rules"): pe.apply_active_match_rules(active_rules)
                 elif hasattr(pe, "apply_special_overrides"): pe.apply_special_overrides(active_rules.override_patch)
                 syn_eng = getattr(self, "synergy_engine", None)
@@ -257,8 +269,34 @@ class StarStateMachine:
             self.current_state = StateID.UNKNOWN
             if not ctx.is_stable: diff = ctx.extra_info.get("frame_l1_diff", 0); return ActionResult(success = False, next_state = StateID.UNKNOWN, message = f"界面元素正在动态加载/切换中 (前后帧差距 L1={diff})，暂缓执行以防抢跑",)
             return ActionResult(success = False, message = "未匹配到高置信度对局状态")
+        # Phase 6: Unified Policy V3 grayscale live execution / shadow telemetry (default OFF -> zero legacy impact)
+        result = None
+        try:
+            from core.settings import GLOBAL_SETTINGS as _GS
+            _up = getattr(_GS, "unified_policy", None)
+            if _up is not None and bool(getattr(_up, "enabled", False)):
+                _forb = getattr(self.active_match_rules, "forbidden_roles", ()) if self.active_match_rules is not None else ()
+                _bridge = self._get_unified_v3_bridge()
+                result = _bridge.try_execute_live(
+                    ctx, state_id, executor,
+                    board_ledger = self.board_ledger, match_state = GLOBAL_MATCH_STATE,
+                    active_rules = self.active_match_rules, forbidden_roles = _forb,
+                )
+                self.last_unified_v3_shadow = _bridge.last_shadow
+            elif _up is not None and bool(getattr(_up, "shadow_mode", False)):
+                _bridge = self._get_unified_v3_bridge()
+                self.last_unified_v3_shadow = _bridge.evaluate_shadow(
+                    ctx, state_id,
+                    board_ledger = self.board_ledger, match_state = GLOBAL_MATCH_STATE,
+                    active_rules = self.active_match_rules,
+                )
+        except Exception as exc:
+            logger.debug("UnifiedPolicyV3 hook skipped (falling back to legacy node): %s", exc)
+            result = None
         # 先执行节点动作，成功返回后再提交 current_state，避免动作抛错时状态机谎报已切换
-        result = node.step(ctx, executor); self.current_state = state_id; self._sync_policy_bonds_to_match_state()
+        if result is None:
+            result = node.step(ctx, executor)
+        self.current_state = state_id; self._sync_policy_bonds_to_match_state()
         if self.session_store is not None and hasattr(self.session_store, "sync_from_match_state"):
             try: self.session_store.sync_from_match_state(GLOBAL_MATCH_STATE)
             except Exception: pass

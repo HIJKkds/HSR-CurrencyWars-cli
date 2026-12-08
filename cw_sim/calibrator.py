@@ -274,4 +274,145 @@ def evaluate_live_log_calibration(logs: Optional[Sequence[Dict[str, Any]]]=None,
     result['metrics'] = {'max_ks': max_ks, 'bias_score': bias_score, 'combat_win_rate_gap': round(wr_gap, 4) if wr_gap is not None else None, 'ks_ok': bool(ks_ok), 'bias_ok': bool(bias_ok),
              'win_rate_ok': bool(wr_ok), 'live_hp_delta_median': axes['hp_delta_combat']['live_quantiles'].get('q50'), 'sim_hp_delta_median': axes['hp_delta_combat']['sim_quantiles'].get('q50'),
              'live_rounds_median': axes['rounds_per_match']['live_quantiles'].get('q50'), 'sim_rounds_median': axes['rounds_per_match']['sim_quantiles'].get('q50')}
-    result['passed'] = bool(ks_ok and bias_ok and wr_ok); return result
+    round_replay = evaluate_round_replay_accuracy(records, bundle=data)
+    result['round_replay'] = round_replay
+    replay_ok = (round_replay.get('passed') is None) or bool(round_replay.get('passed'))
+    result['passed'] = bool(ks_ok and bias_ok and wr_ok and replay_ok); return result
+
+
+LIVE_ROUND_MIN_WIN_ACCURACY = 0.82
+LIVE_ROUND_MAX_HP_MAE = 6.0
+
+def _build_live_units(bundle: SimDataBundle, front: Sequence[Dict[str, Any]], back: Sequence[Dict[str, Any]]) -> List[SimUnit]:
+    units: List[SimUnit] = []
+    uid = 1
+    for zone, arr in (("front", front or ()), ("back", back or ())):
+        for raw in arr:
+            if not isinstance(raw, dict):
+                continue
+            role = str(raw.get("role") or raw.get("role_name") or "").strip()
+            if not role:
+                continue
+            spec = _resolve_spec(bundle, role)
+            if spec is None and bool(raw.get("is_partner_unit")):
+                continue
+            raw_star = _as_int(raw.get("star"))
+            star = max(1, min(3, raw_star if raw_star is not None and raw_star > 0 else 1))
+            eqs = [str(x) for x in (raw.get("equipments") or raw.get("items") or ()) if str(x).strip()]
+            units.append(SimUnit(
+                uid=uid,
+                role_name=spec.name if spec else role,
+                cost=spec.cost if spec else 2,
+                star=star,
+                bonds=spec.bonds if spec else (),
+                role_types=spec.role_types if spec else (),
+                preferred_row=spec.preferred_row if spec else zone,
+                zone=zone,
+                slot_idx=uid - 1,
+                equipped_items=eqs[:3],
+            ))
+            uid += 1
+    return units
+
+def evaluate_round_replay_accuracy(
+    logs: Sequence[Dict[str, Any]],
+    *,
+    bundle: Optional[SimDataBundle] = None,
+    model: Optional[DualAxisCombatModel] = None,
+    difficulty: str = "A8_20",
+    account_profile: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    data = bundle or load_sim_data()
+    cm = model or DualAxisCombatModel(data)
+    rng = random.Random(2026)
+    stage_node_map = {str(s.get("stage_id")): str(s.get("node_type") or "combat") for s in data.stage_flow}
+    best_prep_by_stage: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    last_prep_by_match: Dict[str, Dict[str, Any]] = {}
+    for rec in logs or ():
+        if not isinstance(rec, dict) or str(rec.get("event") or "").strip() != "prep_decision":
+            continue
+        mkey = str(rec.get("_source_file") or rec.get("match_id") or "default")
+        units = _build_live_units(data, rec.get("front_units") or [], rec.get("back_units") or [])
+        if units:
+            last_prep_by_match[mkey] = rec
+            st = str(rec.get("stage") or "").strip()
+            if st:
+                prev = best_prep_by_stage.get((mkey, st))
+                prev_n = len(_build_live_units(data, prev.get("front_units") or [], prev.get("back_units") or [])) if prev else 0
+                if len(units) >= prev_n:
+                    best_prep_by_stage[(mkey, st)] = rec
+
+    total = 0
+    correct = 0
+    hp_errors: List[float] = []
+    for rec in logs or ():
+        if not isinstance(rec, dict):
+            continue
+        mkey = str(rec.get("_source_file") or rec.get("match_id") or "default")
+        ev = str(rec.get("event") or "").strip()
+        board = rec.get("field_units") or rec.get("board") or rec.get("lineup")
+        outcome = str(rec.get("round_outcome") or "").strip().lower()
+        if ev == "combat_result" or outcome in ("win", "lose", "loss"):
+            if outcome not in ("win", "lose", "loss"):
+                continue
+            prev_st = str(rec.get("prev_stage") or "")
+            next_st = str(rec.get("next_stage") or "")
+            dur = _as_float(rec.get("combat_duration_s"))
+            if prev_st and next_st and prev_st == next_st and dur is not None and dur < 6.0:
+                continue
+            if isinstance(board, list) and board:
+                units = _build_sample_units(data, board)
+                stage_id = str(rec.get("stage") or rec.get("stage_id") or prev_st or "1-1")
+                mods = _sample_modifiers(data, rec)
+            else:
+                prep = best_prep_by_stage.get((mkey, prev_st)) or last_prep_by_match.get(mkey)
+                if not prep:
+                    continue
+                units = _build_live_units(data, prep.get("front_units") or [], prep.get("back_units") or [])
+                if not units:
+                    continue
+                stage_id = str(prev_st or prep.get("stage") or "1-1")
+                mods = _sample_modifiers(data, {**prep, **rec})
+            actual_won = (outcome == "win")
+            hp_delta = _as_int(rec.get("hp_delta"))
+            if hp_delta is None:
+                b_hp, a_hp = _as_int(rec.get("hp_before")), _as_int(rec.get("hp_after"))
+                if b_hp is not None and a_hp is not None:
+                    hp_delta = a_hp - b_hp
+            plane = max(1, _stage_plane(stage_id))
+            node_type = str(rec.get("node_type") or stage_node_map.get(stage_id, "combat"))
+            rep = cm.resolve_battle(
+                stage_id=stage_id, plane=plane, node_type=node_type,
+                difficulty=str(rec.get("difficulty") or difficulty),
+                field_units=units, modifiers=mods, rng=rng,
+                account_profile=account_profile,
+            )
+            pred_won = (rep.win_prob >= 0.5)
+            total += 1
+            if pred_won == actual_won:
+                correct += 1
+            if hp_delta is not None:
+                pred_delta = 0.0 if pred_won else -float(rep.hp_loss)
+                actual_loss_delta = 0.0 if actual_won and hp_delta > 0 else float(hp_delta)
+                hp_errors.append(abs(pred_delta - actual_loss_delta))
+    if total == 0:
+        return {"available": False, "rounds": 0, "win_accuracy": None, "hp_delta_mae": None, "passed": None}
+    win_acc = round(correct / float(total), 4)
+    mae = round(sum(hp_errors) / float(len(hp_errors)), 4) if hp_errors else None
+    passed = bool(win_acc >= LIVE_ROUND_MIN_WIN_ACCURACY and (mae is None or mae <= LIVE_ROUND_MAX_HP_MAE))
+    return {
+        "available": True,
+        "rounds": total,
+        "win_accuracy": win_acc,
+        "hp_delta_mae": mae,
+        "thresholds": {"min_win_accuracy": LIVE_ROUND_MIN_WIN_ACCURACY, "max_hp_mae": LIVE_ROUND_MAX_HP_MAE},
+        "passed": passed,
+    }
+
+def evaluate_parity_check(bundle: Optional[SimDataBundle] = None) -> Dict[str, Any]:
+    from cw_sim.environment import StandaloneCurrencyWarEnv
+    env = StandaloneCurrencyWarEnv(bundle=bundle or load_sim_data())
+    obs = env.start_episode(seed=42)
+    vec = obs.get("parity_features_148") or []
+    finite_ok = all(isinstance(v, (int, float)) and math.isfinite(v) and 0.0 <= float(v) <= 1.0 for v in vec)
+    return {"feature_dim": len(vec), "expected_dim": 148, "finite_and_bounded": finite_ok, "passed": bool(len(vec) == 148 and finite_ok)}

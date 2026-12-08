@@ -1,0 +1,164 @@
+{
+  "schema_version": "3.0",
+  "season": "S2「入画奇航」（V4.7）",
+  "updated_at": "2026-12-07",
+  "evidence_sources": [
+    "autochess/data/equipment_codex_official.json",
+    "autochess/data/ml/priors/equipment_tier_priors.json",
+    "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header",
+    "https://hsr.hoyoverse.com/zh-cn/news/167246"
+  ],
+  "in_combat_scaling": {
+    "火力风暴潮": {
+      "axis": "per_attack",
+      "base_per_stack": 0.06,
+      "priv_per_stack": 0.12,
+      "cap": null,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.95
+      ]
+    },
+    "反螺旋舞步": {
+      "axis": "per_basic_or_skill",
+      "base_per_stack": 0.05,
+      "priv_per_stack": 0.1,
+      "cap": null,
+      "plane_decay": [
+        1.0,
+        0.98,
+        0.94
+      ]
+    },
+    "冷笑话引擎": {
+      "axis": "per_ultimate",
+      "phase1_stacks": 5,
+      "base_crit_per_stack": 0.1,
+      "base_cdmg_after": 0.08,
+      "priv_mult": 2.0,
+      "cap": null,
+      "plane_decay": [
+        0.92,
+        0.98,
+        1.0
+      ]
+    },
+    "幻造巨铠": {
+      "axis": "per_hit_or_hp_consume",
+      "base_per_stack": 0.06,
+      "priv_per_stack": 0.12,
+      "cap": null,
+      "plane_decay": [
+        0.95,
+        0.98,
+        0.95
+      ]
+    },
+    "杀红眼": {
+      "axis": "per_kill",
+      "initial_stacks": 3,
+      "base_dmg_per_stack": 0.08,
+      "base_hp_per_stack": 0.04,
+      "priv_mult": 2.0,
+      "cap": null,
+      "plane_decay": [
+        0.95,
+        0.92,
+        0.82
+      ]
+    },
+    "动能激发剑": {
+      "axis": "per_sp_consumed",
+      "base_sp_start": 2,
+      "priv_sp_start": 3,
+      "base_per_stack": 0.02,
+      "priv_per_stack": 0.04,
+      "cap": null,
+      "plane_decay": [
+        0.88,
+        0.92,
+        0.94
+      ]
+    },
+    "反重力皮靴": {
+      "axis": "per_turn_start",
+      "base_per_stack": 0.12,
+      "priv_per_stack": 0.24,
+      "cap": null,
+      "plane_decay": [
+        0.85,
+        0.8,
+        0.72
+      ]
+    }
+  },
+  "cross_node_scaling": {
+    "战场进化手册": {
+      "axis": "star_level",
+      "mult_by_star": {
+        "1": 1,
+        "2": 3,
+        "3": 6
+      },
+      "base_unit": 0.07,
+      "priv_unit": 0.14
+    },
+    "红烧狮子头": {
+      "axis": "permanent_hp",
+      "per_trigger_hp": 5,
+      "hotel4_mult": 2.0,
+      "wearer_bond_locked": false
+    },
+    "明星苏乐达": {
+      "axis": "per_node_1_2cost_copy",
+      "copy_prob": 0.5,
+      "wearer_bond_locked": false
+    },
+    "迷境烤红薯": {
+      "axis": "per_node_exp_hp",
+      "exp": 2,
+      "hp": 2,
+      "hotel4_exp": 4,
+      "hotel4_hp": 4,
+      "wearer_bond_locked": false
+    },
+    "数据拷贝仪": {
+      "axis": "per_combat_copy",
+      "exclusive_role": "银狼LV.999",
+      "lv3_every_combat_copy": true
+    },
+    "翻飞之币": {
+      "axis": "cross_node_kills_to_dmg_and_gold",
+      "exclusive_role": "赛飞儿",
+      "charges_per_gold": 15
+    },
+    "财富宝钻": {
+      "axis": "per_3_prep_gold",
+      "pop_cap_bonus": 1,
+      "requires_equip_for_pop": false,
+      "requires_equip_for_gold": true
+    }
+  },
+  "privilege_rules": {
+    "total_variants": 36,
+    "default_multiplier": 2.0,
+    "unique_per_unit_bases": [
+      "显著热量",
+      "蓄能帆",
+      "星航履",
+      "未唱名面具"
+    ],
+    "non_2x_exceptions": [
+      "碎星斩舰刀·特权",
+      "天基轨道炮·特权",
+      "动能激发剑·特权",
+      "未唱名面具·特权",
+      "热血沸腾拳·特权",
+      "永动机·特权",
+      "电磁弹射器·特权",
+      "随便骰子·特权",
+      "战场进化手册·特权"
+    ]
+  }
+}

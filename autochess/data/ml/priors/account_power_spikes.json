@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.2",
+  "schema_version": "3.0",
   "labels": {
     "default_empty": "当前为默认全试用账号配置（无额外高星魂或奇缘星魂覆写）。",
     "default_all_unowned": "当前为默认全试用账号配置（所有配置角色均标记为未拥有/试用）。",
@@ -11,7 +11,7 @@
     "frontrow_carry": "可前排主C",
     "qiyuan_long_carry": "可低费一路到底主C",
     "owned_long_carry": "有本体可低费一路到底主C",
-    "primary_carry_only": "仅绝对主C时生效"
+    "primary_carry_only": "仅显著主C时生效"
   },
   "specs": {
     "景元": {
@@ -24,10 +24,10 @@
       "qiyuan_boost": 0.45,
       "high_eidolon_boost": 0.35,
       "only_as_primary_carry": true,
-      "note": "作为绝对主C时高星魂+奇缘星魂极强，作为辅助/挂件时不触发加权"
+      "note": "作为显著主C时高星魂+奇缘星魂极强，作为辅助/挂件时不触发加权"
     },
     "流萤": {
-      "high_eidolon_boost": 0.50,
+      "high_eidolon_boost": 0.5,
       "unlocks_bond": "击破",
       "note": "高星魂解封击破羁绊并显著提权，全试用下击破体系避免强玩"
     },
@@ -71,5 +71,21 @@
       "high_eidolon_boost": 0.22,
       "note": "全试用已是顶级通用拐，高星魂更强"
     }
-  }
+  },
+  "updated_at": "2026-12-07",
+  "build_tier_multipliers": {
+    "trial_default": 1.0,
+    "owned_0_0_low_relic": 0.96,
+    "owned_0_0_graduated": 1.08,
+    "owned_0_1_graduated": 1.18,
+    "owned_2_1_graduated": 1.42,
+    "owned_6_5_graduated": 1.85,
+    "qiyuan_eidolon_default_add": 0.35
+  },
+  "evidence_sources": [
+    "autochess/data/user_account_profile.json",
+    "https://hsr.hoyoverse.com/zh-cn/news/167246",
+    "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y6bxy7/between_jing_yuan_and_dhil_who_benefits_more_from/",
+    "https://www.reddit.com/r/CurrencyWarsHSR/comments/1y5csa5/trial_tierlist_cn_streamer_showcase_update/"
+  ]
 }
