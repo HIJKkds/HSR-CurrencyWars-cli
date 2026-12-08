@@ -282,6 +282,7 @@ class StarStateMachine:
                     ctx, state_id, executor,
                     board_ledger = self.board_ledger, match_state = GLOBAL_MATCH_STATE,
                     active_rules = self.active_match_rules, forbidden_roles = _forb,
+                    equipment_mgr = self.equipment_mgr, policy_engine = self.policy_engine,
                 )
                 self.last_unified_v3_shadow = _bridge.last_shadow
             elif _up is not None and bool(getattr(_up, "shadow_mode", False)):
@@ -290,6 +291,7 @@ class StarStateMachine:
                     ctx, state_id,
                     board_ledger = self.board_ledger, match_state = GLOBAL_MATCH_STATE,
                     active_rules = self.active_match_rules,
+                    equipment_mgr = self.equipment_mgr, policy_engine = self.policy_engine,
                 )
         except Exception as exc:
             logger.debug("UnifiedPolicyV3 hook skipped (falling back to legacy node): %s", exc)

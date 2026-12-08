@@ -108,3 +108,25 @@
   4. `hud.shop_open` 与 `shop=[]` 矛盾时应优先信任 `shop=[]`，避免对空商店反复 toggle。
 
 ---
+
+## 事件 #4 — 误报：`persistent_unknown_screen(40s)`（2026-12-08 13:12:53）
+
+- **判定**：`false_alarm`（未接管、未点击）。原因：引擎刚启动并检测到 `lobby_start`（`13:12:19`），随即因游戏窗口未置顶进入 `waiting_foreground` 安全暂停，此时 `engine/state` 中 `stage=""`、`current_state=null`（`engine/state 字段为空导致误判`），引擎当前仍为 `running`（`target_matches=10, matches_started=1, quota_reached=false`）。
+
+## 2026-12-08 15:35:48 — Match 2/10 (Stage 2-1, `boss_preview` -> `敌方信息`)
+- **Stuck Reason**: `repeated_stall_or_fuse_loop(hits=30, no_progress=24s, phase=unknown)` — `[unknown] : 未匹配到高置信度对局状态`
+- **Observed Screen/OCR**: Game was on the `敌方信息` (Enemy Info) detail modal for `始作画者，无量塔绘世` (`绘师家族产业`), likely triggered by an accidental click on `boss_preview`.
+- **Action Performed**: Sent `key("esc")` (`vk=27`), verified return to `boss_preview` (`score=0.98`), called `/api/v1/agent/release`.
+- **Engine Recovery**: Started engine with `{"dry_run": false, "resume_session": true, "target_matches": 9}` (`state=running`).
+
+## 2026-12-08 15:37:53 — Match 2/10 (Repeat `敌方信息` modal)
+- **Stuck Reason**: `repeated_stall_or_fuse_loop(hits=15, no_progress=24s, phase=unknown)` — re-entered `敌方信息` (`始作画者，无量塔绘世`) immediately after engine resume.
+- **Observed Screen/OCR**: Same `敌方信息` detail modal (`score=0.0`, 33 OCR elements).
+- **Action Performed**: Sent `key("esc")` (`vk=27`) to return to `boss_preview` (`score=0.98`), called `/api/v1/agent/release`.
+- **Engine Recovery**: Started engine with `{"dry_run": false, "resume_session": true, "target_matches": 9}` (`state=running`), verified progression to `phase=special_multi_select`.
+
+## 2026-12-08 15:39:38 — Match 2/10 (`boss_preview` misclassified as `special_multi_select` -> `敌方信息`)
+- **Stuck Reason**: `repeated_stall_or_fuse_loop(hits=16, no_progress=24s, phase=unknown)` — `boss_preview` scored `0.98` vs `special_multi_select` `0.985`, causing engine fallback to click `x=306` (Boss card) and re-open `敌方信息`.
+- **Observed Screen/OCR**: `敌方信息` detail modal -> after `Esc`, `boss_preview` (`下一步` button at `(1402, 1020)`).
+- **Action Performed**: Sent `key("esc")` (`vk=27`), then `click(1402, 1020)` on `下一步` (`btn:battle`), called `/api/v1/agent/release`.
+- **Engine Recovery**: Started engine with `{"dry_run": false, "resume_session": true, "target_matches": 9}` (`state=running`), verified progression to `round=3` (`自动战斗进行中...`).

@@ -141,12 +141,14 @@ def _eval_tea_break(ec: StateEvalContext) -> ScorerResult:
     if _has_tea_break_ocr_signal(ec):
         return ec.score(0.96, ocr_factor = 1.0, keyword = "tea_break_ocr")
     return ec.zero_res
-def _eval_boss_preview(ec: StateEvalContext) -> ScorerResult:
-    if _has_tea_break_partner(ec): return ec.zero_res
+def _is_boss_preview_screen(ec: StateEvalContext) -> bool:
+    if _has_tea_break_partner(ec): return False
     spec = STATE_SIGNAL_SPECS[StateID.BOSS_PREVIEW]
-    if ec.any_count(spec.forbidden_classes): return ec.zero_res
-    if not (1 <= len(_get_boss_preview_cards(ec)) <= 3): return ec.zero_res
-    return ec.score(spec.base_score, ocr_factor = 1.0, keyword = "boss_preview")
+    if ec.any_count(spec.forbidden_classes): return False
+    return 1 <= len(_get_boss_preview_cards(ec)) <= 3
+def _eval_boss_preview(ec: StateEvalContext) -> ScorerResult:
+    if not _is_boss_preview_screen(ec): return ec.zero_res
+    return ec.score(STATE_SIGNAL_SPECS[StateID.BOSS_PREVIEW].base_score, ocr_factor = 1.0, keyword = "boss_preview")
 def _scan_settlement_evidence(ec: StateEvalContext) -> Tuple[bool, Optional[Dict[str, Any]]]:
     has_high_conf_other = (ec.count("slot_bench") >= 3 or ec.count("slot_front") >= 3 or ec.count("num_gold") >= 1 or ec.count("num_pop") >= 1 or ec.count("btn_buy_exp") >= 1 or ec.count("drop_mineral") >= 1)
     btn_det: Optional[Dict[str, Any]] = ec.extra.get("_cached_btn_battle"); need_btn_det = btn_det is None
@@ -347,6 +349,8 @@ def _get_effective_refresh_count(ec: StateEvalContext) -> int:
 def _has_affix_ban_modal_signal(ec: StateEvalContext) -> bool:
     if ec.count("btn_refresh") >= 1 and ec.count("slot_bench") == 0 and ec.count("slot_front") == 0 and ec.count("num_gold") == 0 and ec.count("btn_buy_exp") == 0:
         return False
+    if _is_boss_preview_screen(ec):
+        return False
     kws = _ui_kw("special_multi_select", "affix_ban_modal_keywords")
     if not kws: return False
     all_texts = _get_cached_all_texts(ec.ctx, ec.extra)
@@ -474,7 +478,7 @@ def _has_ocr_equipment_modal_signal(ec: StateEvalContext) -> bool:
     return False
 
 def _eval_special_multi_select(ec: StateEvalContext) -> ScorerResult:
-    if _has_tea_break_partner(ec): return ec.zero_res
+    if _has_tea_break_partner(ec) or _is_boss_preview_screen(ec): return ec.zero_res
     bench_c = ec.count("slot_bench"); front_c = ec.count("slot_front"); ref_c = _get_effective_refresh_count(ec); battle_c = ec.count("btn_battle")
     if _has_train_shop_strong_signal(ec) or _has_affix_ban_modal_signal(ec): return ec.score(0.985)
     has_prep_bg = ((bench_c >= 4 or (bench_c >= 2 and front_c >= 2)) and (ec.count("num_gold") >= 1 or ec.count("btn_buy_exp") >= 1) and battle_c >= 1)

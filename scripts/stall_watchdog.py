@@ -22,6 +22,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_BASE_URL = "http://127.0.0.1:18765"
 DEFAULT_ALERT_PATH = Path(__file__).resolve().parents[1] / "autochess" / "data" / "sessions" / "stall_alert_latest.json"
+DEFAULT_API_STATE_PATH = Path(__file__).resolve().parents[1] / "autochess" / "logs" / "cw_api_server.json"
+DEFAULT_API_LOG_PATH = Path(__file__).resolve().parents[1] / "autochess" / "logs" / "api_server.log"
+_LOOPBACK_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 _STUCK_LOG_MARKERS: Tuple[str, ...] = (
     "ProgressWatchdog",
@@ -45,12 +48,31 @@ _COMBAT_LOG_MARKERS: Tuple[str, ...] = (
 )
 
 
+def _load_api_token() -> Optional[str]:
+    try:
+        if DEFAULT_API_STATE_PATH.is_file():
+            raw = json.loads(DEFAULT_API_STATE_PATH.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                tok = str(raw.get("token") or "").strip()
+                if tok:
+                    return tok
+    except Exception:
+        pass
+    import os
+    tok = str(os.environ.get("CW_API_TOKEN") or "").strip()
+    return tok or None
+
+
 def _http_json(url: str, *, method: str = "GET", body: Optional[Dict[str, Any]] = None, timeout: float = 5.0) -> Optional[Dict[str, Any]]:
     data = json.dumps(body).encode("utf-8") if body is not None else None
-    headers = {"Content-Type": "application/json"} if data is not None else {}
+    headers: Dict[str, str] = {"Content-Type": "application/json"} if data is not None else {}
+    token = _load_api_token()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+        headers["X-CW-Token"] = token
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _LOOPBACK_OPENER.open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             obj = json.loads(raw)
             return obj if isinstance(obj, dict) else None
@@ -59,29 +81,63 @@ def _http_json(url: str, *, method: str = "GET", body: Optional[Dict[str, Any]] 
 
 
 def _is_combat_or_transition(state_doc: Dict[str, Any], recent_logs: List[str]) -> bool:
-    sid = str(state_doc.get("current_state") or state_doc.get("state_id") or "").strip().lower()
+    sid = str(state_doc.get("phase") or state_doc.get("current_state") or state_doc.get("state_id") or "").strip().lower()
+    hint = str(state_doc.get("action_hint") or "")
+    # User switched away from game window: engine is intentionally waiting for foreground
+    if sid == "waiting_foreground" or "未置顶" in hint or "等待切回" in hint:
+        return True
     if bool(state_doc.get("in_action")) or bool(state_doc.get("auto_combat")) or bool(state_doc.get("screen_fluctuating")):
         return True
     last_act = str(state_doc.get("last_action_type") or "").strip().lower()
-    if last_act in ("combat_started", "combat_wait", "combat_running", "auto_battle_toggled"):
+    if last_act in ("combat_started", "combat_wait", "combat_running", "combat_in_progress", "auto_battle_toggled"):
         return True
-    if sid == "combat":
-        tail = " ".join(recent_logs[-4:])
+    if sid in ("in_combat", "fighting", "battle", "loading"):
+        return True
+    if any(m in hint for m in _COMBAT_LOG_MARKERS):
+        return True
+    # Note: phase=="combat" covers BOTH board prep AND active battle in CurrencyWarDesktop!
+    # Only treat it as active combat when the latest log confirms battle-in-progress AND no fuse/stall occurred.
+    if sid == "combat" and recent_logs:
+        tail = " ".join(recent_logs[-3:])
+        if any(m in tail for m in _STUCK_LOG_MARKERS):
+            return False
         if any(m in tail for m in _COMBAT_LOG_MARKERS):
             return True
     return False
 
 
 def _progress_fingerprint(state_doc: Dict[str, Any]) -> Tuple[Any, ...]:
+    # Strictly track real game progression (NEVER include action_hint latency jitter!)
     return (
         str(state_doc.get("stage") or ""),
-        int(state_doc.get("round_num", 0) or 0),
+        int(state_doc.get("round") or state_doc.get("round_num") or 0),
         int(state_doc.get("gold", -1) if state_doc.get("gold") is not None else -1),
         int(state_doc.get("hp", -1) if state_doc.get("hp") is not None else -1),
-        int(state_doc.get("current_pop", -1) if state_doc.get("current_pop") is not None else -1),
-        int(state_doc.get("max_pop", -1) if state_doc.get("max_pop") is not None else -1),
-        str(state_doc.get("current_state") or state_doc.get("state_id") or ""),
+        int(state_doc.get("level", -1) if state_doc.get("level") is not None else -1),
+        int(state_doc.get("board_count", state_doc.get("current_pop", -1)) if state_doc.get("board_count", state_doc.get("current_pop")) is not None else -1),
+        int(state_doc.get("board_cap", state_doc.get("max_pop", -1)) if state_doc.get("board_cap", state_doc.get("max_pop")) is not None else -1),
+        int(state_doc.get("bench_count", -1) if state_doc.get("bench_count") is not None else -1),
+        str(state_doc.get("phase") or state_doc.get("current_state") or state_doc.get("state_id") or ""),
     )
+
+
+def _tail_api_log_new_lines(log_path: Path, offset: int) -> Tuple[int, List[str]]:
+    try:
+        if not log_path.is_file():
+            return 0, []
+        size = log_path.stat().st_size
+        if offset > size:
+            offset = 0
+        if offset == size:
+            return offset, []
+        with log_path.open("rb") as f:
+            f.seek(offset)
+            chunk = f.read(65536)
+            new_off = f.tell()
+        lines = [ln.strip() for ln in chunk.decode("utf-8", errors="replace").splitlines() if ln.strip()]
+        return new_off, lines
+    except OSError:
+        return offset, []
 
 
 def _capture_stuck_snapshot(
@@ -113,15 +169,26 @@ def _capture_stuck_snapshot(
             "state": status_doc.get("state"),
             "dry_run": status_doc.get("dry_run"),
             "uptime_s": status_doc.get("uptime_s"),
+            "target_matches": int(status_doc.get("target_matches") or 0),
+            "matches_started": int(status_doc.get("matches_started") or 0),
+            "remaining_matches": (
+                max(0, int(status_doc.get("target_matches") or 0) - int(status_doc.get("matches_started") or 0))
+                if int(status_doc.get("target_matches") or 0) > 0
+                else 0
+            ),
+            "quota_reached": bool(status_doc.get("quota_reached")),
         },
         "match_state": {
             "stage": state_doc.get("stage"),
-            "round_num": state_doc.get("round_num"),
+            "round": state_doc.get("round") or state_doc.get("round_num"),
+            "phase": state_doc.get("phase") or state_doc.get("current_state") or state_doc.get("state_id"),
             "gold": state_doc.get("gold"),
             "hp": state_doc.get("hp"),
-            "current_pop": state_doc.get("current_pop"),
-            "max_pop": state_doc.get("max_pop"),
-            "current_state": state_doc.get("current_state") or state_doc.get("state_id"),
+            "level": state_doc.get("level"),
+            "board_count": state_doc.get("board_count", state_doc.get("current_pop")),
+            "board_cap": state_doc.get("board_cap", state_doc.get("max_pop")),
+            "bench_count": state_doc.get("bench_count"),
+            "action_hint": state_doc.get("action_hint"),
             "last_action_type": state_doc.get("last_action_type"),
         },
         "window": obs.get("window"),
@@ -153,6 +220,8 @@ def watch_until_stall(
     unknown_since: Optional[float] = None
     stuck_loop_hits = 0
     recent_logs: List[str] = []
+    seen_running = False
+    api_log_offset = DEFAULT_API_LOG_PATH.stat().st_size if DEFAULT_API_LOG_PATH.is_file() else 0
 
     # Prime log cursor so pre-existing old logs never trigger a false alarm
     prime = _http_json(f"{base_url}/api/v1/agent/coach", method="POST", body={"command": "poll", "limit": 20}, timeout=4.0)
@@ -164,14 +233,24 @@ def watch_until_stall(
     while True:
         now = time.monotonic()
         status_doc = _http_json(f"{base_url}/api/v1/engine/status", timeout=3.0)
+        if status_doc and seen_running and bool(status_doc.get("quota_reached")):
+            return {
+                "alert": "QUOTA_REACHED",
+                "reason": "match_quota_reached",
+                "target_matches": int(status_doc.get("target_matches") or 0),
+                "matches_started": int(status_doc.get("matches_started") or 0),
+                "engine_status": status_doc,
+            }
         if not status_doc or str(status_doc.get("state") or "").lower() != "running":
             last_fp = None
             last_progress_ts = now
             last_good_log_ts = now
             unknown_since = None
             stuck_loop_hits = 0
+            api_log_offset = DEFAULT_API_LOG_PATH.stat().st_size if DEFAULT_API_LOG_PATH.is_file() else 0
             time.sleep(poll_interval)
             continue
+        seen_running = True
 
         state_doc = _http_json(f"{base_url}/api/v1/engine/state", timeout=3.0) or {}
         coach_doc = _http_json(
@@ -190,8 +269,11 @@ def watch_until_stall(
                 since_offset = int(slogs["next_offset"])
             raw_lines = slogs.get("lines") or []
             new_lines = [str(x) for x in raw_lines if str(x).strip()]
-            if new_lines:
-                recent_logs = (recent_logs + new_lines)[-30:]
+
+        api_log_offset, api_lines = _tail_api_log_new_lines(DEFAULT_API_LOG_PATH, api_log_offset)
+        combined_lines = new_lines + [ln for ln in api_lines if "ConnectionResetError" not in ln and "_Proactor" not in ln]
+        if combined_lines:
+            recent_logs = (recent_logs + combined_lines)[-30:]
 
         # Never flag combat or active combat animations as stuck
         if _is_combat_or_transition(state_doc, recent_logs):
@@ -206,33 +288,31 @@ def watch_until_stall(
         if last_fp is None or fp != last_fp:
             last_fp = fp
             last_progress_ts = now
+            last_good_log_ts = now
             stuck_loop_hits = 0
 
-        # Distinguish healthy progress logs from stall/fuse/unfocused logs
-        for ln in new_lines:
+        # Count ProgressWatchdog / fuse / unfocused markers without letting repeated action spam erase them
+        for ln in combined_lines:
             if any(m in ln for m in _STUCK_LOG_MARKERS):
                 stuck_loop_hits += 1
-            else:
-                last_good_log_ts = now
-                stuck_loop_hits = max(0, stuck_loop_hits - 1)
 
-        sid = str(state_doc.get("current_state") or state_doc.get("state_id") or "").strip().lower()
+        sid = str(state_doc.get("phase") or state_doc.get("current_state") or state_doc.get("state_id") or "").strip().lower()
         if sid in ("unknown", ""):
             if unknown_since is None:
                 unknown_since = now
         else:
             unknown_since = None
 
-        no_prog_s = now - max(last_progress_ts, last_good_log_ts)
+        no_prog_s = now - last_progress_ts
         unknown_s = (now - unknown_since) if unknown_since is not None else 0.0
 
         stall_reason = ""
         if unknown_s >= unknown_stall_seconds:
             stall_reason = f"persistent_unknown_screen({unknown_s:.0f}s)"
-        elif stuck_loop_hits >= 3 and (now - last_progress_ts) >= max(20.0, stall_seconds * 0.6):
-            stall_reason = f"repeated_stall_or_fuse_loop(hits={stuck_loop_hits}, no_progress={now - last_progress_ts:.0f}s)"
+        elif stuck_loop_hits >= 2 and no_prog_s >= max(20.0, stall_seconds * 0.5):
+            stall_reason = f"repeated_stall_or_fuse_loop(hits={stuck_loop_hits}, no_progress={no_prog_s:.0f}s, phase={sid or 'unknown'})"
         elif no_prog_s >= stall_seconds:
-            stall_reason = f"no_progress_freeze({no_prog_s:.0f}s, state={sid or 'unknown'})"
+            stall_reason = f"no_progress_freeze({no_prog_s:.0f}s, phase={sid or 'unknown'})"
 
         if stall_reason:
             snap = _capture_stuck_snapshot(
@@ -272,6 +352,15 @@ def main() -> int:
         unknown_stall_seconds=max(15.0, args.unknown_seconds),
         alert_path=args.alert_out,
     )
+    if snap.get("alert") == "QUOTA_REACHED":
+        print(json.dumps({
+            "alert": "QUOTA_REACHED",
+            "reason": "match_quota_reached",
+            "target_matches": snap.get("target_matches"),
+            "matches_started": snap.get("matches_started"),
+        }, ensure_ascii=False))
+        return 0
+
     print(json.dumps({
         "alert": "STALL_DETECTED",
         "reason": snap.get("reason"),
@@ -279,6 +368,8 @@ def main() -> int:
         "stage": (snap.get("match_state") or {}).get("stage"),
         "state": (snap.get("observed_state") or {}).get("id") or (snap.get("match_state") or {}).get("current_state"),
         "window_foreground": (snap.get("window") or {}).get("foreground"),
+        "target_matches": (snap.get("engine_status") or {}).get("target_matches"),
+        "matches_started": (snap.get("engine_status") or {}).get("matches_started"),
         "image_path": snap.get("image_path"),
         "alert_file": str(args.alert_out),
     }, ensure_ascii=False))
