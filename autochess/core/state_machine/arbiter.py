@@ -275,7 +275,8 @@ class StarStateMachine:
             from core.settings import GLOBAL_SETTINGS as _GS
             _up = getattr(_GS, "unified_policy", None)
             if _up is not None and bool(getattr(_up, "enabled", False)):
-                _forb = getattr(self.active_match_rules, "forbidden_roles", ()) if self.active_match_rules is not None else ()
+                _ovp = getattr(self.active_match_rules, "override_patch", None) if self.active_match_rules is not None else None
+                _forb = getattr(self.active_match_rules, "forbidden_roles", None) or (getattr(_ovp, "forbidden_roles", ()) if _ovp is not None else ())
                 _bridge = self._get_unified_v3_bridge()
                 result = _bridge.try_execute_live(
                     ctx, state_id, executor,

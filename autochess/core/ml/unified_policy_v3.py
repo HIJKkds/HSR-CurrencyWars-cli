@@ -355,6 +355,44 @@ def _load_v3_semantic_catalog() -> Dict[str, Any]:
                             synth_partners.setdefault(b, set()).add(a)
     except Exception:
         pass
+    bond_viability: Dict[str, float] = {}
+    affix_priors: Dict[str, Dict[str, Any]] = {}
+    boss_counters: Dict[str, Dict[str, Any]] = {}
+    account_spikes: Dict[str, Dict[str, Any]] = {}
+    data_root = Path(__file__).resolve().parents[2] / "data"
+    try:
+        bv_p = data_root / "ml" / "priors" / "bond_viability_priors.json"
+        if bv_p.is_file():
+            raw_bv = json.loads(bv_p.read_text(encoding="utf-8"))
+            for bn, info in (raw_bv.get("bonds") or {}).items():
+                if isinstance(info, Mapping):
+                    bond_viability[str(bn)] = float(info.get("viability_score", 0.5) or 0.5)
+    except Exception:
+        pass
+    try:
+        ap_p = data_root / "ml" / "priors" / "affix_priors.json"
+        if ap_p.is_file():
+            raw_ap = json.loads(ap_p.read_text(encoding="utf-8"))
+            if isinstance(raw_ap.get("affixes"), Mapping):
+                affix_priors = {str(k): dict(v) for k, v in raw_ap["affixes"].items() if isinstance(v, Mapping)}
+    except Exception:
+        pass
+    try:
+        bc_p = data_root / "boss_counters.json"
+        if bc_p.is_file():
+            raw_bc = json.loads(bc_p.read_text(encoding="utf-8"))
+            if isinstance(raw_bc.get("bosses"), Mapping):
+                boss_counters = {str(k): dict(v) for k, v in raw_bc["bosses"].items() if isinstance(v, Mapping)}
+    except Exception:
+        pass
+    try:
+        as_p = data_root / "ml" / "priors" / "account_power_spikes.json"
+        if as_p.is_file():
+            raw_as = json.loads(as_p.read_text(encoding="utf-8"))
+            if isinstance(raw_as.get("specs"), Mapping):
+                account_spikes = {str(k): dict(v) for k, v in raw_as["specs"].items() if isinstance(v, Mapping)}
+    except Exception:
+        pass
     return {
         "chars": chars,
         "bond_bps": bond_bps,
@@ -362,7 +400,16 @@ def _load_v3_semantic_catalog() -> Dict[str, Any]:
         "adv_items": adv_items,
         "emblem_to_bond": emblem_to_bond,
         "synth_partners": synth_partners,
+        "bond_viability": bond_viability,
+        "affix_priors": affix_priors,
+        "boss_counters": boss_counters,
+        "account_spikes": account_spikes,
     }
+
+
+def is_wrench_item(item_name: str) -> bool:
+    s = str(item_name or "").strip()
+    return ("扳手" in s) or ("wrench" in s.lower())
 
 
 def _bond_hash_8(bonds: Sequence[str]) -> List[float]:
@@ -377,6 +424,91 @@ def _bond_hash_8(bonds: Sequence[str]) -> List[float]:
     return out
 
 
+def _compute_boss_vec_from_catalog(match_bosses: Sequence[str], current_plane: int, boss_counters: Mapping[str, Mapping[str, Any]]) -> Tuple[List[float], set, set, set, set]:
+    sev_rank = {"ignore": 0, "low": 1, "medium": 2, "high": 3, "critical": 3}
+    active_profs: List[Mapping[str, Any]] = []
+    c_bonds: set = set()
+    a_bonds: set = set()
+    c_roles: set = set()
+    a_roles: set = set()
+    for idx, raw_b in enumerate(match_bosses or ()):
+        if (idx + 1) < max(1, int(current_plane or 1)):
+            continue
+        bname = str(raw_b or "").strip()
+        if not bname:
+            continue
+        prof = boss_counters.get(bname)
+        if not prof:
+            bn_dot = bname.replace("·", "•")
+            prof = boss_counters.get(bn_dot)
+        if isinstance(prof, Mapping) and bool(prof.get("active", True)):
+            active_profs.append(prof)
+            c_bonds.update(str(x) for x in (prof.get("counter_bonds") or ()) if x)
+            a_bonds.update(str(x) for x in (prof.get("avoid_bonds") or ()) if x)
+            c_roles.update(str(x) for x in (prof.get("counter_roles") or ()) if x)
+            a_roles.update(str(x) for x in (prof.get("avoid_roles") or ()) if x)
+    if not active_profs:
+        return [0.0] * 8, c_bonds, a_bonds, c_roles, a_roles
+    max_sev = max((sev_rank.get(str(p.get("severity") or "low").lower(), 1) for p in active_profs), default=0)
+    max_w = max((float(p.get("weight", 0.0) or 0.0) for p in active_profs), default=0.0)
+    need_heal = any(bool(p.get("need_healer", False)) for p in active_profs)
+    need_cleanse = any(bool(p.get("need_cleanse", False)) for p in active_profs)
+    vec = [
+        1.0,
+        min(1.0, len(active_profs) / 3.0),
+        1.0 if need_heal else 0.0,
+        1.0 if need_cleanse else 0.0,
+        min(1.0, max_sev / 3.0),
+        min(1.0, max(0.0, max_w)),
+        min(1.0, len(c_bonds) / 5.0),
+        min(1.0, len(a_bonds) / 5.0),
+    ]
+    return vec, c_bonds, a_bonds, c_roles, a_roles
+
+
+def _account_power_for_role(role_name: str, account_profile: Mapping[str, Any], account_spikes: Mapping[str, Mapping[str, Any]]) -> Tuple[float, bool]:
+    """Return (account_power_signal in [-1, 1], is_banned_auto_role) deterministically from account_profile."""
+    ap = account_profile if isinstance(account_profile, Mapping) else {}
+    banned = {str(x) for x in (ap.get("banned_roles") or ap.get("forbidden_roles") or ()) if x}
+    if role_name in banned:
+        return -1.0, True
+    preset = str(ap.get("preset") or "").strip().lower()
+    spec = account_spikes.get(role_name) or {}
+    # Explicit per-role status in UserAccountProfile dict
+    roles_cfg = ap.get("roles") if isinstance(ap.get("roles"), Mapping) else {}
+    rc = roles_cfg.get(role_name) if isinstance(roles_cfg, Mapping) else None
+    if isinstance(rc, Mapping):
+        if bool(rc.get("banned", False)):
+            return -1.0, True
+        if bool(rc.get("owned", False)):
+            eid = int(rc.get("eidolon", 0) or 0)
+            sig = 0.35 + min(0.65, eid * 0.12)
+            if bool(spec):
+                sig = min(1.0, sig + 0.15)
+            return sig, False
+        return (-0.25 if spec.get("trial_weak") else 0.0), False
+    if preset == "owned_2_1":
+        return (0.85 if spec else 0.45), False
+    if preset == "owned_0_1":
+        return (0.45 if spec else 0.20), False
+    # trial_only or default
+    if spec.get("trial_weak"):
+        return -0.35, False
+    return 0.0, False
+
+
+def _difficulty_norm(diff: str) -> float:
+    d = str(diff or "standard").strip()
+    if d == "standard":
+        return 0.20
+    if d.startswith("A") and "_" not in d and d[1:].isdigit():
+        return min(0.55, 0.25 + int(d[1:]) * 0.035)
+    if d.startswith("A8_") and d[3:].isdigit():
+        lvl = int(d[3:])
+        return min(1.0, 0.50 + float(lvl) / 100.0)
+    return 0.50
+
+
 def encode_observation_to_v3_tensors(
     obs: Mapping[str, Any],
     *,
@@ -385,39 +517,7 @@ def encode_observation_to_v3_tensors(
     forbidden_roles: Optional[set] = None,
     enforce_hard_guardrails: bool = True,
 ) -> Dict[str, np.ndarray]:
-    """将 cw_sim.get_observation() 或实机观测快照编码为 3.0 网络输入张量字典 (batch=1, float32)。"""
-    # 1. Global features [192]
-    parity = list(obs.get("parity_features_148") or obs.get("perception_parity_features") or ())
-    parity_148 = (parity + [0.0] * 148)[:148]
-    raw_rule = objective_rule_vec if objective_rule_vec is not None else (obs.get("objective_rule_features") or obs.get("objective_rule_vec"))
-    raw_boss = boss_feature_vec if boss_feature_vec is not None else (obs.get("boss_feature_vec") or obs.get("boss_features"))
-    rule_16 = (list(raw_rule or ()) + [0.0] * 16)[:16]
-    boss_8 = (list(raw_boss or ()) + [0.0] * 8)[:8]
-    macro_20 = [
-        min(1.0, max(0.0, float(obs.get("gold", 0) or 0) / 100.0)),
-        min(1.0, max(0.0, float(obs.get("hp", 100) or 0) / 100.0)),
-        min(1.0, max(0.0, float(obs.get("level", 3) or 0) / 10.0)),
-        min(1.0, max(0.0, float(obs.get("exp", 0) or 0) / 80.0)),
-        min(1.0, max(0.0, float(obs.get("max_pop", 3) or 0) / 10.0)),
-        min(1.0, max(0.0, float(obs.get("current_pop", 0) or 0) / 10.0)),
-        min(1.0, max(0.0, float(obs.get("win_streak", 0) or 0) / 5.0)),
-        min(1.0, max(0.0, float(obs.get("plane", 1) or 1) / 3.0)),
-        min(1.0, max(0.0, float(obs.get("round_index", 0) or 0) / 23.0)),
-        1.0 if str(obs.get("node_type") or "") == "boss" else 0.0,
-        1.0 if str(obs.get("node_type") or "") == "encounter" else 0.0,
-        1.0 if str(obs.get("node_type") or "") == "supply" else 0.0,
-        1.0 if str(obs.get("affordance") or "") == "board_prep" else 0.0,
-        1.0 if str(obs.get("affordance") or "") == "card_modal_pick" else 0.0,
-        1.0 if str(obs.get("affordance") or "") == "confirm_advance" else 0.0,
-        min(1.0, len(obs.get("field_units") or ()) / 10.0),
-        min(1.0, len(obs.get("bench_units") or ()) / 9.0),
-        min(1.0, len(obs.get("bag_items") or ()) / 10.0),
-        min(1.0, len(obs.get("modal_options") or ()) / 4.0),
-        1.0 if int(obs.get("hp", 100) or 0) <= 30 else 0.0,
-    ]
-    g_vec = np.asarray(parity_148 + rule_16 + boss_8 + macro_20, dtype=np.float32).reshape(1, GLOBAL_FEAT_DIM)
-
-    # 2. Entity tokens [38, 48] + presence [38] (with season-agnostic game semantics on dims 28..47)
+    """将 cw_sim.get_observation() 或实机观测快照编码为 3.1 全视野统一输入张量字典 (batch=1, float32)。"""
     cat = _load_v3_semantic_catalog()
     c_map = cat["chars"]
     b_bps = cat["bond_bps"]
@@ -425,10 +525,218 @@ def encode_observation_to_v3_tensors(
     adv_set = cat["adv_items"]
     emb_to_bond = cat["emblem_to_bond"]
     synth_map = cat["synth_partners"]
+    bond_viab = cat["bond_viability"]
+    affix_priors = cat["affix_priors"]
+    boss_counters = cat["boss_counters"]
+    account_spikes = cat["account_spikes"]
 
     field_units = list(obs.get("field_units") or ())
     bench_units = list(obs.get("bench_units") or ())
+    shop_slots = list(obs.get("shop_slots") or ())
+    bag_items = list(obs.get("bag_items") or ())
     field_role_names = {str(u.get("role_name") or "") for u in field_units}
+    plane = max(1, min(3, int(obs.get("plane", 1) or 1)))
+    gold = int(obs.get("gold", 0) or 0)
+    hp = int(obs.get("hp", 100) or 100)
+    level = int(obs.get("level", 3) or 3)
+    cur_pop = int(obs.get("current_pop", len(field_units)) or 0)
+    max_pop = int(obs.get("max_pop", 3) or 3)
+    aff_str = str(obs.get("affordance") or "board_prep")
+    account_profile = obs.get("account_profile") if isinstance(obs.get("account_profile"), Mapping) else {}
+    active_affixes = [str(a).strip() for a in (obs.get("affixes") or ()) if str(a).strip()]
+    match_bosses = [str(b).strip() for b in (obs.get("match_bosses") or ()) if str(b).strip()]
+
+    # Compute Boss & Affix tactical contexts deterministically
+    auto_boss_8, boss_c_bonds, boss_a_bonds, boss_c_roles, boss_a_roles = _compute_boss_vec_from_catalog(
+        match_bosses, plane, boss_counters
+    )
+    aff_fav_bonds: set = set()
+    aff_avoid_bonds: set = set()
+    aff_max_hazard = 0.0
+    aff_pressure = 0.0
+    aff_need_heal = 0.0
+    aff_need_cleanse = 0.0
+    aff_counter_exp = 0.0
+    aff_dot_exp = 0.0
+    aff_multihit_danger = 0.0
+    for af in active_affixes:
+        ap = affix_priors.get(af)
+        if not isinstance(ap, Mapping):
+            continue
+        aff_fav_bonds.update(str(x) for x in (ap.get("favored_bonds") or ()) if x)
+        aff_avoid_bonds.update(str(x) for x in (ap.get("avoid_bonds") or ()) if x)
+        hz = str(ap.get("hazard_rating") or "").upper()
+        aff_max_hazard = max(aff_max_hazard, 1.0 if "S" in hz else (0.75 if "A" in hz else (0.45 if "B" in hz else 0.2)))
+        pp = ap.get("plane_pressure")
+        if isinstance(pp, Mapping):
+            aff_pressure = max(aff_pressure, min(1.0, float(pp.get(f"plane_{plane}", pp.get(str(plane), 0.0)) or 0.0)))
+        elif isinstance(pp, (int, float)):
+            aff_pressure = max(aff_pressure, min(1.0, float(pp)))
+        demands = " ".join(str(x) for x in (ap.get("functional_role_demands") or ()))
+        if "治疗" in demands or "生存" in demands or "护盾" in demands:
+            aff_need_heal = 1.0
+        if "净化" in demands or "解控" in demands:
+            aff_need_cleanse = 1.0
+        if "反击" in aff_fav_bonds or "烧血" in aff_fav_bonds:
+            aff_counter_exp = 1.0
+        if "持续伤害" in aff_fav_bonds:
+            aff_dot_exp = 1.0
+        if "追击" in aff_avoid_bonds or "连击" in aff_avoid_bonds:
+            aff_multihit_danger = 1.0
+
+    # Dreamweave Emblem & board readiness signals
+    has_dreamweave_emblem = ("梦境交织星徽" in bag_items) or any(
+        "梦境交织星徽" in (u.get("items") or u.get("equipped_items") or ()) for u in field_units + bench_units
+    )
+    has_dahlia = ("大丽花" in field_role_names) or any(str(u.get("role_name") or "") == "大丽花" for u in bench_units)
+    has_sparkle = ("花火" in field_role_names) or any(str(u.get("role_name") or "") == "花火" for u in bench_units)
+    has_wrench = int(obs.get("wrench_count", 0) or 0) > 0 or any("拆装扳手" in str(it) for it in bag_items)
+    has_front = any(str(u.get("zone") or "") == "front" for u in field_units)
+    empty_frontline = 1.0 if (field_units and not has_front) else 0.0
+    bench_deployable_wait = 1.0 if (cur_pop < max_pop and any(str(u.get("role_name") or "") not in field_role_names for u in bench_units)) else 0.0
+
+    # 1. Global features [192] = parity_148 + rule_16 + boss_8 + macro_20
+    parity = list(obs.get("parity_features_148") or obs.get("perception_parity_features") or ())
+    parity_148 = (parity + [0.0] * 148)[:148]
+    # Populate S2 Tactical Context Block on parity_148[0:32] identically for Sim & Live
+    preset_str = str(account_profile.get("preset") or "").lower()
+    acc_tier = 1.0 if preset_str == "owned_2_1" else (0.5 if preset_str == "owned_0_1" else 0.0)
+    int_cap = max(1, int(obs.get("interest_cap", 5) or 5))
+    int_tier = min(int_cap, max(0, gold // 10)) / float(max(5, int_cap))
+    excess_gold = float(gold % 10) / 10.0 if gold < int_cap * 10 else min(1.0, float(gold - int_cap * 10) / 30.0)
+    afford_shop = sum(1 for sl in shop_slots if (not sl.get("purchased", False)) and sl.get("role_name") and int(sl.get("cost", 1) or 1) <= gold)
+    avg_star = (sum(int(u.get("star", 1) or 1) for u in field_units) / float(len(field_units))) if field_units else 1.0
+    max_star = max((int(u.get("star", 1) or 1) for u in field_units), default=1)
+    # Pair count
+    _c1_tmp: Dict[str, int] = {}
+    for u in field_units + bench_units:
+        rn_t = str(u.get("role_name") or "")
+        if rn_t and int(u.get("star", 1) or 1) == 1:
+            _c1_tmp[rn_t] = _c1_tmp.get(rn_t, 0) + 1
+    pair_cnt = sum(1 for v in _c1_tmp.values() if v >= 2)
+    mkind = str(obs.get("modal_kind") or "").lower()
+    if not mkind and obs.get("modal_options"):
+        first_m = obs["modal_options"][0]
+        if isinstance(first_m, Mapping):
+            mkind = str(first_m.get("kind") or "").lower()
+
+    parity_148[0:32] = [
+        # [0..7] Affix context
+        min(1.0, len(active_affixes) / 4.0),
+        aff_max_hazard,
+        aff_pressure,
+        aff_need_heal,
+        aff_need_cleanse,
+        aff_counter_exp,
+        aff_dot_exp,
+        aff_multihit_danger,
+        # [8..15] Special mechanisms & board readiness
+        1.0 if has_dreamweave_emblem else 0.0,
+        1.0 if has_dahlia else 0.0,
+        1.0 if has_sparkle else 0.0,
+        1.0 if has_wrench else 0.0,
+        min(1.0, max(0, MAX_BAG_SLOTS - len(bag_items)) / float(MAX_BAG_SLOTS)),
+        min(1.0, float(obs.get("free_refreshes", 0) or 0) / 5.0),
+        bench_deployable_wait,
+        empty_frontline,
+        # [16..23] Account, difficulty & economy tempo
+        acc_tier,
+        _difficulty_norm(str(obs.get("difficulty") or "standard")),
+        min(1.0, max(0.0, int_tier)),
+        min(1.0, max(0.0, excess_gold)),
+        min(1.0, afford_shop / 5.0),
+        min(1.0, avg_star / 3.0),
+        min(1.0, max_star / 3.0),
+        min(1.0, pair_cnt / 4.0),
+        # [24..31] Modal kind one-hot
+        1.0 if "env" in mkind else 0.0,
+        1.0 if "strategy" in mkind else 0.0,
+        1.0 if "protagonist" in mkind or "halo" in mkind else 0.0,
+        1.0 if "supply" in mkind else 0.0,
+        1.0 if "encounter" in mkind else 0.0,
+        1.0 if any(k in mkind for k in ("special", "dreamweave", "chimera", "tea_break", "danheng", "train")) else 0.0,
+        1.0 if "armament" in mkind else 0.0,
+        1.0 if (aff_str == "card_modal_pick" and not any(k in mkind for k in ("env", "strategy", "protagonist", "halo", "supply", "encounter", "special", "dreamweave", "chimera", "tea_break", "armament"))) else 0.0,
+    ]
+    # Ensure core structural parity slice [126..136] is always populated identically
+    parity_148[126:137] = [
+        min(1.0, len(field_units) / 10.0),
+        min(1.0, len(bench_units) / 9.0),
+        min(1.0, len(shop_slots) / 5.0),
+        min(1.0, len(bag_items) / 10.0),
+        min(1.0, max(0.0, hp / 100.0)),
+        min(1.0, max(0.0, gold / 100.0)),
+        min(1.0, max(0.0, level / 10.0)),
+        min(1.0, max(0.0, float(obs.get("round_index", 0) or 0) / 23.0)),
+        1.0 if aff_str == "board_prep" else 0.0,
+        1.0 if aff_str == "card_modal_pick" else 0.0,
+        1.0 if aff_str == "confirm_advance" else 0.0,
+    ]
+
+    raw_rule = objective_rule_vec if objective_rule_vec is not None else (obs.get("objective_rule_features") or obs.get("objective_rule_vec"))
+    raw_boss = boss_feature_vec if boss_feature_vec is not None else (obs.get("boss_feature_vec") or obs.get("boss_features"))
+    if raw_boss is None or (isinstance(raw_boss, Sequence) and not any(float(x or 0.0) != 0.0 for x in raw_boss)):
+        raw_boss = auto_boss_8
+    rule_16 = (list(raw_rule or ()) + [0.0] * 16)[:16]
+    boss_8 = (list(raw_boss or ()) + [0.0] * 8)[:8]
+    macro_20 = [
+        min(1.0, max(0.0, float(gold) / 100.0)),
+        min(1.0, max(0.0, float(hp) / 100.0)),
+        min(1.0, max(0.0, float(level) / 10.0)),
+        min(1.0, max(0.0, float(obs.get("exp", 0) or 0) / 80.0)),
+        min(1.0, max(0.0, float(max_pop) / 10.0)),
+        min(1.0, max(0.0, float(cur_pop) / 10.0)),
+        min(1.0, max(0.0, float(obs.get("win_streak", 0) or 0) / 5.0)),
+        min(1.0, max(0.0, float(plane) / 3.0)),
+        min(1.0, max(0.0, float(obs.get("round_index", 0) or 0) / 23.0)),
+        1.0 if str(obs.get("node_type") or "") == "boss" else 0.0,
+        1.0 if str(obs.get("node_type") or "") == "encounter" else 0.0,
+        1.0 if str(obs.get("node_type") or "") == "supply" else 0.0,
+        1.0 if aff_str == "board_prep" else 0.0,
+        1.0 if aff_str == "card_modal_pick" else 0.0,
+        1.0 if aff_str == "confirm_advance" else 0.0,
+        min(1.0, len(field_units) / 10.0),
+        min(1.0, len(bench_units) / 9.0),
+        min(1.0, len(bag_items) / 10.0),
+        min(1.0, len(obs.get("modal_options") or ()) / 4.0),
+        1.0 if hp <= 30 else 0.0,
+    ]
+    g_vec = np.asarray(parity_148 + rule_16 + boss_8 + macro_20, dtype=np.float32).reshape(1, GLOBAL_FEAT_DIM)
+
+    # 2. Entity tokens [38, 48] + presence [38] (with season-agnostic game semantics on dims 28..47)
+    def _unit_tactical_6(rname: str) -> List[float]:
+        meta = c_map.get(rname, {})
+        bonds = meta.get("bonds", ())
+        acc_sig, is_banned = _account_power_for_role(rname, account_profile, account_spikes)
+        if forbidden_roles and rname in forbidden_roles:
+            is_banned = True
+        b_fit = 0.0
+        if rname in boss_c_roles or any(b in boss_c_bonds for b in bonds):
+            b_fit += 1.0
+        if rname in boss_a_roles or any(b in boss_a_bonds for b in bonds):
+            b_fit -= 1.0
+        a_fit = 0.0
+        if any(b in aff_fav_bonds for b in bonds):
+            a_fit += 1.0
+        if any(b in aff_avoid_bonds for b in bonds):
+            a_fit -= 1.0
+        dw_fit = 0.0
+        if has_dreamweave_emblem:
+            if rname == "大丽花":
+                dw_fit = 1.0
+            elif rname == "花火":
+                dw_fit = 0.75
+            elif "梦境交织" in bonds:
+                dw_fit = 0.35
+        bv_max = max((bond_viab.get(b, 0.5) for b in bonds), default=0.5)
+        return [
+            float(np.clip(acc_sig, -1.0, 1.0)),
+            float(np.clip(b_fit, -1.0, 1.0)),
+            float(np.clip(a_fit, -1.0, 1.0)),
+            dw_fit,
+            float(np.clip(bv_max, 0.0, 1.0)),
+            1.0 if is_banned else 0.0,
+        ]
 
     # Compute current field active bond counts & roster copy counts dynamically
     field_bond_counts: Dict[str, int] = {}
@@ -540,6 +848,7 @@ def encode_observation_to_v3_tensors(
             1.0 if u.get("unsellable") else 0.0,
             float(i) / max(1.0, float(MAX_BENCH_SLOTS)),
         ]
+        ent[idx, 6:12] = _unit_tactical_6(rname)
         ent[idx, 12:28] = _stable_hash_buckets(rname, 16)
         _fill_role_semantics(ent[idx], rname, is_on_field=False)
 
@@ -557,6 +866,7 @@ def encode_observation_to_v3_tensors(
         ]
         ent[idx, 12:28] = _stable_hash_buckets(rname, 16)
         if not purchased:
+            ent[idx, 6:12] = _unit_tactical_6(rname)
             _fill_role_semantics(ent[idx], rname, is_on_field=False)
 
     off_bag = off_s + MAX_SHOP_SLOTS

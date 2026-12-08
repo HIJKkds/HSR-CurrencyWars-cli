@@ -1,0 +1,139 @@
+{
+  "schema_version": "3.1",
+  "base_distill_count": 75577,
+  "final_train_pool": 99113,
+  "param_count": 2006728,
+  "feature_coverage": {
+    "tactical_block_0_32_nonzero_ratio": 1.0,
+    "objective_rule_148_164_nonzero_ratio": 1.0,
+    "boss_feature_164_172_nonzero_ratio": 0.4653
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "policy_prob": 0.35,
+      "total_samples": 81647,
+      "rollout": {
+        "steps": 6070,
+        "clear_rates": {
+          "A8_20": 0.7,
+          "A8_35": 0.75,
+          "A8_50": 0.75,
+          "standard": 0.6667
+        },
+        "pairwise_corrections": 705
+      },
+      "val": {
+        "val_loss": 1.7947,
+        "val_top1": 0.904,
+        "val_top3": 0.9847
+      },
+      "sec": 239.6
+    },
+    {
+      "round": 2,
+      "policy_prob": 0.65,
+      "total_samples": 87101,
+      "rollout": {
+        "steps": 5454,
+        "clear_rates": {
+          "A8_20": 0.7,
+          "A8_35": 0.75,
+          "A8_50": 0.75,
+          "standard": 0.6667
+        },
+        "pairwise_corrections": 856
+      },
+      "val": {
+        "val_loss": 1.9269,
+        "val_top1": 0.906,
+        "val_top3": 0.9849
+      },
+      "sec": 173.5
+    },
+    {
+      "round": 3,
+      "policy_prob": 0.85,
+      "total_samples": 93330,
+      "rollout": {
+        "steps": 6229,
+        "clear_rates": {
+          "A8_20": 0.7,
+          "A8_35": 0.5,
+          "A8_50": 0.75,
+          "standard": 0.6667
+        },
+        "pairwise_corrections": 1236
+      },
+      "val": {
+        "val_loss": 1.7734,
+        "val_top1": 0.9173,
+        "val_top3": 0.9878
+      },
+      "sec": 227.1
+    },
+    {
+      "round": 4,
+      "policy_prob": 0.9,
+      "total_samples": 99113,
+      "rollout": {
+        "steps": 5783,
+        "clear_rates": {
+          "A8_20": 0.7,
+          "A8_35": 0.75,
+          "A8_50": 0.75,
+          "standard": 0.6667
+        },
+        "pairwise_corrections": 1069
+      },
+      "val": {
+        "val_loss": 1.5285,
+        "val_top1": 0.9239,
+        "val_top3": 0.9903
+      },
+      "sec": 145.0
+    }
+  ],
+  "onnx_path": "autochess\\data\\ml\\unified_policy_v3.onnx",
+  "onnx_size_mb": 7.72,
+  "eval_standard_24": {
+    "episodes": 24,
+    "difficulty": "standard",
+    "account_preset": "trial_only",
+    "clear_rate": 1.0,
+    "avg_rounds": 23.0,
+    "avg_final_hp": 98.08,
+    "all_pool_conserved": true,
+    "avg_step_ms": 2.342
+  },
+  "eval_a8_20_24": {
+    "episodes": 24,
+    "difficulty": "A8_20",
+    "account_preset": "trial_only",
+    "clear_rate": 1.0,
+    "avg_rounds": 23.0,
+    "avg_final_hp": 92.12,
+    "all_pool_conserved": true,
+    "avg_step_ms": 2.401
+  },
+  "eval_a8_35_24": {
+    "episodes": 24,
+    "difficulty": "A8_35",
+    "account_preset": "trial_only",
+    "clear_rate": 1.0,
+    "avg_rounds": 23.0,
+    "avg_final_hp": 78.17,
+    "all_pool_conserved": true,
+    "avg_step_ms": 2.144
+  },
+  "eval_a8_50_24": {
+    "episodes": 24,
+    "difficulty": "A8_50",
+    "account_preset": "trial_only",
+    "clear_rate": 0.75,
+    "avg_rounds": 22.62,
+    "avg_final_hp": 60.17,
+    "all_pool_conserved": true,
+    "avg_step_ms": 1.065
+  }
+}

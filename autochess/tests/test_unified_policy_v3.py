@@ -47,7 +47,7 @@ from core.settings import GLOBAL_SETTINGS, UnifiedPolicySettings
 
 class TestUnifiedPolicyV3(unittest.TestCase):
     def test_stage3_subjective_override_stripping_and_feature_vectors(self):
-        self.assertFalse(is_unified_v3_active(GLOBAL_SETTINGS))
+        self.assertTrue(is_unified_v3_active(GLOBAL_SETTINGS))
         raw_ov = ResolvedSpecialOverrides(
             role_score_multipliers={"遐蝶": 1.8},
             role_score_bonuses={"白厄": 25.0},
@@ -275,8 +275,8 @@ class TestUnifiedPolicyV3(unittest.TestCase):
         from core.state_machine.context import PerceptionContext
         from core.state_machine.unified_v3_bridge import UnifiedPolicyV3LiveBridge
 
-        # Default global settings must keep unified_policy disabled & shadow_mode off
-        self.assertFalse(GLOBAL_SETTINGS.unified_policy.enabled)
+        # Default global settings enable v3.1 live policy with shadow_mode off
+        self.assertTrue(GLOBAL_SETTINGS.unified_policy.enabled)
         self.assertFalse(GLOBAL_SETTINGS.unified_policy.shadow_mode)
 
         onnx_path = Path(__file__).resolve().parents[1] / "data" / "ml" / "unified_policy_v3.onnx"
@@ -414,6 +414,72 @@ class TestUnifiedPolicyV3(unittest.TestCase):
             txt = (data_root / rel).read_text(encoding="utf-8")
             for bad in ("显著热量", "极高概率热量", "行动提前极高概率", "务高优先级"):
                 self.assertNotIn(bad, txt, f"Found corrupted token '{bad}' in {rel}")
+
+    def test_stage7_v31_full_in_match_subactions_and_full_vision_features(self):
+        """v3.1: Verify all in-match sub-actions (mineral batch, deploy, retract, swap, sell, wrench, lock, equip, modal) & full-vision features."""
+        from unittest.mock import patch
+        from core.infra.action import ActionExecutor
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.unified_v3_bridge import UnifiedPolicyV3LiveBridge, build_live_v3_observation
+
+        ctx_min = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
+                {"class_name": "drop_mineral", "box": [500, 500, 540, 540], "center": (520, 520), "conf": 0.93},
+                {"class_name": "drop_mineral", "box": [620, 520, 660, 560], "center": (640, 540), "conf": 0.91},
+                {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "海瑟音", "star": 2, "equipped_items": ["梦境交织星徽"], "conf": 0.94},
+                {"class_name": "slot_bench", "box": [300, 820, 400, 920], "center": (350, 870), "role_name": "大丽花", "star": 1, "conf": 0.93},
+                {"class_name": "slot_item", "box": [80, 300, 130, 350], "center": (105, 325), "item_name": "精密拆装扳手", "conf": 0.95},
+                {"class_name": "slot_item", "box": [80, 370, 130, 420], "center": (105, 395), "item_name": "火力风暴潮", "conf": 0.95},
+                {"class_name": "btn_lock", "box": [120, 840, 180, 880], "center": (150, 860), "conf": 0.90},
+            ],
+            extra_info={"gold": 25, "current_pop": 1, "max_pop": 5, "level": 5, "hp": 80, "stage": "2-4", "affixes": ["正当防卫"], "account_profile": {"preset": "owned_2_1"}},
+        )
+        match_state = SimpleNamespace(hp=80, stage="2-4", win_streak=2, affixes=["正当防卫"], bosses=[None, "堕神之血•亚婆离", "冥魂渡者，死龙残躯，玻吕刻斯"])
+        obs, ui = build_live_v3_observation(ctx_min, StateID.SHOP_DECISION, match_state=match_state)
+        feed = encode_observation_to_v3_tensors(obs)
+        # Full-vision checks: affix block [0..7], dreamweave+wrench [8..15], account [16], boss [164..172], Dahlia tactical dim [bench0, 9]
+        self.assertGreater(float(feed["global_feat"][0, 0]), 0.0)   # active affixes count
+        self.assertEqual(float(feed["global_feat"][0, 8]), 1.0)     # has_dreamweave_emblem
+        self.assertEqual(float(feed["global_feat"][0, 9]), 1.0)     # has_dahlia
+        self.assertEqual(float(feed["global_feat"][0, 11]), 1.0)    # has_wrench
+        self.assertEqual(float(feed["global_feat"][0, 16]), 1.0)    # owned_2_1 account tier
+        self.assertEqual(float(feed["global_feat"][0, 164]), 1.0)   # active boss profile
+        self.assertEqual(float(feed["entity_feat"][0, 10, 9]), 1.0) # bench[0]=大丽花 dreamweave_emblem_partner_fit=1.0
+        self.assertTrue(obs["affordance_mask"]["wrench_detach"][0])
+        self.assertTrue(obs["affordance_mask"]["toggle_shop_lock"])
+
+        # Pre-step batch mineral pickup executes before policy actions
+        live_cfg = SimpleNamespace(unified_policy=UnifiedPolicySettings(enabled=True, min_confidence=0.01))
+        bridge = UnifiedPolicyV3LiveBridge(settings=live_cfg, onnx_path=Path(__file__).resolve().parents[1] / "data" / "ml" / "unified_policy_v3.onnx")
+        exe = ActionExecutor(dry_run=True)
+        res_min = bridge.try_execute_live(ctx_min, StateID.SHOP_DECISION, exe, match_state=match_state)
+        self.assertIsNotNone(res_min)
+        self.assertEqual(res_min.action_type, "v3_mineral_pickup_batch:x2")
+
+        # Verify all newly added live sub-actions execute cleanly when predicted by policy
+        ui_no_min = dict(ui)
+        ui_no_min["mineral_centers"] = []
+        for act_dict, expected_prefix in [
+            ({"type": "deploy", "index": 0}, "v3_deploy:0"),
+            ({"type": "retract", "index": 0}, "v3_retract:0"),
+            ({"type": "swap_zone", "index": 0}, "v3_swap_zone:0"),
+            ({"type": "sell_field", "index": 0}, "v3_sell_field:0"),
+            ({"type": "sell_bench", "index": 0}, "v3_sell_bench:0"),
+            ({"type": "wrench_detach", "unit_idx": 0}, "v3_wrench_detach:0"),
+            ({"type": "toggle_shop_lock"}, "v3_toggle_shop_lock"),
+            ({"type": "equip", "bag_idx": 1, "unit_idx": 0}, "v3_equip:1->0"),
+        ]:
+            fake_pred = {"state_id": "shop_decision", "affordance": "board_prep", "action_idx": 0, "action": act_dict,
+                         "confidence": 0.9, "top3": [], "value": 0.5, "hp_delta": 0.0, "latency_ms": 1.0,
+                         "obs": obs, "ui_targets": ui_no_min}
+            with patch.object(bridge, "infer", return_value=fake_pred):
+                r = bridge.try_execute_live(ctx_min, StateID.SHOP_DECISION, exe, match_state=match_state)
+                self.assertIsNotNone(r, f"Failed to execute {act_dict}")
+                self.assertTrue(r.success)
+                self.assertEqual(r.action_type, expected_prefix)
 
 
 if __name__ == "__main__":

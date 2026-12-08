@@ -159,6 +159,15 @@ class StandaloneCurrencyWarEnv:
         self._per_node_dps_acc: float = 0.0
         self._per_node_ehp_acc: float = 0.0
         self._black_market_ticks: int = 0
+        # Deterministically sample 3 plane bosses without disturbing self.rng sequence
+        boss_rng = random.Random(int(self.config.seed) ^ 0x5A3C9)
+        bc_raw = self.bundle.boss_counters if isinstance(self.bundle.boss_counters, dict) else {}
+        bc_map = bc_raw.get("bosses") if isinstance(bc_raw.get("bosses"), dict) else bc_raw
+        boss_pool = sorted(str(k) for k, v in bc_map.items() if isinstance(v, dict))
+        if len(boss_pool) >= 3:
+            self.match_bosses: List[str] = list(boss_rng.sample(boss_pool, k=3))
+        else:
+            self.match_bosses = list(boss_pool) + [""] * max(0, 3 - len(boss_pool))
 
     def apply_effect_delta(self, eff: Dict[str, Any]) -> None:
         if not isinstance(eff, dict): return
@@ -895,32 +904,33 @@ class StandaloneCurrencyWarEnv:
     def get_affordance_mask(self) -> Dict[str, Any]:
         aff = self.get_affordance()
         is_prep = (aff == "board_prep") and (not self.done)
+        is_prep_act = is_prep and (self._round_action_limit <= 0 or self.round_actions_used < self._round_action_limit)
         is_modal = (aff == "card_modal_pick") and (not self.done)
         bench_cap = int(self.bundle.economy.get("bench_slots", 9))
         free_bench = len(self.bench_units) < bench_cap
         buy_slot = []
         for idx in range(5):
             ok = False
-            if is_prep and idx < len(self.shop_slots):
+            if is_prep_act and idx < len(self.shop_slots):
                 sl = self.shop_slots[idx]
                 if (not getattr(sl, 'purchased', False)) and self.gold >= sl.cost and (free_bench or self.can_immediate_merge(sl.role_name)):
                     ok = True
             buy_slot.append(ok)
-        sell_bench = [bool(is_prep and (not getattr(u, "unsellable", False))) for u in self.bench_units]
-        sell_field = [bool(is_prep and (not getattr(u, "unsellable", False))) for u in self.field_units]
+        sell_bench = [bool(is_prep_act and (not getattr(u, "unsellable", False))) for u in self.bench_units]
+        sell_field = [bool(is_prep_act and (not getattr(u, "unsellable", False))) for u in self.field_units]
         deploy = [
-            bool(is_prep and self.current_pop < self.max_pop and (not self._has_duplicate_on_field(u.role_name)))
+            bool(is_prep_act and self.current_pop < self.max_pop and (not self._has_duplicate_on_field(u.role_name)))
             for u in self.bench_units
         ]
-        retract = [bool(is_prep and free_bench and (not getattr(u, "unmovable", False))) for u in self.field_units]
-        swap_zone = [bool(is_prep and (not getattr(u, "unmovable", False))) for u in self.field_units]
+        retract = [bool(is_prep_act and free_bench and (not getattr(u, "unmovable", False))) for u in self.field_units]
+        swap_zone = [bool(is_prep_act and (not getattr(u, "unmovable", False))) for u in self.field_units]
         all_units = list(self.field_units) + list(self.bench_units)
         equip_pairs = []
         for bi, _item in enumerate(self.bag_items):
             row_mask = []
             for u in all_units:
                 ok_u = (
-                    is_prep
+                    is_prep_act
                     and (not getattr(u, "equipment_locked", False))
                     and self.equip_slots_for(u) > 0
                     and len(u.equipped_items) < self.equip_slots_for(u)
@@ -928,17 +938,17 @@ class StandaloneCurrencyWarEnv:
                 row_mask.append(bool(ok_u))
             equip_pairs.append(row_mask)
         wrench_detach = [
-            bool(is_prep and self.wrench_count > 0 and (not getattr(u, "equipment_locked", False)) and bool(u.equipped_items))
+            bool(is_prep_act and self.wrench_count > 0 and (not getattr(u, "equipment_locked", False)) and bool(u.equipped_items))
             for u in all_units
         ]
         lv8_tax = int(self.effect_flags.get("exp_cost_delta_lv8", 0) or 0) if self.level >= 8 else 0
         exp_cost = max(0, int(self.bundle.economy.get("buy_exp_cost", 4) or 4) + int(self.effect_flags.get("exp_cost_delta", 0) or 0) + lv8_tax)
         hp_exp_cost = int(self.effect_flags.get("exp_cost_hp", 0) or 0)
         if hp_exp_cost > 0:
-            buy_exp = bool(is_prep and self.level < self.max_level and self.hp > hp_exp_cost)
+            buy_exp = bool(is_prep_act and self.level < self.max_level and self.hp > hp_exp_cost)
         else:
-            buy_exp = bool(is_prep and self.level < self.max_level and self.gold >= exp_cost)
-        refresh_shop = bool(is_prep and (int(self.modifiers.free_refreshes_banked) > 0 or self.gold >= self.refresh_cost))
+            buy_exp = bool(is_prep_act and self.level < self.max_level and self.gold >= exp_cost)
+        refresh_shop = bool(is_prep_act and (int(self.modifiers.free_refreshes_banked) > 0 or self.gold >= self.refresh_cost))
         modal_pick = [bool(is_modal) for _ in self._pending_modal_options]
         modal_refresh = bool(is_modal and self._pending_modal_refreshes > 0)
         return {
@@ -953,7 +963,7 @@ class StandaloneCurrencyWarEnv:
             "wrench_detach": wrench_detach,
             "buy_exp": buy_exp,
             "refresh_shop": refresh_shop,
-            "toggle_shop_lock": bool(is_prep),
+            "toggle_shop_lock": bool(is_prep_act),
             "modal_pick": modal_pick,
             "modal_refresh": modal_refresh,
             "end_prep": bool(is_prep),
@@ -978,6 +988,33 @@ class StandaloneCurrencyWarEnv:
         vec[136] = 1.0 if aff == "confirm_advance" else 0.0
         return vec
 
+    def export_objective_rule_features(self) -> List[float]:
+        """Export 16-dim normalized objective rule modifier features aligned with ActiveMatchRules.to_objective_feature_vector()."""
+        ic_delta = int(self.modifiers.interest_cap_delta or 0)
+        rc_delta = int(self.modifiers.refresh_cost_delta or 0)
+        ap = self.config.account_profile if isinstance(self.config.account_profile, dict) else {}
+        banned = ap.get("banned_roles") or ap.get("forbidden_roles") or ()
+        eq_locked_cnt = sum(1 for u in self.field_units if getattr(u, "equipment_locked", False))
+        unmov_cnt = sum(1 for u in self.field_units if getattr(u, "unmovable", False))
+        return [
+            1.0 if ic_delta != 0 else 0.0,
+            float(max(0, 5 + ic_delta)) / 10.0,
+            1.0 if rc_delta != 0 else 0.0,
+            float(max(0, self.refresh_cost)) / 4.0,
+            0.0,
+            0.0,
+            min(1.0, len(banned) / 10.0),
+            1.0 if self.max_level != 10 else 0.0,
+            float(self.max_level) / 10.0,
+            min(1.0, max(0.0, float(self.modifiers.free_refreshes_banked)) / 6.0),
+            min(1.0, max(0.0, float(self.modifiers.round_gold_bonus)) / 5.0),
+            float(max(-1, min(3, int(self.modifiers.extra_pop)))) / 3.0,
+            min(1.0, eq_locked_cnt / 5.0),
+            min(1.0, unmov_cnt / 5.0),
+            min(1.0, len(self.modifiers.active_affixes) / 4.0),
+            min(1.0, len(self.effect_flags) / 10.0),
+        ]
+
     def get_observation(self) -> Dict[str, Any]:
         stage_spec = self.get_current_stage_spec() or {}
         return {
@@ -992,6 +1029,14 @@ class StandaloneCurrencyWarEnv:
             "max_pop": self.max_pop,
             "current_pop": self.current_pop,
             "win_streak": self.win_streak,
+            "difficulty": str(self.config.difficulty or "standard"),
+            "account_profile": dict(self.config.account_profile or {}) if isinstance(self.config.account_profile, dict) else {},
+            "affixes": list(self.modifiers.active_affixes),
+            "match_bosses": list(getattr(self, "match_bosses", ()) or ()),
+            "wrench_count": int(self.wrench_count),
+            "free_refreshes": int(self.modifiers.free_refreshes_banked),
+            "reroll_cost": int(self.refresh_cost),
+            "interest_cap": int(max(0, 5 + int(self.modifiers.interest_cap_delta or 0))),
             "affordance": self.get_affordance(),
             "affordance_mask": self.get_affordance_mask(),
             "field_units": [
@@ -1013,6 +1058,7 @@ class StandaloneCurrencyWarEnv:
             "modal_options": list(self._pending_modal_options),
             "action_history": list(self._action_history[-12:]),
             "parity_features_148": self.export_perception_parity_features(),
+            "objective_rule_features": self.export_objective_rule_features(),
         }
 
     def _build_step_modal_options(self, modal_kind: str) -> List[Dict[str, Any]]:
@@ -1032,11 +1078,22 @@ class StandaloneCurrencyWarEnv:
                 for i, c in enumerate(picks)
             ]
         if modal_kind == "supply":
-            return [{"index": i, "kind": "supply", "label": f"supply_{i}", "effect": {"basic_item_drops": 1, "instant_gold": 2}} for i in range(3)]
+            return [
+                {"index": 0, "kind": "supply", "label": "基础装备补给", "effect": {"basic_item_drops": 2, "instant_gold": 2}},
+                {"index": 1, "kind": "supply", "label": "进阶武装补给", "effect": {"advanced_item_drops": 1, "instant_gold": 1}},
+                {"index": 2, "kind": "supply", "label": "经济与星徽补给", "effect": {"instant_gold": 6, "random_emblem": 1}},
+            ]
+        if modal_kind == "armament_box":
+            adv_pool = sorted(self.bundle.advanced_items.keys()) if isinstance(self.bundle.advanced_items, dict) else []
+            picks = self.rng.sample(adv_pool, k=min(3, len(adv_pool))) if adv_pool else ["火力风暴潮", "高周波电锯", "绝对热量"]
+            return [
+                {"index": i, "kind": "armament_box", "label": nm, "effect": {"advanced_item_drops": 1}}
+                for i, nm in enumerate(picks)
+            ]
         if modal_kind == "encounter":
             return [
-                {"index": 0, "kind": "encounter", "label": "普通遭遇", "encounter_gold": 0, "encounter_items": 1, "enemy_mult": 1.0},
-                {"index": 1, "kind": "encounter", "label": "高危遭遇", "encounter_gold": 2, "encounter_items": 2, "enemy_mult": 1.45},
+                {"index": 0, "kind": "encounter", "label": "普通遭遇", "encounter_gold": 0, "encounter_items": 1, "enemy_mult": 1.0, "effect": {"basic_item_drops": 1}},
+                {"index": 1, "kind": "encounter", "label": "高危遭遇", "encounter_gold": 2, "encounter_items": 2, "enemy_mult": 1.45, "effect": {"instant_gold": 2, "advanced_item_drops": 1}},
             ]
         return [{"index": i, "kind": modal_kind, "label": f"{modal_kind}_{i}", "effect": {"instant_gold": 2}} for i in range(3)]
 

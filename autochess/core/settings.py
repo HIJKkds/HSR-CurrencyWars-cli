@@ -261,7 +261,7 @@ _SPECS: Dict[str, tuple] = {
         ("require_foreground_for_keys", True),
     ),
     "UnifiedPolicySettings": (
-        ("enabled", False),
+        ("enabled", True),
         ("shadow_mode", False),
         ("disable_subjective_overrides", True),
         ("enforce_hard_guardrails", True),

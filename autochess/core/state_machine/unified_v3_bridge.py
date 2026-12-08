@@ -31,6 +31,7 @@ from core.ml.unified_policy_v3 import (
     UnifiedPolicyV3OnnxRunner,
     _load_v3_semantic_catalog,
     encode_observation_to_v3_tensors,
+    is_wrench_item,
 )
 from core.settings import GLOBAL_SETTINGS, extract_slot_center, extract_slot_role_name
 from core.state_machine.base import ActionResult, StateID
@@ -75,6 +76,108 @@ def _parse_stage_plane_round(stage_str: str) -> Tuple[int, int]:
         return 1, 1
     round_idx = (plane - 1) * 8 + node
     return plane, round_idx
+
+
+def _resolve_preferred_row(role_name: str) -> str:
+    try:
+        meta = (_load_v3_semantic_catalog().get("chars") or {}).get(str(role_name or "").strip())
+        if isinstance(meta, Mapping) and meta.get("preferred_row"):
+            return str(meta["preferred_row"]).strip().lower()
+    except Exception:
+        pass
+    return "both"
+
+
+def _load_live_account_profile(extra: Mapping[str, Any]) -> Dict[str, Any]:
+    raw = extra.get("account_profile") if isinstance(extra, Mapping) else None
+    if isinstance(raw, Mapping) and raw:
+        return dict(raw)
+    try:
+        import json
+        p = Path(__file__).resolve().parents[2] / "data" / "user_account_profile.json"
+        if p.is_file():
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(doc, Mapping):
+                return dict(doc)
+    except Exception:
+        pass
+    return {}
+
+
+def _extract_mineral_centers(ctx: PerceptionContext) -> List[Tuple[int, int]]:
+    raw = [d for d in (getattr(ctx, "detections", None) or ()) if isinstance(d, dict) and d.get("class_name") == "drop_mineral"]
+    if not raw:
+        return []
+    out: List[Tuple[int, int]] = []
+    for d in sorted(raw, key=lambda x: -float(x.get("conf", x.get("confidence", 0.0)) or 0.0)):
+        xy = extract_slot_center(d)
+        if not _valid_xy(xy):
+            continue
+        if all(abs(xy[0] - ox) + abs(xy[1] - oy) >= 24 for ox, oy in out):
+            out.append((int(xy[0]), int(xy[1])))
+    return out
+
+
+def _find_open_slot_centers(
+    ctx: PerceptionContext,
+    board_ledger: Any,
+    resolution: Tuple[int, int],
+) -> Tuple[Tuple[int, int], Tuple[int, int], Tuple[int, int]]:
+    w = max(640, int(resolution[0] if len(resolution) >= 1 else 1920))
+    h = max(360, int(resolution[1] if len(resolution) >= 2 else 1080))
+    open_front: Optional[Tuple[int, int]] = None
+    open_back: Optional[Tuple[int, int]] = None
+    open_bench: Optional[Tuple[int, int]] = None
+
+    if board_ledger is not None:
+        for sl in (getattr(board_ledger, "field_slots", ()) or ()):
+            if getattr(sl, "is_occupied", False):
+                continue
+            xy = extract_slot_center(sl)
+            if not _valid_xy(xy):
+                continue
+            z = str(getattr(sl, "zone", getattr(sl, "row", "front")) or "front").lower()
+            if "back" in z:
+                if open_back is None:
+                    open_back = (int(xy[0]), int(xy[1]))
+            else:
+                if open_front is None:
+                    open_front = (int(xy[0]), int(xy[1]))
+        for sl in (getattr(board_ledger, "bench_slots", ()) or ()):
+            if getattr(sl, "is_occupied", False):
+                continue
+            xy = extract_slot_center(sl)
+            if _valid_xy(xy):
+                open_bench = (int(xy[0]), int(xy[1]))
+                break
+
+    if open_front is None:
+        for det in ctx.get_unique_cards("slot_front"):
+            if det.get("is_empty", False):
+                xy = extract_slot_center(det)
+                if _valid_xy(xy):
+                    open_front = (int(xy[0]), int(xy[1]))
+                    break
+    if open_back is None:
+        for det in ctx.get_unique_cards("slot_back"):
+            if det.get("is_empty", False):
+                xy = extract_slot_center(det)
+                if _valid_xy(xy):
+                    open_back = (int(xy[0]), int(xy[1]))
+                    break
+    if open_bench is None:
+        for det in ctx.get_unique_cards("slot_bench"):
+            if det.get("is_empty", False):
+                xy = extract_slot_center(det)
+                if _valid_xy(xy):
+                    open_bench = (int(xy[0]), int(xy[1]))
+                    break
+
+    return (
+        open_front or (int(w * 0.48), int(h * 0.44)),
+        open_back or (int(w * 0.48), int(h * 0.62)),
+        open_bench or (int(w * 0.24), int(h * 0.80)),
+    )
 
 
 def _resolve_ssot_cost(role_name: str, fallback: Any = 1) -> int:
@@ -158,6 +261,22 @@ def _can_immediate_merge(role_name: str, field_units: Sequence[Mapping[str, Any]
     return c1 >= 2
 
 
+_LIFECYCLE_PASSTHROUGH_STATES = frozenset({
+    StateID.LOBBY,
+    StateID.BOSS_PREVIEW,
+    StateID.SETTLEMENT,
+    StateID.UNKNOWN,
+})
+
+
+def _is_live_combat_active(ctx: PerceptionContext, extra: Mapping[str, Any]) -> bool:
+    if bool(extra.get("in_action", False)) or bool(extra.get("auto_combat", False)):
+        return True
+    if ctx.get_detections("btn_auto_battle"):
+        return True
+    return False
+
+
 def build_live_v3_observation(
     ctx: PerceptionContext,
     state_id: StateID,
@@ -169,8 +288,11 @@ def build_live_v3_observation(
     max_bag_slots: int = MAX_BAG_SLOTS,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Build a V3-compatible observation dict + screen UI target map from live perception."""
-    affordance = _STATE_TO_AFFORDANCE.get(state_id.value, "abstain_unknown")
     extra = ctx.extra_info if isinstance(getattr(ctx, "extra_info", None), dict) else {}
+    if state_id == StateID.COMBAT and _is_live_combat_active(ctx, extra):
+        affordance = "combat_wait"
+    else:
+        affordance = _STATE_TO_AFFORDANCE.get(state_id.value, "abstain_unknown")
 
     gold = int(ctx.gold if ctx.gold is not None else (getattr(board_ledger, "current_gold", 0) or 0))
     hp_raw = getattr(match_state, "hp", None) if match_state is not None else None
@@ -310,6 +432,19 @@ def build_live_v3_observation(
     btn_refresh = _first_det_center(ctx, ("btn_refresh",))
     btn_battle = _first_det_center(ctx, ("btn_battle",))
     btn_confirm = _first_det_center(ctx, ("btn_confirm", "btn_battle"))
+    btn_lock = _first_det_center(ctx, ("btn_lock", "btn_shop_lock"))
+    resolution = tuple(getattr(ctx, "resolution", (1920, 1080)) or (1920, 1080))
+    open_front_center, open_back_center, open_bench_center = _find_open_slot_centers(ctx, board_ledger, resolution)
+    ui_cfg = getattr(GLOBAL_SETTINGS, "ui", None)
+    sell_rx = float(getattr(ui_cfg, "sell_zone_fallback_x_ratio", 0.0475) or 0.0475)
+    sell_ry = float(getattr(ui_cfg, "sell_zone_fallback_y_ratio", 0.85) or 0.85)
+    sell_zone_center = (int(resolution[0] * sell_rx), int(resolution[1] * sell_ry))
+    mineral_centers = _extract_mineral_centers(ctx)
+
+    wrench_idx = next((bi for bi, nm in enumerate(bag_items) if is_wrench_item(nm) and bag_centers[bi] is not None), -1)
+    wrench_center = bag_centers[wrench_idx] if wrench_idx >= 0 else None
+    wrench_count = sum(1 for nm in bag_items if is_wrench_item(nm))
+    free_bag_slots = max(0, int(max_bag_slots) - len(bag_items))
 
     # Raw affordance mask aligned with physical UI availability
     bench_full = len(bench_units) >= MAX_BENCH_SLOTS
@@ -328,16 +463,26 @@ def build_live_v3_observation(
     sell_bench_mask = [(bench_centers[i] is not None) for i in range(len(bench_units))]
     equip_mask = [
         [
-            (bag_centers[bi] is not None) and (field_centers[ui] is not None) and (len(field_units[ui].get("equipped_items", ())) < 3)
+            (not is_wrench_item(bag_items[bi]))
+            and (bag_centers[bi] is not None)
+            and (field_centers[ui] is not None)
+            and (len(field_units[ui].get("equipped_items", ())) < 3)
             for ui in range(len(field_units))
         ]
         for bi in range(len(bag_items))
+    ]
+    wrench_detach_mask = [
+        (wrench_center is not None)
+        and (free_bag_slots >= 2)
+        and (field_centers[ui] is not None)
+        and (len(field_units[ui].get("equipped_items", ())) > 0)
+        for ui in range(len(field_units))
     ]
     raw_mask = {
         "affordance": affordance,
         "buy_exp": (btn_buy_exp is not None) and (gold >= 4) and (level < 10),
         "refresh_shop": (btn_refresh is not None) and (gold >= 2),
-        "toggle_shop_lock": False,
+        "toggle_shop_lock": (btn_lock is not None) and (affordance == "board_prep"),
         "modal_refresh": (affordance == "card_modal_pick") and (btn_refresh is not None),
         "end_prep": (btn_battle is not None) if affordance == "board_prep" else False,
         "buy_slot": buy_slot_mask,
@@ -346,7 +491,7 @@ def build_live_v3_observation(
         "deploy": deploy_mask,
         "retract": retract_mask,
         "swap_zone": swap_mask,
-        "wrench_detach": [False] * len(field_units),
+        "wrench_detach": wrench_detach_mask,
         "modal_pick": [(modal_centers[i] is not None) for i in range(len(modal_options))],
         "equip": equip_mask,
     }
@@ -388,6 +533,14 @@ def build_live_v3_observation(
         exp_cur = int(getattr(board_ledger, "current_exp", 0) or 0)
     win_streak = int(getattr(match_state, "win_streak", 0) or 0) if match_state is not None else 0
 
+    affixes_live = [str(a).strip() for a in (getattr(match_state, "affixes", None) or extra.get("affixes") or ()) if str(a).strip()]
+    bosses_live = [str(b).strip() for b in (getattr(match_state, "bosses", None) or extra.get("bosses") or ()) if str(b).strip()]
+    account_profile = _load_live_account_profile(extra)
+    difficulty = str((getattr(match_state, "difficulty", None) if match_state is not None else None) or extra.get("difficulty") or "A8_20")
+    ov_patch = getattr(active_rules, "override_patch", None) if active_rules is not None else None
+    reroll_cost_live = int(getattr(ov_patch, "reroll_cost_override", None) if getattr(ov_patch, "reroll_cost_override", None) is not None else 2)
+    interest_cap_live = int(getattr(ov_patch, "interest_cap_override", None) if getattr(ov_patch, "interest_cap_override", None) is not None else 5)
+
     obs: Dict[str, Any] = {
         "affordance": affordance,
         "affordance_mask": raw_mask,
@@ -400,12 +553,21 @@ def build_live_v3_observation(
         "level": level,
         "exp": exp_cur,
         "win_streak": win_streak,
+        "difficulty": difficulty,
+        "account_profile": account_profile,
+        "affixes": affixes_live,
+        "match_bosses": bosses_live,
+        "wrench_count": wrench_count,
+        "free_refreshes": int(extra.get("free_refreshes", 0) or 0),
+        "reroll_cost": reroll_cost_live,
+        "interest_cap": interest_cap_live,
         "current_pop": cur_pop if cur_pop > 0 else len(field_units),
         "max_pop": max_pop,
         "field_units": field_units,
         "bench_units": bench_units,
         "shop_slots": shop_slots,
         "bag_items": bag_items,
+        "modal_kind": state_id.value if affordance == "card_modal_pick" else "",
         "modal_options": modal_options,
         "action_history": list(action_history[-12:]),
         "parity_features_148": parity_148,
@@ -418,12 +580,19 @@ def build_live_v3_observation(
         "btn_refresh": btn_refresh,
         "btn_battle": btn_battle,
         "btn_confirm": btn_confirm,
+        "btn_lock": btn_lock,
         "shop_centers": shop_centers,
         "field_centers": field_centers,
         "bench_centers": bench_centers,
         "bag_centers": bag_centers,
         "modal_centers": modal_centers,
-        "resolution": tuple(getattr(ctx, "resolution", (1920, 1080)) or (1920, 1080)),
+        "open_front_center": open_front_center,
+        "open_back_center": open_back_center,
+        "open_bench_center": open_bench_center,
+        "sell_zone_center": sell_zone_center,
+        "wrench_center": wrench_center,
+        "mineral_centers": mineral_centers,
+        "resolution": resolution,
     }
     return obs, ui_targets
 
@@ -579,6 +748,8 @@ class UnifiedPolicyV3LiveBridge:
         """Execute V3 action on live ActionExecutor when enabled; return None to fall back safely."""
         if not is_unified_v3_active(self._settings):
             return None
+        if state_id in _LIFECYCLE_PASSTHROUGH_STATES:
+            return None
         pred = self.infer(
             ctx,
             state_id,
@@ -610,11 +781,30 @@ class UnifiedPolicyV3LiveBridge:
         desc = atype
 
         try:
+            # 0. Pre-step batch mineral auto-pickup during board_prep
+            minerals = list(ui.get("mineral_centers") or ())
+            if obs.get("affordance") == "board_prep" and minerals:
+                for mx, my in minerals:
+                    executor.click(mx, my)
+                desc = f"v3_mineral_pickup_batch:x{len(minerals)}"
+                return ActionResult(
+                    success=True,
+                    action_type=desc,
+                    next_state=state_id,
+                    message=f"UnifiedPolicyV3 batch picked {len(minerals)} minerals",
+                )
+
             if atype == "buy_slot":
                 idx = int(act.get("slot_idx", -1))
                 centers = ui["shop_centers"]
                 if 0 <= idx < len(centers) and centers[idx] is not None:
                     executor.click(centers[idx][0], centers[idx][1])
+                    if board_ledger is not None and 0 <= idx < len(obs.get("shop_slots") or ()):
+                        cost_c = int(obs["shop_slots"][idx].get("cost", 1) or 1)
+                        try:
+                            board_ledger.current_gold = max(0, int(getattr(board_ledger, "current_gold", 0) or 0) - cost_c)
+                        except Exception:
+                            pass
                     executed, desc = True, f"v3_buy_slot:{idx}"
             elif atype == "buy_exp" and ui["btn_buy_exp"] is not None:
                 executor.click(ui["btn_buy_exp"][0], ui["btn_buy_exp"][1])
@@ -622,6 +812,60 @@ class UnifiedPolicyV3LiveBridge:
             elif atype == "refresh_shop" and ui["btn_refresh"] is not None:
                 executor.click(ui["btn_refresh"][0], ui["btn_refresh"][1])
                 executed, desc = True, "v3_refresh_shop"
+            elif atype == "toggle_shop_lock" and ui.get("btn_lock") is not None:
+                executor.click(ui["btn_lock"][0], ui["btn_lock"][1])
+                executed, desc = True, "v3_toggle_shop_lock"
+            elif atype == "deploy":
+                idx = int(act.get("index", -1))
+                bc = ui["bench_centers"]
+                b_units = obs.get("bench_units") or ()
+                if 0 <= idx < len(bc) and bc[idx] is not None:
+                    rname = str(b_units[idx].get("role_name") or "") if idx < len(b_units) else ""
+                    prow = _resolve_preferred_row(rname)
+                    target_xy = ui["open_back_center"] if prow == "back" else ui["open_front_center"]
+                    executor.drag(start_x=bc[idx][0], start_y=bc[idx][1], end_x=target_xy[0], end_y=target_xy[1])
+                    executed, desc = True, f"v3_deploy:{idx}"
+            elif atype == "retract":
+                idx = int(act.get("index", -1))
+                fc = ui["field_centers"]
+                f_units = obs.get("field_units") or ()
+                if 0 <= idx < len(fc) and fc[idx] is not None and not (idx < len(f_units) and f_units[idx].get("unmovable")):
+                    target_xy = ui["open_bench_center"]
+                    executor.drag(start_x=fc[idx][0], start_y=fc[idx][1], end_x=target_xy[0], end_y=target_xy[1])
+                    executed, desc = True, f"v3_retract:{idx}"
+            elif atype == "swap_zone":
+                idx = int(act.get("index", -1))
+                fc = ui["field_centers"]
+                f_units = obs.get("field_units") or ()
+                if 0 <= idx < len(fc) and fc[idx] is not None and not (idx < len(f_units) and f_units[idx].get("unmovable")):
+                    cur_zone = str(f_units[idx].get("zone", "front") or "front").lower() if idx < len(f_units) else "front"
+                    target_xy = ui["open_back_center"] if cur_zone == "front" else ui["open_front_center"]
+                    executor.drag(start_x=fc[idx][0], start_y=fc[idx][1], end_x=target_xy[0], end_y=target_xy[1])
+                    executed, desc = True, f"v3_swap_zone:{idx}"
+            elif atype == "sell_field":
+                idx = int(act.get("index", -1))
+                fc = ui["field_centers"]
+                f_units = obs.get("field_units") or ()
+                if 0 <= idx < len(fc) and fc[idx] is not None and not (idx < len(f_units) and f_units[idx].get("unsellable")):
+                    sz = ui["sell_zone_center"]
+                    executor.drag(start_x=fc[idx][0], start_y=fc[idx][1], end_x=sz[0], end_y=sz[1])
+                    executed, desc = True, f"v3_sell_field:{idx}"
+            elif atype == "sell_bench":
+                idx = int(act.get("index", -1))
+                bc = ui["bench_centers"]
+                b_units = obs.get("bench_units") or ()
+                if 0 <= idx < len(bc) and bc[idx] is not None and not (idx < len(b_units) and b_units[idx].get("unsellable")):
+                    sz = ui["sell_zone_center"]
+                    executor.drag(start_x=bc[idx][0], start_y=bc[idx][1], end_x=sz[0], end_y=sz[1])
+                    executed, desc = True, f"v3_sell_bench:{idx}"
+            elif atype == "wrench_detach":
+                ui_idx = int(act.get("unit_idx", -1))
+                fc = ui["field_centers"]
+                wc = ui.get("wrench_center")
+                f_units = obs.get("field_units") or ()
+                if wc is not None and 0 <= ui_idx < len(fc) and fc[ui_idx] is not None and not (ui_idx < len(f_units) and f_units[ui_idx].get("equipment_locked")):
+                    executor.drag(start_x=wc[0], start_y=wc[1], end_x=fc[ui_idx][0], end_y=fc[ui_idx][1])
+                    executed, desc = True, f"v3_wrench_detach:{ui_idx}"
             elif atype == "end_prep" and ui["btn_battle"] is not None:
                 # Never end prep prematurely when empty board slots can be filled from bench
                 f_names = {str(u.get("role_name") or "") for u in (obs.get("field_units") or ())}
@@ -650,7 +894,12 @@ class UnifiedPolicyV3LiveBridge:
                 bi = int(act.get("bag_idx", -1))
                 ui_idx = int(act.get("unit_idx", -1))
                 bc, fc = ui["bag_centers"], ui["field_centers"]
-                if 0 <= bi < len(bc) and 0 <= ui_idx < len(fc) and bc[bi] is not None and fc[ui_idx] is not None:
+                f_units = obs.get("field_units") or ()
+                if (
+                    0 <= bi < len(bc) and 0 <= ui_idx < len(fc)
+                    and bc[bi] is not None and fc[ui_idx] is not None
+                    and not (ui_idx < len(f_units) and f_units[ui_idx].get("equipment_locked"))
+                ):
                     executor.drag(start_x=bc[bi][0], start_y=bc[bi][1], end_x=fc[ui_idx][0], end_y=fc[ui_idx][1])
                     executed, desc = True, f"v3_equip:{bi}->{ui_idx}"
         except Exception as exc:

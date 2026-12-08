@@ -59,8 +59,9 @@ def _worker_collect_chunk(args: Tuple[List[Tuple[str, int, str, str]], str, floa
     disagreements = 0
 
     for mode, sd, diff, prof in tasks:
+        realism_mode = "realistic" if (sd % 4 == 0) else "ideal"
         env = StandaloneCurrencyWarEnv(
-            SimConfig(difficulty=diff, seed=sd, account_profile={"preset": prof}),
+            SimConfig(difficulty=diff, seed=sd, realism=realism_mode, account_profile={"preset": prof}),
             bundle=bundle,
         )
         obs = env.start_episode(seed=sd)
@@ -189,64 +190,66 @@ def _worker_collect_chunk(args: Tuple[List[Tuple[str, int, str, str]], str, floa
     }
 
 
-def build_diverse_task_plan(seed_base: int = 100000) -> List[Tuple[str, int, str, str]]:
-    """240 diverse episodes across 9 difficulty tiers & 3 account profiles (strictly disjoint from eval 101..474)."""
+def build_diverse_task_plan(seed_base: int = 100000, *, expert_only: bool = False) -> List[Tuple[str, int, str, str]]:
+    """320 diverse episodes across 9 difficulty tiers, 3 account profiles & clean/realistic regimes (disjoint from eval 101..474)."""
     profiles_3 = ("trial_only", "owned_0_1", "owned_2_1")
     profiles_hard = ("trial_only", "trial_only", "owned_0_1", "owned_2_1")  # 50% trial_only focus
     tasks: List[Tuple[str, int, str, str]] = []
     sd = seed_base
 
-    # 1. Expert Cleared-Only Demonstrations (160 episodes)
+    # 1. Expert Cleared-Only Demonstrations (220 episodes; 320 if expert_only)
     expert_spec = [
-        ("standard", 16, profiles_3),
-        ("A5",       8,  profiles_3),
-        ("A7",       8,  profiles_3),
-        ("A8_18",    12, profiles_3),
-        ("A8_20",    44, profiles_hard),
-        ("A8_30",    16, profiles_hard),
-        ("A8_35",    20, profiles_hard),
-        ("A8_45",    12, profiles_hard),
-        ("A8_50",    24, profiles_hard),
+        ("standard", 24, profiles_3),
+        ("A5",       12, profiles_3),
+        ("A7",       12, profiles_3),
+        ("A8_18",    16, profiles_3),
+        ("A8_20",    64, profiles_hard),
+        ("A8_30",    20, profiles_hard),
+        ("A8_35",    28, profiles_hard),
+        ("A8_45",    16, profiles_hard),
+        ("A8_50",    28, profiles_hard),
     ]
     for diff, cnt, profs in expert_spec:
         for k in range(cnt):
             tasks.append(("expert", sd, diff, profs[k % len(profs)]))
             sd += 1
 
-    # 2. On-Policy ONNX DAgger Corrections (80 episodes)
+    # 2. On-Policy ONNX DAgger Corrections (100 episodes; downgraded to expert when expert_only=True)
+    dagger_mode = "expert" if expert_only else "dagger"
     dagger_spec = [
-        ("standard", 10, profiles_3),
-        ("A8_20",    30, profiles_hard),
-        ("A8_35",    16, profiles_hard),
-        ("A8_50",    24, profiles_hard),
+        ("standard", 12, profiles_3),
+        ("A8_20",    36, profiles_hard),
+        ("A8_35",    24, profiles_hard),
+        ("A8_50",    28, profiles_hard),
     ]
     for diff, cnt, profs in dagger_spec:
         for k in range(cnt):
-            tasks.append(("dagger", sd, diff, profs[k % len(profs)]))
+            tasks.append((dagger_mode, sd, diff, profs[k % len(profs)]))
             sd += 1
 
     return tasks
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Generate expanded multi-tier training pool for Unified Policy V3")
+    ap = argparse.ArgumentParser(description="Generate expanded multi-tier training pool for Unified Policy V3.1")
     ap.add_argument("--onnx", type=Path, default=Path("autochess/data/ml/unified_policy_v3.onnx"))
     ap.add_argument("--out-npz", type=Path, default=Path("autochess/data/ml/distill_v3/v3_expanded_pool.npz"))
     ap.add_argument("--out-manifest", type=Path, default=Path("autochess/data/ml/distill_v3/v3_expanded_pool_manifest.json"))
-    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--policy-prob", type=float, default=0.82)
     ap.add_argument("--seed-base", type=int, default=100000)
+    ap.add_argument("--expert-only", action="store_true")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
-    tasks = build_diverse_task_plan(seed_base=args.seed_base)
+    tasks = build_diverse_task_plan(seed_base=args.seed_base, expert_only=bool(args.expert_only))
     workers = max(1, int(args.workers))
     # Split tasks round-robin across workers for balanced load
     chunks: List[List[Tuple[str, int, str, str]]] = [[] for _ in range(workers)]
     for i, t in enumerate(tasks):
         chunks[i % workers].append(t)
 
-    onnx_str = str(args.onnx) if args.onnx.is_file() else ""
+    onnx_str = "" if args.expert_only else (str(args.onnx) if args.onnx.is_file() else "")
     work_args = [(ch, onnx_str, float(args.policy_prob)) for ch in chunks if ch]
 
     if len(work_args) == 1:
@@ -288,7 +291,9 @@ def main() -> None:
     args.out_npz.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.out_npz, **final_arrays)
 
+    g_all = final_arrays["global_feat"]
     manifest = {
+        "schema_version": "3.1",
         "total_episodes_run": len(tasks),
         "kept_episodes": kept_eps,
         "dropped_non_cleared_expert_episodes": dropped_eps,
@@ -297,6 +302,11 @@ def main() -> None:
         "mask_legality_rate": round(mask_legal_count / max(1, len(chosen)), 6),
         "all_pool_conserved": pool_ok,
         "pairwise_dagger_corrections": int(np.sum(final_arrays["rejected_idx"] >= 0)),
+        "feature_coverage": {
+            "tactical_block_0_32_nonzero_ratio": round(float((np.abs(g_all[:, 0:32]).sum(axis=1) > 1e-6).mean()), 4),
+            "objective_rule_148_164_nonzero_ratio": round(float((np.abs(g_all[:, 148:164]).sum(axis=1) > 1e-6).mean()), 4),
+            "boss_feature_164_172_nonzero_ratio": round(float((np.abs(g_all[:, 164:172]).sum(axis=1) > 1e-6).mean()), 4),
+        },
         "difficulty_episode_stats": {
             d: {
                 "episodes": total_counts[d],

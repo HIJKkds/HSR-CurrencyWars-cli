@@ -155,6 +155,21 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
                     if mask[OFF_SELL_FIELD + weak_fi] > 0.5 and wu.star == 1:
                         return OFF_SELL_FIELD + weak_fi
 
+    # 3.5 Wrench Detach: reclaim offensive advanced items from weaker non-carry units when primary carry needs items
+    if env.wrench_count > 0 and len(env.bag_items) <= 8 and field_units:
+        primary_carry_w = ag._resolve_primary_carry(env, plane=plane, state=st)
+        if primary_carry_w is not None and len(primary_carry_w.equipped_items) < 3:
+            for ui, u in enumerate(field_units[:10]):
+                if mask[OFF_WRENCH_DETACH + ui] < 0.5 or u.uid == primary_carry_w.uid:
+                    continue
+                has_off_adv = any(
+                    ((it in env.bundle.advanced_items) or str(it).endswith("·特权") or str(it) == "梦境交织星徽")
+                    and not is_defensive_or_support_item(it, u.role_name, u.effective_bonds)
+                    for it in u.equipped_items
+                )
+                if has_off_adv and (u.star < primary_carry_w.star or u.cost < primary_carry_w.cost):
+                    return OFF_WRENCH_DETACH + ui
+
     # 4. Equip bag items onto primary carry / synthesis / best matching field unit
     if env.bag_items and field_units:
         primary_carry = ag._resolve_primary_carry(env, plane=plane, state=st)
@@ -165,6 +180,7 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
             is_emblem = ag._is_emblem_item(it, env)
             emblem_bond = str(emblem_map.get(it, "") or "") if is_emblem else ""
             is_adv = (it in env.bundle.advanced_items) or it.endswith("·特权")
+            is_dreamweave_emb = (str(it) == "梦境交织星徽")
             for ui, u in enumerate(field_units[:10]):
                 aidx = OFF_EQUIP_PAIR + bi * 10 + ui
                 if mask[aidx] < 0.5:
@@ -176,7 +192,10 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
                 )
                 is_pc = (primary_carry is not None and u.uid == primary_carry.uid)
                 is_def_sup = is_defensive_or_support_item(it, u.role_name, u.effective_bonds)
-                if is_emblem:
+                if is_dreamweave_emb:
+                    already = emblem_bond in u.effective_bonds
+                    sc = (-35.0 if already else 18.0) + (46.0 if (is_pc and not already) else 0.0) + u.star * 7.0 + u.cost * 3.0
+                elif is_emblem:
                     already = emblem_bond in u.effective_bonds
                     sc = (-30.0 if already else 28.0) + (16.0 if emblem_bond == ag.main_bond else 4.0) + u.star * 5.0
                 elif is_def_sup:
@@ -197,13 +216,71 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
         if best_eq >= 0 and best_eq_sc > -10.0:
             return best_eq
 
-    # 5. Buy shop cards using HeuristicSelfPlayAgent._score_role
+    # 5. Buy shop cards using HeuristicSelfPlayAgent._score_role + v3.1 Dreamweave/Boss/Affix tactical boost
     buy_thresh = float(ag.dna["buy_threshold"])
     panic = env.hp <= float(ag.dna["panic_hp_threshold"]) or (plane == 3 and env.round_index >= len(env.bundle.stage_flow) - 3)
-    gold_floor = 0 if panic else int(ag.dna["interest_floor_early"] if plane == 1 else ag.dna["interest_floor_mid"])
+    int_cap = max(1, int(obs.get("interest_cap", 5) or 5))
+    base_floor = 0 if panic else int(ag.dna["interest_floor_early"] if plane == 1 else ag.dna["interest_floor_mid"])
+    if (not panic) and plane <= 2 and env.hp >= 55 and env.gold >= 10:
+        cur_tier_floor = min(int_cap * 10, (env.gold // 10) * 10)
+        gold_floor = max(base_floor, cur_tier_floor)
+    else:
+        gold_floor = base_floor
+
+    has_dw_emblem = ("梦境交织星徽" in env.bag_items) or any("梦境交织星徽" in u.equipped_items for u in field_units + bench_units)
+    bc_raw = env.bundle.boss_counters if isinstance(env.bundle.boss_counters, dict) else {}
+    boss_map = bc_raw.get("bosses") if isinstance(bc_raw.get("bosses"), dict) else bc_raw
+    boss_c_bonds: set = set()
+    boss_a_bonds: set = set()
+    boss_c_roles: set = set()
+    boss_a_roles: set = set()
+    boss_need_sustain = False
+    for b_idx, bn in enumerate(obs.get("match_bosses") or ()):
+        if (b_idx + 1) < plane or not bn:
+            continue
+        bp = boss_map.get(bn)
+        if isinstance(bp, dict) and bool(bp.get("active", True)):
+            boss_c_bonds.update(bp.get("counter_bonds") or ())
+            boss_a_bonds.update(bp.get("avoid_bonds") or ())
+            boss_c_roles.update(bp.get("counter_roles") or ())
+            boss_a_roles.update(bp.get("avoid_roles") or ())
+            if bp.get("need_healer") or bp.get("need_cleanse"):
+                boss_need_sustain = True
+    ap_raw = env.bundle.affix_priors if isinstance(env.bundle.affix_priors, dict) else {}
+    aff_map = ap_raw.get("affixes") if isinstance(ap_raw.get("affixes"), dict) else ap_raw
+    aff_fav: set = set()
+    aff_avoid: set = set()
+    for af in (obs.get("affixes") or ()):
+        ap = aff_map.get(af)
+        if isinstance(ap, dict):
+            aff_fav.update(ap.get("favored_bonds") or ())
+            aff_avoid.update(ap.get("avoid_bonds") or ())
+    has_sustain_on_board = any(any(("生存" in rt or "治疗" in rt or "守护" in rt) for rt in u.role_types) for u in field_units)
+
+    def _v31_tactical_bonus(role_name: str) -> float:
+        delta = 0.0
+        sp_r = env.bundle.characters.get(role_name)
+        rbonds = tuple(sp_r.bonds) if sp_r is not None else ()
+        rtypes = tuple(sp_r.role_types) if sp_r is not None else ()
+        if has_dw_emblem:
+            if role_name == "大丽花":
+                delta += 32.0
+            elif role_name == "花火":
+                delta += 20.0
+        if role_name in boss_c_roles or any(b in boss_c_bonds for b in rbonds):
+            delta += 12.0
+        if role_name in boss_a_roles or any(b in boss_a_bonds for b in rbonds):
+            delta -= 12.0
+        if boss_need_sustain and not has_sustain_on_board and any(("生存" in rt or "治疗" in rt or "守护" in rt) for rt in rtypes):
+            delta += 14.0
+        if any(b in aff_fav for b in rbonds):
+            delta += 8.0
+        if any(b in aff_avoid for b in rbonds):
+            delta -= 8.0
+        return delta
 
     avail = [
-        (i, sl, ag._score_role(sl.role_name, env, plane=plane, _state=st))
+        (i, sl, ag._score_role(sl.role_name, env, plane=plane, _state=st) + _v31_tactical_bonus(sl.role_name))
         for i, sl in enumerate(env.shop_slots[:5])
         if not sl.purchased and not getattr(sl, "ocr_missed", False) and sl.cost <= env.gold
     ]
@@ -289,8 +366,9 @@ def collect_dagger_awr_trajectories(
     total_steps = 0
 
     for diff, sd, prof in schedule:
+        realism_mode = "realistic" if (sd % 4 == 0) else "ideal"
         env = StandaloneCurrencyWarEnv(
-            SimConfig(difficulty=diff, seed=sd, account_profile={"preset": prof}),
+            SimConfig(difficulty=diff, seed=sd, realism=realism_mode, account_profile={"preset": prof}),
             bundle=bundle,
         )
         obs = env.start_episode(seed=sd)
@@ -435,9 +513,17 @@ def run_iterative_awr(
     np.random.seed(2026)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    base_data, base_meta = load_distill_tensors(distill_path)
+    if str(distill_path).endswith(".npz"):
+        npz = np.load(str(distill_path), allow_pickle=False)
+        base_data = {k: np.asarray(npz[k]) for k in (
+            "global_feat", "entity_feat", "entity_present", "history_feat", "action_mask",
+            "chosen_idx", "rejected_idx", "adv_weight", "value_target", "hp_delta_target",
+        )}
+        base_meta = {"count": int(len(base_data["chosen_idx"]))}
+    else:
+        base_data, base_meta = load_distill_tensors(distill_path)
     model = UnifiedSequentialPolicyV3().to(device)
-    if init_ckpt.is_file():
+    if init_ckpt is not None and str(init_ckpt) and init_ckpt.is_file():
         ckpt = torch.load(init_ckpt, map_location="cpu", weights_only=False)
         model.load_state_dict(ckpt["state_dict"])
         print(f"Warm-started from {init_ckpt}", flush=True)
@@ -526,9 +612,19 @@ def run_iterative_awr(
     eval_a8_20 = evaluate_cw_sim_rollout(onnx_out, seeds=tuple(range(201, 225)), difficulty="A8_20", max_steps_per_episode=700)
     eval_a8_35 = evaluate_cw_sim_rollout(onnx_out, seeds=tuple(range(301, 325)), difficulty="A8_35", max_steps_per_episode=700)
     eval_a8_50 = evaluate_cw_sim_rollout(onnx_out, seeds=tuple(range(401, 425)), difficulty="A8_50", max_steps_per_episode=700)
-    return {
+    # Non-zero feature coverage audit on final training pool
+    g_all = cur_data["global_feat"]
+    feat_cov = {
+        "tactical_block_0_32_nonzero_ratio": round(float((np.abs(g_all[:, 0:32]).sum(axis=1) > 1e-6).mean()), 4),
+        "objective_rule_148_164_nonzero_ratio": round(float((np.abs(g_all[:, 148:164]).sum(axis=1) > 1e-6).mean()), 4),
+        "boss_feature_164_172_nonzero_ratio": round(float((np.abs(g_all[:, 164:172]).sum(axis=1) > 1e-6).mean()), 4),
+    }
+    report = {
+        "schema_version": "3.1",
         "base_distill_count": base_meta["count"],
         "final_train_pool": len(cur_data["chosen_idx"]),
+        "param_count": int(model.count_parameters()),
+        "feature_coverage": feat_cov,
         "rounds": round_logs,
         "onnx_path": str(onnx_out),
         "onnx_size_mb": round(onnx_out.stat().st_size / (1024 * 1024), 2),
@@ -537,6 +633,9 @@ def run_iterative_awr(
         "eval_a8_35_24": eval_a8_35,
         "eval_a8_50_24": eval_a8_50,
     }
+    meta_out = onnx_out.with_suffix(".meta.json")
+    meta_out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return report
 
 
 def main() -> None:
