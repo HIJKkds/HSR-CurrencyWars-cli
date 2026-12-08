@@ -393,6 +393,24 @@ def _load_v3_semantic_catalog() -> Dict[str, Any]:
                 account_spikes = {str(k): dict(v) for k, v in raw_as["specs"].items() if isinstance(v, Mapping)}
     except Exception:
         pass
+    emblem_tech: Dict[str, Dict[str, Any]] = {}
+    try:
+        et_p = data_root / "ml" / "priors" / "emblem_synergy_priors.json"
+        if et_p.is_file():
+            raw_et = json.loads(et_p.read_text(encoding="utf-8"))
+            for row in (raw_et.get("emblem_tech_matrix") or ()):
+                if not isinstance(row, Mapping):
+                    continue
+                ename = str(row.get("emblem") or "").strip()
+                if ename:
+                    emblem_tech[ename] = {
+                        "priority": str(row.get("priority") or "A").upper(),
+                        "core_partners": {str(x).strip() for x in (row.get("core_partners") or ()) if str(x).strip()},
+                        "best_carriers": {str(x).strip() for x in (row.get("best_carriers") or ()) if str(x).strip()},
+                        "bond": emblem_to_bond.get(ename, ename[:-2].strip() if ename.endswith("星徽") else ""),
+                    }
+    except Exception:
+        pass
     return {
         "chars": chars,
         "bond_bps": bond_bps,
@@ -404,6 +422,7 @@ def _load_v3_semantic_catalog() -> Dict[str, Any]:
         "affix_priors": affix_priors,
         "boss_counters": boss_counters,
         "account_spikes": account_spikes,
+        "emblem_tech": emblem_tech,
     }
 
 
@@ -529,6 +548,7 @@ def encode_observation_to_v3_tensors(
     affix_priors = cat["affix_priors"]
     boss_counters = cat["boss_counters"]
     account_spikes = cat["account_spikes"]
+    emblem_tech = cat.get("emblem_tech") or {}
 
     field_units = list(obs.get("field_units") or ())
     bench_units = list(obs.get("bench_units") or ())
@@ -584,12 +604,17 @@ def encode_observation_to_v3_tensors(
         if "追击" in aff_avoid_bonds or "连击" in aff_avoid_bonds:
             aff_multihit_danger = 1.0
 
-    # Dreamweave Emblem & board readiness signals
-    has_dreamweave_emblem = ("梦境交织星徽" in bag_items) or any(
-        "梦境交织星徽" in (u.get("items") or u.get("equipped_items") or ()) for u in field_units + bench_units
-    )
-    has_dahlia = ("大丽花" in field_role_names) or any(str(u.get("role_name") or "") == "大丽花" for u in bench_units)
-    has_sparkle = ("花火" in field_role_names) or any(str(u.get("role_name") or "") == "花火" for u in bench_units)
+    # Generic SSOT Emblem-Tech & board readiness signals (zero hardcoded unit/emblem names)
+    held_emblems = {
+        str(it).strip()
+        for it in (list(bag_items) + [x for u in (field_units + bench_units) for x in (u.get("items") or u.get("equipped_items") or ())])
+        if str(it).strip() in emb_to_bond
+    }
+    held_tech_emblems = [e for e in held_emblems if e in emblem_tech]
+    board_and_bench_roles = set(field_role_names) | {str(u.get("role_name") or "").strip() for u in bench_units if u.get("role_name")}
+    has_tech_emblem = any(emblem_tech[e]["priority"].startswith("S") for e in held_tech_emblems)
+    has_tech_partner = any(bool(emblem_tech[e]["core_partners"] & board_and_bench_roles) for e in held_tech_emblems)
+    has_tech_carrier = any(bool(emblem_tech[e]["best_carriers"] & board_and_bench_roles) for e in held_tech_emblems)
     has_wrench = int(obs.get("wrench_count", 0) or 0) > 0 or any("拆装扳手" in str(it) for it in bag_items)
     has_front = any(str(u.get("zone") or "") == "front" for u in field_units)
     empty_frontline = 1.0 if (field_units and not has_front) else 0.0
@@ -631,9 +656,9 @@ def encode_observation_to_v3_tensors(
         aff_dot_exp,
         aff_multihit_danger,
         # [8..15] Special mechanisms & board readiness
-        1.0 if has_dreamweave_emblem else 0.0,
-        1.0 if has_dahlia else 0.0,
-        1.0 if has_sparkle else 0.0,
+        1.0 if has_tech_emblem else 0.0,
+        1.0 if has_tech_partner else 0.0,
+        1.0 if has_tech_carrier else 0.0,
         1.0 if has_wrench else 0.0,
         min(1.0, max(0, MAX_BAG_SLOTS - len(bag_items)) / float(MAX_BAG_SLOTS)),
         min(1.0, float(obs.get("free_refreshes", 0) or 0) / 5.0),
@@ -721,13 +746,14 @@ def encode_observation_to_v3_tensors(
         if any(b in aff_avoid_bonds for b in bonds):
             a_fit -= 1.0
         dw_fit = 0.0
-        if has_dreamweave_emblem:
-            if rname == "大丽花":
-                dw_fit = 1.0
-            elif rname == "花火":
-                dw_fit = 0.75
-            elif "梦境交织" in bonds:
-                dw_fit = 0.35
+        for e in held_tech_emblems:
+            et = emblem_tech[e]
+            if rname in et["core_partners"]:
+                dw_fit = max(dw_fit, 1.0)
+            elif rname in et["best_carriers"]:
+                dw_fit = max(dw_fit, 0.75)
+            elif et["bond"] and et["bond"] in bonds:
+                dw_fit = max(dw_fit, 0.35)
         bv_max = max((bond_viab.get(b, 0.5) for b in bonds), default=0.5)
         return [
             float(np.clip(acc_sig, -1.0, 1.0)),

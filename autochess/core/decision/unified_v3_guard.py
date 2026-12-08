@@ -160,7 +160,7 @@ def build_unified_affordance_mask(
 
     硬护栏：
     1. 弹窗互斥：card_modal_pick 仅放行 modal_pick / modal_refresh，屏蔽全部商店与棋盘动作；
-    2. 特殊实体锁：佩佩/杨叔/三月兔及标记 unmovable/equipment_locked/unsellable 的单位禁止拖拽/卖卡/卸装；
+    2. 特殊实体锁：SSOT（special_entities_and_modals.json）及标记 unmovable/equipment_locked/unsellable 的单位禁止拖拽/卖卡/卸装；
     3. 禁买名单：forbidden_roles 屏蔽对应商店格 buy_slot；
     4. 防溢出护栏：free_bag_slots < 2 时屏蔽 wrench_detach；
     5. 前排全空兜底：场上非空且前排全空、且有可移动后排单位时，屏蔽 end_prep 强制先调位。

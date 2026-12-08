@@ -883,5 +883,85 @@ class TestUnifiedPolicyV3(unittest.TestCase):
         self.assertEqual(best_ab, StateID.SPECIAL_MULTI_SELECT)
 
 
+
+    def test_stage10_p0_p1_audit_fixes_and_zero_hardcode(self) -> None:
+        """Verify occupied-slot filtering before slicing, drag_blocks end_prep safety, free_refresh, and zero hardcode."""
+        from types import SimpleNamespace
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.unified_v3_bridge import UnifiedPolicyV3LiveBridge, build_live_v3_observation
+
+        # 1. P0-1: 11 empty slots followed by occupied back-row unit must NOT be truncated
+        empty_slots = [
+            SimpleNamespace(is_occupied=False, is_placeholder=False, role_name="", star=1, cost=1, zone="front", equipped_items=(), center=None)
+            for _ in range(11)
+        ]
+        back_unit = SimpleNamespace(
+            is_occupied=True, is_placeholder=False, role_name="白露", star=2, cost=2, zone="back",
+            equipped_items=(), bonds=(), unmovable=False, equipment_locked=False, unsellable=False, center=(960, 720),
+        )
+        fake_ledger = SimpleNamespace(
+            field_slots=empty_slots + [back_unit],
+            bench_slots=[],
+            current_gold=10,
+            current_pop=1,
+            max_capacity=4,
+            current_exp=0,
+        )
+        ctx = PerceptionContext(resolution=(1920, 1080), detections=[], extra_info={"gold": 10, "hp": 90, "stage": "1-3"})
+        obs, _ = build_live_v3_observation(ctx, StateID.COMBAT, board_ledger=fake_ledger)
+        self.assertEqual(len(obs["field_units"]), 1)
+        self.assertEqual(obs["field_units"][0]["role_name"], "白露")
+
+        # 2. P0-2: blacklisted bench unit (drag_blocks) must NOT cause end_prep to fall back to legacy deploy_drag
+        bridge = UnifiedPolicyV3LiveBridge()
+        ctx_dp = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "slot_bench", "role_name": "瓦尔特", "center": (500, 900), "conf": 0.95},
+                {"class_name": "btn_battle", "center": (1750, 960), "ocr_text": "出战", "conf": 0.96},
+            ],
+            extra_info={"gold": 10, "hp": 90, "current_pop": 1, "max_pop": 3, "stage": "1-4"},
+        )
+        obs_dp, ui_dp = build_live_v3_observation(ctx_dp, StateID.COMBAT, blocked_drag_keys={"deploy:0"})
+        self.assertFalse(any(obs_dp["affordance_mask"]["deploy"]))
+        fake_end = {
+            "state_id": "combat", "ui_layer": "board_prep", "affordance": "board_prep", "action_idx": 4,
+            "action": {"type": "end_prep"}, "confidence": 0.9, "top3": [], "value": 0.5, "hp_delta": 0.0, "latency_ms": 1.0,
+            "obs": obs_dp, "ui_targets": ui_dp,
+        }
+        clicks = []
+        spy_exec = SimpleNamespace(
+            click=lambda *a, **kw: (clicks.append((a, kw)) or True),
+            click_box=lambda *a, **kw: (clicks.append((a, kw)) or True),
+        )
+        fake_ledger2 = SimpleNamespace(
+            field_slots=[], bench_slots=[], current_gold=10, current_pop=1, max_capacity=3,
+            round_shop_opened=True, sync_from_perception=lambda *a, **kw: None,
+        )
+        with unittest.mock.patch.object(bridge, "infer", return_value=fake_end):
+            res_ep = bridge.try_execute_live(ctx_dp, StateID.COMBAT, spy_exec, board_ledger=fake_ledger2)
+        self.assertIsNotNone(res_ep)
+        self.assertEqual(res_ep.action_type, "v3_end_prep")
+
+        # 3. P1-5: free_refreshes > 0 allows refresh_shop even when gold == 0
+        ctx_fr = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_refresh", "center": (400, 980), "conf": 0.95},
+                {"class_name": "num_gold", "center": (200, 980), "conf": 0.95},
+            ],
+            extra_info={"gold": 0, "hp": 90, "free_refreshes": 2, "stage": "1-5"},
+        )
+        obs_fr, _ = build_live_v3_observation(ctx_fr, StateID.SHOP_DECISION)
+        self.assertTrue(obs_fr["affordance_mask"]["refresh_shop"])
+
+        # 4. Zero hardcoded unit/emblem names in ML policy & AWR files
+        for rel in ("autochess/core/ml/unified_policy_v3.py", "autochess/core/ml/iterative_awr_v3.py"):
+            src = (Path(__file__).resolve().parents[2] / rel).read_text(encoding="utf-8")
+            for forbidden_tok in ("梦境交织星徽", "大丽花", "花火", "三月七", "三月兔", "佩佩"):
+                self.assertNotIn(forbidden_tok, src, f"{forbidden_tok} leaked into {rel}")
+
+
 if __name__ == "__main__":
     unittest.main()

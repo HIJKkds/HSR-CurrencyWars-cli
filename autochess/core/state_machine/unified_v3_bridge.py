@@ -585,9 +585,8 @@ def build_live_v3_observation(
     ledger_field = list(getattr(board_ledger, "field_slots", ()) or ()) if board_ledger is not None else []
     if ledger_field:
         used_live_field: Set[int] = set()
-        for sl in ledger_field[:MAX_FIELD_SLOTS]:
-            if not getattr(sl, "is_occupied", False) or getattr(sl, "is_placeholder", False):
-                continue
+        occ_field = [sl for sl in ledger_field if getattr(sl, "is_occupied", False) and not getattr(sl, "is_placeholder", False)]
+        for sl in occ_field[:MAX_FIELD_SLOTS]:
             rname = extract_slot_role_name(sl)
             if not rname:
                 continue
@@ -635,9 +634,8 @@ def build_live_v3_observation(
     ledger_bench = list(getattr(board_ledger, "bench_slots", ()) or ()) if board_ledger is not None else []
     if ledger_bench:
         used_live_bench: Set[int] = set()
-        for sl in ledger_bench[:MAX_BENCH_SLOTS]:
-            if not getattr(sl, "is_occupied", False) or getattr(sl, "is_placeholder", False):
-                continue
+        occ_bench = [sl for sl in ledger_bench if getattr(sl, "is_occupied", False) and not getattr(sl, "is_placeholder", False)]
+        for sl in occ_bench[:MAX_BENCH_SLOTS]:
             rname = extract_slot_role_name(sl)
             if not rname:
                 continue
@@ -794,6 +792,7 @@ def build_live_v3_observation(
 
     ov_patch = getattr(active_rules, "override_patch", None) if active_rules is not None else None
     reroll_cost_live = int(getattr(ov_patch, "reroll_cost_override", None) if getattr(ov_patch, "reroll_cost_override", None) is not None else 2)
+    free_refreshes_live = int(extra.get("free_refreshes", 0) or 0)
     buy_exp_cost_live = 4
     if policy_engine is not None and callable(getattr(policy_engine, "get_effective_buy_exp_cost", None)):
         try:
@@ -828,7 +827,7 @@ def build_live_v3_observation(
         equip_mask = [[False] * len(field_units) for _ in range(len(bag_items))]
         wrench_detach_mask = [False] * len(field_units)
         allow_buy_exp = (btn_buy_exp is not None) and (gold >= buy_exp_cost_live) and (level < 10) and (not _is_action_suppressed(suppressed_actions, "v3_buy_exp"))
-        allow_refresh = (btn_refresh is not None) and (gold >= reroll_cost_live) and (not _is_action_suppressed(suppressed_actions, "v3_refresh_shop"))
+        allow_refresh = (btn_refresh is not None) and (free_refreshes_live > 0 or gold >= reroll_cost_live) and (not _is_action_suppressed(suppressed_actions, "v3_refresh_shop"))
         allow_lock = (btn_lock is not None) and (not _is_action_suppressed(suppressed_actions, "v3_toggle_shop_lock"))
         allow_end_prep = (btn_gold is not None) or (btn_battle is not None)
     elif ui_layer == "board_prep":
@@ -1041,7 +1040,7 @@ def build_live_v3_observation(
         "affixes": affixes_live,
         "match_bosses": bosses_live,
         "wrench_count": wrench_count,
-        "free_refreshes": int(extra.get("free_refreshes", 0) or 0),
+        "free_refreshes": free_refreshes_live,
         "reroll_cost": reroll_cost_live,
         "buy_exp_cost": buy_exp_cost_live,
         "interest_cap": interest_cap_live,
@@ -1482,7 +1481,7 @@ class UnifiedPolicyV3LiveBridge:
             elif atype == "refresh_shop" and ui_layer == "shop_overlay" and (ui.get("btn_refresh_det") is not None or ui.get("btn_refresh") is not None):
                 if _click_det(executor, ui.get("btn_refresh_det") or ui.get("btn_refresh"), ctx):
                     self._round_buy_attempts.clear()
-                    if board_ledger is not None:
+                    if board_ledger is not None and int(obs.get("free_refreshes", 0) or 0) <= 0:
                         try:
                             rcost = int(obs.get("reroll_cost", 2) or 2)
                             board_ledger.current_gold = max(0, int(getattr(board_ledger, "current_gold", 0) or 0) - rcost)
@@ -1548,6 +1547,12 @@ class UnifiedPolicyV3LiveBridge:
                     if _safe_drag(executor, fc[idx], sz, res_wh):
                         dkey = f"sell_field:{idx}"
                         self._round_drag_attempts[dkey] = self._round_drag_attempts.get(dkey, 0) + 1
+                        if board_ledger is not None and hasattr(board_ledger, "record_shop_sell"):
+                            try:
+                                rname = str(f_units[idx].get("role_name") or "") if idx < len(f_units) else ""
+                                board_ledger.record_shop_sell(rname, from_pos=fc[idx])
+                            except Exception:
+                                pass
                         _mark_recheck()
                         executed, desc = True, f"v3_sell_field:{idx}"
             elif atype == "sell_bench" and ui_layer == "board_prep":
@@ -1559,6 +1564,12 @@ class UnifiedPolicyV3LiveBridge:
                     if _safe_drag(executor, bc[idx], sz, res_wh):
                         dkey = f"sell_bench:{idx}"
                         self._round_drag_attempts[dkey] = self._round_drag_attempts.get(dkey, 0) + 1
+                        if board_ledger is not None and hasattr(board_ledger, "record_shop_sell"):
+                            try:
+                                rname = str(b_units[idx].get("role_name") or "") if idx < len(b_units) else ""
+                                board_ledger.record_shop_sell(rname, from_pos=bc[idx])
+                            except Exception:
+                                pass
                         _mark_recheck()
                         executed, desc = True, f"v3_sell_bench:{idx}"
             elif atype == "wrench_detach" and ui_layer == "board_prep":
@@ -1606,14 +1617,19 @@ class UnifiedPolicyV3LiveBridge:
                         self._clickable_defer_count += 1
                         logger.info("UnifiedPolicyV3 deferred end_prep to CombatStateNode to open clickable special item.")
                         return None
-                    # Never end prep prematurely when empty board slots can be filled from bench
-                    f_names = {str(u.get("role_name") or "") for u in (obs.get("field_units") or ())}
-                    has_deployable_bench = any(
-                        str(u.get("role_name") or "") and str(u.get("role_name") or "") not in f_names
-                        for u in (obs.get("bench_units") or ())
-                    )
-                    if int(obs.get("current_pop", 0) or 0) < int(obs.get("max_pop", 0) or 0) and has_deployable_bench:
-                        logger.info("UnifiedPolicyV3 deferred end_prep to legacy deploy node (open pop slot with bench unit).")
+                    # Defer end_prep to CombatStateNode when dropped minerals exist (bounded per round)
+                    if (
+                        _extract_mineral_centers(ctx)
+                        and self._mineral_batch_attempts.get(self._active_round_key, 0) < 2
+                        and not _is_action_suppressed(suppressed, "mineral_pickup")
+                    ):
+                        self._mineral_batch_attempts[self._active_round_key] = self._mineral_batch_attempts.get(self._active_round_key, 0) + 1
+                        logger.info("UnifiedPolicyV3 deferred end_prep to CombatStateNode to pick dropped minerals.")
+                        return None
+                    # Never end prep prematurely when legal non-blacklisted deployable bench units remain
+                    legal_deploy = any(bool(x) for x in ((obs.get("affordance_mask") or {}).get("deploy") or ()))
+                    if int(obs.get("current_pop", 0) or 0) < int(obs.get("max_pop", 0) or 0) and legal_deploy:
+                        logger.info("UnifiedPolicyV3 deferred end_prep to legacy deploy node (open pop slot with legal bench unit).")
                         return None
                     battle_res = _try_click_battle()
                     if battle_res is None:

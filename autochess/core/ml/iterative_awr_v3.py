@@ -65,6 +65,34 @@ def _difficulty_weight(difficulty: str) -> float:
     return 1.20
 
 
+_EMBLEM_TECH_CACHE: Optional[Dict[str, Dict[str, Any]]] = None
+
+
+def _get_emblem_tech_matrix() -> Dict[str, Dict[str, Any]]:
+    global _EMBLEM_TECH_CACHE
+    if _EMBLEM_TECH_CACHE is not None:
+        return _EMBLEM_TECH_CACHE
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        ep = Path(__file__).resolve().parents[2] / "data" / "ml" / "priors" / "emblem_synergy_priors.json"
+        if ep.is_file():
+            raw = json.loads(ep.read_text(encoding="utf-8"))
+            for row in (raw.get("emblem_tech_matrix") or ()):
+                if not isinstance(row, dict):
+                    continue
+                en = str(row.get("emblem") or "").strip()
+                if en:
+                    out[en] = {
+                        "priority": str(row.get("priority") or "A").upper(),
+                        "core_partners": {str(x).strip() for x in (row.get("core_partners") or ()) if str(x).strip()},
+                        "best_carriers": {str(x).strip() for x in (row.get("best_carriers") or ()) if str(x).strip()},
+                    }
+    except Exception:
+        pass
+    _EMBLEM_TECH_CACHE = out
+    return out
+
+
 _ORACLE_AGENT_CACHE: Dict[int, HeuristicSelfPlayAgent] = {}
 
 
@@ -163,7 +191,7 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
                 if mask[OFF_WRENCH_DETACH + ui] < 0.5 or u.uid == primary_carry_w.uid:
                     continue
                 has_off_adv = any(
-                    ((it in env.bundle.advanced_items) or str(it).endswith("·特权") or str(it) == "梦境交织星徽")
+                    ((it in env.bundle.advanced_items) or str(it).endswith("·特权") or (str(it) in _get_emblem_tech_matrix() and _get_emblem_tech_matrix()[str(it)]["priority"].startswith("S")))
                     and not is_defensive_or_support_item(it, u.role_name, u.effective_bonds)
                     for it in u.equipped_items
                 )
@@ -180,7 +208,8 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
             is_emblem = ag._is_emblem_item(it, env)
             emblem_bond = str(emblem_map.get(it, "") or "") if is_emblem else ""
             is_adv = (it in env.bundle.advanced_items) or it.endswith("·特权")
-            is_dreamweave_emb = (str(it) == "梦境交织星徽")
+            emblem_tech_info = _get_emblem_tech_matrix().get(str(it)) if is_emblem else None
+            is_s_tech_emblem = bool(emblem_tech_info and emblem_tech_info["priority"].startswith("S"))
             for ui, u in enumerate(field_units[:10]):
                 aidx = OFF_EQUIP_PAIR + bi * 10 + ui
                 if mask[aidx] < 0.5:
@@ -192,9 +221,10 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
                 )
                 is_pc = (primary_carry is not None and u.uid == primary_carry.uid)
                 is_def_sup = is_defensive_or_support_item(it, u.role_name, u.effective_bonds)
-                if is_dreamweave_emb:
+                if is_s_tech_emblem and emblem_tech_info is not None:
                     already = emblem_bond in u.effective_bonds
-                    sc = (-35.0 if already else 18.0) + (46.0 if (is_pc and not already) else 0.0) + u.star * 7.0 + u.cost * 3.0
+                    carrier_fit = 14.0 if u.role_name in emblem_tech_info["best_carriers"] else 0.0
+                    sc = (-35.0 if already else 18.0) + (42.0 if (is_pc and not already) else 0.0) + carrier_fit + u.star * 7.0 + u.cost * 3.0
                 elif is_emblem:
                     already = emblem_bond in u.effective_bonds
                     sc = (-30.0 if already else 28.0) + (16.0 if emblem_bond == ag.main_bond else 4.0) + u.star * 5.0
@@ -227,7 +257,12 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
     else:
         gold_floor = base_floor
 
-    has_dw_emblem = ("梦境交织星徽" in env.bag_items) or any("梦境交织星徽" in u.equipped_items for u in field_units + bench_units)
+    emblem_tech_map = _get_emblem_tech_matrix()
+    held_tech_emblems = [
+        str(it)
+        for it in (list(env.bag_items) + [x for u in (field_units + bench_units) for x in u.equipped_items])
+        if str(it) in emblem_tech_map
+    ]
     bc_raw = env.bundle.boss_counters if isinstance(env.bundle.boss_counters, dict) else {}
     boss_map = bc_raw.get("bosses") if isinstance(bc_raw.get("bosses"), dict) else bc_raw
     boss_c_bonds: set = set()
@@ -262,11 +297,14 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
         sp_r = env.bundle.characters.get(role_name)
         rbonds = tuple(sp_r.bonds) if sp_r is not None else ()
         rtypes = tuple(sp_r.role_types) if sp_r is not None else ()
-        if has_dw_emblem:
-            if role_name == "大丽花":
-                delta += 32.0
-            elif role_name == "花火":
-                delta += 20.0
+        for he in held_tech_emblems:
+            et = emblem_tech_map[he]
+            if role_name in et["core_partners"]:
+                delta += 28.0
+                break
+            if role_name in et["best_carriers"]:
+                delta += 18.0
+                break
         if role_name in boss_c_roles or any(b in boss_c_bonds for b in rbonds):
             delta += 12.0
         if role_name in boss_a_roles or any(b in boss_a_bonds for b in rbonds):

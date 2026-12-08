@@ -211,6 +211,7 @@ def watch_until_stall(
     poll_interval: float = 4.0,
     stall_seconds: float = 45.0,
     unknown_stall_seconds: float = 40.0,
+    unfocused_seconds: float = 0.0,
     alert_path: Path = DEFAULT_ALERT_PATH,
 ) -> Dict[str, Any]:
     since_offset = 0
@@ -218,6 +219,7 @@ def watch_until_stall(
     last_progress_ts = time.monotonic()
     last_good_log_ts = time.monotonic()
     unknown_since: Optional[float] = None
+    unfocused_since: Optional[float] = None
     stuck_loop_hits = 0
     recent_logs: List[str] = []
     seen_running = False
@@ -274,6 +276,27 @@ def watch_until_stall(
         combined_lines = new_lines + [ln for ln in api_lines if "ConnectionResetError" not in ln and "_Proactor" not in ln]
         if combined_lines:
             recent_logs = (recent_logs + combined_lines)[-30:]
+
+        sid_raw = str(state_doc.get("phase") or state_doc.get("current_state") or state_doc.get("state_id") or "").strip().lower()
+        hint_raw = str(state_doc.get("action_hint") or "")
+        is_unfocused = (sid_raw == "waiting_foreground" or "未置顶" in hint_raw or "等待切回" in hint_raw)
+        if is_unfocused:
+            if unfocused_since is None:
+                unfocused_since = now
+            if unfocused_seconds > 0.0 and (now - unfocused_since) >= unfocused_seconds:
+                snap = _capture_stuck_snapshot(
+                    base_url,
+                    reason=f"window_unfocused_pause({now - unfocused_since:.0f}s)",
+                    stuck_seconds=(now - unfocused_since),
+                    status_doc=status_doc,
+                    state_doc=state_doc,
+                    recent_logs=recent_logs,
+                    alert_path=alert_path,
+                )
+                if not snap.get("false_alarm_combat"):
+                    return snap
+        else:
+            unfocused_since = None
 
         # Never flag combat or active combat animations as stuck
         if _is_combat_or_transition(state_doc, recent_logs):
@@ -342,6 +365,7 @@ def main() -> int:
     ap.add_argument("--interval", type=float, default=4.0)
     ap.add_argument("--stall-seconds", type=float, default=45.0)
     ap.add_argument("--unknown-seconds", type=float, default=40.0)
+    ap.add_argument("--unfocused-seconds", type=float, default=0.0, help="Alert if waiting_foreground persists >= N seconds (0=disabled)")
     ap.add_argument("--alert-out", type=Path, default=DEFAULT_ALERT_PATH)
     args = ap.parse_args()
 
@@ -350,6 +374,7 @@ def main() -> int:
         poll_interval=max(1.0, args.interval),
         stall_seconds=max(15.0, args.stall_seconds),
         unknown_stall_seconds=max(15.0, args.unknown_seconds),
+        unfocused_seconds=max(0.0, float(args.unfocused_seconds)),
         alert_path=args.alert_out,
     )
     if snap.get("alert") == "QUOTA_REACHED":
@@ -366,7 +391,7 @@ def main() -> int:
         "reason": snap.get("reason"),
         "stuck_seconds": snap.get("stuck_seconds"),
         "stage": (snap.get("match_state") or {}).get("stage"),
-        "state": (snap.get("observed_state") or {}).get("id") or (snap.get("match_state") or {}).get("current_state"),
+        "state": (snap.get("observed_state") or {}).get("id") or (snap.get("match_state") or {}).get("phase"),
         "window_foreground": (snap.get("window") or {}).get("foreground"),
         "target_matches": (snap.get("engine_status") or {}).get("target_matches"),
         "matches_started": (snap.get("engine_status") or {}).get("matches_started"),
