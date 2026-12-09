@@ -216,14 +216,80 @@ def _is_strictly_equippable_item(item_name: str) -> bool:
     return False
 
 
-def _has_clickable_special_item(ctx: PerceptionContext) -> bool:
+def _iter_right_bag_slot_item_dets(
+    ctx: PerceptionContext,
+    board_ledger: Any = None,
+) -> List[Dict[str, Any]]:
+    """Return ONLY unequipped right-side bag `slot_item` detections.
+
+    Strictly excludes:
+    1. Any `slot_item` geometrically attached to an occupied field/bench hero slot
+       (checked via `resolve_item_owner_slot` against both `board_ledger` and raw
+       `slot_front`/`slot_bench` detections — prevents equipped hero icons from
+       ever leaking into wearable `bag_items`, even for rightmost board units).
+    2. Any `slot_item` whose center x lies left of `right_zone_x_ratio * screen_w`.
+    """
+    res = tuple(getattr(ctx, "resolution", (1920, 1080)) or (1920, 1080))
+    sw = max(1, int(res[0] or 1920))
+    sh = max(1, int(res[1] or 1080))
+    eq_cfg = getattr(GLOBAL_SETTINGS, "equipment", None)
+    right_ratio = float(getattr(eq_cfg, "right_zone_x_ratio", 0.75) or 0.75)
+    right_zone_x = int(sw * right_ratio)
+
+    owner_slots: List[Any] = []
+    if board_ledger is not None:
+        owner_slots.extend(getattr(board_ledger, "field_slots", ()) or ())
+        owner_slots.extend(getattr(board_ledger, "bench_slots", ()) or ())
+    for d in (getattr(ctx, "detections", None) or ()):
+        if not isinstance(d, dict):
+            continue
+        if d.get("class_name") not in ("slot_front", "slot_bench") or d.get("is_empty", False):
+            continue
+        xy_u = extract_slot_center(d)
+        if not _valid_xy(xy_u):
+            continue
+        owner_slots.append({
+            "box": list(d.get("box", [0, 0, 0, 0]) or [0, 0, 0, 0]),
+            "center": (int(xy_u[0]), int(xy_u[1])),
+            "is_occupied": True,
+        })
+
+    resolve_owner = None
+    if owner_slots:
+        try:
+            from core.state_machine.ui_helpers import resolve_item_owner_slot as _ros
+            resolve_owner = _ros
+        except Exception:
+            resolve_owner = None
+
+    valid_bag: List[Tuple[int, int, Dict[str, Any]]] = []
+    for det in ctx.get_unique_cards("slot_item"):
+        if not isinstance(det, dict) or det.get("is_empty", False):
+            continue
+        xy = extract_slot_center(det)
+        if not _valid_xy(xy):
+            continue
+        cx, cy = int(xy[0]), int(xy[1])
+        if resolve_owner is not None:
+            try:
+                if resolve_owner(det, owner_slots, screen_w=sw, screen_h=sh) is not None:
+                    continue
+            except Exception:
+                pass
+        if cx < right_zone_x:
+            continue
+        valid_bag.append((cy, cx, det))
+
+    valid_bag.sort(key=lambda item: (item[0], item[1]))
+    return [det for _, _, det in valid_bag]
+
+
+def _has_clickable_special_item(ctx: PerceptionContext, board_ledger: Any = None) -> bool:
     try:
         from core.decision.mechanics.equipment_catalog import is_clickable_special_item
     except Exception:
         return False
-    for det in ctx.get_unique_cards("slot_item"):
-        if det.get("is_empty", False):
-            continue
+    for det in _iter_right_bag_slot_item_dets(ctx, board_ledger=board_ledger):
         iname = extract_slot_role_name(det) or str(det.get("item_name", "") or "").strip()
         if iname and is_clickable_special_item(iname):
             return True
@@ -272,7 +338,7 @@ def _is_shop_overlay_special_modal(
         return True
     shop_cards = [d for d in dets if isinstance(d, dict) and d.get("class_name") == "slot_shop"]
     try:
-        from core.state_machine.nodes.modals.train_shop import SHOP_SURFACE_TRAIN, classify_shop_surface
+        from core.state_machine.ui_helpers import SHOP_SURFACE_TRAIN, classify_shop_surface
         surf = classify_shop_surface(
             ctx,
             extra=getattr(ctx, "extra_info", None),
@@ -519,6 +585,11 @@ def build_live_v3_observation(
     action_history: Sequence[Mapping[str, Any]] = (),
     blocked_drag_keys: Optional[Set[str]] = None,
     blocked_buy_keys: Optional[Set[Tuple[int, str]]] = None,
+    blocked_buy_exp: bool = False,
+    blocked_equip_item_roles: Optional[Set[Tuple[str, str]]] = None,
+    blocked_retracted_roles: Optional[Set[str]] = None,
+    blocked_swapped_roles: Optional[Set[str]] = None,
+    blocked_wrench_roles: Optional[Set[str]] = None,
     max_bag_slots: int = MAX_BAG_SLOTS,
 ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Build a V3-compatible observation dict + two-layer screen UI target map from live perception."""
@@ -696,11 +767,11 @@ def build_live_v3_observation(
             shop_centers.append((int(xy[0]), int(xy[1])) if _valid_xy(xy) else None)
             shop_dets.append(det if isinstance(det, dict) else None)
 
-    # Bag items from live YOLO detections (strictly separate wearable equipment + wrench from clickable boxes)
+    # Bag items from live YOLO detections (strictly right-side bag only, excluding hero-equipped slot_item icons)
     raw_bag_candidates: List[Dict[str, Any]] = []
-    for det in ctx.get_unique_cards("slot_item")[:max_bag_slots]:
-        if det.get("is_empty", False):
-            continue
+    for det in _iter_right_bag_slot_item_dets(ctx, board_ledger=board_ledger):
+        if len(raw_bag_candidates) >= max_bag_slots:
+            break
         raw_iname = extract_slot_role_name(det) or str(det.get("item_name", "") or "").strip()
         if not raw_iname:
             continue
@@ -789,6 +860,13 @@ def build_live_v3_observation(
     suppressed_actions = _extract_suppressed_actions(extra)
     drag_blocks = blocked_drag_keys or set()
     buy_blocks = blocked_buy_keys or set()
+    equip_item_role_blocks = blocked_equip_item_roles or set()
+    retracted_role_blocks = blocked_retracted_roles or set()
+    swapped_role_blocks = blocked_swapped_roles or set()
+    wrench_role_blocks = blocked_wrench_roles or set()
+    if len(field_units) > 0 and (cur_pop > len(field_units) + 2 or cur_pop <= 0):
+        logger.debug("UnifiedPolicyV3 sanitized anomalous cur_pop=%d -> %d (max_pop=%d)", cur_pop, len(field_units), max_pop)
+        cur_pop = len(field_units)
 
     ov_patch = getattr(active_rules, "override_patch", None) if active_rules is not None else None
     reroll_cost_live = int(getattr(ov_patch, "reroll_cost_override", None) if getattr(ov_patch, "reroll_cost_override", None) is not None else 2)
@@ -826,19 +904,28 @@ def build_live_v3_observation(
         sell_bench_mask = [False] * len(bench_units)
         equip_mask = [[False] * len(field_units) for _ in range(len(bag_items))]
         wrench_detach_mask = [False] * len(field_units)
-        allow_buy_exp = (btn_buy_exp is not None) and (gold >= buy_exp_cost_live) and (level < 10) and (not _is_action_suppressed(suppressed_actions, "v3_buy_exp"))
+        allow_buy_exp = (btn_buy_exp is not None) and (gold >= buy_exp_cost_live) and (level < 10) and (not blocked_buy_exp) and (not _is_action_suppressed(suppressed_actions, "v3_buy_exp"))
         allow_refresh = (btn_refresh is not None) and (free_refreshes_live > 0 or gold >= reroll_cost_live) and (not _is_action_suppressed(suppressed_actions, "v3_refresh_shop"))
         allow_lock = (btn_lock is not None) and (not _is_action_suppressed(suppressed_actions, "v3_toggle_shop_lock"))
         allow_end_prep = (btn_gold is not None) or (btn_battle is not None)
     elif ui_layer == "board_prep":
         # Board prep (shop folded): board/bag/battle actions ONLY
         buy_slot_mask = [False] * len(shop_slots)
-        deploy_mask = [
+        raw_deploy_ok = [
             (cur_pop < max_pop)
             and (bench_centers[i] is not None)
             and (str(bench_units[i].get("role_name") or "").strip() not in field_role_names)
             and (f"deploy:{i}" not in drag_blocks)
             and (not _is_action_suppressed(suppressed_actions, f"v3_deploy:{i}"))
+            for i in range(len(bench_units))
+        ]
+        has_non_retracted_deploy = any(
+            raw_deploy_ok[i] and (str(bench_units[i].get("role_name") or "").strip() not in retracted_role_blocks)
+            for i in range(len(bench_units))
+        )
+        deploy_mask = [
+            raw_deploy_ok[i]
+            and (not has_non_retracted_deploy or str(bench_units[i].get("role_name") or "").strip() not in retracted_role_blocks)
             for i in range(len(bench_units))
         ]
         retract_mask = [
@@ -852,12 +939,17 @@ def build_live_v3_observation(
         swap_mask = [
             (field_centers[i] is not None)
             and (not bool(field_units[i].get("unmovable", False)))
+            and (str(field_units[i].get("role_name") or "").strip() not in swapped_role_blocks)
             and (f"swap_zone:{i}" not in drag_blocks)
             and (not _is_action_suppressed(suppressed_actions, f"v3_swap_zone:{i}"))
             for i in range(len(field_units))
         ]
+        effective_cur_pop = cur_pop if cur_pop > 0 else len(field_units)
+        over_pop_board = max_pop > 0 and (effective_cur_pop > max_pop or len(field_units) > max_pop)
+        allow_live_sell_field = (len(field_units) > 1) and (over_pop_board or bench_full)
         sell_field_mask = [
-            (field_centers[i] is not None)
+            allow_live_sell_field
+            and (field_centers[i] is not None)
             and (not bool(field_units[i].get("unsellable", False)))
             and (f"sell_field:{i}" not in drag_blocks)
             and (not _is_action_suppressed(suppressed_actions, f"v3_sell_field:{i}"))
@@ -882,6 +974,8 @@ def build_live_v3_observation(
             if len(u.get("equipped_items") or ()) >= 3:
                 return False
             if f"equip:{bi}->{ui_idx}" in drag_blocks:
+                return False
+            if (str(bag_items[bi]), str(u.get("role_name") or "")) in equip_item_role_blocks:
                 return False
             if _is_action_suppressed(suppressed_actions, f"v3_equip:{bi}->{ui_idx}"):
                 return False
@@ -930,6 +1024,7 @@ def build_live_v3_observation(
             and (field_centers[ui_idx] is not None)
             and (not bool(field_units[ui_idx].get("equipment_locked", False)))
             and (len(field_units[ui_idx].get("equipped_items", ())) > 0)
+            and (str(field_units[ui_idx].get("role_name") or "").strip() not in wrench_role_blocks)
             and (f"wrench_detach:{ui_idx}" not in drag_blocks)
             and (not _is_action_suppressed(suppressed_actions, f"v3_wrench_detach:{ui_idx}"))
             for ui_idx in range(len(field_units))
@@ -999,9 +1094,13 @@ def build_live_v3_observation(
     )
 
     boss_vec = [0.0] * 8
+    bosses_raw = None
+    if match_state is not None:
+        bosses_raw = getattr(match_state, "match_bosses", None) or getattr(match_state, "bosses", None)
+    if not bosses_raw:
+        bosses_raw = extra.get("match_bosses") or extra.get("bosses")
     try:
-        bosses_raw = getattr(match_state, "bosses", None) if match_state is not None else None
-        if bosses_raw:
+        if bosses_raw and any(str(b or "").strip() for b in bosses_raw):
             from core.decision.boss_counter import evaluate_match_boss_plan
             plan = evaluate_match_boss_plan(bosses_raw, current_plane=plane)
             if plan is not None and hasattr(plan, "to_feature_vector"):
@@ -1017,8 +1116,13 @@ def build_live_v3_observation(
         exp_cur = int(getattr(board_ledger, "current_exp", 0) or 0)
     win_streak = int(getattr(match_state, "win_streak", 0) or 0) if match_state is not None else 0
 
-    affixes_live = [str(a).strip() for a in (getattr(match_state, "affixes", None) or extra.get("affixes") or ()) if str(a).strip()]
-    bosses_live = [str(b).strip() for b in (getattr(match_state, "bosses", None) or extra.get("bosses") or ()) if str(b).strip()]
+    raw_affixes = None
+    if match_state is not None:
+        raw_affixes = getattr(match_state, "enemy_affixes", None) or getattr(match_state, "affixes", None)
+    if not raw_affixes:
+        raw_affixes = extra.get("enemy_affixes") or extra.get("affixes") or ()
+    affixes_live = [str(a).strip() for a in raw_affixes if str(a or "").strip()]
+    bosses_live = [str(b).strip() for b in (bosses_raw or ()) if str(b or "").strip()]
     account_profile = _load_live_account_profile(extra)
     difficulty = str((getattr(match_state, "difficulty", None) if match_state is not None else None) or extra.get("difficulty") or "A8_20")
 
@@ -1103,6 +1207,14 @@ class UnifiedPolicyV3LiveBridge:
         self._mineral_batch_attempts: Dict[str, int] = {}
         self._round_drag_attempts: Dict[str, int] = {}
         self._round_buy_attempts: Dict[Tuple[int, str], int] = {}
+        self._round_buy_exp_blocked: bool = False
+        self._last_buy_exp_state: Optional[Tuple[str, int, int, int]] = None
+        self._last_equip_attempt: Optional[Dict[str, Any]] = None
+        self._round_blocked_equip_item_roles: Set[Tuple[str, str]] = set()
+        self._round_retracted_roles: Set[str] = set()
+        self._round_swapped_roles: Set[str] = set()
+        self._round_equipped_roles: Set[str] = set()
+        self._last_shop_open_ts: float = 0.0
         self._clickable_defer_count: int = 0
         self.last_shadow: Optional[Dict[str, Any]] = None
 
@@ -1112,6 +1224,14 @@ class UnifiedPolicyV3LiveBridge:
         self._mineral_batch_attempts.clear()
         self._round_drag_attempts.clear()
         self._round_buy_attempts.clear()
+        self._round_buy_exp_blocked = False
+        self._last_buy_exp_state = None
+        self._last_equip_attempt = None
+        self._round_blocked_equip_item_roles.clear()
+        self._round_retracted_roles.clear()
+        self._round_swapped_roles.clear()
+        self._round_equipped_roles.clear()
+        self._last_shop_open_ts = 0.0
         self._clickable_defer_count = 0
         self.last_shadow = None
 
@@ -1121,8 +1241,76 @@ class UnifiedPolicyV3LiveBridge:
             self._active_round_key = rk
             self._round_drag_attempts.clear()
             self._round_buy_attempts.clear()
+            self._round_buy_exp_blocked = False
+            self._last_buy_exp_state = None
+            self._last_equip_attempt = None
+            self._round_blocked_equip_item_roles.clear()
+            self._round_retracted_roles.clear()
+            self._round_swapped_roles.clear()
+            self._round_equipped_roles.clear()
             self._clickable_defer_count = 0
         return rk
+
+    def _check_stagnant_feedback(
+        self,
+        ctx: PerceptionContext,
+        state_id: StateID,
+        *,
+        board_ledger: Any = None,
+        equipment_mgr: Any = None,
+    ) -> None:
+        """Detect single-frame no-op buy_exp or bounced equip drags and immediately suppress repeats."""
+        extra = ctx.extra_info if isinstance(getattr(ctx, "extra_info", None), dict) else {}
+        if self._last_buy_exp_state is not None and state_id == StateID.SHOP_DECISION:
+            prev_rk, prev_gold, prev_lvl, prev_exp = self._last_buy_exp_state
+            self._last_buy_exp_state = None
+            if prev_rk == self._active_round_key:
+                gold_now = int(ctx.gold if ctx.gold is not None else (getattr(board_ledger, "current_gold", 0) or 0))
+                max_pop_now = int(ctx.max_pop if ctx.max_pop is not None else (getattr(board_ledger, "max_capacity", 3) or 3))
+                lvl_now = max(1, min(10, int(extra.get("level", max_pop_now) or max_pop_now)))
+                exp_now = int(extra.get("exp", getattr(board_ledger, "current_exp", 0) if board_ledger is not None else 0) or 0)
+                if gold_now >= prev_gold and lvl_now <= prev_lvl and exp_now <= prev_exp:
+                    self._round_buy_exp_blocked = True
+                    logger.info(
+                        "UnifiedPolicyV3 suppressed buy_exp for rest of round %s (stagnant gold=%d->%d level=%d->%d exp=%d->%d).",
+                        self._active_round_key, prev_gold, gold_now, prev_lvl, lvl_now, prev_exp, exp_now,
+                    )
+        if self._last_equip_attempt is not None and state_id == StateID.COMBAT:
+            prev_eq = self._last_equip_attempt
+            self._last_equip_attempt = None
+            if prev_eq.get("round_key") == self._active_round_key:
+                cur_bag_names: List[str] = []
+                for det in _iter_right_bag_slot_item_dets(ctx, board_ledger=board_ledger):
+                    nm = extract_slot_role_name(det) or str(det.get("item_name", "") or "").strip()
+                    if nm and equipment_mgr is not None and callable(getattr(equipment_mgr, "resolve_equipment_name", None)):
+                        try:
+                            nm = equipment_mgr.resolve_equipment_name(nm) or nm
+                        except Exception:
+                            pass
+                    if nm and (_is_strictly_equippable_item(nm) or is_wrench_item(nm)):
+                        cur_bag_names.append(nm)
+                prev_item = str(prev_eq.get("item_name") or "")
+                prev_role = str(prev_eq.get("role_name") or "")
+                prev_bi = int(prev_eq.get("bag_idx", -1))
+                prev_ui = int(prev_eq.get("unit_idx", -1))
+                prev_cnt = int(prev_eq.get("bag_count", 0))
+                still_present = (
+                    len(cur_bag_names) >= prev_cnt
+                    and prev_item
+                    and (
+                        (0 <= prev_bi < len(cur_bag_names) and cur_bag_names[prev_bi] == prev_item)
+                        or (prev_item in cur_bag_names)
+                    )
+                )
+                if still_present:
+                    dkey = f"equip:{prev_bi}->{prev_ui}"
+                    self._round_drag_attempts[dkey] = max(2, self._round_drag_attempts.get(dkey, 0) + 1)
+                    if prev_item and prev_role:
+                        self._round_blocked_equip_item_roles.add((prev_item, prev_role))
+                    logger.info(
+                        "UnifiedPolicyV3 detected bounced equip %s (item=%s role=%s); blocking repeat this round.",
+                        dkey, prev_item, prev_role,
+                    )
 
     def _get_blocked_drag_keys(self) -> Set[str]:
         return {k for k, cnt in self._round_drag_attempts.items() if cnt >= 2}
@@ -1195,6 +1383,11 @@ class UnifiedPolicyV3LiveBridge:
             action_history=self._action_history,
             blocked_drag_keys=self._get_blocked_drag_keys(),
             blocked_buy_keys=self._get_blocked_buy_keys(),
+            blocked_buy_exp=self._round_buy_exp_blocked,
+            blocked_equip_item_roles=self._round_blocked_equip_item_roles,
+            blocked_retracted_roles=self._round_retracted_roles,
+            blocked_swapped_roles=self._round_swapped_roles,
+            blocked_wrench_roles=self._round_equipped_roles,
         )
         if obs["affordance"] in ("combat_wait", "abstain_unknown"):
             return None
@@ -1326,16 +1519,53 @@ class UnifiedPolicyV3LiveBridge:
                     board_ledger.sync_from_perception(ctx)
                 except Exception:
                     pass
+            _, round_idx_live = _parse_stage_plane_round(stage_id)
+            self._sync_round_tracking(stage_id, round_idx_live)
+            self._check_stagnant_feedback(ctx, state_id, board_ledger=board_ledger, equipment_mgr=equipment_mgr)
             gold_now = int(ctx.gold if ctx.gold is not None else (getattr(board_ledger, "current_gold", 0) or 0))
             if (
                 board_ledger is not None
                 and not bool(getattr(board_ledger, "round_shop_opened", False))
                 and gold_now >= 2
                 and int(getattr(board_ledger, "shop_open_attempts", 0) or 0) < 2
+                and (time.monotonic() - self._last_shop_open_ts) >= 2.5
                 and not _is_action_suppressed(suppressed, "shop_open")
+                and not _is_action_suppressed(suppressed, "v3_shop_open")
             ):
-                logger.info("UnifiedPolicyV3 deferred COMBAT step to CombatStateNode to open shop first.")
+                btn_gold_det = _first_det(ctx, ("num_gold",))
+                if btn_gold_det is not None:
+                    if _click_det(executor, btn_gold_det, ctx):
+                        self._last_shop_open_ts = time.monotonic()
+                        if hasattr(board_ledger, "record_shop_open_click"):
+                            try:
+                                board_ledger.record_shop_open_click()
+                            except Exception:
+                                pass
+                        try:
+                            board_ledger.shop_open_attempts = int(getattr(board_ledger, "shop_open_attempts", 0) or 0) + 1
+                            if board_ledger.shop_open_attempts >= 2:
+                                board_ledger.round_shop_opened = True
+                            board_ledger.needs_recheck_before_battle = True
+                        except Exception:
+                            pass
+                        self._action_history.append({"type": "shop_open", "valid": True, "stage": stage_id})
+                        if len(self._action_history) > 24:
+                            self._action_history = self._action_history[-24:]
+                        logger.info("UnifiedPolicyV3 live v3_shop_open gold=%d stage=%s", gold_now, stage_id)
+                        return ActionResult(
+                            success=True,
+                            action_type="v3_shop_open",
+                            next_state=StateID.SHOP_DECISION,
+                            message=f"UnifiedPolicyV3 executed v3_shop_open (gold={gold_now})",
+                        )
+                    return None
+                logger.info("UnifiedPolicyV3 deferred COMBAT step to CombatStateNode to open shop first (num_gold missing).")
                 return None
+
+        if state_id != StateID.COMBAT:
+            _, round_idx_live = _parse_stage_plane_round(stage_id)
+            self._sync_round_tracking(stage_id, round_idx_live)
+            self._check_stagnant_feedback(ctx, state_id, board_ledger=board_ledger, equipment_mgr=equipment_mgr)
 
         pred = self.infer(
             ctx,
@@ -1471,6 +1701,12 @@ class UnifiedPolicyV3LiveBridge:
                         executed, desc = True, f"v3_buy_slot:{idx}"
             elif atype == "buy_exp" and ui_layer == "shop_overlay" and (ui.get("btn_buy_exp_det") is not None or ui.get("btn_buy_exp") is not None):
                 if _click_det(executor, ui.get("btn_buy_exp_det") or ui.get("btn_buy_exp"), ctx):
+                    self._last_buy_exp_state = (
+                        self._active_round_key,
+                        int(obs.get("gold", 0) or 0),
+                        int(obs.get("level", 1) or 1),
+                        int(obs.get("exp", 0) or 0),
+                    )
                     if board_ledger is not None:
                         try:
                             exp_cost = int(obs.get("buy_exp_cost", 4) or 4)
@@ -1518,6 +1754,14 @@ class UnifiedPolicyV3LiveBridge:
                     if _safe_drag(executor, fc[idx], target_xy, res_wh):
                         dkey = f"retract:{idx}"
                         self._round_drag_attempts[dkey] = self._round_drag_attempts.get(dkey, 0) + 1
+                        rname = str(f_units[idx].get("role_name") or "").strip() if idx < len(f_units) else ""
+                        if rname:
+                            self._round_retracted_roles.add(rname)
+                        if board_ledger is not None and hasattr(board_ledger, "record_retract"):
+                            try:
+                                board_ledger.record_retract(rname, from_pos=fc[idx], to_pos=target_xy)
+                            except Exception:
+                                pass
                         _mark_recheck()
                         executed, desc = True, f"v3_retract:{idx}"
             elif atype == "swap_zone" and ui_layer == "board_prep":
@@ -1531,6 +1775,8 @@ class UnifiedPolicyV3LiveBridge:
                     if _safe_drag(executor, fc[idx], target_xy, res_wh):
                         dkey = f"swap_zone:{idx}"
                         self._round_drag_attempts[dkey] = self._round_drag_attempts.get(dkey, 0) + 1
+                        if rname:
+                            self._round_swapped_roles.add(rname)
                         if board_ledger is not None and hasattr(board_ledger, "record_field_swap"):
                             try:
                                 board_ledger.record_field_swap(fc[idx], target_xy, role_name=rname)
@@ -1610,7 +1856,7 @@ class UnifiedPolicyV3LiveBridge:
                 elif ui_layer == "board_prep" and (ui.get("btn_battle_det") is not None or ui.get("btn_battle") is not None):
                     # Clickable boxes (armament/treasure boxes) should be opened before battle
                     if (
-                        _has_clickable_special_item(ctx)
+                        _has_clickable_special_item(ctx, board_ledger=board_ledger)
                         and self._clickable_defer_count < 2
                         and not _is_action_suppressed(suppressed, "click_item")
                     ):
@@ -1661,6 +1907,7 @@ class UnifiedPolicyV3LiveBridge:
                 ui_idx = int(act.get("unit_idx", -1))
                 bc, fc = ui["bag_centers"], ui["field_centers"]
                 f_units = obs.get("field_units") or ()
+                b_items = obs.get("bag_items") or ()
                 if (
                     0 <= bi < len(bc) and 0 <= ui_idx < len(fc)
                     and bc[bi] is not None and fc[ui_idx] is not None
@@ -1669,6 +1916,23 @@ class UnifiedPolicyV3LiveBridge:
                     if _safe_drag(executor, bc[bi], fc[ui_idx], res_wh):
                         dkey = f"equip:{bi}->{ui_idx}"
                         self._round_drag_attempts[dkey] = self._round_drag_attempts.get(dkey, 0) + 1
+                        iname = str(b_items[bi] or "") if bi < len(b_items) else ""
+                        rname = str(f_units[ui_idx].get("role_name") or "").strip() if ui_idx < len(f_units) else ""
+                        if rname:
+                            self._round_equipped_roles.add(rname)
+                        self._last_equip_attempt = {
+                            "round_key": self._active_round_key,
+                            "bag_idx": bi,
+                            "unit_idx": ui_idx,
+                            "item_name": iname,
+                            "role_name": rname,
+                            "bag_count": len(b_items),
+                        }
+                        if equipment_mgr is not None and callable(getattr(equipment_mgr, "record_recent_equip", None)) and rname and iname:
+                            try:
+                                equipment_mgr.record_recent_equip(rname, iname)
+                            except Exception:
+                                pass
                         _mark_recheck()
                         executed, desc = True, f"v3_equip:{bi}->{ui_idx}"
         except Exception as exc:
@@ -1689,6 +1953,41 @@ class UnifiedPolicyV3LiveBridge:
         })
         if len(self._action_history) > 24:
             self._action_history = self._action_history[-24:]
+
+        target_detail = ""
+        if atype == "buy_slot":
+            s_i = int(act.get("slot_idx", -1))
+            s_slots = obs.get("shop_slots") or ()
+            if 0 <= s_i < len(s_slots):
+                target_detail = str(s_slots[s_i].get("role_name") or "")
+        elif atype in ("deploy", "sell_bench"):
+            b_i = int(act.get("index", -1))
+            b_u = obs.get("bench_units") or ()
+            if 0 <= b_i < len(b_u):
+                target_detail = str(b_u[b_i].get("role_name") or "")
+        elif atype in ("retract", "swap_zone", "sell_field", "wrench_detach"):
+            f_i = int(act.get("unit_idx", act.get("index", -1)))
+            f_u = obs.get("field_units") or ()
+            if 0 <= f_i < len(f_u):
+                target_detail = str(f_u[f_i].get("role_name") or "")
+        elif atype == "equip":
+            b_i = int(act.get("bag_idx", -1))
+            f_i = int(act.get("unit_idx", -1))
+            b_it = obs.get("bag_items") or ()
+            f_u = obs.get("field_units") or ()
+            it_s = str(b_it[b_i]) if 0 <= b_i < len(b_it) else "?"
+            r_s = str(f_u[f_i].get("role_name") or "") if 0 <= f_i < len(f_u) else "?"
+            target_detail = f"{it_s}->{r_s}"
+        logger.info(
+            "UnifiedPolicyV3 live %s target=%s gold=%d pop=%d/%d conf=%.3f %.2fms",
+            desc,
+            target_detail or "-",
+            int(obs.get("gold", 0) or 0),
+            int(obs.get("current_pop", 0) or 0),
+            int(obs.get("max_pop", 0) or 0),
+            pred["confidence"],
+            pred["latency_ms"],
+        )
 
         return ActionResult(
             success=True,

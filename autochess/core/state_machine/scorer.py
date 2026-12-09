@@ -35,7 +35,7 @@ class MultiModalScorer:
                         if not has_text: needs_ocr = True; break
                     if needs_ocr:
                         try:
-                            from core.state_machine.nodes import _extract_slot_ocr_if_needed
+                            from core.state_machine.ui_helpers import _extract_slot_ocr_if_needed
                             _extract_slot_ocr_if_needed(shop_dets, ctx, force_full_det = force_ocr)
                         except Exception: pass
                         if hasattr(ctx, "extra_info") and isinstance(ctx.extra_info, dict): ctx.extra_info["_shop_ocr_extracted"] = True; ctx.extra_info.pop("_cached_all_texts", None); ctx.extra_info.pop("_cached_has_any_ocr", None)

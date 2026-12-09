@@ -232,8 +232,7 @@ class EngineService:
         if runner_engine is not None: return runner_engine
         with self._policy_cache_lock:
             if self._readonly_policy_engine is None:
-                from core.decision.currency_war_policy import CurrencyWarPolicyEngine
-                self._readonly_policy_engine = CurrencyWarPolicyEngine()
+                self._readonly_policy_engine = None
                 logger.info("只读阵容模型引擎已创建并缓存（后续轮询复用，不再重复实例化）")
             return self._readonly_policy_engine
 
@@ -715,15 +714,94 @@ class EngineService:
         self._last_published_state_sig = sig
         self.event_bus.publish("engine.state", payload)
         self.event_bus.publish("hud.sync", payload)
+    @staticmethod
+    def _format_live_action_hint(raw: str) -> str:
+        """将统一策略 v3 与状态机英文描述转为简洁中文，避免前端提示栏出现英文日志。"""
+        text = str(raw or "").strip()
+        if not text:
+            return ""
+        if text == "UnifiedPolicyV3 detected btn_battle in action; waiting":
+            return "策略 v3.2：检测到战斗进行中，等待结算"
+        if text == "UnifiedPolicyV3 clicked protagonist select entry; keeping round unchanged":
+            return "策略 v3.2：已点击主角选择入口，等待选择界面"
+        state_map = {
+            "combat": "备战 / 战斗阶段识别中",
+            "shop": "商店界面决策中",
+            "lobby": "大厅界面待机中",
+            "unknown": "观察当前画面中",
+            "waiting_foreground": "游戏窗口未置顶，暂停等待切回",
+            "protagonist": "主角选择界面决策中",
+        }
+        if text.lower() in state_map:
+            return state_map[text.lower()]
+        import re
+        m = re.match(r"^UnifiedPolicyV3\s+executed\s+(\S+)(?:\s*\(conf=([0-9.]+).*?\))?", text)
+        if not m:
+            return text
+        code = m.group(1)
+        conf_str = f"（置信度 {float(m.group(2)) * 100:.0f}%）" if m.group(2) else ""
+        if code.startswith("v3_buy_slot:") or code.startswith("v3_buy:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：购买商店第 {idx} 槽{conf_str}"
+        if code.startswith("v3_deploy:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：从备战席第 {idx} 格上场{conf_str}"
+        if code.startswith("v3_retract:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：将场上第 {idx} 位撤回备战席{conf_str}"
+        if code.startswith("v3_swap_zone:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：切换场上第 {idx} 位前/后排站位{conf_str}"
+        if code.startswith("v3_sell_field:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：出售场上第 {idx} 位角色{conf_str}"
+        if code.startswith("v3_sell_bench:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：出售备战席第 {idx} 格角色{conf_str}"
+        if code.startswith("v3_equip:"):
+            parts = code.split(":", 1)[1].split("->")
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                return f"策略 v3.2：为场上第 {int(parts[1]) + 1} 位穿戴背包第 {int(parts[0]) + 1} 件装备{conf_str}"
+            return f"策略 v3.2：穿戴背包装备{conf_str}"
+        if code.startswith("v3_wrench_detach:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：使用拆装扳手卸下场上第 {idx} 位装备{conf_str}"
+        if code.startswith("v3_modal_pick:"):
+            raw_idx = code.split(":", 1)[1]
+            idx = int(raw_idx) + 1 if raw_idx.isdigit() else 1
+            return f"策略 v3.2：选择弹窗第 {idx} 张卡片{conf_str}"
+        simple_map = {
+            "v3_modal_refresh": "策略 v3.2：刷新弹窗选项",
+            "v3_confirm_advance": "策略 v3.2：确认并进入下一阶段",
+            "v3_buy_exp": "策略 v3.2：购买经验升级",
+            "v3_refresh_shop": "策略 v3.2：刷新商店",
+            "v3_toggle_shop_lock": "策略 v3.2：切换商店锁定状态",
+            "v3_shop_open": "策略 v3.2：点击金币展开商店",
+            "v3_shop_close": "策略 v3.2：收起商店返回备战",
+            "v3_end_prep": "策略 v3.2：准备完毕，点击出战",
+            "v3_battle": "策略 v3.2：准备完毕，点击出战",
+            "v3_pass": "策略 v3.2：本步待机观察",
+        }
+        if code in simple_map:
+            return f"{simple_map[code]}{conf_str}"
+        return f"策略 v3.2：执行对局操作{conf_str}"
+
     def _on_runner_status_change(self, status_dict: Dict[str, Any]) -> None:
         if not isinstance(status_dict, dict): return
         first = next((str(status_dict[k]).strip() for k in ("last_action_desc", "text", "current_state")
                       if status_dict.get(k)), "")
-        bond = f"主羁绊：{status_dict['main_bond']}" if status_dict.get("main_bond") else ""
+        hint = self._format_live_action_hint(first)
         with self._lock:
             payload = self._sync_match_state_locked(
                 phase=str(status_dict.get("current_state") or "").strip() or None,
-                action_hint=" · ".join(p for p in (first, bond) if p) or None,
+                action_hint=hint or None,
                 gold_override=int(status_dict["gold"]) if status_dict.get("gold") is not None else None)
         self._publish_state(payload)
     def _on_runner_state_change(self, state_str: str) -> None:

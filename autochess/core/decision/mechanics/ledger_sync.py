@@ -197,6 +197,74 @@ def _sync_items(det: Any, matched_prev: Optional[Any], shop_open_now: bool) -> T
     if not shop_open_now: return list(det.get("equipped_items") or []), True
     return list(det.get("equipped_items") or (getattr(matched_prev, "equipped_items", []) if matched_prev else [])), False
 
+class _DefaultSlotClassifier:
+    """Stateless geometric slot classifier replacing legacy PlacementManager."""
+
+    @staticmethod
+    def _build_slot_dict(det: Dict[str, Any], *, row: str) -> Dict[str, Any]:
+        slot = dict(det)
+        box = det.get("box") or [0, 0, 0, 0]
+        cx = int((box[0] + box[2]) / 2) if len(box) >= 4 else 0
+        cy = int((box[1] + box[3]) / 2) if len(box) >= 4 else 0
+        center = tuple(det.get("center") or (cx, cy))
+        m = det.get("match") if isinstance(det.get("match"), dict) else {}
+        name = str(
+            det.get("role_name")
+            or det.get("name")
+            or m.get("name")
+            or det.get("ocr_text")
+            or ""
+        ).strip()
+        is_empty = bool(det.get("is_empty", False)) or name.lower() == "empty"
+        is_occ = bool(det.get("is_occupied", False)) or (bool(name) and not is_empty)
+        slot["box"] = list(box)
+        slot["center"] = center
+        slot["row"] = row
+        slot["role_name"] = "" if is_empty else name
+        slot["star"] = int(det.get("star", 1) or 1)
+        slot["is_occupied"] = is_occ
+        slot["is_placeholder"] = bool(det.get("is_placeholder", False))
+        slot["equipped_items"] = list(det.get("equipped_items") or [])
+        slot["low_confidence"] = bool(det.get("low_confidence", False))
+        slot["class_name"] = det.get("class_name", "")
+        return slot
+
+    @classmethod
+    def classify_field_slots(
+        cls,
+        ctx: Any,
+        *,
+        screen_w: int = 1920,
+        screen_h: int = 1080,
+        policy_engine: Any = None,
+    ) -> Dict[str, Any]:
+        dets = getattr(ctx, "detections", None) or ()
+        front: List[Dict[str, Any]] = []
+        back: List[Dict[str, Any]] = []
+        for d in dets:
+            cn = d.get("class_name")
+            if cn == "slot_front":
+                front.append(cls._build_slot_dict(d, row="front"))
+            elif cn == "slot_back":
+                back.append(cls._build_slot_dict(d, row="back"))
+        all_slots = front + back
+        return {"front": front, "back": back, "all_slots": all_slots}
+
+    @classmethod
+    def classify_bench_slots(
+        cls,
+        ctx: Any,
+        *,
+        screen_w: int = 1920,
+        screen_h: int = 1080,
+        policy_engine: Any = None,
+        field_slots: Any = None,
+    ) -> List[Dict[str, Any]]:
+        dets = getattr(ctx, "detections", None) or ()
+        benches = [cls._build_slot_dict(d, row="bench") for d in dets if d.get("class_name") == "slot_bench"]
+        return benches
+
+
 class LedgerPerceptionSyncer:
     """Thread-safe synchronizer translating PerceptionContext detections into BoardLedger state."""
     def __init__(self, trait_registry: Optional[TraitRegistry] = None) -> None: self._trait_registry = trait_registry
@@ -225,7 +293,7 @@ class LedgerPerceptionSyncer:
         )
         if shop_open_now: ledger._combat_dispatched_in_round = False
         if placement_mgr is not None: pm_cls = placement_mgr
-        else: from core.decision.placement_engine import PlacementManager; pm_cls = PlacementManager
+        else: pm_cls = _DefaultSlotClassifier
         policy_engine = getattr(ledger, "policy_engine", None); pm_result = pm_cls.classify_field_slots(ctx, screen_w=screen_w, screen_h=screen_h, policy_engine=policy_engine)
         pm_slots = pm_result.get("all_slots", []); prev_all_fields = list(ledger.field_slots); prev_all_benches = list(ledger.bench_slots); used_instance_ids: Set[str] = set()
 
@@ -302,8 +370,7 @@ class LedgerPerceptionSyncer:
         # 3. 备战席同步（X 轴排序、几何 slot_item 匹配、UUID/星级继承、商店遮挡冻结）
         if hasattr(pm_cls, "classify_bench_slots"): bench_dets = pm_cls.classify_bench_slots(ctx, screen_w=screen_w, screen_h=screen_h, policy_engine=policy_engine, field_slots=pm_slots)
         else:
-            from core.decision.placement_engine import PlacementManager
-            bench_dets = PlacementManager.classify_bench_slots(ctx, screen_w=screen_w, screen_h=screen_h, policy_engine=policy_engine, field_slots=pm_slots)
+            bench_dets = _DefaultSlotClassifier.classify_bench_slots(ctx, screen_w=screen_w, screen_h=screen_h, policy_engine=policy_engine, field_slots=pm_slots)
         bench_limit = min(int(GLOBAL_SETTINGS.bench.capacity_limit), int(GLOBAL_SETTINGS.bench.max_capacity))
         if bench_dets:
             ledger._bench_miss_frames = 0
@@ -373,7 +440,7 @@ class LedgerPerceptionSyncer:
                 if (not att_is_replace and ocr_max_pop is None and not getattr(ledger, "_max_capacity_observed", False) and ledger.current_pop > 0): ledger.max_capacity = ledger.current_pop
 
         # 4. 右区装备背包同步：slot_item 若几何归属于任意槽位，必须计入该角色 equipped_items
-        from core.decision.placement_engine import resolve_item_owner_slot
+        from core.state_machine.ui_helpers import resolve_item_owner_slot
 
         right_zone_x = int(screen_w * GLOBAL_SETTINGS.equipment.right_zone_x_ratio); max_items_per_hero = int(GLOBAL_SETTINGS.equipment.max_non_basic_per_hero)
         owner_slots = list(ledger.bench_slots) + list(ledger.field_slots); item_dets = []

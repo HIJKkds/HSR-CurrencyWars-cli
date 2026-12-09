@@ -57,7 +57,14 @@ def generate_stage_mineral_orbs(env: Any, stage_spec: Dict[str, Any], *, plane: 
 
 def _choose_modal_with_noise(env: Any, agent: Any, modal_kind: str, options: List[Dict[str, Any]]) -> Dict[str, Any]:
     if not options: return {}
-    chosen = agent.choose_modal_card(modal_kind, options, env) or options[0]; noise = float(getattr(getattr(env, "realism_cfg", None), "modal_ocr_noise_prob", 0.0) or 0.0)
+    if hasattr(agent, "choose_modal_card"):
+        chosen = agent.choose_modal_card(modal_kind, options, env) or options[0]
+    elif hasattr(agent, "choose_modal_option"):
+        idx = int(agent.choose_modal_option(env, modal_kind, options) or 0)
+        chosen = options[max(0, min(len(options) - 1, idx))]
+    else:
+        chosen = options[0]
+    noise = float(getattr(getattr(env, "realism_cfg", None), "modal_ocr_noise_prob", 0.0) or 0.0)
     if noise > 0.0 and len(options) > 1 and env.rng.random() < noise:
         others = [o for o in options if o is not chosen]
         if others:
@@ -69,7 +76,9 @@ def _resolve_env_select(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
     if not env.bundle.env_cards: return None
     opts = _draw_or_refresh(env, agent, "env_select", env.bundle.env_cards, _modal_count(env, "env_choices", 3))
     if not opts: return None
-    chosen = _choose_modal_with_noise(env, agent, "env_select", opts); title = _card_title(chosen); env.modifiers.selected_env = title; env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="env"))
+    chosen = _choose_modal_with_noise(env, agent, "env_select", opts); title = _card_title(chosen); env.modifiers.selected_env = title
+    if "白银时代" in title: env.modifiers.no_strategy_diff_penalty = True
+    env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="env"))
     return f"env:{title}", 1.0
 
 def _resolve_strategy_select(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
@@ -77,13 +86,15 @@ def _resolve_strategy_select(env: Any, agent: Any) -> Optional[Tuple[str, float]
     opts = _draw_or_refresh(env, agent, "strategy_select", env.bundle.strategy_cards, _modal_count(env, "strategy_choices", 3), exclude=set(env.modifiers.selected_strategies))
     if not opts: return None
     chosen = _choose_modal_with_noise(env, agent, "strategy_select", opts); title = _card_title(chosen)
-    if title: env.modifiers.selected_strategies.append(title)
+    if title:
+        env.modifiers.selected_strategies.append(title)
+        if hasattr(env, "_update_enemy_difficulty_from_option"): env._update_enemy_difficulty_from_option(title, chosen)
     env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="strategy")); return f"strategy:{title}", 1.0
 
 def _resolve_supply(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
     rng: random.Random = env.rng
-    try: n_opts = max(1, int((getattr(env.bundle, "supply_cfg", {}) or {}).get("option_count", 4) or 4))
-    except (TypeError, ValueError): n_opts = 4
+    try: n_opts = max(1, int((getattr(env.bundle, "supply_cfg", {}) or {}).get("option_count", 5) or 5))
+    except (TypeError, ValueError): n_opts = 5
     opts: List[Dict[str, Any]] = []; drawn_from_pool: Dict[str, int] = {}
     for idx in range(n_opts):
         hero, from_pool = env.pool.draw_crystal_hero_tracked(env.level, rng, three_star_roles=env.get_three_star_roles())

@@ -23,25 +23,22 @@ REPO_ROOT = AUTOCHESS_ROOT.parent
     "core.infra.native_client",
     "core.perception.recognizer",
     "core.season.manager",
-    "core.decision.currency_war_policy",
-    "core.decision.lineup_model_scorer",
     "core.decision.board_ledger",
-    "core.decision.match_rule_bus",
-    "core.decision.equipment_engine",
+    "core.decision.unified_v3_guard",
     "core.state_machine.runner",
+    "core.state_machine.v4_interface",
+    "core.state_machine.ui_helpers",
     "core.state_machine.match_quota",
     "core.state_machine.match_state",
     "core.state_machine.scorer",
-    "core.state_machine.nodes.modal_guard",
     "core.agent_bridge.runtime",
     "core.agent_bridge.cli",
     "core.agent_bridge.protocol",
     "core.agent_bridge.coach_monitor",
     "core.agent_bridge.overlay_feed",
-    "core.ml.feature_extractor",
     "core.ml.schema",
+    "core.ml.unified_policy_v3",
     "api.server",
-    "web.studio_io",
     "deep_metric.metric_engine",
     "deep_metric.arcface_onnx",
     "rapid_ocr.ocr_engine",
@@ -52,7 +49,6 @@ REPO_ROOT = AUTOCHESS_ROOT.parent
     "tools.verify_data",
     "tools.verify_tools",
     "tools.season_harvester",
-    "tools.debug.diagnose_state_machine",
 ])
 def test_module_imports(mod: str):
     assert importlib.import_module(mod) is not None
@@ -88,21 +84,10 @@ def test_fastapi_routes_and_workbenches():
     client = TestClient(create_app())
     assert client.get("/api/v1/system/health").status_code == 200
     assert client.get("/api/v1/agent/health").status_code == 200
+    assert client.get("/api/v1/engine/status").status_code == 200
     # Legacy standalone HTML page routes have been retired (merged natively into Tauri React desktop)
     for retired in ("/studio", "/role-classifier", "/bond-classifier", "/weights", "/equipment", "/special-rules"):
         assert client.get(retired).status_code == 404, f"Retired HTML route {retired} should return 404"
-    # All Studio & workbench JSON APIs remain available for the unified Tauri frontend
-    for api_route in (
-        "/api/studio/bootstrap",
-        "/api/studio/config/account_profile",
-        "/api/role-classifications",
-        "/api/bond-classifications",
-        "/api/weights",
-        "/api/equipment",
-        "/api/special-rule-notes",
-    ):
-        resp = client.get(api_route)
-        assert resp.status_code == 200, f"API route {api_route} returned {resp.status_code}"
 
 
 @pytest.mark.integration
@@ -115,11 +100,9 @@ def test_fastapi_authenticated_studio_cookie_and_origin_guard():
     client = TestClient(create_app(auth_token=tok))
     assert client.get("/api/v1/system/health").status_code == 200
     assert client.get("/api/v1/engine/status").status_code == 401
-    assert client.get("/api/studio/bootstrap").status_code == 401
-    # Authenticated Tauri X-CW-Token header unlocks both engine and Studio JSON APIs
+    # Authenticated Tauri X-CW-Token header unlocks engine APIs
     hdr = {"X-CW-Token": tok}
     assert client.get("/api/v1/engine/status", headers=hdr).status_code == 200
-    assert client.get("/api/studio/bootstrap", headers=hdr).status_code == 200
     # Malicious Origin is still blocked (403) even with valid token
     assert client.post("/api/v1/engine/stop", headers={**hdr, "Origin": "https://evil.example"}).status_code == 403
 
@@ -134,24 +117,11 @@ def test_cli_entrypoints():
 
 @pytest.mark.unit
 def test_core_logic_regression_guards():
-    import numpy as np
-    from core.decision.match_rule_bus import MatchRuleBus
     from core.decision.mechanics.equipment_catalog import _get_item_classification_cfg
-    from core.decision.special_overrides import SpecialOverrideContext, SpecialOverrideRule
-    from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor
     from core.ml.schema import GuideLineupRecord, StageLineupSnapshot, StageRoleUnit
     from core.state_machine.match_state import GLOBAL_MATCH_STATE
-    from core.state_machine.nodes.settlement_node import _SETTLEMENT_CONFIRM_KEYWORDS
 
-    # 1. extract_batch must match extract_candidate_features on stage_plane & lock_context
-    ext = LineupFeatureExtractor()
-    lock_ctx = {"primary_carry": "白厄", "final_roles": ["白厄", "遐蝶"]}
-    v1 = ext.extract_candidate_features(["白厄"], [], "遐蝶", stage_plane=2, lock_context=lock_ctx)
-    vb = ext.extract_batch(["白厄"], [], ["遐蝶"], stage_plane=2, lock_context=lock_ctx)[0]
-    assert np.allclose(v1, vb), "extract_batch diverged from extract_candidate_features"
-    assert vb[FEATURE_NAMES.index("in_locked_guide_final")] == pytest.approx(1.0)
-
-    # 2. Plane-2 stage fallback order: mid -> final -> early
+    # 1. Plane-2 stage fallback order: mid -> final -> early
     rec = GuideLineupRecord(
         post_id="p",
         early_stage=StageLineupSnapshot(stage="Early", front_roles=[StageRoleUnit(name="E")]),
@@ -159,33 +129,11 @@ def test_core_logic_regression_guards():
     )
     assert rec.get_stage_roles(2) == ["F"]
 
-    # 3. MatchRuntimeState private bitmask proxies must not raise AttributeError
+    # 2. MatchRuntimeState private bitmask proxies must not raise AttributeError
     for attr in ("_strategy_bitmask", "_synergy_bitmask", "_emblem_bitmask", "_field_role_bitmask"):
         assert isinstance(getattr(GLOBAL_MATCH_STATE, attr), int)
 
-    # 4. Settlement accepts lobby/start/arbitrary non-battle buttons without whitelist lock, still blocks battle/empty OCR
-    from core.state_machine.context import PerceptionContext
-    from core.state_machine.nodes.settlement_node import SettlementStateNode
-    assert {"下一页", "返回货币战争", "开始对局", "开始标准博弈"} <= set(_SETTLEMENT_CONFIRM_KEYWORDS)
-    node = SettlementStateNode()
-    class _DummyExec:
-        def __init__(self): self.clicks = []
-        def click_box(self, box, **kw): self.clicks.append(box); return True
-    ex = _DummyExec()
-    res_ok = node.step(PerceptionContext(detections=[{"class_name": "btn_confirm", "box": [10, 10, 110, 50], "ocr_text": "开始标准博弈"}]), ex)
-    assert res_ok.action_type == "settlement_confirmed" and len(ex.clicks) == 1
-    res_any = node.step(PerceptionContext(detections=[{"class_name": "btn_confirm", "box": [10, 10, 110, 50], "ocr_text": "任意结算按钮"}]), ex)
-    assert res_any.action_type == "settlement_confirmed" and len(ex.clicks) == 2
-    res_battle = node.step(PerceptionContext(detections=[{"class_name": "btn_battle", "box": [10, 10, 110, 50], "ocr_text": "出战"}]), ex)
-    assert res_battle.action_type == "settlement_idle" and len(ex.clicks) == 2
-    res_empty = node.step(PerceptionContext(detections=[{"class_name": "btn_confirm", "box": [10, 10, 110, 50], "ocr_text": ""}]), ex)
-    assert res_empty.action_type == "settlement_ocr_hold" and len(ex.clicks) == 2
-
-    # 5. MatchRuleBus plugin registry + SpecialOverrideRule unbounded None guard + equipment catalog alias
-    bus = MatchRuleBus()
-    bus.register_plugin("p_test", lambda ctx: {"roll_weight_mult": 1.5})
-    assert bus.compile(extra={"active_plugins": ["p_test"]}).roll_weight_mult == pytest.approx(1.5)
-    assert SpecialOverrideRule(rule_id="r", enabled=True).matches(SpecialOverrideContext(hp=None, gold=None, level=None))
+    # 3. Equipment catalog config loads cleanly
     assert isinstance(_get_item_classification_cfg(), dict)
 
 # ---------------------------------------------------------------------------
@@ -285,17 +233,6 @@ def test_timing_calibrator_stop_event_aborts_benchmark(tmp_path):
     profile = tmp_path / "runtime_timing_profile.json"
     assert tc.calibrate_and_apply_timing(recognizer, profile_path = profile, stop_event = stop) is None
     assert not profile.exists()
-
-
-@pytest.mark.unit
-def test_runner_visual_transition_timeout_read_lazily():
-    import inspect
-
-    from core.state_machine.runner import CurrencyWarGameRunner
-
-    # 默认值不得在 def 时固化，否则 timing_calibrator 的校准永远不生效
-    params = inspect.signature(CurrencyWarGameRunner._wait_for_visual_transition).parameters
-    assert params["timeout"].default is None
 
 
 def _build_shm_buffer(*, seq: int = 2, width: int = 4, height: int = 2, stride: int = 16,

@@ -23,6 +23,7 @@ from core.ml.iterative_awr_v3 import (
     _PLANE_NONLINEAR_PENALTY,
     _difficulty_weight,
     _oracle_action_for_env,
+    make_two_layer_ui_augmented_mask,
 )
 from core.ml.unified_policy_v3 import (
     UnifiedPolicyV3OnnxRunner,
@@ -158,6 +159,25 @@ def _worker_collect_chunk(args: Tuple[List[Tuple[str, int, str, str]], str, floa
             hp_list.append(float(np.clip(rec["hp_delta"], -40.0, 20.0)))
             at = rec["act_type"]
             action_type_hist[at] = action_type_hist.get(at, 0) + 1
+
+            if (len(act_list) % 2 == 0):
+                aug_mask = make_two_layer_ui_augmented_mask(
+                    f["action_mask"][0], int(rec["chosen_idx"]), step_parity=len(act_list)
+                )
+                if aug_mask is not None:
+                    aug_rej = int(rec["rejected_idx"])
+                    if aug_rej >= 0 and float(aug_mask[aug_rej]) < 0.5:
+                        aug_rej = -1
+                    g_list.append(f["global_feat"][0])
+                    e_list.append(f["entity_feat"][0])
+                    p_list.append(f["entity_present"][0])
+                    h_list.append(f["history_feat"][0])
+                    m_list.append(aug_mask)
+                    act_list.append(int(rec["chosen_idx"]))
+                    rej_list.append(aug_rej)
+                    wt_list.append(float(np.clip(adv_w * 0.85, 0.35, 5.5)))
+                    val_list.append(step_val)
+                    hp_list.append(float(np.clip(rec["hp_delta"], -40.0, 20.0)))
 
     if not g_list:
         return {}, {

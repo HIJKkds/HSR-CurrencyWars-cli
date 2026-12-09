@@ -9,7 +9,7 @@ from pathlib import Path
 def resolve_app_dir() -> Path:
     env_dir = os.environ.get("CW_APP_DIR") or os.environ.get("CW_WORKING_DIR")
     repo_root = Path(__file__).resolve().parent.parent
-    candidates = [Path(env_dir).expanduser().resolve() if env_dir else None, repo_root / "autochess", repo_root / "working"]
+    candidates = [Path(env_dir).expanduser().resolve() if env_dir else None, repo_root / "autochess"]
     for cand in candidates:
         if cand and (cand / "core" / "agent_bridge" / "cli.py").is_file():
             return cand

@@ -3,6 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { useAppStore } from "../store/appStore";
 import type { AgentFeedEntry, AgentFeedState, EngineStatus, MatchState } from "../types/api";
 import { bondReached, getActivePlaneIdx } from "../utils/match";
+import { formatActionHint } from "../utils/format";
 const HUD_ICE = "#9dd7ef";
 const FEED_ENTRY_LIMIT = 3;
 const PLANE_LABELS = ["一位面", "二位面", "三位面"];
@@ -141,7 +142,7 @@ export function HudOverlayPage() {
   const focusAlert = isRunning && !isForeground;
   const decisionBar = adminAlert ? "var(--hud-danger)" : focusAlert ? "var(--hud-warn)" : "var(--hud-accent)";
   const decisionText = adminAlert ? "需管理员权限 · 请在主窗口处理"
-    : focusAlert ? "游戏窗口未置顶 · 已暂停，切回游戏自动恢复" : matchState.action_hint || "已挂接至游戏右上角，按 F7 开始 / 暂停对局";
+    : focusAlert ? "游戏窗口未置顶 · 已暂停，切回游戏自动恢复" : formatActionHint(matchState.action_hint) || "已挂接至游戏右上角，按 F7 开始 / 暂停对局";
   const showDecisionRow = !agentActive || adminAlert;
   const activePlane = metrics.fromAgentFeed
     ? getActivePlaneIdx({ ...matchState, stage: metrics.stage, current_boss: "" })

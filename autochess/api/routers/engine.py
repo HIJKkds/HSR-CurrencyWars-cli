@@ -58,29 +58,6 @@ def get_status(request: Request):
 def get_state(request: Request):
     return request.app.state.ctx.engine_service.get_match_state().model_dump()
 
-@router.get("/lineup-model")
-def get_lineup_model_status(request: Request):
-    """返回统一阵容推理模型（ONNX + 官方三阶段攻略库）的实时状态、验证指标与激活攻略摘要。"""
-    # 运行时复用 Runner 的 policy_engine；空闲态复用服务级缓存单例（ONNX 会话内存泄漏根因）
-    pe = request.app.state.ctx.engine_service.get_readonly_policy_engine()
-    scorer = getattr(pe, "lineup_model_scorer", None)
-    available = bool(scorer is not None and getattr(scorer, "is_available", False))
-    meta = dict(getattr(scorer, "_meta", None) or {}) if scorer is not None else {}
-    from core.decision.boss_counter import evaluate_match_boss_plan
-    return {
-        "available": available,
-        "guides_count": len(getattr(scorer, "_guides", None) or ()) if scorer is not None else 0,
-        "model_type": meta.get("model_type", ""),
-        "exported_at": meta.get("exported_at", ""),
-        "val_metrics": meta.get("val_metrics", {}),
-        "main_bond": getattr(pe, "main_bond", ""),
-        "support_bond": getattr(pe, "support_bond", ""),
-        "support_bonds": list(pe.get_active_support_bonds()) if hasattr(pe, "get_active_support_bonds") else [],
-        "active_guide_summary": dict(getattr(pe, "active_guide_summary", None) or {}),
-        "lineup_commitment": dict(pe.get_lineup_commitment_snapshot()) if hasattr(pe, "get_lineup_commitment_snapshot") else {},
-        "boss_counter_plan": evaluate_match_boss_plan(current_plane=0).to_summary_dict(),
-    }
-
 @router.get("/logs")
 def get_logs(request: Request, limit: int = 100):
     return {"logs": [e.model_dump() for e in request.app.state.ctx.engine_service.get_logs(limit=limit)]}

@@ -1,10 +1,10 @@
-import { LayoutGrid, Layers, LineChart, Moon, Puzzle, Settings, SlidersHorizontal, Sun, type LucideIcon } from "lucide-react";
+import { LayoutGrid, LineChart, Moon, Puzzle, Settings, Sun, type LucideIcon } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { getRegisteredPages, type PageDefinition } from "../registry/modules";
 import { useAppStore } from "../store/appStore";
 const ICON_CLS = "w-[18px] h-[18px]";
 const RAIL_BTN = "w-full py-2 flex items-center justify-center text-fg-3 transition-colors hover:text-fg hover:bg-[var(--hover)]";
-const ICONS: Record<PageDefinition["icon"], LucideIcon> = { home: LayoutGrid, strategy: Layers, studio: SlidersHorizontal, report: LineChart, settings: Settings, plugin: Puzzle };
+const ICONS: Record<PageDefinition["icon"], LucideIcon> = { home: LayoutGrid, report: LineChart, settings: Settings, plugin: Puzzle };
 const renderIcon = (kind: PageDefinition["icon"]) => { const Icon = ICONS[kind] ?? Puzzle; return <Icon className={ICON_CLS} />; };
 export function SideRail() {
   const { activeTab, setActiveTab, theme, setTheme } = useAppStore(

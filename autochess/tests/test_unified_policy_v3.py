@@ -11,9 +11,6 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from core.decision.boss_counter import BossCounterProfile, MatchBossCounterPlan
-from core.decision.match_rule_bus import ActiveMatchRules
-from core.decision.special_overrides import ResolvedSpecialOverrides
 from core.decision.unified_v3_guard import (
     OFF_BUY_SLOT,
     OFF_EQUIP_PAIR,
@@ -46,66 +43,6 @@ from core.settings import GLOBAL_SETTINGS, UnifiedPolicySettings
 
 
 class TestUnifiedPolicyV3(unittest.TestCase):
-    def test_stage3_subjective_override_stripping_and_feature_vectors(self):
-        self.assertTrue(is_unified_v3_active(GLOBAL_SETTINGS))
-        raw_ov = ResolvedSpecialOverrides(
-            role_score_multipliers={"遐蝶": 1.8},
-            role_score_bonuses={"白厄": 25.0},
-            preferred_roles={"遐蝶"},
-            forbidden_roles={"波提欧"},
-            gold_floor_override=30,
-            interest_cap_override=7,
-            reroll_cost_override=1,
-            target_level_override=9,
-            suppress_reroll_below_target=True,
-            buy_exp_weight_mult=1.5,
-            matched_rule_ids=["r1"],
-        )
-        rules = ActiveMatchRules(
-            override_patch=raw_ov,
-            roll_weight_mult=1.4,
-            unit_pop_costs={"佩佩": 0},
-            locked_bench_roles=frozenset({"佩佩"}),
-            bond_biases={"追击": 20.0},
-            cost_tier_bonuses={5: 15.0},
-            item_weight_bonuses={"折叠小刀": 10.0},
-            force_front_roles=frozenset({"白厄"}),
-            priority_slot_1_carry=True,
-            matched_rule_ids=("r1",),
-        )
-        v3_settings = SimpleNamespace(unified_policy=UnifiedPolicySettings(enabled=True, disable_subjective_overrides=True))
-        self.assertTrue(is_unified_v3_active(v3_settings))
-        clean = sanitize_active_rules(rules, v3_settings)
-        # Objective rules preserved
-        self.assertEqual(clean.override_patch.forbidden_roles, {"波提欧"})
-        self.assertEqual(clean.override_patch.interest_cap_override, 7)
-        self.assertEqual(clean.override_patch.reroll_cost_override, 1)
-        self.assertEqual(dict(clean.unit_pop_costs), {"佩佩": 0})
-        self.assertIn("白厄", clean.force_front_roles)
-        # Subjective play-style overrides stripped
-        self.assertEqual(clean.override_patch.role_score_multipliers, {})
-        self.assertEqual(clean.override_patch.role_score_bonuses, {})
-        self.assertEqual(clean.override_patch.preferred_roles, set())
-        self.assertIsNone(clean.override_patch.target_level_override)
-        self.assertIsNone(clean.override_patch.suppress_reroll_below_target)
-        self.assertIsNone(clean.override_patch.buy_exp_weight_mult)
-        self.assertEqual(clean.roll_weight_mult, 1.0)
-        self.assertEqual(dict(clean.bond_biases), {})
-        self.assertEqual(dict(clean.cost_tier_bonuses), {})
-        self.assertFalse(clean.priority_slot_1_carry)
-
-        vec16 = clean.to_objective_feature_vector()
-        self.assertEqual(len(vec16), 16)
-        self.assertTrue(all(np.isfinite(x) for x in vec16))
-
-        prof = BossCounterProfile(boss_name="呼雷", active=True, severity="critical", weight=0.9, need_healer=True, need_cleanse=True, counter_bonds=("反击",))
-        plan = MatchBossCounterPlan(bosses=("呼雷", None, None), profiles=((2, prof),), counter_bonds=("反击",), need_healer=True, need_cleanse=True)
-        bvec = plan.to_feature_vector()
-        self.assertEqual(len(bvec), 8)
-        self.assertEqual(bvec[0], 1.0)
-        self.assertEqual(bvec[2], 1.0)
-        self.assertEqual(bvec[3], 1.0)
-
     def test_stage3_hard_guardrails_affordance_mask(self):
         # 1. Modal mutual exclusion
         modal_obs = {
@@ -354,12 +291,8 @@ class TestUnifiedPolicyV3(unittest.TestCase):
             ],
             extra_info={"gold": 2, "current_pop": 1, "max_pop": 5, "level": 5, "hp": 76, "stage": "2-3", "exp_progress": {"current": 8, "target": 20}},
         )
-        rules = ActiveMatchRules(
-            override_patch=ResolvedSpecialOverrides(interest_cap_override=7, reroll_cost_override=1, matched_rule_ids=["r_test"]),
-            matched_rule_ids=("r_test",),
-        )
         match_state = SimpleNamespace(hp=76, stage="2-3", win_streak=3, bosses=[None, "堕神之血•亚婆离", "冥魂渡者，死龙残躯，玻吕刻斯"])
-        obs, _ = build_live_v3_observation(ctx, StateID.SHOP_DECISION, match_state=match_state, active_rules=rules)
+        obs, _ = build_live_v3_observation(ctx, StateID.SHOP_DECISION, match_state=match_state)
 
         self.assertEqual(obs["shop_slots"][0]["cost"], 5)
         self.assertFalse(obs["affordance_mask"]["buy_slot"][0])  # gold=2 < cost=5
@@ -368,10 +301,8 @@ class TestUnifiedPolicyV3(unittest.TestCase):
         self.assertEqual(obs["parity_features_148"][134], 1.0)    # board_prep at cw_sim index 134
 
         feed = encode_observation_to_v3_tensors(obs)
-        # Global slice checks: parity[126..136], objective_rule_vec[148..164], boss_feature_vec[164..172]
+        # Global slice checks: parity[126..136]
         self.assertAlmostEqual(float(feed["global_feat"][0, 126]), 0.1, places=5)
-        self.assertAlmostEqual(float(feed["global_feat"][0, 148]), 1.0, places=5)  # has_interest_cap_override
-        self.assertAlmostEqual(float(feed["global_feat"][0, 164]), 1.0, places=5)  # has active boss profile
         # Equipped emblem & item count must be visible on field entity 0 (dims 5 and 11)
         self.assertAlmostEqual(float(feed["entity_feat"][0, 0, 5]), 2.0 / 3.0, places=5)
         self.assertAlmostEqual(float(feed["entity_feat"][0, 0, 11]), 1.0, places=5)
@@ -431,8 +362,8 @@ class TestUnifiedPolicyV3(unittest.TestCase):
                 {"class_name": "drop_mineral", "box": [620, 520, 660, 560], "center": (640, 540), "conf": 0.91},
                 {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "海瑟音", "star": 2, "equipped_items": ["梦境交织星徽"], "conf": 0.94},
                 {"class_name": "slot_bench", "box": [300, 820, 400, 920], "center": (350, 870), "role_name": "大丽花", "star": 1, "conf": 0.93},
-                {"class_name": "slot_item", "box": [80, 300, 130, 350], "center": (105, 325), "item_name": "精密拆装扳手", "conf": 0.95},
-                {"class_name": "slot_item", "box": [80, 370, 130, 420], "center": (105, 395), "item_name": "火力风暴潮", "conf": 0.95},
+                {"class_name": "slot_item", "box": [1755, 300, 1805, 350], "center": (1780, 325), "item_name": "精密拆装扳手", "conf": 0.95},
+                {"class_name": "slot_item", "box": [1755, 370, 1805, 420], "center": (1780, 395), "item_name": "火力风暴潮", "conf": 0.95},
             ],
             extra_info={"gold": 25, "current_pop": 1, "max_pop": 5, "level": 5, "hp": 80, "stage": "2-4", "affixes": ["正当防卫"], "account_profile": {"preset": "owned_2_1"}},
         )
@@ -492,7 +423,7 @@ class TestUnifiedPolicyV3(unittest.TestCase):
                 {"class_name": "btn_lock", "box": [120, 800, 180, 840], "center": (150, 820), "conf": 0.92},
                 {"class_name": "num_gold", "box": [1660, 940, 1780, 1010], "center": (1720, 975), "conf": 0.97},
                 {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "海瑟音", "star": 2, "conf": 0.94},
-                {"class_name": "slot_item", "box": [80, 370, 130, 420], "center": (105, 395), "item_name": "火力风暴潮", "conf": 0.95},
+                {"class_name": "slot_item", "box": [1755, 370, 1805, 420], "center": (1780, 395), "item_name": "火力风暴潮", "conf": 0.95},
             ],
             extra_info={"gold": 25, "current_pop": 1, "max_pop": 5, "level": 5, "hp": 80, "stage": "2-4"},
         )
@@ -551,7 +482,7 @@ class TestUnifiedPolicyV3(unittest.TestCase):
                 {"class_name": "btn_refresh", "box": [120, 950, 240, 1020], "center": (180, 985), "conf": 0.96},
                 {"class_name": "num_gold", "box": [1660, 940, 1780, 1010], "center": (1720, 975), "conf": 0.97},
                 {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "桑博", "star": 2, "conf": 0.94},
-                {"class_name": "slot_item", "box": [80, 370, 130, 420], "center": (105, 395), "item_name": "火力风暴潮", "conf": 0.95},
+                {"class_name": "slot_item", "box": [1755, 370, 1805, 420], "center": (1780, 395), "item_name": "火力风暴潮", "conf": 0.95},
                 {"class_name": "drop_mineral", "box": [500, 500, 540, 540], "center": (520, 520), "conf": 0.93},
             ],
             extra_info={"gold": 40, "current_pop": 1, "max_pop": 5, "level": 5, "hp": 72, "stage": "2-2"},
@@ -603,7 +534,7 @@ class TestUnifiedPolicyV3(unittest.TestCase):
                 {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
                 {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "海瑟音", "star": 2, "conf": 0.94},
                 {"class_name": "slot_bench", "box": [300, 820, 400, 920], "center": (350, 870), "role_name": "海瑟音", "star": 1, "conf": 0.93},
-                {"class_name": "slot_item", "box": [80, 300, 130, 350], "center": (105, 325), "item_name": "未知奇怪图标_xyz", "conf": 0.95},
+                {"class_name": "slot_item", "box": [1755, 300, 1805, 350], "center": (1780, 325), "item_name": "未知奇怪图标_xyz", "conf": 0.95},
             ],
             extra_info={"gold": 10, "current_pop": 1, "max_pop": 4, "level": 4, "hp": 85, "stage": "1-5"},
         )
@@ -616,7 +547,7 @@ class TestUnifiedPolicyV3(unittest.TestCase):
             detections=[
                 {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
                 {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "海瑟音", "star": 2, "conf": 0.94},
-                {"class_name": "slot_item", "box": [80, 370, 130, 420], "center": (105, 395), "item_name": "火力风暴潮", "conf": 0.95},
+                {"class_name": "slot_item", "box": [1755, 370, 1805, 420], "center": (1780, 395), "item_name": "火力风暴潮", "conf": 0.95},
             ],
             extra_info={"gold": 0, "current_pop": 1, "max_pop": 1, "level": 1, "hp": 85, "stage": "1-6"},
         )
@@ -715,8 +646,8 @@ class TestUnifiedPolicyV3(unittest.TestCase):
                 {"class_name": "drop_mineral", "box": [700, 740, 760, 800], "center": (730, 770), "conf": 0.95},
                 {"class_name": "slot_front", "box": [800, 650, 980, 830], "center": (890, 740), "role_name": "海瑟音", "star": 2, "conf": 0.94},
                 {"class_name": "slot_bench", "box": [400, 1210, 540, 1360], "center": (470, 1285), "role_name": "大丽花", "star": 1, "conf": 0.93},
-                {"class_name": "slot_item", "box": [110, 440, 180, 510], "center": (145, 475), "item_name": "精密拆装扳手", "conf": 0.95},
-                {"class_name": "slot_item", "box": [110, 540, 180, 610], "center": (145, 575), "item_name": "火力风暴潮", "conf": 0.95},
+                {"class_name": "slot_item", "box": [2325, 440, 2395, 510], "center": (2360, 475), "item_name": "精密拆装扳手", "conf": 0.95},
+                {"class_name": "slot_item", "box": [2325, 540, 2395, 610], "center": (2360, 575), "item_name": "火力风暴潮", "conf": 0.95},
             ],
             extra_info={"gold": 25, "current_pop": 1, "max_pop": 5, "level": 5, "hp": 80, "stage": "2-4"},
         )
@@ -961,6 +892,195 @@ class TestUnifiedPolicyV3(unittest.TestCase):
             src = (Path(__file__).resolve().parents[2] / rel).read_text(encoding="utf-8")
             for forbidden_tok in ("梦境交织星徽", "大丽花", "花火", "三月七", "三月兔", "佩佩"):
                 self.assertNotIn(forbidden_tok, src, f"{forbidden_tok} leaked into {rel}")
+
+    def test_stage11_equipped_slot_item_never_leaks_into_bag_items(self):
+        """Regression: YOLO `slot_item` icons attached to deployed/benched heroes must NEVER enter wearable `bag_items`."""
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.unified_v3_bridge import build_live_v3_observation
+
+        # Case A: Equipped icons on center hero (x=670), rightmost hero inside right_zone (x=1510),
+        # stray left icon (x=105), plus ONE genuine right-side bag item (x=1780).
+        ctx_mix = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
+                {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "那刻夏", "star": 2, "equipped_items": ["火力风暴潮"], "conf": 0.95},
+                {"class_name": "slot_item", "box": [650, 540, 690, 580], "center": (670, 560), "item_name": "火力风暴潮", "conf": 0.94},
+                {"class_name": "slot_front", "box": [1440, 440, 1580, 560], "center": (1510, 500), "role_name": "知更鸟", "star": 2, "equipped_items": ["永动机"], "conf": 0.95},
+                {"class_name": "slot_item", "box": [1490, 540, 1530, 580], "center": (1510, 560), "item_name": "永动机", "conf": 0.94},
+                {"class_name": "slot_item", "box": [80, 370, 130, 420], "center": (105, 395), "item_name": "星航履", "conf": 0.93},
+                {"class_name": "slot_item", "box": [1755, 360, 1805, 410], "center": (1780, 385), "item_name": "胜利之旗", "conf": 0.95},
+            ],
+            extra_info={"gold": 10, "current_pop": 2, "max_pop": 4, "level": 4, "hp": 90, "stage": "1-6"},
+        )
+        obs_mix, ui_mix = build_live_v3_observation(ctx_mix, StateID.COMBAT)
+        self.assertEqual(obs_mix["bag_items"], ["胜利之旗"])
+        self.assertEqual(ui_mix["bag_centers"], [(1780, 385)])
+
+        # Case B: Only hero-equipped slot_items visible -> bag_items & equip affordance MUST be empty
+        ctx_equipped_only = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
+                {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "那刻夏", "star": 2, "equipped_items": ["火力风暴潮"], "conf": 0.95},
+                {"class_name": "slot_item", "box": [650, 540, 690, 580], "center": (670, 560), "item_name": "火力风暴潮", "conf": 0.94},
+            ],
+            extra_info={"gold": 10, "current_pop": 1, "max_pop": 4, "level": 4, "hp": 90, "stage": "1-6"},
+        )
+        obs_eq, _ = build_live_v3_observation(ctx_equipped_only, StateID.COMBAT)
+        self.assertEqual(obs_eq["bag_items"], [])
+        self.assertEqual(obs_eq["affordance_mask"]["equip"], [])
+
+    def test_stage12_live_bridge_anti_thrash_direct_shop_and_field_wiring(self):
+        """Verify direct v3_shop_open, sell_field guard, record_retract, bounce/buy_exp suppression, and match_bosses/enemy_affixes/characters wiring."""
+        from unittest.mock import patch
+        from core.decision.board_ledger import BoardLedger
+        from core.infra.action import ActionExecutor
+        from core.state_machine.base import StateID
+        from core.state_machine.context import PerceptionContext
+        from core.state_machine.unified_v3_bridge import UnifiedPolicyV3LiveBridge, build_live_v3_observation
+
+        onnx_path = Path(__file__).resolve().parents[1] / "data" / "ml" / "unified_policy_v3.onnx"
+        live_cfg = SimpleNamespace(unified_policy=UnifiedPolicySettings(enabled=True, min_confidence=0.05))
+        bridge = UnifiedPolicyV3LiveBridge(settings=live_cfg, onnx_path=onnx_path)
+        exe = ActionExecutor(dry_run=True)
+
+        # 1. COMBAT with unopened shop + num_gold visible -> direct v3_shop_open (no legacy CombatStateNode split-brain)
+        ledger_unopened = BoardLedger()
+        ledger_unopened.round_shop_opened = False
+        ledger_unopened.current_gold = 18
+        ctx_open = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
+                {"class_name": "num_gold", "box": [1660, 940, 1780, 1010], "center": (1720, 975), "conf": 0.96},
+                {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "那刻夏", "star": 1, "conf": 0.94},
+            ],
+            extra_info={"gold": 18, "current_pop": 1, "max_pop": 4, "level": 4, "hp": 90, "stage": "1-3"},
+        )
+        res_open = bridge.try_execute_live(ctx_open, StateID.COMBAT, exe, board_ledger=ledger_unopened)
+        self.assertIsNotNone(res_open)
+        self.assertEqual(res_open.action_type, "v3_shop_open")
+        self.assertEqual(res_open.next_state, StateID.SHOP_DECISION)
+        self.assertEqual(ledger_unopened.shop_open_attempts, 1)
+
+        # 2. sell_field blocked in live board_prep when bench has open space & board is not over-cap; guard caps at 1/round
+        ctx_board_safe = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
+                {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "那刻夏", "star": 2, "conf": 0.95},
+                {"class_name": "slot_front", "box": [800, 440, 940, 560], "center": (870, 500), "role_name": "知更鸟", "star": 1, "conf": 0.95},
+            ],
+            extra_info={"gold": 10, "current_pop": 2, "max_pop": 4, "level": 4, "hp": 90, "stage": "1-5"},
+        )
+        obs_safe, _ = build_live_v3_observation(ctx_board_safe, StateID.COMBAT)
+        self.assertFalse(any(obs_safe["affordance_mask"]["sell_field"]))
+        guard_obs = {
+            "affordance": "board_prep",
+            "max_pop": 4,
+            "field_units": [{"role_name": "那刻夏", "zone": "front"}, {"role_name": "知更鸟", "zone": "front"}],
+            "bench_units": [],
+            "shop_slots": [],
+            "bag_items": [],
+            "action_history": [{"type": "sell_field", "valid": True}],
+            "affordance_mask": {"affordance": "board_prep", "sell_field": [True, True], "end_prep": True},
+        }
+        gm = build_unified_affordance_mask(guard_obs, enforce_hard_guardrails=True)
+        self.assertEqual(gm[OFF_SELL_FIELD + 0], 0.0)
+        self.assertEqual(gm[OFF_SELL_FIELD + 1], 0.0)
+
+        # 3. BoardLedger.record_retract moves unit from field to bench and updates current_pop
+        ledger_ret = BoardLedger()
+        ledger_ret.update_field_slot(0, "那刻夏", star=2, is_occupied=True, center=(670, 500))
+        ledger_ret.update_bench_slot(0, "", star=1, is_occupied=False, center=(350, 870))
+        self.assertTrue(ledger_ret.record_retract("那刻夏", from_pos=(670, 500), to_pos=(350, 870)))
+        self.assertFalse(ledger_ret.field_slots.get_by_id(0).is_occupied)
+        self.assertTrue(ledger_ret.bench_slots.get_by_id(0).is_occupied)
+        self.assertEqual(ledger_ret.bench_slots.get_by_id(0).role_name, "那刻夏")
+
+        # 4. Single-frame bounced equip is immediately suppressed on next frame (<=1 attempt)
+        bridge.reset_history()
+        ledger_eq = BoardLedger()
+        ledger_eq.round_shop_opened = True
+        ctx_eq = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_battle", "box": [1720, 900, 1880, 990], "center": (1800, 945), "conf": 0.97},
+                {"class_name": "slot_front", "box": [600, 440, 740, 560], "center": (670, 500), "role_name": "海瑟音", "star": 2, "conf": 0.94},
+                {"class_name": "slot_item", "box": [1755, 370, 1805, 420], "center": (1780, 395), "item_name": "火力风暴潮", "conf": 0.95},
+            ],
+            extra_info={"gold": 0, "current_pop": 1, "max_pop": 1, "level": 1, "hp": 85, "stage": "1-6"},
+        )
+        obs_e1, ui_e1 = build_live_v3_observation(ctx_eq, StateID.COMBAT, board_ledger=ledger_eq)
+        fake_eq = {
+            "state_id": "combat", "ui_layer": "board_prep", "affordance": "board_prep", "action_idx": 73,
+            "action": {"type": "equip", "bag_idx": 0, "unit_idx": 0}, "confidence": 0.95, "top3": [],
+            "value": 0.5, "hp_delta": 0.0, "latency_ms": 1.0, "obs": obs_e1, "ui_targets": ui_e1,
+        }
+        with patch.object(bridge, "infer", return_value=fake_eq):
+            r_eq = bridge.try_execute_live(ctx_eq, StateID.COMBAT, exe, board_ledger=ledger_eq)
+        self.assertIsNotNone(r_eq)
+        self.assertEqual(r_eq.action_type, "v3_equip:0->0")
+        # Next frame with identical bag item still sitting there -> immediately blocked!
+        bridge._check_stagnant_feedback(ctx_eq, StateID.COMBAT, board_ledger=ledger_eq)
+        obs_e2, _ = build_live_v3_observation(
+            ctx_eq, StateID.COMBAT, board_ledger=ledger_eq,
+            blocked_drag_keys=bridge._get_blocked_drag_keys(),
+            blocked_equip_item_roles=bridge._round_blocked_equip_item_roles,
+        )
+        self.assertFalse(obs_e2["affordance_mask"]["equip"][0][0])
+
+        # 5. Single-frame stagnant buy_exp is immediately suppressed for rest of round
+        bridge.reset_history()
+        ctx_exp = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "btn_buy_exp", "box": [120, 860, 240, 940], "center": (180, 900), "conf": 0.96},
+                {"class_name": "num_gold", "box": [1660, 940, 1780, 1010], "center": (1720, 975), "conf": 0.97},
+            ],
+            extra_info={"gold": 12, "current_pop": 3, "max_pop": 4, "level": 4, "hp": 90, "stage": "1-6"},
+        )
+        obs_x1, ui_x1 = build_live_v3_observation(ctx_exp, StateID.SHOP_DECISION)
+        fake_exp = {
+            "state_id": "shop_decision", "ui_layer": "shop_overlay", "affordance": "board_prep", "action_idx": 0,
+            "action": {"type": "buy_exp"}, "confidence": 0.99, "top3": [],
+            "value": 0.5, "hp_delta": 0.0, "latency_ms": 1.0, "obs": obs_x1, "ui_targets": ui_x1,
+        }
+        with patch.object(bridge, "infer", return_value=fake_exp):
+            r_exp = bridge.try_execute_live(ctx_exp, StateID.SHOP_DECISION, exe)
+        self.assertIsNotNone(r_exp)
+        self.assertEqual(r_exp.action_type, "v3_buy_exp")
+        # Next frame: gold still 12, level still 4 -> buy_exp suppressed!
+        bridge._check_stagnant_feedback(ctx_exp, StateID.SHOP_DECISION)
+        self.assertTrue(bridge._round_buy_exp_blocked)
+        obs_x2, _ = build_live_v3_observation(ctx_exp, StateID.SHOP_DECISION, blocked_buy_exp=bridge._round_buy_exp_blocked)
+        self.assertFalse(obs_x2["affordance_mask"]["buy_exp"])
+
+        # 6. Real GLOBAL_MATCH_STATE attributes (match_bosses / enemy_affixes) + user_account_profile.json "characters"
+        ms_real = SimpleNamespace(
+            hp=82, stage="2-3", win_streak=1,
+            match_bosses=(None, "堕神之血•亚婆离", "冥魂渡者，死龙残躯，玻吕刻斯"),
+            enemy_affixes=("正当防卫",),
+        )
+        ctx_wire = PerceptionContext(
+            resolution=(1920, 1080),
+            detections=[
+                {"class_name": "slot_bench", "box": [300, 820, 400, 920], "center": (350, 870), "role_name": "大黑塔", "star": 1, "conf": 0.95},
+            ],
+            extra_info={
+                "gold": 20, "current_pop": 0, "max_pop": 5, "level": 5, "hp": 82, "stage": "2-3",
+                "account_profile": {"enabled": True, "characters": {"大黑塔": {"owned": True, "eidolon": 2, "signature_lightcone": True}}},
+            },
+        )
+        obs_w, _ = build_live_v3_observation(ctx_wire, StateID.COMBAT, match_state=ms_real)
+        self.assertIn("堕神之血•亚婆离", obs_w["match_bosses"])
+        self.assertIn("正当防卫", obs_w["affixes"])
+        feed_w = encode_observation_to_v3_tensors(obs_w)
+        self.assertEqual(float(feed_w["global_feat"][0, 164]), 1.0)  # boss profile active
+        self.assertGreater(float(feed_w["global_feat"][0, 0]), 0.0)  # affix active
+        self.assertGreater(float(feed_w["entity_feat"][0, 10, 6]), 0.5)  # 大黑塔 owned E2S1 account_power_signal > 0.5
 
 
 if __name__ == "__main__":

@@ -563,7 +563,7 @@
       "category": "normal",
       "normal_tier": "flat_stat",
       "consumable_role": null,
-      "power_score": 0.36,
+      "power_score": 0.68,
       "early_scaling_bonus": 0.35,
       "plane_decay": [
         0.75,
@@ -571,13 +571,13 @@
         0.8
       ],
       "best_archetypes": [
-        "少女乐队",
-        "持续伤害",
+        "梦境交织",
         "击破",
-        "幻月游戏"
+        "少女乐队",
+        "持续伤害"
       ],
-      "reasoning": "轮滑鞋+以太钻头合成，每10点速度转2%前台强度/1%后台强度；因S2反重力皮靴退环境且风暴潮/反螺旋舞步全面胜出，优先级大幅下滑。",
-      "community_sentiment": "S2评T3，双鞋玩法没落后几乎无人问津，仅极少数高速转化体系备选。",
+      "reasoning": "轮滑鞋+以太钻头合成，每10点速度转2%前台强度/1%后台强度；在S2梦境交织体系（尤其大丽花）中作为核心速度转化BIS装表现出色。",
+      "community_sentiment": "S2评T1.5~T2（体系特化BIS），梦境交织/大丽花等高速转化体系优选，不再是无人问津的T3废装。",
       "evidence_sources": [
         "SSOT:autochess/data/equipment.json",
         "SSOT:autochess/data/equipment_synthesis_tree.json",
@@ -911,7 +911,7 @@
       "category": "normal",
       "normal_tier": "flat_stat",
       "consumable_role": null,
-      "power_score": 0.62,
+      "power_score": 0.8,
       "early_scaling_bonus": 0.45,
       "plane_decay": [
         0.95,
@@ -925,7 +925,7 @@
         "幻月游戏"
       ],
       "reasoning": "折叠小刀+和平手枪合成，23名角色推荐且前期全队即战力优秀；但在A8_20中后期全队固定+25%强度容易被高倍率稀释，且小刀优先留给风暴潮/电锯。",
-      "community_sentiment": "S2评T2，全队+25%前/后台强度很稳，但占用稀缺折叠小刀导致优先级受限。",
+      "community_sentiment": "S2评T1/S-utility，全队+25%前/后台强度很稳，前期即战力与后期团队光环兼具。",
       "evidence_sources": [
         "SSOT:autochess/data/equipment.json",
         "SSOT:autochess/data/equipment_synthesis_tree.json",
@@ -1147,7 +1147,7 @@
         "能量"
       ],
       "reasoning": "轮滑鞋+和平手枪合成，后台进战行动提前50%（特权版100%），解决A8_20开局抢轴与先手启动痛点，基础属性亦优秀。",
-      "community_sentiment": "S2评T0.5，开局抢先手拉条神装，周日/花火/阮梅/知更鸟等极度好用。",
+      "community_sentiment": "S2评T0.5，开局抢先手拉条神装，周日/花火/知更鸟等极度好用。",
       "evidence_sources": [
         "SSOT:autochess/data/equipment.json",
         "SSOT:autochess/data/equipment_synthesis_tree.json",
@@ -1261,7 +1261,7 @@
       "category": "normal",
       "normal_tier": "rare_multiplier",
       "consumable_role": null,
-      "power_score": 0.78,
+      "power_score": 0.86,
       "early_scaling_bonus": 0.45,
       "plane_decay": [
         0.85,
@@ -1275,7 +1275,7 @@
         "小小巨人"
       ],
       "reasoning": "幸运星+以太钻头合成，全队+12%幸运一击率且可叠加抵抗4次控制，19名角色推荐；既补全队稀缺幸运暴击乘区又防A8_20强控断轴，中后期极稳。",
-      "community_sentiment": "S2评T1，后期万用光环增伤+4次免控，多余装备必合功能乘区装。",
+      "community_sentiment": "S2评T0.5/S-utility，后期万用光环增伤+4次免控，绯英等主C也可兼容作为功能乘区装。",
       "evidence_sources": [
         "SSOT:autochess/data/equipment.json",
         "SSOT:autochess/data/equipment_synthesis_tree.json",
@@ -3759,7 +3759,7 @@
         "能量"
       ],
       "reasoning": "【电磁弹射器】的特权升格版，核心机制与基础版一致但关键数值/倍率大幅强化（约1.5~2倍）；轮滑鞋+和平手枪合成，后台进战行动提前50%（特权版100%），解决A8_20开局抢轴与先手启动痛点，基础属性亦优秀。",
-      "community_sentiment": "【电磁弹射器】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T0.5，开局抢先手拉条神装，周日/花火/阮梅/知更鸟等极度好用。",
+      "community_sentiment": "【电磁弹射器】的特权高配版，通过特权赋予卡/千星特权卡/特权武装箱获取，实战强度显著高于基础版。S2评T0.5，开局抢先手拉条神装，周日/花火/知更鸟等极度好用。",
       "evidence_sources": [
         "SSOT:autochess/data/equipment.json",
         "SSOT:autochess/data/equipment_synthesis_tree.json",
@@ -5332,7 +5332,6 @@
       "avoid": [
         "反螺旋舞步",
         "信心注入器",
-        "胜利之旗",
         "光能盾牌"
       ]
     },

@@ -1200,7 +1200,8 @@
         "elation_aha",
         "lucky_strike",
         "aoe",
-        "high_freq"
+        "high_freq",
+        "elation_carry"
       ],
       "early_tempo_power": 0.5,
       "late_ceiling_power": 0.82,
@@ -1211,7 +1212,7 @@
         "affinity_score": 0.82,
         "notes": "千星商会+欢愉双羁绊，欢愉技能吃100%阿哈属性；叠满幸运一击后具备秒Boss上限，但千星商会6层需将其追3星成本偏高。"
       },
-      "community_tier": "B",
+      "community_tier": "A",
       "community_sentiment": "上限极高的幸运一击/欢愉4费C：叠高幸运一击可一击秒杀Boss，但在全试用A8_20下受限于欢愉整体强度与千星商会追3门槛，稳定性不如刃/雪衣/那刻夏。",
       "reasoning": "结合旧v1(B/64.0，sim_clear=42.9%)与Reddit/YouTube S2评测，属于高爆发但吃胡度的B档主C。",
       "evidence_sources": [
@@ -1936,7 +1937,7 @@
         "affinity_score": 0.7,
         "notes": "黄金大饭店+召唤双羁绊；3费全试用数值吃紧，且极度被「困于追忆」(每次召唤扣5AV)词缀天克，除非配雪衣锁倒计时。"
       },
-      "community_tier": "Trap",
+      "community_tier": "B",
       "community_sentiment": "全试用环境典型陷阱主C：脱离高星魂与专配后输出乏力，又被召唤扣AV词缀死克；与白厄/万敌并列黄金大饭店全试用避坑三人组。",
       "reasoning": "旧v1(A/76.9)将其列为豁免低费主C严重高估；S2 CN全试用榜单将其排在倒数梯队，结合困于追忆词缀风险明确下调至Trap。",
       "evidence_sources": [
@@ -2421,7 +2422,8 @@
         "ult_loop",
         "high_freq",
         "energy_battery",
-        "elation_aha"
+        "elation_aha",
+        "elation_carry"
       ],
       "early_tempo_power": 0.72,
       "late_ceiling_power": 0.84,
@@ -2432,7 +2434,7 @@
         "affinity_score": 0.82,
         "notes": "幻月游戏+能量2费核，早期拿永动机即可强势滚雪球；全试用下比银狼LV.999稳定得多，但惧怕「能量消逝」词缀。"
       },
-      "community_tier": "A",
+      "community_tier": "S",
       "community_sentiment": "稳健的2费幻月/能量过渡兼成型C：全试用环境下性价比远胜银狼，早拿永动机即可顺滑锁血吃分，但在A8_20终极上限略逊雪衣/刃/那刻夏。",
       "reasoning": "旧v1(S+/89.4，sim_clear=100%)略微高估其终盘绝对统治力，S2社区榜单位于中上A/B交界，综合评定A档(高下限稳血核)。",
       "evidence_sources": [
@@ -2644,7 +2646,7 @@
         "affinity_score": 0.55,
         "notes": "原型奇美拉「蜜果羹」(1星生命增幅+10%)收益平庸；S2失去永久叠血必须靠黄金大饭店专属菜，后台仅给1号位30%增伤完全不如刃/克拉拉/云璃。"
       },
-      "community_tier": "Trap",
+      "community_tier": "C",
       "community_sentiment": "S2惨遭大砍的头号陷阱卡：失去永久生命叠层后输出与坦度双崩，反击位被刃与克拉拉全面碾压，连CN主播评测都直言全员唯独万敌最难上场。",
       "reasoning": "旧v1(C/26.9)与S2社区评测(倒数第四、everything's viable except Mydei)高度一致，明确列为Trap。",
       "evidence_sources": [
@@ -3089,9 +3091,10 @@
       "mechanic_tags": [
         "elation_aha",
         "speed_amp",
-        "single_target"
+        "single_target",
+        "early_trap"
       ],
-      "early_tempo_power": 0.42,
+      "early_tempo_power": 0.1,
       "late_ceiling_power": 0.38,
       "scaling_equip_affinity": 0.42,
       "rare_mult_affinity": 0.48,
@@ -3100,7 +3103,7 @@
         "affinity_score": 0.65,
         "notes": "4费削成1费后丢失AOE与专属欢愉技，后台战技不再触发银狼战利品箱；唯一价值是1/4少女乐队提速挂件与凑幻月/欢愉羁绊。"
       },
-      "community_tier": "Trap",
+      "community_tier": "C",
       "community_sentiment": "S2削废的1费纯羁绊挂件：输出几乎为零、不再给银狼叠箱子，切忌给她穿输出装或追3星，仅在凑4少女乐队/欢愉/幻月羁绊数时白板挂机。",
       "reasoning": "旧v1(B/63.9)未反映4->1费重做后的机制削弱；S2社区榜单(倒数第三)与Reddit均直言火花几乎不做事，定为Trap。",
       "evidence_sources": [
@@ -3117,7 +3120,9 @@
       "solo_sustain_grade": "none",
       "global_scaling": "none",
       "carry_lifecycle": "standard",
-      "rigid_partners": []
+      "rigid_partners": [],
+      "early_trap": true,
+      "late_synergy_filler_only": true
     },
     {
       "role_name": "灵砂",

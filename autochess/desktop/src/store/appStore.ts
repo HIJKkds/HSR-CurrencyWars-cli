@@ -9,7 +9,6 @@ import type {
   AgentFeedState, BackendState, EngineStatus, ExtensionModuleInfo, GameProcessStatus, HotkeyStatus, LogEntry, MatchState,
   SavedMatchSession, SeasonCatalog, ThemeMode, ToolSwitches, UserPreferences, WsEnvelope,
 } from "../types/api";
-import type { StudioTabId } from "../types/studio";
 import { formatError } from "../utils/format";
 import { usePreviewStore } from "./previewStore";
 const INITIAL_GAME: GameProcessStatus = {
@@ -49,8 +48,6 @@ let lastQuotaReached = false;
 let authErrorNotified = false;
 /** 「游戏关闭后退出程序」的退出请求幂等标记，防止 game.closed 重复投递导致重复退出流程 */
 let exitWithGameRequested = false;
-let wishlistSeq = 0;
-let wishlistBaseline: string[] | null = null;
 const pendingWeightTimers = new Map<string, number>();
 const committedWeights = new Map<string, number>();
 const weightRequestSeq = new Map<string, number>();
@@ -59,7 +56,7 @@ const TARGET_MATCHES_STORAGE_KEY = "cw_target_matches";
 const readInitialDryRun = (): boolean => { try { return window.localStorage.getItem(DRY_RUN_STORAGE_KEY) === "true"; } catch { return false; } };
 const readInitialTargetMatches = (): number => { try { const n = Number(window.localStorage.getItem(TARGET_MATCHES_STORAGE_KEY) || "0"); return Number.isFinite(n) && n >= 0 ? Math.min(999, Math.trunc(n)) : 0; } catch { return 0; } };
 export interface AppState {
-  apiConnected: boolean; activeTab: string; studioSubTab: StudioTabId; logDrawerOpen: boolean; cmdPaletteOpen: boolean; hudVisible: boolean; toast: string | null;
+  apiConnected: boolean; activeTab: string; logDrawerOpen: boolean; cmdPaletteOpen: boolean; hudVisible: boolean; toast: string | null;
   gameStatus: GameProcessStatus; engineStatus: EngineStatus; matchState: MatchState; seasonCatalog: SeasonCatalog | null; preferences: UserPreferences;
   tools: ToolSwitches; logs: LogEntry[]; extensions: ExtensionModuleInfo[]; backendState: BackendState; hotkeyStatuses: HotkeyStatus[];
   agentFeed: AgentFeedState;
@@ -72,14 +69,12 @@ export interface AppState {
   refreshSavedSession: () => Promise<void>;
   resumeSavedSession: () => Promise<void>;
   deleteSavedSession: () => Promise<void>;
-  bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setStudioSubTab: (sub: StudioTabId) => void; openStudioTab: (sub?: StudioTabId) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
+  bootstrap: () => Promise<void>; setActiveTab: (tab: string) => void; setLogDrawerOpen: (open: boolean) => void; setCmdPaletteOpen: (open: boolean) => void;
   showToast: (msg: string) => void; clearToast: () => void; clearLogs: () => void;
   recheckGame: () => Promise<void>; toggleRun: () => Promise<void>; stopRun: () => Promise<void>; emergencyAbort: () => Promise<void>;
   captureOnce: () => Promise<void>; toggleHud: () => Promise<void>; releaseAgentTakeover: () => Promise<void>; setTheme: (theme: ThemeMode) => Promise<void>;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>; updateTools: (patch: Partial<ToolSwitches>) => Promise<void>;
   refreshHotkeyStatuses: () => Promise<void>; updateHotkeys: (patch: Record<string, string>) => Promise<void>;
-  toggleWishlistHero: (heroName: string) => Promise<void>;
-  updateWeight: (kind: "environment" | "strategy", title: string, value: number) => Promise<void>;
 }
 const applyThemeAttr = (theme: ThemeMode): void => { document.documentElement.setAttribute("data-theme", theme); };
 export const useAppStore = create<AppState>((set, get) => {
@@ -283,7 +278,7 @@ export const useAppStore = create<AppState>((set, get) => {
     else SIMPLE_TOPICS[env.topic]?.(env.data);
   };
   return {
-    apiConnected: false, activeTab: "home", studioSubTab: "account_profile", logDrawerOpen: false, cmdPaletteOpen: false, hudVisible: false, toast: null,
+    apiConnected: false, activeTab: "home", logDrawerOpen: false, cmdPaletteOpen: false, hudVisible: false, toast: null,
     gameStatus: INITIAL_GAME, engineStatus: INITIAL_ENGINE, matchState: INITIAL_MATCH, seasonCatalog: null,
     preferences: INITIAL_PREFS, tools: INITIAL_TOOLS, logs: [], extensions: [], backendState: INITIAL_BACKEND_STATE,
     hotkeyStatuses: [], agentFeed: INITIAL_AGENT_FEED, savedSession: null, dryRunMode: readInitialDryRun(), targetMatches: readInitialTargetMatches(), pendingAction: null,
@@ -304,8 +299,6 @@ export const useAppStore = create<AppState>((set, get) => {
     },
     clearLogs: () => set({ logs: [] }),
     setActiveTab: (tab) => set({ activeTab: tab }),
-    setStudioSubTab: (sub) => set({ studioSubTab: sub }),
-    openStudioTab: (sub) => set((s) => ({ activeTab: "studio", studioSubTab: sub ?? s.studioSubTab })),
     setLogDrawerOpen: (open) => set({ logDrawerOpen: open }), setCmdPaletteOpen: (open) => set({ cmdPaletteOpen: open }),
     bootstrap: async () => {
       applyThemeAttr(get().preferences.theme);
@@ -394,7 +387,7 @@ export const useAppStore = create<AppState>((set, get) => {
         return toast(engineStatus.block_reason || "Agent 正在接管操控，请先释放接管");
       }
       if (!dryRunMode && !gameStatus.is_admin) {
-        return toast("当前未以管理员身份运行，实机模式无法模拟键鼠（请以管理员重启或切换为演练模式）");
+        return toast("当前未以管理员身份运行，自动模式无法模拟键鼠（请以管理员重启或切换为测试模式）");
       }
       set({ pendingAction: "resumeSavedSession" });
       try {
@@ -516,70 +509,6 @@ export const useAppStore = create<AppState>((set, get) => {
           toast("已更新全局快捷键");
         }
       } catch (e) { set((s) => ({ preferences: { ...s.preferences, hotkeys: prevHotkeys } })); toastError(e, "更新快捷键失败"); }
-    },
-    toggleWishlistHero: async (heroName) => {
-      const cat = get().seasonCatalog;
-      if (!cat) return;
-      if (wishlistBaseline === null) wishlistBaseline = cat.wishlist;
-      const prevList = cat.wishlist;
-      const nextList = prevList.includes(heroName) ? prevList.filter((h) => h !== heroName) : [...prevList, heroName];
-      const reqId = ++wishlistSeq;
-      set({ seasonCatalog: { ...cat, wishlist: nextList } });
-      try {
-        const res = await apiClient.updateWishlist(nextList);
-        if (reqId !== wishlistSeq) return;
-        wishlistBaseline = null;
-        set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, wishlist: res.heroes } } : {}));
-      } catch (e) {
-        if (reqId !== wishlistSeq) return;
-        const rollbackList = wishlistBaseline ?? prevList;
-        wishlistBaseline = null;
-        set((s) => (s.seasonCatalog ? { seasonCatalog: { ...s.seasonCatalog, wishlist: rollbackList } } : {}));
-        toastError(e, "保存留牌失败，已还原");
-      }
-    },
-    updateWeight: async (kind, title, value) => {
-      const cat = get().seasonCatalog;
-      if (!cat) return;
-      const key = kind === "environment" ? "environments" : "strategies";
-      const timerKey = `${kind}:${title}`;
-      if (!committedWeights.has(timerKey)) {
-        const curWeight = cat[key].find((item) => item.title === title)?.weight;
-        if (curWeight !== undefined) committedWeights.set(timerKey, curWeight);
-      }
-      set((s) => (s.seasonCatalog ? {
-        seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? { ...item, weight: value } : item)) },
-      } : {}));
-      // 220ms 滑块防抖写盘，配合按 key 递增序号杜绝并发请求乱序覆盖
-      const prevTimer = pendingWeightTimers.get(timerKey);
-      if (prevTimer !== undefined) window.clearTimeout(prevTimer);
-      pendingWeightTimers.set(timerKey, window.setTimeout(() => {
-        pendingWeightTimers.delete(timerKey);
-        const seq = (weightRequestSeq.get(timerKey) ?? 0) + 1;
-        weightRequestSeq.set(timerKey, seq);
-        void apiClient
-          .updateWeights(kind, { [title]: value })
-          .then((res) => {
-            if (weightRequestSeq.get(timerKey) !== seq) return;
-            committedWeights.delete(timerKey);
-            const updated = res.items.find((item) => item.title === title);
-            if (!updated) return;
-            set((s) => (s.seasonCatalog ? {
-              seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? updated : item)) },
-            } : {}));
-          })
-          .catch((e) => {
-            if (weightRequestSeq.get(timerKey) !== seq) return;
-            const committed = committedWeights.get(timerKey);
-            committedWeights.delete(timerKey);
-            if (committed !== undefined) {
-              set((s) => (s.seasonCatalog ? {
-                seasonCatalog: { ...s.seasonCatalog, [key]: s.seasonCatalog[key].map((item) => (item.title === title ? { ...item, weight: committed } : item)) },
-              } : {}));
-            }
-            toastError(e, "保存权重失败，已还原");
-          });
-      }, 220));
     },
   };
 });

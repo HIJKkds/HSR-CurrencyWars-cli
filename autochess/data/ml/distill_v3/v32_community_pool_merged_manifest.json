@@ -1,0 +1,69 @@
+{
+  "schema_version": "3.2",
+  "parts": [
+    "v32_community_pool.npz (seed 200000+)",
+    "v32_community_pool_part2.npz (seed 300000+)"
+  ],
+  "total_episodes_run": 640,
+  "kept_episodes": 518,
+  "total_samples": 150219,
+  "mask_legality_rate": 1.0,
+  "all_pool_conserved": true,
+  "pairwise_dagger_corrections": 10423,
+  "action_type_distribution": {
+    "buy_slot": 28608,
+    "refresh_shop": 27617,
+    "buy_exp": 26666,
+    "equip": 16398,
+    "sell_bench": 12239,
+    "deploy": 8887,
+    "end_prep": 8703,
+    "modal_pick": 6468,
+    "modal_refresh": 6461,
+    "retract": 3359,
+    "swap_zone": 2647,
+    "sell_field": 2140,
+    "wrench_detach": 26
+  },
+  "shapes": {
+    "global_feat": [
+      150219,
+      192
+    ],
+    "entity_feat": [
+      150219,
+      38,
+      48
+    ],
+    "entity_present": [
+      150219,
+      38
+    ],
+    "history_feat": [
+      150219,
+      12,
+      32
+    ],
+    "action_mask": [
+      150219,
+      173
+    ],
+    "chosen_idx": [
+      150219
+    ],
+    "rejected_idx": [
+      150219
+    ],
+    "adv_weight": [
+      150219
+    ],
+    "value_target": [
+      150219
+    ],
+    "hp_delta_target": [
+      150219
+    ]
+  },
+  "npz_path": "A:\\StarRailAutoChess\\autochess\\data\\ml\\distill_v3\\v32_community_pool_merged.npz",
+  "npz_size_mb": 21.73
+}

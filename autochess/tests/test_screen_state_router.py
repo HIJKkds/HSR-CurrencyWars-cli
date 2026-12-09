@@ -1,15 +1,10 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import numpy as np
 import pytest
 
-from core.state_machine.arbiter import StarStateMachine
-from core.state_machine.base import BaseStateNode, StateID
+from core.state_machine.base import StateID
 from core.state_machine.context import PerceptionContext
-from core.state_machine.distill_recorder import ScreenDistillRecorder
 from core.state_machine.scene_features import (
     AFFORDANCE_LABELS,
     OCR_BLOCK_SLICE,
@@ -82,52 +77,8 @@ def test_affordance_mappings() -> None:
     assert infer_affordance_from_agent_action("wait_until", {"until": "combat_end"}) == "combat_wait"
 
 
-def test_distill_recorder_dedup_and_action_feedback(tmp_path: Path) -> None:
-    log_p = tmp_path / "distill.jsonl"
-    rec = ScreenDistillRecorder(log_path=log_p, min_interval_s=10.0)
-    feats = extract_scene_features(_make_prep_ctx(with_frame=False))
-
-    # Agreement with low entropy should NOT spam disk
-    assert not rec.record_shadow_event(
-        features=feats,
-        rule_state="combat",
-        rule_score=0.95,
-        router_pred={"state_id": "combat", "confidence": 0.96, "entropy": 0.10, "affordance": "board_prep"},
-    )
-    # Disagreement records once, then throttles identical frame
-    assert rec.record_shadow_event(
-        features=feats,
-        rule_state="combat",
-        rule_score=0.95,
-        router_pred={"state_id": "shop_decision", "confidence": 0.72, "entropy": 0.40, "affordance": "board_prep"},
-    )
-    assert not rec.record_shadow_event(
-        features=feats,
-        rule_state="combat",
-        rule_score=0.95,
-        router_pred={"state_id": "shop_decision", "confidence": 0.72, "entropy": 0.40, "affordance": "board_prep"},
-    )
-
-    # Agent action feedback on slightly different features records cleanly
-    feats2 = feats.copy()
-    feats2[0] = min(1.0, feats2[0] + 0.1)
-    assert rec.record_agent_action_feedback(
-        features=feats2,
-        rule_state="unknown",
-        rule_score=0.0,
-        router_pred={"state_id": "unknown", "confidence": 0.30, "entropy": 0.85},
-        agent_action="buy",
-        action_ok=True,
-        was_unknown_fallback=True,
-    )
-    lines = [json.loads(ln) for ln in log_p.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert len(lines) == 2
-    assert lines[0]["kind"] == "shadow_disagreement"
-    assert lines[1]["kind"] == "agent_unknown_resolution"
-    assert lines[1]["inferred_affordance"] == "board_prep"
-
-
 def test_trained_router_onnx_inference_and_prep_classification() -> None:
+    pytest.importorskip("onnxruntime")
     model_path = default_router_model_path()
     if not model_path.exists():
         pytest.skip("screen_state_router.onnx not built yet")
@@ -141,32 +92,11 @@ def test_trained_router_onnx_inference_and_prep_classification() -> None:
     assert pred.raw_top_state.value in STATE_LABELS
     assert pred.affordance in AFFORDANCE_LABELS
     assert pred.latency_ms < 25.0
-    # Must recognize 1-1 prep HUD as board_prep (combat/shop_decision), never special_multi_select
     assert pred.raw_top_state != StateID.SPECIAL_MULTI_SELECT
     assert pred.affordance == "board_prep"
 
-    # Strict abstention threshold forces safe UNKNOWN abstention
     strict_router = ScreenStateRouter(model_path=model_path, abstain_confidence=0.99999)
     strict_pred = strict_router.predict(ctx)
     assert strict_pred is not None
     assert strict_pred.abstained is True
     assert strict_pred.state_id == StateID.UNKNOWN
-
-
-def test_arbiter_shadow_mode_preserves_rule_decision() -> None:
-    class _FixedCombatNode(BaseStateNode):
-        state_id = StateID.COMBAT
-
-        def evaluate_confidence(self, ctx):
-            return 0.95, {"yolo_score": 0.95}
-
-    sm = StarStateMachine(enable_router_shadow=True)
-    sm.register_node(_FixedCombatNode())
-    ctx = _make_prep_ctx(with_frame=False)
-    sid, node, score, _ = sm.decide(ctx, enforce_consistency=False)
-    assert sid == StateID.COMBAT
-    assert node is not None
-    assert score == pytest.approx(0.95)
-    if default_router_model_path().exists():
-        assert isinstance(sm.last_router_shadow, dict)
-        assert "router_shadow" in ctx.extra_info

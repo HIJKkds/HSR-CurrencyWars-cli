@@ -265,6 +265,7 @@ def build_unified_affordance_mask(
         recent_acts = obs.get("action_history") or obs.get("recent_actions") or ()
         retract_cnt = 0
         swap_cnt = 0
+        sell_field_cnt = 0
         failed_equip_cnt = 0
         for rec in reversed(recent_acts):
             if not isinstance(rec, Mapping):
@@ -276,11 +277,19 @@ def build_unified_affordance_mask(
                 retract_cnt += 1
             elif atype == "swap_zone":
                 swap_cnt += 1
+            elif atype == "sell_field":
+                sell_field_cnt += 1
             elif atype == "equip" and not bool(rec.get("valid", True)):
                 failed_equip_cnt += 1
         if retract_cnt >= 2:
             for i in range(MAX_FIELD_SLOTS):
                 mask[OFF_RETRACT + i] = 0.0
+        max_pop_val = int(obs.get("max_pop", 0) or 0)
+        cur_pop_val = int(obs.get("cur_pop", 0) or 0)
+        over_pop = max_pop_val > 0 and (cur_pop_val > max_pop_val or len(field_units) > max_pop_val)
+        if (sell_field_cnt >= 1 and not over_pop) or (len(field_units) <= 1 and not over_pop):
+            for i in range(MAX_FIELD_SLOTS):
+                mask[OFF_SELL_FIELD + i] = 0.0
         if swap_cnt >= 3 and not needs_frontline_fallback(field_units):
             for i in range(MAX_FIELD_SLOTS):
                 mask[OFF_SWAP_ZONE + i] = 0.0

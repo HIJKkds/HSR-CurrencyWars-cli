@@ -27,8 +27,7 @@ from core.agent_bridge.protocol import ( ActionResponse, LITE_OBSERVE_FIELDS, Ob
 from core.decision.board_ledger import BoardLedger, count_effective_population
 from core.decision.mechanics.equipment_catalog import ( EquipmentCatalog, get_equipment_role_constraints, get_item_kind, is_clickable_special_item,
 )
-from core.decision.placement_engine import PlacementManager  # noqa: F401  (对外保留导入路径)
-from core.decision.rules.shop_rules import resolve_sell_anchor
+from core.state_machine.ui_helpers import resolve_sell_anchor
 from core.infra.action import ( ActionExecutor, ClickMode, EmergencyAbortException, VK_ESCAPE, VK_RETURN, VK_SPACE, VK_V,
 )
 from core.infra.capture import get_shared_capture
@@ -44,8 +43,8 @@ from core.state_machine.base import StateID
 from core.state_machine.match_quota import MatchQuotaTracker, default_match_quota_path, find_lobby_start_button
 from core.state_machine.context import PerceptionContext
 from core.state_machine.match_state import GLOBAL_MATCH_STATE
-from core.state_machine.nodes.modals.base import find_modal_confirm_button, resolve_card_option_text
-from core.state_machine.nodes.modals.train_shop import ( SHOP_SURFACE_REGULAR, SHOP_SURFACE_TRAIN, classify_shop_surface, read_trailblaze_power,
+from core.state_machine.ui_helpers import find_modal_confirm_button, resolve_card_option_text
+from core.state_machine.ui_helpers import ( SHOP_SURFACE_REGULAR, SHOP_SURFACE_TRAIN, classify_shop_surface, read_trailblaze_power,
 )
 from core.state_machine.scorer import MultiModalScorer
 from core.state_machine.subtasks import ( click_target, drag_safe, extract_detection_ocr_text, extract_slots_ocr_if_needed,
@@ -469,26 +468,13 @@ class CurrencyWarsBridge:
             return self._equip_catalog
 
     def _ensure_equip_manager(self) -> Any:
-        """懒加载内置装备引擎，供 equip 复用「随便骰子零装备铁律」等同源规则守卫。"""
         with self._lock:
             if self._equip_manager is None:
-                from core.decision.equipment_engine import EquipmentManager
-
-                self._equip_manager = EquipmentManager()
+                self._equip_manager = self._ensure_equip_catalog()
             return self._equip_manager
 
     def _ensure_policy_hint(self) -> Any:
-        with self._lock:
-            if self._policy_engine_hint is None:
-                from core.decision.currency_war_policy import CurrencyWarPolicyEngine
-
-                pe = CurrencyWarPolicyEngine()
-                try:
-                    pe.enable_lineup_model()
-                except Exception:
-                    pass
-                self._policy_engine_hint = pe
-            return self._policy_engine_hint
+        return None
 
     # ------------------------------------------------------------------ 无锁控制面快照
     def control_state(self) -> Dict[str, Any]:
@@ -1639,7 +1625,7 @@ class CurrencyWarsBridge:
         bosses: List[str] = []
         affixes: List[str] = []
         try:
-            from core.state_machine.nodes.boss_preview_node import ( extract_enemy_affixes_from_ctx, extract_match_bosses_from_ctx,
+            from core.state_machine.ui_helpers import ( extract_enemy_affixes_from_ctx, extract_match_bosses_from_ctx,
             )
 
             bosses = [str(b).strip() for b in (extract_match_bosses_from_ctx(ctx) or []) if b]
@@ -4464,7 +4450,7 @@ class CurrencyWarsBridge:
             return {"ok": True, "component": q, "builds_into": matches[: max(1, int(limit))]}
 
         if k == "guides":
-            from core.ml.dataset_builder import is_achievement_farm_guide
+            from core.ml.schema import is_achievement_farm_guide
             from core.ml.schema import load_lineup_records_jsonl
 
             guides_p = Path(get_data_dir()) / "ml" / "official_curated_lineups.jsonl"

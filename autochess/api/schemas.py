@@ -71,33 +71,6 @@ class SeasonCatalog(BaseModel):  # 当前激活赛季完整数据目录
     environments: List[WeightItem] = Field(default_factory=list); strategies: List[WeightItem] = Field(default_factory=list)
 
 
-class WishlistUpdateRequest(BaseModel):  # 高费留牌名单更新
-    heroes: List[str]
-
-
-class WeightUpdateRequest(BaseModel):  # 单项或批量权重更新
-    kind: Literal["environment", "strategy"]; updates: Dict[str, float]
-
-
-class AliasUpsertRequest(BaseModel):
-    """角色/装备简称映射写入（PUT /api/v1/season/aliases）。
-
-    别名与目标名称均为必填非空字符串（首尾空白自动裁剪），长度上限与 OCR 变体长度匹配；
-    非法请求体由 FastAPI 统一返回 422，不再落到 500/裸 400。
-    """
-
-    alias: str = Field(min_length=1, max_length=128)
-    target: str = Field(min_length=1, max_length=128)
-
-    @field_validator("alias", "target")
-    @classmethod
-    def _strip_and_reject_blank(cls, value: str) -> str:
-        text = str(value or "").strip()
-        if not text:
-            raise ValueError("简称和目标名称均不能为空")
-        return text
-
-
 class UserConfigImportRequest(BaseModel):
     """导入前台用户配置的信封结构（POST /api/v1/preferences/import）。
 

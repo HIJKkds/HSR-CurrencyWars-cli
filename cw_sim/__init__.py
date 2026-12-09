@@ -1,25 +1,59 @@
 # -*- coding: utf-8 -*-
-# cw_sim - standalone Currency Wars simulation / self-iteration framework (pure stdlib, no autochess import).
+"""cw_sim - Standalone Currency Wars S2 simulation framework backed by data-driven cw_sim.combat."""
+from __future__ import annotations
+
 from cw_sim.agents import DEFAULT_POLICY_DNA, HeuristicSelfPlayAgent, RandomBaselineAgent
-from cw_sim.calibrator import evaluate_calibration_suite
+from cw_sim.auto_battle import (
+    get_difficulty_plane_scale,
+    get_enemy_difficulty_scale,
+    initial_enemy_difficulty_for_rank,
+    resolve_sim_battle,
+)
 from cw_sim.card_pool import SharedCardPool
+from cw_sim.combat import resolve_combat_battle, run_combat_battle
 from cw_sim.combat_model import DualAxisCombatModel
 from cw_sim.data_loader import SimDataBundle, load_sim_data
 from cw_sim.environment import StandaloneCurrencyWarEnv
-from cw_sim.schemas import (REALISM_PRESETS, CharacterSpec, CombatReport, SimActiveModifiers, SimConfig,
-                            SimMatchSummary, SimMineralOrb, SimRealismConfig, SimRoundTrace, SimShopSlot,
-                            SimUnit, resolve_realism_config)
-from cw_sim.self_iterate import (fit_model_from_episodes, realism_from_intensity, run_self_iteration,
-                                 update_difficulty_intensity)
-from cw_sim.self_play import (aggregate_summaries, compare_dna, evolve_policy_dna, export_self_play_dataset,
-                               run_batch)
+from cw_sim.schemas import (
+    REALISM_PRESETS,
+    CharacterSpec,
+    CombatReport,
+    SimActiveModifiers,
+    SimConfig,
+    SimMatchSummary,
+    SimMineralOrb,
+    SimRealismConfig,
+    SimRoundTrace,
+    SimShopSlot,
+    SimUnit,
+    resolve_realism_config,
+)
 
 __all__ = [
-    "CharacterSpec", "CombatReport", "DEFAULT_POLICY_DNA", "DualAxisCombatModel", "HeuristicSelfPlayAgent",
-    "REALISM_PRESETS", "RandomBaselineAgent", "SharedCardPool", "SimActiveModifiers", "SimConfig",
-    "SimDataBundle", "SimMatchSummary", "SimMineralOrb", "SimRealismConfig", "SimRoundTrace", "SimShopSlot",
-    "SimUnit", "StandaloneCurrencyWarEnv", "aggregate_summaries", "compare_dna", "evaluate_calibration_suite",
-    "evolve_policy_dna", "export_self_play_dataset", "fit_model_from_episodes", "load_sim_data",
-    "realism_from_intensity", "resolve_realism_config", "run_batch", "run_self_iteration",
-    "update_difficulty_intensity",
+    "CharacterSpec",
+    "CombatReport",
+    "DEFAULT_POLICY_DNA",
+    "DualAxisCombatModel",
+    "HeuristicSelfPlayAgent",
+    "REALISM_PRESETS",
+    "RandomBaselineAgent",
+    "SharedCardPool",
+    "SimActiveModifiers",
+    "SimConfig",
+    "SimDataBundle",
+    "SimMatchSummary",
+    "SimMineralOrb",
+    "SimRealismConfig",
+    "SimRoundTrace",
+    "SimShopSlot",
+    "SimUnit",
+    "StandaloneCurrencyWarEnv",
+    "get_difficulty_plane_scale",
+    "get_enemy_difficulty_scale",
+    "initial_enemy_difficulty_for_rank",
+    "load_sim_data",
+    "resolve_combat_battle",
+    "resolve_realism_config",
+    "resolve_sim_battle",
+    "run_combat_battle",
 ]

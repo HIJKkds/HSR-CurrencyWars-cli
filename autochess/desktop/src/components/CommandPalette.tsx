@@ -9,8 +9,6 @@ type GroupKey = "op" | "nav" | "look" | "hero";
 const GROUPS: ReadonlyArray<{ key: GroupKey; label: string }> = [
   { key: "op", label: "操作" }, { key: "nav", label: "导航" }, { key: "look", label: "外观" }, { key: "hero", label: "角色" },
 ];
-const NO_CHARACTERS: SeasonCharacter[] = [];
-const NO_WISHLIST: string[] = [];
 const MAX_HERO_ROWS = 20;
 const groupOfCommand = (cmdId: string): GroupKey => {
   if (cmdId.startsWith("goto")) return "nav";
@@ -26,12 +24,9 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 const ROW_BASE = "w-full h-8 px-2 rounded-md flex items-center justify-between gap-3 text-left text-[12px] transition-colors";
 export function CommandPalette() {
-  const { cmdPaletteOpen, setCmdPaletteOpen, characters, wishlist, hotkeys, targetMatches, setTargetMatches, toggleWishlistHero, showToast } = useAppStore(
     useShallow((s) => ({
       cmdPaletteOpen: s.cmdPaletteOpen, setCmdPaletteOpen: s.setCmdPaletteOpen,
-      characters: s.seasonCatalog?.characters ?? NO_CHARACTERS, wishlist: s.seasonCatalog?.wishlist ?? NO_WISHLIST,
       hotkeys: s.preferences.hotkeys, targetMatches: s.targetMatches, setTargetMatches: s.setTargetMatches,
-      toggleWishlistHero: s.toggleWishlistHero, showToast: s.showToast,
     })),
   );
   const [query, setQuery] = useState("");
@@ -91,7 +86,6 @@ export function CommandPalette() {
       return {
         key: `hero:${hero.id || hero.name}`, group: "hero" as GroupKey, title: `${hero.name} · ${costLabel}`, hint: locked ? "已留牌" : "留牌",
         run: async () => {
-          await toggleWishlistHero(hero.name);
           const nowLocked = useAppStore.getState().seasonCatalog?.wishlist.includes(hero.name) ?? false;
           if (nowLocked !== locked) {
             showToast(nowLocked ? `${hero.name} 已加入留牌` : `${hero.name} 已移出留牌`);

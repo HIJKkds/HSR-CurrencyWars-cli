@@ -64,8 +64,13 @@ export interface LineupCommitment {
   pivot_last_key?: string; switch_count?: number; last_pivot_reason?: string; opening_signal_consumed?: boolean;
   inertia_bonus?: Record<string, number>; main_bond?: string;
 }
+export interface UnifiedPolicyV3Summary {
+  available: boolean; version?: string; param_count?: number; final_train_pool?: number;
+  val_top1?: number; val_top3?: number; a8_20_clear_rate?: number; a8_50_clear_rate?: number; onnx_size_mb?: number;
+}
 export interface LineupModelStatus {
   available: boolean; guides_count: number; model_type: string; exported_at: string; val_metrics: LineupModelValMetrics;
+  unified_v3?: UnifiedPolicyV3Summary;
   main_bond: string; support_bond: string; support_bonds: string[]; active_guide_summary: ActiveGuideSummary; boss_counter_plan: BossCounterPlanSummary;
   lineup_commitment: LineupCommitment;
 }

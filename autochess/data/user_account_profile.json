@@ -1,32 +1,9 @@
 {
   "_comment": "用户账号角色练度与星魂档案 (v2.2)。默认无真实条目时为全试用；在 Web Studio「账号星魂配置」填写后，同时对模型推理与 Agent 模式实时生效。支持 owned(自有本体)、eidolon(0-6星魂)、qiyuan_eidolon(奇缘星魂)、signature_lightcone(专武)、investment_score(练度评分)。",
-  "_characters_note": "characters 字段由玩家手动配置或账号识别扫描器自动写入真实角色条目（键名为 data/characters.json 中的标准角色名）；以下示例条目仅作格式模板演示。",
   "schema_version": "2.0",
+  "enabled": false,
+  "high_eidolon_threshold": 2,
   "default_unowned_transition_multiplier": 0.35,
   "default_owned_multiplier": 1.0,
-  "characters": {
-    "__template_owned_carry__": {
-      "owned": true,
-      "eidolon": 2,
-      "signature_lightcone": true,
-      "investment_score": 1.3,
-      "qiyuan_eidolon": false
-    },
-    "__template_unowned_transition__": {
-      "owned": false,
-      "eidolon": 0,
-      "signature_lightcone": false,
-      "investment_score": 0.5,
-      "qiyuan_eidolon": false
-    },
-    "__template_owned_support__": {
-      "owned": true,
-      "eidolon": 0,
-      "signature_lightcone": false,
-      "investment_score": 1.0,
-      "qiyuan_eidolon": false
-    }
-  },
-  "enabled": true,
-  "high_eidolon_threshold": 2
+  "characters": {}
 }

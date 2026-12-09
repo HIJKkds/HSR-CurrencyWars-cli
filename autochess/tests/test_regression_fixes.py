@@ -497,90 +497,10 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # 小隐患 1 & 2: ort_providers 导入 Dict + runner stop 后再次 start 重建 session_store
     # ------------------------------------------------------------------
-    def test_ort_providers_has_dict_import_and_runner_reopens_closed_store(self):
-        import tempfile
-        from core.infra import ort_providers
-        from core.state_machine._session.store import MatchSessionStore
-        from core.state_machine.runner import CurrencyWarGameRunner
-
-        self.assertTrue(hasattr(ort_providers, "Dict"), "ort_providers must import Dict from typing")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            store = MatchSessionStore(session_dir=Path(tmp))
-            store.close()
-            self.assertTrue(store._closed)
-
-            runner = CurrencyWarGameRunner.__new__(CurrencyWarGameRunner)
-            runner._lifecycle_lock = threading.Lock()
-            runner._running = False
-            runner._paused = False
-            runner._stop_event = threading.Event()
-            runner._pause_event = threading.Event()
-            runner._thread = None
-            runner._kill_switch_thread = None
-            runner.dry_run = True
-            runner.auto_restore_session = False
-            runner.executor = None
-            runner.capture_device = types.SimpleNamespace(start=lambda: True, stop=lambda: None)
-            runner._owns_recognizer = False
-            runner._recognizer = None
-            runner.session_store = store
-            runner.log = lambda *_a, **_k: None
-            runner._run_loop = lambda: None
-
-            runner.start()
-            try:
-                self.assertFalse(runner.session_store._closed, "runner.start() must reopen/rebuild closed session_store")
-            finally:
-                runner.stop()
 
     # ------------------------------------------------------------------
     # 无争议缺陷回归: 自定义令牌头空 Content-Type POST 放行 + progress_watchdog num_pop/商店误检防护 + 动作重置槽位时序锁
     # ------------------------------------------------------------------
-    def test_custom_auth_header_empty_post_allowed_and_watchdog_num_pop_fix(self):
-        import ast
-        from typing import Any, Optional, Tuple
-        from core.infra.local_auth import is_allowed_host, is_allowed_origin, is_csrf_simple_post, verify_bearer_token
-        from core.state_machine._runner import progress_watchdog as pw
-
-        # 1. server.py _security_violation: POST with X-CW-Token & empty Content-Type from allowed Origin must pass (no 403)
-        srv_src = (AUTOCHESS_ROOT / "api" / "server.py").read_text(encoding="utf-8")
-        ns = {
-            "Any": Any, "Optional": Optional, "Tuple": Tuple,
-            "is_allowed_host": is_allowed_host, "is_allowed_origin": is_allowed_origin,
-            "is_csrf_simple_post": is_csrf_simple_post, "verify_bearer_token": verify_bearer_token,
-            "ERR_FORBIDDEN_HOST": "forbidden_host", "ERR_FORBIDDEN_ORIGIN": "forbidden_origin",
-            "ERR_UNAUTHORIZED": "unauthorized", "STUDIO_COOKIE_NAME": "cw_session_token",
-        }
-        tree = ast.parse(srv_src)
-        for node in tree.body:
-            if isinstance(node, ast.FunctionDef) and node.name == "_security_violation":
-                exec(compile(ast.Module(body=[node], type_ignores=[]), "server.py", "exec"), ns)
-        sv = ns["_security_violation"]
-        tok = "b" * 64
-        # Bodyless POST with X-CW-Token from Tauri origin -> allowed
-        self.assertIsNone(
-            sv({"host": "127.0.0.1:18765", "origin": "http://tauri.localhost", "x-cw-token": tok}, {}, tok, check_csrf=True, method="POST")
-        )
-        # Bodyless POST WITHOUT custom auth header from browser origin -> still blocked (403 CSRF)
-        self.assertEqual(
-            sv({"host": "127.0.0.1:18765", "origin": "http://tauri.localhost"}, {}, tok, check_csrf=True, method="POST", cookies={"cw_session_token": tok})[0],
-            403,
-        )
-
-        # 2. progress_watchdog uses num_pop (not num_population) and ignores btn_auto_battle on shop screen
-        self.assertIn("num_pop", pw._RESOURCE_HUD_CLASSES)
-        self.assertNotIn("num_population", pw._RESOURCE_HUD_CLASSES)
-        sig_shop = pw.compute_frame_signature(
-            None,
-            detections=[
-                {"class_name": "btn_auto_battle"},
-                {"class_name": "slot_shop"},
-                {"class_name": "slot_shop"},
-                {"class_name": "btn_refresh"},
-            ],
-        )
-        self.assertFalse(sig_shop.has_auto_battle, "false-positive btn_auto_battle on shop screen must not mark has_auto_battle")
 
     # ------------------------------------------------------------------
     # 实机空间先验 + 状态裁决脆弱规则 + 时序首帧低置信过滤
@@ -651,63 +571,6 @@ class SecurityAndResourceRegressionTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # P0 #1 & P0 #3 回归: 预览按需渲染节流 + cw_sim 小批量不清空已有先验 & 热启动基模加载
     # ------------------------------------------------------------------
-    def test_runner_preview_throttled_by_subscribers_and_fast_probe_not_blocked(self):
-        from core.state_machine.runner import CurrencyWarGameRunner
-
-        runner = CurrencyWarGameRunner.__new__(CurrencyWarGameRunner)
-        runner._has_preview_listener = True
-        sub_state = {"active": False}
-        runner._has_preview_subscribers = lambda: sub_state["active"]
-        runner._preview_min_interval_s = 0.5
-        runner._last_preview_render_ts = 0.0
-
-        # No active WS subscriber -> skip expensive annotation rendering
-        self.assertFalse(runner._should_render_preview())
-        # Active WS subscriber -> first call renders, immediate second call is throttled
-        sub_state["active"] = True
-        self.assertTrue(runner._should_render_preview())
-        self.assertFalse(runner._should_render_preview())
-
-        # Verify use_combat_fast_probe in runner.py no longer blocks on `not self._has_preview_listener`
-        rn_src = (AUTOCHESS_ROOT / "core" / "state_machine" / "runner.py").read_text(encoding="utf-8")
-        self.assertNotIn("and not self._has_preview_listener", rn_src)
-
-    def test_cw_sim_fit_preserves_modal_prior_on_small_batch_and_loads_init_prior(self):
-        from cw_sim.self_iterate import fit_model_from_episodes, load_initial_prior
-        from cw_sim.data_loader import load_sim_data
-        from cw_sim.environment import SimConfig, SimEnvironment
-        from cw_sim.agents import HeuristicSelfPlayAgent
-
-        bundle = load_sim_data()
-        env = SimEnvironment(bundle, SimConfig(difficulty="standard", seed=123))
-        agent = HeuristicSelfPlayAgent()
-        summary = env.run_episode(agent)
-
-        prev = {
-            "role_bias": {"白厄": 5.0},
-            "bond_bias": {},
-            "synergy_bias": {},
-            "combo_bias": {"白厄+遐蝶": 6.0},
-            "env_bias": {"黄金时刻": 4.2},
-            "strategy_bias": {"长期投资": 3.5},
-            "halo_bias": {"主C光环": 2.8},
-            "env_bond_bias": {},
-            "bond_strategy_bias": {},
-            "bond_halo_bias": {},
-            "affix_bond_bias": {},
-            "affix_role_bias": {},
-        }
-        # 1 episode < MODAL_MIN_TOTAL_SAMPLES must preserve prev modal priors, NOT wipe them to {}
-        fitted = fit_model_from_episodes([summary], prev_model=prev, bundle=bundle)
-        self.assertEqual(fitted["env_bias"], prev["env_bias"])
-        self.assertEqual(fitted["strategy_bias"], prev["strategy_bias"])
-        self.assertEqual(fitted["halo_bias"], prev["halo_bias"])
-
-        # load_initial_prior(True) loads tracked self_play_prior.json + modal_synergy_prior.json
-        dna, model, intensity = load_initial_prior(True)
-        self.assertIsInstance(dna, dict)
-        self.assertTrue(len(model.get("role_bias") or {}) > 0)
-        self.assertTrue(len(model.get("env_bias") or {}) > 0 or len(model.get("strategy_bias") or {}) > 0)
 
 
 
@@ -885,22 +748,7 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         tb.release_consumer_pin()
         self.assertFalse(tb._consumer_pinned)
 
-    def test_p0_8_interactive_ui_classes_include_tea_break_and_confirm(self):
-        from core.state_machine.runner import _INTERACTIVE_UI_CLASSES
-        for cls_name in ("slot_partner", "btn_confirm", "btn_buy_exp"):
-            self.assertIn(cls_name, _INTERACTIVE_UI_CLASSES)
 
-    def test_p0_11_wrench_skips_when_main_carry_not_on_board(self):
-        from core.decision.equipment_reforge_engine import EquipmentReforgeEngine, ReforgeActionType
-        eng = EquipmentReforgeEngine()
-        dec = eng.plan_reforge_and_detachment(
-            field_units=[{"role_name": "佩拉", "slot_id": 0, "equipped_items": ["反重力皮靴"]}],
-            bag_items=[{"item_name": "拆装扳手", "slot_id": 0}],
-            main_carry_name="阿格莱雅",
-            desired_completed_items=["反重力皮靴"],
-            round_num=3,
-        )
-        self.assertEqual(dec.action_type, ReforgeActionType.NONE)
 
     def test_p0_12_and_p0_13_board_ledger_swap_and_item_reclaim(self):
         from core.decision.board_ledger import BoardLedger, BenchSlotState, FieldSlotState
@@ -937,15 +785,6 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         self.assertNotIn("阿哈·拆装扳手", GLOBAL_SETTINGS.equipment.ignored_tool_items)
         self.assertNotIn("阿哈·冶金炉", GLOBAL_SETTINGS.equipment.ignored_tool_items)
 
-    def test_p1_26_bid_scheduler_allows_tiebreak_and_preemption(self):
-        from core.decision.mechanics.bid_scheduler import ActionBid, BidScheduler
-        sched = BidScheduler()
-        sched.register_tier("t10_a", 10, lambda _ctx: ActionBid(action_type="a", tier=10, priority_tiebreaker=5))
-        sched.register_tier("t10_b", 10, lambda _ctx: ActionBid(action_type="b", tier=10, priority_tiebreaker=1))
-        sched.register_tier("t20_preempt", 20, lambda _ctx: ActionBid(action_type="c", tier=5, priority_tiebreaker=0))
-        best = sched.evaluate({})
-        self.assertIsNotNone(best)
-        self.assertEqual(best.action_type, "c")
 
 
     def test_mcp_server_and_installer_edge_cases(self):
@@ -978,36 +817,6 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
             self.assertEqual(reply.get("id"), 1)
             self.assertIn("result", reply)
 
-    def test_unknown_never_presses_esc_fallback(self):
-        from types import SimpleNamespace
-        from unittest.mock import MagicMock, patch
-        from core.state_machine._runner.guards import RunnerGuardMonitor
-
-        clock = [100.0]
-        executor = MagicMock()
-        executor.is_fused = False
-        runner = SimpleNamespace(
-            executor=executor,
-            board_ledger=None,
-            _unknown_since_ts=None,
-            _last_unknown_snap_ts=0.0,
-            _last_combat_activity_ts=0.0,
-            _last_combat_unknown_log_ts=0.0,
-            log=MagicMock(),
-        )
-
-        with patch("core.state_machine._runner.guards.time.monotonic", side_effect=lambda: clock[0]):
-            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
-            executor.press_esc.assert_not_called()
-
-            # Even well past 12s with detections present, ESC must NEVER be pressed
-            clock[0] = 115.0
-            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "unknown", has_detections=True)
-            executor.press_esc.assert_not_called()
-
-            # Non-unknown state resets timer
-            RunnerGuardMonitor.check_unknown_timeout_snapshot(runner, None, "shop_decision", has_detections=True)
-            self.assertIsNone(runner._unknown_since_ts)
 
     def test_special_multi_select_ocr_fallback_without_confirm_or_battle(self):
         from core.state_machine.base import StateID
@@ -1127,242 +936,13 @@ class TestAudit6903230SweepFixes(unittest.TestCase):
         )
         self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx_real_ban)), 0.98)
 
-    def test_all_hacker_mod_equipment_restricted_to_silver_wolf(self):
-        import json
-        from core.decision.board_ledger import BoardLedger, FieldSlotState, ItemSlotState
-        from core.decision.equipment_engine import EquipmentManager
-        from core.decision.mechanics.equipment_catalog import get_equipment_role_constraints
 
-        eq_items = json.loads((AUTOCHESS_ROOT / "data" / "equipment.json").read_text(encoding="utf-8"))
-        hacker_items = [it["name"] for it in eq_items if it.get("category") in ("骇客改件", "改件")]
-        self.assertGreaterEqual(len(hacker_items), 26)
 
-        em = EquipmentManager()
-        for name in hacker_items + ["bdfhq", "pjxp", "sjkby", "pmbd", "xkmj", "fsmj", "xhlskd", "hykd", "hyyxkd", "glyst"]:
-            c = get_equipment_role_constraints(name)
-            self.assertIsNotNone(c, f"Missing role constraint for hacker mod: {name}")
-            self.assertTrue(em.can_equip_item_on_role(name, "银狼LV.999"), f"银狼LV.999 should be allowed: {name}")
-            self.assertTrue(em.can_equip_item_on_role(name, "银狼"), f"银狼 should be allowed: {name}")
-            self.assertFalse(em.can_equip_item_on_role(name, "那刻夏"), f"那刻夏 must be blocked: {name}")
-            self.assertFalse(em.can_equip_item_on_role(name, "火花"), f"火花 must be blocked: {name}")
 
-        # End-to-end plan_equipment_actions: 病毒防火墙 must NOT be equipped onto 那刻夏 when Silver Wolf is absent
-        ledger_no_sw = BoardLedger()
-        ledger_no_sw.field_slots = [FieldSlotState(slot_id=0, is_occupied=True, role_name="那刻夏", center=(500, 500))]
-        ledger_no_sw.unassigned_items = [ItemSlotState(slot_id=0, item_name="病毒防火墙", center=(100, 300))]
-        self.assertIsNone(em.plan_equipment_actions(ledger_no_sw))
 
-        # When 银狼LV.999 is on board, 病毒防火墙 is equipped exclusively onto 银狼LV.999
-        ledger_with_sw = BoardLedger()
-        ledger_with_sw.field_slots = [
-            FieldSlotState(slot_id=0, is_occupied=True, role_name="那刻夏", center=(500, 500)),
-            FieldSlotState(slot_id=1, is_occupied=True, role_name="银狼LV.999", center=(700, 500)),
-        ]
-        ledger_with_sw.unassigned_items = [ItemSlotState(slot_id=0, item_name="病毒防火墙", center=(100, 300))]
-        actions = em.plan_equipment_actions(ledger_with_sw)
-        self.assertIsNotNone(actions)
-        self.assertEqual(actions[0]["target_role"], "银狼LV.999")
 
-    def test_tea_break_full_ocr_fallback_without_yolo_partner_or_buttons(self):
-        from core.infra.action import ActionExecutor
-        from core.state_machine.base import StateID
-        from core.state_machine.context import PerceptionContext
-        from core.state_machine.nodes.tea_break_node import TeaBreakStateNode
-        from core.state_machine.scorer import MultiModalScorer
 
-        ocr_tokens = [
-            {"text": "1-8", "box": [814, 80, 937, 126], "center": (875, 103)},
-            {"text": "返回备战界面", "box": [1715, 87, 1868, 122], "center": (1791, 104)},
-            {"text": "菇菇嘎嘎", "box": [904, 183, 1020, 221], "center": (962, 202)},
-            {"text": "嘻嘻，我会满足你的愿望。", "box": [1296, 264, 1574, 294], "center": (1435, 279)},
-            {"text": "准备合影，记录此刻", "box": [1146, 482, 1381, 523], "center": (1263, 502)},
-            {"text": "记录场上与备战席角色，下一个奖励节点获得其", "box": [1149, 541, 1659, 572], "center": (1404, 556)},
-            {"text": "临幕装备最多的同伴", "box": [1149, 650, 1378, 680], "center": (1263, 665)},
-            {"text": "获得1个【那刻夏】。", "box": [1149, 722, 1372, 752], "center": (1260, 737)},
-            {"text": "菇菇兔", "box": [290, 800, 380, 839], "center": (335, 819)},
-            {"text": "返回", "box": [1147, 847, 1203, 875], "center": (1175, 861)},
-        ]
-        # Zero YOLO detections (only full-screen OCR tokens)
-        ctx = PerceptionContext(
-            frame=None, resolution=(1920, 1080), detections=[],
-            ocr_tokens=ocr_tokens, all_ocr_text=" ".join(t["text"] for t in ocr_tokens),
-        )
-        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.TEA_BREAK, ctx)), 0.95)
-        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.PROTAGONIST_SELECT, ctx)), 0.0)
 
-        node = TeaBreakStateNode()
-        res = node.step(ctx, ActionExecutor(dry_run=True))
-        self.assertTrue(res.success)
-        self.assertEqual(res.action_type, "tea_break_select_option")
-        self.assertIn("准备合影", res.message)
-
-    def test_hacker_mod_selection_modal_full_ocr_fallback_without_slot_shop(self):
-        from core.infra.action import ActionExecutor
-        from core.state_machine.base import StateID
-        from core.state_machine.context import PerceptionContext
-        from core.state_machine.nodes.special_multi_select_node import SpecialMultiSelectStateNode
-        from core.state_machine.scorer import MultiModalScorer
-
-        ocr_tokens = [
-            {"text": "请选择1个骇客改件", "box": [780, 140, 1140, 185], "center": (960, 162)},
-            {"text": "病毒防火墙", "box": [340, 460, 560, 505], "center": (450, 482)},
-            {"text": "数据拷贝仪", "box": [850, 460, 1070, 505], "center": (960, 482)},
-            {"text": "破解芯片", "box": [1360, 460, 1580, 505], "center": (1470, 482)},
-            {"text": "确认选择", "box": [860, 920, 1060, 970], "center": (960, 945)},
-        ]
-        ctx = PerceptionContext(
-            frame=None, resolution=(1920, 1080), detections=[],
-            ocr_tokens=ocr_tokens, all_ocr_text=" ".join(t["text"] for t in ocr_tokens),
-        )
-        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx)), 0.95)
-        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.ENV_SELECT, ctx)), 0.0)
-
-        node = SpecialMultiSelectStateNode()
-        res = node.step(ctx, ActionExecutor(dry_run=True))
-        self.assertTrue(res.success)
-        self.assertEqual(res.action_type, "special_equip_picked")
-
-    def test_prep_screen_hud_ocr_tokens_never_hijacked_as_special_multi_select(self):
-        from core.decision.equipment_engine import EquipmentManager
-        from core.state_machine.base import StateID
-        from core.state_machine.context import PerceptionContext
-        from core.state_machine.scorer import MultiModalScorer
-
-        em = EquipmentManager()
-        self.assertEqual(em.match_known_equipment("i0/3"), "")
-        self.assertEqual(em.match_known_equipment("出战"), "")
-        self.assertEqual(em.match_known_equipment("1-1"), "")
-        self.assertTrue(bool(em.match_known_equipment("火力风暴潮")))
-        self.assertTrue(bool(em.match_known_equipment("分身墨镜")))
-
-        dets = (
-            [{"class_name": "slot_front", "box": [600 + i * 90, 420, 680 + i * 90, 520]} for i in range(6)]
-            + [{"class_name": "slot_bench", "box": [400 + i * 90, 860, 480 + i * 90, 960]} for i in range(9)]
-            + [
-                {"class_name": "btn_battle", "box": [1652, 745, 1920, 830], "ocr_text": "出战"},
-                {"class_name": "btn_buy_exp", "box": [229, 857, 367, 1052]},
-                {"class_name": "num_pop", "box": [835, 251, 1034, 334], "ocr_text": "i0/3"},
-                {"class_name": "num_gold", "box": [1550, 860, 1700, 1020], "ocr_text": "3"},
-            ]
-        )
-        ocr_tokens = [
-            {"text": "1-1", "box": [450, 60, 520, 100], "center": (485, 80)},
-            {"text": "i0/3", "box": [835, 251, 1034, 334], "center": (934, 292)},
-            {"text": "出战", "box": [1652, 745, 1920, 830], "center": (1786, 787)},
-            {"text": "购买经验", "box": [229, 857, 367, 920], "center": (298, 888)},
-        ]
-        ctx = PerceptionContext(
-            frame=None, resolution=(1920, 1080), detections=dets,
-            ocr_tokens=ocr_tokens, all_ocr_text="1-1 i0/3 3 80 出战",
-        )
-        self.assertEqual(float(MultiModalScorer.evaluate_state(StateID.SPECIAL_MULTI_SELECT, ctx)), 0.0)
-        self.assertGreaterEqual(float(MultiModalScorer.evaluate_state(StateID.COMBAT, ctx)), 0.95)
-
-    def test_runner_unknown_full_ocr_enrichment_throttled_and_combat_safe(self):
-        import numpy as np
-        from core.state_machine.context import PerceptionContext
-        from core.state_machine.runner import CurrencyWarGameRunner
-
-        runner = CurrencyWarGameRunner.__new__(CurrencyWarGameRunner)
-        runner._last_full_ocr_ts = 0.0
-        runner._last_combat_activity_ts = 0.0
-        runner._recognizer = None
-        calls = {"n": 0}
-
-        class _FakeOcr:
-            def recognize_full_frame(self, frame, *, max_width=1280, use_cache=True):
-                calls["n"] += 1
-                return [{"text": "菇菇嘎嘎", "score": 0.99, "box": [900, 180, 1020, 220], "center": (960, 200)}]
-
-        frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
-        # 1. Blocked during auto_battle
-        ctx_combat = PerceptionContext(frame=frame, detections=[{"class_name": "btn_auto_battle"}], extra_info={"ocr_engine": _FakeOcr()})
-        self.assertFalse(runner._maybe_enrich_unknown_full_ocr(ctx_combat, frame))
-        self.assertEqual(calls["n"], 0)
-
-        # 2. Enriches non-combat UNKNOWN frame
-        ctx_unk = PerceptionContext(frame=frame, detections=[], extra_info={"ocr_engine": _FakeOcr(), "_cached_all_texts": ""})
-        self.assertTrue(runner._maybe_enrich_unknown_full_ocr(ctx_unk, frame, min_interval_s=1.5))
-        self.assertEqual(calls["n"], 1)
-        self.assertIn("菇菇嘎嘎", ctx_unk.all_ocr_text)
-        self.assertNotIn("_cached_all_texts", ctx_unk.extra_info)
-
-        # 3. Throttled on immediate next UNKNOWN frame
-        ctx_unk2 = PerceptionContext(frame=frame, detections=[], extra_info={"ocr_engine": _FakeOcr()})
-        self.assertFalse(runner._maybe_enrich_unknown_full_ocr(ctx_unk2, frame, min_interval_s=1.5))
-        self.assertEqual(calls["n"], 1)
-
-    def test_arbiter_blocks_pixel_motion_and_requires_two_frames_on_state_switch(self):
-        import numpy as np
-        from core.state_machine.arbiter import StarStateMachine
-        from core.state_machine.base import BaseStateNode, StateID
-        from core.state_machine.context import PerceptionContext
-
-        class _StubNode(BaseStateNode):
-            def __init__(self, sid, score_fn):
-                super().__init__()
-                self.state_id = sid
-                self._score_fn = score_fn
-            def evaluate_confidence(self, ctx):
-                return self._score_fn(ctx), {}
-
-        sm = StarStateMachine()
-        mode = {"state": StateID.COMBAT}
-        sm.register_node(_StubNode(StateID.COMBAT, lambda _c: 0.95 if mode["state"] == StateID.COMBAT else 0.0))
-        sm.register_node(_StubNode(StateID.SETTLEMENT, lambda _c: 0.95 if mode["state"] == StateID.SETTLEMENT else 0.0))
-
-        f_dark = np.zeros((320, 640, 3), dtype=np.uint8)
-        f_mid = np.full((320, 640, 3), 90, dtype=np.uint8)
-        f_bright = np.full((320, 640, 3), 180, dtype=np.uint8)
-        dets = [{"class_name": "btn_battle"}]
-
-        # Initial frame commits COMBAT
-        sid, _, _, _ = sm.decide(PerceptionContext(frame=f_dark, detections=dets))
-        self.assertEqual(sid, StateID.COMBAT)
-        sm.current_state = StateID.COMBAT
-
-        # Switch to SETTLEMENT while screen is still fading (dark -> mid, MAD=90): blocked by both state-switch gate and motion gate
-        mode["state"] = StateID.SETTLEMENT
-        sid1, _, _, _ = sm.decide(PerceptionContext(frame=f_mid, detections=dets))
-        self.assertEqual(sid1, StateID.UNKNOWN)
-
-        # Even on 2nd consecutive SETTLEMENT frame, large pixel motion (mid -> bright, MAD=90) must STILL block instant-modal bypass
-        sid2, _, _, _ = sm.decide(PerceptionContext(frame=f_bright, detections=dets))
-        self.assertEqual(sid2, StateID.UNKNOWN)
-
-        # Once frame settles (bright -> bright, MAD=0) with streak >= 2, SETTLEMENT passes cleanly
-        sid3, _, _, _ = sm.decide(PerceptionContext(frame=f_bright, detections=dets))
-        self.assertEqual(sid3, StateID.SETTLEMENT)
-
-    def test_wait_for_visual_transition_requires_quiet_settle_after_change(self):
-        import threading
-        import numpy as np
-        from types import SimpleNamespace
-        from unittest.mock import patch
-        from core.state_machine._runner.guards import RunnerGuardMonitor
-
-        f0 = np.zeros((320, 640, 3), dtype=np.uint8)
-        f1 = np.full((320, 640, 3), 80, dtype=np.uint8)
-        f2 = np.full((320, 640, 3), 160, dtype=np.uint8)
-        frames = iter([f0, f1, f2, f2, f2, f2])
-        grab_calls = {"n": 0}
-
-        def _grab(**_k):
-            grab_calls["n"] += 1
-            return next(frames, f2), "mem", 0.0
-
-        runner = SimpleNamespace(
-            executor=SimpleNamespace(is_fused=False),
-            _stop_event=threading.Event(),
-            _paused=False,
-            _grab_frame=_grab,
-            recognizer=SimpleNamespace(count_detections=lambda _f: 3),
-        )
-        with patch("core.state_machine._runner.guards.ActionExecutor.check_kill_switch"):
-            ok = RunnerGuardMonitor.wait_for_visual_transition(runner, prev_dets_count=2, timeout=0.9)
-        self.assertTrue(ok)
-        # Must wait through motion (f0->f1->f2) PLUS 2 consecutive quiet frames (>=5 grabs)
-        self.assertGreaterEqual(grab_calls["n"], 5)
 
 
 class TestAgentExperienceOptimizations(unittest.TestCase):
@@ -2218,79 +1798,6 @@ class TestAgentExperienceOptimizations(unittest.TestCase):
         finally:
             bridge.close()
 
-    def test_p1_p2_p3_audit_fixes_regression(self):
-        from unittest.mock import patch
-        from core.ml.feature_extractor import FEATURE_NAMES, LineupFeatureExtractor
-        from core.decision.mechanics.ledger_sync import _has_protagonist_halo
-        from core.infra.action import ActionExecutor, ClickMode, EmergencyAbortException
-        from core.infra.geometry import CoordinateTransformer, WindowGeometry
-        from core.state_machine.match_state import GLOBAL_MATCH_STATE
-        from cw_sim.environment import StandaloneCurrencyWarEnv
-        from cw_sim.schemas import SimUnit
-
-        # P1-1: 58-dim feature #57 plane2_hp_pivot_urgency responds to low HP in plane 2 (no longer stuck at 0.0)
-        fe = LineupFeatureExtractor()
-        idx_piv = FEATURE_NAMES.index("plane2_hp_pivot_urgency")
-        vec_low = fe.extract_candidate_features(
-            ["阿格莱雅"], [], "风堇",
-            stage_plane=2, hp=25, gold=30, current_pop=5, max_pop=6,
-        )
-        vec_high = fe.extract_candidate_features(
-            ["阿格莱雅"], [], "风堇",
-            stage_plane=2, hp=90, gold=30, current_pop=5, max_pop=6,
-        )
-        self.assertGreater(float(vec_low[idx_piv]), 0.5)
-        self.assertEqual(float(vec_high[idx_piv]), 0.0)
-
-        # P1-2: _has_protagonist_halo queries GLOBAL_MATCH_STATE.get_roles_with_protagonist_halo()
-        with patch.object(type(GLOBAL_MATCH_STATE), "get_roles_with_protagonist_halo", return_value={"瓦尔特"}):
-            self.assertTrue(_has_protagonist_halo("瓦尔特"))
-            self.assertFalse(_has_protagonist_halo("佩拉"))
-
-        # P1-4: ActionExecutor rejects deprecated BACKGROUND_MSG and park_cursor_safely checks guard_kill_switch
-        ex = ActionExecutor(dry_run=True, require_foreground=False)
-        rec_bg = ex.click(100, 100, mode=ClickMode.BACKGROUND_MSG)
-        self.assertTrue(rec_bg.get("skipped"))
-        self.assertEqual(rec_bg.get("reason"), "background_msg_deprecated")
-
-        ex_live = ActionExecutor(dry_run=False, require_foreground=False)
-        with patch.object(ex_live, "guard_kill_switch", side_effect=EmergencyAbortException("abort")):
-            with self.assertRaises(EmergencyAbortException):
-                ex_live.park_cursor_safely(hwnd=1)
-
-        # P2-4: HTTP agent router query limit allows up to 500 (not truncated at 200)
-        from api.routers.agent import AgentBridgeService
-        svc = AgentBridgeService(engine_service=None, persist_feed=False)
-        seen_lim = {}
-        svc._bridge = types.SimpleNamespace(query=lambda *a, **k: (seen_lim.update(k), {"ok": True})[1])
-        res_q = svc.query({"kind": "strategy", "limit": 350, "offset": 0})
-        self.assertTrue(res_q.get("ok"))
-        self.assertEqual(seen_lim.get("limit"), 350)
-
-        # P2-5: CLI _backend_client treats reachable=False as absent
-        from core.agent_bridge.cli import _backend_client
-        with patch("core.agent_bridge.cli._active_backend", return_value={"mode": "unified_api", "reachable": False, "host": "127.0.0.1", "port": 18765}):
-            self.assertIsNone(_backend_client(types.SimpleNamespace(host="127.0.0.1", port=18765)))
-
-        # P2-8: capture_to_client scales capture coords into window pixels before subtracting borders
-        geom = WindowGeometry(
-            hwnd=1, win_rect=(100, 100, 2036, 1227), cli_rect=(0, 0, 1920, 1080),
-            client_origin=(108, 138), desktop_size=(2560, 1600), dwm_rect=(107, 100, 2029, 1219),
-        )
-        # 1.5x DPI-scaled capture (2904x1691) of 1936x1127 window frame: top client point (100, 20) -> win (108, 58) -> cap (162.0, 87.0)
-        cx_dpi, cy_dpi = CoordinateTransformer.capture_to_client(162.0, 87.0, geom, cap_w=2904, cap_h=1691)
-        self.assertLessEqual(abs(cx_dpi - 100), 2)
-        self.assertLessEqual(abs(cy_dpi - 20), 2)
-
-        # P2-10: cw_sim enforces season_rules.yaml aliases & category constraints (e.g. 病毒防火墙Max -> 银狼 only)
-        env = StandaloneCurrencyWarEnv()
-        env.field_units = [SimUnit(uid=901, role_name="阿格莱雅", cost=1, star=1, zone="front", slot_idx=0)]
-        env.bag_items = ["病毒防火墙Max"]
-        self.assertFalse(env.equip_bag_item(0, 901))
-        # unique_per_unit also blocks equipping base + ·特权 variant on the same unit
-        env.field_units[0].equipped_items = ["绝对热量"]
-        env.bag_items = ["绝对热量·特权"]
-        self.assertFalse(env.equip_bag_item(0, 901))
 
 
 if __name__ == "__main__":

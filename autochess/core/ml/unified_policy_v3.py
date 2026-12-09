@@ -493,8 +493,10 @@ def _account_power_for_role(role_name: str, account_profile: Mapping[str, Any], 
         return -1.0, True
     preset = str(ap.get("preset") or "").strip().lower()
     spec = account_spikes.get(role_name) or {}
-    # Explicit per-role status in UserAccountProfile dict
-    roles_cfg = ap.get("roles") if isinstance(ap.get("roles"), Mapping) else {}
+    if ap.get("enabled") is False and not preset:
+        return (-0.35 if spec.get("trial_weak") else 0.0), False
+    # Explicit per-role status in UserAccountProfile dict (supports live "characters" and sim "roles")
+    roles_cfg = ap.get("characters") if isinstance(ap.get("characters"), Mapping) else (ap.get("roles") if isinstance(ap.get("roles"), Mapping) else {})
     rc = roles_cfg.get(role_name) if isinstance(roles_cfg, Mapping) else None
     if isinstance(rc, Mapping):
         if bool(rc.get("banned", False)):
@@ -502,6 +504,10 @@ def _account_power_for_role(role_name: str, account_profile: Mapping[str, Any], 
         if bool(rc.get("owned", False)):
             eid = int(rc.get("eidolon", 0) or 0)
             sig = 0.35 + min(0.65, eid * 0.12)
+            if bool(rc.get("qiyuan_eidolon", False)):
+                sig = min(1.0, sig + 0.10)
+            if bool(rc.get("signature_lightcone", False)):
+                sig = min(1.0, sig + 0.10)
             if bool(spec):
                 sig = min(1.0, sig + 0.15)
             return sig, False

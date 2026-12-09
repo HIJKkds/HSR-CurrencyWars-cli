@@ -17,19 +17,18 @@ cw_sim/
 ├── effect_parser.py       # 环境/策略/光环/词缀/奇遇 文本 → 结构化效果（可审计覆盖率）
 ├── nodes.py               # 基础晶矿球 + 全 9 类节点（env/strategy/supply/encounter/tea/chimera/halo/boss）
 ├── environment.py         # StandaloneCurrencyWarEnv：回合主循环、经济结算、合成/装备/扳手/锁店
-├── combat_model.py        # 双轴（DPS/EHP）+ 倒计时行动值战斗结算（代理 2）
-├── agents.py              # 可进化 DNA 启发式智能体 + 随机基线（代理 2）
-├── self_play.py           # 批量自博弈 / A/B 配对 / DNA 进化 / JSONL 导出（代理 2）
-├── calibrator.py          # 社区 A8 SSS 样本校准（代理 2）
-├── cli.py                 # 命令行入口（代理 2）
-├── guide_prior.py         # 攻略结构先验（结构 / PMI 权重）构建与查询
-├── run_discovery_benchmark.py # S2 高胜率阵容发掘训练启动脚本
-├── rust_bridge.py         # 可选 Rust 加速后端（cw_sim_fast）编译与常驻 worker 桥接
+├── combat/                # 数据驱动行动值（AV）自动战斗引擎（schemas / skill_parser / bond_registry / engine）
+├── auto_battle.py         # 仿真环境 → combat 引擎桥接层（resolve_sim_battle）
+├── combat_model.py        # 羁绊计数与战斗接口薄封装（委托至 auto_battle / combat）
+├── agents.py              # 客观基线智能体 + 随机基线
+├── self_play.py           # 批量自博弈 / A/B 配对 / DNA 进化 / JSONL 导出
+├── cli.py                 # 命令行入口（bench / ab / evolve / export / pairs）
 ├── sync_data.py           # 【离线】数据同步打包工具，唯一允许读取 ../autochess/data 的脚本
-├── data/                  # 自包含数据快照（11 个数据 json + meta.json 清单）
-├── outputs/               # 自博弈 / 发掘产物（仅保留在用模型，见 outputs/README.md）
+├── data/                  # 自包含数据快照（10 个数据 json + meta.json 清单）
+├── outputs/               # 自博弈产物（仅保留在用模型，见 outputs/README.md）
 └── tests/
-    └── test_cw_sim.py           # 基础框架 / 战斗校准 / 自博弈 / 机制边界回归测试
+    ├── test_auto_battle.py      # 数据驱动战斗引擎 / 羁绊 / 零主观打分回归测试
+    └── test_cw_sim.py           # 基础框架 / 自博弈 / 经济与机制边界回归测试
 ```
 
 ### data/ 数据快照
@@ -45,8 +44,7 @@ cw_sim/
 | `combat_benchmark.json` | 难度档位、敌方战力曲线、掉血规则、光环/词缀数值 |
 | `affixes.json` | 53 条真实敌人词缀（含 params） |
 | `modals.json` | 72 环境 / 304 策略 / 82 光环 / 茶歇 / 奇美拉 / 补给 / 遭遇配置 |
-| `community_samples.json` | 社区 A8 SSS 阵容样本（校准用） |
-| `guide_structure_prior.json` | 攻略结构先验（羁绊 / 阵容 / PMI 权重，`guide_prior` 读取） |
+| `community_samples.json` | 社区 A8 SSS 阵容样本 |
 | `meta.json` | 数据包清单（文件字节数 + 生成时间，`sync_data` 重新生成） |
 
 ---
@@ -95,13 +93,7 @@ python cw_sim/sync_data.py --check
 
 所有命令输出 JSON；在仓库根目录 `<repo_root>` 下执行。
 
-### 4.1 `calibrate` —— 用社区 A8 SSS 样本校准战斗公式
-
-```bash
-python -m cw_sim.cli calibrate
-```
-
-### 4.2 `bench` —— 批量蒙特卡洛自博弈评测
+### 4.1 `bench` —— 批量蒙特卡洛自博弈评测
 
 ```bash
 python -m cw_sim.cli bench --episodes 100 --seed 42 --difficulty A8_20
@@ -118,20 +110,20 @@ python -m cw_sim.cli bench --episodes 100 --random     # 随机基线对照
 | `--affix` | 空 | 可重复，敌人词缀名 |
 | `--random` | 关 | 使用随机基线智能体 |
 
-### 4.3 `ab` —— 同种子配对参数 A/B 实验
+### 4.2 `ab` —— 同种子配对参数 A/B 实验
 
 ```bash
 python -m cw_sim.cli ab --episodes 100 --param buy_threshold --vals 100 120
 python -m cw_sim.cli ab --param roll_aggressiveness --vals 0.4 0.75
 ```
 
-### 4.4 `evolve` —— 策略 DNA 进化迭代
+### 4.3 `evolve` —— 策略 DNA 进化迭代
 
 ```bash
 python -m cw_sim.cli evolve --generations 4 --pop 6 --episodes 30 --out cw_sim/outputs/evolve.json
 ```
 
-### 4.5 `export` —— 导出自博弈 JSONL 训练轨迹
+### 4.4 `export` —— 导出自博弈 JSONL 训练轨迹
 
 ```bash
 python -m cw_sim.cli export --episodes 50 --min-hp 60 --out cw_sim/outputs/trajectories.jsonl
@@ -139,49 +131,15 @@ python -m cw_sim.cli export --episodes 50 --min-hp 60 --out cw_sim/outputs/traje
 
 ---
 
-## 5. Rust 加速后端（可选，`cw_sim_fast`）
-
-`cw_sim/rust_bridge.py` 把 `cw-core` 的原生仿真内核 `cw_sim_fast` 桥接成透明加速层；
-二进制缺失时自动退回纯 Python 实现，数据契约与输出结构保持一致。
+## 5. 测试
 
 ```bash
-# 1) 编译（在 cw-core/ 目录下；产物 target/release/cw_sim_fast[.exe]）
-cargo build --release --bin cw_sim_fast --no-default-features
-
-# 2) 选择后端：auto（默认，有二进制就走 Rust）/ rust（强制，缺失即报错）/ python（强制纯 Python）
-$env:CW_SIM_BACKEND = "rust"      # PowerShell；Linux/macOS 用 CW_SIM_BACKEND=rust
-
-# 3) 可选：自定义二进制路径与单次请求超时（秒）
-$env:CW_SIM_FAST_BIN = "D:\builds\cw_sim_fast.exe"
-$env:CW_SIM_FAST_TIMEOUT_S = "300"
-```
-
-> `CW_SIM_BACKEND` 由 `self_play.run_batch` 读取（`cli.py` 的 bench / ab / evolve 都走该入口）；
-> `rust_bridge.py` 自身读取 `CW_SIM_FAST_BIN` / `CW_SIM_FAST_TIMEOUT_S` 并负责常驻 worker 生命周期。
-
-- **常驻 worker（`cw_sim_fast --serve`）**：每个编译后的 bundle 复用一条常驻进程 —— 第 1 行写入
-  `CompiledBundle` JSON，之后每次 `run_job` 只写一行 `BatchJob`、读一行 `BatchResponse`，
-  省掉逐批次的进程启动与 bundle 解析开销。
-- **稳定性约束**：子进程 stderr 由 daemon 线程持续排空且只保留最近 4 KB 尾部（避免 Windows 4 KB
-  管道写满死锁），失败时该尾部会拼进 `RuntimeError`；响应读取带超时保护，超过管道缓冲区的请求帧
-  改由带超时的后台写线程发送（小帧内联），因此 worker 卡死也不会让调用方永久阻塞在 stdin 写入上；
-  `--serve` 若返回 `{"error": ...}` 会显式抛出；关闭时 `kill()` 后仍 `wait(timeout=2.0)` 回收句柄，
-  且 stdin 关闭放到后台线程，避免与卡住的写线程互相等待。
-- **64 位掩码上限**：Rust 用 `u64` 位图存放羁绊/角色成员，因此 `compile_bundle` 在编译阶段即校验
-  `len(bond_names) <= 64`、`len(char_names) <= 64`，超限直接抛 `ValueError`，不让 Rust 侧静默溢出。
-
----
-
-## 6. 测试
-
-```bash
-python -m unittest cw_sim.tests.test_cw_sim -v            # 框架 / 机制守恒 / 校准 / 回归测试
-python -m pytest -q cw_sim/tests/test_cw_sim.py          # 同一套用例（pytest 运行器）
+python -m pytest -q cw_sim
 ```
 
 ---
 
-## 7. 快速上手
+## 6. 快速上手
 
 ```python
 from cw_sim import SimConfig, HeuristicSelfPlayAgent, StandaloneCurrencyWarEnv
@@ -190,7 +148,4 @@ env = StandaloneCurrencyWarEnv(SimConfig(seed=42, difficulty="A8_20"))
 summary = env.run_episode(HeuristicSelfPlayAgent())
 print(summary.rank_grade, summary.final_stage, summary.final_hp, summary.main_bond)
 ```
-
-更多机制细节与审核结论见 [`REVIEW_MECHANICS.md`](./REVIEW_MECHANICS.md)、战斗公式见
-[`COMBAT_FORMULA.md`](./COMBAT_FORMULA.md)。
 

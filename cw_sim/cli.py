@@ -1,16 +1,15 @@
 # -*- coding: utf-8 -*-
 # cw_sim/cli.py - command line entry point of the standalone simulation framework.
-# Usage (from repo root): python -m cw_sim.cli {calibrate,sweep,bench,ab,evolve,export,pairs,iterate} ...
+# Usage (from repo root): python -m cw_sim.cli {bench,ab,evolve,export,pairs} ...
 from __future__ import annotations
 
 import argparse; import json; from pathlib import Path; from typing import Optional, Sequence
 
-from cw_sim.agents import DEFAULT_POLICY_DNA; from cw_sim.calibrator import evaluate_calibration_suite, evaluate_concentration_sweep; from cw_sim.self_iterate import run_self_iteration
+from cw_sim.agents import DEFAULT_POLICY_DNA
 from cw_sim.self_play import compare_dna, evolve_policy_dna, export_ranking_pairs, export_self_play_dataset, run_batch
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="独立货币战争仿真框架 (cw_sim) CLI"); sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("calibrate", help="使用社区 A8 SSS 满血样本与 5 类反例校准双轴战斗公式"); sub.add_parser("sweep", help="装备集中度单调性扫描（主 C 满装集中 vs 散乱平摊）")
 
     p = sub.add_parser("bench", help="批量运行高速蒙特卡洛自博弈评测"); p.add_argument("--episodes", type=int, default=100); p.add_argument("--seed", type=int, default=42)
     p.add_argument("--difficulty", type=str, default="A8_20"); p.add_argument("--adventure", type=str, default=None); p.add_argument("--affix", action="append", default=[])
@@ -35,19 +34,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--winner-min-hp", type=int, default=80, help="强样本门槛：通关且剩余血量 >= 该值（SSS 级）"); p.add_argument("--loser-max-hp", type=int, default=20, help="弱样本门槛：未通关或剩余血量 <= 该值（FAIL 级）")
     p.add_argument("--stage", action="append", default=[], help="只导出指定 stage_id（可重复）"); p.add_argument("--max-per-stage", type=int, default=8)
     p.add_argument("--out", type=str, default="cw_sim/outputs/ranking_pairs.jsonl")
-
-    p = sub.add_parser("iterate", help="闭环模型自我迭代（每轮 N 局自博弈训练 + 目标胜率自适应惩罚调参）"); p.add_argument("--iterations", type=int, default=10, help="迭代轮数（默认 10）")
-    p.add_argument("--episodes", type=int, default=200, help="每轮训练数据局数（默认 200）"); p.add_argument("--val-episodes", type=int, default=200, help="独立盲测验证局数（默认 200）")
-    p.add_argument("--pop", type=int, default=6, help="每轮候选策略数（默认 6）"); p.add_argument("--difficulty", type=str, default="A8_20")
-    p.add_argument("--target-winrate", type=float, default=0.50, help="目标通关率锚点（默认 0.50）")
-    p.add_argument("--initial-intensity", type=float, default=0.48, help="初始惩罚强度（0=ideal, 0.5=realistic, 1.0=harsh）"); p.add_argument("--seed", type=int, default=2026)
-    p.add_argument("--workers", type=int, default=None, help="多进程并发核数"); p.add_argument("--out-dir", type=str, default="cw_sim/outputs/self_iter_run"); p.add_argument("--init-prior", nargs="?", const=True, default=None, help="热启动基模（默认加载 self_play_prior.json + modal_synergy_prior.json）"); return parser
+    return parser
 
 def _run(args: argparse.Namespace) -> Optional[dict]:
-    if args.cmd == "calibrate":
-        return evaluate_calibration_suite()
-    if args.cmd == "sweep":
-        return evaluate_concentration_sweep()
     if args.cmd == "bench":
         return run_batch(episodes=args.episodes, base_seed=args.seed, difficulty=args.difficulty, adventure=args.adventure, affixes=list(args.affix or []), realism=args.realism,
                          use_random_baseline=args.random)["metrics"]
@@ -66,10 +55,6 @@ def _run(args: argparse.Namespace) -> Optional[dict]:
     if args.cmd == "pairs":
         return export_ranking_pairs(Path(args.out), episodes=args.episodes, base_seed=args.seed, difficulty=args.difficulty, pair_format=args.pair_format,
                                     winner_min_hp=args.winner_min_hp, loser_max_hp=args.loser_max_hp, stages=list(args.stage or []), max_pairs_per_stage=args.max_per_stage, realism=args.realism)
-    if args.cmd == "iterate":
-        return run_self_iteration(iterations=args.iterations, episodes_per_iter=args.episodes, population_size=args.pop, val_episodes=args.val_episodes,
-                                  difficulty=args.difficulty, target_clear_rate=args.target_winrate, initial_intensity=args.initial_intensity, seed=args.seed,
-                                  workers=args.workers, out_dir=Path(args.out_dir) if args.out_dir else None, init_prior=args.init_prior)
     return None
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

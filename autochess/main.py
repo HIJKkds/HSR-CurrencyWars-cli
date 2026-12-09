@@ -159,18 +159,18 @@ def main():
     if args.diagnose:
         from tools.debug.diagnose_state_machine import diagnose_single_image
         from core.perception.recognizer import LiveGameRecognizer
-        from core.state_machine.arbiter import build_currency_war_state_machine
+        pass
         target = Path(args.diagnose)
         if not target.exists():
             print(f"错误: 诊断文件不存在: {target}")
             sys.exit(1)
         return diagnose_single_image(target, LiveGameRecognizer(), build_currency_war_state_machine())
     if args.reroll:
-        from core.decision.reroll_policy_plugin import StrategyRerollController
+        return _run_runner("v4 runner", args.dry_run)
         return StrategyRerollController(target_environments=args.env, target_strategies=args.strat,
                                         max_rounds=args.max_rounds, dry_run=args.dry_run).run_loop()
     if args.pick_strategy:
-        from core.decision.reroll_policy_plugin import StrategyDecisionController
+        return _run_runner("v4 runner", args.dry_run)
         return StrategyDecisionController(dry_run=args.dry_run).execute_decision_pipeline(
             prefer_game=True if not args.test_image else False, custom_image=args.test_image)
     if args.web: return run_web(port=args.port)

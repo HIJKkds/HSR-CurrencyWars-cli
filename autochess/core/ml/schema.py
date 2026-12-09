@@ -243,3 +243,10 @@ def load_training_samples_jsonl(path: Union[str, Path]) -> List[LineupTrainingSa
 __all__ = ["StageRoleUnit", "StageLineupSnapshot", "OpeningConditionSpec", "GuideLineupRecord",
            "LineupTrainingSample", "save_lineup_records_jsonl", "load_lineup_records_jsonl",
            "save_training_samples_jsonl", "load_training_samples_jsonl"]
+
+
+ACHIEVEMENT_FARM_KEYWORDS = ("\u6210\u5c31", "\u5237\u6210\u5c31", "\u6446\u70c2", "\u901f\u5237\u5956\u52b1")
+
+def is_achievement_farm_guide(rec) -> bool:
+    blob = f"{getattr(rec, 'title', '') or ''} {getattr(rec, 'description', '') or ''}"
+    return any(k in blob for k in ACHIEVEMENT_FARM_KEYWORDS)

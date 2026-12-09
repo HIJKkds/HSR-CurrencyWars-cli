@@ -177,7 +177,6 @@ export class ApiClient {
   openDirectory(target: "captures" | "snapshots" | "reports"): Promise<{ ok: boolean; path: string }> { return this.post(`/api/v1/system/open-dir?target=${target}`); }
   getEngineStatus(): Promise<EngineStatus> { return this.request("/api/v1/engine/status"); }
   getMatchState(): Promise<MatchState> { return this.request("/api/v1/engine/state"); }
-  getLineupModelStatus(): Promise<LineupModelStatus> { return this.request("/api/v1/engine/lineup-model"); }
   /** Agent 思考链 / 下一步计划 / 近况输出流。旧后端 404 或后端未就绪时返回干净空态，绝不抛错打断主流程 */
   async getAgentFeed(since?: number): Promise<AgentFeedState> {
     const query = typeof since === "number" && since > 0 ? `?since=${Math.floor(since)}` : "";
@@ -237,11 +236,6 @@ export class ApiClient {
     }
   }
   getSeasonCatalog(): Promise<SeasonCatalog> { return this.request("/api/v1/season/catalog"); }
-  updateWishlist(heroes: string[]): Promise<{ heroes: string[] }> { return this.send("PUT", "/api/v1/season/wishlist", { heroes }); }
-  updateWeights(kind: "environment" | "strategy", updates: Record<string, number>): Promise<{ kind: string; items: WeightItem[] }> { return this.patch("/api/v1/season/weights", { kind, updates }); }
-  getAliases(): Promise<{ aliases: Record<string, string> }> { return this.request("/api/v1/season/aliases"); }
-  upsertAlias(alias: string, target: string): Promise<{ aliases: Record<string, string> }> { return this.send("PUT", "/api/v1/season/aliases", { alias, target }); }
-  deleteAlias(alias: string): Promise<{ aliases: Record<string, string> }> { return this.send("DELETE", `/api/v1/season/aliases/${encodeURIComponent(alias)}`); }
   getToolSwitches(): Promise<ToolSwitches> { return this.request("/api/v1/tools/switches"); }
   updateToolSwitches(patch: Partial<ToolSwitches>): Promise<ToolSwitches> { return this.patch("/api/v1/tools/switches", patch); }
   encodeLineup(heroes?: string[]): Promise<{ code: string; heroes: string[] }> { return this.post("/api/v1/tools/lineup/encode", { heroes }); }

@@ -54,7 +54,15 @@
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/8150/detail?bbs_presentation_style=no_header",
         "https://hsr.hoyoverse.com/zh-cn/news/167246"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "critical",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 屏障期间会「优先锁定对其造成伤害的非欢愉角色」，所以非欢愉主 C 必须站后台，前台只留欢愉角色或纯承伤位；② 前台一号位放 真珠 / 符玄 这种能抗锁定的守护位，主 C 退二号位；③ 双治疗（藿藿后台 + 灵砂前后排）必须分开排位，避免同时被 AoE 抬走；④ 击破流完全失效（韧性不可削），不要带 虫洞掘进钻头。",
+        "avoid": null
+      }
     },
     "冥魂渡者，死龙残躯，玻吕刻斯": {
       "group_name": "灰手生命科技",
@@ -115,7 +123,15 @@
       ],
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/5187/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "critical",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 承伤逻辑要换：护盾无效，所以护盾体系不要堆 砂金/丹恒·腾荒，改由高生命上限的治疗型承伤位（罗刹 / 灵砂）站前台一号位；② 烧血主 C（刃 / 万敌）必须站前台才能吃到自伤换强度的机制，但需配 绝对热量（小队行动时回复等同装备者 12% 生命上限）；③ 后台放 1 治疗 + 1 群清，避免衰亡 AoE 同时抬走两个奶；④ 不要在 永久创伤 词缀下让 刃/万敌 站前台（自伤会触发上限削减）。",
+        "avoid": null
+      }
     },
     "合金机铠•帕姆王": {
       "group_name": "钢铁意志集团",
@@ -172,7 +188,15 @@
       ],
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/7117/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "critical",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 剥层靠「清杂 + 笑点」，所以前台要保证能随手清掉召唤物：把群攻 / 高频主 C 放前台一号位，纯单体核退后台；② 阶段二 45% 减伤期间不要交大爆发（会被线性削掉），把 星魂升华 / 火力风暴潮 的叠层留到剥层完成后；③ 非欢愉队必须保证至少 2 个高频普攻位（连击体系天然满足），因为普攻是额外笑点来源；④ 双奶不要同时上场（挤压输出人口，剥层更慢）。",
+        "avoid": null
+      }
     },
     "始作画者，无量塔绘世": {
       "group_name": "绘师家族产业",
@@ -224,7 +248,15 @@
       ],
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/7701/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "medium",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "标准「群攻核前台 + 治疗后宫」阵型即可：前台一号位承伤，二号位群攻主 C，后台一号位治疗，其余位置放增伤拐；不需要为本首领做特殊站位改造。",
+        "avoid": null
+      }
     },
     "金血忆灵•裁定忘却之形": {
       "group_name": "金血记忆体联盟",
@@ -277,7 +309,15 @@
       ],
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/5915/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "high",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 唯一适合「纯护盾阵容」的首领：砂金 光能盾牌（前排半血给 300% 防御护盾 + 免疫行动延迟）+ 丹恒·腾荒 双龙吟 是核心承伤骨架；② 双龙吟 的 丹恒·饮月 必须站前台、腾荒 在后排召唤，别放反；③ 主 C 放前台二号位，避免与承伤位抢同一 AoE 面。",
+        "avoid": null
+      }
     },
     "火花大会@Official": {
       "group_name": "火花网络传媒",
@@ -329,7 +369,15 @@
       ],
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/2034/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "medium",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 反击体系（克拉拉 / 万敌 / 云璃 / 刃）在本首领属于逆向选择，若本局走反击必须在位面 2 前完成转型；② 欢愉主 C（星神★阿哈 / 火花）前台一号位，爻光 站后排辅助，砂金·戏浪 在 S2 严格站前排输出；③ 阿哈 的装备栏要提前用阿哈装备合成进阶装备（欢愉羁绊机制）。",
+        "avoid": null
+      }
     },
     "极乐颠倒•邪愿莲华主": {
       "group_name": "不死者联盟",
@@ -383,7 +431,15 @@
       ],
       "evidence_sources": [
         "https://bbs.mihoyo.com/sr/wiki/content/7439/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "high",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 生命上限压制环境下，绝对热量 / 生命之环 的「上限+回复」优先级高于一切输出装；② 胜利之旗（全队幸运一击率 + 抵抗 4 次控制）建议给前台一号位承伤 / 后排一号位拐，抗住长右的控制链；③ 前台承伤位 + 后台一号位治疗要错开站位，避免 AoE 同时命中。",
+        "avoid": null
+      }
     },
     "第一位天才，隐德来希，赞达尔": {
       "group_name": "智识实验室",
@@ -509,7 +565,15 @@
       "evidence_sources": [
         "autochess/data/bwiki_bosses.json",
         "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "high",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 罚站主要命中单体角色，所以把「必须出手的核心」放前台一号位、并把其余位都做成多目标位（群攻/召唤），减少「单个关键位被罚站」的致命性；② 胜利之旗 必须带（抵抗 4 次控制，可叠加），单人穿不够就叠两层；③ 能量被抽 → 后台一号位放 火能电池 / 蓄能帆 补能位。",
+        "avoid": null
+      }
     },
     "「星核猎手」萨姆": {
       "group_name": "火线动力机甲",
@@ -562,7 +626,7 @@
           "若前排纯靠治疗硬扛且治疗量被燃烧领域严重稀释，建议转配护盾位或减伤装"
         ],
         "flexible_substitutes": [
-          "砂金/杰帕德/丹恒·腾荒等护盾角色",
+          "砂金/丹恒·腾荒等护盾角色",
           "雪衣/流萤等高削韧角色"
         ],
         "pivot_out_conditions": [
@@ -759,7 +823,15 @@
       "evidence_sources": [
         "autochess/data/bwiki_bosses.json",
         "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "high",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 分身阶段本体减伤，所以要「群攻覆盖全场」而不是集火本体：主 C 放前台能覆盖全体的位置（前台大黑塔 + 后排翡翠 群攻），单体核（飞霄 / 波提欧）会白白浪费分身阶段的输出窗口；② 前台 1 号位放减伤承伤位吃高额群伤，主 C 退 2 号位；③ 第三阶段退场浪费行动值 → 提前把 电磁弹射器 / 星航履 提速位准备好抢时间。",
+        "avoid": null
+      }
     },
     "蛮神，疯王，纷争的化身": {
       "group_name": "纷争前线军团",
@@ -941,7 +1013,15 @@
       "evidence_sources": [
         "autochess/data/bwiki_bosses.json",
         "https://www.miyoushe.com/sr/wiki/content/8195/detail?bbs_presentation_style=no_header"
-      ]
+      ],
+      "community_counter_update": {
+        "danger_level": "medium",
+        "key_mechanics": null,
+        "counter_comps": null,
+        "required_equips": null,
+        "positioning_tip": "① 被支配的核心会反打队友 → 把主 C 放前台最靠外的一格，让它和被支配时的队友伤害范围错开；② 胜利之旗 每件抵抗 4 次控制且可叠加，位面 1 就要开始准备；③ 触电 DoT 是生命上限百分比类型，配合 绝对热量 的回血更稳。",
+        "avoid": null
+      }
     },
     "可可利亚": {
       "group_name": "凛冬经贸联合体",

@@ -1,0 +1,651 @@
+{
+  "schema_version": "2.3",
+  "season": "S2",
+  "season_name": "货币战争·入画奇航（v4.7）",
+  "updated_at": "2026-12-08T10:13:03Z",
+  "purpose": "S2 社区可信跨排站位规则与无输出辅助禁穿输出装真值表（供 cw_sim、Oracle Teacher 与知识库统一读取，零硬编码）",
+  "equipment_role_classification": {
+    "pure_dps_only": [
+      "碎星斩舰刀",
+      "高周波电锯",
+      "天基轨道炮",
+      "反卫星狙击枪",
+      "杀红眼",
+      "斩首行动",
+      "反螺旋舞步",
+      "火力风暴潮",
+      "热血沸腾拳",
+      "冷笑话引擎",
+      "光速螺旋桨",
+      "虫洞掘进钻头",
+      "战场进化手册"
+    ],
+    "utility_speed_energy": [
+      "星航履",
+      "蓄能帆",
+      "电磁弹射器",
+      "永动机",
+      "流星飞翼",
+      "动能激发剑",
+      "反重力皮靴",
+      "随便骰子"
+    ],
+    "team_aura_debuff": [
+      "武器大师",
+      "胜利之旗",
+      "生命之环",
+      "很硬的甲",
+      "闪光手榴弹",
+      "行星钻地弹",
+      "追逐星辰",
+      "物质分解液",
+      "信心注入器"
+    ],
+    "sustain_shield": [
+      "绝对热量",
+      "痛觉阻断芯片",
+      "掩体生成枪",
+      "光能盾牌",
+      "幻造巨铠",
+      "未唱名面具"
+    ],
+    "ult_only_equips": [
+      "永动机",
+      "流星飞翼",
+      "冷笑话引擎"
+    ],
+    "front_only_equips": [
+      "碎星斩舰刀",
+      "高周波电锯"
+    ],
+    "back_only_equips": [
+      "天基轨道炮",
+      "反卫星狙击枪"
+    ]
+  },
+  "data_driven_contract": {
+    "description": "每条规则均可由引擎按 trigger_conditions 判定是否触发；未列出或不符合条件的角色严格遵守其官方 default_row。",
+    "condition_fields": [
+      "max_star",
+      "min_star",
+      "missing_items",
+      "has_items",
+      "required_bonds",
+      "boss_or_affix",
+      "excluded_boss_or_affix",
+      "max_front_count",
+      "min_front_star",
+      "front_has_main_carry",
+      "target_slot"
+    ]
+  },
+  "cross_row_rules": [
+    {
+      "rule_id": "cerydra_early_front_unequipped",
+      "role_name": "刻律德菈",
+      "default_row": "后排",
+      "target_row": "前排",
+      "trigger_conditions": {
+        "max_star": 1,
+        "missing_items": [
+          "电磁弹射器"
+        ],
+        "max_front_count": 3,
+        "excluded_boss_or_affix": [
+          "正当防卫"
+        ]
+      },
+      "recommended_equips_in_target_row": [
+        "永动机",
+        "星航履",
+        "胜利之旗"
+      ],
+      "forbidden_equips_in_target_row": [
+        "电磁弹射器",
+        "碎星斩舰刀",
+        "高周波电锯",
+        "天基轨道炮",
+        "反卫星狙击枪",
+        "杀红眼",
+        "斩首行动",
+        "反螺旋舞步",
+        "火力风暴潮",
+        "热血沸腾拳",
+        "冷笑话引擎",
+        "光速螺旋桨",
+        "虫洞掘进钻头",
+        "战场进化手册"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://www.miyoushe.com/zzz/article/79630518",
+        "https://m.youxibao.com/gonglue/42044.html",
+        "https://www.zhihu.com/question/2110089607727542341/answer/2110209246025601333"
+      ],
+      "kb_tip": "1★且未携带【电磁弹射器】、前排有空位且无【正当防卫】时，刻律德菈可放前排利用本体秘技《先手优势》开局免费挂【军功】并靠本体终结技加速充能；站前排可穿【永动机】【星航履】【胜利之旗】，但严禁穿任何纯输出装（如【光速螺旋桨】），且一旦拿到【电磁弹射器】应立刻退回后排避免占用前排位。",
+      "default_zone": "back",
+      "target_zone": "front"
+    },
+    {
+      "rule_id": "cerydra_back_with_catapult",
+      "role_name": "刻律德菈",
+      "default_row": "后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "has_items": [
+          "电磁弹射器"
+        ]
+      },
+      "recommended_equips_in_target_row": [
+        "电磁弹射器",
+        "星航履",
+        "胜利之旗",
+        "武器大师",
+        "反重力皮靴",
+        "生命之环"
+      ],
+      "forbidden_equips_in_target_row": [
+        "永动机",
+        "流星飞翼",
+        "碎星斩舰刀",
+        "高周波电锯",
+        "天基轨道炮",
+        "反卫星狙击枪",
+        "杀红眼",
+        "斩首行动",
+        "反螺旋舞步",
+        "火力风暴潮",
+        "热血沸腾拳",
+        "冷笑话引擎",
+        "光速螺旋桨",
+        "虫洞掘进钻头",
+        "战场进化手册"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://m.youxibao.com/gonglue/42044.html",
+        "https://www.miyoushe.com/sr/article/76814845",
+        "https://www.zhihu.com/question/2110089607727542341/answer/2110209246025601333"
+      ],
+      "kb_tip": "拿到【电磁弹射器】（S2 效果：战斗开始时行动提前100%）后，刻律德菈立刻退回后排抢先手挂【军功】且不占前排位；后台刻律德菈仅 0/8 充能无常规终结技槽，严禁穿【永动机】【流星飞翼】及【光速螺旋桨】等一切纯输出装。",
+      "default_zone": "back",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "cerydra_back_at_2star_plus",
+      "role_name": "刻律德菈",
+      "default_row": "后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "min_star": 2
+      },
+      "recommended_equips_in_target_row": [
+        "电磁弹射器",
+        "星航履",
+        "胜利之旗",
+        "武器大师",
+        "反重力皮靴",
+        "生命之环"
+      ],
+      "forbidden_equips_in_target_row": [
+        "永动机",
+        "流星飞翼",
+        "碎星斩舰刀",
+        "高周波电锯",
+        "天基轨道炮",
+        "反卫星狙击枪",
+        "杀红眼",
+        "斩首行动",
+        "反螺旋舞步",
+        "火力风暴潮",
+        "热血沸腾拳",
+        "冷笑话引擎",
+        "光速螺旋桨",
+        "虫洞掘进钻头",
+        "战场进化手册"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://m.youxibao.com/gonglue/42044.html",
+        "bwiki_s2_skills_all61.json#刻律德菈"
+      ],
+      "kb_tip": "刻律德菈升至2★+后后台速度倍率（200%/240%/280%）与【连击】原有角色普攻复制奇袭质变，必须退回后排让出前排位置；后台严禁穿【永动机】【流星飞翼】及【光速螺旋桨】等纯输出装。",
+      "default_zone": "back",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "dahlia_dreamweave_back_propeller",
+      "role_name": "大丽花",
+      "default_row": "前后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "required_bonds": [
+          "梦境交织"
+        ],
+        "min_star": 2
+      },
+      "recommended_equips_in_target_row": [
+        "光速螺旋桨",
+        "星航履",
+        "反重力皮靴",
+        "武器大师"
+      ],
+      "forbidden_equips_in_target_row": [
+        "很硬的甲",
+        "幻造巨铠",
+        "光能盾牌"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://ngabbs.com/read.php?tid=48025745",
+        "https://ngabbs.com/read.php?tid=48043796",
+        "cw_query:special_rules.dreamweave"
+      ],
+      "kb_tip": "【梦境交织】体系下大丽花（尤以2★/3★配【光速螺旋桨】为佳）放后排高速追击共舞，把共舞翻倍后的高额前台强度与速度转给前台主C，不占前排位置。",
+      "default_zone": "both",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "danheng_il_front_twin_dragons",
+      "role_name": "丹恒·饮月",
+      "default_row": "前排",
+      "target_row": "前排",
+      "trigger_conditions": {
+        "required_bonds": [
+          "双龙吟"
+        ]
+      },
+      "recommended_equips_in_target_row": [
+        "反重力皮靴",
+        "火力风暴潮",
+        "碎星斩舰刀",
+        "斩首行动"
+      ],
+      "forbidden_equips_in_target_row": [
+        "光能盾牌"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://gdfzsh.cn/news/5985.html",
+        "https://act.hoyolab.com/puzzle/hkrpg/pz_RlVztEGUpN/index.html",
+        "part5_meta_rules_and_counters.json#金血忆灵•裁定忘却之形"
+      ],
+      "kb_tip": "【双龙吟】固定为丹恒·饮月站前排输出、后排召唤同星级丹恒·腾荒并复制其装备，严禁把饮月与腾荒前后排互换放反。",
+      "default_zone": "front",
+      "target_zone": "front"
+    },
+    {
+      "rule_id": "danheng_tenghuang_back_twin_dragons",
+      "role_name": "丹恒·腾荒",
+      "default_row": "后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "required_bonds": [
+          "双龙吟"
+        ],
+        "excluded_boss_or_affix": [
+          "冥魂渡者，死龙残躯，玻吕刻斯"
+        ]
+      },
+      "recommended_equips_in_target_row": [
+        "掩体生成枪",
+        "光能盾牌",
+        "绝对热量",
+        "生命之环"
+      ],
+      "forbidden_equips_in_target_row": [
+        "光速螺旋桨"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://gdfzsh.cn/news/5985.html",
+        "https://act.hoyolab.com/puzzle/hkrpg/pz_RlVztEGUpN/index.html",
+        "part5_meta_rules_and_counters.json#金血忆灵•裁定忘却之形"
+      ],
+      "kb_tip": "丹恒·腾荒在后排为前台提供护盾与【双龙吟】充能；但面对无视护盾的【死龙残躯·玻吕刻斯】时需退场或仅作挂件，不可依赖其护盾承伤。",
+      "default_zone": "back",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "sunday_back_batter_support",
+      "role_name": "星期日",
+      "default_row": "前后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "front_has_main_carry": true
+      },
+      "recommended_equips_in_target_row": [
+        "电磁弹射器",
+        "星航履",
+        "胜利之旗"
+      ],
+      "forbidden_equips_in_target_row": [
+        "火力风暴潮",
+        "碎星斩舰刀"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?visit_device=mobile&bbs_presentation_style=no_header",
+        "bwiki_s2_skills_all61.json#星期日"
+      ],
+      "kb_tip": "星期日虽标注前后排，但唯有站后排时才会在行动时拉条前台单体并回能赋【蒙福者】；有前台主C时默认放后排，不占前排位置。",
+      "default_zone": "both",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "robin_qingge_back_fever_support",
+      "role_name": "知更鸟·晴歌",
+      "default_row": "前后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "front_has_main_carry": true
+      },
+      "recommended_equips_in_target_row": [
+        "生命之环",
+        "电磁弹射器",
+        "胜利之旗",
+        "武器大师",
+        "闪光手榴弹"
+      ],
+      "forbidden_equips_in_target_row": [
+        "很硬的甲",
+        "幻造巨铠"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?visit_device=mobile&bbs_presentation_style=no_header",
+        "bwiki_s2_skills_all61.json#知更鸟·晴歌"
+      ],
+      "kb_tip": "知更鸟·晴歌后排赋能可召唤忆灵并满能开大拉条回能、快速叠【气氛值】进【Fever】，有前台主C时优先放后排。",
+      "default_zone": "both",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "feiying_back_elation_loop",
+      "role_name": "绯英",
+      "default_row": "前后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "required_bonds": [
+          "幻月游戏"
+        ],
+        "front_has_main_carry": true,
+        "min_front_star": 2
+      },
+      "recommended_equips_in_target_row": [
+        "蓄能帆",
+        "电磁弹射器",
+        "武器大师"
+      ],
+      "forbidden_equips_in_target_row": [
+        "很硬的甲",
+        "光能盾牌"
+      ],
+      "confidence": "medium",
+      "season_verified": "S2",
+      "sources": [
+        "https://bbs.mihoyo.com/sr/wiki/content/8195/detail?visit_device=mobile&bbs_presentation_style=no_header",
+        "bwiki_s2_skills_all61.json#绯英"
+      ],
+      "kb_tip": "当队内已有2★+前台主C时，绯英退后排吃【好活当赏】⇄能量双向转化与【狐狸老师】追击，不与前台主C抢位置与单拐。",
+      "default_zone": "both",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "subcarry_yield_front_on_single_carry_boss",
+      "role_name": "千冶·刃",
+      "default_row": "前后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "front_has_main_carry": true,
+        "min_front_star": 2,
+        "max_front_count": 3,
+        "boss_or_affix": [
+          "吸星魔王",
+          "正当防卫"
+        ]
+      },
+      "recommended_equips_in_target_row": [
+        "武器大师",
+        "胜利之旗",
+        "追逐星辰"
+      ],
+      "forbidden_equips_in_target_row": [
+        "光能盾牌"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "https://www.bilibili.com/video/BV1BtoWB6ECQ/",
+        "part5_meta_rules_and_counters.json#吸星魔王",
+        "part5_meta_rules_and_counters.json#正当防卫"
+      ],
+      "kb_tip": "前排已有2★/3★主C且面临【吸星魔王】（防抢单拐、防+90%伤害团灭）或【正当防卫】（防多段反伤）时，前后排副C退后排挂易伤/群攻补伤。",
+      "default_zone": "both",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "blade_mydei_yunli_front_counter",
+      "role_name": "万敌",
+      "default_row": "前后排",
+      "target_row": "前排",
+      "trigger_conditions": {
+        "excluded_boss_or_affix": [
+          "永久创伤",
+          "火花大会@Official",
+          "正当防卫"
+        ],
+        "target_slot": "front:0_or_1"
+      },
+      "recommended_equips_in_target_row": [
+        "绝对热量",
+        "幻造巨铠",
+        "高周波电锯",
+        "热血沸腾拳"
+      ],
+      "forbidden_equips_in_target_row": [
+        "光能盾牌",
+        "掩体生成枪"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "part5_meta_rules_and_counters.json#死龙残躯玻吕刻斯",
+        "part5_meta_rules_and_counters.json#灼热轰炸",
+        "bwiki_s2_skills_all61.json#万敌"
+      ],
+      "kb_tip": "非【永久创伤】且非【火花大会】局下，万敌/刃/云璃必须站前排吃受击充能与烧血反击机制（尤其对抗【死龙残躯·玻吕刻斯】或【灼热轰炸】）。",
+      "default_zone": "both",
+      "target_zone": "front"
+    },
+    {
+      "rule_id": "blade_mydei_retreat_on_permanent_trauma",
+      "role_name": "万敌",
+      "default_row": "前后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "boss_or_affix": [
+          "永久创伤"
+        ]
+      },
+      "recommended_equips_in_target_row": [
+        "绝对热量",
+        "生命之环"
+      ],
+      "forbidden_equips_in_target_row": [
+        "热血沸腾拳"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "part5_meta_rules_and_counters.json#永久创伤"
+      ],
+      "kb_tip": "遇【永久创伤】词缀时，万敌/刃的烧血自伤与前排挨打会持续削减全队生命上限（最多-60%），必须立刻退后排，改由护盾/减伤坦顶前排。",
+      "default_zone": "both",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "blade_retreat_on_permanent_trauma",
+      "role_name": "刃",
+      "default_row": "前后排",
+      "target_row": "后排",
+      "trigger_conditions": {
+        "boss_or_affix": [
+          "永久创伤"
+        ]
+      },
+      "recommended_equips_in_target_row": [
+        "绝对热量",
+        "生命之环"
+      ],
+      "forbidden_equips_in_target_row": [
+        "热血沸腾拳"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "part5_meta_rules_and_counters.json#永久创伤"
+      ],
+      "kb_tip": "遇【永久创伤】词缀时，刃站前排烧血反击会触发生命上限大幅削减，必须退回后排。",
+      "default_zone": "both",
+      "target_zone": "back"
+    },
+    {
+      "rule_id": "healer_front_tank_on_pollux_luocha",
+      "role_name": "罗刹",
+      "default_row": "前后排",
+      "target_row": "前排",
+      "trigger_conditions": {
+        "boss_or_affix": [
+          "冥魂渡者，死龙残躯，玻吕刻斯"
+        ],
+        "excluded_boss_or_affix": [
+          "永久创伤"
+        ],
+        "target_slot": "front:0"
+      },
+      "recommended_equips_in_target_row": [
+        "绝对热量",
+        "生命之环",
+        "很硬的甲",
+        "痛觉阻断芯片"
+      ],
+      "forbidden_equips_in_target_row": [
+        "光能盾牌",
+        "掩体生成枪"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "part5_meta_rules_and_counters.json#死龙残躯玻吕刻斯",
+        "bwiki_s2_skills_all61.json#罗刹"
+      ],
+      "kb_tip": "对抗【死龙残躯·玻吕刻斯】（衰亡伤害无视护盾）时，纯护盾位失效，改由具有前后排标签的高血量治疗位（罗刹/灵砂/风堇）顶前排1号位承伤回血。",
+      "default_zone": "both",
+      "target_zone": "front"
+    },
+    {
+      "rule_id": "healer_front_tank_on_pollux_lingsha",
+      "role_name": "灵砂",
+      "default_row": "前后排",
+      "target_row": "前排",
+      "trigger_conditions": {
+        "boss_or_affix": [
+          "冥魂渡者，死龙残躯，玻吕刻斯"
+        ],
+        "excluded_boss_or_affix": [
+          "永久创伤"
+        ],
+        "target_slot": "front:0"
+      },
+      "recommended_equips_in_target_row": [
+        "绝对热量",
+        "生命之环",
+        "很硬的甲",
+        "胜利之旗"
+      ],
+      "forbidden_equips_in_target_row": [
+        "光能盾牌",
+        "掩体生成枪"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "part5_meta_rules_and_counters.json#死龙残躯玻吕刻斯",
+        "bwiki_s2_skills_all61.json#灵砂"
+      ],
+      "kb_tip": "【死龙残躯·玻吕刻斯】局下，具备前后排标签的灵砂可顶前排1号位承伤并召唤【浮元】群疗解控；注意严禁把藿藿/白露/真珠等纯后排奶放到前排。",
+      "default_zone": "both",
+      "target_zone": "front"
+    },
+    {
+      "rule_id": "aventurine_clara_front_slot0_on_scorch",
+      "role_name": "砂金",
+      "default_row": "前后排",
+      "target_row": "前排",
+      "trigger_conditions": {
+        "boss_or_affix": [
+          "灼热轰炸",
+          "吸星魔王",
+          "金血忆灵•裁定忘却之形"
+        ],
+        "excluded_boss_or_affix": [
+          "冥魂渡者，死龙残躯，玻吕刻斯"
+        ],
+        "target_slot": "front:0"
+      },
+      "recommended_equips_in_target_row": [
+        "光能盾牌",
+        "幻造巨铠",
+        "很硬的甲",
+        "痛觉阻断芯片"
+      ],
+      "forbidden_equips_in_target_row": [
+        "火力风暴潮"
+      ],
+      "confidence": "high",
+      "season_verified": "S2",
+      "sources": [
+        "part5_meta_rules_and_counters.json#灼热轰炸",
+        "part5_meta_rules_and_counters.json#金血忆灵•裁定忘却之形"
+      ],
+      "kb_tip": "遇【灼热轰炸】（强制集火前台1号位）、【吸星魔王】或【裁定忘却之形】时，砂金（或克拉拉）必须站前排1号位吸仇恨保主C，但打【死龙】时禁止用护盾位。",
+      "default_zone": "both",
+      "target_zone": "front"
+    }
+  ],
+  "rejected_s1_or_unverified": [
+    {
+      "claim": "刻律德菈无论几星都必须全程站后排（或1★站前排时也带电磁弹射器）",
+      "reason": "S2 实测 1★ 无【电磁弹射器】时站前排开局挂【军功】+充能更快；而一旦拿到【电磁弹射器】（S2 效果：战斗开始行动提前 100%）或升到 2★+，她就不再依赖前台本体秘技，应立刻退回后排避免占用前排核心槽位。"
+    },
+    {
+      "claim": "把藿藿、白露、娜塔莎、真珠等后排治疗/护盾放到前排扛伤（如打死龙）",
+      "reason": "S2 中藿藿、白露、娜塔莎、真珠均为纯【后排】定位，无前台角色赋能，放前排会丢失核心治疗/赋能且极易暴毙；死龙局前排承伤仅限具备【前后排】标签的罗刹、灵砂、风堇。"
+    },
+    {
+      "claim": "S1 白厄+刻律+停云+加拉赫 站位与配装照搬",
+      "reason": "S2（入画奇航）对 61 名员工费用、羁绊与前后排赋能全量重制，停云、加拉赫已不在 S2 卡池，白厄也已重制为 5 费【黄金大饭店/盗火行者】前后排，旧赛季站位不可沿用。"
+    },
+    {
+      "claim": "大丽花（梦境交织）放前排当主C或穿防御装前排扛伤",
+      "reason": "S2 大丽花最强体系为后台高速带【光速螺旋桨】+【星航履】触发【共舞】翻倍，把高额前台强度与速度转给前台主C；站前排既挤占主C位又吃不到后台共舞传攻上限。"
+    },
+    {
+      "claim": "双龙吟把丹恒·腾荒放前排、丹恒·饮月放后排",
+      "reason": "S2【双龙吟】机制明确为前排丹恒·饮月在后台召唤同星级丹恒·腾荒并复制装备，前后排互换会导致机制与赋能完全失效。"
+    },
+    {
+      "claim": "武器大师 / 胜利之旗 属于防御辅助装，不能给前台主C或占核心位",
+      "reason": "S2 中【武器大师】提供全队+25%前后台强度、【胜利之旗】提供全队+12%幸运一击率与4次抗控，均为顶级团队增益装，可给主C或3星拐吃双倍。"
+    }
+  ]
+}

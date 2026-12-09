@@ -45,12 +45,78 @@ from core.ml.unified_policy_v3 import (
     export_unified_policy_v3_onnx,
 )
 from cw_sim.agents import HeuristicSelfPlayAgent
-from cw_sim.combat_model import is_defensive_or_support_item
+from cw_sim.combat_model import is_defensive_or_support_item, match_cross_row_rule
 from cw_sim.data_loader import load_sim_data
 from cw_sim.environment import SimConfig, StandaloneCurrencyWarEnv
 
 # Non-linear monster HP scaling pressure weights aligned with stage_power_curve (100 -> 220 -> 400 -> 1101)
 _PLANE_NONLINEAR_PENALTY = {1: 1.0, 2: 1.80, 3: 3.30}
+
+_CHARACTERS_SSOT_CACHE: Optional[Dict[str, Dict[str, Any]]] = None
+
+
+def _get_characters_ssot() -> Dict[str, Dict[str, Any]]:
+    """Load atomic character SSOT table (data-driven trap/banned_auto flags, zero hardcoded names)."""
+    global _CHARACTERS_SSOT_CACHE
+    if _CHARACTERS_SSOT_CACHE is not None:
+        return _CHARACTERS_SSOT_CACHE
+    out: Dict[str, Dict[str, Any]] = {}
+    p = Path(__file__).resolve().parents[2] / "data" / "ssot" / "characters_ssot.json"
+    if p.is_file():
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            chars = raw.get("characters") if isinstance(raw, dict) else {}
+            if isinstance(chars, dict):
+                for k, v in chars.items():
+                    if isinstance(v, dict) and str(k).strip():
+                        out[str(k).strip()] = v
+        except Exception:
+            pass
+    _CHARACTERS_SSOT_CACHE = out
+    return out
+
+
+def make_two_layer_ui_augmented_mask(
+    base_mask: np.ndarray,
+    chosen_idx: int,
+    *,
+    step_parity: int = 0,
+) -> Optional[np.ndarray]:
+    """Project flat cw_sim board_prep mask into live two-layer mutually-exclusive UI mask.
+
+    Matches unified_v3_bridge.py:
+    - shop_overlay: buy_slot[0..4], buy_exp, refresh_shop, toggle_shop_lock, end_prep (close shop).
+    - board_prep (folded): deploy, retract, swap_zone, sell_field, sell_bench, equip_pair, wrench_detach, buy_exp, end_prep.
+    Returns None if chosen_idx is modal/confirm or projection produces no mask difference.
+    """
+    if base_mask.shape[0] != UNIFIED_ACTION_DIM:
+        return None
+    if not (0 <= chosen_idx < UNIFIED_ACTION_DIM) or float(base_mask[chosen_idx]) < 0.5:
+        return None
+    if OFF_MODAL_PICK <= chosen_idx < OFF_EQUIP_PAIR or chosen_idx in (OFF_MACRO + 3, OFF_MACRO + 5):
+        return None
+
+    aug = np.array(base_mask, dtype=np.float32, copy=True)
+    is_shop_only = (OFF_BUY_SLOT <= chosen_idx < OFF_SELL_FIELD) or (chosen_idx in (OFF_MACRO + 1, OFF_MACRO + 2))
+    is_board_only = (OFF_SELL_FIELD <= chosen_idx < OFF_MODAL_PICK) or (chosen_idx >= OFF_EQUIP_PAIR) or (chosen_idx == OFF_MACRO + 4)
+
+    if is_shop_only or (chosen_idx == OFF_MACRO + 0 and (step_parity % 2 == 0)):
+        # shop_overlay view: mask out all board/bag/sell/equip actions
+        aug[OFF_SELL_FIELD:OFF_MODAL_PICK] = 0.0
+        aug[OFF_EQUIP_PAIR:] = 0.0
+    elif is_board_only or chosen_idx == OFF_MACRO + 0:
+        # board_prep folded view: mask out shop buy/refresh/lock actions
+        aug[OFF_BUY_SLOT:OFF_SELL_FIELD] = 0.0
+        aug[OFF_MACRO + 1] = 0.0
+        aug[OFF_MACRO + 2] = 0.0
+    else:
+        return None
+
+    if float(aug[chosen_idx]) < 0.5:
+        return None
+    if np.array_equal(aug, base_mask):
+        return None
+    return aug
 
 
 def _difficulty_weight(difficulty: str) -> float:
@@ -66,6 +132,27 @@ def _difficulty_weight(difficulty: str) -> float:
 
 
 _EMBLEM_TECH_CACHE: Optional[Dict[str, Dict[str, Any]]] = None
+_CHAR_EQUIP_PRIOR_CACHE: Optional[Dict[str, Dict[str, Any]]] = None
+_POS_TECH_PRIOR_CACHE: Optional[Dict[str, Any]] = None
+
+
+def _get_positioning_tech_priors() -> Dict[str, Any]:
+    """Load SSOT community cross-row positioning rules & equipment role classification (zero hardcoding)."""
+    global _POS_TECH_PRIOR_CACHE
+    if _POS_TECH_PRIOR_CACHE is not None:
+        return _POS_TECH_PRIOR_CACHE
+    out: Dict[str, Any] = {"pure_dps_only": set(), "cross_row_rules": []}
+    try:
+        pp = Path(__file__).resolve().parents[2] / "data" / "ml" / "priors" / "positioning_tech_priors.json"
+        if pp.is_file():
+            raw = json.loads(pp.read_text(encoding="utf-8"))
+            cls = raw.get("equipment_role_classification") or {}
+            out["pure_dps_only"] = {str(x).strip() for x in (cls.get("pure_dps_only") or ()) if str(x).strip()}
+            out["cross_row_rules"] = [r for r in (raw.get("cross_row_rules") or ()) if isinstance(r, dict)]
+    except Exception:
+        pass
+    _POS_TECH_PRIOR_CACHE = out
+    return out
 
 
 def _get_emblem_tech_matrix() -> Dict[str, Dict[str, Any]]:
@@ -82,14 +169,53 @@ def _get_emblem_tech_matrix() -> Dict[str, Dict[str, Any]]:
                     continue
                 en = str(row.get("emblem") or "").strip()
                 if en:
+                    pte: Dict[str, set] = {}
+                    for pk, pv in (row.get("partner_tech_equips") or {}).items():
+                        if isinstance(pv, (list, tuple, set)):
+                            pte[str(pk).strip()] = {str(x).strip() for x in pv if str(x).strip()}
                     out[en] = {
                         "priority": str(row.get("priority") or "A").upper(),
+                        "bond": str(row.get("bond") or "").strip(),
                         "core_partners": {str(x).strip() for x in (row.get("core_partners") or ()) if str(x).strip()},
                         "best_carriers": {str(x).strip() for x in (row.get("best_carriers") or ()) if str(x).strip()},
+                        "partner_tech_equips": pte,
                     }
     except Exception:
         pass
     _EMBLEM_TECH_CACHE = out
+    return out
+
+
+def _get_character_equipment_priors() -> Dict[str, Dict[str, Any]]:
+    """Load SSOT community character BIS & conditional bond equipment pairings (zero hardcoding)."""
+    global _CHAR_EQUIP_PRIOR_CACHE
+    if _CHAR_EQUIP_PRIOR_CACHE is not None:
+        return _CHAR_EQUIP_PRIOR_CACHE
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        cp = Path(__file__).resolve().parents[2] / "data" / "character_equipment.json"
+        if cp.is_file():
+            raw = json.loads(cp.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                for nm, row in raw.items():
+                    if not isinstance(row, dict):
+                        continue
+                    opt = [str(x).strip() for x in (row.get("optimal_advanced_equipments") or ()) if str(x).strip()]
+                    cond: Dict[str, set] = {}
+                    for ck, cv in (row.get("conditional_bond_equips") or {}).items():
+                        if isinstance(cv, (list, tuple, set)):
+                            cond[str(ck).strip()] = {str(x).strip() for x in cv if str(x).strip()}
+                    out[str(nm).strip()] = {
+                        "opt": opt,
+                        "opt_rank": {it: i for i, it in enumerate(opt)},
+                        "cond": cond,
+                        "is_zero_dps_support": bool(row.get("is_zero_dps_support", False)),
+                        "has_ult_in_default_row": bool(row.get("has_ult_in_default_row", True)),
+                        "forbidden_equips": {str(x).strip() for x in (row.get("forbidden_equips") or ()) if str(x).strip()},
+                    }
+    except Exception:
+        pass
+    _CHAR_EQUIP_PRIOR_CACHE = out
     return out
 
 
@@ -150,6 +276,32 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
         if best_sw >= 0:
             return OFF_SWAP_ZONE + best_sw
 
+    # 1.5 Data-driven community cross-row positioning (SSOT positioning_tech_priors.json, zero hardcoding)
+    if field_units:
+        primary_carry_pos = ag._resolve_primary_carry(env, plane=plane, state=st)
+        active_bond_counts = env.active_bonds() if hasattr(env, "active_bonds") else {}
+        boss_ctx = str(obs.get("upcoming_boss") or obs.get("boss_name") or getattr(env, "upcoming_boss", "") or "")
+        affixes_ctx = list(obs.get("affixes") or getattr(env, "active_affixes", ()) or ())
+        for i, u in enumerate(field_units[:10]):
+            if mask[OFF_SWAP_ZONE + i] < 0.5:
+                continue
+            rule = match_cross_row_rule(
+                u, field_units, active_bond_counts,
+                boss_name=boss_ctx, active_affixes=affixes_ctx, primary_carry=primary_carry_pos,
+            )
+            if rule is None:
+                continue
+            want_zone = str(rule.get("target_zone") or "").strip()
+            if want_zone not in ("front", "back") or want_zone == u.zone:
+                continue
+            # Never empty frontline when swapping front -> back
+            if u.zone == "front" and len(front_units) <= 1:
+                continue
+            # Never exceed 4 front units when swapping back -> front
+            if u.zone == "back" and len(front_units) >= 4:
+                continue
+            return OFF_SWAP_ZONE + i
+
     # 2. Deploy best non-duplicate bench unit whenever pop < max_pop
     field_names = {u.role_name for u in field_units}
     if env.current_pop < env.max_pop and bench_units:
@@ -198,17 +350,32 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
                 if has_off_adv and (u.star < primary_carry_w.star or u.cost < primary_carry_w.cost):
                     return OFF_WRENCH_DETACH + ui
 
-    # 4. Equip bag items onto primary carry / synthesis / best matching field unit
+    # 4. Equip bag items using SSOT community BIS, conditional bond/partner tech, and synthesis
     if env.bag_items and field_units:
         primary_carry = ag._resolve_primary_carry(env, plane=plane, state=st)
         basic_set = set(env.bundle.basic_items)
         emblem_map = getattr(env.bundle, "emblems", None) or {}
+        char_eq_priors = _get_character_equipment_priors()
+        pos_tech_priors = _get_positioning_tech_priors()
+        pure_dps_only_set = pos_tech_priors.get("pure_dps_only") or set()
+        emblem_tech_all = _get_emblem_tech_matrix()
+        active_bond_counts_eq = env.active_bonds() if hasattr(env, "active_bonds") else {}
+        boss_ctx_eq = str(obs.get("upcoming_boss") or obs.get("boss_name") or getattr(env, "upcoming_boss", "") or "")
+        affixes_ctx_eq = list(obs.get("affixes") or getattr(env, "active_affixes", ()) or ())
+        active_field_bonds = {b for u in field_units for b in (u.effective_bonds or ())}
+        held_embs_eq = {
+            str(x)
+            for x in (list(env.bag_items) + [e for u in (field_units + bench_units) for e in u.equipped_items])
+            if str(x) in emblem_tech_all
+        }
         best_eq, best_eq_sc = -1, -1e9
         for bi, it in enumerate(env.bag_items[:10]):
             is_emblem = ag._is_emblem_item(it, env)
             emblem_bond = str(emblem_map.get(it, "") or "") if is_emblem else ""
-            is_adv = (it in env.bundle.advanced_items) or it.endswith("·特权")
-            emblem_tech_info = _get_emblem_tech_matrix().get(str(it)) if is_emblem else None
+            is_priv = str(it).endswith("·特权")
+            base_it = str(it)[:-3] if is_priv else str(it)
+            is_adv = (base_it in env.bundle.advanced_items) or is_priv
+            emblem_tech_info = emblem_tech_all.get(str(it)) if is_emblem else None
             is_s_tech_emblem = bool(emblem_tech_info and emblem_tech_info["priority"].startswith("S"))
             for ui, u in enumerate(field_units[:10]):
                 aidx = OFF_EQUIP_PAIR + bi * 10 + ui
@@ -221,6 +388,47 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
                 )
                 is_pc = (primary_carry is not None and u.uid == primary_carry.uid)
                 is_def_sup = is_defensive_or_support_item(it, u.role_name, u.effective_bonds)
+                # Community SSOT rank-weighted BIS, conditional bond/partner tech, and zero-DPS guard
+                ceq = char_eq_priors.get(u.role_name) or {}
+                pos_rule_u = match_cross_row_rule(
+                    u, field_units, active_bond_counts_eq,
+                    boss_name=boss_ctx_eq, active_affixes=affixes_ctx_eq, primary_carry=primary_carry,
+                )
+                rule_rec_u = set(pos_rule_u.get("recommended_equips_in_target_row") or ()) if (pos_rule_u and u.zone == pos_rule_u.get("target_zone")) else set()
+                rule_forbid_u = set(pos_rule_u.get("forbidden_equips_in_target_row") or ()) if (pos_rule_u and u.zone == pos_rule_u.get("target_zone")) else set()
+                opt_rank = (ceq.get("opt_rank") or {}).get(base_it)
+                bis_bonus = 0.0
+                if opt_rank == 0:
+                    bis_bonus = 46.0
+                elif opt_rank == 1:
+                    bis_bonus = 30.0
+                elif opt_rank == 2:
+                    bis_bonus = 18.0
+                elif opt_rank is not None:
+                    bis_bonus = 9.0
+                if base_it in rule_rec_u:
+                    bis_bonus = max(bis_bonus, 30.0)
+                cond_bonus = 0.0
+                for c_key, c_items in (ceq.get("cond") or {}).items():
+                    if base_it in c_items and any(b and b in c_key for b in active_field_bonds):
+                        cond_bonus = max(cond_bonus, 26.0)
+                        break
+                for he in held_embs_eq:
+                    pte = (emblem_tech_all[he].get("partner_tech_equips") or {}).get(u.role_name)
+                    if pte and base_it in pte:
+                        cond_bonus = max(cond_bonus, 28.0)
+                        break
+                is_zero_dps_u = bool(ceq.get("is_zero_dps_support", False))
+                role_forbid_u = (ceq.get("forbidden_equips") or set()) | rule_forbid_u
+                is_forbidden_eq = bool(
+                    (not is_emblem)
+                    and (base_it not in rule_rec_u)
+                    and (cond_bonus <= 0.0)
+                    and ((base_it in role_forbid_u) or (is_zero_dps_u and base_it in pure_dps_only_set))
+                )
+                if is_forbidden_eq:
+                    bis_bonus = 0.0
+
                 if is_s_tech_emblem and emblem_tech_info is not None:
                     already = emblem_bond in u.effective_bonds
                     carrier_fit = 14.0 if u.role_name in emblem_tech_info["best_carriers"] else 0.0
@@ -228,18 +436,23 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
                 elif is_emblem:
                     already = emblem_bond in u.effective_bonds
                     sc = (-30.0 if already else 28.0) + (16.0 if emblem_bond == ag.main_bond else 4.0) + u.star * 5.0
-                elif is_def_sup:
+                elif is_forbidden_eq:
+                    sc = -55.0
+                elif is_def_sup and bis_bonus < 20.0 and cond_bonus <= 0.0:
                     is_sustain = any(("生存" in rt or "治疗" in rt or "守护" in rt) for rt in u.role_types)
-                    sc = (-25.0 if unsuitable else 14.0) + (18.0 if is_sustain else 4.0) + (16.0 if can_synth else 0.0) + u.star * 4.0 + (8.0 if is_adv else 2.0)
+                    sc = (-25.0 if unsuitable else 14.0) + (18.0 if is_sustain else 4.0) + (16.0 if can_synth else 0.0) + bis_bonus + u.star * 4.0 + (8.0 if is_adv else 2.0)
                 else:
+                    pc_bonus = 32.0 if (is_pc and (base_it in pure_dps_only_set or opt_rank is not None or cond_bonus > 0.0 or not is_adv)) else (10.0 if is_pc else 0.0)
                     sc = (
                         (-25.0 if unsuitable else 0.0)
-                        + (36.0 if is_pc else 0.0)
-                        + (28.0 if can_synth else 0.0)
-                        + u.star * 9.0
-                        + u.cost * 4.0
+                        + pc_bonus
+                        + bis_bonus
+                        + cond_bonus
+                        + (26.0 if can_synth else 0.0)
+                        + u.star * 8.0
+                        + u.cost * 3.5
                         + (14.0 if is_adv else 3.0)
-                        + len(u.equipped_items) * 5.0
+                        + len(u.equipped_items) * 4.0
                     )
                 if sc > best_eq_sc:
                     best_eq_sc, best_eq = sc, aidx
@@ -292,8 +505,20 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
             aff_avoid.update(ap.get("avoid_bonds") or ())
     has_sustain_on_board = any(any(("生存" in rt or "治疗" in rt or "守护" in rt) for rt in u.role_types) for u in field_units)
 
+    chars_ssot = _get_characters_ssot()
+    _acc_cfg = getattr(env.config, "account_profile", None)
+    _is_trial_acc = (not isinstance(_acc_cfg, dict)) or (str(_acc_cfg.get("preset") or "trial_only") == "trial_only")
+
     def _v31_tactical_bonus(role_name: str) -> float:
         delta = 0.0
+        cmeta = chars_ssot.get(role_name)
+        if isinstance(cmeta, dict):
+            if bool(cmeta.get("banned_auto", False)):
+                delta -= 65.0
+            elif bool(cmeta.get("is_trap", False)):
+                delta -= 35.0 if _is_trial_acc else 15.0
+            if bool(cmeta.get("early_trap", False)):
+                delta -= 55.0 if plane <= 1 else 5.0
         sp_r = env.bundle.characters.get(role_name)
         rbonds = tuple(sp_r.bonds) if sp_r is not None else ()
         rtypes = tuple(sp_r.role_types) if sp_r is not None else ()
@@ -490,6 +715,26 @@ def collect_dagger_awr_trajectories(
             val_list.append(step_val)
             hp_list.append(float(np.clip(rec["hp_delta"], -40.0, 20.0)))
 
+            # Two-layer UI mutual-exclusion mask augmentation (aligns sim with live bridge shop_overlay/board_prep)
+            if (len(act_list) % 2 == 0):
+                aug_mask = make_two_layer_ui_augmented_mask(
+                    f["action_mask"][0], int(rec["chosen_idx"]), step_parity=len(act_list)
+                )
+                if aug_mask is not None:
+                    aug_rej = int(rec["rejected_idx"])
+                    if aug_rej >= 0 and float(aug_mask[aug_rej]) < 0.5:
+                        aug_rej = -1
+                    g_list.append(f["global_feat"][0])
+                    e_list.append(f["entity_feat"][0])
+                    p_list.append(f["entity_present"][0])
+                    h_list.append(f["history_feat"][0])
+                    m_list.append(aug_mask)
+                    act_list.append(int(rec["chosen_idx"]))
+                    rej_list.append(aug_rej)
+                    wt_list.append(float(np.clip(adv_w * 0.85, 0.35, 5.5)))
+                    val_list.append(step_val)
+                    hp_list.append(float(np.clip(rec["hp_delta"], -40.0, 20.0)))
+
     data = {
         "global_feat": np.stack(g_list, axis=0).astype(np.float32),
         "entity_feat": np.stack(e_list, axis=0).astype(np.float32),
@@ -658,7 +903,7 @@ def run_iterative_awr(
         "boss_feature_164_172_nonzero_ratio": round(float((np.abs(g_all[:, 164:172]).sum(axis=1) > 1e-6).mean()), 4),
     }
     report = {
-        "schema_version": "3.1",
+        "schema_version": "3.3",
         "base_distill_count": base_meta["count"],
         "final_train_pool": len(cur_data["chosen_idx"]),
         "param_count": int(model.count_parameters()),

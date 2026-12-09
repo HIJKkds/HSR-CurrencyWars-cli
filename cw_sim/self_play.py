@@ -46,7 +46,7 @@ def _run_batch_chunk_worker(payload: Dict[str, Any]) -> List[SimMatchSummary]:
         cached = (b, DualAxisCombatModel(b))
         _WORKER_CACHE[data_dir] = cached
     data, cm = cached; agent = (RandomBaselineAgent() if payload["use_random_baseline"]
-             else HeuristicSelfPlayAgent(dna=payload["dna"], learned_model=payload["learned_model"])); out: List[SimMatchSummary] = []
+             else HeuristicSelfPlayAgent(dna=payload["dna"])); out: List[SimMatchSummary] = []
     for seed in payload["seeds"]:
         cfg = SimConfig(difficulty=payload["difficulty"], adventure=payload["adventure"],
                         affixes=list(payload["affixes"]), seed=int(seed),
@@ -63,18 +63,6 @@ def run_batch(
     executor: Optional[ProcessPoolExecutor] = None, bundle: Optional[SimDataBundle] = None,
     backend: str = "auto",
 ) -> Dict[str, Any]:
-    eff_backend = str(os.environ.get("CW_SIM_BACKEND") or backend or "auto").strip().lower()
-    if eff_backend in ("rust", "auto") and (not record_traces) and learned_model is None:
-        from cw_sim.rust_bridge import run_batch_rust, rust_backend_available
-        if rust_backend_available():
-            return run_batch_rust(
-                episodes=episodes, base_seed=base_seed, difficulty=difficulty, dna=dna,
-                use_random_baseline=use_random_baseline, adventure=adventure, affixes=affixes,
-                realism=realism, realism_overrides=realism_overrides,
-                workers=0 if workers <= 1 else workers, bundle=bundle,
-            )
-        if eff_backend == "rust":
-            raise RuntimeError("CW_SIM_BACKEND=rust requested but cw_sim_fast binary is not built")
     n_eps = max(1, int(episodes)); seeds = [int(base_seed) + i for i in range(n_eps)]; t0 = time.perf_counter(); cpu0 = time.process_time()
     n_workers = max(1, min(int(workers or 1), n_eps, os.cpu_count() or 1)); use_pool = (executor is not None and n_eps >= 8) or (n_workers > 1 and n_eps >= 16)
     if use_pool:
@@ -96,7 +84,7 @@ def run_batch(
         summaries_all.sort(key=lambda s: s.seed); summaries = summaries_all
     else:
         data = bundle or load_sim_data(); cm = DualAxisCombatModel(data); agent = (RandomBaselineAgent() if use_random_baseline
-                 else HeuristicSelfPlayAgent(dna=dna, learned_model=learned_model)); summaries = []
+                 else HeuristicSelfPlayAgent(dna=dna)); summaries = []
         for sd in seeds:
             cfg = SimConfig(difficulty=difficulty, adventure=adventure, affixes=list(affixes or []),
                             seed=sd, record_traces=record_traces, realism=realism,

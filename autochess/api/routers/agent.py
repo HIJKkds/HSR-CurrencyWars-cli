@@ -393,10 +393,10 @@ class AgentBridgeService:
             carry = str(guidance.get("primary_carry") or "")
             bond = str(guidance.get("main_bond") or "")
             reasoning = str(guidance.get("reasoning") or "")
-            plan_txt = " | ".join(x for x in (f"主C:{carry}" if carry else "", f"主羁绊:{bond}" if bond else "") if x)
+            plan_txt = " | ".join(x for x in (f"核心输出:{carry}" if carry else "", f"羁绊倾向:{bond}" if bond else "") if x)
             if plan_txt or reasoning:
-                self.push_feed(thinking=reasoning, next_plan=plan_txt or "LLM 教练指令已更新",
-                               output=f"[Coach] {plan_txt}", action="coach_guide")
+                self.push_feed(thinking=reasoning, next_plan=plan_txt or "教练指令已更新",
+                               output=f"[教练] {plan_txt}", action="coach_guide")
         return res
     def configure(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         raw_fps = payload.get("capture_fps")

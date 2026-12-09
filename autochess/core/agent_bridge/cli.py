@@ -235,7 +235,7 @@ QUERY_SPEC: Dict[str, tuple] = { "summary": ("赛季资产总览", []),
     "affix": ("查询敌方词缀 SSOT", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET),
     "partner": ("查询奇遇伙伴 SSOT", _NAME + [("--limit", {"type": int, "default": 10})] + _OFFSET),
     "special-rules": ("查询用户特殊规则备注 + 茶歇/奇美拉/梦境交织/特殊多选权重表", _NAME + [("--limit", {"type": int, "default": 10})] + _OFFSET),
-    "lessons": ("查询跨局公共复盘经验记忆（默认严格限制 1500 字）", _NAME + [("--limit", {"type": int, "default": 15}), ("--max-chars", {"dest": "max_chars", "type": int, "default": 1500})]),
+    "lessons": ("查询跨局公共复盘经验记忆（默认严格限制 1500 字）", _NAME + [("--limit", {"type": int, "default": 15})]),
     "prior": ("Query distilled self-play and modal synergy priors", _NAME + [("--limit", {"type": int, "default": 20})] + _OFFSET),
 }
 
@@ -353,8 +353,10 @@ def _build_parser() -> argparse.ArgumentParser:
         ("--output-b64", {"dest": "output_b64", "default": None}), ])
     _add_sub_table(p_act.add_subparsers(dest="act_cmd", required=True), ACT_SPEC, [g, act_extra])
 
-    p_q = sub.add_parser("query", parents=[g], help="只读查询赛季 SSOT 角色/羁绊/装备/配方/攻略")
-    _add_sub_table(p_q.add_subparsers(dest="query_cmd", required=True), QUERY_SPEC, [g])
+    q_extra = _JsonArgumentParser(add_help=False)
+    _add_opts(q_extra, [("--max-chars", {"dest": "max_chars", "type": int, "default": argparse.SUPPRESS})], hidden=True)
+    p_q = sub.add_parser("query", parents=[g, q_extra], help="只读查询赛季 SSOT 角色/羁绊/装备/配方/攻略")
+    _add_sub_table(p_q.add_subparsers(dest="query_cmd", required=True), QUERY_SPEC, [g, q_extra])
 
     p_c = sub.add_parser("coach", parents=[g], help="多模态 LLM 监考与实时战略指导")
     _add_sub_table(p_c.add_subparsers(dest="coach_cmd", required=True), COACH_SPEC, [g])
@@ -676,6 +678,8 @@ def _main_impl(argv: Optional[Sequence[str]] = None) -> int:
         limit = int(getattr(args, "limit", 10) or 10)
         offset = max(0, int(getattr(args, "offset", 0) or 0))
         max_chars = getattr(args, "max_chars", None)
+        if max_chars is None and kind == "lessons":
+            max_chars = 1500
         payload = {"kind": kind, "name": name, "bond": bond, "limit": limit, "offset": offset}
         if max_chars is not None:
             payload["max_chars"] = int(max_chars)

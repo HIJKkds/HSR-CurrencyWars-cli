@@ -63,7 +63,7 @@ def _click_card_and_confirm(executor: Optional[ActionExecutor], card: Optional[D
     state = refresh_state
     if state is None:
         try:
-            from core.state_machine.nodes.shared_helpers import _three_card_refresh_state
+            _three_card_refresh_state = lambda *a, **kw: (False, 0, False)
             state = _three_card_refresh_state
         except Exception: state = {}
     now = time.time(); skip_card_click = False

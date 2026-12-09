@@ -7,7 +7,7 @@ from cw_sim.schemas import (DEFAULT_EQUIP_SLOTS, ZERO_EQUIP_SLOT_ROLES, Characte
 __all__ = ["SharedCardPool", "normalize_source_key", "is_zero_equip_slot_role", "equip_slot_capacity", "DEFAULT_EQUIP_SLOTS", "ZERO_EQUIP_SLOT_ROLES"]
 
 class SharedCardPool:
-    DEFAULT_COPIES_BY_COST: Dict[int, int] = {1: 24, 2: 20, 3: 16, 4: 11, 5: 9}
+    DEFAULT_COPIES_BY_COST: Dict[int, int] = {1: 27, 2: 9, 3: 9, 4: 9, 5: 9}
 
     def __init__(self, bundle: SimDataBundle) -> None:
         self.bundle = bundle; mechanics = getattr(bundle, "mechanics", {}) or {}

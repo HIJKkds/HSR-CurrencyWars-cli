@@ -323,7 +323,7 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
     for key, default in (("bosses", []), ("by_boss_name", {}), ("by_group_name", {}), ("by_stage", {}), ("competitors", [])):
         if not isinstance(bosses.get(key), type(default)): bosses[key] = default
     raw_samples = _read_json(root / "community_samples.json", {}); community_samples = _seq(raw_samples.get("samples") if isinstance(raw_samples, dict) else [])
-    guide_prior = _read_json(root / "guide_structure_prior.json", {})
+    guide_prior = {}
     ssot_root = Path(__file__).resolve().parents[1] / "autochess" / "data"
     boss_counters_raw = _read_json(ssot_root / "boss_counters.json", {})
     boss_counters = dict(boss_counters_raw.get("bosses") or {}) if isinstance(boss_counters_raw, dict) else {}

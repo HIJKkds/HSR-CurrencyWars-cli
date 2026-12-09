@@ -1,0 +1,3049 @@
+{
+  "schema_version": "3.3-ssot",
+  "count": 179,
+  "pure_dps_only": [
+    "光速螺旋桨",
+    "冷笑话引擎",
+    "反卫星狙击枪",
+    "反螺旋舞步",
+    "天基轨道炮",
+    "战场进化手册",
+    "斩首行动",
+    "杀红眼",
+    "火力风暴潮",
+    "热血沸腾拳",
+    "碎星斩舰刀",
+    "虫洞掘进钻头",
+    "高周波电锯"
+  ],
+  "ult_only_equips": [
+    "冷笑话引擎",
+    "永动机",
+    "流星飞翼"
+  ],
+  "items": {
+    "财富": {
+      "name": "财富",
+      "base_name": "财富",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "欢愉星徽": {
+      "name": "欢愉星徽",
+      "base_name": "欢愉星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "真珠",
+        "绯英",
+        "翡翠"
+      ]
+    },
+    "分身墨镜": {
+      "name": "分身墨镜",
+      "base_name": "分身墨镜",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "星核猎手卡带": {
+      "name": "星核猎手卡带",
+      "base_name": "星核猎手卡带",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "欢愉卡带": {
+      "name": "欢愉卡带",
+      "base_name": "欢愉卡带",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "病毒防火墙": {
+      "name": "病毒防火墙",
+      "base_name": "病毒防火墙",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "破解芯片": {
+      "name": "破解芯片",
+      "base_name": "破解芯片",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "专家邀请函": {
+      "name": "专家邀请函",
+      "base_name": "专家邀请函",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "垃圾袋": {
+      "name": "垃圾袋",
+      "base_name": "垃圾袋",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "金垃圾袋": {
+      "name": "金垃圾袋",
+      "base_name": "金垃圾袋",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "以太钻头": {
+      "name": "以太钻头",
+      "base_name": "以太钻头",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "光能电池": {
+      "name": "光能电池",
+      "base_name": "光能电池",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "和平手枪": {
+      "name": "和平手枪",
+      "base_name": "和平手枪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "幸运星": {
+      "name": "幸运星",
+      "base_name": "幸运星",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "折叠小刀": {
+      "name": "折叠小刀",
+      "base_name": "折叠小刀",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "生命之花": {
+      "name": "生命之花",
+      "base_name": "生命之花",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "轮滑鞋": {
+      "name": "轮滑鞋",
+      "base_name": "轮滑鞋",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "量产型装甲": {
+      "name": "量产型装甲",
+      "base_name": "量产型装甲",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "信心注入器": {
+      "name": "信心注入器",
+      "base_name": "信心注入器",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "花火",
+        "娜塔莎",
+        "藿藿",
+        "刻律德菈",
+        "星期日",
+        "昔涟"
+      ]
+    },
+    "光能盾牌": {
+      "name": "光能盾牌",
+      "base_name": "光能盾牌",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "光能电池",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "砂金",
+        "丹恒·腾荒"
+      ]
+    },
+    "光速螺旋桨": {
+      "name": "光速螺旋桨",
+      "base_name": "光速螺旋桨",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "流萤",
+        "希露瓦",
+        "乱破",
+        "不死途"
+      ]
+    },
+    "冷笑话引擎": {
+      "name": "冷笑话引擎",
+      "base_name": "冷笑话引擎",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": true,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "绯英",
+        "黄泉",
+        "飞霄",
+        "瓦尔特",
+        "大黑塔",
+        "姬子·启行"
+      ]
+    },
+    "动能激发剑": {
+      "name": "动能激发剑",
+      "base_name": "动能激发剑",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "丹恒·饮月",
+        "火花"
+      ]
+    },
+    "反卫星狙击枪": {
+      "name": "反卫星狙击枪",
+      "base_name": "反卫星狙击枪",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "瓦尔特",
+        "克拉拉",
+        "托帕&账账",
+        "景元",
+        "镜流"
+      ]
+    },
+    "反重力皮靴": {
+      "name": "反重力皮靴",
+      "base_name": "反重力皮靴",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "轮滑鞋"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "阿格莱雅",
+        "爻光",
+        "波提欧",
+        "希露瓦",
+        "流萤"
+      ]
+    },
+    "天基轨道炮": {
+      "name": "天基轨道炮",
+      "base_name": "天基轨道炮",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "乱破",
+        "海瑟音",
+        "托帕&账账",
+        "刃",
+        "翡翠"
+      ]
+    },
+    "很硬的甲": {
+      "name": "很硬的甲",
+      "base_name": "很硬的甲",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "符玄",
+        "白露",
+        "砂金",
+        "真珠",
+        "娜塔莎",
+        "罗刹"
+      ]
+    },
+    "战场进化手册": {
+      "name": "战场进化手册",
+      "base_name": "战场进化手册",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "那刻夏",
+        "刃",
+        "黄泉",
+        "景元",
+        "白厄"
+      ]
+    },
+    "掩体生成枪": {
+      "name": "掩体生成枪",
+      "base_name": "掩体生成枪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "灵砂",
+        "娜塔莎",
+        "罗刹",
+        "藿藿",
+        "椒丘"
+      ]
+    },
+    "斩首行动": {
+      "name": "斩首行动",
+      "base_name": "斩首行动",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "黄泉",
+        "海瑟音",
+        "飞霄",
+        "景元",
+        "丹恒·饮月"
+      ]
+    },
+    "杀红眼": {
+      "name": "杀红眼",
+      "base_name": "杀红眼",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "遐蝶",
+        "翡翠",
+        "刃",
+        "大黑塔",
+        "海瑟音"
+      ]
+    },
+    "武器大师": {
+      "name": "武器大师",
+      "base_name": "武器大师",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "星期日",
+        "缇宝",
+        "千冶·刃",
+        "开拓者",
+        "花火",
+        "知更鸟"
+      ]
+    },
+    "永动机": {
+      "name": "永动机",
+      "base_name": "永动机",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": true,
+      "tier": "",
+      "components": [
+        "光能电池",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "飞霄",
+        "昔涟",
+        "绯英",
+        "知更鸟·晴歌",
+        "云璃",
+        "黄泉"
+      ]
+    },
+    "流星飞翼": {
+      "name": "流星飞翼",
+      "base_name": "流星飞翼",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": true,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "赛飞儿",
+        "风堇",
+        "开拓者",
+        "寒鸦",
+        "知更鸟",
+        "星期日"
+      ]
+    },
+    "火力风暴潮": {
+      "name": "火力风暴潮",
+      "base_name": "火力风暴潮",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "折叠小刀"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "不死途",
+        "银狼LV.999",
+        "卡芙卡",
+        "托帕&账账",
+        "砂金·戏浪"
+      ]
+    },
+    "热血沸腾拳": {
+      "name": "热血沸腾拳",
+      "base_name": "热血沸腾拳",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "刃",
+        "万敌",
+        "遐蝶",
+        "白厄",
+        "镜流"
+      ]
+    },
+    "物质分解液": {
+      "name": "物质分解液",
+      "base_name": "物质分解液",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "赛飞儿",
+        "黑天鹅",
+        "阿格莱雅",
+        "那刻夏"
+      ]
+    },
+    "生命之环": {
+      "name": "生命之环",
+      "base_name": "生命之环",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "娜塔莎",
+        "罗刹",
+        "符玄",
+        "白露",
+        "藿藿",
+        "椒丘"
+      ]
+    },
+    "电磁弹射器": {
+      "name": "电磁弹射器",
+      "base_name": "电磁弹射器",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "知更鸟",
+        "托帕&账账",
+        "藿藿",
+        "刻律德菈",
+        "星期日",
+        "大丽花"
+      ]
+    },
+    "痛觉阻断芯片": {
+      "name": "痛觉阻断芯片",
+      "base_name": "痛觉阻断芯片",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "娜塔莎",
+        "罗刹",
+        "藿藿",
+        "风堇",
+        "丹恒·腾荒",
+        "砂金"
+      ]
+    },
+    "碎星斩舰刀": {
+      "name": "碎星斩舰刀",
+      "base_name": "碎星斩舰刀",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "折叠小刀"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "海瑟音",
+        "托帕&账账",
+        "刃",
+        "火花",
+        "卡芙卡",
+        "景元"
+      ]
+    },
+    "绝对热量": {
+      "name": "绝对热量",
+      "base_name": "绝对热量",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "娜塔莎",
+        "罗刹",
+        "藿藿",
+        "椒丘",
+        "灵砂",
+        "符玄"
+      ]
+    },
+    "胜利之旗": {
+      "name": "胜利之旗",
+      "base_name": "胜利之旗",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "寒鸦",
+        "星期日",
+        "千冶·刃",
+        "开拓者",
+        "知更鸟"
+      ]
+    },
+    "蓄能帆": {
+      "name": "蓄能帆",
+      "base_name": "蓄能帆",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "瓦尔特",
+        "开拓者",
+        "忘归人",
+        "花火",
+        "海瑟音",
+        "爻光"
+      ]
+    },
+    "虫洞掘进钻头": {
+      "name": "虫洞掘进钻头",
+      "base_name": "虫洞掘进钻头",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "以太钻头",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "波提欧",
+        "乱破",
+        "流萤",
+        "大丽花"
+      ]
+    },
+    "行星钻地弹": {
+      "name": "行星钻地弹",
+      "base_name": "行星钻地弹",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "以太钻头",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "忘归人",
+        "卡芙卡",
+        "千冶·刃",
+        "爻光",
+        "星神★阿哈",
+        "翡翠"
+      ]
+    },
+    "追逐星辰": {
+      "name": "追逐星辰",
+      "base_name": "追逐星辰",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "大丽花",
+        "长夜月",
+        "桂乃芬",
+        "开拓者",
+        "托帕&账账",
+        "翡翠"
+      ]
+    },
+    "闪光手榴弹": {
+      "name": "闪光手榴弹",
+      "base_name": "闪光手榴弹",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "椒丘",
+        "灵砂",
+        "忘归人",
+        "砂金",
+        "缇宝",
+        "赛飞儿"
+      ]
+    },
+    "随便骰子": {
+      "name": "随便骰子",
+      "base_name": "随便骰子",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "高周波电锯": {
+      "name": "高周波电锯",
+      "base_name": "高周波电锯",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "瓦尔特",
+        "克拉拉",
+        "托帕&账账",
+        "景元",
+        "镜流",
+        "丹恒·饮月"
+      ]
+    },
+    "红钻": {
+      "name": "红钻",
+      "base_name": "红钻",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "蓝钻": {
+      "name": "蓝钻",
+      "base_name": "蓝钻",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "财富宝钻": {
+      "name": "财富宝钻",
+      "base_name": "财富宝钻",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "星间旅人星徽": {
+      "name": "星间旅人星徽",
+      "base_name": "星间旅人星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "灵砂",
+        "符玄",
+        "雪衣",
+        "飞霄",
+        "桂乃芬",
+        "流萤"
+      ]
+    },
+    "击破星徽": {
+      "name": "击破星徽",
+      "base_name": "击破星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "砂金",
+        "卡芙卡",
+        "娜塔莎"
+      ]
+    },
+    "持续伤害星徽": {
+      "name": "持续伤害星徽",
+      "base_name": "持续伤害星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "灵砂",
+        "罗刹",
+        "遐蝶",
+        "知更鸟"
+      ]
+    },
+    "治疗星徽": {
+      "name": "治疗星徽",
+      "base_name": "治疗星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "桂乃芬",
+        "赛飞儿",
+        "椒丘"
+      ]
+    },
+    "群攻星徽": {
+      "name": "群攻星徽",
+      "base_name": "群攻星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "长夜月",
+        "云璃",
+        "万敌",
+        "不死途"
+      ]
+    },
+    "能量星徽": {
+      "name": "能量星徽",
+      "base_name": "能量星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "星期日",
+        "风堇",
+        "爻光",
+        "花火",
+        "火花",
+        "真珠"
+      ]
+    },
+    "追击星徽": {
+      "name": "追击星徽",
+      "base_name": "追击星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "瓦尔特",
+        "绯英",
+        "火花",
+        "桂乃芬"
+      ]
+    },
+    "冶金炉": {
+      "name": "冶金炉",
+      "base_name": "冶金炉",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "员工投影仪": {
+      "name": "员工投影仪",
+      "base_name": "员工投影仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "好运令牌": {
+      "name": "好运令牌",
+      "base_name": "好运令牌",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "完美投影仪": {
+      "name": "完美投影仪",
+      "base_name": "完美投影仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "拆装扳手": {
+      "name": "拆装扳手",
+      "base_name": "拆装扳手",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "特权赋予卡": {
+      "name": "特权赋予卡",
+      "base_name": "特权赋予卡",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "精密拆装扳手": {
+      "name": "精密拆装扳手",
+      "base_name": "精密拆装扳手",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "特权武装箱": {
+      "name": "特权武装箱",
+      "base_name": "特权武装箱",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "简易武装箱": {
+      "name": "简易武装箱",
+      "base_name": "简易武装箱",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "进阶武装箱": {
+      "name": "进阶武装箱",
+      "base_name": "进阶武装箱",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "阿哈·简易武装箱": {
+      "name": "阿哈·简易武装箱",
+      "base_name": "阿哈·简易武装箱",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "星徽秘典": {
+      "name": "星徽秘典",
+      "base_name": "星徽秘典",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "5费聘用书": {
+      "name": "5费聘用书",
+      "base_name": "5费聘用书",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "4费聘用书": {
+      "name": "4费聘用书",
+      "base_name": "4费聘用书",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "3费聘用书": {
+      "name": "3费聘用书",
+      "base_name": "3费聘用书",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "2费聘用书": {
+      "name": "2费聘用书",
+      "base_name": "2费聘用书",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "1费聘用书": {
+      "name": "1费聘用书",
+      "base_name": "1费聘用书",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "实习生投影仪": {
+      "name": "实习生投影仪",
+      "base_name": "实习生投影仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "千星特权卡": {
+      "name": "千星特权卡",
+      "base_name": "千星特权卡",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "幻月·主角光环": {
+      "name": "幻月·主角光环",
+      "base_name": "幻月·主角光环",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "开拓·实习生投影仪": {
+      "name": "开拓·实习生投影仪",
+      "base_name": "开拓·实习生投影仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "开拓·员工投影仪": {
+      "name": "开拓·员工投影仪",
+      "base_name": "开拓·员工投影仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "开拓·完美投影仪": {
+      "name": "开拓·完美投影仪",
+      "base_name": "开拓·完美投影仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "阿哈·拆装扳手": {
+      "name": "阿哈·拆装扳手",
+      "base_name": "阿哈·拆装扳手",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "阿哈·冶金炉": {
+      "name": "阿哈·冶金炉",
+      "base_name": "阿哈·冶金炉",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "阿哈·特权赋予卡": {
+      "name": "阿哈·特权赋予卡",
+      "base_name": "阿哈·特权赋予卡",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "奇美拉投影仪": {
+      "name": "奇美拉投影仪",
+      "base_name": "奇美拉投影仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "奇巧零食": {
+      "name": "奇巧零食",
+      "base_name": "奇巧零食",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "数据拷贝仪": {
+      "name": "数据拷贝仪",
+      "base_name": "数据拷贝仪",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "扑满病毒": {
+      "name": "扑满病毒",
+      "base_name": "扑满病毒",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "战技点奖券": {
+      "name": "战技点奖券",
+      "base_name": "战技点奖券",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "坍缩奇点": {
+      "name": "坍缩奇点",
+      "base_name": "坍缩奇点",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "数据体": {
+      "name": "数据体",
+      "base_name": "数据体",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "红烧狮子头": {
+      "name": "红烧狮子头",
+      "base_name": "红烧狮子头",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "万敌"
+      ]
+    },
+    "蝶豆糕": {
+      "name": "蝶豆糕",
+      "base_name": "蝶豆糕",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "遐蝶"
+      ]
+    },
+    "迷境烤红薯": {
+      "name": "迷境烤红薯",
+      "base_name": "迷境烤红薯",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "昔涟"
+      ]
+    },
+    "救世烩面": {
+      "name": "救世烩面",
+      "base_name": "救世烩面",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "白厄"
+      ]
+    },
+    "明星苏乐达": {
+      "name": "明星苏乐达",
+      "base_name": "明星苏乐达",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "万敌"
+      ]
+    },
+    "欢聚套餐": {
+      "name": "欢聚套餐",
+      "base_name": "欢聚套餐",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "遐蝶",
+        "白厄",
+        "万敌",
+        "昔涟"
+      ]
+    },
+    "超载能源模块": {
+      "name": "超载能源模块",
+      "base_name": "超载能源模块",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "帕姆王"
+      ]
+    },
+    "进化改装模块": {
+      "name": "进化改装模块",
+      "base_name": "进化改装模块",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "帕姆王"
+      ]
+    },
+    "领航旗帜": {
+      "name": "领航旗帜",
+      "base_name": "领航旗帜",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "姬子·启行"
+      ]
+    },
+    "击云掣电": {
+      "name": "击云掣电",
+      "base_name": "击云掣电",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "丹恒·饮月"
+      ]
+    },
+    "无名的证明": {
+      "name": "无名的证明",
+      "base_name": "无名的证明",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "丹恒·饮月",
+        "姬子·启行",
+        "三月七",
+        "瓦尔特"
+      ]
+    },
+    "开拓的鸣笛": {
+      "name": "开拓的鸣笛",
+      "base_name": "开拓的鸣笛",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "星期日",
+        "开拓者",
+        "瓦尔特",
+        "姬子·启行"
+      ]
+    },
+    "炫酷墨镜LV.1": {
+      "name": "炫酷墨镜LV.1",
+      "base_name": "炫酷墨镜LV.1",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "幻月游戏卡带": {
+      "name": "幻月游戏卡带",
+      "base_name": "幻月游戏卡带",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "管理员手⬛？！": {
+      "name": "管理员手⬛？！",
+      "base_name": "管理员手⬛？！",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "翻飞之币": {
+      "name": "翻飞之币",
+      "base_name": "翻飞之币",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "赛飞儿"
+      ]
+    },
+    "反螺旋舞步": {
+      "name": "反螺旋舞步",
+      "base_name": "反螺旋舞步",
+      "is_privilege": false,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "轮滑鞋"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "阿格莱雅",
+        "那刻夏",
+        "姬子·启行",
+        "白厄",
+        "乱破"
+      ]
+    },
+    "星航履": {
+      "name": "星航履",
+      "base_name": "星航履",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "光能电池",
+        "轮滑鞋"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "卡芙卡",
+        "希露瓦",
+        "桂乃芬",
+        "寒鸦",
+        "景元",
+        "流萤"
+      ]
+    },
+    "未唱名面具": {
+      "name": "未唱名面具",
+      "base_name": "未唱名面具",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "遐蝶",
+        "银狼LV.999",
+        "砂金·戏浪",
+        "砂金",
+        "知更鸟"
+      ]
+    },
+    "幻造巨铠": {
+      "name": "幻造巨铠",
+      "base_name": "幻造巨铠",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "刃",
+        "万敌",
+        "克拉拉",
+        "云璃",
+        "白厄"
+      ]
+    },
+    "仙舟舰队星徽": {
+      "name": "仙舟舰队星徽",
+      "base_name": "仙舟舰队星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "忘归人",
+        "那刻夏",
+        "阿格莱雅",
+        "砂金",
+        "瓦尔特"
+      ]
+    },
+    "奇兽花园星徽": {
+      "name": "奇兽花园星徽",
+      "base_name": "奇兽花园星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "知更鸟·晴歌",
+        "昔涟",
+        "遐蝶",
+        "刃",
+        "大黑塔",
+        "黄泉"
+      ]
+    },
+    "幻月游戏星徽": {
+      "name": "幻月游戏星徽",
+      "base_name": "幻月游戏星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "爻光",
+        "瓦尔特",
+        "砂金",
+        "翡翠",
+        "赛飞儿"
+      ]
+    },
+    "开拓银轨星徽": {
+      "name": "开拓银轨星徽",
+      "base_name": "开拓银轨星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "绯英",
+        "镜流",
+        "不死途",
+        "灵砂",
+        "卡芙卡",
+        "藿藿"
+      ]
+    },
+    "千星商会星徽": {
+      "name": "千星商会星徽",
+      "base_name": "千星商会星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "火花",
+        "砂金",
+        "绯英",
+        "不死途",
+        "长夜月"
+      ]
+    },
+    "星核猎手星徽": {
+      "name": "星核猎手星徽",
+      "base_name": "星核猎手星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "绯英",
+        "瓦尔特",
+        "火花",
+        "星期日",
+        "雪衣"
+      ]
+    },
+    "小小巨人星徽": {
+      "name": "小小巨人星徽",
+      "base_name": "小小巨人星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "绯英",
+        "克拉拉",
+        "寒鸦",
+        "火花",
+        "云璃"
+      ]
+    },
+    "梦境交织星徽": {
+      "name": "梦境交织星徽",
+      "base_name": "梦境交织星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "赛飞儿",
+        "海瑟音",
+        "风堇",
+        "缇宝",
+        "雪衣",
+        "火花"
+      ]
+    },
+    "黄金大饭店星徽": {
+      "name": "黄金大饭店星徽",
+      "base_name": "黄金大饭店星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "长夜月",
+        "风堇",
+        "云璃",
+        "景元",
+        "克拉拉",
+        "刃"
+      ]
+    },
+    "连击星徽": {
+      "name": "连击星徽",
+      "base_name": "连击星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "海瑟音",
+        "飞霄",
+        "缇宝",
+        "景元",
+        "瓦尔特",
+        "不死途"
+      ]
+    },
+    "召唤星徽": {
+      "name": "召唤星徽",
+      "base_name": "召唤星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "万敌",
+        "镜流",
+        "黄泉",
+        "阿格莱雅",
+        "翡翠",
+        "白厄"
+      ]
+    },
+    "反击星徽": {
+      "name": "反击星徽",
+      "base_name": "反击星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "砂金",
+        "镜流",
+        "缇宝",
+        "海瑟音"
+      ]
+    },
+    "守护星徽": {
+      "name": "守护星徽",
+      "base_name": "守护星徽",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "缇宝",
+        "克拉拉",
+        "刻律德菈",
+        "爻光"
+      ]
+    },
+    "反重力皮靴·特权": {
+      "name": "反重力皮靴·特权",
+      "base_name": "反重力皮靴",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "轮滑鞋"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "阿格莱雅",
+        "爻光",
+        "波提欧",
+        "希露瓦",
+        "流萤"
+      ]
+    },
+    "火力风暴潮·特权": {
+      "name": "火力风暴潮·特权",
+      "base_name": "火力风暴潮",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "折叠小刀"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "不死途",
+        "银狼LV.999",
+        "卡芙卡",
+        "托帕&账账",
+        "雪衣",
+        "砂金·戏浪"
+      ]
+    },
+    "电磁弹射器·特权": {
+      "name": "电磁弹射器·特权",
+      "base_name": "电磁弹射器",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "知更鸟",
+        "托帕&账账",
+        "藿藿",
+        "刻律德菈",
+        "星期日",
+        "大丽花"
+      ]
+    },
+    "追逐星辰·特权": {
+      "name": "追逐星辰·特权",
+      "base_name": "追逐星辰",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "大丽花",
+        "长夜月",
+        "桂乃芬",
+        "开拓者",
+        "托帕&账账",
+        "翡翠"
+      ]
+    },
+    "反螺旋舞步·特权": {
+      "name": "反螺旋舞步·特权",
+      "base_name": "反螺旋舞步",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "轮滑鞋"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "阿格莱雅",
+        "那刻夏",
+        "姬子·启行",
+        "白厄",
+        "灵砂",
+        "乱破"
+      ]
+    },
+    "流星飞翼·特权": {
+      "name": "流星飞翼·特权",
+      "base_name": "流星飞翼",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": true,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "赛飞儿",
+        "风堇",
+        "开拓者",
+        "寒鸦",
+        "知更鸟",
+        "星期日"
+      ]
+    },
+    "光速螺旋桨·特权": {
+      "name": "光速螺旋桨·特权",
+      "base_name": "光速螺旋桨",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "轮滑鞋",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "黑天鹅",
+        "流萤",
+        "希露瓦",
+        "镜流",
+        "乱破",
+        "不死途"
+      ]
+    },
+    "星航履·特权": {
+      "name": "星航履·特权",
+      "base_name": "星航履",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "光能电池",
+        "轮滑鞋"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "卡芙卡",
+        "希露瓦",
+        "桂乃芬",
+        "寒鸦",
+        "景元",
+        "流萤"
+      ]
+    },
+    "碎星斩舰刀·特权": {
+      "name": "碎星斩舰刀·特权",
+      "base_name": "碎星斩舰刀",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "折叠小刀"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "海瑟音",
+        "托帕&账账",
+        "刃",
+        "火花",
+        "卡芙卡",
+        "景元"
+      ]
+    },
+    "武器大师·特权": {
+      "name": "武器大师·特权",
+      "base_name": "武器大师",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "星期日",
+        "缇宝",
+        "千冶·刃",
+        "开拓者",
+        "花火",
+        "知更鸟"
+      ]
+    },
+    "高周波电锯·特权": {
+      "name": "高周波电锯·特权",
+      "base_name": "高周波电锯",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "瓦尔特",
+        "克拉拉",
+        "托帕&账账",
+        "景元",
+        "镜流",
+        "丹恒·饮月"
+      ]
+    },
+    "杀红眼·特权": {
+      "name": "杀红眼·特权",
+      "base_name": "杀红眼",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "遐蝶",
+        "翡翠",
+        "黑天鹅",
+        "刃",
+        "大黑塔",
+        "海瑟音"
+      ]
+    },
+    "信心注入器·特权": {
+      "name": "信心注入器·特权",
+      "base_name": "信心注入器",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "花火",
+        "娜塔莎",
+        "藿藿",
+        "刻律德菈",
+        "星期日",
+        "昔涟"
+      ]
+    },
+    "动能激发剑·特权": {
+      "name": "动能激发剑·特权",
+      "base_name": "动能激发剑",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "丹恒·饮月",
+        "火花"
+      ]
+    },
+    "战场进化手册·特权": {
+      "name": "战场进化手册·特权",
+      "base_name": "战场进化手册",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "折叠小刀",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "那刻夏",
+        "刃",
+        "三月七",
+        "黄泉",
+        "景元",
+        "白厄"
+      ]
+    },
+    "天基轨道炮·特权": {
+      "name": "天基轨道炮·特权",
+      "base_name": "天基轨道炮",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "三月七",
+        "乱破",
+        "海瑟音",
+        "托帕&账账",
+        "刃",
+        "翡翠"
+      ]
+    },
+    "反卫星狙击枪·特权": {
+      "name": "反卫星狙击枪·特权",
+      "base_name": "反卫星狙击枪",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "瓦尔特",
+        "克拉拉",
+        "托帕&账账",
+        "景元",
+        "镜流",
+        "云璃"
+      ]
+    },
+    "掩体生成枪·特权": {
+      "name": "掩体生成枪·特权",
+      "base_name": "掩体生成枪",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "灵砂",
+        "娜塔莎",
+        "罗刹",
+        "藿藿",
+        "椒丘"
+      ]
+    },
+    "未唱名面具·特权": {
+      "name": "未唱名面具·特权",
+      "base_name": "未唱名面具",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "和平手枪"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "遐蝶",
+        "银狼LV.999",
+        "砂金·戏浪",
+        "砂金",
+        "知更鸟"
+      ]
+    },
+    "斩首行动·特权": {
+      "name": "斩首行动·特权",
+      "base_name": "斩首行动",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "黄泉",
+        "海瑟音",
+        "飞霄",
+        "黑天鹅",
+        "景元",
+        "丹恒·饮月"
+      ]
+    },
+    "蓄能帆·特权": {
+      "name": "蓄能帆·特权",
+      "base_name": "蓄能帆",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "和平手枪",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "瓦尔特",
+        "开拓者",
+        "忘归人",
+        "花火",
+        "海瑟音",
+        "爻光"
+      ]
+    },
+    "随便骰子·特权": {
+      "name": "随便骰子·特权",
+      "base_name": "随便骰子",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "热血沸腾拳·特权": {
+      "name": "热血沸腾拳·特权",
+      "base_name": "热血沸腾拳",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "刃",
+        "万敌",
+        "遐蝶",
+        "白厄",
+        "长夜月",
+        "镜流"
+      ]
+    },
+    "幻造巨铠·特权": {
+      "name": "幻造巨铠·特权",
+      "base_name": "幻造巨铠",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "幸运星"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "刃",
+        "万敌",
+        "克拉拉",
+        "云璃",
+        "白厄"
+      ]
+    },
+    "胜利之旗·特权": {
+      "name": "胜利之旗·特权",
+      "base_name": "胜利之旗",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "寒鸦",
+        "星期日",
+        "缇宝",
+        "千冶·刃",
+        "开拓者",
+        "知更鸟"
+      ]
+    },
+    "冷笑话引擎·特权": {
+      "name": "冷笑话引擎·特权",
+      "base_name": "冷笑话引擎",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": true,
+      "tier": "",
+      "components": [
+        "幸运星",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "绯英",
+        "黄泉",
+        "飞霄",
+        "瓦尔特",
+        "大黑塔",
+        "姬子·启行"
+      ]
+    },
+    "生命之环·特权": {
+      "name": "生命之环·特权",
+      "base_name": "生命之环",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "生命之花"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "娜塔莎",
+        "罗刹",
+        "符玄",
+        "白露",
+        "藿藿",
+        "椒丘"
+      ]
+    },
+    "痛觉阻断芯片·特权": {
+      "name": "痛觉阻断芯片·特权",
+      "base_name": "痛觉阻断芯片",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "娜塔莎",
+        "罗刹",
+        "藿藿",
+        "风堇",
+        "丹恒·腾荒",
+        "砂金"
+      ]
+    },
+    "物质分解液·特权": {
+      "name": "物质分解液·特权",
+      "base_name": "物质分解液",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "赛飞儿",
+        "黑天鹅",
+        "阿格莱雅",
+        "那刻夏"
+      ]
+    },
+    "绝对热量·特权": {
+      "name": "绝对热量·特权",
+      "base_name": "绝对热量",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "生命之花",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "娜塔莎",
+        "罗刹",
+        "藿藿",
+        "椒丘",
+        "灵砂",
+        "丹恒·腾荒"
+      ]
+    },
+    "很硬的甲·特权": {
+      "name": "很硬的甲·特权",
+      "base_name": "很硬的甲",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "符玄",
+        "白露",
+        "砂金",
+        "真珠",
+        "娜塔莎",
+        "罗刹"
+      ]
+    },
+    "闪光手榴弹·特权": {
+      "name": "闪光手榴弹·特权",
+      "base_name": "闪光手榴弹",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "量产型装甲",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "椒丘",
+        "灵砂",
+        "忘归人",
+        "砂金",
+        "缇宝",
+        "赛飞儿"
+      ]
+    },
+    "光能盾牌·特权": {
+      "name": "光能盾牌·特权",
+      "base_name": "光能盾牌",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "光能电池",
+        "量产型装甲"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "砂金",
+        "丹恒·腾荒"
+      ]
+    },
+    "虫洞掘进钻头·特权": {
+      "name": "虫洞掘进钻头·特权",
+      "base_name": "虫洞掘进钻头",
+      "is_privilege": true,
+      "is_pure_dps_only": true,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "以太钻头",
+        "以太钻头"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "雪衣",
+        "忘归人",
+        "波提欧",
+        "乱破",
+        "流萤",
+        "大丽花"
+      ]
+    },
+    "行星钻地弹·特权": {
+      "name": "行星钻地弹·特权",
+      "base_name": "行星钻地弹",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [
+        "以太钻头",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "忘归人",
+        "卡芙卡",
+        "千冶·刃",
+        "爻光",
+        "星神★阿哈",
+        "翡翠"
+      ]
+    },
+    "永动机·特权": {
+      "name": "永动机·特权",
+      "base_name": "永动机",
+      "is_privilege": true,
+      "is_pure_dps_only": false,
+      "is_ult_only": true,
+      "tier": "",
+      "components": [
+        "光能电池",
+        "光能电池"
+      ],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "飞霄",
+        "昔涟",
+        "绯英",
+        "知更鸟·晴歌",
+        "云璃",
+        "黄泉"
+      ]
+    },
+    "黄金垃圾袋": {
+      "name": "黄金垃圾袋",
+      "base_name": "黄金垃圾袋",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": []
+    },
+    "数据拷贝仪LV.1": {
+      "name": "数据拷贝仪LV.1",
+      "base_name": "数据拷贝仪LV.1",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "病毒防火墙LV.1": {
+      "name": "病毒防火墙LV.1",
+      "base_name": "病毒防火墙LV.1",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "破解芯片LV.1": {
+      "name": "破解芯片LV.1",
+      "base_name": "破解芯片LV.1",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "数据拷贝仪LV.2": {
+      "name": "数据拷贝仪LV.2",
+      "base_name": "数据拷贝仪LV.2",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "病毒防火墙LV.2": {
+      "name": "病毒防火墙LV.2",
+      "base_name": "病毒防火墙LV.2",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "破解芯片LV.2": {
+      "name": "破解芯片LV.2",
+      "base_name": "破解芯片LV.2",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "炫酷墨镜LV.2": {
+      "name": "炫酷墨镜LV.2",
+      "base_name": "炫酷墨镜LV.2",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "数据拷贝仪LV.3": {
+      "name": "数据拷贝仪LV.3",
+      "base_name": "数据拷贝仪LV.3",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "病毒防火墙LV.3": {
+      "name": "病毒防火墙LV.3",
+      "base_name": "病毒防火墙LV.3",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "破解芯片LV.3": {
+      "name": "破解芯片LV.3",
+      "base_name": "破解芯片LV.3",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "炫酷墨镜LV.3": {
+      "name": "炫酷墨镜LV.3",
+      "base_name": "炫酷墨镜LV.3",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "扑满病毒+": {
+      "name": "扑满病毒+",
+      "base_name": "扑满病毒+",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "欢愉卡带+": {
+      "name": "欢愉卡带+",
+      "base_name": "欢愉卡带+",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "星核猎手卡带+": {
+      "name": "星核猎手卡带+",
+      "base_name": "星核猎手卡带+",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "幻月游戏卡带+": {
+      "name": "幻月游戏卡带+",
+      "base_name": "幻月游戏卡带+",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    },
+    "管理员手套？！": {
+      "name": "管理员手套？！",
+      "base_name": "管理员手套？！",
+      "is_privilege": false,
+      "is_pure_dps_only": false,
+      "is_ult_only": false,
+      "tier": "",
+      "components": [],
+      "granted_bond": "",
+      "best_carriers": [],
+      "official_recommended_characters": [
+        "银狼LV.999"
+      ]
+    }
+  }
+}

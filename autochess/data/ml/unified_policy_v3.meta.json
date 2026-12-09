@@ -1,97 +1,76 @@
 {
-  "schema_version": "3.1",
-  "base_distill_count": 75577,
-  "final_train_pool": 99113,
+  "schema_version": "3.2",
+  "base_distill_count": 150219,
+  "final_train_pool": 167292,
   "param_count": 2006728,
   "feature_coverage": {
     "tactical_block_0_32_nonzero_ratio": 1.0,
     "objective_rule_148_164_nonzero_ratio": 1.0,
-    "boss_feature_164_172_nonzero_ratio": 0.4653
+    "boss_feature_164_172_nonzero_ratio": 0.5149
   },
   "rounds": [
     {
       "round": 1,
       "policy_prob": 0.35,
-      "total_samples": 81647,
+      "total_samples": 155880,
       "rollout": {
-        "steps": 6070,
+        "steps": 5661,
         "clear_rates": {
-          "A8_20": 0.7,
+          "A8_20": 0.5,
           "A8_35": 0.75,
           "A8_50": 0.75,
           "standard": 0.6667
         },
-        "pairwise_corrections": 705
+        "pairwise_corrections": 1000
       },
       "val": {
-        "val_loss": 1.7947,
-        "val_top1": 0.904,
-        "val_top3": 0.9847
+        "val_loss": 1.7874,
+        "val_top1": 0.9006,
+        "val_top3": 0.9848
       },
-      "sec": 239.6
+      "sec": 176.3
     },
     {
       "round": 2,
       "policy_prob": 0.65,
-      "total_samples": 87101,
+      "total_samples": 161798,
       "rollout": {
-        "steps": 5454,
+        "steps": 5918,
         "clear_rates": {
           "A8_20": 0.7,
           "A8_35": 0.75,
           "A8_50": 0.75,
           "standard": 0.6667
         },
-        "pairwise_corrections": 856
+        "pairwise_corrections": 923
       },
       "val": {
-        "val_loss": 1.9269,
-        "val_top1": 0.906,
-        "val_top3": 0.9849
+        "val_loss": 1.5113,
+        "val_top1": 0.9151,
+        "val_top3": 0.9892
       },
-      "sec": 173.5
+      "sec": 203.7
     },
     {
       "round": 3,
       "policy_prob": 0.85,
-      "total_samples": 93330,
+      "total_samples": 167292,
       "rollout": {
-        "steps": 6229,
-        "clear_rates": {
-          "A8_20": 0.7,
-          "A8_35": 0.5,
-          "A8_50": 0.75,
-          "standard": 0.6667
-        },
-        "pairwise_corrections": 1236
-      },
-      "val": {
-        "val_loss": 1.7734,
-        "val_top1": 0.9173,
-        "val_top3": 0.9878
-      },
-      "sec": 227.1
-    },
-    {
-      "round": 4,
-      "policy_prob": 0.9,
-      "total_samples": 99113,
-      "rollout": {
-        "steps": 5783,
+        "steps": 5494,
         "clear_rates": {
           "A8_20": 0.7,
           "A8_35": 0.75,
           "A8_50": 0.75,
           "standard": 0.6667
         },
-        "pairwise_corrections": 1069
+        "pairwise_corrections": 937
       },
       "val": {
-        "val_loss": 1.5285,
-        "val_top1": 0.9239,
-        "val_top3": 0.9903
+        "val_loss": 1.0864,
+        "val_top1": 0.9421,
+        "val_top3": 0.9937
       },
-      "sec": 145.0
+      "sec": 294.3
     }
   ],
   "onnx_path": "autochess\\data\\ml\\unified_policy_v3.onnx",
@@ -102,19 +81,19 @@
     "account_preset": "trial_only",
     "clear_rate": 1.0,
     "avg_rounds": 23.0,
-    "avg_final_hp": 98.08,
+    "avg_final_hp": 95.04,
     "all_pool_conserved": true,
-    "avg_step_ms": 2.342
+    "avg_step_ms": 1.019
   },
   "eval_a8_20_24": {
     "episodes": 24,
     "difficulty": "A8_20",
     "account_preset": "trial_only",
-    "clear_rate": 1.0,
+    "clear_rate": 0.9583,
     "avg_rounds": 23.0,
-    "avg_final_hp": 92.12,
+    "avg_final_hp": 83.79,
     "all_pool_conserved": true,
-    "avg_step_ms": 2.401
+    "avg_step_ms": 1.036
   },
   "eval_a8_35_24": {
     "episodes": 24,
@@ -122,18 +101,18 @@
     "account_preset": "trial_only",
     "clear_rate": 1.0,
     "avg_rounds": 23.0,
-    "avg_final_hp": 78.17,
+    "avg_final_hp": 73.5,
     "all_pool_conserved": true,
-    "avg_step_ms": 2.144
+    "avg_step_ms": 1.033
   },
   "eval_a8_50_24": {
     "episodes": 24,
     "difficulty": "A8_50",
     "account_preset": "trial_only",
-    "clear_rate": 0.75,
-    "avg_rounds": 22.62,
-    "avg_final_hp": 60.17,
+    "clear_rate": 0.7917,
+    "avg_rounds": 22.58,
+    "avg_final_hp": 52.71,
     "all_pool_conserved": true,
-    "avg_step_ms": 1.065
+    "avg_step_ms": 1.853
   }
 }

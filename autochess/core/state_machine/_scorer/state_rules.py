@@ -134,15 +134,62 @@ def _has_tea_break_ocr_signal(ec: StateEvalContext) -> bool:
     except Exception:
         pass
     return any(k in merged for k in partner_kws if k)
+def _has_tea_break_right_column_options(ec: StateEvalContext) -> bool:
+    """Recognize live TEA_BREAK screens where YOLO detects 2..5 vertically stacked right-column option buttons (including a return button) but misses the left partner box."""
+    cached = ec.extra.get("_cached_has_tea_break_right_opts")
+    if cached is not None: return bool(cached)
+    spec = STATE_SIGNAL_SPECS[StateID.TEA_BREAK]
+    if ec.any_count(spec.forbidden_classes) or ec.count("slot_shop") > 0 or ec.count("num_gold") > 0:
+        ec.extra["_cached_has_tea_break_right_opts"] = False; return False
+    btn_dets = [d for d in ec.ctx.detections if isinstance(d, dict) and d.get("class_name") in ("btn_battle", "btn_confirm")]
+    if not (2 <= len(btn_dets) <= 5):
+        ec.extra["_cached_has_tea_break_right_opts"] = False; return False
+    sw, sh = _get_ctx_screen_wh(ec.ctx)
+    cxs: List[float] = []; cys: List[float] = []; btn_texts: List[str] = []
+    for d in btn_dets:
+        b = d.get("box")
+        if isinstance(b, (list, tuple)) and len(b) >= 4:
+            cx, cy = (float(b[0]) + float(b[2])) * 0.5, (float(b[1]) + float(b[3])) * 0.5
+        else:
+            c = d.get("center") or (0.0, 0.0)
+            cx = float(c[0]) if isinstance(c, (list, tuple)) and len(c) >= 1 else 0.0
+            cy = float(c[1]) if isinstance(c, (list, tuple)) and len(c) >= 2 else 0.0
+        if cx < sw * 0.45:
+            ec.extra["_cached_has_tea_break_right_opts"] = False; return False
+        cxs.append(cx); cys.append(cy)
+        btn_texts.append("".join(str(_extract_card_text(d, ec.ctx) or "").split()))
+    if (max(cxs) - min(cxs)) > sw * 0.16 or (max(cys) - min(cys)) < sh * 0.08:
+        ec.extra["_cached_has_tea_break_right_opts"] = False; return False
+    merged_btns = "".join(btn_texts)
+    excl_kws = (
+        _ui_kw("lobby", "start_game_keywords")
+        + _ui_kw("combat", "battle_start_keywords")
+        + _ui_kw("combat", "battle_in_action_keywords")
+        + _ui_kw("three_card_and_modal", "env_title_keywords")
+        + _ui_kw("three_card_and_modal", "strategy_title_keywords")
+    )
+    if merged_btns and any(k and k in merged_btns for k in excl_kws):
+        ec.extra["_cached_has_tea_break_right_opts"] = False; return False
+    ret_kws = _ui_kw("tea_break", "return_keywords")
+    prep_ret_kws = _ui_kw("tea_break", "prep_return_keywords")
+    title_kws = _ui_kw("tea_break", "title_keywords")
+    has_ret_btn = any(t and any(k and k in t for k in ret_kws) for t in btn_texts)
+    all_merged = "".join(str(_get_cached_all_texts(ec.ctx, ec.extra) or "").split())
+    has_ctx_cue = bool(all_merged and any(k and k in all_merged for k in (prep_ret_kws + title_kws)))
+    found = bool(has_ret_btn or has_ctx_cue)
+    ec.extra["_cached_has_tea_break_right_opts"] = found
+    return found
 def _eval_tea_break(ec: StateEvalContext) -> ScorerResult:
     if _has_tea_break_partner(ec):
         if not (0 <= ec.count("btn_battle") <= _TEA_BREAK_MAX_BTN_BATTLE): return ec.zero_res
         return ec.score(STATE_SIGNAL_SPECS[StateID.TEA_BREAK].base_score, ocr_factor = 1.0, keyword = "tea_break")
     if _has_tea_break_ocr_signal(ec):
         return ec.score(0.96, ocr_factor = 1.0, keyword = "tea_break_ocr")
+    if _has_tea_break_right_column_options(ec):
+        return ec.score(0.96, ocr_factor = 1.0, keyword = "tea_break_options")
     return ec.zero_res
 def _is_boss_preview_screen(ec: StateEvalContext) -> bool:
-    if _has_tea_break_partner(ec): return False
+    if _has_tea_break_partner(ec) or _has_tea_break_right_column_options(ec): return False
     spec = STATE_SIGNAL_SPECS[StateID.BOSS_PREVIEW]
     if ec.any_count(spec.forbidden_classes): return False
     return 1 <= len(_get_boss_preview_cards(ec)) <= 3
@@ -180,7 +227,7 @@ def _scan_settlement_evidence(ec: StateEvalContext) -> Tuple[bool, Optional[Dict
             if not need_btn_det: break
     return has_high_conf_other, btn_det
 def _eval_settlement(ec: StateEvalContext) -> ScorerResult:
-    if _has_tea_break_partner(ec): return ec.zero_res
+    if _has_tea_break_partner(ec) or _has_tea_break_ocr_signal(ec) or _has_tea_break_right_column_options(ec): return ec.zero_res
     if not (1 <= ec.count("btn_battle") <= 2): return ec.zero_res
     boss_spec = STATE_SIGNAL_SPECS[StateID.BOSS_PREVIEW]
     if not ec.any_count(boss_spec.forbidden_classes) and 1 <= len(_get_boss_preview_cards(ec)) <= 3: return ec.zero_res
@@ -201,7 +248,7 @@ def _eval_settlement(ec: StateEvalContext) -> ScorerResult:
             return ec.score(0.95, ocr_factor = 0.95, keyword = clean_no_space or "确认")
     return ec.zero_res
 def _eval_lobby(ec: StateEvalContext) -> ScorerResult:
-    if _has_tea_break_partner(ec): return ec.zero_res
+    if _has_tea_break_partner(ec) or _has_tea_break_right_column_options(ec): return ec.zero_res
     spec = STATE_SIGNAL_SPECS[StateID.LOBBY]
     if ec.any_count(spec.forbidden_classes): return ec.zero_res
     if _get_boss_preview_cards(ec): return ec.zero_res
@@ -248,11 +295,6 @@ def _eval_strategy_select(ec: StateEvalContext) -> ScorerResult:
     if node_flag is not None: in_strat_flow = bool(node_flag)
     else:
         in_strat_flow = bool(ec.extra.get("in_strat_flow"))
-        if not in_strat_flow:
-            try:
-                from core.state_machine.nodes.three_card_selector import (_get_refresh_state, _in_strat_flow_active,)
-                in_strat_flow = bool(_in_strat_flow_active(_get_refresh_state()))
-            except Exception: in_strat_flow = False
     base_s = 0.97 if title_hint == "strategy" else (0.96 if in_strat_flow else (spec.base_score if ref_c >= 2 else 0.90))
     if forb_hits > 0:
         if float(getattr(ec.w_cfg, "w_exclusion", 1.0)) >= 1.0: return ec.zero_res
@@ -265,7 +307,7 @@ def _has_train_shop_strong_signal(ec: StateEvalContext) -> bool:
     bl = ec.extra.get("board_ledger") or ec.extra.get("_board_ledger"); pe = ec.extra.get("policy_engine") or ec.extra.get("_policy_engine")
     special_shop_c = ec.count("slot_special_shop"); power: Optional[int] = None
     try:
-        from core.state_machine.nodes.modals.train_shop import (SHOP_SURFACE_REGULAR, SHOP_SURFACE_TRAIN, classify_shop_surface, is_train_shop_bond_active, read_trailblaze_power,)
+        from core.state_machine.ui_helpers import (SHOP_SURFACE_REGULAR, SHOP_SURFACE_TRAIN, classify_shop_surface, read_trailblaze_power,)
         surface = ec.extra.get("_cached_shop_surface")
         if surface is None:
             surface = classify_shop_surface(ec.ctx, extra = ec.extra, shop_cards = list(_get_non_boss_shop_cards(ec)), board_ledger = bl, policy_engine = pe,); ec.extra["_cached_shop_surface"] = surface
@@ -277,7 +319,6 @@ def _has_train_shop_strong_signal(ec: StateEvalContext) -> bool:
         if combined and any(kw in combined for kw in _TRAIN_STRONG_KEYWORDS):
             if is_train_surface or special_shop_c >= 1 or ec.count("btn_refresh") == 0: return True
         if special_shop_c < 1: return False
-        if is_train_shop_bond_active(ctx = ec.ctx, board_ledger = bl, policy_engine = pe): return True
         power = read_trailblaze_power(ec.ctx)
     except Exception:
         if special_shop_c < 1: return False
@@ -387,7 +428,7 @@ def _has_special_modal_ocr_fallback_signal(ec: StateEvalContext) -> bool:
     if fallback_kws and any(kw in merged for kw in fallback_kws if kw):
         return True
     try:
-        from core.decision.equipment_engine import EquipmentManager
+        from core.decision.mechanics.equipment_catalog import EquipmentCatalog as EquipmentManager
         eq_mgr = EquipmentManager()
         matched_eq = sum(1 for t in card_texts if t and eq_mgr.match_known_equipment(t))
         if matched_eq >= 2:
@@ -445,7 +486,7 @@ def _has_ocr_equipment_modal_signal(ec: StateEvalContext) -> bool:
         return False
     sw, sh = _get_ctx_screen_wh(ec.ctx)
     try:
-        from core.decision.equipment_engine import EquipmentManager
+        from core.decision.mechanics.equipment_catalog import EquipmentCatalog as EquipmentManager
         eq_mgr = EquipmentManager()
     except Exception:
         return False

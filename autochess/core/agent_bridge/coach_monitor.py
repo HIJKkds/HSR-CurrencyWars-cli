@@ -63,13 +63,16 @@ _S2_PRIOR_SECTIONS: Dict[str, str] = {
     "bond_viability": "bond_viability_priors.json",
     "account_power_spikes": "account_power_spikes.json",
     "affix_priors": "affix_priors.json",
+    "positioning_tech": "positioning_tech_priors.json",
 }
 _KB_EXTRA_TOP_SECTIONS: Tuple[str, ...] = (
     "reading_policy",
     "carry_dossiers",
+    "economy_and_tempo_rules",
     "v2_2_distilled_rules",
     "v3_phase1_ssot_index",
     "s2_trial_viable_comp_compendium",
+    "community_equipment_tech_guide",
 )
 
 
@@ -95,7 +98,7 @@ def query_s2_knowledge_base(section: str = "") -> Dict[str, Any]:
     top_extra = [k for k in _KB_EXTRA_TOP_SECTIONS if k in kb]
     prior_secs = [k for k, fn in _S2_PRIOR_SECTIONS.items() if (get_data_dir() / "ml" / "priors" / fn).is_file()]
     names = sorted(set(list(mech.keys()) + top_extra + prior_secs))
-    if sec in ("index", "toc", "list"):
+    if not sec or sec in ("index", "toc", "list"):
         sec_index = [
             {"section": k, "group": "mechanics", "chars": len(json.dumps(v, ensure_ascii=False))}
             for k, v in mech.items()
@@ -114,14 +117,12 @@ def query_s2_knowledge_base(section: str = "") -> Dict[str, Any]:
             "section": "index",
             "season": kb.get("season"),
             "purpose": kb.get("purpose"),
+            "tip": "默认仅返回紧凑目录索引以节省上下文；请按需传 section 名称（如 equipment_three_bucket_law / economy_and_tempo_rules / positioning_tech），传 mechanics 可取全量机制。",
             "sections": sec_index,
             "available_sections": sorted(names + ["mechanics", "index"]),
             "available_dossiers": [d.get("carry") for d in (kb.get("carry_dossiers") or ()) if d.get("carry")],
+            "s2_trial_comps_count": len((kb.get("s2_trial_viable_comp_compendium") or {}).get("comps") or ()),
         }
-    if not sec:
-        return {"ok": True, "kind": "kb", "season": kb.get("season"), "purpose": kb.get("purpose"), "mechanics": mech, "available_sections": sorted(names + ["mechanics", "index"]),
-                "available_dossiers": [d.get("carry") for d in (kb.get("carry_dossiers") or ()) if d.get("carry")],
-                "s2_trial_comps_count": len((kb.get("s2_trial_viable_comp_compendium") or {}).get("comps") or ())}
     if sec in kb: return {"ok": True, "kind": "kb", "section": sec, "data": kb[sec]}
     if sec in mech: return {"ok": True, "kind": "kb", "section": sec, "data": mech[sec]}
     prior_data = _load_s2_prior_section(sec)

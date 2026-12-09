@@ -204,7 +204,7 @@ export function SettingsPage() {
       showToast("已恢复默认设置");
     } catch (e) { showToast(formatError(e, "恢复默认失败")); }
   };
-  // 启停过渡态：后端正在切换运行态，演练模式开关等写入型控件必须禁用，避免中途改态造成竞态
+  // 启停过渡态：后端正在切换运行态，测试模式开关等写入型控件必须禁用，避免中途改态造成竞态
   const engineTransitioning = engineStatus.state === "starting" || engineStatus.state === "stopping";
   const engineTone =
     engineStatus.state === "running" ? "ok" : engineStatus.state === "paused" ? "accent"
@@ -217,7 +217,7 @@ export function SettingsPage() {
   ];
   const hudSwitches: SwitchRowDef[] = [
     { key: "auto_show_hud", title: "启动后在游戏右上角固定跟随显示悬浮窗", desc: "跟随游戏窗口移动，停止对局时自动隐藏", label: "启动后显示悬浮窗", checked: preferences.auto_show_hud, patch: (next) => ({ auto_show_hud: next }) },
-    { key: "hud_shop_highlight", title: "在商店槽位标注推荐买入角色", desc: "HUD 中显示「买」推荐行", label: "标注推荐买入角色", checked: preferences.hud_shop_highlight, patch: (next) => ({ hud_shop_highlight: next }) },
+    { key: "hud_shop_highlight", title: "在商店槽位标注推荐买入角色", desc: "悬浮窗中显示「买」推荐提示", label: "标注推荐买入角色", checked: preferences.hud_shop_highlight, patch: (next) => ({ hud_shop_highlight: next }) },
   ];
   const hotkeyConflicts = hotkeyStatuses.filter((item) => !item.registered);
   const hotkeyHint = hotkeyConflicts.length > 0
@@ -273,7 +273,7 @@ export function SettingsPage() {
         </Row>
       </Panel>
       <Panel title="权限与安全">
-        <Row title="模拟输入权限" desc={gameStatus.is_admin ? "管理员权限已就绪，Win32 模拟输入可用" : "普通权限下模拟鼠标/键盘会被系统拦截"}>
+        <Row title="模拟输入权限" desc={gameStatus.is_admin ? "管理员权限已就绪，系统级模拟键鼠输入可用" : "普通权限下模拟鼠标/键盘会被系统拦截"}>
           <span className={`text-[11px] ${gameStatus.is_admin ? "text-ok" : "text-danger"}`}>{gameStatus.is_admin ? "管理员" : "普通用户"}</span>
           {!gameStatus.is_admin && <Button size="sm" variant="primary" onClick={() => void handleRelaunchAdmin()} disabled={elevating}>{elevating ? "提权中…" : "以管理员重启"}</Button>}
         </Row>
@@ -312,7 +312,7 @@ export function SettingsPage() {
       {backendState.state === "failed" && (
         <Panel title="本地服务诊断" meta="后端启动失败">
           <Row title="失败原因" desc={backendState.reason || "Python 后端进程未能启动，请查看日志定位"}>
-            <span className="text-[11px] text-danger">failed</span>
+            <span className="text-[11px] text-danger">启动失败</span>
           </Row>
           {backendState.log_path !== undefined && (
             <Row title="后端日志路径">

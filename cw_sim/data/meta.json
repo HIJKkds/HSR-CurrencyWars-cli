@@ -3,8 +3,8 @@
   "season": "season_2",
   "files": {
     "characters.json": {
-      "bytes": 64083,
-      "generated_sha256": "c7cb6a61f31719b2fb0b30c26751b3d007e86b7395bf2a7eb29577d6db66df29",
+      "bytes": 67341,
+      "generated_sha256": "949e87759748910fc54ae388f49e81f7562c098b9ebdb6fc87df48d5b88b30b0",
       "sources": [
         {
           "path": "bwiki_characters_s2.json",
@@ -16,12 +16,12 @@
         },
         {
           "path": "character_equipment.json",
-          "sha256": "1a28f4b42783920b0e0e84b716aacf400a2becf446d3167c4c6edc66f01753a4"
+          "sha256": "afda4cd1e523fd73d575084b1ea57b82fa9a5b0518a74fd177b1d82361e983cc"
         }
       ]
     },
     "bonds.json": {
-      "bytes": 104434,
+      "bytes": 107931,
       "generated_sha256": "cde7edbb4f6067b72acd491de99ee021935ecf90a6d12015aaf6c526c0beeff8",
       "sources": [
         {
@@ -43,8 +43,8 @@
       ]
     },
     "equipment.json": {
-      "bytes": 79283,
-      "generated_sha256": "9e761102c2032525444058314ceee01631aaa4a64ff5f1fe9616b074226e296b",
+      "bytes": 81812,
+      "generated_sha256": "c6479bf6240816932222157746a34d9a6e8c784e052ab7de0146fc728c2ef1de",
       "sources": [
         {
           "path": "equipment_synthesis_tree.json",
@@ -52,12 +52,12 @@
         },
         {
           "path": "equipment.json",
-          "sha256": "47bca62f63cb88b0cdfeac11b04904cd273fddb4c199edf320c218f83dff36f9"
+          "sha256": "85ae19167d7fe229ed1e0186e4de429850fd186030df25ac66ffa50fa70a1fc4"
         }
       ]
     },
     "economy_tables.json": {
-      "bytes": 3443,
+      "bytes": 3576,
       "generated_sha256": "57980f85af59997981cc0b5172ee9e78a76ca82f805b5bc4a6eacd2deb3e1de7",
       "sources": [
         {
@@ -67,7 +67,7 @@
       ]
     },
     "shop_odds.json": {
-      "bytes": 2897,
+      "bytes": 3027,
       "generated_sha256": "e006b80ad65d6c441751beb66c744d5be6932dd3d7c3eed8ca143b843991cb04",
       "sources": [
         {
@@ -77,7 +77,7 @@
       ]
     },
     "stage_flow.json": {
-      "bytes": 12223,
+      "bytes": 12889,
       "generated_sha256": "6779b741034e832ebcea673945835e5e47a21bd02f66bcf30b9e64d1009b1260",
       "sources": [
         {
@@ -87,7 +87,7 @@
       ]
     },
     "combat_benchmark.json": {
-      "bytes": 46070,
+      "bytes": 47527,
       "generated_sha256": "aa88fcdff5ed8aba2ebf00310d2b65a576d96fb9f9b930744f11b8018942def9",
       "sources": [
         {
@@ -97,7 +97,7 @@
       ]
     },
     "affixes.json": {
-      "bytes": 27944,
+      "bytes": 28775,
       "generated_sha256": "2a9f932c0db26937b5618cf8f3726c207c8dad1f8552aac5937894dd664d2db8",
       "sources": [
         {
@@ -111,7 +111,7 @@
       ]
     },
     "bosses.json": {
-      "bytes": 18530,
+      "bytes": 19317,
       "generated_sha256": "c23f0ce620080bf5938c77c0f92fcfd7a27a5839aaa9dfe5f4edd7cd18229e09",
       "sources": [
         {
@@ -121,16 +121,16 @@
       ]
     },
     "modals.json": {
-      "bytes": 149668,
-      "generated_sha256": "2071d87931229bf856e00040efc677745375b3f474406aa56727179a6a8a30e3",
+      "bytes": 154436,
+      "generated_sha256": "5f2901a46550f433919ce2fe83fcf3217862d18ea262aae0c123bb27709ea2fd",
       "sources": [
         {
           "path": "investment_environment_weights.json",
-          "sha256": "4a05e777df3ab0f902e5098bfb43c89c007330fa24d7bfabfe1832dafcf1daf3"
+          "sha256": "fb8cdca508510756c6c718c138ed301dd1b687cae2cd6fbb4d07f0e08d5f9826"
         },
         {
           "path": "investment_strategy_weights.json",
-          "sha256": "088a47e8f33641937de3bc23be1df69ba8e17bd951d1bb60244802fd3d01920d"
+          "sha256": "13ab7b67cc4be2efadb4ecc873e30d0beec15bafa30bc96a545db2154f0e1a66"
         },
         {
           "path": "protagonist_halo_weights.json",
@@ -151,7 +151,7 @@
       ]
     },
     "community_samples.json": {
-      "bytes": 5147,
+      "bytes": 5404,
       "generated_sha256": "61cef9a625ad01df4107119d513805bf60ef081052bb5bcfda55237f31af0f06",
       "sources": []
     }
@@ -159,7 +159,7 @@
   "issues": [
     "shop_odds_population_estimated_overridden"
   ],
-  "generated_at": "2026-12-07 15:59:06",
+  "generated_at": "2026-12-08 19:24:22",
   "source_root": "autochess/data",
   "independent": true,
   "exporter": "cw_sim.sync_data",
@@ -172,13 +172,13 @@
     "bwiki_characters_s2.json": "9928a893a90a7ae2b668c9d5d08ad3bc53a84583976f3c9d83ea6535dbd58f64",
     "bwiki_bosses.json": "6a341d855aacb71316c860d2cff43b71a5234ecbe3a6944a06fc92185d6c20d2",
     "role_classifications.json": "6608edd3adf19384f30c34f3289c811615dcb4ea97b4949b67605f6c9edb9a73",
-    "character_equipment.json": "1a28f4b42783920b0e0e84b716aacf400a2becf446d3167c4c6edc66f01753a4",
+    "character_equipment.json": "afda4cd1e523fd73d575084b1ea57b82fa9a5b0518a74fd177b1d82361e983cc",
     "community_lineup_samples/20261201_a8_sss/samples.json": "143a6be6950941685091d79a7ab494551e4d099fc898198d5abef74dd6deadc1",
     "sim/economy_tables.json": "ab9eba09d9ab16c1b7404960637d660c02f801c9e47433384d3a7f778bfd4507",
     "equipment_synthesis_tree.json": "288b4936d262fa5f799bb55116134f03313aa2d6604d63cf6df74f01edcc290c",
-    "equipment.json": "47bca62f63cb88b0cdfeac11b04904cd273fddb4c199edf320c218f83dff36f9",
-    "investment_environment_weights.json": "4a05e777df3ab0f902e5098bfb43c89c007330fa24d7bfabfe1832dafcf1daf3",
-    "investment_strategy_weights.json": "088a47e8f33641937de3bc23be1df69ba8e17bd951d1bb60244802fd3d01920d",
+    "equipment.json": "85ae19167d7fe229ed1e0186e4de429850fd186030df25ac66ffa50fa70a1fc4",
+    "investment_environment_weights.json": "fb8cdca508510756c6c718c138ed301dd1b687cae2cd6fbb4d07f0e08d5f9826",
+    "investment_strategy_weights.json": "13ab7b67cc4be2efadb4ecc873e30d0beec15bafa30bc96a545db2154f0e1a66",
     "protagonist_halo_weights.json": "227b29be831f187818e00a9ad3e63d1ed03044a9a55768ad8d2e32070344615d",
     "protagonist_halo_rules.yaml": "155630b06e42cc57724be48dc34fb3f41423fac3c102c45f17ad4bd60e5ebc85",
     "tea_break_weights.json": "a959239e8020c88b4e26379a67fb9cc6684823decb7c0d6fc60a37787a4b0fdc",

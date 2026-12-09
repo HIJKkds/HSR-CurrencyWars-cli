@@ -365,7 +365,35 @@
       "trigger_conditions": [
         "注意普通节点也可能减员，适当留牌稳血"
       ],
-      "description": "普通和精英敌人有概率被贪饕侵蚀。普通和精英敌人获得强化，速度提高60%，生命上限提高30%。"
+      "description": "普通和精英敌人有概率被贪饕侵蚀。普通和精英敌人获得强化，速度提高60%，生命上限提高30%。",
+      "community_counter": {
+        "danger_level": 4,
+        "avoid_bonds_roles": [
+          "羁绊·云上五骁",
+          "羁绊·黄金大饭店",
+          "角色·景元",
+          "角色·白厄",
+          "角色·飞霄"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·群攻",
+          "羁绊·持续伤害",
+          "羁绊·连击",
+          "角色·大黑塔",
+          "角色·黄泉",
+          "角色·翡翠",
+          "角色·千冶·刃",
+          "角色·那刻夏"
+        ],
+        "counter_equips": [
+          "追逐星辰",
+          "行星钻地弹",
+          "斩首行动",
+          "很硬的甲",
+          "火力风暴潮"
+        ],
+        "positioning_tip": "小怪速度 +60% 意味着「你还没动，前排先挨一轮」，所以前排减伤装（很硬的甲 / 幻造巨铠）与后排奶位（藿藿 / 灵砂）必须位面 1 就到位，而不是等成型。站位上保证每位面至少 1 个前排减伤承伤位 + 1 个后台治疗。"
+      }
     },
     "侵蚀•第一位面强化": {
       "affix_name": "侵蚀•第一位面强化",
@@ -1128,7 +1156,35 @@
       "trigger_conditions": [
         "偏慢热叠加型阵容可利用首领长倒计时打出高上限"
       ],
-      "description": "战斗节点的倒计时减少30，但首领节点的倒计时增加20。"
+      "description": "战斗节点的倒计时减少30，但首领节点的倒计时增加20。",
+      "community_counter": {
+        "danger_level": 3,
+        "avoid_bonds_roles": [
+          "羁绊·治疗",
+          "羁绊·守护",
+          "角色·罗刹",
+          "角色·白露",
+          "角色·砂金"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·追击",
+          "羁绊·群攻",
+          "羁绊·欢愉",
+          "角色·那刻夏",
+          "角色·阿格莱雅",
+          "角色·银狼LV.999",
+          "角色·千冶·刃"
+        ],
+        "counter_equips": [
+          "斩首行动",
+          "物质分解液",
+          "火力风暴潮",
+          "碎星斩舰刀",
+          "碎星斩舰刀"
+        ],
+        "positioning_tip": "战斗节点倒计时 -30 意味着必须「战斗位面就打出爆发」，因此输出装要前置到前台主 C 而非留到首领战；首领节点反而 +20（更宽松），可以把最贵的生存装/爆发装留到首领前再补。站位上前台一号位放主 C 抢首轮输出，承伤位退后台一号位吃后排承伤。"
+      }
     },
     "冷冻冬眠": {
       "affix_name": "冷冻冬眠",
@@ -1244,7 +1300,35 @@
       "trigger_conditions": [
         "避免把全部输出压在单一慢速一击上"
       ],
-      "description": "敌人受到攻击期间，若生命值百分比小于1%，使当前生命值变为生命上限的10%，并在本次攻击内不会降低至该值以下，每名敌人只能触发1次该效果。"
+      "description": "敌人受到攻击期间，若生命值百分比小于1%，使当前生命值变为生命上限的10%，并在本次攻击内不会降低至该值以下，每名敌人只能触发1次该效果。",
+      "community_counter": {
+        "danger_level": 4,
+        "avoid_bonds_roles": [
+          "羁绊·能量",
+          "羁绊·云上五骁",
+          "角色·景元",
+          "角色·大黑塔",
+          "角色·白厄"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·追击",
+          "羁绊·欢愉",
+          "角色·那刻夏",
+          "角色·星神★阿哈",
+          "角色·银狼LV.999",
+          "角色·阿格莱雅",
+          "角色·不死途"
+        ],
+        "counter_equips": [
+          "物质分解液",
+          "行星钻地弹",
+          "追逐星辰",
+          "反螺旋舞步",
+          "虫洞掘进钻头"
+        ],
+        "positioning_tip": "本词缀专门惩罚「低频单发大额爆发」：景元神君、大黑塔单次满层爆发都会因为「1% 血变 10% 血」而白打一整轮。站位上要把高频多段主 C 放前台一号位确保打击次数足够，单发核即使面板更高也应退后台当副核。"
+      }
     },
     "丢失幸运": {
       "affix_name": "丢失幸运",
@@ -1427,7 +1511,34 @@
       "trigger_conditions": [
         "若用高频多段队应对，前排需配备足够减伤或护盾"
       ],
-      "description": "敌人受到7次攻击后，行动提前100%。"
+      "description": "敌人受到7次攻击后，行动提前100%。",
+      "community_counter": {
+        "danger_level": 3,
+        "avoid_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·追击",
+          "羁绊·群攻",
+          "角色·那刻夏",
+          "角色·阿格莱雅",
+          "角色·大黑塔",
+          "角色·不死途"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·持续伤害",
+          "羁绊·反击",
+          "羁绊·欢愉",
+          "角色·海瑟音",
+          "角色·卡芙卡",
+          "角色·万敌",
+          "角色·星神★阿哈"
+        ],
+        "counter_equips": [
+          "斩首行动",
+          "物质分解液",
+          "行星钻地弹"
+        ],
+        "positioning_tip": "高频阵容的真正解法不是「少打」，而是「打就要打死」：把主 C 的爆发集中在首领身上做单体重伤（斩首行动 +40% 对精英/首领增伤），避免把 7 次攻击次数浪费在小怪身上。站位上主 C 放能覆盖首领的位置，群攻副 C 只负责清杂。"
+      }
     },
     "正当防卫": {
       "affix_name": "正当防卫",
@@ -1492,7 +1603,37 @@
       "trigger_conditions": [
         "后台主C（如翡翠/黑天鹅/后台遐蝶等）可大幅规避反伤压力"
       ],
-      "description": "敌人受到我方前台攻击时，对施放攻击的我方目标造成等同于100%攻击力的伤害，该伤害无法消灭我方目标。"
+      "description": "敌人受到我方前台攻击时，对施放攻击的我方目标造成等同于100%攻击力的伤害，该伤害无法消灭我方目标。",
+      "community_counter": {
+        "danger_level": 5,
+        "avoid_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·反击",
+          "羁绊·追击",
+          "角色·那刻夏",
+          "角色·千冶·刃",
+          "角色·阿格莱雅",
+          "角色·雪衣"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·群攻",
+          "羁绊·持续伤害",
+          "羁绊·召唤",
+          "角色·大黑塔",
+          "角色·黄泉",
+          "角色·海瑟音",
+          "角色·卡芙卡",
+          "角色·翡翠"
+        ],
+        "counter_equips": [
+          "生命之环",
+          "很硬的甲",
+          "绝对热量",
+          "掩体生成枪",
+          "痛觉阻断芯片"
+        ],
+        "positioning_tip": "主 C 必须放后台，前台只留纯承伤位（砂金 / 符玄 / 丹恒·腾荒 / 克拉拉）吃反伤；前台最多 2 人且必须都带减伤装。绝不能把高频多动主 C（那刻夏 / 阿格莱雅）放前台 —— 反伤按攻击次数结算，多动一次就多挨一次 100% 攻击力真伤，是 A8_20 最常见的「输出越强死得越快」。"
+      }
     },
     "能量逃逸": {
       "affix_name": "能量逃逸",
@@ -1554,7 +1695,34 @@
       "trigger_conditions": [
         "合理利用满能瞬间不扣能的机制卡大招时机"
       ],
-      "description": "敌人受到攻击后，使攻击者能量降低4点，如果能量达到上限则不降低。"
+      "description": "敌人受到攻击后，使攻击者能量降低4点，如果能量达到上限则不降低。",
+      "community_counter": {
+        "danger_level": 3,
+        "avoid_bonds_roles": [
+          "羁绊·能量",
+          "角色·姬子·启行",
+          "角色·开拓者",
+          "角色·知更鸟·晴歌",
+          "角色·星期日"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·追击",
+          "羁绊·持续伤害",
+          "角色·那刻夏",
+          "角色·阿格莱雅",
+          "角色·大黑塔",
+          "角色·海瑟音"
+        ],
+        "counter_equips": [
+          "永动机",
+          "蓄能帆",
+          "星航履",
+          "光能电池",
+          "动能激发剑"
+        ],
+        "positioning_tip": "能量体系要卡「满能量起手」：把 永动机（进战激活终结技）/ 蓄能帆（行动值回能）放在带动全队充能的后台一号位，让主 C 在开局就满能量，从而绕开「受击掉能」的削减窗口。前台放不吃能的普攻/战技核。"
+      }
     },
     "重症难题": {
       "affix_name": "重症难题",
@@ -1670,7 +1838,36 @@
       "trigger_conditions": [
         "半血前交部分输出，半血清负面后再开关键爆发/易伤"
       ],
-      "description": "当敌人生命值百分比首次小于50%时，解除所有负面效果并回复等同于生命上限10%的生命值，每解除1个负面效果，额外回复2%。"
+      "description": "当敌人生命值百分比首次小于50%时，解除所有负面效果并回复等同于生命上限10%的生命值，每解除1个负面效果，额外回复2%。",
+      "community_counter": {
+        "danger_level": 4,
+        "avoid_bonds_roles": [
+          "羁绊·持续伤害",
+          "羁绊·反击",
+          "角色·卡芙卡",
+          "角色·黑天鹅",
+          "角色·椒丘",
+          "角色·桂乃芬",
+          "角色·海瑟音"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·群攻",
+          "羁绊·连击",
+          "羁绊·欢愉",
+          "角色·千冶·刃",
+          "角色·大黑塔",
+          "角色·黄泉",
+          "角色·阿格莱雅"
+        ],
+        "counter_equips": [
+          "斩首行动",
+          "碎星斩舰刀",
+          "高周波电锯",
+          "火力风暴潮",
+          "杀红眼"
+        ],
+        "positioning_tip": "不要依赖「先挂满负面积累再一波带走」的两段式打法 —— 半血那一下会清空所有负面并回血，等于白送一次爆发。改为「直伤高爆发在前台一号位一口气打过 50% 血线」，把 行星钻地弹 / 追逐星辰 的脆弱留到半血之后再挂。"
+      }
     },
     "同步行动": {
       "affix_name": "同步行动",
@@ -1734,7 +1931,37 @@
       "trigger_conditions": [
         "高频率拉条前注意前排血量与护盾状态"
       ],
-      "description": "我方小队获得行动提前效果时，随机使一名精英/首领敌人行动提前20%。"
+      "description": "我方小队获得行动提前效果时，随机使一名精英/首领敌人行动提前20%。",
+      "community_counter": {
+        "danger_level": 4,
+        "avoid_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·追击",
+          "羁绊·能量",
+          "角色·刻律德菈",
+          "角色·花火",
+          "角色·星期日",
+          "角色·知更鸟·晴歌",
+          "角色·爻光"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·群攻",
+          "羁绊·持续伤害",
+          "羁绊·反击",
+          "角色·大黑塔",
+          "角色·黄泉",
+          "角色·万敌",
+          "角色·克拉拉"
+        ],
+        "counter_equips": [
+          "反重力皮靴",
+          "星航履",
+          "幻造巨铠",
+          "很硬的甲",
+          "光能盾牌"
+        ],
+        "positioning_tip": "本词缀直接惩罚「拉条拐」密度：刻律德菈（必须在场才有数值）与 电磁弹射器（战斗开始行动提前 100%）会同时把首领拉上来。对策是把拉条源压到 1 个以内，前台改放不依赖拉条的承伤位，并把 幻造巨铠 / 光能盾牌 当核心生存装而非输出装。"
+      }
     },
     "永久创伤": {
       "affix_name": "永久创伤",
@@ -1794,7 +2021,37 @@
       "trigger_conditions": [
         "尽量用护盾抵消伤害，避免频繁掉实血"
       ],
-      "description": "我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，最多降低生命上限的60%。"
+      "description": "我方小队生命值降低时，会减少等同于生命值降低值20%的生命上限，最多降低生命上限的60%。",
+      "community_counter": {
+        "danger_level": 5,
+        "avoid_bonds_roles": [
+          "羁绊·守护",
+          "羁绊·反击",
+          "角色·砂金",
+          "角色·符玄",
+          "角色·万敌",
+          "角色·刃"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·治疗",
+          "羁绊·召唤",
+          "角色·风堇",
+          "角色·藿藿",
+          "角色·罗刹",
+          "角色·灵砂",
+          "角色·遐蝶",
+          "角色·昔涟"
+        ],
+        "counter_equips": [
+          "绝对热量",
+          "生命之环",
+          "热血沸腾拳",
+          "治疗星徽",
+          "痛觉阻断芯片",
+          "掩体生成枪"
+        ],
+        "positioning_tip": "前台承伤位要「薄血高减伤」而不是「高血量」：因为削的是上限百分比，血量越高损失越多。把 万敌 / 刃 这类靠掉血/烧血换强度的主 C 放前台是自杀（自伤也会触发上限削减），必须改放后台；前台改由 砂金（护盾）/ 符玄 / 丹恒·腾荒 承伤，后台挂 风堇 / 藿藿 双治疗保上限。"
+      }
     },
     "灼热轰炸": {
       "affix_name": "灼热轰炸",
@@ -1853,7 +2110,36 @@
       "trigger_conditions": [
         "避免把脆皮主C放在受击概率最高的前台1号位"
       ],
-      "description": "进入战斗时，我方前台在场的第一位角色受到攻击的概率大幅提高。敌人施放攻击后，使攻击目标陷入灼烧状态，回合开始时受到等同于生命上限12%的火属性持续伤害，持续3回合，该灼烧状态可叠加。"
+      "description": "进入战斗时，我方前台在场的第一位角色受到攻击的概率大幅提高。敌人施放攻击后，使攻击目标陷入灼烧状态，回合开始时受到等同于生命上限12%的火属性持续伤害，持续3回合，该灼烧状态可叠加。",
+      "community_counter": {
+        "danger_level": 3,
+        "avoid_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·欢愉",
+          "角色·那刻夏",
+          "角色·阿格莱雅",
+          "角色·银狼LV.999",
+          "角色·火花"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·治疗",
+          "羁绊·守护",
+          "角色·砂金",
+          "角色·符玄",
+          "角色·丹恒·腾荒",
+          "角色·克拉拉",
+          "角色·风堇",
+          "角色·藿藿"
+        ],
+        "counter_equips": [
+          "光能盾牌",
+          "幻造巨铠",
+          "很硬的甲",
+          "绝对热量",
+          "痛觉阻断芯片"
+        ],
+        "positioning_tip": "这是一条纯粹的「站位词缀」：前台一号位会被强制集火，所以绝对不能把主 C 放一号位。正确做法是一号位放最肉/最能反打的承伤位（砂金 护盾、符玄、克拉拉 反击王、丹恒·腾荒 护盾），主 C 放二号位或后台。灼烧按生命上限百分比结算，因此「高生命上限 + 减伤」比「高护甲」更有效。"
+      }
     },
     "时间刺客": {
       "affix_name": "时间刺客",
@@ -1910,7 +2196,36 @@
       "trigger_conditions": [
         "若输出不足容易因倒计时被抽干而判负"
       ],
-      "description": "战斗节点会出现时间刺客，它的攻击会削减7点倒计时。"
+      "description": "战斗节点会出现时间刺客，它的攻击会削减7点倒计时。",
+      "community_counter": {
+        "danger_level": 4,
+        "avoid_bonds_roles": [
+          "羁绊·治疗",
+          "羁绊·守护",
+          "角色·砂金",
+          "角色·符玄",
+          "角色·罗刹",
+          "角色·白露"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·追击",
+          "羁绊·群攻",
+          "角色·那刻夏",
+          "角色·黄泉",
+          "角色·大黑塔",
+          "角色·不死途",
+          "角色·阿格莱雅"
+        ],
+        "counter_equips": [
+          "斩首行动",
+          "物质分解液",
+          "行星钻地弹",
+          "火力风暴潮",
+          "碎星斩舰刀"
+        ],
+        "positioning_tip": "时间刺客属于「必须优先点杀」的场外单位：主 C 位置要能第一时间覆盖到它，因此 大黑塔 / 黄泉 / 翡翠 这类群攻前台主 C 天然优先；纯单体前排主 C（飞霄 / 波提欧）会打不到刺客导致倒计时被反复削。后台放 电磁弹射器 / 星航履 提速位，行动提前抢在刺客出刀前。"
+      }
     },
     "忽快忽慢": {
       "affix_name": "忽快忽慢",
@@ -2165,7 +2480,34 @@
       "trigger_conditions": [
         "切忌一上来就把核心主C散件直接合成进阶装"
       ],
-      "description": "每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋。"
+      "description": "每个位面开始时，首次合成的进阶装备会有50%的概率变成垃圾袋。",
+      "community_counter": {
+        "danger_level": 4,
+        "avoid_bonds_roles": [
+          "羁绊·仙舟舰队",
+          "羁绊·星核猎手",
+          "羁绊·黄金大饭店",
+          "角色·瓦尔特",
+          "角色·刻律德菈",
+          "角色·姬子·启行"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·欢愉",
+          "羁绊·连击",
+          "羁绊·开拓银轨",
+          "角色·星神★阿哈",
+          "角色·银狼LV.999",
+          "角色·火花"
+        ],
+        "counter_equips": [
+          "武器大师",
+          "胜利之旗",
+          "随便骰子",
+          "火力风暴潮",
+          "反螺旋舞步"
+        ],
+        "positioning_tip": "本词缀惩罚的是「成装依赖」而不是站位，但会连带影响站位逻辑：既然首位面那件进阶装备可能变成垃圾袋，就必须预设「主 C 会缺一件成装」—— 前台主 C 的生存装（幻造巨铠 / 很硬的甲）优先于输出装，避免缺装导致前台直接崩。"
+      }
     },
     "开局不利": {
       "affix_name": "开局不利",
@@ -2313,7 +2655,30 @@
       "trigger_conditions": [
         "避免囤积大量散件在物品栏吃灰"
       ],
-      "description": "备战席的物品栏中每有一件装备没有被穿戴，敌方造成的伤害提高3%，受到的伤害降低4%，最多计入10件。"
+      "description": "备战席的物品栏中每有一件装备没有被穿戴，敌方造成的伤害提高3%，受到的伤害降低4%，最多计入10件。",
+      "community_counter": {
+        "danger_level": 3,
+        "avoid_bonds_roles": [
+          "羁绊·开拓银轨",
+          "羁绊·仙舟舰队",
+          "角色·瓦尔特",
+          "角色·昔涟"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·群攻",
+          "羁绊·欢愉",
+          "角色·星神★阿哈",
+          "角色·火花"
+        ],
+        "counter_equips": [
+          "随便骰子",
+          "武器大师",
+          "胜利之旗",
+          "火力风暴潮"
+        ],
+        "positioning_tip": "对策只有一个：每个备战阶段结束前，把物品栏里的散件全部穿到场上/备战席角色身上（哪怕穿给不参战的挂件），把「未穿戴件数」压到 0~2。站位上要预留足够多的「能穿装备的备战席角色」当装备架（随便骰子零装备槽角色除外）。"
+      }
     },
     "过热保护": {
       "affix_name": "过热保护",
@@ -2596,7 +2961,34 @@
       "trigger_conditions": [
         "利用高频辅助或召唤物快速垫掉1点伤害状态"
       ],
-      "description": "敌方全体每共计行动7次后，使我方全体熄火，下次攻击只能造成1点伤害，施放1次攻击后解除。"
+      "description": "敌方全体每共计行动7次后，使我方全体熄火，下次攻击只能造成1点伤害，施放1次攻击后解除。",
+      "community_counter": {
+        "danger_level": 4,
+        "avoid_bonds_roles": [
+          "羁绊·能量",
+          "羁绊·治疗",
+          "角色·景元",
+          "角色·白厄",
+          "角色·大黑塔"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·连击",
+          "羁绊·追击",
+          "羁绊·召唤",
+          "羁绊·群攻",
+          "角色·那刻夏",
+          "角色·阿格莱雅",
+          "角色·遐蝶",
+          "角色·千冶·刃"
+        ],
+        "counter_equips": [
+          "反重力皮靴",
+          "流星飞翼",
+          "星航履",
+          "火力风暴潮"
+        ],
+        "positioning_tip": "核心是「用最便宜的伤害去解熄火」：让召唤物（忆灵）或低费挂件先出手解掉那 1 点伤害的限制，主 C 再打真伤。站位上把召唤系 / 忆灵体系放前台一号位承担解层职责，主 C 退二号位或后台。"
+      }
     },
     "兵临城下": {
       "affix_name": "兵临城下",
@@ -2956,7 +3348,33 @@
       "trigger_conditions": [
         "可趁普通节点轻松时全力贪经济拉高终局上限，但需提前准备对Boss终极斩杀方案"
       ],
-      "description": "禁用该词缀左侧的所有词缀，每禁用一个，使首领节点敌人生命提高30%，速度提高30%，造成的伤害提高30%。"
+      "description": "禁用该词缀左侧的所有词缀，每禁用一个，使首领节点敌人生命提高30%，速度提高30%，造成的伤害提高30%。",
+      "community_counter": {
+        "danger_level": 5,
+        "avoid_bonds_roles": [
+          "羁绊·云上五骁",
+          "羁绊·黄金大饭店",
+          "角色·景元",
+          "角色·白厄"
+        ],
+        "counter_bonds_roles": [
+          "羁绊·群攻",
+          "羁绊·连击",
+          "羁绊·欢愉",
+          "角色·千冶·刃",
+          "角色·大黑塔",
+          "角色·银狼LV.999",
+          "角色·黄泉"
+        ],
+        "counter_equips": [
+          "斩首行动",
+          "行星钻地弹",
+          "物质分解液",
+          "很硬的甲",
+          "绝对热量"
+        ],
+        "positioning_tip": "首领战采用「1 核前排 + 3 拐后台」：把承伤位（砂金 / 符玄 / 克拉拉）当前台一号位吸引仇恨，千冶·刃 / 大黑塔 放前台二号位避免第一个被秒；后台留 1 治疗（藿藿 / 灵砂）吃双倍 +90% 伤害的首轮 AoE。切忌把 4 个输出全塞前台，+90% 伤害下前台必然团灭。"
+      }
     }
   },
   "bosses": {
@@ -2969,7 +3387,7 @@
         3
       ],
       "need_healer": true,
-      "need_cleanse": false,
+      "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
         "elation_punchline",
@@ -3000,7 +3418,11 @@
         "Reddit r/CurrencyWarsHSR: New S2 Instant Restart Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1xw8f87/so_far_which_new_affixes_in_cw_are_an_instant/)",
         "HSR Official V4.7 Patch Notes (https://hsr.hoyoverse.com/zh-cn/news/167246)"
       ],
-      "confidence": 0.92
+      "confidence": 0.92,
+      "counter_bonds": [
+        "欢愉",
+        "幻月游戏"
+      ]
     },
     "冥魂渡者，死龙残躯，玻吕刻斯": {
       "boss_name": "冥魂渡者，死龙残躯，玻吕刻斯",
@@ -3040,7 +3462,11 @@
         "Reddit r/StarRailStation: Pollux in Currency Wars (https://www.reddit.com/r/StarRailStation/comments/1ptaicp/is_pollux_even_balanced_properly_for_currency_wars/)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Affixes (https://www.reddit.com/r/CurrencyWarsHSR/comments/1vgaavz/whats_your_personal_least_favorite_affix_that/)"
       ],
-      "confidence": 0.95
+      "confidence": 0.95,
+      "counter_bonds": [
+        "治疗",
+        "召唤"
+      ]
     },
     "合金机铠•帕姆王": {
       "boss_name": "合金机铠•帕姆王",
@@ -3050,9 +3476,11 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": false,
-      "avoid_bonds": [],
+      "avoid_bonds": [
+        "击破"
+      ],
       "favored_mechanics": [
         "elation_punchline",
         "aoe_multi_target",
@@ -3076,7 +3504,13 @@
         "Reddit r/CurrencyWarsHSR: Fighting Pom-Pom without Elation (https://www.reddit.com/r/CurrencyWarsHSR/comments/1y9pmaa/fighting_pom_pom_without_elation_wish_me_luck/)",
         "HSR Official V4.6 Patch Notes (https://hsr.hoyoverse.com/zh-cn/news/166468)"
       ],
-      "confidence": 0.9
+      "confidence": 0.9,
+      "counter_bonds": [
+        "欢愉",
+        "连击",
+        "群攻",
+        "开拓银轨"
+      ]
     },
     "至黑之剑，盗火行者": {
       "boss_name": "至黑之剑，盗火行者",
@@ -3111,7 +3545,13 @@
         "boss_counters.json#至黑之剑，盗火行者",
         "Reddit r/CurrencyWarsHSR: Least Favorite Bosses (https://www.reddit.com/r/CurrencyWarsHSR/comments/1t81rx0/least_favorite_bosses/)"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "counter_bonds": [
+        "群攻",
+        "召唤",
+        "奇兽花园",
+        "欢愉"
+      ]
     },
     "第一位天才，隐德来希，赞达尔": {
       "boss_name": "第一位天才，隐德来希，赞达尔",
@@ -3121,7 +3561,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": false,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3143,7 +3583,13 @@
         "boss_counters.json#第一位天才，隐德来希，赞达尔",
         "Reddit r/CurrencyWarsHSR: Least Favorite Bosses (https://www.reddit.com/r/CurrencyWarsHSR/comments/1t81rx0/least_favorite_bosses/)"
       ],
-      "confidence": 0.78
+      "confidence": 0.78,
+      "counter_bonds": [
+        "群攻",
+        "召唤",
+        "奇兽花园",
+        "守护"
+      ]
     },
     "蛮神，疯王，纷争的化身": {
       "boss_name": "蛮神，疯王，纷争的化身",
@@ -3178,7 +3624,13 @@
         "YouTube: AlpacaDeck 4.7 Early Game & Affixes Guide (https://www.youtube.com/watch?v=KjOxm6qPFGM)",
         "Reddit r/StarRailStation: Pollux in Currency Wars (https://www.reddit.com/r/StarRailStation/comments/1ptaicp/is_pollux_even_balanced_properly_for_currency_wars/)"
       ],
-      "confidence": 0.8
+      "confidence": 0.8,
+      "counter_bonds": [
+        "连击",
+        "追击",
+        "反击",
+        "欢愉"
+      ]
     },
     "奇想林中的蕉研组": {
       "boss_name": "奇想林中的蕉研组",
@@ -3214,7 +3666,13 @@
         "Reddit r/HonkaiStarRail: CW Affix Tier List (https://www.reddit.com/r/HonkaiStarRail/comments/1ount33/currency_wars_affix_debuff_tier_list/)",
         "Reddit r/CurrencyWarsHSR: Least Favorite Bosses (https://www.reddit.com/r/CurrencyWarsHSR/comments/1t81rx0/least_favorite_bosses/)"
       ],
-      "confidence": 0.82
+      "confidence": 0.82,
+      "counter_bonds": [
+        "群攻",
+        "追击",
+        "欢愉",
+        "持续伤害"
+      ]
     },
     "「石心十人」诡弈砂金": {
       "boss_name": "「石心十人」诡弈砂金",
@@ -3224,7 +3682,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3248,7 +3706,13 @@
         "boss_counters.json#「石心十人」诡弈砂金",
         "Reddit r/CurrencyWarsHSR: Yabuli in CW (https://www.reddit.com/r/CurrencyWarsHSR/comments/1xu6ahy/what_the_hell_is_yabuli_doing_in_cw/)"
       ],
-      "confidence": 0.78
+      "confidence": 0.78,
+      "counter_bonds": [
+        "群攻",
+        "追击",
+        "欢愉",
+        "连击"
+      ]
     },
     "「星核猎手」卡芙卡": {
       "boss_name": "「星核猎手」卡芙卡",
@@ -3258,7 +3722,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3280,7 +3744,12 @@
         "bwiki_bosses.json#猎星资本",
         "boss_counters.json#「星核猎手」卡芙卡"
       ],
-      "confidence": 0.72
+      "confidence": 0.72,
+      "counter_bonds": [
+        "连击",
+        "守护",
+        "治疗"
+      ]
     },
     "「星核猎手」萨姆": {
       "boss_name": "「星核猎手」萨姆",
@@ -3290,7 +3759,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": false,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3312,7 +3781,13 @@
         "bwiki_bosses.json#火线动力机甲",
         "boss_counters.json#「星核猎手」萨姆"
       ],
-      "confidence": 0.68
+      "confidence": 0.68,
+      "counter_bonds": [
+        "击破",
+        "守护",
+        "连击",
+        "梦境交织"
+      ]
     },
     "可可利亚": {
       "boss_name": "可可利亚",
@@ -3322,7 +3797,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3343,7 +3818,12 @@
         "bwiki_bosses.json#凛冬经贸联合体",
         "boss_counters.json#可可利亚"
       ],
-      "confidence": 0.68
+      "confidence": 0.68,
+      "counter_bonds": [
+        "群攻",
+        "守护",
+        "治疗"
+      ]
     },
     "杰帕德": {
       "boss_name": "杰帕德",
@@ -3374,7 +3854,13 @@
         "bwiki_bosses.json#铁盾安保集团",
         "boss_counters.json#杰帕德"
       ],
-      "confidence": 0.65
+      "confidence": 0.65,
+      "counter_bonds": [
+        "连击",
+        "持续伤害",
+        "击破",
+        "奇兽花园"
+      ]
     },
     "史瓦罗": {
       "boss_name": "史瓦罗",
@@ -3405,7 +3891,13 @@
         "bwiki_bosses.json#深穹智械科技",
         "boss_counters.json#史瓦罗"
       ],
-      "confidence": 0.68
+      "confidence": 0.68,
+      "counter_bonds": [
+        "召唤",
+        "连击",
+        "击破",
+        "追击"
+      ]
     },
     "云骑骁卫•彦卿": {
       "boss_name": "云骑骁卫•彦卿",
@@ -3415,8 +3907,8 @@
         2,
         3
       ],
-      "need_healer": false,
-      "need_cleanse": true,
+      "need_healer": true,
+      "need_cleanse": false,
       "avoid_bonds": [],
       "favored_mechanics": [
         "aoe_multi_target",
@@ -3436,7 +3928,13 @@
         "bwiki_bosses.json#冷锋兵器工业",
         "boss_counters.json#云骑骁卫•彦卿"
       ],
-      "confidence": 0.65
+      "confidence": 0.65,
+      "counter_bonds": [
+        "群攻",
+        "连击",
+        "追击",
+        "欢愉"
+      ]
     },
     "丰饶玄鹿": {
       "boss_name": "丰饶玄鹿",
@@ -3446,7 +3944,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3468,7 +3966,13 @@
         "bwiki_bosses.json#巨鹿生物制药",
         "boss_counters.json#丰饶玄鹿"
       ],
-      "confidence": 0.68
+      "confidence": 0.68,
+      "counter_bonds": [
+        "群攻",
+        "击破",
+        "持续伤害",
+        "追击"
+      ]
     },
     "昔在、今在、永在的剧目": {
       "boss_name": "昔在、今在、永在的剧目",
@@ -3478,7 +3982,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3500,7 +4004,13 @@
         "bwiki_bosses.json#造梦兄弟影业",
         "boss_counters.json#昔在、今在、永在的剧目"
       ],
-      "confidence": 0.68
+      "confidence": 0.68,
+      "counter_bonds": [
+        "群攻",
+        "持续伤害",
+        "击破",
+        "梦境交织"
+      ]
     },
     "银枝": {
       "boss_name": "银枝",
@@ -3532,7 +4042,13 @@
         "bwiki_bosses.json#银甲武装公司",
         "boss_counters.json#银枝"
       ],
-      "confidence": 0.65
+      "confidence": 0.65,
+      "counter_bonds": [
+        "群攻",
+        "欢愉",
+        "追击",
+        "连击"
+      ]
     },
     "金血忆灵•裁定忘却之形": {
       "boss_name": "金血忆灵•裁定忘却之形",
@@ -3542,7 +4058,7 @@
         2,
         3
       ],
-      "need_healer": false,
+      "need_healer": true,
       "need_cleanse": false,
       "avoid_bonds": [],
       "favored_mechanics": [
@@ -3562,7 +4078,13 @@
         "bwiki_bosses.json#金血记忆体联盟",
         "boss_counters.json#金血忆灵•裁定忘却之形"
       ],
-      "confidence": 0.45
+      "confidence": 0.45,
+      "counter_bonds": [
+        "守护",
+        "双龙吟",
+        "星间旅人",
+        "追击"
+      ]
     },
     "示死祸源：深魇蝗灾": {
       "boss_name": "示死祸源：深魇蝗灾",
@@ -3594,7 +4116,13 @@
         "bwiki_bosses.json#虫人兵器",
         "boss_counters.json#示死祸源：深魇蝗灾"
       ],
-      "confidence": 0.52
+      "confidence": 0.52,
+      "counter_bonds": [
+        "群攻",
+        "持续伤害",
+        "治疗",
+        "奇兽花园"
+      ]
     },
     "火花大会@Official": {
       "boss_name": "火花大会@Official",
@@ -3606,7 +4134,9 @@
       ],
       "need_healer": false,
       "need_cleanse": false,
-      "avoid_bonds": [],
+      "avoid_bonds": [
+        "反击"
+      ],
       "favored_mechanics": [
         "aoe_multi_target",
         "elation_punchline"
@@ -3622,7 +4152,13 @@
         "bwiki_bosses.json#火花网络传媒",
         "boss_counters.json#火花大会@Official"
       ],
-      "confidence": 0.4
+      "confidence": 0.4,
+      "counter_bonds": [
+        "欢愉",
+        "连击",
+        "追击",
+        "千星商会"
+      ]
     },
     "极乐颠倒•邪愿莲华主": {
       "boss_name": "极乐颠倒•邪愿莲华主",
@@ -3632,8 +4168,8 @@
         2,
         3
       ],
-      "need_healer": false,
-      "need_cleanse": false,
+      "need_healer": true,
+      "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
         "aoe_multi_target",
@@ -3650,7 +4186,13 @@
         "bwiki_bosses.json#不死者联盟",
         "boss_counters.json#极乐颠倒•邪愿莲华主"
       ],
-      "confidence": 0.4
+      "confidence": 0.4,
+      "counter_bonds": [
+        "群攻",
+        "治疗",
+        "追击",
+        "欢愉"
+      ]
     },
     "始作画者，无量塔绘世": {
       "boss_name": "始作画者，无量塔绘世",
@@ -3660,8 +4202,8 @@
         2,
         3
       ],
-      "need_healer": false,
-      "need_cleanse": false,
+      "need_healer": true,
+      "need_cleanse": true,
       "avoid_bonds": [],
       "favored_mechanics": [
         "aoe_multi_target",
@@ -3678,7 +4220,13 @@
         "bwiki_bosses.json#绘师家族产业",
         "boss_counters.json#始作画者，无量塔绘世"
       ],
-      "confidence": 0.4
+      "confidence": 0.4,
+      "counter_bonds": [
+        "群攻",
+        "治疗",
+        "守护",
+        "追击"
+      ]
     }
   },
   "updated_at": "2026-12-07",

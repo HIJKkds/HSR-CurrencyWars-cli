@@ -11,16 +11,16 @@
   "exp_to_next_level": {
     "1": 2,
     "2": 2,
-    "3": 6,
-    "4": 10,
+    "3": 4,
+    "4": 6,
     "5": 20,
-    "6": 36,
-    "7": 48,
-    "8": 76,
-    "9": 84,
+    "6": 40,
+    "7": 60,
+    "8": 80,
+    "9": 100,
     "10": null
   },
-  "exp_to_next_level_source": "estimated",
+  "exp_to_next_level_source": "user_confirmed",
   "natural_exp_per_round": 2,
   "natural_exp_per_round_source": "estimated",
   "buy_exp_cost": 4,
@@ -36,26 +36,26 @@
       "round1": 3,
       "round2": 3,
       "round3": 3,
-      "round4": 3,
+      "round4": 4,
       "round5": 4
     },
     "plane2": {
-      "round1": 4,
-      "round2": 4,
-      "round3": 4,
-      "round4": 4,
-      "round5": 5
-    },
-    "plane3": {
       "round1": 5,
       "round2": 5,
       "round3": 5,
       "round4": 5,
       "round5": 6
     },
-    "boss": 6
+    "plane3": {
+      "round1": 6,
+      "round2": 6,
+      "round3": 6,
+      "round4": 7,
+      "round5": 7
+    },
+    "boss": 7
   },
-  "base_round_income_source": "live_log_calibrated",
+  "base_round_income_source": "user_confirmed",
   "win_streak_bonus": {
     "1": 1,
     "2": 2,
@@ -76,27 +76,32 @@
     "1": {
       "1star": 1,
       "2star": 3,
-      "3star": 9
+      "3star": 9,
+      "4star": 27
     },
     "2": {
       "1star": 2,
       "2star": 5,
-      "3star": 17
+      "3star": 17,
+      "4star": 53
     },
     "3": {
       "1star": 3,
       "2star": 8,
-      "3star": 26
+      "3star": 26,
+      "4star": 80
     },
     "4": {
       "1star": 4,
       "2star": 11,
-      "3star": 35
+      "3star": 35,
+      "4star": 107
     },
     "5": {
       "1star": 5,
       "2star": 14,
-      "3star": 44
+      "3star": 44,
+      "4star": 134
     }
   },
   "sell_refund_table_source": "user_confirmed",

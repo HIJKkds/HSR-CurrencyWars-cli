@@ -92,7 +92,8 @@
     "name": "专家邀请函",
     "category": "邀请函",
     "description": "点击后开启专家邀请函，从至多四名【专家顾问】或【金币】中选择一个获得。该道具使用后消失。",
-    "source": "投资环境 / 投资策略 / 开启晶矿 / 特殊装备"
+    "source": "投资环境 / 投资策略 / 开启晶矿 / 特殊装备",
+    "official_recommended_characters": []
   },
   {
     "name": "垃圾袋",
@@ -226,7 +227,6 @@
       "光速螺旋桨·特权"
     ],
     "official_recommended_characters": [
-      "黑天鹅",
       "流萤",
       "希露瓦",
       "乱破",
@@ -282,8 +282,7 @@
       "克拉拉",
       "托帕&账账",
       "景元",
-      "镜流",
-      "云璃"
+      "镜流"
     ],
     "codex_icon": "codex_equipment_raw/icons/反卫星狙击枪.png"
   },
@@ -317,7 +316,6 @@
       "改件·天基轨道炮"
     ],
     "official_recommended_characters": [
-      "三月七",
       "乱破",
       "海瑟音",
       "托帕&账账",
@@ -357,7 +355,6 @@
     "official_recommended_characters": [
       "那刻夏",
       "刃",
-      "三月七",
       "黄泉",
       "景元",
       "白厄"
@@ -395,7 +392,6 @@
       "黄泉",
       "海瑟音",
       "飞霄",
-      "黑天鹅",
       "景元",
       "丹恒·饮月"
     ],
@@ -413,7 +409,6 @@
     "official_recommended_characters": [
       "遐蝶",
       "翡翠",
-      "黑天鹅",
       "刃",
       "大黑塔",
       "海瑟音"
@@ -491,7 +486,6 @@
       "银狼LV.999",
       "卡芙卡",
       "托帕&账账",
-      "雪衣",
       "砂金·戏浪"
     ],
     "codex_icon": "codex_equipment_raw/icons/火力风暴潮.png"
@@ -510,7 +504,6 @@
       "万敌",
       "遐蝶",
       "白厄",
-      "长夜月",
       "镜流"
     ],
     "codex_icon": "codex_equipment_raw/icons/热血沸腾拳.png"
@@ -554,7 +547,7 @@
   {
     "name": "电磁弹射器",
     "category": "进阶装备",
-    "description": "装备者若位于后台，战斗开始时行动提前50%。",
+    "description": "战斗开始时，装备者行动提前100%。",
     "source": "轮滑鞋 + 和平手枪",
     "weight": 1.0,
     "aliases": [
@@ -675,8 +668,6 @@
       "虫洞掘进钻头·特权"
     ],
     "official_recommended_characters": [
-      "雪衣",
-      "忘归人",
       "波提欧",
       "乱破",
       "流萤",
@@ -949,61 +940,71 @@
     "name": "特权武装箱",
     "category": "武装箱",
     "description": "点击后开启特权武装箱，从四件特权装备中选择一件获得。\n该道具使用后消失。",
-    "source": "投资环境 / 投资策略"
+    "source": "投资环境 / 投资策略",
+    "official_recommended_characters": []
   },
   {
     "name": "简易武装箱",
     "category": "武装箱",
     "description": "点击后开启简易武装箱，从四件简易装备中选择一件获得。\n该道具使用后消失。",
-    "source": "投资环境 / 投资策略 / 特定羁绊奖励 / 开启晶矿"
+    "source": "投资环境 / 投资策略 / 特定羁绊奖励 / 开启晶矿",
+    "official_recommended_characters": []
   },
   {
     "name": "进阶武装箱",
     "category": "武装箱",
     "description": "点击后开启进阶武装箱，从四件进阶装备中选择一件获得。\n该道具使用后消失。",
-    "source": "投资策略 / 特定羁绊奖励 / 开启晶矿"
+    "source": "投资策略 / 特定羁绊奖励 / 开启晶矿",
+    "official_recommended_characters": []
   },
   {
     "name": "阿哈·简易武装箱",
     "category": "其他",
     "description": "点击后开启阿哈·简易武装箱，从四件阿哈简易装备中选择一件获得。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "星徽秘典",
     "category": "其他",
     "description": "点击后开启星徽秘典，从四件星徽中选择一件获得。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "5费聘用书",
     "category": "其他",
     "description": "点击后进行角色招募，从四名5费角色中选择一名获得。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "4费聘用书",
     "category": "其他",
     "description": "点击后进行角色招募，从四名4费角色中选择一名获得。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "3费聘用书",
     "category": "其他",
     "description": "点击后进行角色招募，从四名3费角色中选择一名获得。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "2费聘用书",
     "category": "其他",
     "description": "点击后进行角色招募，从四名2费角色中选择一名获得。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "1费聘用书",
     "category": "其他",
     "description": "点击后进行角色招募，从四名1费角色中选择一名获得。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "实习生投影仪",
@@ -1033,37 +1034,43 @@
     "name": "开拓·实习生投影仪",
     "category": "消耗品",
     "description": "拖动到一个1费【开拓银轨】角色上使用，在备战席创造一个该角色的1星复制。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "开拓·员工投影仪",
     "category": "消耗品",
     "description": "拖动到一个3费及以下的【开拓银轨】角色上使用，在备战席创造一个该角色的1星复制。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "开拓·完美投影仪",
     "category": "消耗品",
     "description": "拖动到一个任意【开拓银轨】角色上使用，在备战席创造一个该角色的1星复制。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "阿哈·拆装扳手",
     "category": "消耗品",
     "description": "拖动到阿哈指示器上使用，可以取下所有阿哈装备。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "阿哈·冶金炉",
     "category": "消耗品",
     "description": "拖动到阿哈指示器上使用，可选择一件阿哈装备将其重铸，并在四件同类型装备中选择一件作为重铸结果。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "阿哈·特权赋予卡",
     "category": "消耗品",
     "description": "拖动到阿哈指示器上使用，可选择一件阿哈进阶装备，使其变为对应的特权装备。\n该道具使用后消失。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "奇美拉投影仪",
@@ -1116,7 +1123,8 @@
     "name": "战技点奖券",
     "category": "羁绊装备",
     "description": "消耗战技点时，该角色随机从以下效果中获得一项：\n1）获得8%普攻/战技伤害增幅，效果持续到自己的下个回合开始。\n2）获得20%普攻/战技伤害增幅，效果持续到自己的下个回合开始。\n3）获得2战技点和1个额外回合。\n4）获得1金币。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "坍缩奇点",
@@ -1130,7 +1138,8 @@
     "name": "数据体",
     "category": "羁绊装备",
     "description": "该装备提供原角色60%前/后台强度、幸运一击率、幸运一击伤害。",
-    "source": ""
+    "source": "",
+    "official_recommended_characters": []
   },
   {
     "name": "红烧狮子头",
@@ -1323,7 +1332,6 @@
       "那刻夏",
       "姬子·启行",
       "白厄",
-      "灵砂",
       "乱破"
     ],
     "codex_icon": "codex_equipment_raw/icons/反螺旋舞步.png"

@@ -53,7 +53,7 @@ export function SavedSessionBanner() {
             {savedSession.hp != null && <span className="text-fg-2">生命 {savedSession.hp}</span>}
             {savedSession.gold != null && <span className="text-fg-2">金币 {savedSession.gold}</span>}
             {popText && <span className="text-fg-2">人口 {popText}</span>}
-            {savedSession.main_bond && <span className="text-fg-2">主羁绊 {savedSession.main_bond}</span>}
+            {savedSession.main_bond && <span className="text-fg-2">羁绊倾向 {savedSession.main_bond}</span>}
             {savedSession.locked_primary_carry && (
               <span className="text-fg-2">主C {savedSession.locked_primary_carry}</span>
             )}

@@ -1,0 +1,81 @@
+{
+  "schema_version": "3.1",
+  "total_episodes_run": 320,
+  "kept_episodes": 260,
+  "dropped_non_cleared_expert_episodes": 60,
+  "total_samples": 75684,
+  "mask_legal_samples": 75684,
+  "mask_legality_rate": 1.0,
+  "all_pool_conserved": true,
+  "pairwise_dagger_corrections": 4941,
+  "feature_coverage": {
+    "tactical_block_0_32_nonzero_ratio": 1.0,
+    "objective_rule_148_164_nonzero_ratio": 1.0,
+    "boss_feature_164_172_nonzero_ratio": 0.4737
+  },
+  "difficulty_episode_stats": {
+    "A5": {
+      "episodes": 12,
+      "cleared": 9,
+      "clear_rate": 0.75
+    },
+    "A7": {
+      "episodes": 12,
+      "cleared": 9,
+      "clear_rate": 0.75
+    },
+    "A8_18": {
+      "episodes": 16,
+      "cleared": 12,
+      "clear_rate": 0.75
+    },
+    "A8_20": {
+      "episodes": 100,
+      "cleared": 75,
+      "clear_rate": 0.75
+    },
+    "A8_30": {
+      "episodes": 20,
+      "cleared": 14,
+      "clear_rate": 0.7
+    },
+    "A8_35": {
+      "episodes": 52,
+      "cleared": 38,
+      "clear_rate": 0.7308
+    },
+    "A8_45": {
+      "episodes": 16,
+      "cleared": 11,
+      "clear_rate": 0.6875
+    },
+    "A8_50": {
+      "episodes": 56,
+      "cleared": 36,
+      "clear_rate": 0.6429
+    },
+    "standard": {
+      "episodes": 36,
+      "cleared": 27,
+      "clear_rate": 0.75
+    }
+  },
+  "action_type_distribution": {
+    "refresh_shop": 14491,
+    "buy_slot": 14448,
+    "buy_exp": 13360,
+    "equip": 8064,
+    "sell_bench": 6052,
+    "deploy": 4443,
+    "end_prep": 4342,
+    "modal_pick": 3234,
+    "modal_refresh": 3231,
+    "retract": 1694,
+    "swap_zone": 1306,
+    "sell_field": 1012,
+    "wrench_detach": 7
+  },
+  "npz_path": "autochess\\data\\ml\\distill_v3\\v32_community_pool.npz",
+  "npz_size_mb": 10.94,
+  "elapsed_sec": 50.8
+}

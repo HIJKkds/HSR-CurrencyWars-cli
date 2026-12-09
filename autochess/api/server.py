@@ -18,7 +18,7 @@ from api.event_bus import EventBus
 from api.game_detector import GameProcessDetector
 from api.preferences_service import PreferencesService
 from api.routers import agent as agent_router_mod
-from api.routers import engine, preferences, season, studio, system, tools
+from api.routers import engine, preferences, season, system, tools
 from api.schemas import ExtensionModuleInfo, GameProcessStatus
 from api.season_service import SeasonDataService
 from core.infra.local_auth import is_allowed_host, is_allowed_origin, is_csrf_simple_post, verify_bearer_token
@@ -117,10 +117,6 @@ def create_app(
             yield
         finally:
             game_detector.stop_watching()
-            try:
-                studio.shutdown_studio()
-            except Exception:
-                pass
             # 统一后端退出顺序：先摘 Agent Bridge（只摘链不释放共享识别器/采集器），再关闭引擎
             try:
                 agent_service.close()
@@ -172,9 +168,6 @@ def create_app(
     app.include_router(tools.router)
     app.include_router(preferences.router)
     # Data Studio JSON API 路由（原独立 HTML 工作台已合并至 Tauri React 桌面端，此处仅保留 JSON API）
-    app.include_router(studio.router)
-    studio.bind_runtime(engine_service)
-    studio.set_project_root(None)
 
     for ext_router, _meta in _REGISTERED_EXTENSIONS:
         app.include_router(ext_router)

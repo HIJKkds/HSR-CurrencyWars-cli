@@ -9,10 +9,40 @@ import uuid
 import weakref
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
+import copy
+from dataclasses import dataclass, field
 from core.infra.atomic_io import atomic_write_json
 from core.infra.config import get_data_dir
-from core.state_machine._session.alias_expander import (expand_environment_identifiers, expand_strategy_identifiers,)
-from core.state_machine._session.modifier_engine import (MinimalMatchState, RuntimePolicyModifiers, compile_runtime_modifiers, fast_copy,)
+
+def fast_copy(obj: Any) -> Any:
+    if obj is None or isinstance(obj, (bool, int, float, str, bytes)):
+        return obj
+    if isinstance(obj, list):
+        return [fast_copy(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: fast_copy(v) for k, v in obj.items()}
+    if isinstance(obj, tuple):
+        return tuple(fast_copy(x) for x in obj)
+    if isinstance(obj, set):
+        return {fast_copy(x) for x in obj}
+    return copy.deepcopy(obj)
+
+def expand_environment_identifiers(items: Any) -> Tuple[str, ...]:
+    return tuple(str(x).strip() for x in (items or ()) if str(x or "").strip())
+
+def expand_strategy_identifiers(items: Any) -> Tuple[str, ...]:
+    return tuple(str(x).strip() for x in (items or ()) if str(x or "").strip())
+
+@dataclass
+class MinimalMatchState:
+    match_id: str = ""
+    round_id: Tuple[int, int] = (1, 1)
+    assigned_partner_id: str = ""
+    env_ids: List[str] = field(default_factory=list)
+    strategy_ids: List[str] = field(default_factory=list)
+    protagonist_state: Dict[str, Any] = field(default_factory=dict)
+    wildcard_emblems: Dict[str, int] = field(default_factory=dict)
+    board_units: Dict[str, Any] = field(default_factory=dict)
 logger = logging.getLogger("StateMachine.SessionStore")
 def _resolve_active_season_id() -> str:
     try:
@@ -482,9 +512,6 @@ class MatchSessionStore:
             board_units = fast_copy(raw_bu) if isinstance(raw_bu, dict) and raw_bu else ({"field": _slots("field_slots"), "bench": _slots("bench_slots")} if isinstance(bl, dict) and bl else {})
             ap_id = self._coerce_partner_label(s.get("assigned_partner")) or self._coerce_partner_label(s.get("partner"))
             return MinimalMatchState(match_id = str(s.get("match_id", "") or ""), round_id = round_id, assigned_partner_id = ap_id, env_ids = [str(x) for x in (s.get("investment_environments") or ()) if x], strategy_ids = [str(x) for x in (s.get("investment_strategies") or ()) if x], protagonist_state = {"selected_options": fast_copy(ps_raw)} if isinstance(ps_raw, list) else {}, wildcard_emblems = wildcards, board_units = board_units,)
-    def compute_runtime_modifiers(self, tempo_mode: Optional[str] = None, match_state: Optional[Any] = None,) -> RuntimePolicyModifiers:
-        with self._lock: snap = fast_copy(self._state)
-        return compile_runtime_modifiers(snap, tempo_mode = tempo_mode, match_state = match_state,)
     def complete_match(self) -> None:
         with self._lock: self.record_event("match_completed", {"match_id": str(self._state.get("match_id", ""))},)
         self.flush()

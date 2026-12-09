@@ -33,25 +33,15 @@ _declare('core.infra', "StarRailCapture get_shared_capture ActionID ActionExecut
                          "get_data_dir get_captures_dir get_gallery_dir get_venv_python get_yolo_home get_yolo_weights")
 _declare('core.perception', "LiveGameRecognizer DeepMetricEngine RapidOCREngine ChineseLabelDrawer COLOR_PALETTE CLASS_NAMES")
 _declare('core.season', "DataRepository get_data_repository SeasonAssetManager get_season_manager PositioningMode "
-                        "EquipmentCategory FuzzyCardMatcher Recommender StrategyMatcher EnvironmentMatcher")
+                        "EquipmentCategory FuzzyCardMatcher StrategyMatcher EnvironmentMatcher")
 _declare('core.decision', "BoardLedger FieldSlotState BenchSlotState ItemSlotState StarLevel SpecialEntityTrait "
-                          "DiscrepancyArbiter CurrencyWarPolicyEngine PlacementManager EquipmentManager "
-                          "EquipmentReforgeEngine is_functional_item is_clickable_special_item "
-                          "StrategyRerollController StrategyDecisionController RerollStage")
+                          "is_functional_item is_clickable_special_item UNIFIED_ACTION_DIM")
 _declare('core.telemetry', "CombatTelemetryCollector ReportExporter")
 _declare('core.state_machine', "StateID ActionResult BaseStateNode PerceptionContext FeatureWeightConfig "
-                              "StateSignature ScorerResult MultiModalScorer PickTopKAndConfirmFlow "
-                              "RefreshQuotaThenPickFlow BudgetPurchaseLoopFlow StarStateMachine "
-                              "build_currency_war_state_machine CurrencyWarGameRunner MatchSessionStore "
-                              "GLOBAL_MATCH_STATE MatchRuntimeState PartnerRecord FieldCharacterRecord "
-                              "LobbyStateNode BossPreviewStateNode is_boss_preview_card reset_match_pipeline "
-                              "EnvSelectStateNode StrategySelectStateNode SupplyStateNode EncounterStateNode "
-                              "ProtagonistSelectStateNode SpecialMultiSelectStateNode find_modal_confirm_button "
-                              "ArmamentBoxStateNode CombatStateNode SettlementStateNode TeaBreakStateNode "
-                              "is_large_left_partner DecisionMakeNode click_target find_confirm_target "
-                              "find_keyword_target find_confirm_button_by_ocr get_card_similarity "
-                              "is_low_similarity_card is_btn_battle_in_action CONFIRM_CLASS_NAMES "
-                              "CONFIRM_KEYWORDS SETTLEMENT_KEYWORDS ACTION_IN_PROGRESS_KEYWORDS")
+                               "StateSignature ScorerResult MultiModalScorer CurrencyWarGameRunner "
+                               "MatchSessionStore GLOBAL_MATCH_STATE MatchRuntimeState PartnerRecord "
+                               "FieldCharacterRecord is_boss_preview_card find_modal_confirm_button "
+                               "V4Observation V4Action serialize_v4_observation dispatch_v4_action")
 _declare('core.settings', "GLOBAL_SETTINGS GameSettings EconomySettings ShopSettings BenchSettings "
                            "EquipmentSettings PlacementSettings OCRSettings UISettings TimingSettings "
                            "StrategySettings CaptureSettings MouseSettings DetectionLossSettings "

@@ -603,7 +603,7 @@ class MatchRuntimeState:
         ctx_cur_pop = getattr(ctx, "current_pop", None); ctx_max_pop = getattr(ctx, "max_pop", None)
         if (ctx_cur_pop is not None or ctx_max_pop is not None) and self.update_population(ctx_cur_pop, ctx_max_pop): changed = True
         try:
-            from core.state_machine.nodes.boss_preview_node import (extract_enemy_affixes_from_ctx, extract_match_bosses_from_ctx,)
+            from core.state_machine.ui_helpers import (extract_enemy_affixes_from_ctx, extract_match_bosses_from_ctx,)
             detected_bosses = extract_match_bosses_from_ctx(ctx)
             if detected_bosses and any(b for b in detected_bosses):
                 merged = list(self._match_bosses)

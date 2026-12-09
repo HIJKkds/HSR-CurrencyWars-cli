@@ -102,7 +102,6 @@ export function setActiveWorkingDir(workingDir) {
   if (next) activeWorkingDir = next;
   return activeWorkingDir;
 }
-export function getActiveWorkingDir() { return activeWorkingDir; }
 /** 解析 Bearer 令牌：按 URL 端口匹配状态文件，其次回落环境变量；只对本机回环地址附带。 */
 export function resolveDaemonToken(url, workingDir = activeWorkingDir) {
   let parsedUrl;

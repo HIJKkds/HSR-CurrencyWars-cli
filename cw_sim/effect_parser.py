@@ -14,10 +14,10 @@ _RE_HP_RECOVER = re.compile(r"回复\s*(\d+)\s*点\s*(?:小队)?生命"); _RE_BR
 _RE_BOND_COUNT = re.compile(r"提供\s*(\d+)\s*个羁绊计数"); _RE_DELAYED_GOLD = re.compile(r"(?:进入|经过)\s*(\d+)\s*个?节点后[^\d]{0,12}?(\d+)\s*金币")
 _RE_HERO_COPIES = re.compile(r"获得\s*(?:一个|(\d+)\s*个)?[^。；]{0,12}?角色")
 
-_POP_WORDS = ("人口上限", "可上阵人数", "上阵上限", "最大人口", "上阵人数", "人口+1"); _INTEREST_CAP_WORDS = ("利息上限", "利息上限提高"); _FREE_REFRESH_WORDS = ("免费刷新", "免费主角光环刷新", "免费D牌")
+_POP_WORDS = ("人口上限", "可上阵人数", "上阵上限", "最大人口", "上阵人数", "人口+1", "团队规模上限"); _INTEREST_CAP_WORDS = ("利息上限", "利息上限提高", "最大利息提升"); _FREE_REFRESH_WORDS = ("免费刷新", "免费主角光环刷新", "免费D牌")
 _DPS_WORDS = ("伤害", "攻击", "暴击", "爆伤", "击破", "连击", "追击", "终结技", "普攻", "战技", "能量", "速度增幅", "速度", "输出", "增伤", "强度", "命中", "倍率", "前锋", "主C", "幸运一击", "幸运", "行动", "额外回合", "羁绊", "效果抵抗", "易伤", "穿透", "无视防御", "真实伤害", "属性")
 _EHP_WORDS = ("生命", "护盾", "治疗", "减伤", "防御", "回复", "生存", "抗性", "受击", "生命增幅", "免疫", "复活", "嘲讽"); _EHP_PHRASES = ("伤害减免", "受到的伤害降低", "受到伤害降低", "伤害降低", "受到伤害减少")
-_SPECIAL_ITEMS: Dict[str, Dict[str, Any]] = {"财富宝钻": {"instant_gold": 4, "team_dps_mult": 1.03, "team_ehp_mult": 1.03}, "星徽秘典": {"random_emblem": 1}, "冶金炉": {"advanced_item_drops": 1},
+_SPECIAL_ITEMS: Dict[str, Dict[str, Any]] = {"财富宝钻": {"grant_special_item": "财富宝钻"}, "员工投影仪": {"hero_copies": 1}, "实习生投影仪": {"hero_copies": 1}, "完美投影仪": {"hero_copies": 2}, "物质分解液": {"wrench_drop": 1}, "简易武装箱": {"basic_item_drops": 1}, "星徽秘典": {"random_emblem": 1}, "冶金炉": {"advanced_item_drops": 1},
     "红钻": {"random_emblem": 1}, "蓝钻": {"random_emblem": 1}, "金垃圾袋": {"instant_gold": 1}, "好运令牌": {"instant_gold": 2}, "幸运星": {"basic_item_drops": 1}, "随便骰子": {"basic_item_drops": 1},
     "狸狸": {"instant_gold": 1}, "特权装备": {"advanced_item_drops": 1}, "特权赋予卡": {"grant_privilege_upgrade": 1}}
 _AFFIX_PRESETS: Dict[str, Dict[str, Any]] = {"沉重脚步": {"enemy_speed_pct": 8.0}, "额外打击": {"team_ehp_mult": 0.95}, "复仇心切": {"enemy_atk_mult": 1.04}, "一鼓作气": {"enemy_speed_pct": 15.0},
@@ -73,6 +73,20 @@ def _apply_special_items(txt: str, eff: Dict[str, Any]) -> None:
 def parse_modal_effect(title: str, description: str, kind: str = "strategy") -> Dict[str, Any]:
     txt = f"{title or ''} {description or ''}"; eff: Dict[str, Any] = {}
     if not txt.strip(): return eff
+    t_clean = str(title or "").strip()
+    # Exact high-impact Currency Wars S2 strategy rules (no premature instant gold/exp shortcuts)
+    if "藏一手" in t_clean:
+        return {"fatal_guard_strategy": 1}
+    if "控制规模" in t_clean:
+        return {"max_level_cap": 7, "grant_special_item": "财富宝钻", "instant_gold": 32}
+    if "买断制" in t_clean:
+        return {"disable_interest": 1, "per_node_exp_bonus": 4}
+    if "利息上调" in t_clean:
+        return {"interest_cap_delta": 5}
+    if "降本增效" in t_clean:
+        return {"instant_gold": 10, "interest_cap_delta": 4}
+    if "扩张的代价" in t_clean:
+        return {"extra_pop": 2, "team_ehp_mult": 1.04, "hp_loss_mult": 2.0}
     if "占用2团队规模" in txt or "占用 2 团队规模" in txt: eff["extra_pop"] = -1
     elif any(k in txt for k in _POP_WORDS): eff["extra_pop"] = 1
     if any(k in txt for k in _INTEREST_CAP_WORDS): eff["interest_cap_delta"] = 2 if re.search(r"(?:\+2|提高2|增加2|2点)", txt) else 1
@@ -193,6 +207,8 @@ def parse_affix_effect(affix_entry: Dict[str, Any]) -> Dict[str, Any]:
             if hp_pct > 0: eff["enemy_hp_mult"] = round(1.0 + (hp_pct / 100.0) * 0.50, 3)
             if atk_pct > 0 or dmg_pct > 0: eff["enemy_atk_mult"] = round(1.0 + ((atk_pct + dmg_pct) / 100.0) * 0.38, 3)
             if spd_pct > 0: eff["enemy_speed_pct"] = round(float(eff.get("enemy_speed_pct", 0.0)) + spd_pct, 3)
+    if "吸星魔王" in name:
+        eff["siphon_left_affixes"] = True
     if not eff:
         eff["enemy_hp_mult"] = 1.03; eff["approx"] = True
     return eff

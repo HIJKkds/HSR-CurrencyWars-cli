@@ -11,7 +11,7 @@ AHA_COST_TIERS = (4, 5, 7)
 AHA_BOND_NAME = "欢愉"
 AHA_BOND_MIN_COUNT = 2
 AHA_BOND_BASE_SCORE = 130.0
-DUAL_FORM_EXCLUSIVE_STEMS = ("丹恒",)
+DUAL_FORM_EXCLUSIVE_STEMS: Tuple[str, ...] = ()
 DEFAULT_BASE_SCORE_BY_COST = {1: 10.0, 2: 15.0, 3: 22.5, 4: 34.0, 5: 50.0}
 _MIDDLE_DOT_VARIANTS = ("•", "・", "‧", "∙", "⋅", "\u2027", "\u2219")
 
@@ -101,7 +101,7 @@ class SimUnit:
     @property
     def effective_bonds(self) -> Tuple[str, ...]: return tuple(dict.fromkeys((*self.bonds, *self.emblem_bonds))) if self.emblem_bonds else self.bonds
     @property
-    def copies_consumed(self) -> int: return 9 if self.star >= 3 else (3 if self.star == 2 else 1)
+    def copies_consumed(self) -> int: return 27 if self.star >= 4 else (9 if self.star == 3 else (3 if self.star == 2 else 1))
 
 @dataclass
 class SimShopSlot: slot_idx: int; role_name: str; cost: int; bonds: Tuple[str, ...] = (); purchased: bool = False; drawn_from_pool: bool = True; ocr_missed: bool = False
@@ -136,6 +136,7 @@ class SimActiveModifiers:
     combat_countdown_delta_pct: float = 0.0; boss_countdown_delta_pct: float = 0.0; hp_loss_mult: float = 1.0; selected_env: Optional[str] = None
     selected_strategies: List[str] = field(default_factory=list); selected_halos: List[Tuple[str, str]] = field(default_factory=list); bond_power_mults: Dict[str, float] = field(default_factory=dict)
     env_focus_bonds: List[str] = field(default_factory=list); selected_adventure: Optional[str] = None; active_affixes: List[str] = field(default_factory=list)
+    enemy_difficulty: int = 0; encounter_boss_diff_delta: int = 0; no_strategy_diff_penalty: bool = False
 
 @dataclass
 class CombatReport:

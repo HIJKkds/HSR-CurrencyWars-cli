@@ -1,70 +1,30 @@
-from core.state_machine.base import (StateID, ActionResult, BaseStateNode,)
-from core.state_machine.context import (PerceptionContext,)
-from core.state_machine.scorer import (ALL_TARGET_CLASSES, FeatureWeightConfig, StateSignature, ScorerResult, MultiModalScorer,)
-from core.state_machine.flows import (CandidateScoringStrategy, BudgetSnapshot, FlowExecutionResult, PickTopKAndConfirmFlow, RefreshQuotaThenPickFlow, BudgetPurchaseLoopFlow,)
-from core.state_machine.arbiter import (StarStateMachine, build_currency_war_state_machine,)
-from core.state_machine.runner import (CurrencyWarGameRunner,)
-from core.state_machine.session_store import (MinimalMatchState, RuntimePolicyModifiers, MatchSessionStore, expand_environment_identifiers, expand_strategy_identifiers,)
-from core.state_machine.match_state import (GLOBAL_MATCH_STATE, MatchRuntimeState, PartnerRecord, FieldCharacterRecord,)
-from core.state_machine.nodes import (LobbyStateNode, BossPreviewStateNode, is_boss_preview_card, reset_match_pipeline, EnvSelectStateNode, StrategySelectStateNode, SupplyStateNode, EncounterStateNode, ProtagonistSelectStateNode, SpecialMultiSelectStateNode, find_modal_confirm_button, ArmamentBoxStateNode, CombatStateNode, SettlementStateNode, TeaBreakStateNode, is_large_left_partner, DecisionMakeNode,)
-from core.state_machine.subtasks import (BaseSubTask, get_ctx_resolution, click_target, find_confirm_target, find_keyword_target, find_confirm_button_by_ocr, get_card_similarity, is_low_similarity_card, is_btn_battle_in_action, extract_detection_ocr_text, CONFIRM_CLASS_NAMES, CONFIRM_KEYWORDS, SETTLEMENT_KEYWORDS, ACTION_IN_PROGRESS_KEYWORDS,)
+# -*- coding: utf-8 -*-
+"""Minimal v4 state observation, scoring, runner shell, and serialized UI helpers."""
+from core.state_machine._scorer import FeatureWeightConfig, ScorerResult, StateSignature, is_boss_preview_card
+from core.state_machine._session.store import MatchSessionStore
+from core.state_machine.base import ActionResult, BaseStateNode, StateID
+from core.state_machine.context import PerceptionContext
+from core.state_machine.match_quota import MatchQuotaTracker
+from core.state_machine.match_state import (
+    GLOBAL_MATCH_STATE, FieldCharacterRecord, MatchRuntimeState, PartnerRecord,
+)
+from core.state_machine.runner import CurrencyWarGameRunner
+from core.state_machine.scorer import MultiModalScorer
+from core.state_machine.ui_helpers import (
+    extract_enemy_affixes_from_ctx, extract_match_bosses_from_ctx,
+    find_modal_confirm_button, resolve_card_option_text, resolve_sell_anchor,
+)
+from core.state_machine.v4_interface import (
+    V4Action, V4Observation, V4PolicyFn, V4PolicyProtocol,
+    dispatch_v4_action, serialize_v4_observation,
+)
+
 __all__ = [
-    "StateID",
-    "ActionResult",
-    "BaseStateNode",
-    "PerceptionContext",
-    "ALL_TARGET_CLASSES",
-    "FeatureWeightConfig",
-    "StateSignature",
-    "ScorerResult",
-    "MultiModalScorer",
-    "CandidateScoringStrategy",
-    "BudgetSnapshot",
-    "FlowExecutionResult",
-    "PickTopKAndConfirmFlow",
-    "RefreshQuotaThenPickFlow",
-    "BudgetPurchaseLoopFlow",
-    "StarStateMachine",
-    "build_currency_war_state_machine",
-    "CurrencyWarGameRunner",
-    "MinimalMatchState",
-    "RuntimePolicyModifiers",
-    "MatchSessionStore",
-    "expand_environment_identifiers",
-    "expand_strategy_identifiers",
-    "GLOBAL_MATCH_STATE",
-    "MatchRuntimeState",
-    "PartnerRecord",
-    "FieldCharacterRecord",
-    "LobbyStateNode",
-    "BossPreviewStateNode",
-    "is_boss_preview_card",
-    "reset_match_pipeline",
-    "EnvSelectStateNode",
-    "StrategySelectStateNode",
-    "SupplyStateNode",
-    "EncounterStateNode",
-    "ProtagonistSelectStateNode",
-    "SpecialMultiSelectStateNode",
-    "find_modal_confirm_button",
-    "ArmamentBoxStateNode",
-    "CombatStateNode",
-    "SettlementStateNode",
-    "TeaBreakStateNode",
-    "is_large_left_partner",
-    "DecisionMakeNode",
-    "BaseSubTask",
-    "get_ctx_resolution",
-    "click_target",
-    "find_confirm_target",
-    "find_keyword_target",
-    "find_confirm_button_by_ocr",
-    "get_card_similarity",
-    "is_low_similarity_card",
-    "is_btn_battle_in_action",
-    "extract_detection_ocr_text",
-    "CONFIRM_CLASS_NAMES",
-    "CONFIRM_KEYWORDS",
-    "SETTLEMENT_KEYWORDS",
-    "ACTION_IN_PROGRESS_KEYWORDS",
+    "ActionResult", "BaseStateNode", "CurrencyWarGameRunner", "FeatureWeightConfig",
+    "FieldCharacterRecord", "GLOBAL_MATCH_STATE", "MatchQuotaTracker", "MatchRuntimeState",
+    "MatchSessionStore", "MultiModalScorer", "PartnerRecord", "PerceptionContext",
+    "ScorerResult", "StateID", "StateSignature", "V4Action", "V4Observation",
+    "V4PolicyFn", "V4PolicyProtocol", "dispatch_v4_action", "extract_enemy_affixes_from_ctx",
+    "extract_match_bosses_from_ctx", "find_modal_confirm_button", "is_boss_preview_card",
+    "resolve_card_option_text", "resolve_sell_anchor", "serialize_v4_observation",
 ]

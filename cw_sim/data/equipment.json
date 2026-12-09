@@ -662,7 +662,7 @@
     {
       "name": "电磁弹射器",
       "category": "进阶装备",
-      "description": "装备者若位于后台，战斗开始时行动提前50%。",
+      "description": "战斗开始时，装备者行动提前100%。",
       "recommended_characters": [
         "知更鸟",
         "托帕&账账",

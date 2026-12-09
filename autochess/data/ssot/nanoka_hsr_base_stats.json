@@ -1,0 +1,1625 @@
+{
+  "source": "https://static.nanoka.cc",
+  "characters": {
+    "万敌": {
+      "max_energy": 160,
+      "base_spd": 95.0,
+      "base_hp_lv80": 1552.32,
+      "base_atk_lv80": 426.89,
+      "base_def_lv80": 194.04,
+      "taunt": 125.0,
+      "nanoka_id": "1404",
+      "nanoka_name": "万敌"
+    },
+    "三月七": {
+      "max_energy": 110,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1058.4,
+      "base_atk_lv80": 564.48,
+      "base_def_lv80": 441.0,
+      "taunt": 75.0,
+      "nanoka_id": "1224",
+      "nanoka_name": "三月七·巡猎"
+    },
+    "不死途": {
+      "max_energy": 150,
+      "base_spd": 106.0,
+      "base_hp_lv80": 853.78,
+      "base_atk_lv80": 776.16,
+      "base_def_lv80": 388.08,
+      "taunt": 75.0,
+      "nanoka_id": "1504",
+      "nanoka_name": "不死途"
+    },
+    "丹恒·腾荒": {
+      "max_energy": 135,
+      "base_spd": 97.0,
+      "base_hp_lv80": 1047.82,
+      "base_atk_lv80": 582.12,
+      "base_def_lv80": 776.16,
+      "taunt": 150.0,
+      "nanoka_id": "1414",
+      "nanoka_name": "丹恒•腾荒"
+    },
+    "丹恒·饮月": {
+      "max_energy": 140,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1241.86,
+      "base_atk_lv80": 698.54,
+      "base_def_lv80": 363.83,
+      "taunt": 125.0,
+      "nanoka_id": "1213",
+      "nanoka_name": "丹恒•饮月"
+    },
+    "乱破": {
+      "max_energy": 140,
+      "base_spd": 96.0,
+      "base_hp_lv80": 1086.62,
+      "base_atk_lv80": 717.95,
+      "base_def_lv80": 460.85,
+      "taunt": 75.0,
+      "nanoka_id": "1317",
+      "nanoka_name": "乱破"
+    },
+    "云璃": {
+      "max_energy": 240,
+      "base_spd": 94.0,
+      "base_hp_lv80": 1358.28,
+      "base_atk_lv80": 679.14,
+      "base_def_lv80": 460.85,
+      "taunt": 125.0,
+      "nanoka_id": "1221",
+      "nanoka_name": "云璃"
+    },
+    "克拉拉": {
+      "max_energy": 110,
+      "base_spd": 90.0,
+      "base_hp_lv80": 1241.86,
+      "base_atk_lv80": 737.35,
+      "base_def_lv80": 485.1,
+      "taunt": 125.0,
+      "nanoka_id": "1107",
+      "nanoka_name": "克拉拉"
+    },
+    "刃": {
+      "max_energy": 130,
+      "base_spd": 97.0,
+      "base_hp_lv80": 1358.28,
+      "base_atk_lv80": 543.31,
+      "base_def_lv80": 485.1,
+      "taunt": 125.0,
+      "nanoka_id": "1205",
+      "nanoka_name": "刃"
+    },
+    "刻律德菈": {
+      "max_energy": 130,
+      "base_spd": 99.0,
+      "base_hp_lv80": 1358.28,
+      "base_atk_lv80": 620.93,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1412",
+      "nanoka_name": "刻律德菈"
+    },
+    "千冶·刃": {
+      "max_energy": 160,
+      "base_spd": 107.0,
+      "base_hp_lv80": 1358.28,
+      "base_atk_lv80": 543.31,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1507",
+      "nanoka_name": "千冶•刃"
+    },
+    "卡芙卡": {
+      "max_energy": 120,
+      "base_spd": 100.0,
+      "base_hp_lv80": 1086.62,
+      "base_atk_lv80": 679.14,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1005",
+      "nanoka_name": "卡芙卡"
+    },
+    "大丽花": {
+      "max_energy": 130,
+      "base_spd": 96.0,
+      "base_hp_lv80": 1086.62,
+      "base_atk_lv80": 679.14,
+      "base_def_lv80": 606.38,
+      "taunt": 100.0,
+      "nanoka_id": "1321",
+      "nanoka_name": "大丽花"
+    },
+    "大黑塔": {
+      "max_energy": 220,
+      "base_spd": 99.0,
+      "base_hp_lv80": 1164.24,
+      "base_atk_lv80": 679.14,
+      "base_def_lv80": 485.1,
+      "taunt": 75.0,
+      "nanoka_id": "1401",
+      "nanoka_name": "大黑塔"
+    },
+    "姬子·启行": {
+      "max_energy": 150,
+      "base_spd": 98.0,
+      "base_hp_lv80": 1125.43,
+      "base_atk_lv80": 756.76,
+      "base_def_lv80": 485.1,
+      "taunt": 75.0,
+      "nanoka_id": "1510",
+      "nanoka_name": "姬子•启行"
+    },
+    "娜塔莎": {
+      "max_energy": 90,
+      "base_spd": 98.0,
+      "base_hp_lv80": 1164.24,
+      "base_atk_lv80": 476.28,
+      "base_def_lv80": 507.15,
+      "taunt": 100.0,
+      "nanoka_id": "1105",
+      "nanoka_name": "娜塔莎"
+    },
+    "寒鸦": {
+      "max_energy": 140,
+      "base_spd": 110.0,
+      "base_hp_lv80": 917.28,
+      "base_atk_lv80": 564.48,
+      "base_def_lv80": 352.8,
+      "taunt": 100.0,
+      "nanoka_id": "1215",
+      "nanoka_name": "寒鸦"
+    },
+    "希露瓦": {
+      "max_energy": 100,
+      "base_spd": 104.0,
+      "base_hp_lv80": 917.28,
+      "base_atk_lv80": 652.68,
+      "base_def_lv80": 374.85,
+      "taunt": 75.0,
+      "nanoka_id": "1103",
+      "nanoka_name": "希露瓦"
+    },
+    "忘归人": {
+      "max_energy": 130,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1125.43,
+      "base_atk_lv80": 582.12,
+      "base_def_lv80": 557.87,
+      "taunt": 100.0,
+      "nanoka_id": "1225",
+      "nanoka_name": "忘归人"
+    },
+    "托帕&账账": {
+      "max_energy": 130,
+      "base_spd": 110.0,
+      "base_hp_lv80": 931.39,
+      "base_atk_lv80": 620.93,
+      "base_def_lv80": 412.34,
+      "taunt": 75.0,
+      "nanoka_id": "1112",
+      "nanoka_name": "托帕&账账"
+    },
+    "昔涟": {
+      "max_energy": 24,
+      "base_spd": 101.0,
+      "base_hp_lv80": 1397.09,
+      "base_atk_lv80": 446.29,
+      "base_def_lv80": 582.12,
+      "taunt": 100.0,
+      "nanoka_id": "1415",
+      "nanoka_name": "昔涟"
+    },
+    "星期日": {
+      "max_energy": 130,
+      "base_spd": 96.0,
+      "base_hp_lv80": 1241.86,
+      "base_atk_lv80": 640.33,
+      "base_def_lv80": 533.61,
+      "taunt": 100.0,
+      "nanoka_id": "1313",
+      "nanoka_name": "星期日"
+    },
+    "星神★阿哈": {
+      "max_energy": 8,
+      "base_spd": 94.0,
+      "base_hp_lv80": 1047.82,
+      "base_atk_lv80": 679.14,
+      "base_def_lv80": 509.36,
+      "taunt": 100.0,
+      "nanoka_id": "1511",
+      "nanoka_name": "星神★阿哈"
+    },
+    "景元": {
+      "max_energy": 130,
+      "base_spd": 99.0,
+      "base_hp_lv80": 1164.24,
+      "base_atk_lv80": 698.54,
+      "base_def_lv80": 485.1,
+      "taunt": 75.0,
+      "nanoka_id": "1204",
+      "nanoka_name": "景元"
+    },
+    "桂乃芬": {
+      "max_energy": 120,
+      "base_spd": 106.0,
+      "base_hp_lv80": 882.0,
+      "base_atk_lv80": 582.12,
+      "base_def_lv80": 441.0,
+      "taunt": 100.0,
+      "nanoka_id": "1210",
+      "nanoka_name": "桂乃芬"
+    },
+    "椒丘": {
+      "max_energy": 100,
+      "base_spd": 98.0,
+      "base_hp_lv80": 1358.28,
+      "base_atk_lv80": 601.52,
+      "base_def_lv80": 509.36,
+      "taunt": 100.0,
+      "nanoka_id": "1218",
+      "nanoka_name": "椒丘"
+    },
+    "波提欧": {
+      "max_energy": 115,
+      "base_spd": 107.0,
+      "base_hp_lv80": 1203.05,
+      "base_atk_lv80": 620.93,
+      "base_def_lv80": 436.59,
+      "taunt": 75.0,
+      "nanoka_id": "1315",
+      "nanoka_name": "波提欧"
+    },
+    "流萤": {
+      "max_energy": 240,
+      "base_spd": 104.0,
+      "base_hp_lv80": 814.97,
+      "base_atk_lv80": 523.91,
+      "base_def_lv80": 776.16,
+      "taunt": 125.0,
+      "nanoka_id": "1310",
+      "nanoka_name": "流萤"
+    },
+    "海瑟音": {
+      "max_energy": 110,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1203.05,
+      "base_atk_lv80": 601.52,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1410",
+      "nanoka_name": "海瑟音"
+    },
+    "火花": {
+      "max_energy": 160,
+      "base_spd": 107.0,
+      "base_hp_lv80": 1047.82,
+      "base_atk_lv80": 640.33,
+      "base_def_lv80": 460.85,
+      "taunt": 100.0,
+      "nanoka_id": "1501",
+      "nanoka_name": "火花"
+    },
+    "灵砂": {
+      "max_energy": 110,
+      "base_spd": 98.0,
+      "base_hp_lv80": 1358.28,
+      "base_atk_lv80": 679.14,
+      "base_def_lv80": 436.59,
+      "taunt": 100.0,
+      "nanoka_id": "1222",
+      "nanoka_name": "灵砂"
+    },
+    "爻光": {
+      "max_energy": 180,
+      "base_spd": 101.0,
+      "base_hp_lv80": 1241.86,
+      "base_atk_lv80": 465.7,
+      "base_def_lv80": 654.88,
+      "taunt": 100.0,
+      "nanoka_id": "1502",
+      "nanoka_name": "爻光"
+    },
+    "瓦尔特": {
+      "max_energy": 120,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1125.43,
+      "base_atk_lv80": 620.93,
+      "base_def_lv80": 509.36,
+      "taunt": 100.0,
+      "nanoka_id": "1004",
+      "nanoka_name": "瓦尔特"
+    },
+    "白厄": {
+      "max_energy": 12,
+      "base_spd": 94.0,
+      "base_hp_lv80": 1435.9,
+      "base_atk_lv80": 582.12,
+      "base_def_lv80": 703.39,
+      "taunt": 125.0,
+      "nanoka_id": "1408",
+      "nanoka_name": "白厄"
+    },
+    "白露": {
+      "max_energy": 100,
+      "base_spd": 98.0,
+      "base_hp_lv80": 1319.47,
+      "base_atk_lv80": 562.72,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1211",
+      "nanoka_name": "白露"
+    },
+    "真珠": {
+      "max_energy": 180,
+      "base_spd": 99.0,
+      "base_hp_lv80": 1203.05,
+      "base_atk_lv80": 465.7,
+      "base_def_lv80": 727.65,
+      "taunt": 100.0,
+      "nanoka_id": "1503",
+      "nanoka_name": "真珠"
+    },
+    "知更鸟": {
+      "max_energy": 160,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1280.66,
+      "base_atk_lv80": 640.33,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1309",
+      "nanoka_name": "知更鸟"
+    },
+    "知更鸟·晴歌": {
+      "max_energy": 140,
+      "base_spd": 95.0,
+      "base_hp_lv80": 1203.05,
+      "base_atk_lv80": 601.52,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1512",
+      "nanoka_name": "知更鸟•晴歌"
+    },
+    "砂金": {
+      "max_energy": 110,
+      "base_spd": 106.0,
+      "base_hp_lv80": 1203.05,
+      "base_atk_lv80": 446.29,
+      "base_def_lv80": 654.88,
+      "taunt": 150.0,
+      "nanoka_id": "1304",
+      "nanoka_name": "砂金"
+    },
+    "砂金·戏浪": {
+      "max_energy": 130,
+      "base_spd": 107.0,
+      "base_hp_lv80": 1164.24,
+      "base_atk_lv80": 485.1,
+      "base_def_lv80": 606.38,
+      "taunt": 100.0,
+      "nanoka_id": "1513",
+      "nanoka_name": "砂金•戏浪"
+    },
+    "符玄": {
+      "max_energy": 135,
+      "base_spd": 100.0,
+      "base_hp_lv80": 1474.7,
+      "base_atk_lv80": 465.7,
+      "base_def_lv80": 606.38,
+      "taunt": 150.0,
+      "nanoka_id": "1208",
+      "nanoka_name": "符玄"
+    },
+    "绯英": {
+      "max_energy": 480,
+      "base_spd": 104.0,
+      "base_hp_lv80": 1047.82,
+      "base_atk_lv80": 737.35,
+      "base_def_lv80": 460.85,
+      "taunt": 100.0,
+      "nanoka_id": "1505",
+      "nanoka_name": "绯英"
+    },
+    "缇宝": {
+      "max_energy": 120,
+      "base_spd": 96.0,
+      "base_hp_lv80": 1047.82,
+      "base_atk_lv80": 523.91,
+      "base_def_lv80": 727.65,
+      "taunt": 100.0,
+      "nanoka_id": "1403",
+      "nanoka_name": "缇宝"
+    },
+    "罗刹": {
+      "max_energy": 100,
+      "base_spd": 101.0,
+      "base_hp_lv80": 1280.66,
+      "base_atk_lv80": 756.76,
+      "base_def_lv80": 363.83,
+      "taunt": 100.0,
+      "nanoka_id": "1203",
+      "nanoka_name": "罗刹"
+    },
+    "翡翠": {
+      "max_energy": 140,
+      "base_spd": 103.0,
+      "base_hp_lv80": 1086.62,
+      "base_atk_lv80": 659.74,
+      "base_def_lv80": 509.36,
+      "taunt": 75.0,
+      "nanoka_id": "1314",
+      "nanoka_name": "翡翠"
+    },
+    "花火": {
+      "max_energy": 110,
+      "base_spd": 101.0,
+      "base_hp_lv80": 1397.09,
+      "base_atk_lv80": 523.91,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1306",
+      "nanoka_name": "花火"
+    },
+    "藿藿": {
+      "max_energy": 140,
+      "base_spd": 98.0,
+      "base_hp_lv80": 1358.28,
+      "base_atk_lv80": 601.52,
+      "base_def_lv80": 509.36,
+      "taunt": 100.0,
+      "nanoka_id": "1217",
+      "nanoka_name": "藿藿"
+    },
+    "赛飞儿": {
+      "max_energy": 130,
+      "base_spd": 106.0,
+      "base_hp_lv80": 931.39,
+      "base_atk_lv80": 640.33,
+      "base_def_lv80": 509.36,
+      "taunt": 100.0,
+      "nanoka_id": "1406",
+      "nanoka_name": "赛飞儿"
+    },
+    "遐蝶": {
+      "max_energy": null,
+      "base_spd": 95.0,
+      "base_hp_lv80": 1629.94,
+      "base_atk_lv80": 523.91,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1407",
+      "nanoka_name": "遐蝶"
+    },
+    "那刻夏": {
+      "max_energy": 140,
+      "base_spd": 97.0,
+      "base_hp_lv80": 970.2,
+      "base_atk_lv80": 756.76,
+      "base_def_lv80": 557.87,
+      "taunt": 75.0,
+      "nanoka_id": "1405",
+      "nanoka_name": "那刻夏"
+    },
+    "银狼LV.999": {
+      "max_energy": 110,
+      "base_spd": 107.0,
+      "base_hp_lv80": 1047.82,
+      "base_atk_lv80": 640.33,
+      "base_def_lv80": 460.85,
+      "taunt": 100.0,
+      "nanoka_id": "1006",
+      "nanoka_name": "银狼"
+    },
+    "镜流": {
+      "max_energy": 140,
+      "base_spd": 96.0,
+      "base_hp_lv80": 1435.9,
+      "base_atk_lv80": 679.14,
+      "base_def_lv80": 485.1,
+      "taunt": 125.0,
+      "nanoka_id": "1212",
+      "nanoka_name": "镜流"
+    },
+    "长夜月": {
+      "max_energy": 240,
+      "base_spd": 99.0,
+      "base_hp_lv80": 1319.47,
+      "base_atk_lv80": 543.31,
+      "base_def_lv80": 582.12,
+      "taunt": 100.0,
+      "nanoka_id": "1413",
+      "nanoka_name": "长夜月"
+    },
+    "阿格莱雅": {
+      "max_energy": 350,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1241.86,
+      "base_atk_lv80": 698.54,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1402",
+      "nanoka_name": "阿格莱雅"
+    },
+    "雪衣": {
+      "max_energy": 120,
+      "base_spd": 103.0,
+      "base_hp_lv80": 1058.4,
+      "base_atk_lv80": 599.76,
+      "base_def_lv80": 396.9,
+      "taunt": 125.0,
+      "nanoka_id": "1214",
+      "nanoka_name": "雪衣"
+    },
+    "风堇": {
+      "max_energy": 140,
+      "base_spd": 110.0,
+      "base_hp_lv80": 1086.62,
+      "base_atk_lv80": 388.08,
+      "base_def_lv80": 630.63,
+      "taunt": 100.0,
+      "nanoka_id": "1409",
+      "nanoka_name": "风堇"
+    },
+    "飞霄": {
+      "max_energy": 12,
+      "base_spd": 112.0,
+      "base_hp_lv80": 1047.82,
+      "base_atk_lv80": 601.52,
+      "base_def_lv80": 388.08,
+      "taunt": 75.0,
+      "nanoka_id": "1220",
+      "nanoka_name": "飞霄"
+    },
+    "黄泉": {
+      "max_energy": 9,
+      "base_spd": 101.0,
+      "base_hp_lv80": 1125.43,
+      "base_atk_lv80": 698.54,
+      "base_def_lv80": 436.59,
+      "taunt": 100.0,
+      "nanoka_id": "1308",
+      "nanoka_name": "黄泉"
+    },
+    "黑天鹅": {
+      "max_energy": 120,
+      "base_spd": 102.0,
+      "base_hp_lv80": 1086.62,
+      "base_atk_lv80": 659.74,
+      "base_def_lv80": 485.1,
+      "taunt": 100.0,
+      "nanoka_id": "1307",
+      "nanoka_name": "黑天鹅"
+    },
+    "开拓者": {
+      "max_energy": 160,
+      "base_spd": 106.0,
+      "base_hp_lv80": 1086.62,
+      "base_atk_lv80": 465.7,
+      "base_def_lv80": 630.63,
+      "taunt": 100.0,
+      "nanoka_id": "8009",
+      "nanoka_name": "开拓者•欢愉"
+    }
+  },
+  "monsters": {
+    "「星核猎手」卡芙卡": {
+      "rank": "LittleBoss",
+      "hp_base": 1302,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 119,
+      "toughness": 450,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "2004010",
+      "nanoka_name": "「星核猎手」卡芙卡"
+    },
+    "「星核猎手」萨姆": {
+      "rank": "LittleBoss",
+      "hp_base": 4650,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 600,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Thunder",
+        "Quantum",
+        "Imaginary"
+      ],
+      "nanoka_id": "3024020",
+      "nanoka_name": "「星核猎手」萨姆"
+    },
+    "「石心十人」诡弈砂金": {
+      "rank": "LittleBoss",
+      "hp_base": 2232,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 450,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Ice",
+        "Thunder"
+      ],
+      "nanoka_id": "8034010",
+      "nanoka_name": "「石心十人」诡弈砂金"
+    },
+    "丰饶玄鹿": {
+      "rank": "LittleBoss",
+      "hp_base": 1023,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 115,
+      "toughness": 420,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Ice",
+        "Quantum"
+      ],
+      "nanoka_id": "2024010",
+      "nanoka_name": "丰饶玄鹿"
+    },
+    "云骑骁卫•彦卿": {
+      "rank": "LittleBoss",
+      "hp_base": 1395,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 480,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Thunder",
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "2004020",
+      "nanoka_name": "云骑骁卫•彦卿"
+    },
+    "冥魂渡者，死龙残躯，玻吕刻斯": {
+      "rank": "LittleBoss",
+      "hp_base": 3022.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 540,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Wind",
+        "Quantum",
+        "Imaginary"
+      ],
+      "nanoka_id": "4014030",
+      "nanoka_name": "冥魂渡者，死龙残躯，玻吕刻斯"
+    },
+    "可可利亚": {
+      "rank": "LittleBoss",
+      "hp_base": 1627.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 360,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Thunder",
+        "Quantum"
+      ],
+      "nanoka_id": "1004010",
+      "nanoka_name": "可可利亚"
+    },
+    "史瓦罗": {
+      "rank": "LittleBoss",
+      "hp_base": 1488,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 360,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Thunder",
+        "Wind"
+      ],
+      "nanoka_id": "1014010",
+      "nanoka_name": "史瓦罗"
+    },
+    "合金机铠•帕姆王": {
+      "rank": "LittleBoss",
+      "hp_base": 3487.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 720,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "5014020",
+      "nanoka_name": "合金机铠•帕姆王"
+    },
+    "堕神之血•亚婆离": {
+      "rank": "LittleBoss",
+      "hp_base": 2092.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 180,
+      "toughness": 1080,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Ice",
+        "Quantum",
+        "Imaginary"
+      ],
+      "nanoka_id": "5034010",
+      "nanoka_name": "堕神之血•亚婆离"
+    },
+    "奇想林中的蕉研组": {
+      "rank": "LittleBoss",
+      "hp_base": 3720,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 80,
+      "toughness": null,
+      "stance_count": null,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Ice",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "3004020",
+      "nanoka_name": "奇想林中的蕉研组"
+    },
+    "始作画者，无量塔绘世": {
+      "rank": "LittleBoss",
+      "hp_base": 3022.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 1080,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Thunder",
+        "Quantum"
+      ],
+      "nanoka_id": "5014030",
+      "nanoka_name": "始作画者，无量塔绘世"
+    },
+    "昔在、今在、永在的剧目": {
+      "rank": "LittleBoss",
+      "hp_base": 3069,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": null,
+      "toughness": null,
+      "stance_count": null,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [],
+      "nanoka_id": "3004010",
+      "nanoka_name": "昔在、今在、永在的剧目"
+    },
+    "杰帕德": {
+      "rank": "LittleBoss",
+      "hp_base": 1023,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "1004020",
+      "nanoka_name": "杰帕德"
+    },
+    "极乐颠倒•邪愿莲华主": {
+      "rank": "LittleBoss",
+      "hp_base": 4464,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 720,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "5024010",
+      "nanoka_name": "极乐颠倒•邪愿莲华主"
+    },
+    "火花大会@Official": {
+      "rank": "LittleBoss",
+      "hp_base": 3952.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 960,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Quantum",
+        "Imaginary"
+      ],
+      "nanoka_id": "5014010",
+      "nanoka_name": "火花大会@Official"
+    },
+    "示死祸源：深魇蝗灾": {
+      "rank": "LittleBoss",
+      "hp_base": 7440,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 600,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Fire",
+        "Wind"
+      ],
+      "nanoka_id": "3024030",
+      "nanoka_name": "示死祸源：深魇蝗灾"
+    },
+    "第一位天才，隐德来希，赞达尔": {
+      "rank": "LittleBoss",
+      "hp_base": 11160,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 160,
+      "toughness": 600,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Ice",
+        "Wind"
+      ],
+      "nanoka_id": "4044010",
+      "nanoka_name": "第一位天才，隐德来希，赞达尔"
+    },
+    "至黑之剑，盗火行者": {
+      "rank": "LittleBoss",
+      "hp_base": 3022.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 132,
+      "toughness": 720,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Ice",
+        "Thunder",
+        "Quantum"
+      ],
+      "nanoka_id": "4034010",
+      "nanoka_name": "至黑之剑，盗火行者"
+    },
+    "蛮神，疯王，纷争的化身": {
+      "rank": "LittleBoss",
+      "hp_base": 3487.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 132,
+      "toughness": 720,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Ice",
+        "Thunder",
+        "Quantum"
+      ],
+      "nanoka_id": "4014010",
+      "nanoka_name": "蛮神，疯王，纷争的化身"
+    },
+    "金血忆灵•裁定忘却之形": {
+      "rank": "LittleBoss",
+      "hp_base": 2511,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 150,
+      "toughness": 360,
+      "stance_count": 4,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Ice",
+        "Imaginary"
+      ],
+      "nanoka_id": "4064010",
+      "nanoka_name": "金血忆灵•裁定忘却之形"
+    },
+    "银枝": {
+      "rank": "LittleBoss",
+      "hp_base": 1395,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 480,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Fire",
+        "Ice"
+      ],
+      "nanoka_id": "3024010",
+      "nanoka_name": "银枝"
+    },
+    "自动机兵「甲虫」": {
+      "rank": "MinionLv2",
+      "hp_base": 130.2,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 60,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Thunder",
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "1012030",
+      "nanoka_name": "自动机兵•甲虫"
+    },
+    "自动机兵「战犬」": {
+      "rank": "MinionLv2",
+      "hp_base": 130.2,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 60,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Thunder"
+      ],
+      "nanoka_id": "1012010",
+      "nanoka_name": "自动机兵•战犬"
+    },
+    "自动机兵「蜘蛛」": {
+      "rank": "MinionLv2",
+      "hp_base": 69.75,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 83,
+      "toughness": 60,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Thunder",
+        "Wind"
+      ],
+      "nanoka_id": "1012020",
+      "nanoka_name": "自动机兵•蜘蛛"
+    },
+    "自动机兵「齿狼」": {
+      "rank": "Elite",
+      "hp_base": 1023,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Ice",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "1013020",
+      "nanoka_name": "自动机兵•齿狼"
+    },
+    "自动机兵「灰熊」": {
+      "rank": "Elite",
+      "hp_base": 1209,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 420,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Ice",
+        "Thunder"
+      ],
+      "nanoka_id": "1013010",
+      "nanoka_name": "自动机兵•灰熊"
+    },
+    "魔阴身士卒": {
+      "rank": "MinionLv2",
+      "hp_base": 111.6,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 83,
+      "toughness": 60,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Ice",
+        "Quantum"
+      ],
+      "nanoka_id": "2022010",
+      "nanoka_name": "魔阴身士卒"
+    },
+    "药王秘传•炼形者": {
+      "rank": "Elite",
+      "hp_base": 1116,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 360,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Ice",
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "2023010",
+      "nanoka_name": "「药王秘传」炼形者"
+    },
+    "丰饶灵兽•奎木": {
+      "rank": "MinionLv2",
+      "hp_base": 186,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "2022050",
+      "nanoka_name": "丰饶灵兽•奎木"
+    },
+    "丰饶灵兽•长右": {
+      "rank": "Elite",
+      "hp_base": 1116,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 360,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Ice",
+        "Wind"
+      ],
+      "nanoka_id": "2023020",
+      "nanoka_name": "丰饶灵兽•长右"
+    },
+    "丰饶灵兽•娄金": {
+      "rank": "MinionLv2",
+      "hp_base": 148.8,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 118,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Ice",
+        "Thunder",
+        "Quantum"
+      ],
+      "nanoka_id": "2022040",
+      "nanoka_name": "丰饶灵兽•娄金"
+    },
+    "金人司阍": {
+      "rank": "Elite",
+      "hp_base": 930,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Thunder",
+        "Wind",
+        "Quantum"
+      ],
+      "nanoka_id": "2013010",
+      "nanoka_name": "金人司阍"
+    },
+    "金人勾魂使": {
+      "rank": "Elite",
+      "hp_base": 1116,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "2013020",
+      "nanoka_name": "金人勾魂使"
+    },
+    "惊梦剧团的圆幕先生": {
+      "rank": "MinionLv2",
+      "hp_base": 255.75,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Ice",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "3002010",
+      "nanoka_name": "惊梦剧团的圆幕先生"
+    },
+    "惊梦剧团的「甜猿泰山」": {
+      "rank": "Elite",
+      "hp_base": 1674,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Fire",
+        "Imaginary"
+      ],
+      "nanoka_id": "3003020",
+      "nanoka_name": "惊梦剧团的甜猿泰山"
+    },
+    "黑潮参议": {
+      "rank": "MinionLv2",
+      "hp_base": 372,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 155,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Thunder",
+        "Wind"
+      ],
+      "nanoka_id": "4032040",
+      "nanoka_name": "黑潮参议"
+    },
+    "黑潮蚀斧": {
+      "rank": "MinionLv2",
+      "hp_base": 316.2,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 120,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Thunder",
+        "Quantum"
+      ],
+      "nanoka_id": "4032030",
+      "nanoka_name": "黑潮蚀斧"
+    },
+    "黑潮朽弓": {
+      "rank": "MinionLv2",
+      "hp_base": 279,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 155,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Ice",
+        "Quantum"
+      ],
+      "nanoka_id": "4032050",
+      "nanoka_name": "黑潮朽弓"
+    },
+    "天谴斗士": {
+      "rank": "MinionLv2",
+      "hp_base": 241.8,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Thunder",
+        "Quantum",
+        "Imaginary"
+      ],
+      "nanoka_id": "4012010",
+      "nanoka_name": "天谴斗士"
+    },
+    "资深员工•组长": {
+      "rank": "Elite",
+      "hp_base": 1488,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 360,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Ice",
+        "Imaginary"
+      ],
+      "nanoka_id": "8033010",
+      "nanoka_name": "资深员工•组长"
+    },
+    "虚卒•践踏者": {
+      "rank": "Elite",
+      "hp_base": 1023,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "8013010",
+      "nanoka_name": "虚卒•践踏者"
+    },
+    "虚卒•篡改者": {
+      "rank": "MinionLv2",
+      "hp_base": 167.4,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 60,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "8012020",
+      "nanoka_name": "虚卒•篡改者"
+    },
+    "虚卒•掠夺者": {
+      "rank": "MinionLv2",
+      "hp_base": 139.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 60,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Thunder"
+      ],
+      "nanoka_id": "8012010",
+      "nanoka_name": "虚卒•掠夺者"
+    },
+    "蚕食者之影": {
+      "rank": "Elite",
+      "hp_base": 930,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 172,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Thunder",
+        "Wind"
+      ],
+      "nanoka_id": "8003040",
+      "nanoka_name": "蚕食者之影"
+    },
+    "外宇宙之炎": {
+      "rank": "Elite",
+      "hp_base": 930,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 120,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Ice",
+        "Quantum"
+      ],
+      "nanoka_id": "8003020",
+      "nanoka_name": "外宇宙之炎"
+    },
+    "外宇宙之冰": {
+      "rank": "Elite",
+      "hp_base": 930,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 300,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Wind",
+        "Quantum"
+      ],
+      "nanoka_id": "8003010",
+      "nanoka_name": "外宇宙之冰"
+    },
+    "贪欢的神颅": {
+      "rank": "BigBoss",
+      "hp_base": 23250,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 160,
+      "toughness": 960,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Quantum",
+        "Imaginary"
+      ],
+      "nanoka_id": "5035010",
+      "nanoka_name": "贪欢的神颅"
+    },
+    "渊兽原体": {
+      "rank": "Elite",
+      "hp_base": 1674,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 135,
+      "toughness": 600,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Quantum",
+        "Imaginary"
+      ],
+      "nanoka_id": "5033010",
+      "nanoka_name": "渊兽原体"
+    },
+    "喜剧的残渣": {
+      "rank": "MinionLv2",
+      "hp_base": 465,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 100,
+      "toughness": 120,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Quantum"
+      ],
+      "nanoka_id": "5032040",
+      "nanoka_name": "喜剧的残渣"
+    },
+    "狂兽的胚芽": {
+      "rank": "MinionLv2",
+      "hp_base": 279,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 132,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Wind",
+        "Imaginary"
+      ],
+      "nanoka_id": "5032010",
+      "nanoka_name": "狂兽的胚芽"
+    },
+    "乐变化天人": {
+      "rank": "Elite",
+      "hp_base": 558,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 144,
+      "toughness": 420,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Fire",
+        "Thunder",
+        "Imaginary"
+      ],
+      "nanoka_id": "5023010",
+      "nanoka_name": "乐变化天人"
+    },
+    "喜剧学家": {
+      "rank": "MinionLv2",
+      "hp_base": 279,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 167,
+      "toughness": 90,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Fire",
+        "Imaginary"
+      ],
+      "nanoka_id": "8012040",
+      "nanoka_name": "喜剧学家"
+    },
+    "步离战首•呼雷": {
+      "rank": "LittleBoss",
+      "hp_base": 2557.5,
+      "atk_base": 18,
+      "def_base": 210,
+      "spd_base": 200,
+      "toughness": 720,
+      "stance_count": 1,
+      "hp_ratio": 1,
+      "atk_ratio": 1,
+      "def_ratio": 1,
+      "weaknesses": [
+        "Physical",
+        "Fire",
+        "Wind"
+      ],
+      "nanoka_id": "2034010",
+      "nanoka_name": "步离战首•呼雷"
+    }
+  }
+}

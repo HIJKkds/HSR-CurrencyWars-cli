@@ -234,6 +234,7 @@ class BoardLedger:
     def on_settlement_confirmed(self) -> bool:
         """战后结算点击确认时的幂等门禁"""
         with self._lock:
+            self.last_combat_started_ts = 0.0
             if self._combat_dispatched_in_round: self._combat_dispatched_in_round = False; self._settlement_advanced_in_round = True; return False
             if self._settlement_advanced_in_round: return False
             self.start_new_round(); self._settlement_advanced_in_round = True; return True
@@ -303,6 +304,43 @@ class BoardLedger:
                 src.equipped_items = dst_items
                 if hasattr(src, "is_placeholder"): src.is_placeholder = False
                 src.instance_id, src.is_special_entity, src.special_tier = dst_id, dst_spec, dst_tier
+            self.current_pop = count_effective_population(self.field_slots, unit_pop_costs=self.rule_unit_pop_costs)
+            self._refresh_aha_state(); self._notify_board_changed(); return True
+    def record_retract(self, role_name: str = "", from_pos: Optional[Tuple[int, int]] = None, to_pos: Optional[Tuple[int, int]] = None) -> bool:
+        """记录将场上单位撤回备战席，避免下帧账本残留旧场上占位。"""
+        actual_role = str(role_name or "")
+        actual_from = tuple(from_pos) if from_pos is not None else (0, 0)
+        actual_to = tuple(to_pos) if to_pos is not None else (0, 0)
+        with self._lock:
+            self._combat_dispatched_in_round = False
+            tol = float(GLOBAL_SETTINGS.placement.cluster_tolerance)
+            src = _match_slot_by_pos(self.field_slots, actual_from, tol)
+            if src is None and actual_role:
+                hits = [s for s in self.field_slots if getattr(s, "is_occupied", False) and getattr(s, "role_name", "") == actual_role]
+                if len(hits) == 1:
+                    src = hits[0]
+            if src is None or not getattr(src, "is_occupied", False):
+                return False
+            dst = _match_slot_by_pos(self.bench_slots, actual_to, tol) if actual_to != (0, 0) else None
+            if dst is None or getattr(dst, "is_occupied", False):
+                dst = next((b for b in self.bench_slots if not getattr(b, "is_occupied", False)), None)
+            if dst is None or getattr(dst, "is_occupied", False):
+                return False
+            eff_role = actual_role or getattr(src, "role_name", "")
+            src_star = _star_of(src)
+            src_tier = int(getattr(src, "special_tier", 1) or 1)
+            src_items = list(getattr(src, "equipped_items", []) or [])
+            src_id = getattr(src, "instance_id", "") or _new_instance_id(eff_role)
+            src_spec = bool(getattr(src, "is_special_entity", False)) or _is_aha_role(eff_role)
+            _vacate(src)
+            if dst is not None and not getattr(dst, "is_occupied", False):
+                dst.role_name, dst.is_occupied = eff_role, True
+                dst.star = int(StarLevel.NON_STAR) if src_spec else src_star
+                if hasattr(dst, "equipped_items"):
+                    dst.equipped_items = src_items
+                if hasattr(dst, "is_placeholder"):
+                    dst.is_placeholder = False
+                dst.instance_id, dst.is_special_entity, dst.special_tier = src_id, src_spec, src_tier
             self.current_pop = count_effective_population(self.field_slots, unit_pop_costs=self.rule_unit_pop_costs)
             self._refresh_aha_state(); self._notify_board_changed(); return True
     def record_field_swap(self, from_pos: Optional[Tuple[int, int]] = None, to_pos: Optional[Tuple[int, int]] = None, role_name: str = "", *, pos_a: Optional[Tuple[int, int]] = None,
