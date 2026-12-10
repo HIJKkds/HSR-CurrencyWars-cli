@@ -87,6 +87,132 @@ def parse_modal_effect(title: str, description: str, kind: str = "strategy") -> 
         return {"instant_gold": 10, "interest_cap_delta": 4}
     if "扩张的代价" in t_clean:
         return {"extra_pop": 2, "team_ehp_mult": 1.04, "hp_loss_mult": 2.0}
+    # --- Exact S2 Investment Environment rules (0 approx fallbacks) ---
+    if "提前登场" in t_clean:
+        return {"halo_early_nodes": 1}
+    if "敌后破坏" in t_clean:
+        return {"strip_enemy_affix": 1}
+    if "头彩" in t_clean:
+        return {"strategy_quality_override": (0, "prismatic")}
+    if "尾彩" in t_clean:
+        return {"strategy_quality_override": (2, "prismatic")}
+    if "彩虹时代" in t_clean:
+        return {"strategy_quality_override": (-1, "prismatic")}
+    if "黄金时代" in t_clean:
+        return {"strategy_quality_override": (-1, "gold")}
+    if "白银时代" in t_clean:
+        return {"strategy_quality_override": (-1, "silver"), "no_strategy_diff_penalty": 1}
+    if "联席决策" in t_clean:
+        return {"extra_strategy_node": "2-6"}
+    if "人才下沉" in t_clean:
+        return {"shop_two_star_prob": 0.14, "shop_two_star_max_cost": 5}
+    if "战争边疆" in t_clean:
+        return {"plane3_all_encounter": 1}
+    if "轮岗" in t_clean:
+        return {"shop_rotating_cost_boost": 1}
+    if "人身意外险" in t_clean:
+        return {"extra_supply_before_boss": 1}
+    if "过剩经费" in t_clean:
+        return {"supply_extra_items": 1}
+    if "人才引进" in t_clean:
+        return {"grant_cost_hero": 4}
+    # --- Exact S2 Investment Strategy rules (0 approx fallbacks) ---
+    if "脱颖而出" in t_clean:
+        return {"combat_temp_privilege_3item": 1}
+    if "全都要·彩" in t_clean:
+        return {"supply_all_in": 99, "supply_option_delta": -2}
+    if "全都要·金" in t_clean:
+        return {"supply_all_in": 2, "supply_option_delta": -2}
+    if "全都要·银" in t_clean:
+        return {"supply_all_in": 1, "supply_option_delta": -2}
+    if "公司军火更新·彩" in t_clean:
+        return {"per_node_reforge_bag": 1, "grant_privilege_upgrade": 1}
+    if "星徽大使叽米" in t_clean:
+        return {"random_emblem": 4}
+    if "金币大使叽米" in t_clean:
+        return {"instant_gold": 36}
+    if "节假日礼盒" in t_clean:
+        return {"instant_gold": 12, "advanced_item_drops": 1, "random_emblem": 1}
+    if "采购专员·彩" in t_clean:
+        return {"periodic_forced_cost_refresh": 5}
+    if "采购专员·金" in t_clean:
+        return {"periodic_forced_cost_refresh": 7}
+    if "市场干预" in t_clean:
+        return {"periodic_forced_3cost_refresh": 4, "free_refreshes": 5}
+    if "孪生姵姵" in t_clean:
+        return {"hero_copies": 2, "team_dps_mult": 1.05}
+    if "黄金投资" in t_clean:
+        return {"immediate_strategy_quality": "gold", "delayed_strategy_nodes": 3, "delayed_strategy_quality": "gold"}
+    if "白银投资" in t_clean:
+        return {"immediate_strategy_quality": "silver", "delayed_strategy_nodes": 3, "delayed_strategy_quality": "silver"}
+    if "彩虹期货+" in t_clean:
+        return {"delayed_strategy_nodes": 4, "delayed_strategy_quality": "prismatic"}
+    if "彩虹期货" in t_clean:
+        return {"delayed_strategy_nodes": 5, "delayed_strategy_quality": "prismatic"}
+    if "黄金期货+" in t_clean:
+        return {"delayed_strategy_nodes": 4, "delayed_strategy_quality": "gold"}
+    if "黄金期货" in t_clean:
+        return {"delayed_strategy_nodes": 5, "delayed_strategy_quality": "gold"}
+    if "黄晶矿工" in t_clean:
+        return {"crystal_bonus_orb_prob": 0.50, "instant_gold": 6, "basic_item_drops": 1}
+    if "晋升名额" in t_clean:
+        return {"buy_exp_upgrades_shop_slot": 1}
+    if "市场混乱" in t_clean:
+        return {"reward_node_free_refreshes": 7}
+    if "星变" in t_clean:
+        return {"combat_temp_1cost_3star": 1}
+    if "市场活力" in t_clean:
+        return {"shop_two_star_prob": 0.16, "shop_two_star_max_cost": 2}
+    if "难度修改器" in t_clean:
+        return {"encounter_boss_diff_delta": -4}
+    if "简单模式" in t_clean:
+        return {"enemy_diff_delta": -3}
+    if "投资升级" in t_clean:
+        return {"next_strategy_upgrade": 1}
+    if "片场解散" in t_clean:
+        return {"reset_and_repick_halos": 1}
+    if "免费升舱" in t_clean:
+        return {"encounter_reward_tier_bonus": 1}
+    if "打捞人才库" in t_clean:
+        return {"supply_salvage_count": 1}
+    if "星魂升华" in t_clean:
+        return {"front_eidolon_bonus": 1}
+    # --- Exact S2 Protagonist Halo critical rules ---
+    if kind == "halo":
+        if "高傲巨人" in t_clean:
+            return {"halo_mech": "high_pride_giant", "holder_pop_cost": 2, "holder_dmg_mult": 2.0}
+        if "闭关" in t_clean:
+            return {"halo_mech": "seclusion", "per_node_dps_bonus": 0.03, "per_node_ehp_bonus": 0.02}
+        if "共生战衣" in t_clean:
+            return {"halo_mech": "symbiotic_suit", "team_dps_mult": 1.06, "team_ehp_mult": 1.06}
+        if "刀具收藏家" in t_clean:
+            return {"halo_mech": "collector_knife", "undroppable_item": "碎星斩舰刀改件", "team_dps_mult": 1.08}
+        if "枪炮收藏家" in t_clean:
+            return {"halo_mech": "collector_gun", "undroppable_item": "天基轨道炮改件", "team_dps_mult": 1.08}
+        if "靴履收藏家" in t_clean:
+            return {"halo_mech": "collector_boots", "undroppable_item": "反重力皮靴改件", "team_dps_mult": 1.07}
+        if "战技点奖池" in t_clean:
+            return {"halo_mech": "sp_jackpot", "undroppable_item": "战技点奖券", "team_dps_mult": 1.06}
+        if "富翁的梦泡" in t_clean:
+            return {"halo_mech": "rich_dream_bubble", "interest_cap_override": 8}
+        if "囤金勇者" in t_clean:
+            return {"halo_mech": "gold_hoarder", "gold_hoarder_active": 1}
+        if "炼金术" in t_clean:
+            return {"halo_mech": "alchemy", "gold_cost": 20, "delayed_gold_nodes": 3, "delayed_gold_amount": 40}
+        if "薪火相传" in t_clean:
+            return {"halo_mech": "torch_pass", "priority_slot_1_carry": 1}
+        if "意志传承" in t_clean:
+            return {"halo_mech": "will_inheritance"}
+        if "救世主" in t_clean:
+            return {"halo_mech": "savior", "holder_dmg_mult": 1.35}
+        if "命定主角" in t_clean:
+            return {"halo_mech": "destined_protagonist"}
+        if "替罪羊" in t_clean:
+            return {"halo_mech": "scapegoat"}
+        if "未来增援" in t_clean:
+            return {"halo_mech": "future_reinforcement"}
+        if "自我拷贝" in t_clean:
+            return {"halo_mech": "self_copy"}
     if "占用2团队规模" in txt or "占用 2 团队规模" in txt: eff["extra_pop"] = -1
     elif any(k in txt for k in _POP_WORDS): eff["extra_pop"] = 1
     if any(k in txt for k in _INTEREST_CAP_WORDS): eff["interest_cap_delta"] = 2 if re.search(r"(?:\+2|提高2|增加2|2点)", txt) else 1
@@ -213,9 +339,74 @@ def parse_affix_effect(affix_entry: Dict[str, Any]) -> Dict[str, Any]:
         eff["enemy_hp_mult"] = 1.03; eff["approx"] = True
     return eff
 
-_ADVENTURE_PRESETS: Dict[str, Dict[str, Any]] = {"绯绯狐": {"round_gold_bonus": 1, "team_dps_mult": 1.04}, "泡泡狼": {"free_refreshes": 2, "team_dps_mult": 1.03, "team_ehp_mult": 1.02},
-    "周天鸽": {"interest_cap_delta": 1, "team_ehp_mult": 1.04}, "不死狼": {"team_ehp_mult": 1.05, "basic_item_drops": 1}, "姬奇猫": {"instant_gold": 4, "team_dps_mult": 1.03},
-    "汪汪丹": {"team_dps_mult": 1.05}, "三月兔": {"free_refreshes": 2, "instant_exp": 2}, "菇菇兔": {"hero_copies": 1, "team_ehp_mult": 1.03}}
+_ADVENTURE_PRESETS: Dict[str, Dict[str, Any]] = {
+    "绯绯狐": {"round_gold_bonus": 1, "team_dps_mult": 1.04},
+    "泡泡狼": {"free_refreshes": 2, "team_dps_mult": 1.03, "team_ehp_mult": 1.02},
+    "周天鸽": {"interest_cap_delta": 1, "team_ehp_mult": 1.04},
+    "不死狼": {"team_ehp_mult": 1.05, "basic_item_drops": 1},
+    "姬奇猫": {"instant_gold": 4, "team_dps_mult": 1.03},
+    "汪汪丹": {"team_dps_mult": 1.05},
+    "三月兔": {"free_refreshes": 2, "instant_exp": 2},
+    "菇菇兔": {"hero_copies": 1, "team_ehp_mult": 1.03},
+    "杨叔": {"team_dps_mult": 1.04, "team_ehp_mult": 1.03},
+    "绷带猫": {"basic_item_drops": 1, "team_ehp_mult": 1.03},
+    "珠珠鱼": {"hero_copies": 1, "instant_gold": 3},
+}
+
+_ADVENTURE_VARIANT_EFFECTS: Dict[str, Dict[str, Any]] = {
+    "三月兔·学习星徽": {"partner_flags": {"partner_emblem_learner": True}},
+    "三月兔·买经验+1": {"partner_flags": {"buy_exp_bonus_per_click": 1, "active_planes": [2, 3]}},
+    "三月兔·记录复制": {"partner_flags": {"partner_roster_copy": True, "tea_break_stages": ["1-6", "2-6"]}},
+    "三月兔·自动刷店买卡": {"partner_flags": {"auto_shop_assist_plane_1": True, "tea_break_stages": ["1-6"]}},
+    "三月兔·叫来汪汪丹": {"partner_flags": {"tea_break_summon_wangwangdan": True, "tea_break_stages": ["2-6"], "first_loss_protection": True}},
+    "汪汪丹·单次败北保底": {"partner_flags": {"first_loss_protection": True}},
+    "汪汪丹·每位面败北保底": {"partner_flags": {"per_plane_first_loss_protection": True}},
+    "汪汪丹·洗敌方词缀": {"strip_enemy_affix": 1, "partner_flags": {"enemy_difficulty_reduced": True}},
+    "汪汪丹·减敌人难度": {"enemy_diff_delta": -4, "partner_flags": {"enemy_difficulty_reduced": True}},
+    "汪汪丹·降敌人星级": {"enemy_hp_mult": 0.92, "enemy_atk_mult": 0.94, "partner_flags": {"enemy_difficulty_reduced": True}},
+    "姬奇猫·品尝咖啡": {"partner_flags": {"partner_coffee_tasting": True, "tea_break_stages": ["1-6", "2-6"]}},
+    "姬奇猫·特殊咖啡": {"partner_flags": {"partner_special_coffee": True, "tea_break_stages": ["1-6", "2-6"]}, "instant_gold": 3},
+    "杨叔·坍缩奇点": {"partner_flags": {"partner_scaling_item": True}, "per_node_dps_bonus": 0.015},
+    "杨叔·黑洞乱流格": {"partner_flags": {"bench_mutate_same_cost_slot": True}},
+    "杨叔·人才黑洞(同费)": {"partner_flags": {"shop_same_cost_portal": True}},
+    "杨叔·人才黑洞格(3/4/5费)": {"partner_flags": {"shop_high_cost_portal": True}},
+    "杨叔·贝洛伯格机器人": {"partner_flags": {"hypercarry_action_advance": True}},
+    "杨叔·常规机械支援": {"enemy_diff_delta": -3, "team_dps_mult": 1.05, "partner_flags": {"partner_mech_support": True}},
+    "杨叔·高规格机械支援": {"enemy_diff_delta": -5, "team_dps_mult": 1.08, "partner_flags": {"partner_mech_support": True}},
+    "周天鸽·策略提前": {"partner_flags": {"early_strategy_node": True}},
+    "周天鸽·奖励节点提前": {"instant_gold": 5, "partner_flags": {"early_reward_node": True}},
+    "周天鸽·补给阶段提前": {"basic_item_drops": 1, "partner_flags": {"early_supply_node": True}},
+    "周天鸽·拉条失败补偿": {"instant_gold": 6, "basic_item_drops": 1, "partner_flags": {"partner_bonus_gift_drop": True}},
+    "菇菇兔·商店故障每4秒刷": {"partner_flags": {"shop_auto_refresh_4s": True}},
+    "菇菇兔·首次刷策略升品质": {"partner_flags": {"strategy_first_reroll_upgrade": True}},
+    "泡泡狼·强力主角光环": {"partner_flags": {"boosted_protagonist_halo_pool": True}},
+    "泡泡狼·狂化变弱化": {"enemy_hp_mult": 0.90, "enemy_atk_mult": 0.92, "partner_flags": {"enemy_nodes_weakened": True}},
+    "泡泡狼·乱流简易装备": {"basic_item_drops": 2, "partner_flags": {"turbulent_basic_items": True}},
+    "泡泡狼·敌人变扑满": {"partner_flags": {"extra_trotter_gold_income": True}},
+    "泡泡狼·随机品质策略": {"partner_flags": {"partner_extra_strategy_offer": True, "tea_break_stages": ["1-6", "2-6"]}},
+    "泡泡狼·改造投资策略": {"next_strategy_upgrade": 1, "partner_flags": {"partner_hacked_strategies": True}},
+    "绯绯狐·一位面补给变星徽": {"partner_flags": {"supply_emblem_conversion": 1, "supply_emblem_plane": 1}},
+    "绯绯狐·一位面补给变2星徽": {"partner_flags": {"supply_emblem_conversion": 2, "supply_emblem_plane": 1}},
+    "绯绯狐·二位面补给变星徽": {"partner_flags": {"supply_emblem_conversion": 1, "supply_emblem_plane": 2}},
+    "绯绯狐·补给变2星角色": {"partner_flags": {"supply_2star_unit_conversion": True}},
+    "绯绯狐·补给变3星1费": {"partner_flags": {"supply_3star_1cost_conversion": True}},
+    "绯绯狐·一位面补给全4费": {"partner_flags": {"supply_4cost_plane1": True}},
+    "绯绯狐·二位面补给全5费": {"partner_flags": {"supply_5cost_plane2": True}},
+    "绷带猫·首次合装返散件": {"partner_flags": {"first_craft_refund_component": True}},
+    "绷带猫·简易装变武装箱": {"basic_item_drops": 1, "partner_flags": {"basic_item_to_chest": True}},
+    "绷带猫·补给角色全变装备箱": {"partner_flags": {"supply_units_to_item_chests": True}},
+    "珠珠鱼·3个实习生投影仪": {"hero_copies": 3, "partner_flags": {"partner_duplicator_granted": True}},
+    "珠珠鱼·临摹场上获1星复制": {"partner_flags": {"partner_roster_copy": True, "tea_break_stages": ["2-6"]}},
+    "珠珠鱼·2个员工投影仪": {"partner_flags": {"partner_duplicator_plane2": 2}},
+    "珠珠鱼·1个完美投影仪": {"partner_flags": {"partner_duplicator_plane3": 2}},
+    "珠珠鱼·珠珠鱼的宝库": {"partner_flags": {"partner_treasure_vault": True}},
+    "不死狼·常规委托": {"partner_flags": {"partner_bounty_quest": "normal"}},
+    "不死狼·高难委托": {"enemy_hp_mult": 1.05, "partner_flags": {"partner_bounty_quest": "hard"}},
+}
 
 def parse_adventure_effect(name: str) -> Dict[str, Any]:
-    return dict(_ADVENTURE_PRESETS.get(str(name or "").strip(), {"team_dps_mult": 1.02, "team_ehp_mult": 1.02}))
+    clean = str(name or "").strip()
+    if clean in _ADVENTURE_VARIANT_EFFECTS:
+        return dict(_ADVENTURE_VARIANT_EFFECTS[clean])
+    base = clean.split("·", 1)[0].strip()
+    return dict(_ADVENTURE_PRESETS.get(base, {"team_dps_mult": 1.02, "team_ehp_mult": 1.02}))

@@ -16,11 +16,11 @@
     "5": 20,
     "6": 40,
     "7": 60,
-    "8": 80,
-    "9": 100,
+    "8": 72,
+    "9": 84,
     "10": null
   },
-  "exp_to_next_level_source": "user_confirmed",
+  "exp_to_next_level_source": "s2_verified_lv8_9_rest_estimated",
   "natural_exp_per_round": 2,
   "natural_exp_per_round_source": "estimated",
   "buy_exp_cost": 4,
@@ -88,20 +88,17 @@
     "3": {
       "1star": 3,
       "2star": 8,
-      "3star": 26,
-      "4star": 80
+      "3star": 26
     },
     "4": {
       "1star": 4,
       "2star": 11,
-      "3star": 35,
-      "4star": 107
+      "3star": 35
     },
     "5": {
       "1star": 5,
       "2star": 14,
-      "3star": 44,
-      "4star": 134
+      "3star": 44
     }
   },
   "sell_refund_table_source": "user_confirmed",
@@ -127,12 +124,36 @@
     "default_copies_per_card": 9,
     "crystal_drop_independent_of_shop": true,
     "shop_slots": 5,
-    "population_equals_level": true
+    "population_equals_level": true,
+    "copies_by_cost": {
+      "1": 30,
+      "2": 25,
+      "3": 18,
+      "4": 10,
+      "5": 9
+    },
+    "boss_clear_exp_bonus": 10
   },
   "manual_overrides": [
     "economy.initial_level",
     "economy.win_streak_bonus",
     "economy.interest",
     "economy.loss_streak_bonus"
-  ]
+  ],
+  "boss_clear_exp_bonus": 10,
+  "boss_clear_exp_bonus_source": "s2_verified",
+  "max_star_by_cost": {
+    "1": 4,
+    "2": 4,
+    "3": 3,
+    "4": 3,
+    "5": 3
+  },
+  "max_star_by_cost_source": "s2_verified_only_1_2_cost_4star",
+  "overclock_gambit_rules": {
+    "disable_interest": true,
+    "allow_rank_up": false,
+    "shortened_mode": true,
+    "source": "s2_verified"
+  }
 }

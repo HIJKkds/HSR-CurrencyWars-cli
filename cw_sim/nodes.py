@@ -53,6 +53,13 @@ def generate_stage_mineral_orbs(env: Any, stage_spec: Dict[str, Any], *, plane: 
         spec, from_pool = env.pool.draw_crystal_hero_tracked(env.level, rng, three_star_roles=env.get_three_star_roles())
         if spec is not None: orbs.append(SimMineralOrb(kind="hero", value=spec.name, source="crystal_drop", drawn_from_pool=from_pool))
     if plane >= 2 and node_type in ("boss", "encounter") and rng.random() < 0.25: orbs.append(SimMineralOrb(kind="wrench", value="拆装扳手", source="utility_drop"))
+    if plane >= 2 and node_type == "boss" and env.bundle.advanced_items and rng.random() < 0.12:
+        orbs.append(SimMineralOrb(kind="advanced_item", value=f"{rng.choice(sorted(env.bundle.advanced_items))}·特权", source="boss_privileged_drop"))
+    bonus_orb_prob = float(getattr(env, "effect_flags", {}).get("crystal_bonus_orb_prob", 0.0) or 0.0)
+    if bonus_orb_prob > 0.0 and orbs and rng.random() < bonus_orb_prob:
+        orbs.append(SimMineralOrb(kind="gold", value=rng.randint(2, 4), source="crystal_miner_bonus"))
+        if rng.random() < 0.08 and env.bundle.advanced_items:
+            orbs.append(SimMineralOrb(kind="advanced_item", value=rng.choice(sorted(env.bundle.advanced_items)), source="crystal_miner_prismatic"))
     return orbs
 
 def _choose_modal_with_noise(env: Any, agent: Any, modal_kind: str, options: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -81,40 +88,117 @@ def _resolve_env_select(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
     env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="env"))
     return f"env:{title}", 1.0
 
-def _resolve_strategy_select(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
+_QUALITY_ORDER = ("silver", "gold", "prismatic")
+_QUALITY_ALIASES = {"白银": "silver", "silver": "silver", "黄金": "gold", "gold": "gold", "棱彩": "prismatic", "prismatic": "prismatic", "彩": "prismatic"}
+
+def _norm_quality(val: Any) -> str:
+    return _QUALITY_ALIASES.get(str(val or "").strip().lower(), "")
+
+def _filter_strategy_pool(env: Any, forced_quality: str = "") -> List[Dict[str, Any]]:
+    cards = list(env.bundle.strategy_cards or ())
+    if not cards: return []
+    q = _norm_quality(forced_quality)
+    if not q:
+        idx = int(getattr(env.modifiers, "strategy_picks_done", 0) or 0)
+        ov = getattr(env.modifiers, "strategy_quality_overrides", {}) or {}
+        q = _norm_quality(ov.get(idx) or ov.get(-1) or "")
+    up = int(getattr(env.modifiers, "next_strategy_upgrade", 0) or 0)
+    if up > 0:
+        cur_i = _QUALITY_ORDER.index(q) if q in _QUALITY_ORDER else 0
+        q = _QUALITY_ORDER[min(len(_QUALITY_ORDER) - 1, cur_i + up)]
+    if q:
+        filtered = [c for c in cards if _norm_quality(c.get("rarity") or c.get("tier") or "") == q]
+        if filtered: return filtered
+    return cards
+
+def _resolve_strategy_select(env: Any, agent: Any, forced_quality: str = "") -> Optional[Tuple[str, float]]:
     if not env.bundle.strategy_cards: return None
-    opts = _draw_or_refresh(env, agent, "strategy_select", env.bundle.strategy_cards, _modal_count(env, "strategy_choices", 3), exclude=set(env.modifiers.selected_strategies))
+    pool = _filter_strategy_pool(env, forced_quality=forced_quality)
+    excl = set(env.modifiers.selected_strategies)
+    k = _modal_count(env, "strategy_choices", 3)
+    opts = _draw_modal_options(pool, k, env.rng, exclude=excl)
+    if opts and hasattr(agent, "should_refresh_modal") and agent.should_refresh_modal("strategy_select", opts, env):
+        seen = excl | {_card_title(o) for o in opts}
+        if (env.modifiers.partner_flags or {}).get("strategy_first_reroll_upgrade"):
+            cur_q = _norm_quality(opts[0].get("rarity") or opts[0].get("tier") or "") or "silver"
+            nxt_q = _QUALITY_ORDER[min(len(_QUALITY_ORDER) - 1, _QUALITY_ORDER.index(cur_q) + 1)]
+            pool = _filter_strategy_pool(env, forced_quality=nxt_q)
+        opts = _draw_modal_options(pool, k, env.rng, exclude=seen) or opts
     if not opts: return None
     chosen = _choose_modal_with_noise(env, agent, "strategy_select", opts); title = _card_title(chosen)
+    env.modifiers.strategy_picks_done = int(getattr(env.modifiers, "strategy_picks_done", 0) or 0) + 1
+    if int(getattr(env.modifiers, "next_strategy_upgrade", 0) or 0) > 0:
+        env.modifiers.next_strategy_upgrade = 0
     if title:
         env.modifiers.selected_strategies.append(title)
         if hasattr(env, "_update_enemy_difficulty_from_option"): env._update_enemy_difficulty_from_option(title, chosen)
-    env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="strategy")); return f"strategy:{title}", 1.0
+    eff = parse_modal_effect(title, _card_desc(chosen), kind="strategy")
+    env.apply_effect_delta(eff)
+    if eff.get("immediate_strategy_quality"):
+        _resolve_strategy_select(env, agent, forced_quality=str(eff["immediate_strategy_quality"]))
+    return f"strategy:{title}", 1.0
 
-def _resolve_supply(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
+def _resolve_supply(env: Any, agent: Any, plane: int = 1) -> Optional[Tuple[str, float]]:
     rng: random.Random = env.rng
-    try: n_opts = max(1, int((getattr(env.bundle, "supply_cfg", {}) or {}).get("option_count", 5) or 5))
-    except (TypeError, ValueError): n_opts = 5
+    pflags = getattr(env.modifiers, "partner_flags", {}) or {}
+    try: base_opts = max(1, int((getattr(env.bundle, "supply_cfg", {}) or {}).get("option_count", 5) or 5))
+    except (TypeError, ValueError): base_opts = 5
+    n_opts = max(2, base_opts + int(getattr(env.modifiers, "supply_option_delta", 0) or 0))
+    pref_cost: Optional[int] = None
+    if pflags.get("supply_4cost_plane1") and plane == 1: pref_cost = 4
+    elif pflags.get("supply_5cost_plane2") and plane == 2: pref_cost = 5
+    elif pflags.get("supply_3star_1cost_conversion") and plane in (1, 2): pref_cost = 1
+    emb_conv = int(pflags.get("supply_emblem_conversion", 0) or 0)
+    emb_plane = int(pflags.get("supply_emblem_plane", 0) or 0)
+    units_to_chests = bool(pflags.get("supply_units_to_item_chests"))
+    extra_items = int(getattr(env.modifiers, "supply_extra_items", 0) or 0)
     opts: List[Dict[str, Any]] = []; drawn_from_pool: Dict[str, int] = {}
     for idx in range(n_opts):
-        hero, from_pool = env.pool.draw_crystal_hero_tracked(env.level, rng, three_star_roles=env.get_three_star_roles())
+        hero, from_pool = (None, False) if units_to_chests else env.pool.draw_crystal_hero_tracked(env.level, rng, preferred_cost=pref_cost, three_star_roles=env.get_three_star_roles())
         if hero is not None and from_pool: drawn_from_pool[hero.name] = drawn_from_pool.get(hero.name, 0) + 1
-        item = rng.choice(env.bundle.basic_items) if env.bundle.basic_items else "折叠小刀"
-        if idx == n_opts - 1 and env.bundle.emblems and rng.random() < 0.30: item = rng.choice(sorted(env.bundle.emblems.keys()))
-        title = f"{hero.name if hero else '随机英雄'}+{item}"; opts.append({"title": title, "name": title, "hero": hero.name if hero else None, "drawn_from_pool": from_pool, "item": item, "weight": 50.0})
-    chosen = _choose_modal_with_noise(env, agent, "supply", opts); granted = str(chosen.get("hero") or "") if chosen else ""
-    granted_from_pool = bool(chosen.get("drawn_from_pool", True)) if chosen else False
-    if granted:
-        spec = env.bundle.characters.get(granted)
-        if spec is None: granted = ""; granted_from_pool = False
+        items_list: List[str] = []
+        if emb_conv > 0 and (emb_plane == 0 or emb_plane == plane) and env.bundle.emblems:
+            for _ in range(emb_conv): items_list.append(rng.choice(sorted(env.bundle.emblems.keys())))
         else:
-            if not granted_from_pool: env.generated_hero_copies += 1
+            item = rng.choice(env.bundle.basic_items) if env.bundle.basic_items else "折叠小刀"
+            if idx == n_opts - 1 and env.bundle.emblems and rng.random() < 0.30: item = rng.choice(sorted(env.bundle.emblems.keys()))
+            items_list.append(item)
+        if units_to_chests and env.bundle.basic_items:
+            items_list.append(rng.choice(env.bundle.basic_items))
+        for _ in range(extra_items):
+            if env.bundle.basic_items: items_list.append(rng.choice(env.bundle.basic_items))
+        title = f"{hero.name if hero else '武装箱'}+{'+'.join(items_list)}"
+        opts.append({"title": title, "name": title, "hero": hero.name if hero else None, "drawn_from_pool": from_pool, "item": items_list[0], "items": items_list, "weight": 50.0})
+    chosen = _choose_modal_with_noise(env, agent, "supply", opts)
+    all_in = int(getattr(env.modifiers, "supply_all_in_remaining", 0) or 0) > 0
+    if all_in:
+        env.modifiers.supply_all_in_remaining -= 1
+        to_grant = list(opts)
+    else:
+        to_grant = [chosen] if chosen else []
+        salvage_n = int(getattr(env.modifiers, "supply_salvage_count", 0) or 0)
+        if salvage_n > 0 and chosen is not None:
+            others = [o for o in opts if o is not chosen]
+            if others: to_grant.extend(rng.sample(others, k=min(salvage_n, len(others))))
+    kept_from_pool: Dict[str, int] = {}
+    for pick in to_grant:
+        granted = str(pick.get("hero") or "")
+        granted_from_pool = bool(pick.get("drawn_from_pool", True))
+        if granted and granted in env.bundle.characters:
+            spec = env.bundle.characters[granted]
+            if granted_from_pool: kept_from_pool[granted] = kept_from_pool.get(granted, 0) + 1
+            else: env.generated_hero_copies += 1
             env.add_hero_to_roster(spec)
+            if pflags.get("supply_2star_unit_conversion"):
+                for _ in range(2): env._acquire_hero_copy(spec)
+            elif pflags.get("supply_3star_1cost_conversion") and plane in (1, 2) and spec.cost == 1:
+                for _ in range(8): env._acquire_hero_copy(spec)
+        for it in (pick.get("items") or ([pick.get("item")] if pick.get("item") else [])):
+            if it: env.add_item_to_bag(str(it))
     for hero_name in sorted(drawn_from_pool):
-        refund = drawn_from_pool[hero_name] - (1 if (hero_name == granted and granted_from_pool) else 0)
+        refund = drawn_from_pool[hero_name] - kept_from_pool.get(hero_name, 0)
         if refund > 0: env.pool.return_sold_unit(hero_name, refund)
     if not chosen: return None
-    if chosen.get("item"): env.add_item_to_bag(str(chosen["item"]))
     return f"supply:{chosen.get('title')}", 1.0
 
 def _resolve_encounter(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
@@ -125,7 +209,8 @@ def _resolve_encounter(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
         opts.append({"title": name, "name": name, "risk": risk, "drop_mult": drop_mult, "enemy_mult": enemy_mult, "gold": int(tier.get("gold_bonus", 0) or 0), "items": max(0, int(round(drop_mult))), "weight": 60.0 if risk == "low" else 75.0})
     chosen = _choose_modal_with_noise(env, agent, "encounter", opts) or opts[0]; gold = max(0, int(chosen.get("gold", 0) or 0)); items = max(0, int(chosen.get("items", 1) or 0))
     # Defer encounter loot until combat victory (losing an encounter must not pay out victory rewards)
-    env._pending_encounter_reward = (gold, items)
+    tier_bonus = int(getattr(env.modifiers, "encounter_reward_tier_bonus", 0) or 0)
+    env._pending_encounter_reward = (gold + 2 * tier_bonus, items + tier_bonus)
     _chosen_enemy = chosen.get("enemy_mult")
     return f"encounter:{_card_title(chosen)}", (1.0 if _chosen_enemy is None else float(_chosen_enemy))
 
@@ -166,16 +251,28 @@ def _resolve_chimera_garden(env: Any, agent: Any, plane: int) -> Optional[Tuple[
 
 def _resolve_protagonist_halo(env: Any, agent: Any) -> Optional[Tuple[str, float]]:
     if not env.bundle.halo_cards or not env.field_units: return None
-    rng, k = env.rng, _modal_count(env, "halo_choices", 3); refresh_cost = int((getattr(env.bundle, "modal_meta", {}) or {}).get("halo_refresh_cost", 1) or 1); opts = _draw_modal_options(env.bundle.halo_cards, k, rng)
+    rng, k = env.rng, _modal_count(env, "halo_choices", 3); refresh_cost = int((getattr(env.bundle, "modal_meta", {}) or {}).get("halo_refresh_cost", 1) or 1)
+    halo_pool = list(env.bundle.halo_cards)
+    if (getattr(env.modifiers, "partner_flags", {}) or {}).get("boosted_protagonist_halo_pool") and getattr(env.bundle, "halo_rules", None):
+        strong = [c for c in halo_pool if str((env.bundle.halo_rules.get(_card_title(c)) or {}).get("impact_level") or "") in ("critical", "high")]
+        if len(strong) >= k: halo_pool = strong
+    opts = _draw_modal_options(halo_pool, k, rng)
     if not opts: return None
     for _ in range(2):
         if env.gold < refresh_cost or not hasattr(agent, "should_refresh_modal"): break
         if not agent.should_refresh_modal("protagonist_halo", opts, env): break
-        env.gold -= refresh_cost; new_opts = _draw_modal_options(env.bundle.halo_cards, k, rng, exclude={_card_title(o) for o in opts})
+        env.gold -= refresh_cost; new_opts = _draw_modal_options(halo_pool, k, rng, exclude={_card_title(o) for o in opts})
         if not new_opts: break
         opts = new_opts
-    chosen = _choose_modal_with_noise(env, agent, "protagonist_halo", opts) or opts[0]; target_role = agent.choose_halo_target(env, chosen) if hasattr(agent, "choose_halo_target") else ""
-    title = _card_title(chosen); env.modifiers.selected_halos.append((title, target_role)); env.apply_effect_delta(parse_modal_effect(title, _card_desc(chosen), kind="halo")); return f"halo:{title}->{target_role}", 1.0
+    chosen = _choose_modal_with_noise(env, agent, "protagonist_halo", opts) or opts[0]
+    target_role = agent.choose_halo_target(env, chosen) if hasattr(agent, "choose_halo_target") else ""
+    if not target_role and env.field_units:
+        target_role = max(env.field_units, key=lambda u: (int(u.star or 1), int(u.cost or 1), len(u.equipped_items or ()))).role_name
+    title = _card_title(chosen); desc = _card_desc(chosen)
+    if hasattr(env, "apply_protagonist_halo"):
+        actual_role = env.apply_protagonist_halo(title, desc, target_role)
+        return f"halo:{title}->{actual_role}", 1.0
+    env.modifiers.selected_halos.append((title, target_role)); env.apply_effect_delta(parse_modal_effect(title, desc, kind="halo")); return f"halo:{title}->{target_role}", 1.0
 
 def _resolve_train_shop(env: Any, agent: Any) -> Tuple[str, float]:
     rng: random.Random = env.rng; cfg = _modal_section(env, "train_shop"); k = _cfg_int(cfg, "option_count", 3, lo=1, hi=6); gold_value = _cfg_int(cfg, "gold_value", 3, lo=1, hi=30)
@@ -235,8 +332,8 @@ def _resolve_boss_preview(env: Any, stage_id: str, plane: int) -> Tuple[str, flo
     preview = {"stage_id": stage_id, "plane": plane, "boss_enemy_mult": round(float(env.modifiers.boss_enemy_mult), 4), "plane_enemy_mult": round(float(env.modifiers.plane_enemy_mults.get(plane, 1.0)), 4), "affixes": list(env.modifiers.active_affixes)[:6]}
     env.boss_preview = preview; return f"boss_preview:{stage_id}(x{preview['boss_enemy_mult']})", 1.0
 
-_MODAL_HANDLERS = {"env_select": _resolve_env_select, "strategy_select": _resolve_strategy_select, "supply": _resolve_supply, "encounter": _resolve_encounter, "protagonist_halo": _resolve_protagonist_halo, "train_shop": _resolve_train_shop, "equipment_reforge": _resolve_equipment_reforge}
-_PLANE_HANDLERS = {"tea_break": _resolve_tea_break, "chimera_garden": _resolve_chimera_garden}
+_MODAL_HANDLERS = {"env_select": _resolve_env_select, "strategy_select": _resolve_strategy_select, "encounter": _resolve_encounter, "protagonist_halo": _resolve_protagonist_halo, "train_shop": _resolve_train_shop, "equipment_reforge": _resolve_equipment_reforge}
+_PLANE_HANDLERS = {"tea_break": _resolve_tea_break, "chimera_garden": _resolve_chimera_garden, "supply": _resolve_supply}
 
 def resolve_modal_node(env: Any, agent: Any, modal_kind: str, *, stage_id: str, plane: int) -> Tuple[Optional[str], float]:
     kind = str(modal_kind or "").strip()

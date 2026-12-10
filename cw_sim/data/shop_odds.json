@@ -119,12 +119,32 @@
     "default_copies_per_card": 9,
     "crystal_drop_independent_of_shop": true,
     "shop_slots": 5,
-    "population_equals_level": true
+    "population_equals_level": true,
+    "copies_by_cost": {
+      "1": 30,
+      "2": 25,
+      "3": 18,
+      "4": 10,
+      "5": 9
+    }
   },
   "manual_overrides": [
     "shop.default_copies_per_card",
     "shop.crystal_drop_independent_of_shop",
     "shop.shop_slots",
     "shop.population_by_level"
-  ]
+  ],
+  "copies_by_cost": {
+    "1": 30,
+    "2": 25,
+    "3": 18,
+    "4": 10,
+    "5": 9
+  },
+  "copies_by_cost_source": "s2_community_consensus",
+  "non_shop_roles": [
+    "帕姆王",
+    "丹恒·腾荒"
+  ],
+  "non_shop_roles_note": "帕姆王仅从开拓力商店获取；丹恒·腾荒为双龙羁绊召唤伴生单位，不进常规商店池"
 }

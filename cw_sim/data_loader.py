@@ -11,7 +11,7 @@ __all__ = [ "SimDataBundle", "load_sim_data", "is_zero_equip_slot_role", "equip_
 _DEFAULT_SIM_DATA_DIR = Path(__file__).resolve().parent / "data"
 _MIDDLE_DOTS = ("•", "・", "‧", "∙", "⋅", "·", "\u2027", "\u2219")
 _FALLBACK_ALIASES: Dict[str, str] = { "开拓者": "开拓者·欢愉", "三月七": "三月七·巡猎", "知更鸟": "知更鸟·晴歌", "砂金": "砂金·戏浪", "刃": "千冶·刃", "千冶": "千冶·刃", "阮•梅": "阮·梅", "阮·梅": "阮·梅", "阮梅": "阮·梅", }
-_SELL_REFUND_HARD_RULE: Dict[int, Dict[int, int]] = { 1: {1: 1, 2: 3, 3: 9}, 2: {1: 2, 2: 5, 3: 17}, 3: {1: 3, 2: 8, 3: 26}, 4: {1: 4, 2: 11, 3: 35}, 5: {1: 5, 2: 14, 3: 44}, }
+_SELL_REFUND_HARD_RULE: Dict[int, Dict[int, int]] = { 1: {1: 1, 2: 3, 3: 9, 4: 27}, 2: {1: 2, 2: 5, 3: 17, 4: 53}, 3: {1: 3, 2: 8, 3: 26}, 4: {1: 4, 2: 11, 3: 35}, 5: {1: 5, 2: 14, 3: 44}, }
 _SELL_REFUND_TABLE = {str(c): {str(s): int(v) for s, v in stars.items()} for c, stars in _SELL_REFUND_HARD_RULE.items()}
 
 def _normalize_name(name: str) -> str:
@@ -23,6 +23,15 @@ def _read_json(path: Path, default: Any) -> Any:
     if not path.is_file(): return default
     try: return json.loads(path.read_text(encoding="utf-8"))
     except Exception: return default
+
+def _read_yaml(path: Path, default: Any) -> Any:
+    if not path.is_file(): return default
+    try:
+        import yaml  # type: ignore
+        out = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return out if out is not None else default
+    except Exception:
+        return default
 
 def _as_int(value: Any) -> Optional[int]:
     if isinstance(value, bool) or value is None: return None
@@ -49,7 +58,7 @@ def _norm_sell_table(raw: Any) -> Dict[str, Dict[str, int]]:
         parsed = {}
         for sk, val in smap.items():
             clean = str(sk).replace("star", "").strip()
-            if clean in ("1", "2", "3"):
+            if clean in ("1", "2", "3") or (clean == "4" and str(ck) in ("1", "2")):
                 try: parsed[clean] = int(val)
                 except (TypeError, ValueError): pass
         if parsed: out[str(ck)] = parsed
@@ -75,7 +84,7 @@ class SimDataBundle:
     chimera_cfg: Dict[str, Any] = field(default_factory=dict); supply_cfg: Dict[str, Any] = field(default_factory=dict); encounter_cfg: Dict[str, Any] = field(default_factory=dict)
     modal_meta: Dict[str, Any] = field(default_factory=dict); hard_rules: Dict[str, Any] = field(default_factory=dict); community_samples: List[Dict[str, Any]] = field(default_factory=list)
     guide_prior: Dict[str, Any] = field(default_factory=dict); bond_tier_effects: Dict[str, Dict[int, str]] = field(default_factory=dict); bosses: Dict[str, Any] = field(default_factory=dict)
-    mechanics: Dict[str, Any] = field(default_factory=dict); modal_configs: Dict[str, Any] = field(default_factory=dict); equipment: Dict[str, Any] = field(default_factory=dict); boss_counters: Dict[str, Any] = field(default_factory=dict); affix_priors: Dict[str, Any] = field(default_factory=dict); account_power_spikes: Dict[str, Any] = field(default_factory=dict); equipment_scaling_curves: Dict[str, Any] = field(default_factory=dict); special_entities_and_modals: Dict[str, Any] = field(default_factory=dict); bond_viability_priors: Dict[str, Any] = field(default_factory=dict); emblem_synergy_priors: Dict[str, Any] = field(default_factory=dict); investment_synergy_conflicts: Dict[str, Any] = field(default_factory=dict)
+    mechanics: Dict[str, Any] = field(default_factory=dict); modal_configs: Dict[str, Any] = field(default_factory=dict); equipment: Dict[str, Any] = field(default_factory=dict); boss_counters: Dict[str, Any] = field(default_factory=dict); affix_priors: Dict[str, Any] = field(default_factory=dict); account_power_spikes: Dict[str, Any] = field(default_factory=dict); equipment_scaling_curves: Dict[str, Any] = field(default_factory=dict); special_entities_and_modals: Dict[str, Any] = field(default_factory=dict); bond_viability_priors: Dict[str, Any] = field(default_factory=dict); emblem_synergy_priors: Dict[str, Any] = field(default_factory=dict); investment_synergy_conflicts: Dict[str, Any] = field(default_factory=dict); partner_rules: Dict[str, Dict[str, Any]] = field(default_factory=dict); partner_variants: Dict[str, Dict[str, Any]] = field(default_factory=dict); halo_rules: Dict[str, Dict[str, Any]] = field(default_factory=dict); investment_rules: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     @property
     def zero_equip_slot_roles(self) -> Tuple[str, ...]:
         raw = self.mechanics.get("zero_equip_slot_roles"); return tuple(str(r) for r in raw if str(r).strip()) if isinstance(raw, (list, tuple)) and raw else tuple(ZERO_EQUIP_SLOT_ROLES)
@@ -107,15 +116,16 @@ class SimDataBundle:
         tiers = (self.combat_benchmark or {}).get("difficulty_map") or {}; key = str(difficulty or ""); tier = tiers.get(key)
         if isinstance(tier, dict): return dict(tier)
         if key.startswith("A8_") and key[3:].isdigit():
-            lvl = int(key[3:])
+            lvl = max(1, min(50, int(key[3:])))
             ref = dict(tiers.get("A8_20") or {"enemy_hp_mult": 1.75, "enemy_atk_mult": 1.5, "enemy_speed_pct": 40.0, "hp_loss_mult": 1.1, "affix_count": 4})
-            if lvl > 20:
-                delta = float(lvl - 20)
-                ref["enemy_hp_mult"] = round(float(ref.get("enemy_hp_mult", 1.75)) * (1.0 + 0.022 * delta + 0.00045 * (delta ** 2)), 4)
-                ref["enemy_atk_mult"] = round(float(ref.get("enemy_atk_mult", 1.5)) * (1.0 + 0.014 * delta + 0.00020 * (delta ** 2)), 4)
-                ref["enemy_speed_pct"] = round(float(ref.get("enemy_speed_pct", 40.0)) + 0.8 * delta, 2)
-                ref["hp_loss_mult"] = round(float(ref.get("hp_loss_mult", 1.1)) + 0.005 * delta, 4)
-                ref["affix_count"] = int(ref.get("affix_count", 4)) + (1 if lvl >= 35 else 0) + (1 if lvl >= 50 else 0)
+            # Real WC1 (+2103%) -> WC20 (+6119%) -> WC50 (+35705%) exponential ratio anchored to A8_20
+            wc_hp_ratio = (1.058 ** (lvl - 20))
+            ref["enemy_hp_mult"] = round(float(ref.get("enemy_hp_mult", 1.75)) * wc_hp_ratio, 4)
+            delta = float(lvl - 20)
+            ref["enemy_atk_mult"] = round(max(0.75, float(ref.get("enemy_atk_mult", 1.5)) * (1.0 + 0.016 * delta + (0.00022 * (delta ** 2) if delta > 0 else 0.0))), 4)
+            ref["enemy_speed_pct"] = round(max(15.0, float(ref.get("enemy_speed_pct", 40.0)) + 0.8 * delta), 2)
+            ref["hp_loss_mult"] = round(max(0.95, float(ref.get("hp_loss_mult", 1.1)) + 0.005 * delta), 4)
+            ref["affix_count"] = int(ref.get("affix_count", 4)) + (1 if lvl >= 35 else 0) + (1 if lvl >= 50 else 0)
             return ref
         base = dict(tiers.get("standard") or {}); base.setdefault("affix_count", 0); return base
     def affix_count_for_difficulty(self, difficulty: str) -> int: count = _as_int(self.difficulty_tier(difficulty).get("affix_count")); return int(count) if count is not None else 0
@@ -242,16 +252,17 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
         if bond: emblems[str(emb_name)] = bond
     raw_econ = _read_json(root / "economy_tables.json", {}); econ = raw_econ if isinstance(raw_econ, dict) else {}
     def _eint(key: str, default: int) -> int: return int(econ.get(key, default) or default)
-    economy: Dict[str, Any] = { "initial_level": 3, "max_level": _eint("max_level", 10), "exp_to_next_level": {"1": 2, "2": 2, "3": 6, "4": 10, "5": 20, "6": 36, "7": 48, "8": 76, "9": 84},
-      "natural_exp_per_round": _eint("natural_exp_per_round", 2), "buy_exp_cost": _eint("buy_exp_cost", 4), "buy_exp_gain": _eint("buy_exp_gain", 4), "refresh_cost": _eint("refresh_cost", 2),
+    economy: Dict[str, Any] = { "initial_level": 3, "max_level": _eint("max_level", 10), "exp_to_next_level": {"1": 2, "2": 2, "3": 4, "4": 6, "5": 20, "6": 40, "7": 60, "8": 72, "9": 84},
+      "natural_exp_per_round": _eint("natural_exp_per_round", 2), "boss_clear_exp_bonus": _eint("boss_clear_exp_bonus", 10), "buy_exp_cost": _eint("buy_exp_cost", 4), "buy_exp_gain": _eint("buy_exp_gain", 4), "refresh_cost": _eint("refresh_cost", 2),
       "base_round_income": econ.get("base_round_income") or {"1": 4, "2": 5, "3": 6, "boss": 7}, "win_streak_bonus": {"1": 1, "2": 2, "3": 3}, "loss_streak_bonus": None,
       "interest": {"step": 10, "bonus_per_step": 1, "max_bonus": 5},
+      "max_star_by_cost": econ.get("max_star_by_cost") or {"1": 4, "2": 4, "3": 3, "4": 3, "5": 3},
       "sell_refund_table": _enforce_sell_refund_rule(_norm_sell_table(econ.get("sell_refund_table")), econ.get("sell_refund_table_source")), }
     if isinstance(econ.get("exp_to_next_level"), dict):
         for lk, val in econ["exp_to_next_level"].items():
             if val is not None: economy["exp_to_next_level"][str(lk)] = int(val)
     raw_odds = _read_json(root / "shop_odds.json", {}); odds = raw_odds if isinstance(raw_odds, dict) else {}
-    shop_odds: Dict[str, Any] = { "default_copies_per_card": 9, "crystal_drop_independent_of_shop": True, "shop_slots": int(odds.get("shop_slots", 5) or 5),
+    shop_odds: Dict[str, Any] = { "default_copies_per_card": 9, "copies_by_cost": odds.get("copies_by_cost") or {"1": 30, "2": 25, "3": 18, "4": 10, "5": 9}, "non_shop_roles": list(odds.get("non_shop_roles") or ["帕姆王", "丹恒·腾荒"]), "crystal_drop_independent_of_shop": True, "shop_slots": int(odds.get("shop_slots", 5) or 5),
       "population_by_level": {str(i): i for i in range(1, 11)}, "population_source": "user_confirmed_level_equals_pop",
       "level_cost_odds": odds.get("level_cost_odds") if isinstance(odds.get("level_cost_odds"), dict) else { "1": {"1": 100}, "2": {"1": 100}, "3": {"1": 100},
       "4": {"1": 65, "2": 25, "3": 10}, "5": {"1": 45, "2": 33, "3": 20, "4": 2}, "6": {"1": 30, "2": 40, "3": 25, "4": 5}, "7": {"1": 19, "2": 30, "3": 40, "4": 10, "5": 1},
@@ -335,10 +346,27 @@ def load_sim_data(data_dir: Optional[Path] = None) -> SimDataBundle:
     bond_viability_priors = _read_json(ssot_root / "ml" / "priors" / "bond_viability_priors.json", {})
     emblem_synergy_priors = _read_json(ssot_root / "ml" / "priors" / "emblem_synergy_priors.json", {})
     investment_synergy_conflicts = _read_json(ssot_root / "ml" / "priors" / "investment_synergy_conflicts.json", {})
+    raw_partner_rules = _read_yaml(ssot_root / "partner_rules.yaml", {})
+    partner_rules: Dict[str, Dict[str, Any]] = {}
+    for _pr in (raw_partner_rules.get("rules") or []) if isinstance(raw_partner_rules, dict) else []:
+        if isinstance(_pr, dict) and _pr.get("display_label"):
+            partner_rules[str(_pr["display_label"]).strip()] = dict(_pr)
+    raw_partner_variants = _read_json(ssot_root / "partner_variants.json", {})
+    partner_variants: Dict[str, Dict[str, Any]] = dict(raw_partner_variants.get("by_variant_id") or {}) if isinstance(raw_partner_variants, dict) else {}
+    raw_halo_rules = _read_yaml(ssot_root / "protagonist_halo_rules.yaml", {})
+    halo_rules: Dict[str, Dict[str, Any]] = {}
+    for _hr in (raw_halo_rules.get("rules") or []) if isinstance(raw_halo_rules, dict) else []:
+        if isinstance(_hr, dict) and _hr.get("title"):
+            halo_rules[str(_hr["title"]).strip()] = dict(_hr)
+    raw_inv_rules = _read_yaml(ssot_root / "high_impact_investment_rules.yaml", {})
+    investment_rules: Dict[str, Dict[str, Any]] = {}
+    for _ir in (raw_inv_rules.get("rules") or []) if isinstance(raw_inv_rules, dict) else []:
+        if isinstance(_ir, dict) and _ir.get("title"):
+            investment_rules[str(_ir["title"]).strip()] = dict(_ir)
     return SimDataBundle( data_dir=root, characters=chars, aliases=aliases, alias_roots=alias_roots, normalized_names=normalized_names,
       bond_tiers=bond_tiers, bond_types=bond_types, basic_items=basic_items, advanced_items=advanced_items,
       emblems=emblems, synthesis_recipes=recipes, economy=economy, shop_odds=shop_odds, stage_flow=stage_flow, combat_benchmark=combat_benchmark, affix_effects=affix_effects,
       env_cards=_seq(modals.get("env")), strategy_cards=_seq(modals.get("strategy")), halo_cards=_seq(modals.get("halo")),
       tea_break_cfg=dict(modals.get("tea_break") or {}), chimera_cfg=dict(modals.get("chimera") or {}), supply_cfg=dict(modals.get("supply") or {}), encounter_cfg=dict(modals.get("encounter") or {}),
       modal_meta=modal_meta, hard_rules=dict(odds.get("hard_rules") or {}), community_samples=community_samples, guide_prior=guide_prior if isinstance(guide_prior, dict) else {},
-      bond_tier_effects=bond_tier_effects, bosses=bosses, mechanics=mechanics, modal_configs=modal_configs, equipment=equipment, boss_counters=boss_counters, affix_priors=affix_priors, account_power_spikes=account_power_spikes, equipment_scaling_curves=equipment_scaling_curves, special_entities_and_modals=special_entities_and_modals, bond_viability_priors=bond_viability_priors, emblem_synergy_priors=emblem_synergy_priors, investment_synergy_conflicts=investment_synergy_conflicts, )
+      bond_tier_effects=bond_tier_effects, bosses=bosses, mechanics=mechanics, modal_configs=modal_configs, equipment=equipment, boss_counters=boss_counters, affix_priors=affix_priors, account_power_spikes=account_power_spikes, equipment_scaling_curves=equipment_scaling_curves, special_entities_and_modals=special_entities_and_modals, bond_viability_priors=bond_viability_priors, emblem_synergy_priors=emblem_synergy_priors, investment_synergy_conflicts=investment_synergy_conflicts, partner_rules=partner_rules, partner_variants=partner_variants, halo_rules=halo_rules, investment_rules=investment_rules, )

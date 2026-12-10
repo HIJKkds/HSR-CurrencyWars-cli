@@ -17,9 +17,18 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+try:
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    class _DummyModule:
+        pass
+    class _DummyNN:
+        Module = _DummyModule
+    nn = _DummyNN()  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
 
 from core.decision.unified_v3_guard import (
     MACRO_ACTION_NAMES,

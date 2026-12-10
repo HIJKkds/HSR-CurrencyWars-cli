@@ -7,7 +7,8 @@ from cw_sim.schemas import (DEFAULT_EQUIP_SLOTS, ZERO_EQUIP_SLOT_ROLES, Characte
 __all__ = ["SharedCardPool", "normalize_source_key", "is_zero_equip_slot_role", "equip_slot_capacity", "DEFAULT_EQUIP_SLOTS", "ZERO_EQUIP_SLOT_ROLES"]
 
 class SharedCardPool:
-    DEFAULT_COPIES_BY_COST: Dict[int, int] = {1: 27, 2: 9, 3: 9, 4: 9, 5: 9}
+    DEFAULT_COPIES_BY_COST: Dict[int, int] = {1: 30, 2: 25, 3: 18, 4: 10, 5: 9}
+    DEFAULT_NON_SHOP_ROLES: Tuple[str, ...] = ("帕姆王", "丹恒·腾荒")
 
     def __init__(self, bundle: SimDataBundle) -> None:
         self.bundle = bundle; mechanics = getattr(bundle, "mechanics", {}) or {}
@@ -19,7 +20,9 @@ class SharedCardPool:
             for ck, cv in raw_by_cost.items():
                 try: self.copies_by_cost[int(ck)] = max(9, int(cv))
                 except (TypeError, ValueError): pass
-        self.copies_by_cost[5] = int(self.copies_per_card)
+        self.copies_by_cost[5] = int(self.copies_by_cost.get(5, self.copies_per_card))
+        raw_non_shop = bundle.shop_odds.get("non_shop_roles")
+        self.non_shop_roles: Set[str] = set(str(r).strip() for r in (raw_non_shop if isinstance(raw_non_shop, (list, tuple)) else self.DEFAULT_NON_SHOP_ROLES) if str(r).strip())
         self.shop_slots = int(bundle.shop_odds.get("shop_slots", 5) or 5)
         self.crystal_drop_independent_of_shop = bool(bundle.shop_odds.get("crystal_drop_independent_of_shop", True))
         raw_zero_roles = mechanics.get("zero_equip_slot_roles")
@@ -131,8 +134,8 @@ class SharedCardPool:
         nearest = min(self.level_cost_odds.keys(), key=lambda k: abs(k - lv)) if self.level_cost_odds else 3
         return self.level_cost_odds.get(nearest, {1: 100.0})
 
-    def _pick_cost(self, level: int, rng: random.Random, exclude_costs: Optional[Set[int]] = None) -> int:
-        items = [(c, w) for c, w in self.get_odds_for_level(level).items() if w > 0 and self.chars_by_cost.get(c) and (not exclude_costs or c not in exclude_costs)]
+    def _pick_cost(self, level: int, rng: random.Random, exclude_costs: Optional[Set[int]] = None, boosted_cost: int = 0) -> int:
+        items = [(c, w * (2.0 if boosted_cost and c == boosted_cost else 1.0)) for c, w in self.get_odds_for_level(level).items() if w > 0 and self.chars_by_cost.get(c) and (not exclude_costs or c not in exclude_costs)]
         if not items:
             non_empty = [c for c in range(1, 6) if self.chars_by_cost.get(c)]
             return rng.choice(non_empty) if non_empty else 1
@@ -149,20 +152,28 @@ class SharedCardPool:
     def return_sold_unit(self, role_name: str, copies: int = 1) -> None: self._add_to_group(role_name, max(1, int(copies)))
 
     def roll_shop(self, level: int, rng: random.Random, *, current_shop: Sequence[SimShopSlot] = (),
-                  three_star_roles: Optional[Set[str]] = None, slot_count: Optional[int] = None) -> List[SimShopSlot]:
-        self.return_unpurchased_shop(current_shop); blocked = set(three_star_roles or ()); result: List[SimShopSlot] = []
+                  three_star_roles: Optional[Set[str]] = None, slot_count: Optional[int] = None,
+                  bond_boosts: Optional[Set[str]] = None, boosted_cost: int = 0,
+                  forced_cost: Optional[int] = None, portal_cost: Optional[int] = None,
+                  two_star_prob: float = 0.0, two_star_max_cost: int = 5, two_star_role: str = "") -> List[SimShopSlot]:
+        self.return_unpurchased_shop(current_shop); blocked = set(three_star_roles or ()) | self.non_shop_roles; result: List[SimShopSlot] = []
         rem = self.remaining; singles = self._single_members; copies_left = self.copies_left; chars_by_cost = self.chars_by_cost
-        for idx in range(int(slot_count or self.shop_slots)):
+        b_boost = set(bond_boosts or ()); n_slots = int(slot_count or self.shop_slots)
+        for idx in range(n_slots):
             picked: Optional[CharacterSpec] = None; tried_costs: Set[int] = set()
-            for _ in range(5):
-                cost = self._pick_cost(level, rng, exclude_costs=tried_costs); tried_costs.add(cost)
+            slot_forced = forced_cost if forced_cost in chars_by_cost else (portal_cost if (idx == n_slots - 1 and portal_cost in chars_by_cost) else None)
+            for attempt in range(5):
+                cost = slot_forced if (attempt == 0 and slot_forced is not None) else self._pick_cost(level, rng, exclude_costs=tried_costs, boosted_cost=boosted_cost)
+                tried_costs.add(cost)
                 candidates = []; weights = []
                 for s in chars_by_cost.get(cost, ()):
                     nm = s.name
                     if nm in blocked: continue
                     cnt = rem.get(nm, 0) if nm in singles else copies_left(nm)
                     if cnt > 0:
-                        candidates.append(s); weights.append(cnt)
+                        w = float(cnt)
+                        if b_boost and any(b in b_boost for b in s.bonds): w *= 1.6
+                        candidates.append(s); weights.append(w)
                 if candidates:
                     picked = rng.choices(candidates, weights=weights, k=1)[0]; break
             if picked is None:
@@ -170,7 +181,12 @@ class SharedCardPool:
                 if not any_cands: continue
                 picked = rng.choice(any_cands)
             if self._take_from_group(picked.name, 1) <= 0: continue
-            result.append(SimShopSlot(slot_idx=idx, role_name=picked.name, cost=picked.cost, bonds=picked.bonds, purchased=False, drawn_from_pool=True))
+            slot_star = 1
+            if two_star_role and picked.name == two_star_role and rng.random() < 0.18:
+                slot_star = 2
+            elif two_star_prob > 0.0 and picked.cost <= two_star_max_cost and rng.random() < two_star_prob:
+                slot_star = 2
+            result.append(SimShopSlot(slot_idx=idx, role_name=picked.name, cost=picked.cost, bonds=picked.bonds, purchased=False, drawn_from_pool=True, star=slot_star))
         return result
 
     def draw_crystal_hero_tracked(self, level: int, rng: random.Random, *, preferred_cost: Optional[int] = None,
@@ -178,7 +194,7 @@ class SharedCardPool:
         cost = (preferred_cost if preferred_cost in self.chars_by_cost and self.chars_by_cost[preferred_cost] else self._pick_cost(level, rng))
         candidates = list(self.chars_by_cost.get(cost, ())) or sorted(self.bundle.characters.values(), key=lambda s: s.name)
         if not candidates: return None, False
-        blocked = set(three_star_roles or ()); non_max = [s for s in candidates if s.name not in blocked]; pool = non_max if non_max else candidates
+        blocked = set(three_star_roles or ()) | self.non_shop_roles; non_max = [s for s in candidates if s.name not in blocked]; pool = non_max if non_max else [s for s in candidates if s.name not in self.non_shop_roles] or candidates
         independent = self.crystal_drop_independent_of_shop if respect_pool is None else not respect_pool
         if independent:
             weights = [max(1, self.copies_left(s.name)) for s in pool]; picked = rng.choices(pool, weights=weights, k=1)[0]

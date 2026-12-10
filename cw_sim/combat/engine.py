@@ -82,9 +82,13 @@ def initial_enemy_difficulty_for_rank(rank: Any) -> int:
     s = str(rank or "A8_20").strip().upper()
     if s.isdigit():
         return max(1, int(s))
+    if s.startswith("A8_") and s[3:].isdigit():
+        wc = max(1, min(50, int(s[3:])))
+        # Anchor A8_20=89; scale smoothly across WC 1..50
+        return max(60, int(round(89 + (wc - 20) * (1.15 if wc > 20 else 0.9))))
     mapping = {
-        "A1": 10, "A2": 20, "A3": 30, "A4": 42, "A5": 54, "A6": 66, "A7": 78,
-        "A8": 89, "A8_1": 89, "A8_20": 89,
+        "STANDARD": 25, "A1": 10, "A2": 20, "A3": 30, "A4": 42, "A5": 54, "A6": 66, "A7": 78,
+        "A8": 89,
     }
     return mapping.get(s, 89)
 
@@ -477,9 +481,9 @@ def _spawn_enemies(
         if "shared_hp_pool" in archs:
             # Shared HP pool multi-body boss (e.g. 永在的剧目 / 蕉研组)
             for _ in range(3):
-                active.append(_make(boss_tpl, is_boss=True, is_elite=False, hp_factor=4.30, shared_group=1))
+                active.append(_make(boss_tpl, is_boss=True, is_elite=False, hp_factor=1.75, shared_group=1))
         else:
-            active.append(_make(boss_tpl, is_boss=True, is_elite=False, hp_factor=4.30))
+            active.append(_make(boss_tpl, is_boss=True, is_elite=False, hp_factor=1.45))
             for _ in range(2):
                 m = _make(rng.choice(faction["minions"]), is_boss=False, is_elite=False, hp_factor=0.85)
                 m.is_summoned_minion = ("minion_link_dr" in archs)
@@ -616,6 +620,13 @@ def _apply_damage_to_enemy(
     if not target.alive or dmg <= 0:
         return 0.0
 
+    # Dynamic gear: 分子溶剂 (3% max-HP shred on hit, capped vs Boss)
+    if any("分子溶剂" in str(n) for n in attacker.equip.raw_names):
+        shred_ratio = 0.008 if target.is_boss else 0.03
+        dmg += target.max_hp * shred_ratio
+    # Dynamic gear: 反重力皮靴 (stacking +12% SPD per attack up to +60%)
+    if any("反重力皮靴" in str(n) for n in attacker.equip.raw_names):
+        attacker.buff_spd_pct = min(0.60, attacker.buff_spd_pct + 0.12)
     # Enemy shield absorbs damage first (e.g. Gepard)
     if target.shield > 0:
         absorbed = min(target.shield, dmg)
@@ -1608,13 +1619,22 @@ def run_combat_battle(
                                 20.0, bond_eff, enemies, is_fua=True, active_affixes=active_affixes, battle_ctx=battle_ctx,
                             )
 
+                if t.shield > 0 and e.alive and any("尖刺护盾" in str(n) for n in t.equip.raw_names):
+                    ref_dmg = max(1.0, t.defense * 0.65)
+                    _apply_damage_to_enemy(t, e, ref_dmg, 0.0, bond_eff, enemies, is_fua=True, active_affixes=active_affixes, battle_ctx=battle_ctx)
                 if t.hp <= 0:
                     if t.equip.revive_once and not t.revived:
                         t.revived = True
                         t.hp = t.max_hp * 0.50
                     else:
-                        t.hp = 0.0
-                        t.alive = False
+                        # Real Currency Wars rule: on-field unit heals back and deducts ~25 AV instead of permanent death
+                        battle_ctx["revive_downs"] = int(battle_ctx.get("revive_downs", 0)) + 1
+                        av_used += 25.0
+                        if int(battle_ctx["revive_downs"]) >= 8:
+                            t.hp = 0.0
+                            t.alive = False
+                        else:
+                            t.hp = t.max_hp * 0.65
 
             e.av = 10000.0 / e.effective_spd()
             _trigger_ready_ults()
@@ -1622,8 +1642,8 @@ def run_combat_battle(
     remaining_hp = _unique_hp([e for e in enemies if e.alive] + reserve, "hp")
     progress = max(0.0, min(1.0, 1.0 - (remaining_hp / max(1.0, total_enemy_hp))))
     killed = sum(1 for e in enemies if not e.alive)
-    ally_deaths = sum(1 for a in allies if not a.alive)
-    wiped = (ally_deaths == len(allies))
+    ally_deaths = sum(1 for a in allies if not a.alive) + int(battle_ctx.get("revive_downs", 0))
+    wiped = (sum(1 for a in allies if not a.alive) == len(allies)) or (int(battle_ctx.get("revive_downs", 0)) >= 8)
     won = (not wiped) and (killed == total_enemies_count)
     total_dmg = sum(a.total_damage_dealt for a in allies)
     return CombatBattleResult(
@@ -1654,6 +1674,7 @@ def resolve_combat_battle(
     seed: int = 0,
     extra_enemy_mult: float = 1.0,
     forced_boss_name: str = "",
+    account_profile: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     kits = load_all_character_kits()
     rng = random.Random(int(seed) ^ (plane * 7919 + node_in_plane * 104729))
@@ -1669,6 +1690,12 @@ def resolve_combat_battle(
     hp_loss_mult = 1.0
     active_affixes: Set[str] = set()
 
+    diff_str = str(difficulty or "").strip().upper()
+    if diff_str.startswith("A8_") and diff_str[3:].isdigit():
+        wc_lv = max(1, min(50, int(diff_str[3:])))
+        if wc_lv != 20:
+            # Anchor A8_20 baseline; match real WC1 (+2103%) -> WC20 (+6119%) -> WC50 (+35705%)
+            enemy_hp_mult *= (1.058 ** (wc_lv - 20))
     if modifiers is not None:
         d_val = getattr(modifiers, "enemy_difficulty", None)
         if d_val is not None and int(d_val) > 0:
@@ -1746,17 +1773,53 @@ def resolve_combat_battle(
         jade_star = max((int(getattr(u, "star", 1) or 1) for u in field_units if str(getattr(u, "role_name", getattr(u, "name", ""))) == "翡翠"), default=1)
         bond_eff.team_dmg_boost += 0.06 * jade_star
 
+    halo_flags = getattr(modifiers, "halo_runtime_flags", {}) or {} if modifiers is not None else {}
+    ct_flags = getattr(modifiers, "combat_temp_flags", {}) or {} if modifiers is not None else {}
+    front_eidolon_bonus = int(getattr(modifiers, "front_eidolon_bonus", 0) or 0) if modifiers is not None else 0
+    gold_held = int(getattr(modifiers, "gold_held_for_combat", 0) or 0) if modifiers is not None else 0
+    if ct_flags.get("gold_hoarder") and gold_held > 0:
+        team_dps_mult *= (1.0 + min(0.30, gold_held * 0.005))
+    star_shift_idx = -1
+    if ct_flags.get("temp_1cost_3star"):
+        one_costs = [i for i, u in enumerate(field_units) if int(getattr(u, "cost", 1) or 1) == 1]
+        if one_costs:
+            star_shift_idx = rng.choice(one_costs)
+    acct_chars = (account_profile.get("characters") or {}) if isinstance(account_profile, Mapping) else {}
+
     allies: List[CombatUnit] = []
     ally_cnt = len(field_units)
     for idx, u in enumerate(field_units):
         name = str(getattr(u, "role_name", getattr(u, "name", "")))
-        star = int(getattr(u, "star", 1) or 1)
+        star = 3 if idx == star_shift_idx else int(getattr(u, "star", 1) or 1)
         row = str(getattr(u, "row", "front") or "front")
         equips = tuple(getattr(u, "equipped_items", ()) or ())
         emblems = tuple(getattr(u, "emblem_bonds", ()) or ())
         raw_st = getattr(u, "item_stacks", 0)
         istacks = int(sum(v for v in raw_st.values() if isinstance(v, (int, float)))) if isinstance(raw_st, dict) else int(raw_st or 0)
-        allies.append(build_combat_unit(
+        unit_dps_mult = team_dps_mult
+        # Protagonist Halo unit-specific hooks
+        if halo_flags.get("high_pride_giant_role") == name:
+            unit_dps_mult *= 2.0
+        if halo_flags.get("savior_role") == name:
+            unit_dps_mult *= 1.35
+        if halo_flags.get("torch_pass_role") == name:
+            unit_dps_mult *= 0.01
+        elif halo_flags.get("torch_pass_role") and idx == 0:
+            unit_dps_mult *= 1.45
+        # 7-cost Aeon ☆ Aha ascension
+        if bool(getattr(u, "is_aeon_aha", False)):
+            unit_dps_mult *= 2.60
+        # 脱颖而出: 3-item unit temporarily upgrades 1 item to Privileged
+        if ct_flags.get("temp_privilege_3item") and len(equips) >= 3:
+            unit_dps_mult *= 1.18
+        # Mode-exclusive Eidolon DMG Amp (front_eidolon_bonus + account_profile eidolon)
+        u_acct = acct_chars.get(name) if isinstance(acct_chars, Mapping) else None
+        eidolon = int(u_acct.get("eidolon", 0) or 0) if isinstance(u_acct, Mapping) else 0
+        if row == "front":
+            eidolon += front_eidolon_bonus
+        if eidolon > 0:
+            unit_dps_mult *= (1.0 + 0.08 * min(6, eidolon))
+        cu = build_combat_unit(
             uid=idx + 1,
             name=name,
             star=star,
@@ -1769,12 +1832,17 @@ def resolve_combat_battle(
             team_aura_dmg=team_aura_dmg,
             team_aura_spd=team_aura_spd,
             team_aura_fstr=team_aura_fstr,
-            global_dps_mult=team_dps_mult,
+            global_dps_mult=unit_dps_mult,
             global_ehp_mult=team_ehp_mult,
             ranger_team_bonus=min(1.20, ranger_team_bonus),
             merchant_member_bonus=min(0.80, merchant_member_bonus),
             ally_count=ally_cnt,
-        ))
+        )
+        allies.append(cu)
+    # 杨叔·贝洛伯格机器人: primary carry gets +15% effective speed / action advance
+    if ct_flags.get("hypercarry_advance") and allies:
+        primary = max(allies, key=lambda a: (a.atk * a.effective_strength(), a.star))
+        primary.buff_spd_pct += 0.15
 
     active_enemies, reserve_enemies = _spawn_enemies(
         plane=plane,

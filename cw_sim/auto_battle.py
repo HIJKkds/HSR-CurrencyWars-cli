@@ -49,7 +49,7 @@ def resolve_sim_battle(
             node_in_plane = 3
 
     class _UnitView:
-        __slots__ = ("role_name", "star", "row", "equipped_items", "emblem_bonds", "item_stacks")
+        __slots__ = ("role_name", "star", "row", "equipped_items", "emblem_bonds", "item_stacks", "is_aeon_aha", "cost", "slot_idx")
 
         def __init__(self, u: SimUnit) -> None:
             self.role_name = str(u.role_name)
@@ -57,6 +57,9 @@ def resolve_sim_battle(
             self.row = str(getattr(u, "zone", "front") or "front")
             self.equipped_items = tuple(getattr(u, "equipped_items", ()) or ())
             self.emblem_bonds = tuple(getattr(u, "emblem_bonds", ()) or ())
+            self.is_aeon_aha = bool(getattr(u, "is_aeon_aha", False))
+            self.cost = int(getattr(u, "cost", 1) or 1)
+            self.slot_idx = int(getattr(u, "slot_idx", 0) or 0)
             st = getattr(u, "item_stacks", 0)
             self.item_stacks = (
                 int(sum(v for v in st.values() if isinstance(v, (int, float))))
@@ -75,6 +78,7 @@ def resolve_sim_battle(
         modifiers=modifiers,
         seed=r.randint(1, 10_000_000),
         extra_enemy_mult=float(extra_enemy_mult),
+        account_profile=account_profile,
     )
 
     team_dps = round(float(res["team_dps"]), 2)

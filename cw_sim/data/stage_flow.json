@@ -137,9 +137,7 @@
       "node_kind": "normal",
       "is_boss": false,
       "boss_stage": "1-9",
-      "triggers_modal": [
-        "tea_break"
-      ],
+      "triggers_modal": [],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -185,8 +183,8 @@
       "stage_id": "1-8",
       "plane": 1,
       "round_in_plane": 8,
-      "node_type": "combat",
-      "node_kind": "elite",
+      "node_type": "reward",
+      "node_kind": "reward",
       "is_boss": false,
       "boss_stage": "1-9",
       "triggers_modal": [],
@@ -264,7 +262,9 @@
       "node_kind": "normal",
       "is_boss": false,
       "boss_stage": "2-7",
-      "triggers_modal": [],
+      "triggers_modal": [
+        "strategy_select"
+      ],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -289,7 +289,6 @@
       "is_boss": false,
       "boss_stage": "2-7",
       "triggers_modal": [
-        "strategy_select",
         "supply"
       ],
       "expected_drops": {
@@ -361,13 +360,11 @@
       "stage_id": "2-6",
       "plane": 2,
       "round_in_plane": 6,
-      "node_type": "combat",
-      "node_kind": "normal",
+      "node_type": "reward",
+      "node_kind": "reward",
       "is_boss": false,
       "boss_stage": "2-7",
-      "triggers_modal": [
-        "tea_break"
-      ],
+      "triggers_modal": [],
       "expected_drops": {
         "equip_piece": [
           1,
@@ -439,10 +436,12 @@
       "plane": 3,
       "round_in_plane": 2,
       "node_type": "combat",
-      "node_kind": "elite",
+      "node_kind": "normal",
       "is_boss": false,
       "boss_stage": "3-7",
-      "triggers_modal": [],
+      "triggers_modal": [
+        "strategy_select"
+      ],
       "expected_drops": {
         "equip_piece": [
           0,
@@ -493,7 +492,7 @@
       "is_boss": false,
       "boss_stage": "3-7",
       "triggers_modal": [
-        "strategy_select"
+        "protagonist_halo"
       ],
       "expected_drops": {
         "equip_piece": [
@@ -540,13 +539,11 @@
       "stage_id": "3-6",
       "plane": 3,
       "round_in_plane": 6,
-      "node_type": "combat",
-      "node_kind": "normal",
+      "node_type": "reward",
+      "node_kind": "reward",
       "is_boss": false,
       "boss_stage": "3-7",
-      "triggers_modal": [
-        "tea_break"
-      ],
+      "triggers_modal": [],
       "expected_drops": {
         "equip_piece": [
           1,
@@ -622,8 +619,8 @@
       "source": "wiki(timing estimated)"
     },
     "tea_break": {
-      "desc": "休憩/茶歇节点，回血与少量资源",
-      "source": "estimated"
+      "desc": "奇遇伙伴触发的幕间茶歇/奇遇事件（非固定节点，由本局奇遇伙伴决定）",
+      "source": "s2_verified"
     },
     "chimera_garden": {
       "desc": "奇兽花园羁绊相关选择（S2 阵营羁绊）",

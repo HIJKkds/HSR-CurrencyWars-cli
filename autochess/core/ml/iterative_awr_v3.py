@@ -15,8 +15,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
-import torch
-from torch.utils.data import DataLoader, TensorDataset
+try:
+    import torch
+    from torch.utils.data import DataLoader, TensorDataset
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    DataLoader = TensorDataset = None  # type: ignore[assignment]
 
 from core.decision.unified_v3_guard import (
     OFF_BUY_SLOT,
@@ -542,6 +546,16 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
             delta -= 8.0
         return delta
 
+    # Fast-leveling guard: level up cleanly before bench churning when holding surplus gold
+    exp_cost_early = int(env.bundle.economy.get("buy_exp_cost", 4))
+    if (
+        mask[OFF_MACRO + 0] > 0.5
+        and env.level < env.max_level
+        and env.gold - exp_cost_early >= gold_floor + 16
+        and (env.level < 8 or (plane == 3 and env.level < 10))
+    ):
+        return OFF_MACRO + 0
+
     avail = [
         (i, sl, ag._score_role(sl.role_name, env, plane=plane, _state=st) + _v31_tactical_bonus(sl.role_name))
         for i, sl in enumerate(env.shop_slots[:5])
@@ -553,11 +567,11 @@ def _oracle_action_for_env(env: StandaloneCurrencyWarEnv, obs: Dict[str, Any], m
         if not (sc >= buy_thresh or (sl.role_name in field_names and sc >= buy_thresh - 20.0) or need_pop):
             continue
         if len(bench_units) >= env.config.bench_size and not env.can_immediate_merge(sl.role_name):
-            # Make room on bench if shop card is clearly better than weakest bench unit
+            # Make room on bench only when shop card is substantially stronger than weakest bench unit
             b_scored = [(bi, ag._score_unit(u, env, plane=plane, _state=st)) for bi, u in enumerate(bench_units[:9]) if mask[OFF_SELL_BENCH + bi] > 0.5]
             if b_scored:
                 wbi, wsc = min(b_scored, key=lambda x: x[1])
-                if sc > wsc + 12.0:
+                if sc > wsc + 22.0:
                     return OFF_SELL_BENCH + wbi
             continue
         if mask[OFF_BUY_SLOT + i] > 0.5:

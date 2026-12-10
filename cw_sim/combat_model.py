@@ -10,17 +10,38 @@ from .data_loader import SimDataBundle, load_sim_data
 from .schemas import CombatReport, SimActiveModifiers, SimUnit
 
 
+_DEFENSIVE_SUPPORT_ITEM_KEYWORDS = (
+    "盾", "甲", "护", "治疗", "生命", "防御", "抗性", "屏障", "回复", "急救",
+    "光环", "辅助", "能量", "蓄能", "星徽", "宝钻", "投影", "扳手", "骰子",
+)
+
+
+def is_defensive_or_support_item(
+    item_name: str,
+    role_name: str = "",
+    bonds: Sequence[str] = (),
+) -> bool:
+    """Return True if item is a defensive/sustain/support/utility item rather than pure DPS."""
+    name = str(item_name or "").strip()
+    if not name:
+        return False
+    return any(kw in name for kw in _DEFENSIVE_SUPPORT_ITEM_KEYWORDS)
+
+
 def canonical_affix_name(name: str) -> str:
     return str(name or "").strip()
 
 
 def match_cross_row_rule(
-    role_name: str,
-    zone: str,
-    all_field_units: Sequence[SimUnit],
+    role_name: Any,
+    zone: Any = "",
+    all_field_units: Any = (),
     bundle: Optional[SimDataBundle] = None,
-) -> bool:
+    **kwargs: Any,
+) -> Any:
     """Check if a unit's cross-row placement satisfies its SSOT cross_row_rules."""
+    if not isinstance(role_name, str):
+        return None
     if bundle is None:
         return False
     cmeta = (bundle.characters or {}).get(role_name) or {}
@@ -49,13 +70,17 @@ class DualAxisCombatModel:
     def compute_active_bonds(self, field_units: Sequence[SimUnit]) -> Dict[str, int]:
         counts: Dict[str, int] = {}
         seen_roles = set()
+        emblemable_bonds = set((getattr(self.bundle, "emblems", {}) or {}).values())
         for u in field_units:
             rname = str(u.role_name)
-            if rname not in seen_roles:
+            if rname not in seen_roles and not bool(getattr(u, "clear_native_synergies", False)):
                 seen_roles.add(rname)
                 cmeta = (self.bundle.characters or {}).get(rname) or {}
+                mult = max(1, int(getattr(u, "emblemable_synergy_mult", 1) or 1))
                 for b in ((cmeta.get("bonds") or ()) if isinstance(cmeta, dict) else (getattr(cmeta, "bonds", ()) or ())):
-                    counts[str(b)] = counts.get(str(b), 0) + 1
+                    bs = str(b)
+                    inc = mult if (mult > 1 and (not emblemable_bonds or bs in emblemable_bonds)) else 1
+                    counts[bs] = counts.get(bs, 0) + inc
             for eb in (getattr(u, "emblem_bonds", ()) or ()):
                 counts[str(eb)] = counts.get(str(eb), 0) + 1
         return counts

@@ -93,7 +93,7 @@ class SimMineralOrb: kind: str; value: Any; source: str = "stage_drop"; drawn_fr
 @dataclass
 class SimUnit:
     uid: int; role_name: str; cost: int; star: int = 1; bonds: Tuple[str, ...] = (); role_types: Tuple[str, ...] = (); preferred_row: str = "front"; zone: str = "bench"; slot_idx: int = 0
-    equipped_items: List[str] = field(default_factory=list); item_stacks: Dict[str, float] = field(default_factory=dict); unmovable: bool = False; equipment_locked: bool = False; unsellable: bool = False; is_special_entity: bool = False; emblem_bonds: List[str] = field(default_factory=list); traits: Tuple[str, ...] = ()
+    equipped_items: List[str] = field(default_factory=list); item_stacks: Dict[str, float] = field(default_factory=dict); unmovable: bool = False; equipment_locked: bool = False; unsellable: bool = False; is_special_entity: bool = False; emblem_bonds: List[str] = field(default_factory=list); traits: Tuple[str, ...] = (); pop_cost: int = 1; is_aeon_aha: bool = False; halo_locked_bench: bool = False; clear_native_synergies: bool = False; emblemable_synergy_mult: int = 1; undroppable_items: List[str] = field(default_factory=list)
     @property
     def equip_slots(self) -> int: return equip_slot_capacity(self.role_name, self.traits)
     @property
@@ -104,7 +104,7 @@ class SimUnit:
     def copies_consumed(self) -> int: return 27 if self.star >= 4 else (9 if self.star == 3 else (3 if self.star == 2 else 1))
 
 @dataclass
-class SimShopSlot: slot_idx: int; role_name: str; cost: int; bonds: Tuple[str, ...] = (); purchased: bool = False; drawn_from_pool: bool = True; ocr_missed: bool = False
+class SimShopSlot: slot_idx: int; role_name: str; cost: int; bonds: Tuple[str, ...] = (); purchased: bool = False; drawn_from_pool: bool = True; ocr_missed: bool = False; star: int = 1
 
 @dataclass
 class SimRealismConfig:
@@ -137,6 +137,12 @@ class SimActiveModifiers:
     selected_strategies: List[str] = field(default_factory=list); selected_halos: List[Tuple[str, str]] = field(default_factory=list); bond_power_mults: Dict[str, float] = field(default_factory=dict)
     env_focus_bonds: List[str] = field(default_factory=list); selected_adventure: Optional[str] = None; active_affixes: List[str] = field(default_factory=list)
     enemy_difficulty: int = 0; encounter_boss_diff_delta: int = 0; no_strategy_diff_penalty: bool = False
+    strategy_quality_overrides: Dict[int, str] = field(default_factory=dict); next_strategy_upgrade: int = 0; strategy_picks_done: int = 0
+    shop_boosted_cost: int = 0; shop_two_star_prob: float = 0.0; shop_two_star_max_cost: int = 5; shop_two_star_role: str = ""
+    supply_extra_items: int = 0; supply_all_in_remaining: int = 0; supply_option_delta: int = 0; supply_salvage_count: int = 0
+    encounter_reward_tier_bonus: int = 0; front_eidolon_bonus: int = 0; interest_cap_override: Optional[int] = None
+    partner_flags: Dict[str, Any] = field(default_factory=dict); halo_runtime_flags: Dict[str, Any] = field(default_factory=dict)
+    combat_temp_flags: Dict[str, Any] = field(default_factory=dict); gold_held_for_combat: int = 0
 
 @dataclass
 class CombatReport:
@@ -147,7 +153,7 @@ class CombatReport:
 class SimConfig:
     difficulty: str = "A8_20"; initial_level: int = 3; initial_hp: int = 100; initial_gold: int = 6; bench_size: int = 9; shop_slots: int = 5; max_bag_items: int = 10; adventure: Optional[str] = None
     affixes: List[str] = field(default_factory=list); seed: int = 42; max_shop_steps_per_round: int = 24; record_traces: bool = True; realism: str = "ideal"
-    realism_overrides: Dict[str, Any] = field(default_factory=dict); account_profile: Dict[str, Any] = field(default_factory=lambda: {"preset": "trial_only", "characters": {}}); allow_duplicate_deploy: bool = False; agent_params: Dict[str, Any] = field(default_factory=dict)
+    realism_overrides: Dict[str, Any] = field(default_factory=dict); account_profile: Dict[str, Any] = field(default_factory=lambda: {"preset": "trial_only", "characters": {}}); allow_duplicate_deploy: bool = False; agent_params: Dict[str, Any] = field(default_factory=dict); game_mode: str = "standard"
 
 @dataclass
 class SimRoundTrace:

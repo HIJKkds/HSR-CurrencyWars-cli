@@ -10,9 +10,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-import torch
-import torch.nn.functional as F
-from torch.utils.data import DataLoader, TensorDataset
+try:
+    import torch
+    import torch.nn.functional as F
+    from torch.utils.data import DataLoader, TensorDataset
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+    DataLoader = TensorDataset = None  # type: ignore[assignment]
 
 from core.decision.unified_v3_guard import UNIFIED_ACTION_DIM, decode_unified_action
 from core.ml.unified_policy_v3 import (
@@ -28,7 +33,24 @@ from core.ml.unified_policy_v3 import (
 
 
 def load_distill_tensors(jsonl_path: Path, *, max_samples: int = 0) -> Tuple[Dict[str, np.ndarray], Dict[str, Any]]:
-    """加载合并蒸馏 JSONL 并预编码为连续 float32/int64 张量字典。"""
+    """加载合并蒸馏 JSONL 或 .npz 张量池并预编码为连续 float32/int64 张量字典。"""
+    if jsonl_path.suffix.lower() == ".npz":
+        npz = np.load(jsonl_path)
+        keys = (
+            "global_feat", "entity_feat", "entity_present", "history_feat", "action_mask",
+            "chosen_idx", "rejected_idx", "adv_weight", "value_target", "hp_delta_target",
+        )
+        n_all = int(len(npz["chosen_idx"]))
+        n_take = min(n_all, max_samples) if max_samples > 0 else n_all
+        data = {k: np.asarray(npz[k][:n_take]) for k in keys}
+        rej_arr = data["rejected_idx"]
+        meta = {
+            "count": n_take,
+            "source": str(jsonl_path),
+            "pairwise_count": int((rej_arr >= 0).sum()),
+        }
+        return data, meta
+
     g_list: List[np.ndarray] = []
     e_list: List[np.ndarray] = []
     p_list: List[np.ndarray] = []
@@ -202,6 +224,7 @@ def train_and_export(
     data_path: Path,
     onnx_out: Path,
     ckpt_out: Optional[Path] = None,
+    init_ckpt: Optional[Path] = None,
     epochs: int = 12,
     batch_size: int = 128,
     lr: float = 1.5e-3,
@@ -237,6 +260,11 @@ def train_and_export(
     val_loader = DataLoader(_make_ds(val_idx), batch_size=batch_size, shuffle=False, drop_last=False)
 
     model = UnifiedSequentialPolicyV3().to(device)
+    if init_ckpt is not None and init_ckpt.exists():
+        ck = torch.load(init_ckpt, map_location=device)
+        sd = ck.get("state_dict") if isinstance(ck, dict) else ck
+        if isinstance(sd, dict):
+            model.load_state_dict(sd, strict=False)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
 
@@ -340,6 +368,7 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=Path("autochess/data/ml/distill_v3/unified_v3_distill_merged.jsonl"))
     parser.add_argument("--onnx-out", type=Path, default=Path("autochess/data/ml/unified_policy_v3.onnx"))
     parser.add_argument("--ckpt-out", type=Path, default=Path("autochess/data/ml/unified_policy_v3.pt"))
+    parser.add_argument("--init-ckpt", type=Path, default=None)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=1.5e-3)
@@ -350,6 +379,7 @@ def main() -> None:
         data_path=args.data,
         onnx_out=args.onnx_out,
         ckpt_out=args.ckpt_out,
+        init_ckpt=args.init_ckpt,
         epochs=args.epochs,
         batch_size=args.batch_size,
         lr=args.lr,
